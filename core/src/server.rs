@@ -1,9 +1,9 @@
-use crate::identity::Identity;
+use crate::{config::CoreConfig, identity::Identity};
 use axum::{extract::State, routing::get, Json, Router};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-pub async fn run(identity: Identity) {
+pub async fn run(identity: Identity, config: CoreConfig) {
     let shared_identity = Arc::new(identity);
 
     let app = Router::new()
@@ -14,14 +14,15 @@ pub async fn run(identity: Identity) {
         .route("/api/v1/identity", get(get_identity))
         .with_state(shared_identity);
 
-    let address = "127.0.0.1:7331";
-    let listener = TcpListener::bind(address)
+    let address = format!("{}:{}", config.listen_address, config.listen_port);
+
+    let listener = TcpListener::bind(&address)
         .await
         .expect("Could not start Macksie Core");
 
     println!("Macksie Core 0.0.1");
     println!("Listening at http://{address}");
-    println!("Identity endpoint: http://{address}/identity");
+    println!("Identity endpoint: http://{address}/api/v1/identity");
 
     axum::serve(listener, app)
         .await
