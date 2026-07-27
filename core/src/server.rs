@@ -10,12 +10,15 @@ use axum::{
     Json, Router,
     extract::{Path, State},
     http::StatusCode,
+    response::Html,
     routing::{get, post},
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::net::TcpListener;
+
+const DASHBOARD_HTML: &str = include_str!("../web/index.html");
 
 struct AppState {
     identity: Identity,
@@ -94,8 +97,8 @@ fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
     (status, Json(json!({ "error": message.into() })))
 }
 
-async fn root() -> &'static str {
-    "Macksie Core is running."
+async fn root() -> Html<&'static str> {
+    Html(DASHBOARD_HTML)
 }
 
 async fn health() -> Json<Value> {
