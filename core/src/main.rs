@@ -1,9 +1,11 @@
 mod config;
+mod device;
 mod error;
 mod identity;
 mod server;
 
 use config::load_core_config;
+use device::load_device;
 use error::AppResult;
 use identity::load_identity;
 
@@ -17,7 +19,8 @@ async fn main() {
 
 async fn start() -> AppResult<()> {
     let identity = load_identity()?;
+    let device = load_device()?;
     let config = load_core_config()?;
 
-    server::run(identity, config).await
+    server::run(identity, device, config).await
 }
