@@ -8,6 +8,7 @@ pub async fn run(identity: Identity) {
 
     let app = Router::new()
         .route("/", get(root))
+        .route("/health", get(health))
         .route("/identity", get(get_identity))
         .with_state(shared_identity);
 
@@ -27,6 +28,14 @@ pub async fn run(identity: Identity) {
 
 async fn root() -> &'static str {
     "Macksie Core is running."
+}
+
+async fn health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "status": "ok",
+        "service": "macksie-core",
+        "version": "0.0.1"
+    }))
 }
 
 async fn get_identity(
