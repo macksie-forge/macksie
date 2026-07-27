@@ -12,9 +12,7 @@ pub fn load_identity() -> Identity {
     let home = env::var("HOME").expect("HOME environment variable is not set");
     let username = env::var("USER").unwrap_or_else(|_| "user".to_string());
 
-    let config_dir = PathBuf::from(home)
-        .join(".config")
-        .join("macksie");
+    let config_dir = PathBuf::from(home).join(".config").join("macksie");
 
     let identity_path = config_dir.join("identity.json");
 
@@ -38,29 +36,20 @@ pub fn load_identity() -> Identity {
             display_name: username,
         };
 
-        let identity_text = serde_json::to_string_pretty(&identity)
-            .expect("Could not serialize default identity");
+        let identity_text =
+            serde_json::to_string_pretty(&identity).expect("Could not serialize default identity");
 
-        fs::write(&identity_path, format!("{identity_text}\n"))
-            .unwrap_or_else(|error| {
-                panic!(
-                    "Could not create {}: {}",
-                    identity_path.display(),
-                    error
-                )
-            });
+        fs::write(&identity_path, format!("{identity_text}\n")).unwrap_or_else(|error| {
+            panic!("Could not create {}: {}", identity_path.display(), error)
+        });
 
-        println!(
-            "Created starter identity: {}",
-            identity_path.display()
-        );
+        println!("Created starter identity: {}", identity_path.display());
 
         return identity;
     }
 
-    let identity_text = fs::read_to_string(&identity_path).unwrap_or_else(|error| {
-        panic!("Could not read {}: {}", identity_path.display(), error)
-    });
+    let identity_text = fs::read_to_string(&identity_path)
+        .unwrap_or_else(|error| panic!("Could not read {}: {}", identity_path.display(), error));
 
     serde_json::from_str(&identity_text).unwrap_or_else(|error| {
         panic!(
@@ -69,4 +58,26 @@ pub fn load_identity() -> Identity {
             error
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identity_json_round_trip() {
+        let original = Identity {
+            identity: "maxwell.macksie.com".to_string(),
+            node_name: "megadesk".to_string(),
+            display_name: "Maxwell".to_string(),
+        };
+
+        let json = serde_json::to_string(&original).expect("Identity should serialize");
+
+        let decoded: Identity = serde_json::from_str(&json).expect("Identity should deserialize");
+
+        assert_eq!(decoded.identity, "maxwell.macksie.com");
+        assert_eq!(decoded.node_name, "megadesk");
+        assert_eq!(decoded.display_name, "Maxwell");
+    }
 }
