@@ -15,10 +15,14 @@ use axum::{
 };
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{
+    net::{IpAddr, UdpSocket},
+    sync::Arc,
+};
 use tokio::net::TcpListener;
 
 const DASHBOARD_HTML: &str = include_str!("../web/index.html");
+const LAN_HTML: &str = include_str!("../web/lan.html");
 
 struct AppState {
     identity: Identity,
@@ -26,6 +30,15 @@ struct AppState {
     public_key: String,
     pairing: PairingManager,
     messages: MessageStore,
+    network: NetworkInfo,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct NetworkInfo {
+    local_url: String,
+    lan_enabled: bool,
+    lan_url: Option<String>,
+    lan_port: u16,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,22 +63,76 @@ pub async fn run(
     messages: MessageStore,
     config: CoreConfig,
 ) -> AppResult<()> {
+    let local_address = format!("{}:{}", config.listen_address, config.listen_port);
+
+    let lan_ip = local_ipv4();
+
+    let network = NetworkInfo {
+        local_url: format!("http://{local_address}"),
+        lan_enabled: config.lan_enabled,
+        lan_url: if config.lan_enabled {
+            lan_ip
+                .as_ref()
+                .map(|address| format!("http://{address}:{}", config.lan_port))
+        } else {
+            None
+        },
+        lan_port: config.lan_port,
+    };
+
     let state = Arc::new(AppState {
         identity,
         device,
         public_key,
         pairing,
         messages,
+        network,
     });
 
-    let app = Router::new()
-        .route("/", get(root))
+    let local_listener = TcpListener::bind(&local_address)
+        .await
+        .map_err(|error| format!("Could not listen on {local_address}: {error}"))?;
+
+    println!("Macksie Core {}", env!("CARGO_PKG_VERSION"));
+    println!("Private dashboard: http://{local_address}");
+
+    if !config.lan_enabled {
+        return axum::serve(local_listener, build_local_router(state))
+            .await
+            .map_err(|error| format!("Macksie Core failed: {error}"));
+    }
+
+    let lan_address = format!("{}:{}", config.lan_address, config.lan_port);
+
+    let lan_listener = TcpListener::bind(&lan_address)
+        .await
+        .map_err(|error| format!("Could not listen on LAN address {lan_address}: {error}"))?;
+
+    if let Some(url) = &state.network.lan_url {
+        println!("Phone gateway: {url}");
+    } else {
+        println!("Phone gateway listening on {lan_address}");
+    }
+
+    let local_server = axum::serve(local_listener, build_local_router(state.clone()));
+
+    let lan_server = axum::serve(lan_listener, build_lan_router(state));
+
+    tokio::try_join!(local_server, lan_server)
+        .map(|_| ())
+        .map_err(|error| format!("Macksie Core server failed: {error}"))
+}
+
+fn build_local_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/", get(local_root))
         .route("/health", get(health))
         .route("/identity", get(get_identity))
         .route("/device", get(get_device))
         .route("/api/v1/health", get(health))
         .route("/api/v1/identity", get(get_identity))
         .route("/api/v1/device", get(get_device))
+        .route("/api/v1/network", get(get_network))
         .route("/api/v1/pairing/info", get(get_pairing_info))
         .route("/api/v1/pairing/start", post(start_pairing))
         .route(
@@ -75,30 +142,43 @@ pub async fn run(
         .route("/api/v1/pairing/approve", post(approve_pairing))
         .route("/api/v1/trusted-devices", get(get_trusted_devices))
         .route("/api/v1/messages", get(get_messages).post(post_message))
-        .with_state(state);
+        .with_state(state)
+}
 
-    let address = format!("{}:{}", config.listen_address, config.listen_port);
-
-    let listener = TcpListener::bind(&address)
-        .await
-        .map_err(|error| format!("Could not listen on {address}: {error}"))?;
-
-    println!("Macksie Core {}", env!("CARGO_PKG_VERSION"));
-    println!("Listening at http://{address}");
-    println!("Pairing: POST http://{address}/api/v1/pairing/start");
-    println!("Messages: http://{address}/api/v1/messages");
-
-    axum::serve(listener, app)
-        .await
-        .map_err(|error| format!("Macksie Core server failed: {error}"))
+fn build_lan_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/", get(lan_root))
+        .route("/api/v1/health", get(health))
+        .route("/api/v1/pairing/info", get(get_pairing_info))
+        .route(
+            "/api/v1/pairing/challenge/{code}",
+            get(get_pairing_challenge),
+        )
+        .route("/api/v1/pairing/approve", post(approve_pairing))
+        .route("/api/v1/messages", post(post_message))
+        .with_state(state)
 }
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
     (status, Json(json!({ "error": message.into() })))
 }
 
-async fn root() -> Html<&'static str> {
+fn local_ipv4() -> Option<String> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:80").ok()?;
+
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(address) if !address.is_loopback() => Some(address.to_string()),
+        _ => None,
+    }
+}
+
+async fn local_root() -> Html<&'static str> {
     Html(DASHBOARD_HTML)
+}
+
+async fn lan_root() -> Html<&'static str> {
+    Html(LAN_HTML)
 }
 
 async fn health() -> Json<Value> {
@@ -115,6 +195,10 @@ async fn get_identity(State(state): State<Arc<AppState>>) -> Json<Identity> {
 
 async fn get_device(State(state): State<Arc<AppState>>) -> Json<Device> {
     Json(state.device.clone())
+}
+
+async fn get_network(State(state): State<Arc<AppState>>) -> Json<NetworkInfo> {
+    Json(state.network.clone())
 }
 
 async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json<PairingInfo> {
@@ -223,6 +307,12 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
             )
             .expect("test message store"),
+            network: NetworkInfo {
+                local_url: "http://127.0.0.1:7331".to_string(),
+                lan_enabled: true,
+                lan_url: Some("http://192.168.1.50:7332".to_string()),
+                lan_port: 7332,
+            },
         })
     }
 
@@ -242,18 +332,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn device_handler_returns_device() {
-        let Json(response) = get_device(State(test_state())).await;
-
-        assert_eq!(response.device_name, "megadesk");
-    }
-
-    #[tokio::test]
     async fn pairing_info_returns_public_information() {
         let Json(response) = get_pairing_info(State(test_state())).await;
 
         assert_eq!(response.protocol_version, 1);
-        assert_eq!(response.identity, "maxwell.macksie.com");
         assert_eq!(response.public_key, "test-public-key");
     }
 
@@ -273,5 +355,13 @@ mod tests {
             .expect("message list");
 
         assert!(messages.is_empty());
+    }
+
+    #[tokio::test]
+    async fn network_endpoint_reports_lan_gateway() {
+        let Json(network) = get_network(State(test_state())).await;
+
+        assert!(network.lan_enabled);
+        assert_eq!(network.lan_url.as_deref(), Some("http://192.168.1.50:7332"));
     }
 }

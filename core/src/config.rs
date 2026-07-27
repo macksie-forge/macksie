@@ -7,15 +7,46 @@ use std::{
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct CoreConfig {
+    #[serde(default = "default_listen_address")]
     pub listen_address: String,
+
+    #[serde(default = "default_listen_port")]
     pub listen_port: u16,
+
+    #[serde(default)]
+    pub lan_enabled: bool,
+
+    #[serde(default = "default_lan_address")]
+    pub lan_address: String,
+
+    #[serde(default = "default_lan_port")]
+    pub lan_port: u16,
+}
+
+fn default_listen_address() -> String {
+    "127.0.0.1".to_string()
+}
+
+fn default_listen_port() -> u16 {
+    7331
+}
+
+fn default_lan_address() -> String {
+    "0.0.0.0".to_string()
+}
+
+fn default_lan_port() -> u16 {
+    7332
 }
 
 impl Default for CoreConfig {
     fn default() -> Self {
         Self {
-            listen_address: "127.0.0.1".to_string(),
-            listen_port: 7331,
+            listen_address: default_listen_address(),
+            listen_port: default_listen_port(),
+            lan_enabled: false,
+            lan_address: default_lan_address(),
+            lan_port: default_lan_port(),
         }
     }
 }
@@ -49,6 +80,7 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
             .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
         println!("Created default configuration: {}", path.display());
+
         return Ok(config);
     }
 
@@ -74,6 +106,27 @@ mod tests {
 
         assert_eq!(created, CoreConfig::default());
         assert_eq!(loaded, created);
+    }
+
+    #[test]
+    fn old_configuration_receives_safe_lan_defaults() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("core.json");
+
+        fs::write(
+            &path,
+            r#"{
+  "listen_address": "127.0.0.1",
+  "listen_port": 7331
+}"#,
+        )
+        .expect("write old configuration");
+
+        let loaded = load_or_create_core_config(&path).expect("load config");
+
+        assert!(!loaded.lan_enabled);
+        assert_eq!(loaded.lan_address, "0.0.0.0");
+        assert_eq!(loaded.lan_port, 7332);
     }
 
     #[test]

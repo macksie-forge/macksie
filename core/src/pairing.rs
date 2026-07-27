@@ -15,6 +15,7 @@ use std::{
 use uuid::Uuid;
 
 const PAIRING_TTL_SECONDS: u64 = 300;
+const MAX_FAILED_ATTEMPTS: u8 = 10;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PairingStart {
@@ -61,6 +62,7 @@ struct ActivePairing {
     code: String,
     challenge: String,
     expires_at_unix: u64,
+    failed_attempts: u8,
 }
 
 struct PairingState {
@@ -133,6 +135,7 @@ impl PairingManager {
             code: code.clone(),
             challenge,
             expires_at_unix,
+            failed_attempts: 0,
         });
 
         Ok(PairingStart {
@@ -161,6 +164,11 @@ impl PairingManager {
         }
 
         if session.code != code {
+            if record_failed_attempt(&mut state) {
+                state.active = None;
+                return Err("Too many invalid pairing attempts".to_string());
+            }
+
             return Err("Invalid pairing code".to_string());
         }
 
@@ -190,6 +198,11 @@ impl PairingManager {
         }
 
         if request.code != session.code {
+            if record_failed_attempt(&mut state) {
+                state.active = None;
+                return Err("Too many invalid pairing attempts".to_string());
+            }
+
             return Err("Invalid pairing code".to_string());
         }
 
@@ -260,6 +273,15 @@ impl PairingManager {
 
         Ok(state.trusted.clone())
     }
+}
+
+fn record_failed_attempt(state: &mut PairingState) -> bool {
+    let Some(session) = state.active.as_mut() else {
+        return false;
+    };
+
+    session.failed_attempts = session.failed_attempts.saturating_add(1);
+    session.failed_attempts >= MAX_FAILED_ATTEMPTS
 }
 
 fn approval_message(challenge: &str, request: &PairingApproval) -> AppResult<Vec<u8>> {
@@ -392,6 +414,40 @@ mod tests {
 
         assert_eq!(trusted.device_name, "macksie-phone");
         assert_eq!(reloaded, vec![trusted]);
+    }
+
+    #[test]
+    fn locks_pairing_after_repeated_wrong_codes() {
+        let directory = tempdir().expect("temporary directory");
+        let manager = test_manager(directory.path().join("trusted.json"));
+
+        let start = manager.start().expect("start pairing");
+
+        let wrong_code = if start.code == "000000" {
+            "999999"
+        } else {
+            "000000"
+        };
+
+        for _ in 0..9 {
+            let error = manager
+                .challenge(wrong_code)
+                .expect_err("wrong code must fail");
+
+            assert!(error.contains("Invalid pairing code"));
+        }
+
+        let error = manager
+            .challenge(wrong_code)
+            .expect_err("tenth attempt must lock pairing");
+
+        assert!(error.contains("Too many invalid pairing attempts"));
+
+        let error = manager
+            .challenge(&start.code)
+            .expect_err("locked session must be gone");
+
+        assert!(error.contains("No pairing session is active"));
     }
 
     #[test]

@@ -156,6 +156,7 @@
       <dt>Type</dt><dd id="device-type">—</dd>
       <dt>Device ID</dt><dd id="device-id">—</dd>
       <dt>Core</dt><dd id="version">—</dd>
+      <dt>Phone URL</dt><dd id="lan-url">Local only</dd>
     </dl>
   </section>
 
@@ -284,10 +285,11 @@
 
   async function refresh() {
     try {
-      const [health, identity, device, trusted, messages] = await Promise.all([
+      const [health, identity, device, network, trusted, messages] = await Promise.all([
         api("/api/v1/health"),
         api("/api/v1/identity"),
         api("/api/v1/device"),
+        api("/api/v1/network"),
         api("/api/v1/trusted-devices"),
         api("/api/v1/messages")
       ]);
@@ -302,6 +304,7 @@
       setText("device-type", device.device_type);
       setText("device-id", device.device_id);
       setText("version", health.version);
+      setText("lan-url", network.lan_url || "Local only");
 
       renderTrusted(trusted);
       renderMessages(messages);
