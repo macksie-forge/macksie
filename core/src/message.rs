@@ -1,0 +1,325 @@
+use crate::{error::AppResult, pairing::TrustedDevice};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use std::{
+    env, fs,
+    fs::OpenOptions,
+    io::Write,
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use uuid::Uuid;
+
+const MAX_MESSAGE_BYTES: usize = 64 * 1024;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct SignedMessageRequest {
+    pub protocol_version: u8,
+    pub message_id: String,
+    pub identity: String,
+    pub sender_device_id: String,
+    pub body: String,
+    pub sent_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct StoredMessage {
+    pub protocol_version: u8,
+    pub message_id: String,
+    pub identity: String,
+    pub sender_device_id: String,
+    pub body: String,
+    pub sent_at_unix: u64,
+    pub accepted_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct MessageFile {
+    messages: Vec<StoredMessage>,
+}
+
+#[derive(Serialize)]
+struct MessageProof<'a> {
+    protocol_version: u8,
+    message_id: &'a str,
+    identity: &'a str,
+    sender_device_id: &'a str,
+    body: &'a str,
+    sent_at_unix: u64,
+}
+
+pub struct MessageStore {
+    path: PathBuf,
+    messages: Mutex<Vec<StoredMessage>>,
+}
+
+pub fn load_message_store() -> AppResult<MessageStore> {
+    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
+
+    let path = PathBuf::from(home)
+        .join(".config")
+        .join("macksie")
+        .join("messages.json");
+
+    MessageStore::load_from_path(path)
+}
+
+impl MessageStore {
+    pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
+        let messages = load_messages(&path)?;
+
+        Ok(Self {
+            path,
+            messages: Mutex::new(messages),
+        })
+    }
+
+    pub fn accept(
+        &self,
+        request: SignedMessageRequest,
+        trusted_devices: &[TrustedDevice],
+    ) -> AppResult<StoredMessage> {
+        if request.protocol_version != 1 {
+            return Err("Unsupported message protocol version".to_string());
+        }
+
+        if request.body.trim().is_empty() {
+            return Err("Message body cannot be empty".to_string());
+        }
+
+        if request.body.len() > MAX_MESSAGE_BYTES {
+            return Err("Message exceeds the 64 KiB limit".to_string());
+        }
+
+        Uuid::parse_str(&request.message_id)
+            .map_err(|error| format!("Invalid message ID: {error}"))?;
+
+        Uuid::parse_str(&request.sender_device_id)
+            .map_err(|error| format!("Invalid sender device ID: {error}"))?;
+
+        let trusted_device = trusted_devices
+            .iter()
+            .find(|device| device.device_id == request.sender_device_id)
+            .ok_or_else(|| "Sender device is not trusted".to_string())?;
+
+        if trusted_device.identity != request.identity {
+            return Err("Sender identity does not match trusted device".to_string());
+        }
+
+        let public_key_data = STANDARD
+            .decode(&trusted_device.public_key)
+            .map_err(|error| format!("Invalid trusted public key: {error}"))?;
+
+        let public_key_bytes: [u8; 32] = public_key_data
+            .try_into()
+            .map_err(|_| "Trusted public key must contain 32 bytes".to_string())?;
+
+        let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+            .map_err(|error| format!("Invalid trusted Ed25519 key: {error}"))?;
+
+        let signature_data = STANDARD
+            .decode(&request.signature)
+            .map_err(|error| format!("Invalid message signature encoding: {error}"))?;
+
+        let signature = Signature::from_slice(&signature_data)
+            .map_err(|error| format!("Invalid message signature: {error}"))?;
+
+        let proof = message_proof_bytes(&request)?;
+
+        verifying_key
+            .verify_strict(&proof, &signature)
+            .map_err(|_| "Message signature verification failed".to_string())?;
+
+        let mut messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+
+        if messages
+            .iter()
+            .any(|message| message.message_id == request.message_id)
+        {
+            return Err("Message ID already exists".to_string());
+        }
+
+        let stored = StoredMessage {
+            protocol_version: request.protocol_version,
+            message_id: request.message_id,
+            identity: request.identity,
+            sender_device_id: request.sender_device_id,
+            body: request.body,
+            sent_at_unix: request.sent_at_unix,
+            accepted_at_unix: now_unix()?,
+            signature: request.signature,
+        };
+
+        messages.push(stored.clone());
+        save_messages(&self.path, &messages)?;
+
+        Ok(stored)
+    }
+
+    pub fn list(&self) -> AppResult<Vec<StoredMessage>> {
+        let messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+
+        Ok(messages.clone())
+    }
+}
+
+fn message_proof_bytes(request: &SignedMessageRequest) -> AppResult<Vec<u8>> {
+    serde_json::to_vec(&MessageProof {
+        protocol_version: request.protocol_version,
+        message_id: &request.message_id,
+        identity: &request.identity,
+        sender_device_id: &request.sender_device_id,
+        body: &request.body,
+        sent_at_unix: request.sent_at_unix,
+    })
+    .map_err(|error| format!("Could not serialize message proof: {error}"))
+}
+
+fn load_messages(path: &Path) -> AppResult<Vec<StoredMessage>> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+
+    let file: MessageFile = serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid message file {}: {error}", path.display()))?;
+
+    Ok(file.messages)
+}
+
+fn save_messages(path: &Path, messages: &[StoredMessage]) -> AppResult<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("Invalid message path: {}", path.display()))?;
+
+    fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+
+    let text = serde_json::to_string_pretty(&MessageFile {
+        messages: messages.to_vec(),
+    })
+    .map_err(|error| format!("Could not serialize messages: {error}"))?;
+
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+
+    file.write_all(format!("{text}\n").as_bytes())
+        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
+}
+
+fn now_unix() -> AppResult<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .map_err(|error| format!("System clock is invalid: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+    use getrandom::{SysRng, rand_core::UnwrapErr};
+    use tempfile::tempdir;
+
+    fn signed_message() -> (SignedMessageRequest, TrustedDevice) {
+        let mut random = UnwrapErr(SysRng);
+        let signing_key = SigningKey::generate(&mut random);
+        let device_id = Uuid::new_v4().to_string();
+
+        let trusted = TrustedDevice {
+            identity: "maxwell.macksie.com".to_string(),
+            device_id: device_id.clone(),
+            device_name: "macksie-client".to_string(),
+            device_type: "linux-client".to_string(),
+            public_key: STANDARD.encode(signing_key.verifying_key().to_bytes()),
+            paired_at_unix: 1,
+        };
+
+        let mut request = SignedMessageRequest {
+            protocol_version: 1,
+            message_id: Uuid::new_v4().to_string(),
+            identity: trusted.identity.clone(),
+            sender_device_id: device_id,
+            body: "Hello from Macksie.".to_string(),
+            sent_at_unix: 1,
+            signature: String::new(),
+        };
+
+        let proof = message_proof_bytes(&request).expect("serialize message proof");
+
+        let signature: Signature = signing_key.sign(&proof);
+        request.signature = STANDARD.encode(signature.to_bytes());
+
+        (request, trusted)
+    }
+
+    #[test]
+    fn accepts_and_persists_signed_message() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("messages.json");
+        let store = MessageStore::load_from_path(path.clone()).expect("message store");
+
+        let (request, trusted) = signed_message();
+
+        let stored = store
+            .accept(request, &[trusted])
+            .expect("accept signed message");
+
+        let reloaded = MessageStore::load_from_path(path).expect("reload messages");
+
+        assert_eq!(stored.body, "Hello from Macksie.");
+        assert_eq!(reloaded.list().expect("message list"), vec![stored]);
+    }
+
+    #[test]
+    fn rejects_tampered_message() {
+        let directory = tempdir().expect("temporary directory");
+        let store = MessageStore::load_from_path(directory.path().join("messages.json"))
+            .expect("message store");
+
+        let (mut request, trusted) = signed_message();
+        request.body = "Tampered message".to_string();
+
+        let error = store
+            .accept(request, &[trusted])
+            .expect_err("tampered message must fail");
+
+        assert!(error.contains("signature verification failed"));
+    }
+
+    #[test]
+    fn rejects_untrusted_sender() {
+        let directory = tempdir().expect("temporary directory");
+        let store = MessageStore::load_from_path(directory.path().join("messages.json"))
+            .expect("message store");
+
+        let (request, _) = signed_message();
+
+        let error = store
+            .accept(request, &[])
+            .expect_err("untrusted sender must fail");
+
+        assert!(error.contains("not trusted"));
+    }
+}

@@ -3,6 +3,7 @@ mod crypto;
 mod device;
 mod error;
 mod identity;
+mod message;
 mod pairing;
 mod server;
 
@@ -11,6 +12,7 @@ use crypto::load_device_keys;
 use device::load_device;
 use error::AppResult;
 use identity::load_identity;
+use message::load_message_store;
 use pairing::load_pairing_manager;
 
 #[tokio::main]
@@ -26,6 +28,7 @@ async fn start() -> AppResult<()> {
     let device = load_device()?;
     let device_keys = load_device_keys()?;
     let pairing = load_pairing_manager(&identity.identity)?;
+    let messages = load_message_store()?;
     let config = load_core_config()?;
 
     server::run(
@@ -33,6 +36,7 @@ async fn start() -> AppResult<()> {
         device,
         device_keys.public_key_base64(),
         pairing,
+        messages,
         config,
     )
     .await

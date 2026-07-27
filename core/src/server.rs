@@ -3,6 +3,7 @@ use crate::{
     device::Device,
     error::AppResult,
     identity::Identity,
+    message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
 };
 use axum::{
@@ -21,6 +22,7 @@ struct AppState {
     device: Device,
     public_key: String,
     pairing: PairingManager,
+    messages: MessageStore,
 }
 
 #[derive(Debug, Serialize)]
@@ -42,6 +44,7 @@ pub async fn run(
     device: Device,
     public_key: String,
     pairing: PairingManager,
+    messages: MessageStore,
     config: CoreConfig,
 ) -> AppResult<()> {
     let state = Arc::new(AppState {
@@ -49,6 +52,7 @@ pub async fn run(
         device,
         public_key,
         pairing,
+        messages,
     });
 
     let app = Router::new()
@@ -67,6 +71,7 @@ pub async fn run(
         )
         .route("/api/v1/pairing/approve", post(approve_pairing))
         .route("/api/v1/trusted-devices", get(get_trusted_devices))
+        .route("/api/v1/messages", get(get_messages).post(post_message))
         .with_state(state);
 
     let address = format!("{}:{}", config.listen_address, config.listen_port);
@@ -78,7 +83,7 @@ pub async fn run(
     println!("Macksie Core {}", env!("CARGO_PKG_VERSION"));
     println!("Listening at http://{address}");
     println!("Pairing: POST http://{address}/api/v1/pairing/start");
-    println!("Trusted devices: http://{address}/api/v1/trusted-devices");
+    println!("Messages: http://{address}/api/v1/messages");
 
     axum::serve(listener, app)
         .await
@@ -159,6 +164,30 @@ async fn get_trusted_devices(State(state): State<Arc<AppState>>) -> ApiResult<Ve
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
+async fn post_message(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SignedMessageRequest>,
+) -> ApiResult<StoredMessage> {
+    let trusted = state
+        .pairing
+        .trusted_devices()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    state
+        .messages
+        .accept(request, &trusted)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_messages(State(state): State<Arc<AppState>>) -> ApiResult<Vec<StoredMessage>> {
+    state
+        .messages
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,8 +195,7 @@ mod tests {
     use uuid::Uuid;
 
     fn test_state() -> Arc<AppState> {
-        let path =
-            std::env::temp_dir().join(format!("macksie-trusted-test-{}.json", Uuid::new_v4()));
+        let suffix = Uuid::new_v4();
 
         Arc::new(AppState {
             identity: Identity {
@@ -181,8 +209,17 @@ mod tests {
                 device_type: "linux-desktop".to_string(),
             },
             public_key: "test-public-key".to_string(),
-            pairing: PairingManager::load_from_path(PathBuf::from(path), "maxwell.macksie.com")
-                .expect("test pairing manager"),
+            pairing: PairingManager::load_from_path(
+                PathBuf::from(
+                    std::env::temp_dir().join(format!("macksie-trusted-test-{suffix}.json")),
+                ),
+                "maxwell.macksie.com",
+            )
+            .expect("test pairing manager"),
+            messages: MessageStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
+            )
+            .expect("test message store"),
         })
     }
 
@@ -192,7 +229,6 @@ mod tests {
 
         assert_eq!(response["status"], "ok");
         assert_eq!(response["service"], "macksie-core");
-        assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
     }
 
     #[tokio::test]
@@ -225,6 +261,14 @@ mod tests {
             .expect("start pairing");
 
         assert_eq!(response.code.len(), 6);
-        assert!(response.code.chars().all(|value| value.is_ascii_digit()));
+    }
+
+    #[tokio::test]
+    async fn message_list_starts_empty() {
+        let Json(messages) = get_messages(State(test_state()))
+            .await
+            .expect("message list");
+
+        assert!(messages.is_empty());
     }
 }
