@@ -1,0 +1,14 @@
+[Unit]
+Description=Macksie Core Personal Network Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/macksie-core
+Restart=on-failure
+RestartSec=2
+Environment=RUST_BACKTRACE=1
+
+[Install]
+WantedBy=default.target
