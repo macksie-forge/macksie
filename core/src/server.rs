@@ -10,6 +10,8 @@ pub async fn run(identity: Identity) {
         .route("/", get(root))
         .route("/health", get(health))
         .route("/identity", get(get_identity))
+        .route("/api/v1/health", get(health))
+        .route("/api/v1/identity", get(get_identity))
         .with_state(shared_identity);
 
     let address = "127.0.0.1:7331";
