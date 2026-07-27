@@ -1,83 +1,101 @@
+use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
-use std::{env, fs, path::PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Identity {
     pub identity: String,
     pub node_name: String,
     pub display_name: String,
 }
 
-pub fn load_identity() -> Identity {
-    let home = env::var("HOME").expect("HOME environment variable is not set");
+pub fn load_identity() -> AppResult<Identity> {
+    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
+
     let username = env::var("USER").unwrap_or_else(|_| "user".to_string());
 
-    let config_dir = PathBuf::from(home).join(".config").join("macksie");
+    let hostname =
+        fs::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
 
-    let identity_path = config_dir.join("identity.json");
+    let node_name = match hostname.trim() {
+        "" => "macksie-device",
+        value => value,
+    };
 
-    if !identity_path.exists() {
-        fs::create_dir_all(&config_dir).unwrap_or_else(|error| {
-            panic!(
-                "Could not create configuration directory {}: {}",
-                config_dir.display(),
-                error
-            )
-        });
+    let path = PathBuf::from(home)
+        .join(".config")
+        .join("macksie")
+        .join("identity.json");
 
-        let node_name = fs::read_to_string("/etc/hostname")
-            .unwrap_or_else(|_| "macksie-device".to_string())
-            .trim()
-            .to_string();
+    load_or_create_identity(&path, &username, node_name)
+}
 
+fn load_or_create_identity(path: &Path, username: &str, node_name: &str) -> AppResult<Identity> {
+    if !path.exists() {
         let identity = Identity {
             identity: format!("{username}.macksie.local"),
-            node_name,
-            display_name: username,
+            node_name: node_name.to_string(),
+            display_name: username.to_string(),
         };
 
-        let identity_text =
-            serde_json::to_string_pretty(&identity).expect("Could not serialize default identity");
+        let parent = path
+            .parent()
+            .ok_or_else(|| format!("Invalid identity path: {}", path.display()))?;
 
-        fs::write(&identity_path, format!("{identity_text}\n")).unwrap_or_else(|error| {
-            panic!("Could not create {}: {}", identity_path.display(), error)
-        });
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
 
-        println!("Created starter identity: {}", identity_path.display());
+        let text = serde_json::to_string_pretty(&identity)
+            .map_err(|error| format!("Could not serialize identity: {error}"))?;
 
-        return identity;
+        fs::write(path, format!("{text}\n"))
+            .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+
+        println!("Created starter identity: {}", path.display());
+        return Ok(identity);
     }
 
-    let identity_text = fs::read_to_string(&identity_path)
-        .unwrap_or_else(|error| panic!("Could not read {}: {}", identity_path.display(), error));
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
-    serde_json::from_str(&identity_text).unwrap_or_else(|error| {
-        panic!(
-            "Invalid identity file {}: {}",
-            identity_path.display(),
-            error
-        )
-    })
+    serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid identity file {}: {error}", path.display()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tempfile::tempdir;
 
     #[test]
-    fn identity_json_round_trip() {
-        let original = Identity {
-            identity: "maxwell.macksie.com".to_string(),
-            node_name: "megadesk".to_string(),
-            display_name: "Maxwell".to_string(),
-        };
+    fn creates_and_reloads_starter_identity() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("macksie/identity.json");
 
-        let json = serde_json::to_string(&original).expect("Identity should serialize");
+        let created =
+            load_or_create_identity(&path, "maxwell", "megadesk").expect("create identity");
 
-        let decoded: Identity = serde_json::from_str(&json).expect("Identity should deserialize");
+        let loaded = load_or_create_identity(&path, "ignored", "ignored").expect("load identity");
 
-        assert_eq!(decoded.identity, "maxwell.macksie.com");
-        assert_eq!(decoded.node_name, "megadesk");
-        assert_eq!(decoded.display_name, "Maxwell");
+        assert_eq!(created.identity, "maxwell.macksie.local");
+        assert_eq!(created.node_name, "megadesk");
+        assert_eq!(created.display_name, "maxwell");
+        assert_eq!(loaded, created);
+    }
+
+    #[test]
+    fn corrupted_identity_returns_error() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("identity.json");
+
+        fs::write(&path, "{broken json").expect("write broken identity");
+
+        let error =
+            load_or_create_identity(&path, "maxwell", "megadesk").expect_err("expected error");
+
+        assert!(error.contains("Invalid identity file"));
     }
 }

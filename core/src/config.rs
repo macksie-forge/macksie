@@ -1,74 +1,90 @@
+use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
-use std::{env, fs, path::PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct CoreConfig {
     pub listen_address: String,
     pub listen_port: u16,
 }
 
-pub fn load_core_config() -> CoreConfig {
-    let home = env::var("HOME").expect("HOME environment variable is not set");
-
-    let config_dir = PathBuf::from(home).join(".config").join("macksie");
-
-    let config_path = config_dir.join("core.json");
-
-    if !config_path.exists() {
-        fs::create_dir_all(&config_dir).unwrap_or_else(|error| {
-            panic!(
-                "Could not create configuration directory {}: {}",
-                config_dir.display(),
-                error
-            )
-        });
-
-        let default_config = CoreConfig {
+impl Default for CoreConfig {
+    fn default() -> Self {
+        Self {
             listen_address: "127.0.0.1".to_string(),
             listen_port: 7331,
-        };
+        }
+    }
+}
 
-        let config_text = serde_json::to_string_pretty(&default_config)
-            .expect("Could not serialize default configuration");
+pub fn load_core_config() -> AppResult<CoreConfig> {
+    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
 
-        fs::write(&config_path, format!("{config_text}\n")).unwrap_or_else(|error| {
-            panic!("Could not create {}: {}", config_path.display(), error)
-        });
+    let path = PathBuf::from(home)
+        .join(".config")
+        .join("macksie")
+        .join("core.json");
 
-        println!("Created default configuration: {}", config_path.display());
+    load_or_create_core_config(&path)
+}
 
-        return default_config;
+fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
+    if !path.exists() {
+        let config = CoreConfig::default();
+
+        let parent = path
+            .parent()
+            .ok_or_else(|| format!("Invalid configuration path: {}", path.display()))?;
+
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+
+        let text = serde_json::to_string_pretty(&config)
+            .map_err(|error| format!("Could not serialize configuration: {error}"))?;
+
+        fs::write(path, format!("{text}\n"))
+            .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+
+        println!("Created default configuration: {}", path.display());
+        return Ok(config);
     }
 
-    let config_text = fs::read_to_string(&config_path)
-        .unwrap_or_else(|error| panic!("Could not read {}: {}", config_path.display(), error));
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
-    serde_json::from_str(&config_text).unwrap_or_else(|error| {
-        panic!(
-            "Invalid core configuration {}: {}",
-            config_path.display(),
-            error
-        )
-    })
+    serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid Core configuration {}: {error}", path.display()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tempfile::tempdir;
 
     #[test]
-    fn core_config_json_round_trip() {
-        let original = CoreConfig {
-            listen_address: "127.0.0.1".to_string(),
-            listen_port: 7331,
-        };
+    fn creates_and_reloads_default_configuration() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("macksie/core.json");
 
-        let json = serde_json::to_string(&original).expect("Core configuration should serialize");
+        let created = load_or_create_core_config(&path).expect("create config");
+        let loaded = load_or_create_core_config(&path).expect("load config");
 
-        let decoded: CoreConfig =
-            serde_json::from_str(&json).expect("Core configuration should deserialize");
+        assert_eq!(created, CoreConfig::default());
+        assert_eq!(loaded, created);
+    }
 
-        assert_eq!(decoded.listen_address, "127.0.0.1");
-        assert_eq!(decoded.listen_port, 7331);
+    #[test]
+    fn corrupted_configuration_returns_error() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("core.json");
+
+        fs::write(&path, "{broken json").expect("write broken config");
+
+        let error = load_or_create_core_config(&path).expect_err("expected error");
+
+        assert!(error.contains("Invalid Core configuration"));
     }
 }

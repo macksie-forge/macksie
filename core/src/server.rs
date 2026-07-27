@@ -1,9 +1,9 @@
-use crate::{config::CoreConfig, identity::Identity};
+use crate::{config::CoreConfig, error::AppResult, identity::Identity};
 use axum::{Json, Router, extract::State, routing::get};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-pub async fn run(identity: Identity, config: CoreConfig) {
+pub async fn run(identity: Identity, config: CoreConfig) -> AppResult<()> {
     let shared_identity = Arc::new(identity);
 
     let app = Router::new()
@@ -18,15 +18,16 @@ pub async fn run(identity: Identity, config: CoreConfig) {
 
     let listener = TcpListener::bind(&address)
         .await
-        .expect("Could not start Macksie Core");
+        .map_err(|error| format!("Could not listen on {address}: {error}"))?;
 
-    println!("Macksie Core 0.0.1");
+    println!("Macksie Core {}", env!("CARGO_PKG_VERSION"));
     println!("Listening at http://{address}");
+    println!("Health endpoint: http://{address}/api/v1/health");
     println!("Identity endpoint: http://{address}/api/v1/identity");
 
     axum::serve(listener, app)
         .await
-        .expect("Macksie Core server failed");
+        .map_err(|error| format!("Macksie Core server failed: {error}"))
 }
 
 async fn root() -> &'static str {
@@ -37,7 +38,7 @@ async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "status": "ok",
         "service": "macksie-core",
-        "version": "0.0.1"
+        "version": env!("CARGO_PKG_VERSION")
     }))
 }
 
@@ -50,26 +51,24 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn health_handler_reports_ok() {
+    async fn health_reports_ok() {
         let Json(response) = health().await;
 
         assert_eq!(response["status"], "ok");
         assert_eq!(response["service"], "macksie-core");
-        assert_eq!(response["version"], "0.0.1");
+        assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
     }
 
     #[tokio::test]
     async fn identity_handler_returns_identity() {
-        let identity = Arc::new(Identity {
+        let expected = Identity {
             identity: "maxwell.macksie.com".to_string(),
             node_name: "megadesk".to_string(),
             display_name: "Maxwell".to_string(),
-        });
+        };
 
-        let Json(response) = get_identity(State(identity)).await;
+        let Json(actual) = get_identity(State(Arc::new(expected.clone()))).await;
 
-        assert_eq!(response.identity, "maxwell.macksie.com");
-        assert_eq!(response.node_name, "megadesk");
-        assert_eq!(response.display_name, "Maxwell");
+        assert_eq!(actual, expected);
     }
 }
