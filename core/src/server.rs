@@ -1,5 +1,6 @@
 use crate::{config::CoreConfig, device::Device, error::AppResult, identity::Identity};
 use axum::{Json, Router, extract::State, routing::get};
+use serde::Serialize;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
@@ -7,10 +8,31 @@ use tokio::net::TcpListener;
 struct AppState {
     identity: Identity,
     device: Device,
+    public_key: String,
 }
 
-pub async fn run(identity: Identity, device: Device, config: CoreConfig) -> AppResult<()> {
-    let state = Arc::new(AppState { identity, device });
+#[derive(Debug, Serialize)]
+struct PairingInfo {
+    protocol_version: u8,
+    identity: String,
+    display_name: String,
+    device_id: String,
+    device_name: String,
+    device_type: String,
+    public_key: String,
+}
+
+pub async fn run(
+    identity: Identity,
+    device: Device,
+    public_key: String,
+    config: CoreConfig,
+) -> AppResult<()> {
+    let state = Arc::new(AppState {
+        identity,
+        device,
+        public_key,
+    });
 
     let app = Router::new()
         .route("/", get(root))
@@ -20,6 +42,7 @@ pub async fn run(identity: Identity, device: Device, config: CoreConfig) -> AppR
         .route("/api/v1/health", get(health))
         .route("/api/v1/identity", get(get_identity))
         .route("/api/v1/device", get(get_device))
+        .route("/api/v1/pairing/info", get(get_pairing_info))
         .with_state(state);
 
     let address = format!("{}:{}", config.listen_address, config.listen_port);
@@ -30,8 +53,7 @@ pub async fn run(identity: Identity, device: Device, config: CoreConfig) -> AppR
 
     println!("Macksie Core {}", env!("CARGO_PKG_VERSION"));
     println!("Listening at http://{address}");
-    println!("Identity: http://{address}/api/v1/identity");
-    println!("Device: http://{address}/api/v1/device");
+    println!("Pairing info: http://{address}/api/v1/pairing/info");
 
     axum::serve(listener, app)
         .await
@@ -58,6 +80,18 @@ async fn get_device(State(state): State<Arc<AppState>>) -> Json<Device> {
     Json(state.device.clone())
 }
 
+async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json<PairingInfo> {
+    Json(PairingInfo {
+        protocol_version: 1,
+        identity: state.identity.identity.clone(),
+        display_name: state.identity.display_name.clone(),
+        device_id: state.device.device_id.to_string(),
+        device_name: state.device.device_name.clone(),
+        device_type: state.device.device_type.clone(),
+        public_key: state.public_key.clone(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +109,7 @@ mod tests {
                 device_name: "megadesk".to_string(),
                 device_type: "linux-desktop".to_string(),
             },
+            public_key: "test-public-key".to_string(),
         })
     }
 
@@ -101,5 +136,15 @@ mod tests {
 
         assert_eq!(response.device_name, "megadesk");
         assert_eq!(response.device_type, "linux-desktop");
+    }
+
+    #[tokio::test]
+    async fn pairing_info_contains_public_device_identity() {
+        let Json(response) = get_pairing_info(State(test_state())).await;
+
+        assert_eq!(response.protocol_version, 1);
+        assert_eq!(response.identity, "maxwell.macksie.com");
+        assert_eq!(response.device_name, "megadesk");
+        assert_eq!(response.public_key, "test-public-key");
     }
 }

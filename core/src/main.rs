@@ -23,9 +23,9 @@ async fn start() -> AppResult<()> {
     let identity = load_identity()?;
     let device = load_device()?;
     let device_keys = load_device_keys()?;
-
-    println!("Device public key: {}", device_keys.public_key_base64());
     let config = load_core_config()?;
 
-    server::run(identity, device, config).await
+    let public_key = device_keys.public_key_base64();
+
+    server::run(identity, device, public_key, config).await
 }
