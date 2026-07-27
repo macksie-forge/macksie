@@ -1,0 +1,402 @@
+package com.macksie.home
+
+import android.content.Context
+import android.os.Build
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.UUID
+
+data class CoreInfo(
+    val identity: String,
+    val displayName: String,
+    val deviceName: String,
+    val deviceType: String,
+    val version: String,
+)
+
+data class TrustedDevice(
+    val identity: String,
+    val deviceId: String,
+    val deviceName: String,
+    val deviceType: String,
+)
+
+data class StoredMessage(
+    val messageId: String,
+    val body: String,
+    val acceptedAtUnix: Long,
+)
+
+class DeviceIdentity(context: Context) {
+    private val preferences = context.getSharedPreferences(
+        "macksie_android_device",
+        Context.MODE_PRIVATE,
+    )
+
+    val deviceId: String
+        get() {
+            val existing = preferences.getString("device_id", null)
+
+            if (existing != null) {
+                return existing
+            }
+
+            val generated = UUID.randomUUID().toString()
+
+            preferences.edit()
+                .putString("device_id", generated)
+                .apply()
+
+            return generated
+        }
+
+    val deviceName: String
+        get() {
+            val manufacturer = Build.MANUFACTURER
+                .trim()
+                .replaceFirstChar { character ->
+                    character.uppercase()
+                }
+
+            return "$manufacturer ${Build.MODEL}".trim()
+        }
+
+    val deviceType: String
+        get() = "android"
+
+    val pairedIdentity: String?
+        get() = preferences.getString("paired_identity", null)
+
+    init {
+        ensureKeyPair()
+    }
+
+    fun markPaired(identity: String) {
+        preferences.edit()
+            .putString("paired_identity", identity)
+            .apply()
+    }
+
+    fun publicKeyBase64(): String {
+        return preferences.getString("public_key", null)
+            ?: error("Macksie public key is missing")
+    }
+
+    fun sign(message: ByteArray): String {
+        val privateKeyData = preferences.getString("private_key", null)
+            ?: error("Macksie private key is missing")
+
+        val privateKeyBytes = Base64.decode(
+            privateKeyData,
+            Base64.NO_WRAP,
+        )
+
+        val privateKey = KeyFactory
+            .getInstance("Ed25519")
+            .generatePrivate(
+                PKCS8EncodedKeySpec(privateKeyBytes),
+            )
+
+        val signature = Signature.getInstance("Ed25519")
+
+        signature.initSign(privateKey)
+        signature.update(message)
+
+        return Base64.encodeToString(
+            signature.sign(),
+            Base64.NO_WRAP,
+        )
+    }
+
+    private fun ensureKeyPair() {
+        if (
+            preferences.contains("private_key") &&
+            preferences.contains("public_key")
+        ) {
+            return
+        }
+
+        val keyPair = KeyPairGenerator
+            .getInstance("Ed25519")
+            .generateKeyPair()
+
+        val encodedPublicKey = keyPair.public.encoded
+
+        require(encodedPublicKey.size >= 32) {
+            "Invalid Ed25519 public key"
+        }
+
+        val rawPublicKey = encodedPublicKey.copyOfRange(
+            encodedPublicKey.size - 32,
+            encodedPublicKey.size,
+        )
+
+        preferences.edit()
+            .putString(
+                "private_key",
+                Base64.encodeToString(
+                    keyPair.private.encoded,
+                    Base64.NO_WRAP,
+                ),
+            )
+            .putString(
+                "public_key",
+                Base64.encodeToString(
+                    rawPublicKey,
+                    Base64.NO_WRAP,
+                ),
+            )
+            .apply()
+    }
+}
+
+class MacksieClient(
+    baseUrl: String,
+    private val device: DeviceIdentity,
+) {
+    private val baseUrl = baseUrl.trim().trimEnd('/')
+
+    init {
+        require(
+            this.baseUrl.startsWith("http://") ||
+                this.baseUrl.startsWith("https://"),
+        ) {
+            "Core URL must start with http:// or https://"
+        }
+    }
+
+    suspend fun connect(): CoreInfo = withContext(Dispatchers.IO) {
+        val health = request(
+            method = "GET",
+            path = "/api/v1/health",
+        )
+
+        val pairingInfo = request(
+            method = "GET",
+            path = "/api/v1/pairing/info",
+        )
+
+        CoreInfo(
+            identity = pairingInfo.getString("identity"),
+            displayName = pairingInfo.getString("display_name"),
+            deviceName = pairingInfo.getString("device_name"),
+            deviceType = pairingInfo.getString("device_type"),
+            version = health.getString("version"),
+        )
+    }
+
+    suspend fun pair(code: String): TrustedDevice =
+        withContext(Dispatchers.IO) {
+            require(code.matches(Regex("[0-9]{6}"))) {
+                "Enter the six-digit pairing code"
+            }
+
+            val info = request(
+                method = "GET",
+                path = "/api/v1/pairing/info",
+            )
+
+            val challenge = request(
+                method = "GET",
+                path = "/api/v1/pairing/challenge/$code",
+            )
+
+            val identity = info.getString("identity")
+            val publicKey = device.publicKeyBase64()
+
+            val proof = pairingProof(
+                challenge = challenge.getString("challenge"),
+                identity = identity,
+                deviceId = device.deviceId,
+                deviceName = device.deviceName,
+                deviceType = device.deviceType,
+                publicKey = publicKey,
+            )
+
+            val body = JSONObject()
+                .put("code", code)
+                .put("identity", identity)
+                .put("device_id", device.deviceId)
+                .put("device_name", device.deviceName)
+                .put("device_type", device.deviceType)
+                .put("public_key", publicKey)
+                .put(
+                    "signature",
+                    device.sign(
+                        proof.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+
+            val response = request(
+                method = "POST",
+                path = "/api/v1/pairing/approve",
+                body = body,
+            )
+
+            device.markPaired(identity)
+
+            TrustedDevice(
+                identity = response.getString("identity"),
+                deviceId = response.getString("device_id"),
+                deviceName = response.getString("device_name"),
+                deviceType = response.getString("device_type"),
+            )
+        }
+
+    suspend fun sendMessage(bodyText: String): StoredMessage =
+        withContext(Dispatchers.IO) {
+            require(bodyText.isNotBlank()) {
+                "Write a message first"
+            }
+
+            val info = request(
+                method = "GET",
+                path = "/api/v1/pairing/info",
+            )
+
+            val identity = info.getString("identity")
+            val messageId = UUID.randomUUID().toString()
+            val sentAtUnix = System.currentTimeMillis() / 1000L
+
+            val proof = messageProof(
+                messageId = messageId,
+                identity = identity,
+                senderDeviceId = device.deviceId,
+                body = bodyText,
+                sentAtUnix = sentAtUnix,
+            )
+
+            val requestBody = JSONObject()
+                .put("protocol_version", 1)
+                .put("message_id", messageId)
+                .put("identity", identity)
+                .put("sender_device_id", device.deviceId)
+                .put("body", bodyText)
+                .put("sent_at_unix", sentAtUnix)
+                .put(
+                    "signature",
+                    device.sign(
+                        proof.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+
+            val response = request(
+                method = "POST",
+                path = "/api/v1/messages",
+                body = requestBody,
+            )
+
+            StoredMessage(
+                messageId = response.getString("message_id"),
+                body = response.getString("body"),
+                acceptedAtUnix = response.getLong("accepted_at_unix"),
+            )
+        }
+
+    private fun request(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+    ): JSONObject {
+        val connection = URL("$baseUrl$path")
+            .openConnection() as HttpURLConnection
+
+        connection.requestMethod = method
+        connection.connectTimeout = 8_000
+        connection.readTimeout = 8_000
+        connection.setRequestProperty(
+            "Accept",
+            "application/json",
+        )
+
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json; charset=utf-8",
+            )
+
+            connection.outputStream.use { stream ->
+                stream.write(
+                    body.toString()
+                        .toByteArray(StandardCharsets.UTF_8),
+                )
+            }
+        }
+
+        val responseCode = connection.responseCode
+
+        val responseText = (
+            if (responseCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+        )?.bufferedReader()
+            ?.use { reader -> reader.readText() }
+            .orEmpty()
+
+        connection.disconnect()
+
+        if (responseCode !in 200..299) {
+            val errorMessage = runCatching {
+                JSONObject(responseText).getString("error")
+            }.getOrElse {
+                "Core returned HTTP $responseCode"
+            }
+
+            error(errorMessage)
+        }
+
+        return JSONObject(responseText)
+    }
+
+    private fun pairingProof(
+        challenge: String,
+        identity: String,
+        deviceId: String,
+        deviceName: String,
+        deviceType: String,
+        publicKey: String,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","challenge":${quote(challenge)}""")
+            append(""","identity":${quote(identity)}""")
+            append(""","device_id":${quote(deviceId)}""")
+            append(""","device_name":${quote(deviceName)}""")
+            append(""","device_type":${quote(deviceType)}""")
+            append(""","public_key":${quote(publicKey)}}""")
+        }
+    }
+
+    private fun messageProof(
+        messageId: String,
+        identity: String,
+        senderDeviceId: String,
+        body: String,
+        sentAtUnix: Long,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","message_id":${quote(messageId)}""")
+            append(""","identity":${quote(identity)}""")
+            append(""","sender_device_id":${quote(senderDeviceId)}""")
+            append(""","body":${quote(body)}""")
+            append(""","sent_at_unix":$sentAtUnix}""")
+        }
+    }
+
+    private fun quote(value: String): String {
+        return JSONObject.quote(value)
+    }
+}
