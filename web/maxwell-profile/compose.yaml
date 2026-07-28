@@ -1,0 +1,8 @@
+services:
+  maxwell-profile:
+    build:
+      context: .
+    container_name: maxwell-profile
+    restart: unless-stopped
+    ports:
+      - "8095:80"

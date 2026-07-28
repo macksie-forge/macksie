@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7116b8"/>
+      <stop offset=".5" stop-color="#004dbb"/>
+      <stop offset="1" stop-color="#00a5a5"/>
+    </linearGradient>
+
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#fff" stroke-opacity=".13"/>
+    </pattern>
+  </defs>
+
+  <rect width="500" height="500" fill="url(#bg)"/>
+  <rect width="500" height="500" fill="url(#grid)"/>
+
+  <circle cx="250" cy="205" r="112" fill="#ffe500" stroke="#101020" stroke-width="15"/>
+  <path d="M145 197Q165 65 250 82Q354 68 363 203Q318 151 251 151Q182 151 145 197Z"
+        fill="#171717"/>
+
+  <circle cx="210" cy="207" r="12" fill="#111"/>
+  <circle cx="291" cy="207" r="12" fill="#111"/>
+
+  <path d="M202 257Q250 295 302 255" fill="none" stroke="#111" stroke-width="13"
+        stroke-linecap="round"/>
+
+  <path d="M110 485Q128 330 250 330Q375 330 393 485Z"
+        fill="#101020" stroke="#00e5ff" stroke-width="12"/>
+
+  <text x="250" y="423" text-anchor="middle"
+        fill="#ffe500" font-family="Arial Black, sans-serif"
+        font-size="48" transform="rotate(-3 250 423)">MAXWELL</text>
+
+  <text x="250" y="469" text-anchor="middle"
+        fill="#fff" font-family="Courier New, monospace"
+        font-size="21">OWNER OF THIS NODE</text>
+
+  <text x="25" y="42" fill="#fff" font-size="26">★</text>
+  <text x="430" y="70" fill="#ffe500" font-size="35">✦</text>
+  <text x="50" y="335" fill="#ff39cb" font-size="40">★</text>
+  <text x="419" y="320" fill="#76ff67" font-size="32">✦</text>
+</svg>
