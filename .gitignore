@@ -6,3 +6,5 @@ build/
 target/
 
 web/maxwell-profile/data/
+__pycache__/
+*.py[cod]
