@@ -56,7 +56,7 @@ function renderModules(modules) {
 
 async function loadProfile() {
     try {
-        const response = await fetch("/profile.json", {
+        const response = await fetch("/api/profile", {
             cache: "no-store"
         });
 

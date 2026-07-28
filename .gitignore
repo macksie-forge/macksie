@@ -4,3 +4,5 @@
 *.log
 build/
 target/
+
+web/maxwell-profile/data/
