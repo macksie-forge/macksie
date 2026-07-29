@@ -53,6 +53,16 @@ forge public:
 3. Add exact redirects for `/git` on `macksie.com` and
    `maxwell.macksie.com`.
 
+The current server uses Nginx Proxy Manager. Its database owns the proxy-host
+and certificate records; `scripts/render-forgejo-proxy.sh` renders the
+corresponding Nginx configuration after those records exist. The script is
+specific to the current host IDs and validates the complete Nginx
+configuration before reloading it.
+
+The founder names `maxwell` and `scarlett` are reserved during deployment.
+Scarlett's initial account is restricted, private, email-private, and
+activity-private until Maxwell deliberately changes those protections.
+
 Back up `data/` as one unit. A useful backup must contain the database,
 repositories, generated secrets, avatars, and attachments, even when some
 features are disabled.
