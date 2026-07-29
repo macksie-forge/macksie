@@ -13,6 +13,67 @@ struct DirectoryEntry {
     public_key: String,
 }
 
+/// A request from a locally-trusted device, asking its own Core to relay
+/// a message outward to another identity. Verified against the device's
+/// already-trusted public key (see `pairing.rs`) — distinct from the
+/// Core-to-Core signing used for the `FederatedMessage` itself.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct RelaySendRequest {
+    pub protocol_version: u8,
+    pub message_id: String,
+    pub sender_device_id: String,
+    pub to_identity: String,
+    pub body: String,
+    pub sent_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct RelaySendProof<'a> {
+    protocol_version: u8,
+    message_id: &'a str,
+    sender_device_id: &'a str,
+    to_identity: &'a str,
+    body: &'a str,
+    sent_at_unix: u64,
+}
+
+impl RelaySendRequest {
+    pub fn verify(&self, device_public_key_base64: &str) -> AppResult<()> {
+        let public_key_data = STANDARD
+            .decode(device_public_key_base64)
+            .map_err(|error| format!("Invalid device public key encoding: {error}"))?;
+
+        let public_key_bytes: [u8; 32] = public_key_data
+            .try_into()
+            .map_err(|_| "Device public key must contain 32 bytes".to_string())?;
+
+        let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+            .map_err(|error| format!("Invalid device Ed25519 key: {error}"))?;
+
+        let signature_data = STANDARD
+            .decode(&self.signature)
+            .map_err(|error| format!("Invalid signature encoding: {error}"))?;
+
+        let signature = Signature::from_slice(&signature_data)
+            .map_err(|error| format!("Invalid signature: {error}"))?;
+
+        let proof = serde_json::to_vec(&RelaySendProof {
+            protocol_version: self.protocol_version,
+            message_id: &self.message_id,
+            sender_device_id: &self.sender_device_id,
+            to_identity: &self.to_identity,
+            body: &self.body,
+            sent_at_unix: self.sent_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize relay proof: {error}"))?;
+
+        verifying_key
+            .verify_strict(&proof, &signature)
+            .map_err(|_| "Relay request signature verification failed".to_string())
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct FederatedMessage {
     pub protocol_version: u8,
@@ -322,6 +383,73 @@ mod tests {
 
         let error = verify_federated_message(&message, &public_key)
             .expect_err("tampered message must fail");
+
+        assert!(error.contains("signature verification failed"));
+    }
+
+    #[test]
+    fn verifies_correctly_signed_relay_request() {
+        let key = generate_key();
+
+        let mut request = RelaySendRequest {
+            protocol_version: 1,
+            message_id: Uuid::new_v4().to_string(),
+            sender_device_id: Uuid::new_v4().to_string(),
+            to_identity: "scarlett.macksie.com".to_string(),
+            body: "hi scarlett".to_string(),
+            sent_at_unix: 1,
+            signature: String::new(),
+        };
+
+        let proof = serde_json::to_vec(&RelaySendProof {
+            protocol_version: request.protocol_version,
+            message_id: &request.message_id,
+            sender_device_id: &request.sender_device_id,
+            to_identity: &request.to_identity,
+            body: &request.body,
+            sent_at_unix: request.sent_at_unix,
+        })
+        .expect("serialize proof");
+
+        let signature: Signature = key.sign(&proof);
+        request.signature = STANDARD.encode(signature.to_bytes());
+
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+        request.verify(&public_key).expect("valid relay request must verify");
+    }
+
+    #[test]
+    fn rejects_tampered_relay_request() {
+        let key = generate_key();
+
+        let mut request = RelaySendRequest {
+            protocol_version: 1,
+            message_id: Uuid::new_v4().to_string(),
+            sender_device_id: Uuid::new_v4().to_string(),
+            to_identity: "scarlett.macksie.com".to_string(),
+            body: "hi scarlett".to_string(),
+            sent_at_unix: 1,
+            signature: String::new(),
+        };
+
+        let proof = serde_json::to_vec(&RelaySendProof {
+            protocol_version: request.protocol_version,
+            message_id: &request.message_id,
+            sender_device_id: &request.sender_device_id,
+            to_identity: &request.to_identity,
+            body: &request.body,
+            sent_at_unix: request.sent_at_unix,
+        })
+        .expect("serialize proof");
+
+        let signature: Signature = key.sign(&proof);
+        request.signature = STANDARD.encode(signature.to_bytes());
+        request.body = "tampered".to_string();
+
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+        let error = request
+            .verify(&public_key)
+            .expect_err("tampered relay request must fail");
 
         assert!(error.contains("signature verification failed"));
     }

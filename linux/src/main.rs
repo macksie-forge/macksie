@@ -74,6 +74,23 @@ struct StoredMessage {
     signature: String,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+struct RelaySendRequest {
+    protocol_version: u8,
+    message_id: String,
+    sender_device_id: String,
+    to_identity: String,
+    body: String,
+    sent_at_unix: u64,
+    signature: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct RelaySendResponse {
+    sent: bool,
+    to_identity: String,
+}
+
 #[derive(Deserialize, Serialize)]
 struct ClientDevice {
     device_id: Uuid,
@@ -109,6 +126,16 @@ struct MessageProof<'a> {
     message_id: &'a str,
     identity: &'a str,
     sender_device_id: &'a str,
+    body: &'a str,
+    sent_at_unix: u64,
+}
+
+#[derive(Serialize)]
+struct RelayProof<'a> {
+    protocol_version: u8,
+    message_id: &'a str,
+    sender_device_id: &'a str,
+    to_identity: &'a str,
     body: &'a str,
     sent_at_unix: u64,
 }
@@ -157,6 +184,24 @@ fn run() -> AppResult<()> {
             let messages = list_messages(&client, &base_url)?;
             print_json("MESSAGES", &messages)?;
         }
+        "relay" => {
+            let to_identity = arguments.get(2).ok_or_else(|| {
+                "Usage: macksie-client relay BASE_URL TO_IDENTITY MESSAGE".to_string()
+            })?;
+
+            if arguments.len() < 4 {
+                return Err(
+                    "Usage: macksie-client relay BASE_URL TO_IDENTITY MESSAGE".to_string(),
+                );
+            }
+
+            let relay_body = arguments[3..].join(" ");
+
+            let result =
+                relay_message(&client, &base_url, &device, &keys, to_identity, &relay_body)?;
+
+            print_json("RELAYED", &result)?;
+        }
         "demo" => {
             let trusted = pair(&client, &base_url, &device, &keys)?;
             print_json("PAIRED DEVICE", &trusted)?;
@@ -169,7 +214,8 @@ fn run() -> AppResult<()> {
         }
         _ => {
             return Err("Usage: macksie-client [demo|pair|send|messages] \
-                 [BASE_URL] [MESSAGE]"
+                 [BASE_URL] [MESSAGE], or \
+                 macksie-client relay BASE_URL TO_IDENTITY MESSAGE"
                 .to_string());
         }
     }
@@ -261,6 +307,42 @@ fn send_message(
 
 fn list_messages(client: &Client, base_url: &str) -> AppResult<Vec<StoredMessage>> {
     get_json(client, &format!("{base_url}/api/v1/messages"))
+}
+
+/// Asks this device's own Core (at `base_url`) to relay a message to a
+/// *different* Macksie identity via the directory. Requires this device
+/// to already be paired with that Core.
+fn relay_message(
+    client: &Client,
+    base_url: &str,
+    device: &ClientDevice,
+    keys: &ClientKeys,
+    to_identity: &str,
+    body: &str,
+) -> AppResult<RelaySendResponse> {
+    let mut request = RelaySendRequest {
+        protocol_version: 1,
+        message_id: Uuid::new_v4().to_string(),
+        sender_device_id: device.device_id.to_string(),
+        to_identity: to_identity.to_string(),
+        body: body.to_string(),
+        sent_at_unix: now_unix()?,
+        signature: String::new(),
+    };
+
+    let proof = serde_json::to_vec(&RelayProof {
+        protocol_version: request.protocol_version,
+        message_id: &request.message_id,
+        sender_device_id: &request.sender_device_id,
+        to_identity: &request.to_identity,
+        body: &request.body,
+        sent_at_unix: request.sent_at_unix,
+    })
+    .map_err(|error| format!("Could not serialize relay proof: {error}"))?;
+
+    request.signature = keys.sign_base64(&proof);
+
+    post_json(client, &format!("{base_url}/api/v1/federation/send"), &request)
 }
 
 fn get_json<T: DeserializeOwned>(client: &Client, url: &str) -> AppResult<T> {

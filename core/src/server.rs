@@ -1,8 +1,9 @@
 use crate::{
     config::CoreConfig,
+    crypto::DeviceKeys,
     device::Device,
     error::AppResult,
-    federation::{FederatedMessage, FederationClient, verify_federated_message},
+    federation::{FederatedMessage, FederationClient, RelaySendRequest, verify_federated_message},
     identity::Identity,
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
@@ -28,7 +29,7 @@ const LAN_HTML: &str = include_str!("../web/lan.html");
 struct AppState {
     identity: Identity,
     device: Device,
-    public_key: String,
+    device_keys: DeviceKeys,
     pairing: PairingManager,
     messages: MessageStore,
     network: NetworkInfo,
@@ -60,7 +61,7 @@ type ApiResult<T> = Result<Json<T>, ApiError>;
 pub async fn run(
     identity: Identity,
     device: Device,
-    public_key: String,
+    device_keys: DeviceKeys,
     pairing: PairingManager,
     messages: MessageStore,
     config: CoreConfig,
@@ -86,7 +87,7 @@ pub async fn run(
     let state = Arc::new(AppState {
         identity,
         device,
-        public_key,
+        device_keys,
         pairing,
         messages,
         network,
@@ -150,6 +151,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
             "/api/v1/federation/messages",
             post(post_federated_message),
         )
+        .route("/api/v1/federation/send", post(post_federation_send))
         .with_state(state)
 }
 
@@ -217,7 +219,7 @@ async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json<PairingInf
         device_id: state.device.device_id.to_string(),
         device_name: state.device.device_name.clone(),
         device_type: state.device.device_type.clone(),
-        public_key: state.public_key.clone(),
+        public_key: state.device_keys.public_key_base64(),
     })
 }
 
@@ -328,6 +330,51 @@ async fn post_federated_message(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
+/// A trusted local device asks this Core to relay a message outward to
+/// another identity. The device's request is verified against the same
+/// trusted-device list used by `/api/v1/messages`; the outgoing message
+/// itself is then signed with this Core's own identity key.
+async fn post_federation_send(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<RelaySendRequest>,
+) -> ApiResult<Value> {
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let trusted = state
+        .pairing
+        .trusted_devices()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    let device = trusted
+        .iter()
+        .find(|device| device.device_id == request.sender_device_id)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Sender device is not trusted"))?;
+
+    request
+        .verify(&device.public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    federation
+        .send(
+            &state.identity.identity,
+            &request.to_identity,
+            &request.body,
+            &state.device_keys,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+
+    Ok(Json(json!({
+        "sent": true,
+        "to_identity": request.to_identity
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,6 +382,10 @@ mod tests {
     use uuid::Uuid;
 
     fn test_state() -> Arc<AppState> {
+        test_state_with_federation(None)
+    }
+
+    fn test_state_with_federation(federation: Option<FederationClient>) -> Arc<AppState> {
         let suffix = Uuid::new_v4();
 
         Arc::new(AppState {
@@ -348,7 +399,10 @@ mod tests {
                 device_name: "megadesk".to_string(),
                 device_type: "linux-desktop".to_string(),
             },
-            public_key: "test-public-key".to_string(),
+            device_keys: crate::crypto::load_or_create_device_keys(
+                &std::env::temp_dir().join(format!("macksie-keys-test-{suffix}.json")),
+            )
+            .expect("test device keys"),
             pairing: PairingManager::load_from_path(
                 PathBuf::from(
                     std::env::temp_dir().join(format!("macksie-trusted-test-{suffix}.json")),
@@ -366,7 +420,7 @@ mod tests {
                 lan_url: Some("http://192.168.1.50:7332".to_string()),
                 lan_port: 7332,
             },
-            federation: None,
+            federation,
         })
     }
 
@@ -387,10 +441,12 @@ mod tests {
 
     #[tokio::test]
     async fn pairing_info_returns_public_information() {
-        let Json(response) = get_pairing_info(State(test_state())).await;
+        let state = test_state();
+        let expected_public_key = state.device_keys.public_key_base64();
+        let Json(response) = get_pairing_info(State(state)).await;
 
         assert_eq!(response.protocol_version, 1);
-        assert_eq!(response.public_key, "test-public-key");
+        assert_eq!(response.public_key, expected_public_key);
     }
 
     #[tokio::test]
@@ -449,6 +505,50 @@ mod tests {
         let error = post_federated_message(State(state), Json(message))
             .await
             .expect_err("must reject a message addressed to someone else");
+
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn federation_send_rejected_when_federation_unconfigured() {
+        let state = test_state();
+
+        let request = RelaySendRequest {
+            protocol_version: 1,
+            message_id: uuid::Uuid::new_v4().to_string(),
+            sender_device_id: uuid::Uuid::new_v4().to_string(),
+            to_identity: "scarlett.macksie.com".to_string(),
+            body: "hi scarlett".to_string(),
+            sent_at_unix: 1,
+            signature: "sig".to_string(),
+        };
+
+        let error = post_federation_send(State(state), Json(request))
+            .await
+            .expect_err("must fail without federation configured");
+
+        assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn federation_send_rejected_for_untrusted_device() {
+        let state = test_state_with_federation(Some(FederationClient::new(
+            "http://127.0.0.1:1".to_string(),
+        )));
+
+        let request = RelaySendRequest {
+            protocol_version: 1,
+            message_id: uuid::Uuid::new_v4().to_string(),
+            sender_device_id: uuid::Uuid::new_v4().to_string(),
+            to_identity: "scarlett.macksie.com".to_string(),
+            body: "hi scarlett".to_string(),
+            sent_at_unix: 1,
+            signature: "sig".to_string(),
+        };
+
+        let error = post_federation_send(State(state), Json(request))
+            .await
+            .expect_err("must reject an untrusted device");
 
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }

@@ -302,6 +302,59 @@ class MacksieClient(
             )
         }
 
+    /**
+     * Asks this phone's own Core to relay a message to a *different*
+     * Macksie identity (e.g. "scarlett.macksie.com"), via the Macksie
+     * Directory. Requires this device to already be paired and requires
+     * the Core to have federation configured (directory_url/public_address).
+     */
+    suspend fun sendFederatedMessage(
+        toIdentity: String,
+        bodyText: String,
+    ): String =
+        withContext(Dispatchers.IO) {
+            require(toIdentity.isNotBlank()) {
+                "Enter the identity to message"
+            }
+
+            require(bodyText.isNotBlank()) {
+                "Write a message first"
+            }
+
+            val messageId = UUID.randomUUID().toString()
+            val sentAtUnix = System.currentTimeMillis() / 1000L
+
+            val proof = relayProof(
+                messageId = messageId,
+                senderDeviceId = device.deviceId,
+                toIdentity = toIdentity,
+                body = bodyText,
+                sentAtUnix = sentAtUnix,
+            )
+
+            val requestBody = JSONObject()
+                .put("protocol_version", 1)
+                .put("message_id", messageId)
+                .put("sender_device_id", device.deviceId)
+                .put("to_identity", toIdentity)
+                .put("body", bodyText)
+                .put("sent_at_unix", sentAtUnix)
+                .put(
+                    "signature",
+                    device.sign(
+                        proof.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+
+            val response = request(
+                method = "POST",
+                path = "/api/v1/federation/send",
+                body = requestBody,
+            )
+
+            response.getString("to_identity")
+        }
+
     private fun request(
         method: String,
         path: String,
@@ -391,6 +444,23 @@ class MacksieClient(
             append(""","message_id":${quote(messageId)}""")
             append(""","identity":${quote(identity)}""")
             append(""","sender_device_id":${quote(senderDeviceId)}""")
+            append(""","body":${quote(body)}""")
+            append(""","sent_at_unix":$sentAtUnix}""")
+        }
+    }
+
+    private fun relayProof(
+        messageId: String,
+        senderDeviceId: String,
+        toIdentity: String,
+        body: String,
+        sentAtUnix: Long,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","message_id":${quote(messageId)}""")
+            append(""","sender_device_id":${quote(senderDeviceId)}""")
+            append(""","to_identity":${quote(toIdentity)}""")
             append(""","body":${quote(body)}""")
             append(""","sent_at_unix":$sentAtUnix}""")
         }

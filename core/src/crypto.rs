@@ -45,7 +45,7 @@ pub fn load_device_keys() -> AppResult<DeviceKeys> {
     load_or_create_device_keys(&path)
 }
 
-fn load_or_create_device_keys(path: &Path) -> AppResult<DeviceKeys> {
+pub(crate) fn load_or_create_device_keys(path: &Path) -> AppResult<DeviceKeys> {
     if path.exists() {
         fs::set_permissions(path, fs::Permissions::from_mode(0o600))
             .map_err(|error| format!("Could not secure {}: {error}", path.display()))?;

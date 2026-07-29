@@ -7,5 +7,6 @@ target/
 
 web/maxwell-profile/data/
 web/maxwell-profile/.env
+directory/data/
 __pycache__/
 *.py[cod]

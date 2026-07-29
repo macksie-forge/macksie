@@ -98,6 +98,14 @@ private fun MacksieScreen(device: DeviceIdentity) {
         )
     }
 
+    var targetIdentity by remember {
+        mutableStateOf("")
+    }
+
+    var federatedMessage by remember {
+        mutableStateOf("")
+    }
+
     var coreInfo by remember {
         mutableStateOf<CoreInfo?>(null)
     }
@@ -319,6 +327,77 @@ private fun MacksieScreen(device: DeviceIdentity) {
                 ) {
                     Text(
                         text = "SEND SIGNED MESSAGE",
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+            }
+
+            MacksieCard(title = "4 · SEND TO ANOTHER IDENTITY") {
+                Text(
+                    text = "Ask this phone's Core to relay a message to someone else's Macksie identity, through the directory.",
+                    color = MacksieMuted,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = targetIdentity,
+                    onValueChange = { value ->
+                        targetIdentity = value
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = {
+                        Text("Their identity")
+                    },
+                    placeholder = {
+                        Text("scarlett.macksie.com")
+                    },
+                    singleLine = true,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = federatedMessage,
+                    onValueChange = { value ->
+                        federatedMessage = value
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = {
+                        Text("Message")
+                    },
+                    minLines = 3,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    enabled = (
+                        !busy &&
+                            coreUrl.isNotBlank() &&
+                            targetIdentity.isNotBlank() &&
+                            federatedMessage.isNotBlank()
+                        ),
+                    onClick = {
+                        perform("Relaying message through the directory…") {
+                            val sentTo = MacksieClient(
+                                coreUrl,
+                                device,
+                            ).sendFederatedMessage(
+                                targetIdentity,
+                                federatedMessage,
+                            )
+
+                            "Message relayed to $sentTo"
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MacksieYellow,
+                        contentColor = Color.Black,
+                    ),
+                ) {
+                    Text(
+                        text = "SEND ACROSS MACKSIE",
                         fontWeight = FontWeight.Black,
                     )
                 }

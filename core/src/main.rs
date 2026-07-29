@@ -97,16 +97,7 @@ async fn start() -> AppResult<()> {
         }
     };
 
-    server::run(
-        identity,
-        device,
-        device_keys.public_key_base64(),
-        pairing,
-        messages,
-        config,
-        federation,
-    )
-    .await
+    server::run(identity, device, device_keys, pairing, messages, config, federation).await
 }
 
 fn spawn_directory_registration(
