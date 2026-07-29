@@ -1,8 +1,8 @@
-use crate::error::AppResult;
+use crate::{error::AppResult, paths::state_dir};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -12,9 +12,7 @@ pub struct Identity {
     pub display_name: String,
 }
 
-pub fn load_identity() -> AppResult<Identity> {
-    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
-
+pub fn load_identity(base_dir: Option<&Path>) -> AppResult<Identity> {
     let username = env::var("USER").unwrap_or_else(|_| "user".to_string());
 
     let hostname =
@@ -25,10 +23,7 @@ pub fn load_identity() -> AppResult<Identity> {
         value => value,
     };
 
-    let path = PathBuf::from(home)
-        .join(".config")
-        .join("macksie")
-        .join("identity.json");
+    let path = state_dir(base_dir)?.join("identity.json");
 
     load_or_create_identity(&path, &username, node_name)
 }

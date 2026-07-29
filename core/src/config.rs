@@ -1,8 +1,8 @@
-use crate::error::AppResult;
+use crate::{error::AppResult, paths::state_dir};
 use serde::{Deserialize, Serialize};
 use std::{
-    env, fs,
-    path::{Path, PathBuf},
+    fs,
+    path::Path,
 };
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -63,13 +63,8 @@ impl Default for CoreConfig {
     }
 }
 
-pub fn load_core_config() -> AppResult<CoreConfig> {
-    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
-
-    let path = PathBuf::from(home)
-        .join(".config")
-        .join("macksie")
-        .join("core.json");
+pub fn load_core_config(base_dir: Option<&Path>) -> AppResult<CoreConfig> {
+    let path = state_dir(base_dir)?.join("core.json");
 
     load_or_create_core_config(&path)
 }

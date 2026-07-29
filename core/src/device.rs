@@ -1,9 +1,6 @@
-use crate::error::AppResult;
+use crate::{error::AppResult, paths::state_dir};
 use serde::{Deserialize, Serialize};
-use std::{
-    env, fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::Path};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -13,9 +10,7 @@ pub struct Device {
     pub device_type: String,
 }
 
-pub fn load_device() -> AppResult<Device> {
-    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
-
+pub fn load_device(base_dir: Option<&Path>, device_type: &str) -> AppResult<Device> {
     let hostname =
         fs::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
 
@@ -24,12 +19,9 @@ pub fn load_device() -> AppResult<Device> {
         value => value,
     };
 
-    let path = PathBuf::from(home)
-        .join(".config")
-        .join("macksie")
-        .join("device.json");
+    let path = state_dir(base_dir)?.join("device.json");
 
-    load_or_create_device(&path, device_name, "linux-desktop")
+    load_or_create_device(&path, device_name, device_type)
 }
 
 fn load_or_create_device(path: &Path, device_name: &str, device_type: &str) -> AppResult<Device> {

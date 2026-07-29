@@ -1,14 +1,14 @@
-use crate::error::AppResult;
+use crate::{error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, Signer, SigningKey};
 use getrandom::{SysRng, rand_core::UnwrapErr};
 use serde::{Deserialize, Serialize};
 use std::{
-    env, fs,
+    fs,
     fs::OpenOptions,
     io::Write,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -34,13 +34,8 @@ impl DeviceKeys {
     }
 }
 
-pub fn load_device_keys() -> AppResult<DeviceKeys> {
-    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
-
-    let path = PathBuf::from(home)
-        .join(".config")
-        .join("macksie")
-        .join("keys.json");
+pub fn load_device_keys(base_dir: Option<&Path>) -> AppResult<DeviceKeys> {
+    let path = state_dir(base_dir)?.join("keys.json");
 
     load_or_create_device_keys(&path)
 }

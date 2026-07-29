@@ -1,9 +1,9 @@
-use crate::{error::AppResult, pairing::TrustedDevice};
+use crate::{error::AppResult, pairing::TrustedDevice, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
-    env, fs,
+    fs,
     fs::OpenOptions,
     io::Write,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
@@ -58,13 +58,8 @@ pub struct MessageStore {
     messages: Mutex<Vec<StoredMessage>>,
 }
 
-pub fn load_message_store() -> AppResult<MessageStore> {
-    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
-
-    let path = PathBuf::from(home)
-        .join(".config")
-        .join("macksie")
-        .join("messages.json");
+pub fn load_message_store(base_dir: Option<&Path>) -> AppResult<MessageStore> {
+    let path = state_dir(base_dir)?.join("messages.json");
 
     MessageStore::load_from_path(path)
 }

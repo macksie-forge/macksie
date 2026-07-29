@@ -21,7 +21,7 @@ use std::{
     net::{IpAddr, UdpSocket},
     sync::Arc,
 };
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, sync::watch};
 
 const DASHBOARD_HTML: &str = include_str!("../web/index.html");
 const LAN_HTML: &str = include_str!("../web/lan.html");
@@ -58,7 +58,18 @@ struct PairingInfo {
 type ApiError = (StatusCode, Json<Value>);
 type ApiResult<T> = Result<Json<T>, ApiError>;
 
-pub async fn run(
+/// A Core that has already bound its listening socket(s) — binding happens
+/// here, up front, so a port-already-in-use error surfaces immediately to
+/// the caller rather than being silently lost inside a background task.
+/// Call [`serve`](BoundCore::serve) to actually start handling requests.
+pub struct BoundCore {
+    state: Arc<AppState>,
+    local_listener: TcpListener,
+    lan_listener: Option<TcpListener>,
+}
+
+/// Binds Core's listening socket(s) without serving any requests yet.
+pub async fn bind(
     identity: Identity,
     device: Device,
     device_keys: DeviceKeys,
@@ -66,7 +77,7 @@ pub async fn run(
     messages: MessageStore,
     config: CoreConfig,
     federation: Option<FederationClient>,
-) -> AppResult<()> {
+) -> AppResult<BoundCore> {
     let local_address = format!("{}:{}", config.listen_address, config.listen_port);
 
     let lan_ip = local_ipv4();
@@ -102,9 +113,11 @@ pub async fn run(
     println!("Private dashboard: http://{local_address}");
 
     if !config.lan_enabled {
-        return axum::serve(local_listener, build_local_router(state))
-            .await
-            .map_err(|error| format!("Macksie Core failed: {error}"));
+        return Ok(BoundCore {
+            state,
+            local_listener,
+            lan_listener: None,
+        });
     }
 
     let lan_address = format!("{}:{}", config.lan_address, config.lan_port);
@@ -119,13 +132,56 @@ pub async fn run(
         println!("Phone gateway listening on {lan_address}");
     }
 
-    let local_server = axum::serve(local_listener, build_local_router(state.clone()));
+    Ok(BoundCore {
+        state,
+        local_listener,
+        lan_listener: Some(lan_listener),
+    })
+}
 
-    let lan_server = axum::serve(lan_listener, build_lan_router(state));
+impl BoundCore {
+    pub async fn serve(self, shutdown: watch::Receiver<bool>) -> AppResult<()> {
+        let Some(lan_listener) = self.lan_listener else {
+            return axum::serve(self.local_listener, build_local_router(self.state))
+                .with_graceful_shutdown(wait_for_shutdown(shutdown))
+                .await
+                .map_err(|error| format!("Macksie Core failed: {error}"));
+        };
 
-    tokio::try_join!(local_server, lan_server)
-        .map(|_| ())
-        .map_err(|error| format!("Macksie Core server failed: {error}"))
+        let local_server =
+            axum::serve(self.local_listener, build_local_router(self.state.clone()))
+                .with_graceful_shutdown(wait_for_shutdown(shutdown.clone()));
+
+        let lan_server = axum::serve(lan_listener, build_lan_router(self.state))
+            .with_graceful_shutdown(wait_for_shutdown(shutdown));
+
+        tokio::try_join!(local_server, lan_server)
+            .map(|_| ())
+            .map_err(|error| format!("Macksie Core server failed: {error}"))
+    }
+}
+
+/// Convenience wrapper: bind then serve immediately, blocking until shutdown.
+/// Used by the standalone binary; embedding hosts should call [`bind`] and
+/// [`BoundCore::serve`] separately so bind errors surface before spawning.
+pub async fn run(
+    identity: Identity,
+    device: Device,
+    device_keys: DeviceKeys,
+    pairing: PairingManager,
+    messages: MessageStore,
+    config: CoreConfig,
+    federation: Option<FederationClient>,
+    shutdown: watch::Receiver<bool>,
+) -> AppResult<()> {
+    bind(identity, device, device_keys, pairing, messages, config, federation)
+        .await?
+        .serve(shutdown)
+        .await
+}
+
+async fn wait_for_shutdown(mut shutdown: watch::Receiver<bool>) {
+    let _ = shutdown.wait_for(|value| *value).await;
 }
 
 fn build_local_router(state: Arc<AppState>) -> Router {

@@ -44,7 +44,7 @@ pub fn create(project: &Project) -> Result<PathBuf, String> {
     system(
         &mut report,
         "Core",
-        project.exists("core/macksie-core/Cargo.toml"),
+        project.exists("core/Cargo.toml"),
     );
     system(
         &mut report,

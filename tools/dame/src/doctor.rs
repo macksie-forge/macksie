@@ -28,7 +28,7 @@ pub fn print(project: &Project) {
             .arg("check")
             .arg("--quiet")
             .arg("--manifest-path")
-            .arg(project.root.join("core/macksie-core/Cargo.toml")),
+            .arg(project.root.join("core/Cargo.toml")),
         "/tmp/dame-core-check.log",
     );
 

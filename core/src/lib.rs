@@ -1,0 +1,114 @@
+pub mod config;
+pub mod crypto;
+pub mod device;
+pub mod error;
+pub mod federation;
+pub mod identity;
+pub mod message;
+pub mod pairing;
+mod paths;
+pub mod security_log;
+pub mod server;
+
+use error::AppResult;
+use federation::FederationClient;
+use std::{path::PathBuf, time::Duration};
+use tokio::sync::watch;
+
+const DIRECTORY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
+
+/// A running, embedded Core. Dropping this without calling [`stop`] just
+/// leaves the server running — call `stop` for a clean shutdown (used by
+/// hosts that embed Core in their own process, like Tauri or Android, and
+/// need to stop it when the app quits).
+///
+/// [`stop`]: CoreHandle::stop
+pub struct CoreHandle {
+    shutdown_tx: watch::Sender<bool>,
+    task: tokio::task::JoinHandle<AppResult<()>>,
+}
+
+impl CoreHandle {
+    pub async fn stop(self) -> AppResult<()> {
+        let _ = self.shutdown_tx.send(true);
+
+        self.task
+            .await
+            .map_err(|error| format!("Core task panicked: {error}"))?
+    }
+}
+
+/// Starts Core embedded in the current process, returning immediately with a
+/// handle to stop it later. `base_dir`, when given, is where this Core's
+/// state lives (an embedding host's own private data directory); `None`
+/// falls back to `$HOME/.config/macksie`, matching the standalone binary.
+/// `device_type` identifies what kind of device this is (e.g.
+/// `"linux-desktop"`, `"android"`).
+pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<CoreHandle> {
+    let base_dir_ref = base_dir.as_deref();
+
+    let identity = identity::load_identity(base_dir_ref)?;
+    let device = device::load_device(base_dir_ref, device_type)?;
+    let device_keys = crypto::load_device_keys(base_dir_ref)?;
+    let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
+    let messages = message::load_message_store(base_dir_ref)?;
+    let config = config::load_core_config(base_dir_ref)?;
+
+    let federation = match (&config.directory_url, &config.public_address) {
+        (Some(directory_url), Some(public_address)) => {
+            let client = FederationClient::new(directory_url.clone());
+
+            spawn_directory_registration(
+                client.clone(),
+                identity.identity.clone(),
+                public_address.clone(),
+                device_keys.clone(),
+            );
+
+            Some(client)
+        }
+        (None, None) => None,
+        _ => {
+            return Err(
+                "directory_url and public_address must both be set to enable federation"
+                    .to_string(),
+            );
+        }
+    };
+
+    let bound = server::bind(
+        identity,
+        device,
+        device_keys,
+        pairing,
+        messages,
+        config,
+        federation,
+    )
+    .await?;
+
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let task = tokio::spawn(bound.serve(shutdown_rx));
+
+    Ok(CoreHandle { shutdown_tx, task })
+}
+
+fn spawn_directory_registration(
+    client: FederationClient,
+    identity: String,
+    public_address: String,
+    device_keys: crypto::DeviceKeys,
+) {
+    tokio::spawn(async move {
+        loop {
+            if let Err(error) = client
+                .register(&identity, &public_address, &device_keys)
+                .await
+            {
+                eprintln!("Directory registration failed: {error}");
+            }
+
+            tokio::time::sleep(DIRECTORY_REFRESH_INTERVAL).await;
+        }
+    });
+}

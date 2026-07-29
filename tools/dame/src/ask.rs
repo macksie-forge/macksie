@@ -74,7 +74,7 @@ pub fn create(project: &Project, provider: &str, goal: &str) -> Result<PathBuf, 
         writeln!(
             prompt,
             "- Rust Core: {}",
-            state(project.exists("core/macksie-core/Cargo.toml"))
+            state(project.exists("core/Cargo.toml"))
         )
         .unwrap();
         writeln!(

@@ -26,7 +26,7 @@ pub fn print(project: &Project) {
 
         println!();
         println!("Systems");
-        show("Core", project.exists("core/macksie-core/Cargo.toml"));
+        show("Core", project.exists("core/Cargo.toml"));
         show("Frontend", project.exists("frontend/package.json"));
         show("Website", project.exists("web/index.html"));
         show("Plugins", project.exists("plugins"));

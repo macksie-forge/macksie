@@ -1,10 +1,10 @@
-use crate::error::AppResult;
+use crate::{error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use getrandom::fill;
 use serde::{Deserialize, Serialize};
 use std::{
-    env, fs,
+    fs,
     fs::OpenOptions,
     io::Write,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
@@ -87,13 +87,11 @@ struct PairingProof<'a> {
     public_key: &'a str,
 }
 
-pub fn load_pairing_manager(owner_identity: &str) -> AppResult<PairingManager> {
-    let home = env::var("HOME").map_err(|error| format!("HOME is unavailable: {error}"))?;
-
-    let path = PathBuf::from(home)
-        .join(".config")
-        .join("macksie")
-        .join("trusted_devices.json");
+pub fn load_pairing_manager(
+    base_dir: Option<&Path>,
+    owner_identity: &str,
+) -> AppResult<PairingManager> {
+    let path = state_dir(base_dir)?.join("trusted_devices.json");
 
     PairingManager::load_from_path(path, owner_identity)
 }

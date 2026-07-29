@@ -1,24 +1,4 @@
-mod config;
-mod crypto;
-mod device;
-mod error;
-mod federation;
-mod identity;
-mod message;
-mod pairing;
-mod server;
-
-use config::load_core_config;
-use crypto::load_device_keys;
-use device::load_device;
-use error::AppResult;
-use federation::FederationClient;
-use identity::load_identity;
-use message::load_message_store;
-use pairing::load_pairing_manager;
-use std::time::Duration;
-
-const DIRECTORY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
+use macksie_core::{crypto, error::AppResult, federation::FederationClient, identity};
 
 #[tokio::main]
 async fn main() {
@@ -27,12 +7,34 @@ async fn main() {
     let result = if arguments.first().map(String::as_str) == Some("federate") {
         run_federate_command(&arguments[1..]).await
     } else {
-        start().await
+        run_standalone().await
     };
 
     if let Err(error) = result {
         eprintln!("Macksie Core failed: {error}");
         std::process::exit(1);
+    }
+}
+
+async fn run_standalone() -> AppResult<()> {
+    let handle = macksie_core::start(None, "linux-desktop").await?;
+
+    wait_for_shutdown_signal().await;
+
+    println!("Shutting down…");
+
+    handle.stop().await
+}
+
+async fn wait_for_shutdown_signal() {
+    let ctrl_c = tokio::signal::ctrl_c();
+
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .expect("install SIGTERM handler");
+
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = sigterm.recv() => {}
     }
 }
 
@@ -51,9 +53,9 @@ async fn run_federate_command(arguments: &[String]) -> AppResult<()> {
 
     let message = arguments[1..].join(" ");
 
-    let identity = load_identity()?;
-    let device_keys = load_device_keys()?;
-    let config = load_core_config()?;
+    let identity = identity::load_identity(None)?;
+    let device_keys = crypto::load_device_keys(None)?;
+    let config = macksie_core::config::load_core_config(None)?;
 
     let directory_url = config
         .directory_url
@@ -68,56 +70,3 @@ async fn run_federate_command(arguments: &[String]) -> AppResult<()> {
     println!("Sent federated message from {} to {to_identity}", identity.identity);
     Ok(())
 }
-
-async fn start() -> AppResult<()> {
-    let identity = load_identity()?;
-    let device = load_device()?;
-    let device_keys = load_device_keys()?;
-    let pairing = load_pairing_manager(&identity.identity)?;
-    let messages = load_message_store()?;
-    let config = load_core_config()?;
-
-    let federation = match (&config.directory_url, &config.public_address) {
-        (Some(directory_url), Some(public_address)) => {
-            let client = FederationClient::new(directory_url.clone());
-            spawn_directory_registration(
-                client.clone(),
-                identity.identity.clone(),
-                public_address.clone(),
-                device_keys.clone(),
-            );
-            Some(client)
-        }
-        (None, None) => None,
-        _ => {
-            return Err(
-                "directory_url and public_address must both be set to enable federation"
-                    .to_string(),
-            );
-        }
-    };
-
-    server::run(identity, device, device_keys, pairing, messages, config, federation).await
-}
-
-fn spawn_directory_registration(
-    client: FederationClient,
-    identity: String,
-    public_address: String,
-    device_keys: crypto::DeviceKeys,
-) {
-    tokio::spawn(async move {
-        loop {
-            if let Err(error) = client
-                .register(&identity, &public_address, &device_keys)
-                .await
-            {
-                eprintln!("Directory registration failed: {error}");
-            }
-
-            tokio::time::sleep(DIRECTORY_REFRESH_INTERVAL).await;
-        }
-    });
-}
-
-pub mod security_log;
