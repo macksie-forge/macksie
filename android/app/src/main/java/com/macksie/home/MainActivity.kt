@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,13 +27,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -44,6 +48,14 @@ private val MacksieBackground = Color(0xFF090909)
 private val MacksiePanel = Color(0xFF171717)
 private val MacksieBorder = Color(0xFF303030)
 private val MacksieMuted = Color(0xFFA7A7A7)
+
+/**
+ * Placeholder port advertised for nearby-device discovery until a Core runs
+ * embedded in this app (see plan phase 4) — until then there is nothing
+ * real listening on this port, so a discovered peer isn't yet connectable,
+ * only visible.
+ */
+private const val NEARBY_PLACEHOLDER_PORT = 47332
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,11 +88,12 @@ private fun MacksieTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun MacksieScreen(device: DeviceIdentity) {
-    val preferences = androidx.compose.ui.platform.LocalContext.current
-        .getSharedPreferences(
-            "macksie_android_settings",
-            android.content.Context.MODE_PRIVATE,
-        )
+    val context = LocalContext.current
+
+    val preferences = context.getSharedPreferences(
+        "macksie_android_settings",
+        android.content.Context.MODE_PRIVATE,
+    )
 
     var coreUrl by remember {
         mutableStateOf(
@@ -123,6 +136,41 @@ private fun MacksieScreen(device: DeviceIdentity) {
     }
 
     val scope = rememberCoroutineScope()
+
+    val nearbyPeers = remember {
+        mutableStateListOf<NearbyPeer>()
+    }
+
+    DisposableEffect(Unit) {
+        val discovery = NearbyDiscovery(context)
+
+        discovery.startAdvertising(
+            identity = device.deviceName,
+            port = NEARBY_PLACEHOLDER_PORT,
+        )
+
+        discovery.startDiscovery(
+            onPeerFound = { peer ->
+                val existingIndex = nearbyPeers.indexOfFirst { found ->
+                    found.identity == peer.identity && found.host == peer.host
+                }
+
+                if (existingIndex >= 0) {
+                    nearbyPeers[existingIndex] = peer
+                } else {
+                    nearbyPeers.add(peer)
+                }
+            },
+            onPeerLost = { serviceName ->
+                nearbyPeers.removeAll { peer -> peer.identity == serviceName }
+            },
+        )
+
+        onDispose {
+            discovery.stopAdvertising()
+            discovery.stopDiscovery()
+        }
+    }
 
     fun perform(
         workingMessage: String,
@@ -168,6 +216,45 @@ private fun MacksieScreen(device: DeviceIdentity) {
             )
 
             StatusCard(status = status)
+
+            MacksieCard(title = "NEARBY MACKSIE DEVICES") {
+                Text(
+                    text = "Found on this Wi-Fi with no internet needed. " +
+                        "Tap one to fill in its address below.",
+                    color = MacksieMuted,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (nearbyPeers.isEmpty()) {
+                    Text(
+                        text = "Searching…",
+                        color = MacksieMuted,
+                    )
+                } else {
+                    nearbyPeers.forEach { peer ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    coreUrl = "http://${peer.host}:${peer.port}"
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = peer.identity,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            Text(
+                                text = "${peer.host}:${peer.port}",
+                                color = MacksieMuted,
+                            )
+                        }
+                    }
+                }
+            }
 
             MacksieCard(title = "1 · CONNECT TO CORE") {
                 OutlinedTextField(
