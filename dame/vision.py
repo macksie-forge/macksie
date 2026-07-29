@@ -13,6 +13,13 @@ ordinary personal devices. Larger modules and stronger AI may attach to that
 backbone, but must not turn the backbone itself into a heavy monolith or make
 a central cloud the owner of the user's digital life.
 
+DAME IS THE COORDINATOR
+There is no separate assistant named Jane. Dame is the single named
+user-facing coordinator, including security coordination, task assignment,
+memory, provider selection, verification, and handoffs. Claude, Codex, and
+local models are workers or reviewers Dame may consult; they do not replace
+her identity.
+
 Macksie is a self-hosted, user-owned personal internet: a retro
 MySpace-style profile that becomes one app for social, messaging,
 files, git, music, and eventually payments and offline mesh comms —

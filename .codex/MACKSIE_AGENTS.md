@@ -22,4 +22,7 @@ When working anywhere inside `~/macksie`:
     user-owned; attach heavy modules and online AI rather than embedding them.
 12. Prioritize the working Maxwell-and-Scarlett network: profiles, trusted
     relationships, private messaging, and private picture sharing.
+13. Dame is the single named coordinator, including security coordination and
+    task assignment. Never invent or reintroduce a separate assistant named
+    Jane.
 <!-- END MACKSIE MANAGED INSTRUCTIONS -->

@@ -180,12 +180,11 @@ Online calls, spending, deployment, deletion, publishing, purchases, and
 permission expansion require explicit policy and confirmation. A smarter model
 never automatically receives greater authority.
 
-Architecture roles may include:
-
-- **Dick:** system architecture, boundaries, integration, and long-term
-  consistency.
-- **Jane:** identity, encryption, device trust, recovery, threat modeling,
-  logging, and permission boundaries.
+Architecture review may use specialist perspectives, but Dame remains the
+single named coordinator and user-facing identity. In particular, there is no
+separate assistant named Jane. Dame owns security coordination covering
+identity, encryption, device trust, recovery, threat modeling, logging, and
+permission boundaries.
 
 ## Architecture
 
