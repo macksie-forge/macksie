@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .config import Settings
+
+
+@dataclass(frozen=True)
+class Route:
+    provider: str
+    mode: str
+    task: str
+    reason: str
+
+
+CODE_WORDS = re.compile(
+    r"\b(code|debug|patch|implement|rust|python|kotlin|android|compile|test)\b",
+    re.IGNORECASE,
+)
+HARD_WORDS = re.compile(
+    r"\b(architect|security|threat|design|hard|deep|carefully|compare)\b",
+    re.IGNORECASE,
+)
+
+
+def route(prompt: str, settings: Settings) -> Route:
+    text = prompt.lower()
+    task = "code" if CODE_WORDS.search(prompt) else "general"
+
+    if "stay offline" in text or "no cloud" in text:
+        return Route("ollama", "deep" if HARD_WORDS.search(prompt) else "local", task, "explicit offline request")
+    if "smallest brain" in text or "be dumber" in text or "whisper mode" in text:
+        return Route("ollama", "whisper", task, "explicit lightweight request")
+    if "think harder" in text or "be smarter" in text or "deep mode" in text:
+        return Route("ollama", "deep", task, "explicit deeper local reasoning")
+    if "ask claude" in text or "use claude" in text:
+        return Route("claude", "cloud", task, "explicit Claude request")
+    if "ask codex" in text or "use codex" in text:
+        return Route("codex", "cloud", task, "explicit Codex handoff request")
+
+    if settings.intelligence == "cloud":
+        return Route("claude", "cloud", task, "configured cloud mode")
+    if settings.intelligence == "roundtable":
+        return Route("roundtable", "roundtable", task, "configured Round Table mode")
+
+    mode = settings.intelligence
+    if mode == "local" and HARD_WORDS.search(prompt):
+        mode = "deep"
+    return Route("ollama", mode, task, "local-first automatic routing")
