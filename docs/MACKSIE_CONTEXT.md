@@ -105,10 +105,27 @@ real name, profile, email address, phone number, personal Macksie address, or
 social graph to other users. Troll is a fun product role, not permission to
 harass people or evade community rules.
 
+For the first implementation, Troll mode belongs privately to a regular
+Macksie account. The person turns Troll mode on and receives one persistent
+anonymous Troll persona that is part of their account, can be switched into
+deliberately, and can synchronize across their trusted devices. Other users,
+rooms, public APIs, feeds, votes, and ordinary moderators must not be able to
+discover which named profile owns that Troll.
+
 Troll mode must be anonymous to the public while remaining strongly moderated:
 
-- Generate a local, replaceable pseudonymous key rather than requiring a
-  public real-world identity.
+- Generate a separate Troll key and identifier. Store the account-to-Troll
+  link locally or in the account's encrypted private state, never in public
+  profile records, room membership, ballots, moderation events, analytics, or
+  recommendation data.
+- Do not derive the Troll identifier from the account ID, username, email,
+  profile key, or another value that lets observers correlate the identities.
+- Make entering and leaving Troll mode visually unmistakable so a person does
+  not accidentally post named content as their Troll or Troll content as their
+  named profile.
+- Let the Troll keep a room-scoped reputation and history across sessions
+  without exposing the owner. Key recovery, trusted-device synchronization,
+  rotation, export, and deletion need explicit designs.
 - Keep reputation, moderation history, and rate limits scoped to the
   pseudonymous Troll identity or community; do not build a global advertising
   identity or cross-service tracking profile.
@@ -129,11 +146,17 @@ Troll mode must be anonymous to the public while remaining strongly moderated:
 - Preserve local-first and self-hosted moderation: a node can enforce its own
   boundaries and share only carefully designed abuse signals, not a central
   dossier of everyone using Macksie.
+- A moderation action normally applies to the Troll persona. Repeated or severe
+  abuse may trigger a private account-level restriction enforced by the
+  person's own node or authorized service, but the public action must not
+  reveal the named account behind the Troll. Define this escalation and its
+  appeal path before claiming strong anonymity.
 
-The first proof should be an ephemeral Troll session that can read a public
-room, post under a generated medieval-style pseudonym, be rate-limited,
-reported, blocked, muted, and banned, then demonstrate that none of those
-actions expose or weaken Maxwell and Scarlett's protected identities.
+The first proof should be a persistent account-owned Troll persona that can
+read a public room, post under a generated medieval-style pseudonym, be
+rate-limited, reported, blocked, muted, and banned, then demonstrate that none
+of those actions expose or weaken the named account or Maxwell and Scarlett's
+protected identities.
 
 ### Troll Rooms, courts, and voting
 
@@ -375,8 +398,10 @@ Build one excellent node, make it repeatable, then grow the network.
 After the Maxwell-and-Scarlett private relationship boundaries are working,
 build the smallest safe anonymous public-space proof described above. Troll
 mode is a distinct participation context, not a hidden alternate setting on a
-normal profile. It must never silently merge pseudonymous activity into a
-person's named profile or reuse private relationship data for recommendations.
+normal profile. It is privately owned by the account but publicly separated
+from it. It must never silently merge pseudonymous activity into a person's
+named profile, expose the private link, or reuse private relationship data for
+recommendations.
 
 Moderation is part of the protocol and product architecture, not an afterthought.
 Define signed moderation events, community-scoped roles, report and appeal
