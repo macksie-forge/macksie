@@ -135,6 +135,66 @@ room, post under a generated medieval-style pseudonym, be rate-limited,
 reported, blocked, muted, and banned, then demonstrate that none of those
 actions expose or weaken Maxwell and Scarlett's protected identities.
 
+### Troll Rooms, courts, and voting
+
+The **Troll Room** is the priority public-social prototype. It is a live,
+local-first chatroom whose participants can enter pseudonymously, build a
+room-scoped reputation, propose changes, vote, moderate, appeal decisions, and
+leave without attaching the room to their named Macksie profile.
+
+Use a playful medieval court as the understandable governance model:
+
+- **King or Queen:** the room's founding or elected custodian. A Crown is
+  scoped to one room, constrained by its charter, auditable, recallable, and
+  transferable. It is never global power over Macksie.
+- **Knights and Dames:** elected or appointed moderators who protect the room,
+  explain actions, manage reports, and can be recalled. Capital-D **Dame**
+  remains Macksie's single AI coordinator; a human "Dame" is only a room role.
+- **Trolls:** pseudonymous participants. Troll is the normal anonymous role,
+  not a lower class and not permission to abuse others.
+- **Scribes:** maintain proposals, summaries, citations, vote records, and
+  public moderation explanations without exposing private evidence.
+- **Heralds:** announce approved proposals, events, warnings, and elections.
+- **Jesters:** optional community-elected culture and entertainment role with
+  no automatic moderation authority.
+- **Wardens:** a safety-focused role for high-risk reports and protected
+  spaces. Wardens cannot reveal child or family identities to the court.
+
+Rooms may invent additional polished roles, but every permission must be
+explicit, room-scoped, reviewable, and revocable. Titles cannot override
+cryptographic permissions, privacy boundaries, appeals, or node-owner safety
+controls.
+
+Make voting a native Macksie primitive rather than a decorative poll:
+
+- Rooms vote on charters, rules, elected roles, recalls, moderation policy,
+  events, proposals, feature priorities, budgets, and whether shared resources
+  should be accepted.
+- Every ballot declares eligibility, duration, quorum, threshold, privacy,
+  delegation, edit policy, tie handling, and when the result becomes binding.
+- Support public, secret, ranked-choice, approval, yes/no, and multi-option
+  ballots. Later experiments may include delegated or quadratic voting, but
+  never imply that money equals personhood.
+- Use room-scoped pseudonymous keys and graduated eligibility to resist bots
+  and duplicate identities without demanding a public real-world identity.
+  New Trolls can speak under conservative limits before earning governance
+  weight.
+- Publish signed proposals, results, rule changes, moderator actions, and
+  appeals as portable events. Secret ballots reveal the result and audit
+  commitments, not how a particular Troll voted.
+- Votes may guide ordinary moderation and hear appeals, but cannot authorize
+  doxxing, private-data disclosure, access to protected children, targeted
+  harassment, non-consensual media, key extraction, or removal of the
+  network-wide safety floor.
+- Emergency moderator action is allowed for immediate harm, followed by a
+  time-limited explanation and review. Popularity alone is not evidence.
+
+The first Troll Room implementation needs one simple charter, generated Troll
+names, chronological chat, replies, reactions, reports, blocks, slow mode,
+temporary mutes and bans, a King or Queen, elected Knights and Dames, one
+proposal type, one secret ballot type, quorum, moderator recall, and an appeal
+vote. Build and test these mechanics before adding a global discovery feed.
+
 ## Experience and brand
 
 The default visual identity is yellow and black: freedom, visibility, energy,
@@ -305,8 +365,8 @@ The immediate product is a convincing two-person Macksie network:
 9. Persistent storage and backups.
 10. Child-account and family controls.
 11. A reviewed path to encryption and multi-device synchronization.
-12. A small anonymous Troll-mode public room with strong moderation and no
-    access to protected family identities.
+12. A small anonymous Troll Room with a charter, court roles, native voting,
+    strong moderation, appeals, and no access to protected family identities.
 
 Build one excellent node, make it repeatable, then grow the network.
 
@@ -322,6 +382,11 @@ Moderation is part of the protocol and product architecture, not an afterthought
 Define signed moderation events, community-scoped roles, report and appeal
 flows, local blocklists, rate-limit signals, and minimal evidence retention
 before attempting large public rooms or discovery feeds.
+
+Voting is likewise part of the protocol. Define signed proposal, eligibility,
+ballot, delegation, result, enactment, recall, and appeal events. The first
+implementation should favor a small understandable room constitution over a
+general-purpose political system.
 
 ## Priority network direction: The Commons
 
