@@ -135,6 +135,10 @@ private fun MacksieScreen(device: DeviceIdentity) {
         mutableStateOf(false)
     }
 
+    var showMore by remember {
+        mutableStateOf(false)
+    }
+
     val scope = rememberCoroutineScope()
 
     val nearbyPeers = remember {
@@ -211,27 +215,29 @@ private fun MacksieScreen(device: DeviceIdentity) {
             )
 
             Text(
-                text = "Your personal internet operating system.",
+                text = "Macksie connects your devices directly to each " +
+                    "other — no server, no internet required.",
                 color = MacksieMuted,
             )
 
-            StatusCard(status = status)
-
-            MacksieCard(title = "NEARBY MACKSIE DEVICES") {
+            MacksieCard(title = null) {
                 Text(
-                    text = "Found on this Wi-Fi with no internet needed. " +
-                        "Tap one to fill in its address below.",
-                    color = MacksieMuted,
+                    text = status,
+                    color = MacksieYellow,
+                    fontWeight = FontWeight.Bold,
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                if (nearbyPeers.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                if (nearbyPeers.isEmpty()) {
                     Text(
-                        text = "Searching…",
-                        color = MacksieMuted,
+                        text = "NEARBY, NO INTERNET NEEDED",
+                        color = MacksieYellow,
+                        fontWeight = FontWeight.Black,
                     )
-                } else {
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     nearbyPeers.forEach { peer ->
                         Row(
                             modifier = Modifier
@@ -254,9 +260,9 @@ private fun MacksieScreen(device: DeviceIdentity) {
                         }
                     }
                 }
-            }
 
-            MacksieCard(title = "1 · CONNECT TO CORE") {
+                Spacer(modifier = Modifier.height(16.dp))
+
                 OutlinedTextField(
                     value = coreUrl,
                     onValueChange = { value ->
@@ -276,6 +282,7 @@ private fun MacksieScreen(device: DeviceIdentity) {
 
                 Button(
                     enabled = !busy && coreUrl.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         preferences.edit()
                             .putString(
@@ -317,187 +324,240 @@ private fun MacksieScreen(device: DeviceIdentity) {
                     )
                     Detail("Core version", info.version)
                 }
-            }
 
-            MacksieCard(title = "2 · PAIR THIS PHONE") {
+                Spacer(modifier = Modifier.height(16.dp))
+
                 Text(
-                    text = "Start pairing from the private desktop dashboard, then enter its six-digit code here.",
+                    text = if (showMore) "Hide advanced ▲" else "Show advanced ▼",
                     color = MacksieMuted,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showMore = !showMore }
+                        .padding(vertical = 4.dp),
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                if (showMore) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SectionDivider()
 
-                OutlinedTextField(
-                    value = pairingCode,
-                    onValueChange = { value ->
-                        pairingCode = value
-                            .filter(Char::isDigit)
-                            .take(6)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Six-digit pairing code")
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                    ),
-                    singleLine = true,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    enabled = (
-                        !busy &&
-                            coreUrl.isNotBlank() &&
-                            pairingCode.length == 6
-                        ),
-                    onClick = {
-                        perform("Verifying this phone…") {
-                            val trusted = MacksieClient(
-                                coreUrl,
-                                device,
-                            ).pair(pairingCode)
-
-                            pairingCode = ""
-
-                            "${trusted.deviceName} is now trusted by ${trusted.identity}"
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MacksieYellow,
-                        contentColor = Color.Black,
-                    ),
-                ) {
                     Text(
-                        text = "PAIR PHONE",
+                        text = "PAIR THIS PHONE",
+                        color = MacksieYellow,
                         fontWeight = FontWeight.Black,
                     )
-                }
-            }
 
-            MacksieCard(title = "3 · SEND A SIGNED MESSAGE") {
-                OutlinedTextField(
-                    value = message,
-                    onValueChange = { value ->
-                        message = value
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Message")
-                    },
-                    minLines = 3,
-                )
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    enabled = (
-                        !busy &&
-                            coreUrl.isNotBlank() &&
-                            message.isNotBlank()
-                        ),
-                    onClick = {
-                        perform("Signing and sending message…") {
-                            val stored = MacksieClient(
-                                coreUrl,
-                                device,
-                            ).sendMessage(message)
-
-                            "Signed message accepted: ${stored.messageId.take(8)}"
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MacksieYellow,
-                        contentColor = Color.Black,
-                    ),
-                ) {
                     Text(
-                        text = "SEND SIGNED MESSAGE",
+                        text = "Start pairing from the private desktop dashboard, then enter its six-digit code here.",
+                        color = MacksieMuted,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = pairingCode,
+                        onValueChange = { value ->
+                            pairingCode = value
+                                .filter(Char::isDigit)
+                                .take(6)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text("Six-digit pairing code")
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                        ),
+                        singleLine = true,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        enabled = (
+                            !busy &&
+                                coreUrl.isNotBlank() &&
+                                pairingCode.length == 6
+                            ),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            perform("Verifying this phone…") {
+                                val trusted = MacksieClient(
+                                    coreUrl,
+                                    device,
+                                ).pair(pairingCode)
+
+                                pairingCode = ""
+
+                                "${trusted.deviceName} is now trusted by ${trusted.identity}"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MacksieYellow,
+                            contentColor = Color.Black,
+                        ),
+                    ) {
+                        Text(
+                            text = "PAIR PHONE",
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SectionDivider()
+
+                    Text(
+                        text = "SEND A SIGNED MESSAGE",
+                        color = MacksieYellow,
                         fontWeight = FontWeight.Black,
                     )
-                }
-            }
 
-            MacksieCard(title = "4 · SEND TO ANOTHER IDENTITY") {
-                Text(
-                    text = "Ask this phone's Core to relay a message to someone else's Macksie identity, through the directory.",
-                    color = MacksieMuted,
-                )
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = message,
+                        onValueChange = { value ->
+                            message = value
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text("Message")
+                        },
+                        minLines = 3,
+                    )
 
-                OutlinedTextField(
-                    value = targetIdentity,
-                    onValueChange = { value ->
-                        targetIdentity = value
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Their identity")
-                    },
-                    placeholder = {
-                        Text("scarlett.macksie.com")
-                    },
-                    singleLine = true,
-                )
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        enabled = (
+                            !busy &&
+                                coreUrl.isNotBlank() &&
+                                message.isNotBlank()
+                            ),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            perform("Signing and sending message…") {
+                                val stored = MacksieClient(
+                                    coreUrl,
+                                    device,
+                                ).sendMessage(message)
 
-                OutlinedTextField(
-                    value = federatedMessage,
-                    onValueChange = { value ->
-                        federatedMessage = value
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Message")
-                    },
-                    minLines = 3,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    enabled = (
-                        !busy &&
-                            coreUrl.isNotBlank() &&
-                            targetIdentity.isNotBlank() &&
-                            federatedMessage.isNotBlank()
+                                "Signed message accepted: ${stored.messageId.take(8)}"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MacksieYellow,
+                            contentColor = Color.Black,
                         ),
-                    onClick = {
-                        perform("Relaying message through the directory…") {
-                            val sentTo = MacksieClient(
-                                coreUrl,
-                                device,
-                            ).sendFederatedMessage(
-                                targetIdentity,
-                                federatedMessage,
-                            )
+                    ) {
+                        Text(
+                            text = "SEND SIGNED MESSAGE",
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
 
-                            "Message relayed to $sentTo"
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MacksieYellow,
-                        contentColor = Color.Black,
-                    ),
-                ) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SectionDivider()
+
                     Text(
-                        text = "SEND ACROSS MACKSIE",
+                        text = "SEND TO ANOTHER IDENTITY",
+                        color = MacksieYellow,
                         fontWeight = FontWeight.Black,
                     )
-                }
-            }
 
-            MacksieCard(title = "THIS ANDROID DEVICE") {
-                Detail("Name", device.deviceName)
-                Detail("Type", device.deviceType)
-                Detail("Device ID", device.deviceId)
-                Detail(
-                    "Public key",
-                    device.publicKeyBase64(),
-                )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Ask this phone's Core to relay a message to someone else's Macksie identity, through the directory.",
+                        color = MacksieMuted,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = targetIdentity,
+                        onValueChange = { value ->
+                            targetIdentity = value
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text("Their identity")
+                        },
+                        placeholder = {
+                            Text("scarlett.macksie.com")
+                        },
+                        singleLine = true,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = federatedMessage,
+                        onValueChange = { value ->
+                            federatedMessage = value
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text("Message")
+                        },
+                        minLines = 3,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        enabled = (
+                            !busy &&
+                                coreUrl.isNotBlank() &&
+                                targetIdentity.isNotBlank() &&
+                                federatedMessage.isNotBlank()
+                            ),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            perform("Relaying message through the directory…") {
+                                val sentTo = MacksieClient(
+                                    coreUrl,
+                                    device,
+                                ).sendFederatedMessage(
+                                    targetIdentity,
+                                    federatedMessage,
+                                )
+
+                                "Message relayed to $sentTo"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MacksieYellow,
+                            contentColor = Color.Black,
+                        ),
+                    ) {
+                        Text(
+                            text = "SEND ACROSS MACKSIE",
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SectionDivider()
+
+                    Text(
+                        text = "THIS ANDROID DEVICE",
+                        color = MacksieYellow,
+                        fontWeight = FontWeight.Black,
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Detail("Name", device.deviceName)
+                    Detail("Type", device.deviceType)
+                    Detail("Device ID", device.deviceId)
+                    Detail(
+                        "Public key",
+                        device.publicKeyBase64(),
+                    )
+                }
             }
 
             Text(
@@ -513,26 +573,8 @@ private fun MacksieScreen(device: DeviceIdentity) {
 }
 
 @Composable
-private fun StatusCard(status: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF292400),
-        ),
-    ) {
-        Text(
-            text = status,
-            color = MacksieYellow,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(18.dp),
-        )
-    }
-}
-
-@Composable
 private fun MacksieCard(
-    title: String,
+    title: String?,
     content: @Composable () -> Unit,
 ) {
     Card(
@@ -549,17 +591,30 @@ private fun MacksieCard(
         Column(
             modifier = Modifier.padding(20.dp),
         ) {
-            Text(
-                text = title,
-                color = MacksieYellow,
-                fontWeight = FontWeight.Black,
-            )
+            if (title != null) {
+                Text(
+                    text = title,
+                    color = MacksieYellow,
+                    fontWeight = FontWeight.Black,
+                )
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
             content()
         }
     }
+}
+
+@Composable
+private fun SectionDivider() {
+    Spacer(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MacksieBorder),
+    )
+    Spacer(modifier = Modifier.height(16.dp))
 }
 
 @Composable
