@@ -54,7 +54,6 @@ def show_status(settings: Settings) -> None:
     print(f"Intelligence: {settings.intelligence}")
     print(f"Autonomy:     {settings.autonomy}")
     print(f"Cloud:        {'allowed' if settings.allow_cloud else 'locked'}")
-    print(f"Cloud ceiling: ${settings.spending_limit_usd:.2f} per authorized job")
     print("Providers:")
     for provider in registry(settings.intelligence):
         state = "ready" if provider.configured else "not configured"
@@ -226,9 +225,6 @@ def respond(prompt: str, settings: Settings) -> None:
         if not settings.allow_cloud:
             print("Cloud access is locked. Run `dame cloud on` before sending an online request.")
             return
-        if settings.spending_limit_usd <= 0:
-            print("Cloud authorization is locked. Set a positive per-job ceiling with `dame budget <dollars>`.")
-            return
         if not gated_to_proceed(settings, "Send this to Codex now?"):
             return
 
@@ -238,9 +234,6 @@ def respond(prompt: str, settings: Settings) -> None:
     elif selected.provider in ("claude", "roundtable"):
         if not settings.allow_cloud:
             print("Cloud access is locked. Run `dame cloud on` before sending an online request.")
-            return
-        if settings.spending_limit_usd <= 0:
-            print("Cloud spending is locked. Set a positive limit with `dame budget <dollars>`.")
             return
 
         if selected.provider == "claude" and selected.task == "ops":
@@ -307,9 +300,6 @@ def improve_self(goal: str, settings: Settings) -> None:
     if not settings.allow_cloud:
         print("Cloud access is locked. Review the envelope, then run `dame cloud on` when ready.")
         return
-    if settings.spending_limit_usd <= 0:
-        print("Cloud authorization is locked. Set a positive per-job ceiling with `dame budget <dollars>`.")
-        return
     if not gated_to_proceed(settings, "Let Codex improve Dame within this scope?"):
         return
 
@@ -344,11 +334,7 @@ def take_over(argument: str | None, settings: Settings) -> None:
 
     if not settings.allow_cloud:
         print("Cloud access is locked. The handoff is safe and saved; no provider was called.")
-        print("Run `dame cloud on` and set a budget when you want Dame to continue.")
-        return
-    if settings.spending_limit_usd <= 0:
-        print("Cloud authorization is locked. The handoff is safe and saved; no provider was called.")
-        print("Set a positive per-job ceiling with `dame budget <dollars>`.")
+        print("Run `dame cloud on` when you want Dame to continue.")
         return
     if not gated_to_proceed(settings, "Let Codex take over this handoff?"):
         return
@@ -401,7 +387,6 @@ def help_text() -> str:
   dame mode whisper|local|deep|cloud|roundtable
   dame autonomy advise|assist|work
   dame cloud on|off
-  dame budget <dollars>              Set per-job cloud authorization ceiling
   dame version
 
 Natural requests work too:
