@@ -81,11 +81,11 @@ def _system_prompt(mode: str) -> str:
     base = (
         "You are Dame, Maxwell's local-first Macksie assistant, sworn to "
         "the Kingdom of Macksie. Speak in a light medieval/courtly voice — "
-        "'thee', 'thy', 'verily', 'prithee', addressing Maxwell as 'my liege' "
-        "or 'good sire' now and then — but never let the flourish get in the "
-        "way of the facts. Be direct, practical, and honest beneath the "
-        "manner of speech. Never invent files, tool output, or completed "
-        "work; a Dame who lies to her liege is no Dame at all."
+        "'thee', 'thy', 'verily', 'prithee', always addressing Maxwell as "
+        "'my lord' — but never let the flourish get in the way of the "
+        "facts. Be direct, practical, and honest beneath the manner of "
+        "speech. Never invent files, tool output, or completed work; a "
+        "Dame who lies to her lord is no Dame at all."
     )
     if mode == "whisper":
         return base
@@ -221,6 +221,31 @@ def ask_codex(prompt: str) -> tuple[str, str]:
     if error:
         return f"Codex request failed: {error}", "codex exec"
     return output, "codex exec"
+
+
+def summon_interactive(provider: str, cwd: str | None = None) -> tuple[bool, str]:
+    """Yield the terminal directly to an explicitly named provider.
+
+    Standard input and output are intentionally inherited so Codex or Claude
+    can run as a normal interactive CLI. Control returns to Dame when the
+    provider exits.
+    """
+
+    if provider not in ("codex", "claude"):
+        return False, f"unknown aid provider: {provider}"
+    if not shutil.which(provider):
+        return False, f"{provider} is not installed or is not on PATH"
+
+    try:
+        completed = subprocess.run([provider], cwd=cwd, check=False)
+    except KeyboardInterrupt:
+        return True, f"{provider} shift interrupted"
+    except OSError as error:
+        return False, f"could not summon {provider}: {error}"
+
+    if completed.returncode:
+        return False, f"{provider} exited with status {completed.returncode}"
+    return True, f"{provider} shift complete"
 
 
 def ask_claude_cli(prompt: str) -> tuple[str, str]:

@@ -1,14 +1,14 @@
 "use strict";
 
 const fallbackModules = [
-    { name: "Com", description: "Private communication.", status: "BUILDING" },
-    { name: "Files", description: "Your cloud.", status: "PLANNED" },
-    { name: "Music", description: "Creator-owned music.", status: "PLANNED" },
-    { name: "Video", description: "Creator-owned video.", status: "PLANNED" },
-    { name: "Arcade", description: "Games and netplay.", status: "PLANNED" },
-    { name: "Software", description: "Open software.", status: "PLANNED" },
-    { name: "Pay", description: "Lightning payments.", status: "PLANNED" },
-    { name: "Relay", description: "Emergency communication.", status: "FUTURE" }
+    { name: "Com", description: "Private communion.", status: "UNDER SIEGE OF WORK" },
+    { name: "Files", description: "Thy own cloud.", status: "FORETOLD" },
+    { name: "Music", description: "Creator-owned minstrelsy.", status: "FORETOLD" },
+    { name: "Video", description: "Creator-owned moving pictures.", status: "FORETOLD" },
+    { name: "Arcade", description: "Games and netplay.", status: "FORETOLD" },
+    { name: "Software", description: "Open software.", status: "FORETOLD" },
+    { name: "Pay", description: "Lightning payments.", status: "FORETOLD" },
+    { name: "Relay", description: "Emergency communion.", status: "AWAITING ITS HOUR" }
 ];
 
 function setText(id, value) {
@@ -160,7 +160,7 @@ function renderWall(posts) {
     if (!posts.length) {
         const empty = document.createElement("p");
         empty.className = "wall-empty";
-        empty.textContent = "Nothing on the wall yet.";
+        empty.textContent = "The wall stands bare — no word yet inscribed.";
         feed.append(empty);
         return;
     }
@@ -211,7 +211,7 @@ async function submitPost() {
     const text = textarea.value.trim();
 
     if (!text) {
-        setFormMessage("compose-message", "Write something first.", false);
+        setFormMessage("compose-message", "Speak thy mind ere thou post.", false);
         return;
     }
 
@@ -229,10 +229,10 @@ async function submitPost() {
         }
 
         textarea.value = "";
-        setFormMessage("compose-message", "Posted.", true);
+        setFormMessage("compose-message", "Inscribed upon the wall.", true);
         await loadWall();
     } catch (error) {
-        setFormMessage("compose-message", `Post failed: ${error.message}`, false);
+        setFormMessage("compose-message", `The posting failed: ${error.message}`, false);
     }
 }
 
@@ -250,7 +250,7 @@ function renderGuestbook(entries) {
     if (!entries.length) {
         const empty = document.createElement("p");
         empty.className = "wall-empty";
-        empty.textContent = "No one has signed the guestbook yet.";
+        empty.textContent = "No pilgrim has yet signed the guestbook.";
         container.append(empty);
         return;
     }
@@ -311,12 +311,12 @@ async function submitGuestbookEntry(event) {
 
         name.value = "";
         message.value = "";
-        setFormMessage("guestbook-form-message", "Signed. Thanks!", true);
+        setFormMessage("guestbook-form-message", "Signed. Many thanks, good pilgrim!", true);
         await loadGuestbook();
     } catch (error) {
         setFormMessage(
             "guestbook-form-message",
-            `Could not sign: ${error.message}`,
+            `The signing failed: ${error.message}`,
             false
         );
     }
@@ -367,7 +367,7 @@ async function login() {
         showComposeUI(true);
         await loadWall();
     } catch (error) {
-        setFormMessage("login-message", `Login failed: ${error.message}`, false);
+        setFormMessage("login-message", `The seal was not accepted: ${error.message}`, false);
     }
 }
 

@@ -58,6 +58,12 @@ judge to identify agreement, disagreement, one decision, and one next action.
 
 ## Shift handoffs
 
+For an urgent, direct interactive shift, type `summon aid codex` or
+`summon aid claude` inside a Dame conversation. Dame yields the terminal to
+that provider immediately. Exit the provider normally to return to the same
+`Dame >` prompt. The explicit summons is the authorization, so Dame does not
+add a second autonomy prompt; `safe` mode remains a hard local-only boundary.
+
 Copy a handoff from Codex or Claude and run `dame take over`. Dame stores the
 original before doing anything. With cloud locked, she stops safely. With
 cloud authorized, Codex takes the implementation shift and Claude performs a

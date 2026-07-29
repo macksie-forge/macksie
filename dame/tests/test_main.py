@@ -12,6 +12,7 @@ from dame.main import (
     model_scout_envelope,
     roundtable_fallback,
     roundtable_judge_prompt,
+    summon_aid,
     unusable_answer,
 )
 from dame.routing import Route
@@ -33,6 +34,19 @@ class GatedToProceedTests(unittest.TestCase):
         settings = Settings(autonomy="work")
         with patch("builtins.input", side_effect=AssertionError("should not ask")):
             self.assertTrue(gated_to_proceed(settings, "Proceed?"))
+
+
+class SummonAidTests(unittest.TestCase):
+    @patch("dame.main.summon_interactive", return_value=(True, "codex shift complete"))
+    def test_explicit_summon_opens_provider_without_second_prompt(self, summon):
+        with patch("builtins.input", side_effect=AssertionError("should not ask")):
+            summon_aid("codex", Settings(safety="regular", autonomy="assist"))
+        summon.assert_called_once()
+
+    @patch("dame.main.summon_interactive")
+    def test_safe_mode_blocks_online_summon(self, summon):
+        summon_aid("claude", Settings(safety="safe"))
+        summon.assert_not_called()
 
 
 class JobEnvelopeTests(unittest.TestCase):

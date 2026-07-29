@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from dame.providers import ask_claude_cli, ask_codex, registry
+from dame.providers import ask_claude_cli, ask_codex, registry, summon_interactive
 
 
 class MissingBinaryTests(unittest.TestCase):
@@ -16,6 +16,27 @@ class MissingBinaryTests(unittest.TestCase):
             answer, model = ask_claude_cli("do something")
         self.assertIn("not installed", answer)
         self.assertEqual(model, "claude -p")
+
+    def test_summon_reports_missing_binary(self):
+        with patch("shutil.which", return_value=None):
+            succeeded, detail = summon_interactive("codex")
+        self.assertFalse(succeeded)
+        self.assertIn("not installed", detail)
+
+
+class InteractiveSummonTests(unittest.TestCase):
+    @patch("dame.providers.subprocess.run")
+    @patch("dame.providers.shutil.which", return_value="/usr/bin/codex")
+    def test_summon_inherits_terminal_and_uses_requested_directory(
+        self, _which, run
+    ):
+        run.return_value.returncode = 0
+        succeeded, detail = summon_interactive("codex", "/tmp/macksie")
+        self.assertTrue(succeeded)
+        self.assertIn("complete", detail)
+        run.assert_called_once_with(
+            ["codex"], cwd="/tmp/macksie", check=False
+        )
 
 
 class RegistryTests(unittest.TestCase):

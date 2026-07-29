@@ -16,7 +16,14 @@ from .config import (
     load_settings,
     save_settings,
 )
-from .providers import ask_claude, ask_claude_cli, ask_codex, ask_local, registry
+from .providers import (
+    ask_claude,
+    ask_claude_cli,
+    ask_codex,
+    ask_local,
+    registry,
+    summon_interactive,
+)
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
 from .evidence import (
@@ -63,28 +70,29 @@ def record(prompt: str, answer: str, selected: Route, model: str) -> None:
 
 
 def show_status(settings: Settings) -> None:
-    print(f"Dame {__version__}")
-    print(f"Intelligence: {settings.intelligence}")
-    print(f"Autonomy:     {settings.autonomy}")
-    print(f"Safety:       {settings.safety}")
-    print("Providers:")
+    print(f"Dame {__version__}, reporting to my lord")
+    print(f"Wit (intelligence):    {settings.intelligence}")
+    print(f"Will (autonomy):       {settings.autonomy}")
+    print(f"Vigil (safety):        {settings.safety}")
+    print("Sworn councillors:")
     for provider in registry(settings.intelligence):
         if settings.safety == "safe" and not provider.private:
-            state = "blocked (safe)"
+            state = "barred (vigil)"
         else:
-            state = "ready" if provider.configured else "not configured"
-        privacy = "local/private" if provider.private else "online"
-        print(f"  {provider.name:<8} {state:<15} {privacy:<14} {provider.model}")
+            state = "ready" if provider.configured else "not yet sworn in"
+        privacy = "local/private" if provider.private else "of the wider realm"
+        print(f"  {provider.name:<8} {state:<17} {privacy:<20} {provider.model}")
 
 
 def show_providers(settings: Settings) -> None:
-    print("Dame Provider Guild")
-    print("===================")
+    header = "Dame's Council of Sworn Providers"
+    print(header)
+    print("=" * len(header))
     for provider in registry(settings.intelligence):
         if settings.safety == "safe" and not provider.private:
-            state = "blocked by safe mode"
+            state = "barred while the Vigil holds"
         else:
-            state = "ready" if provider.configured else "not configured"
+            state = "ready" if provider.configured else "not yet sworn in"
         print(f"{provider.name} ({provider.kind}) — {state}")
         print(f"  Brain:        {provider.model}")
         print(f"  Where:        {provider.location}")
@@ -287,7 +295,7 @@ def scout_models(settings: Settings) -> None:
     print(f"Prepared Provider Scout Quest: {envelope_path}")
 
     if settings.safety == "safe":
-        print("Safe mode is local-only. The research Quest is saved but was not sent.")
+        print("The Vigil holds — this Quest stays saved within the keep, unsent.")
         return
     if not gated_to_proceed(settings, "Let Claude research current AI providers now?"):
         return
@@ -316,14 +324,37 @@ def gated_to_proceed(settings: Settings, question: str) -> bool:
 
     if settings.autonomy == "advise":
         print(
-            "Autonomy is 'advise' — Dame won't act on this herself. "
-            "Run `dame autonomy assist` to have her ask each time, "
-            "or `dame autonomy work` to let her act automatically."
+            "Dame's will is set to 'advise' — she counsels but will not act "
+            "herself. Speak `dame autonomy assist` to have her ask thy leave "
+            "each time, or `dame autonomy work` to let her act on thy behalf."
         )
         return False
     if settings.autonomy == "assist":
         return confirm(question)
     return True
+
+
+def summon_aid(provider: str, settings: Settings) -> None:
+    """Temporarily yield Dame's terminal to Codex or Claude."""
+
+    if provider not in ("codex", "claude"):
+        raise ValueError("usage: dame summon aid codex|claude")
+    if settings.safety == "safe":
+        print(
+            "The Vigil holds thee within these walls. Speak `dame regular` "
+            f"before summoning {provider.title()} from beyond."
+        )
+        return
+
+    print(
+        f"Dame yields the watch to {provider.title()}. "
+        "Exit that session to return to Dame."
+    )
+    succeeded, detail = summon_interactive(provider, str(repository_root()))
+    if succeeded:
+        print(f"{detail}. Dame resumes the watch.")
+    else:
+        print(f"Summoning failed: {detail}. Dame remains at the watch.")
 
 
 def respond(prompt: str, settings: Settings) -> None:
@@ -341,7 +372,7 @@ def respond(prompt: str, settings: Settings) -> None:
         if not gated_to_proceed(settings, "Send this to Codex now?"):
             return
 
-        print("Running Codex...")
+        print("Codex rides forth on thy errand...")
         answer, model = ask_codex(job_envelope("codex", prompt, selected))
         save_result("codex", answer)
     elif selected.provider in ("claude", "roundtable"):
@@ -412,12 +443,12 @@ def improve_self(goal: str, settings: Settings) -> None:
     print(f"Prepared self-improvement envelope: {envelope_path}")
 
     if settings.safety == "safe":
-        print("Safe mode is local-only. The Codex envelope is saved but was not sent.")
+        print("The Vigil holds — this Codex envelope is saved within the keep, unsent.")
         return
     if not gated_to_proceed(settings, "Let Codex improve Dame within this scope?"):
         return
 
-    print("Dame is asking Codex to improve her...")
+    print("Dame petitions Codex to sharpen her own craft...")
     answer, model = ask_codex(envelope)
     result_path = save_result("dame-self", answer)
     print(answer)
@@ -435,7 +466,7 @@ def take_over(argument: str | None, settings: Settings) -> None:
     if source in ("clipboard", "terminal paste") and not confirm(
         "Trust this imported text as the handoff to evaluate?"
     ):
-        print("Takeover cancelled. The incoming handoff remains saved for inspection.")
+        print("The shift is called off. The incoming handoff remains saved for thy inspection.")
         return
 
     codex_job = codex_envelope(incoming)
@@ -447,12 +478,12 @@ def take_over(argument: str | None, settings: Settings) -> None:
     print(f"Prepared Codex takeover envelope: {codex_path}")
 
     if settings.safety == "safe":
-        print("Safe mode is local-only. The handoff is saved; no provider was called.")
+        print("The Vigil holds — this handoff is saved; no provider was summoned.")
         return
     if not gated_to_proceed(settings, "Let Codex take over this handoff?"):
         return
 
-    print("Codex is taking the implementation shift...")
+    print("Codex takes up the implementation shift...")
     codex_answer, codex_model = ask_codex(codex_job)
     codex_result = save_result("takeover-codex", codex_answer)
     print(codex_answer)
@@ -468,10 +499,10 @@ def take_over(argument: str | None, settings: Settings) -> None:
     )
     print(f"Prepared Claude review envelope: {review_path}")
     if not gated_to_proceed(settings, "Let Claude independently review this shift?"):
-        print("Takeover stopped after Codex. Claude review remains prepared.")
+        print("The shift halts after Codex. Claude's review remains prepared.")
         return
 
-    print("Claude is reviewing the shift...")
+    print("Claude stands watch and reviews the shift...")
     claude_answer, claude_model = ask_claude_cli(review_job)
     claude_result = save_result("takeover-claude", claude_answer)
     print(claude_answer)
@@ -496,6 +527,8 @@ def help_text() -> str:
   dame self status                  Show Dame installation and brains
   dame self check                   Compile and test Dame
   dame self improve "goal"          Ask Codex for one scoped Dame improvement
+  dame summon aid codex             Enter Codex directly; exit to return to Dame
+  dame summon aid claude            Enter Claude directly; exit to return to Dame
   dame take over                    Read copied handoff; Codex acts, Claude reviews
   dame take over paste              Paste a handoff ending with END
   dame take over <file>             Import a handoff file
@@ -520,7 +553,7 @@ def command(arguments: list[str]) -> int:
     settings = load_settings()
     if not arguments:
         print(
-            f"Dame {__version__}, at thy service, my liege. "
+            f"Dame {__version__}, at thy service, my lord. "
             "Speak `help`, or `exit` to take thy leave."
         )
         while True:
@@ -564,6 +597,12 @@ def command(arguments: list[str]) -> int:
                 raise ValueError(
                     "usage: dame self status|check|improve \"goal\""
                 )
+        elif (
+            first == "summon"
+            and len(arguments) == 3
+            and arguments[1].lower() == "aid"
+        ):
+            summon_aid(arguments[2].lower(), settings)
         elif first in ("takeover", "take-over"):
             take_over(arguments[1] if len(arguments) > 1 else None, settings)
         elif first == "take" and len(arguments) >= 2 and arguments[1].lower() == "over":
