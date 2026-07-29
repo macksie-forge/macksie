@@ -221,45 +221,53 @@
                 </section>
 
                 <section class="myspace-box" id="blog">
-                    <h2>Maxwell's Latest Blog Entries</h2>
+                    <h2>Maxwell's Wall</h2>
 
-                    <article class="blog-entry">
-                        <time>Tonight</time>
-                        <div>
-                            <h3>The old web was ugly—and alive.</h3>
-                            <p>
-                                Personal pages had music, colors, guestbooks,
-                                terrible backgrounds and actual personality.
-                                We are bringing that energy back without bringing
-                                back dial-up.
-                            </p>
-                        </div>
-                    </article>
+                    <div id="login-box" class="login-box">
+                        <input
+                            id="login-password"
+                            type="password"
+                            placeholder="Password"
+                            autocomplete="current-password"
+                        >
+                        <button
+                            type="button"
+                            id="login-button"
+                            class="win98-button"
+                        >
+                            LOG IN TO POST
+                        </button>
+                        <span id="login-message" class="form-message"></span>
+                    </div>
 
-                    <article class="blog-entry">
-                        <time>Project Log 001</time>
-                        <div>
-                            <h3>One node. Your digital life.</h3>
-                            <p>
-                                Macksie Core, Android, Linux, Com, Files, Music,
-                                Video, Arcade, Pay and Relay will share one
-                                user-owned identity and synchronization layer.
-                            </p>
+                    <div id="compose-box" class="compose-box" hidden>
+                        <textarea
+                            id="compose-body"
+                            placeholder="What's on your mind?"
+                            maxlength="5000"
+                        ></textarea>
+                        <div class="actions">
+                            <button
+                                type="button"
+                                id="compose-submit"
+                                class="win98-button"
+                            >
+                                POST TO WALL
+                            </button>
+                            <button
+                                type="button"
+                                id="logout-button"
+                                class="win98-button"
+                            >
+                                LOG OUT
+                            </button>
                         </div>
-                    </article>
+                        <span id="compose-message" class="form-message"></span>
+                    </div>
 
-                    <article class="blog-entry">
-                        <time>Coming next</time>
-                        <div>
-                            <h3>A real backend.</h3>
-                            <p>
-                                This public page stays separate from the private
-                                control panel. Editing, publishing, guestbook
-                                entries and node status will arrive through a
-                                dedicated Macksie profile API.
-                            </p>
-                        </div>
-                    </article>
+                    <div id="wall-feed" class="wall-feed">
+                        <p class="wall-empty">Loading the wall…</p>
+                    </div>
                 </section>
 
                 <section class="music-player" id="music">
@@ -290,19 +298,28 @@
                 <section class="myspace-box guestbook" id="guestbook">
                     <h2>Maxwell's Guestbook</h2>
 
-                    <div class="guestbook-entry">
-                        <strong>The Internet:</strong>
-                        <p>Thanks for giving people homepages again.</p>
+                    <div id="guestbook-entries">
+                        <p class="wall-empty">Loading the guestbook…</p>
                     </div>
 
-                    <div class="guestbook-entry">
-                        <strong>Future Macksie User:</strong>
-                        <p>I want my own node.</p>
-                    </div>
-
-                    <button class="win98-button" type="button" disabled>
-                        SIGN THE PUBLIC GUESTBOOK — BACKEND COMING NEXT
-                    </button>
+                    <form id="guestbook-form" class="guestbook-form">
+                        <input
+                            id="guestbook-name"
+                            placeholder="Your name"
+                            maxlength="60"
+                            required
+                        >
+                        <textarea
+                            id="guestbook-message"
+                            placeholder="Leave a message"
+                            maxlength="1000"
+                            required
+                        ></textarea>
+                        <button class="win98-button" type="submit">
+                            SIGN THE GUESTBOOK
+                        </button>
+                        <span id="guestbook-form-message" class="form-message"></span>
+                    </form>
                 </section>
             </section>
 

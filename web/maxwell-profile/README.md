@@ -1,19 +1,42 @@
 # Maxwell's Macksie Profile
 
-Public frontend for `maxwell.macksie.com`.
-
-This is intentionally separate from the future private profile backend.
+Public frontend for `maxwell.macksie.com`, backed by a real (if intentionally
+small) persistent API.
 
 ## Current architecture
 
-- Static public HTML, CSS and JavaScript
-- Editable public data in `site/profile.json`
-- Nginx container on server port `8095`
-- No WordPress
-- No analytics or third-party assets
+- Static HTML, CSS and vanilla JavaScript frontend (`site/`) — no build step
+- `backend/app.py`: stdlib-only Python (`http.server` + `sqlite3`), no
+  third-party dependencies, matching the alpine base image
+- SQLite database at `/data/macksie.db` (the mounted `./data` volume, so it
+  survives redeploys via `scripts/deploy-maxwell-profile.sh`)
+- Session-cookie auth (`hashlib.scrypt` password hashing, no third-party
+  auth/JWT library) gates posting to the Wall and editing profile fields
+- Nginx container on server port `8095`, proxying `/api/*` to the API
+  container over the docker network
+- No WordPress, no analytics, no third-party assets
 
-## Future backend
+## What's live today
 
-The frontend will later load the same profile shape from a dedicated
-Macksie profile API. Private editing and administration will remain on
-a separate authenticated interface.
+- `GET/PATCH /api/profile` — public identity fields (auth required to write)
+- `GET/POST /api/posts` — the Wall (auth required to post; `visibility` is
+  `public`/`friends`/`private`, though "friends" has no effect until a real
+  friend relationship exists)
+- `GET/POST /api/guestbook` — public, unauthenticated signing
+- `POST /api/auth/login`, `/logout`, `/me`, `/change-password`
+
+`/admin` (reachable via `scripts/maxwell-profile-admin.sh`, an SSH tunnel to
+the server's `127.0.0.1:8096`) is a small login-gated editor for the profile
+identity fields only — it does not post to the Wall.
+
+## Multi-tenant by design
+
+The `users` table is keyed by `handle`, even though only `maxwell` exists
+today. Adding a second identity (e.g. Scarlett) is meant to be an `INSERT`,
+not a schema migration or a second copy of this stack.
+
+## Not yet built
+
+Comments, friendships/Top Friends, photo albums with per-photo permissions,
+private messages, notifications, theming, and parental controls are the
+next phases — see the `project-macksie-vision` notes for the full roadmap.

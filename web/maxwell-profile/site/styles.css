@@ -591,9 +591,80 @@ textarea {
     font-family: "Comic Sans MS", cursive;
 }
 
-.guestbook .win98-button {
-    margin: 0 12px;
-    opacity: .75;
+.guestbook-form {
+    margin: 0 12px 12px;
+    padding-top: 10px;
+    display: grid;
+    gap: 8px;
+    border-top: 1px dashed #9c7900;
+}
+
+.guestbook-form input,
+.guestbook-form textarea {
+    padding: 7px;
+    font: 13px Arial, sans-serif;
+    border: 2px inset #888;
+}
+
+.guestbook-form textarea {
+    min-height: 60px;
+    resize: vertical;
+}
+
+.wall-empty {
+    margin: 12px;
+    color: #555;
+    font-size: 12px;
+}
+
+.login-box,
+.compose-box {
+    margin: 12px 13px;
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+    background: #eef3ff;
+    border: 1px dashed #7896d2;
+}
+
+.login-box {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr auto;
+    align-items: center;
+}
+
+.login-box input,
+.compose-box textarea {
+    padding: 7px;
+    font: 13px Arial, sans-serif;
+    border: 2px inset #888;
+}
+
+.compose-box textarea {
+    min-height: 70px;
+    resize: vertical;
+}
+
+.visibility-badge {
+    display: inline-block;
+    margin-bottom: 4px;
+    padding: 1px 6px;
+    color: #fff;
+    background: #244a9c;
+    font: bold 9px "Courier New", monospace;
+}
+
+.form-message {
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.form-message.ok {
+    color: #1a7a1a;
+}
+
+.form-message.err {
+    color: #b50000;
 }
 
 .directory-box {

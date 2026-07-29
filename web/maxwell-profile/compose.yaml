@@ -4,6 +4,8 @@ services:
       context: ./backend
     container_name: maxwell-profile-api
     restart: unless-stopped
+    env_file:
+      - .env
     volumes:
       - ./data:/data
       - ./site/profile.json:/seed/profile.json:ro

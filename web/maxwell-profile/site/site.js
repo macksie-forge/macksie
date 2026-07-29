@@ -131,8 +131,282 @@ function updateModifiedDate() {
     target.textContent = `Last updated ${modified.toLocaleDateString()}`;
 }
 
+function formatTimestamp(unixSeconds) {
+    return new Date(unixSeconds * 1000).toLocaleString();
+}
+
+function setFormMessage(id, text, ok) {
+    const element = document.getElementById(id);
+
+    if (!element) {
+        return;
+    }
+
+    element.textContent = text;
+    element.className = `form-message ${ok ? "ok" : "err"}`;
+}
+
+// -- Wall (posts) ---------------------------------------------------------
+
+function renderWall(posts) {
+    const feed = document.getElementById("wall-feed");
+
+    if (!feed) {
+        return;
+    }
+
+    feed.replaceChildren();
+
+    if (!posts.length) {
+        const empty = document.createElement("p");
+        empty.className = "wall-empty";
+        empty.textContent = "Nothing on the wall yet.";
+        feed.append(empty);
+        return;
+    }
+
+    posts.forEach((post) => {
+        const entry = document.createElement("article");
+        entry.className = "blog-entry";
+
+        const time = document.createElement("time");
+        time.textContent = formatTimestamp(post.created_at);
+
+        const wrapper = document.createElement("div");
+        const body = document.createElement("p");
+        body.innerHTML = post.body;
+
+        if (post.visibility !== "public") {
+            const badge = document.createElement("small");
+            badge.className = "visibility-badge";
+            badge.textContent = post.visibility.toUpperCase();
+            wrapper.append(badge);
+        }
+
+        wrapper.append(body);
+        entry.append(time, wrapper);
+        feed.append(entry);
+    });
+}
+
+async function loadWall() {
+    try {
+        const response = await fetch("/api/posts?handle=maxwell", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error(`Posts returned ${response.status}`);
+        }
+
+        const body = await response.json();
+        renderWall(body.posts || []);
+    } catch (error) {
+        console.warn("Could not load the wall:", error);
+    }
+}
+
+async function submitPost() {
+    const textarea = document.getElementById("compose-body");
+    const text = textarea.value.trim();
+
+    if (!text) {
+        setFormMessage("compose-message", "Write something first.", false);
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/posts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ body: text, visibility: "public" })
+        });
+
+        const responseBody = await response.json();
+
+        if (!response.ok) {
+            throw new Error(responseBody.error || `HTTP ${response.status}`);
+        }
+
+        textarea.value = "";
+        setFormMessage("compose-message", "Posted.", true);
+        await loadWall();
+    } catch (error) {
+        setFormMessage("compose-message", `Post failed: ${error.message}`, false);
+    }
+}
+
+// -- Guestbook --------------------------------------------------------------
+
+function renderGuestbook(entries) {
+    const container = document.getElementById("guestbook-entries");
+
+    if (!container) {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (!entries.length) {
+        const empty = document.createElement("p");
+        empty.className = "wall-empty";
+        empty.textContent = "No one has signed the guestbook yet.";
+        container.append(empty);
+        return;
+    }
+
+    entries.forEach((entry) => {
+        const box = document.createElement("div");
+        box.className = "guestbook-entry";
+
+        const name = document.createElement("strong");
+        name.innerHTML = entry.name;
+
+        const message = document.createElement("p");
+        message.innerHTML = entry.message;
+
+        box.append(name, message);
+        container.append(box);
+    });
+}
+
+async function loadGuestbook() {
+    try {
+        const response = await fetch("/api/guestbook?handle=maxwell", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error(`Guestbook returned ${response.status}`);
+        }
+
+        const body = await response.json();
+        renderGuestbook(body.entries || []);
+    } catch (error) {
+        console.warn("Could not load the guestbook:", error);
+    }
+}
+
+async function submitGuestbookEntry(event) {
+    event.preventDefault();
+
+    const name = document.getElementById("guestbook-name");
+    const message = document.getElementById("guestbook-message");
+
+    try {
+        const response = await fetch("/api/guestbook?handle=maxwell", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: name.value.trim(),
+                message: message.value.trim()
+            })
+        });
+
+        const responseBody = await response.json();
+
+        if (!response.ok) {
+            throw new Error(responseBody.error || `HTTP ${response.status}`);
+        }
+
+        name.value = "";
+        message.value = "";
+        setFormMessage("guestbook-form-message", "Signed. Thanks!", true);
+        await loadGuestbook();
+    } catch (error) {
+        setFormMessage(
+            "guestbook-form-message",
+            `Could not sign: ${error.message}`,
+            false
+        );
+    }
+}
+
+// -- Auth -------------------------------------------------------------------
+
+function showComposeUI(loggedIn) {
+    const loginBox = document.getElementById("login-box");
+    const composeBox = document.getElementById("compose-box");
+
+    if (loginBox) {
+        loginBox.hidden = loggedIn;
+    }
+
+    if (composeBox) {
+        composeBox.hidden = !loggedIn;
+    }
+}
+
+async function checkSession() {
+    try {
+        const response = await fetch("/api/auth/me", { cache: "no-store" });
+        showComposeUI(response.ok);
+    } catch (error) {
+        showComposeUI(false);
+    }
+}
+
+async function login() {
+    const password = document.getElementById("login-password");
+
+    try {
+        const response = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ handle: "maxwell", password: password.value })
+        });
+
+        const body = await response.json();
+
+        if (!response.ok) {
+            throw new Error(body.error || `HTTP ${response.status}`);
+        }
+
+        password.value = "";
+        setFormMessage("login-message", "", true);
+        showComposeUI(true);
+        await loadWall();
+    } catch (error) {
+        setFormMessage("login-message", `Login failed: ${error.message}`, false);
+    }
+}
+
+async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    showComposeUI(false);
+    await loadWall();
+}
+
+function wireEvents() {
+    const loginButton = document.getElementById("login-button");
+    const composeSubmit = document.getElementById("compose-submit");
+    const logoutButton = document.getElementById("logout-button");
+    const guestbookForm = document.getElementById("guestbook-form");
+
+    if (loginButton) {
+        loginButton.addEventListener("click", login);
+    }
+
+    if (composeSubmit) {
+        composeSubmit.addEventListener("click", submitPost);
+    }
+
+    if (logoutButton) {
+        logoutButton.addEventListener("click", logout);
+    }
+
+    if (guestbookForm) {
+        guestbookForm.addEventListener("submit", submitGuestbookEntry);
+    }
+}
+
 loadProfile();
 updateVisitorCounter();
 updateModifiedDate();
 updateClock();
 setInterval(updateClock, 1000);
+
+wireEvents();
+checkSession();
+loadWall();
+loadGuestbook();

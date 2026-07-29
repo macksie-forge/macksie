@@ -2,278 +2,425 @@
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import hmac
 import html
 import json
 import os
-import shutil
-import tempfile
+import secrets
+import sqlite3
 import time
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 HOST = os.environ.get("PROFILE_HOST", "0.0.0.0")
 PORT = int(os.environ.get("PROFILE_PORT", "8000"))
 
 DATA_DIR = Path(os.environ.get("PROFILE_DATA_DIR", "/data"))
-PROFILE_PATH = DATA_DIR / "profile.json"
+DB_PATH = DATA_DIR / "macksie.db"
+LEGACY_PROFILE_PATH = DATA_DIR / "profile.json"
 SEED_PATH = Path(os.environ.get("PROFILE_SEED_PATH", "/seed/profile.json"))
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+COOKIE_NAME = "macksie_session"
+SESSION_MAX_AGE_SECONDS = int(
+    os.environ.get("SESSION_MAX_AGE_SECONDS", str(30 * 24 * 3600))
+)
 
-def validate_profile(value: object) -> dict:
-    if not isinstance(value, dict):
-        raise ValueError("Profile must be a JSON object")
+SCRYPT_N = 2**14
+SCRYPT_R = 8
+SCRYPT_P = 1
 
-    required_strings = (
-        "name",
-        "handle",
-        "status",
-        "mood",
-        "location",
-        "tagline",
-        "about",
-        "mission",
-        "email",
-    )
+VISIBILITIES = ("public", "friends", "private")
 
-    for field in required_strings:
-        item = value.get(field)
+POST_BODY_MAX = 5_000
+GUESTBOOK_NAME_MAX = 60
+GUESTBOOK_MESSAGE_MAX = 1_000
+GUESTBOOK_MIN_INTERVAL_SECONDS = 15
 
-        if not isinstance(item, str) or not item.strip():
-            raise ValueError(f"{field} must be a non-empty string")
-
-    modules = value.get("modules")
-
-    if not isinstance(modules, list):
-        raise ValueError("modules must be a list")
-
-    for index, module in enumerate(modules):
-        if not isinstance(module, dict):
-            raise ValueError(f"modules[{index}] must be an object")
-
-        for field in ("name", "description", "status"):
-            item = module.get(field)
-
-            if not isinstance(item, str) or not item.strip():
-                raise ValueError(
-                    f"modules[{index}].{field} must be a non-empty string"
-                )
-
-    return value
+_last_guestbook_post_by_ip: dict[str, float] = {}
 
 
-def load_profile() -> dict:
-    if not PROFILE_PATH.exists():
-        if not SEED_PATH.exists():
-            raise RuntimeError("No profile seed file exists")
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
 
-        shutil.copyfile(SEED_PATH, PROFILE_PATH)
+
+@contextlib.contextmanager
+def db_connection():
+    conn = sqlite3.connect(DB_PATH, timeout=5)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
 
     try:
-        profile = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise RuntimeError(f"Could not read profile: {error}") from error
-
-    return validate_profile(profile)
-
-
-def save_profile(profile: dict) -> None:
-    validated = validate_profile(profile)
-    text = json.dumps(validated, indent=2, ensure_ascii=False) + "\n"
-
-    file_descriptor, temporary_name = tempfile.mkstemp(
-        dir=DATA_DIR,
-        prefix=".profile-",
-        suffix=".json",
-        text=True,
-    )
-
-    try:
-        with os.fdopen(file_descriptor, "w", encoding="utf-8") as stream:
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-
-        os.replace(temporary_name, PROFILE_PATH)
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
-        temporary_path = Path(temporary_name)
+        conn.close()
 
-        if temporary_path.exists():
-            temporary_path.unlink()
+
+def init_schema(conn: sqlite3.Connection) -> None:
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            handle TEXT UNIQUE NOT NULL,
+            display_name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            password_hash BLOB NOT NULL,
+            password_salt BLOB NOT NULL,
+            status TEXT NOT NULL DEFAULT '',
+            mood TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            tagline TEXT NOT NULL DEFAULT '',
+            about TEXT NOT NULL DEFAULT '',
+            mission TEXT NOT NULL DEFAULT '',
+            modules_json TEXT NOT NULL DEFAULT '[]',
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS sessions (
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS posts (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            body TEXT NOT NULL,
+            visibility TEXT NOT NULL DEFAULT 'public',
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS guestbook_entries (
+            id INTEGER PRIMARY KEY,
+            handle TEXT NOT NULL,
+            name TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+        """
+    )
+
+
+def load_legacy_profile() -> dict:
+    """Read the pre-database profile.json (live data if present, else seed)."""
+
+    if LEGACY_PROFILE_PATH.exists():
+        source = LEGACY_PROFILE_PATH
+    elif SEED_PATH.exists():
+        source = SEED_PATH
+    else:
+        raise RuntimeError("No profile seed file exists")
+
+    return json.loads(source.read_text(encoding="utf-8"))
+
+
+def migrate_seed_if_needed(conn: sqlite3.Connection) -> None:
+    existing = conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
+
+    if existing:
+        return
+
+    password = os.environ.get("PROFILE_ADMIN_PASSWORD")
+
+    if not password:
+        raise RuntimeError(
+            "PROFILE_ADMIN_PASSWORD must be set for the first boot "
+            "(used to create the initial maxwell login)."
+        )
+
+    profile = load_legacy_profile()
+    digest, salt = hash_password(password)
+
+    conn.execute(
+        """
+        INSERT INTO users (
+            handle, display_name, email, password_hash, password_salt,
+            status, mood, location, tagline, about, mission,
+            modules_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "maxwell",
+            profile.get("name", "Maxwell"),
+            profile.get("email", "maxwell@macksie.com"),
+            digest,
+            salt,
+            profile.get("status", ""),
+            profile.get("mood", ""),
+            profile.get("location", ""),
+            profile.get("tagline", ""),
+            profile.get("about", ""),
+            profile.get("mission", ""),
+            json.dumps(profile.get("modules", [])),
+            int(time.time()),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Passwords and sessions
+# ---------------------------------------------------------------------------
+
+
+def hash_password(password: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=SCRYPT_N,
+        r=SCRYPT_R,
+        p=SCRYPT_P,
+        dklen=32,
+    )
+    return digest, salt
+
+
+def verify_password(password: str, digest: bytes, salt: bytes) -> bool:
+    candidate, _ = hash_password(password, salt)
+    return hmac.compare_digest(candidate, digest)
+
+
+def create_session(conn: sqlite3.Connection, user_id: int) -> tuple[str, int]:
+    token = secrets.token_urlsafe(32)
+    now = int(time.time())
+    expires_at = now + SESSION_MAX_AGE_SECONDS
+
+    conn.execute(
+        "INSERT INTO sessions (token, user_id, created_at, expires_at) "
+        "VALUES (?, ?, ?, ?)",
+        (token, user_id, now, expires_at),
+    )
+
+    return token, SESSION_MAX_AGE_SECONDS
+
+
+def session_user(conn: sqlite3.Connection, cookie_header: str | None) -> sqlite3.Row | None:
+    if not cookie_header:
+        return None
+
+    jar = SimpleCookie()
+    jar.load(cookie_header)
+    morsel = jar.get(COOKIE_NAME)
+
+    if not morsel:
+        return None
+
+    row = conn.execute(
+        """
+        SELECT users.* FROM sessions
+        JOIN users ON users.id = sessions.user_id
+        WHERE sessions.token = ? AND sessions.expires_at > ?
+        """,
+        (morsel.value, int(time.time())),
+    ).fetchone()
+
+    return row
+
+
+def session_cookie_header(token: str, max_age: int) -> str:
+    return (
+        f"{COOKIE_NAME}={token}; Path=/; HttpOnly; Secure; "
+        f"SameSite=Strict; Max-Age={max_age}"
+    )
+
+
+def cleared_session_cookie_header() -> str:
+    return f"{COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0"
+
+
+# ---------------------------------------------------------------------------
+# Serialization
+# ---------------------------------------------------------------------------
+
+
+def profile_payload(user: sqlite3.Row) -> dict:
+    return {
+        "name": user["display_name"],
+        "handle": f"{user['handle']}.macksie.com",
+        "status": user["status"],
+        "mood": user["mood"],
+        "location": user["location"],
+        "tagline": user["tagline"],
+        "about": user["about"],
+        "mission": user["mission"],
+        "email": user["email"],
+        "modules": json.loads(user["modules_json"]),
+    }
+
+
+def post_payload(row) -> dict:
+    return {
+        "id": row["id"],
+        "body": row["body"],
+        "visibility": row["visibility"],
+        "created_at": row["created_at"],
+    }
+
+
+def guestbook_payload(row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "message": row["message"],
+        "created_at": row["created_at"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# HTTP handler
+# ---------------------------------------------------------------------------
 
 
 ADMIN_HTML = """<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta
-        name="viewport"
-        content="width=device-width,initial-scale=1"
-    >
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Maxwell's Macksie — Private Profile Editor</title>
 
     <style>
-        :root {
-            color-scheme: dark;
-            font-family: system-ui, sans-serif;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
+        :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+        * { box-sizing: border-box; }
         body {
-            max-width: 1050px;
+            max-width: 720px;
             margin: 0 auto;
             padding: 25px;
             background: #090b19;
             color: #f4f5ff;
         }
-
         header {
             padding: 20px;
             background: #171b38;
             border: 2px solid #5965ba;
         }
-
-        h1 {
-            margin: 0 0 8px;
-        }
-
-        .warning {
-            color: #ffe45e;
-            font-weight: bold;
-        }
-
-        textarea {
+        h1 { margin: 0 0 8px; }
+        label { display: block; margin: 14px 0 4px; font-weight: bold; }
+        input, textarea {
             width: 100%;
-            min-height: 65vh;
-            margin-top: 20px;
-            padding: 16px;
-            resize: vertical;
+            padding: 8px;
             color: #dfffe1;
             background: #040704;
             border: 2px inset #888;
-            font: 14px/1.45 monospace;
-            tab-size: 2;
+            font: 14px/1.4 monospace;
         }
-
-        .actions {
-            margin-top: 14px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
+        textarea { min-height: 90px; resize: vertical; }
+        .actions { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
         button {
-            padding: 10px 18px;
-            color: #111;
-            background: #ffe500;
-            border: 3px outset #fff;
-            font-weight: 900;
+            padding: 10px 16px;
+            background: #3d73c9;
+            color: #fff;
+            border: 2px outset #7896d2;
+            font-weight: bold;
             cursor: pointer;
         }
-
-        button:active {
-            border-style: inset;
-        }
-
-        #status {
-            min-height: 24px;
-            margin-top: 14px;
-            font-family: monospace;
-        }
-
-        .good {
-            color: #6cff75;
-        }
-
-        .bad {
-            color: #ff6f6f;
-        }
+        #message { margin-top: 12px; font-weight: bold; }
+        .ok { color: #63ff5f; }
+        .err { color: #ff5f5f; }
+        #editor { display: none; }
     </style>
 </head>
-
 <body>
     <header>
-        <h1>Maxwell's Private Profile Editor</h1>
-
-        <p>
-            This edits the persistent data used by
-            <strong>maxwell.macksie.com</strong>.
-        </p>
-
-        <p class="warning">
-            This page is bound to the server's localhost and opened through SSH.
-        </p>
+        <h1>Private Profile Editor</h1>
+        <p>Log in to edit Maxwell's identity fields. This does not post to the Wall.</p>
     </header>
 
-    <textarea
-        id="editor"
-        spellcheck="false"
-        aria-label="Profile JSON"
-    ></textarea>
+    <section id="login">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password">
+        <div class="actions">
+            <button id="login-button" type="button">Log in</button>
+        </div>
+    </section>
 
-    <div class="actions">
-        <button id="save" type="button">SAVE PROFILE</button>
-        <button id="reload" type="button">RELOAD FROM SERVER</button>
-        <button id="public" type="button">OPEN PUBLIC PROFILE</button>
-    </div>
+    <section id="editor">
+        <label for="status">Status</label>
+        <input id="status">
+        <label for="mood">Mood</label>
+        <input id="mood">
+        <label for="location">Location</label>
+        <input id="location">
+        <label for="tagline">Tagline</label>
+        <input id="tagline">
+        <label for="about">About</label>
+        <textarea id="about"></textarea>
+        <label for="mission">Mission</label>
+        <textarea id="mission"></textarea>
 
-    <div id="status"></div>
+        <div class="actions">
+            <button id="save-button" type="button">Save</button>
+            <button id="logout-button" type="button">Log out</button>
+        </div>
+    </section>
+
+    <p id="message"></p>
 
     <script>
-        const editor = document.querySelector("#editor");
-        const status = document.querySelector("#status");
+        const fields = ["status", "mood", "location", "tagline", "about", "mission"];
 
-        function report(message, good) {
-            status.textContent = message;
-            status.className = good ? "good" : "bad";
+        function report(text, ok) {
+            const el = document.querySelector("#message");
+            el.textContent = text;
+            el.className = ok ? "ok" : "err";
         }
 
         async function loadProfile() {
-            report("Loading profile…", true);
+            const response = await fetch("/profile", { cache: "no-store" });
+            const profile = await response.json();
+            fields.forEach((field) => {
+                document.querySelector(`#${field}`).value = profile[field] || "";
+            });
+        }
 
+        async function login() {
             try {
-                const response = await fetch("/profile", {
-                    cache: "no-store"
+                const response = await fetch("/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        handle: "maxwell",
+                        password: document.querySelector("#password").value,
+                    }),
                 });
 
-                const body = await response.json();
-
                 if (!response.ok) {
+                    const body = await response.json();
                     throw new Error(body.error || `HTTP ${response.status}`);
                 }
 
-                editor.value = JSON.stringify(body, null, 2);
-                report("Profile loaded.", true);
+                document.querySelector("#login").style.display = "none";
+                document.querySelector("#editor").style.display = "block";
+                await loadProfile();
+                report("Logged in.", true);
             } catch (error) {
-                report(`Load failed: ${error.message}`, false);
+                report(`Login failed: ${error.message}`, false);
             }
         }
 
-        async function saveProfile() {
-            let profile;
-
+        async function save() {
             try {
-                profile = JSON.parse(editor.value);
-            } catch (error) {
-                report(`Invalid JSON: ${error.message}`, false);
-                return;
-            }
+                const payload = {};
+                fields.forEach((field) => {
+                    payload[field] = document.querySelector(`#${field}`).value;
+                });
 
-            report("Saving…", true);
-
-            try {
                 const response = await fetch("/profile", {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(profile)
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
                 });
 
                 const body = await response.json();
@@ -282,25 +429,22 @@ ADMIN_HTML = """<!doctype html>
                     throw new Error(body.error || `HTTP ${response.status}`);
                 }
 
-                editor.value = JSON.stringify(body.profile, null, 2);
-                report("Saved. Refresh the public profile.", true);
+                report("Saved. Refresh the public profile to see changes.", true);
             } catch (error) {
                 report(`Save failed: ${error.message}`, false);
             }
         }
 
-        document.querySelector("#save")
-            .addEventListener("click", saveProfile);
+        async function logout() {
+            await fetch("/auth/logout", { method: "POST" });
+            document.querySelector("#editor").style.display = "none";
+            document.querySelector("#login").style.display = "block";
+            report("Logged out.", true);
+        }
 
-        document.querySelector("#reload")
-            .addEventListener("click", loadProfile);
-
-        document.querySelector("#public")
-            .addEventListener("click", () => {
-                window.open("https://maxwell.macksie.com", "_blank");
-            });
-
-        loadProfile();
+        document.querySelector("#login-button").addEventListener("click", login);
+        document.querySelector("#save-button").addEventListener("click", save);
+        document.querySelector("#logout-button").addEventListener("click", logout);
     </script>
 </body>
 </html>
@@ -308,7 +452,7 @@ ADMIN_HTML = """<!doctype html>
 
 
 class ProfileHandler(BaseHTTPRequestHandler):
-    server_version = "MacksieProfile/0.1"
+    server_version = "MacksieProfile/0.2"
 
     def log_message(self, format_string: str, *arguments: object) -> None:
         print(
@@ -318,17 +462,24 @@ class ProfileHandler(BaseHTTPRequestHandler):
             flush=True,
         )
 
+    # -- low-level response helpers ---------------------------------------
+
     def send_bytes(
         self,
         body: bytes,
         content_type: str,
         status: HTTPStatus = HTTPStatus.OK,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
+
         self.end_headers()
         self.wfile.write(body)
 
@@ -336,113 +487,429 @@ class ProfileHandler(BaseHTTPRequestHandler):
         self,
         value: object,
         status: HTTPStatus = HTTPStatus.OK,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         body = (
-            json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-            + "\n"
+            json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
         ).encode("utf-8")
 
         self.send_bytes(
             body,
             "application/json; charset=utf-8",
             status,
+            extra_headers,
         )
 
-    def send_error_json(
-        self,
-        message: str,
-        status: HTTPStatus,
-    ) -> None:
+    def send_error_json(self, message: str, status: HTTPStatus) -> None:
         self.send_json({"error": message}, status)
 
     def request_path(self) -> str:
         return urlparse(self.path).path
+
+    def query_param(self, name: str, default: str | None = None) -> str | None:
+        query = parse_qs(urlparse(self.path).query)
+        values = query.get(name)
+        return values[0] if values else default
+
+    def read_json_body(self, max_size: int) -> dict:
+        content_length = int(self.headers.get("Content-Length", "0"))
+
+        if content_length <= 0 or content_length > max_size:
+            raise ValueError("Invalid request size")
+
+        raw_body = self.rfile.read(content_length)
+        value = json.loads(raw_body.decode("utf-8"))
+
+        if not isinstance(value, dict):
+            raise ValueError("Request body must be a JSON object")
+
+        return value
+
+    # -- GET -----------------------------------------------------------
 
     def do_GET(self) -> None:
         path = self.request_path()
 
         try:
             if path in ("/", "/admin"):
-                self.send_bytes(
-                    ADMIN_HTML.encode("utf-8"),
-                    "text/html; charset=utf-8",
-                )
+                self.send_bytes(ADMIN_HTML.encode("utf-8"), "text/html; charset=utf-8")
                 return
 
             if path == "/profile":
-                self.send_json(load_profile())
+                self.handle_get_profile()
                 return
 
             if path == "/status":
-                profile = load_profile()
-
-                self.send_json(
-                    {
-                        "status": "ok",
-                        "service": "macksie-profile-api",
-                        "version": "0.1.0",
-                        "handle": profile["handle"],
-                        "unix_time": int(time.time()),
-                    }
-                )
+                self.handle_get_status()
                 return
 
-            self.send_error_json(
-                "Not found",
-                HTTPStatus.NOT_FOUND,
-            )
-        except (RuntimeError, ValueError) as error:
-            self.send_error_json(
-                str(error),
-                HTTPStatus.INTERNAL_SERVER_ERROR,
-            )
+            if path == "/posts":
+                self.handle_get_posts()
+                return
 
-    def do_PUT(self) -> None:
-        if self.request_path() != "/profile":
-            self.send_error_json(
-                "Not found",
-                HTTPStatus.NOT_FOUND,
-            )
+            if path == "/guestbook":
+                self.handle_get_guestbook()
+                return
+
+            if path == "/auth/me":
+                self.handle_get_session()
+                return
+
+            self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
+        except (RuntimeError, ValueError, sqlite3.Error) as error:
+            self.send_error_json(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def handle_get_profile(self) -> None:
+        handle = self.query_param("handle", "maxwell")
+
+        with db_connection() as conn:
+            user = conn.execute(
+                "SELECT * FROM users WHERE handle = ?", (handle,)
+            ).fetchone()
+
+        if not user:
+            self.send_error_json("Unknown profile", HTTPStatus.NOT_FOUND)
             return
 
+        self.send_json(profile_payload(user))
+
+    def handle_get_status(self) -> None:
+        with db_connection() as conn:
+            user = conn.execute(
+                "SELECT * FROM users WHERE handle = 'maxwell'"
+            ).fetchone()
+
+        self.send_json(
+            {
+                "status": "ok",
+                "service": "macksie-profile-api",
+                "version": "0.2.0",
+                "handle": profile_payload(user)["handle"] if user else "unknown",
+                "unix_time": int(time.time()),
+            }
+        )
+
+    def handle_get_posts(self) -> None:
+        handle = self.query_param("handle", "maxwell")
+
+        with db_connection() as conn:
+            owner = conn.execute(
+                "SELECT * FROM users WHERE handle = ?", (handle,)
+            ).fetchone()
+
+            if not owner:
+                self.send_error_json("Unknown profile", HTTPStatus.NOT_FOUND)
+                return
+
+            viewer = session_user(conn, self.headers.get("Cookie"))
+            is_owner = bool(viewer) and viewer["id"] == owner["id"]
+
+            if is_owner:
+                rows = conn.execute(
+                    "SELECT * FROM posts WHERE user_id = ? "
+                    "ORDER BY created_at DESC LIMIT 100",
+                    (owner["id"],),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM posts WHERE user_id = ? AND visibility = 'public' "
+                    "ORDER BY created_at DESC LIMIT 100",
+                    (owner["id"],),
+                ).fetchall()
+
+        self.send_json({"posts": [post_payload(row) for row in rows]})
+
+    def handle_get_guestbook(self) -> None:
+        handle = self.query_param("handle", "maxwell")
+
+        with db_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM guestbook_entries WHERE handle = ? "
+                "ORDER BY created_at DESC LIMIT 100",
+                (handle,),
+            ).fetchall()
+
+        self.send_json({"entries": [guestbook_payload(row) for row in rows]})
+
+    def handle_get_session(self) -> None:
+        with db_connection() as conn:
+            user = session_user(conn, self.headers.get("Cookie"))
+
+        if not user:
+            self.send_error_json("Not authenticated", HTTPStatus.UNAUTHORIZED)
+            return
+
+        self.send_json({"handle": user["handle"], "display_name": user["display_name"]})
+
+    # -- POST ------------------------------------------------------------
+
+    def do_POST(self) -> None:
+        path = self.request_path()
+
         try:
-            content_length = int(self.headers.get("Content-Length", "0"))
+            if path == "/auth/login":
+                self.handle_login()
+                return
 
-            if content_length <= 0 or content_length > 1_000_000:
-                raise ValueError("Invalid request size")
+            if path == "/auth/logout":
+                self.handle_logout()
+                return
 
-            raw_body = self.rfile.read(content_length)
-            profile = json.loads(raw_body.decode("utf-8"))
+            if path == "/auth/change-password":
+                self.handle_change_password()
+                return
 
-            save_profile(profile)
+            if path == "/posts":
+                self.handle_create_post()
+                return
 
-            self.send_json(
-                {
-                    "saved": True,
-                    "profile": load_profile(),
-                }
-            )
+            if path == "/guestbook":
+                self.handle_create_guestbook_entry()
+                return
+
+            self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
         except (
             UnicodeDecodeError,
             json.JSONDecodeError,
             ValueError,
             RuntimeError,
-            OSError,
+            sqlite3.Error,
         ) as error:
-            self.send_error_json(
-                str(error),
-                HTTPStatus.BAD_REQUEST,
+            self.send_error_json(str(error), HTTPStatus.BAD_REQUEST)
+
+    def handle_login(self) -> None:
+        body = self.read_json_body(max_size=2_000)
+        handle = str(body.get("handle", "")).strip()
+        password = str(body.get("password", ""))
+
+        if not handle or not password:
+            raise ValueError("handle and password are required")
+
+        with db_connection() as conn:
+            user = conn.execute(
+                "SELECT * FROM users WHERE handle = ?", (handle,)
+            ).fetchone()
+
+            if not user or not verify_password(
+                password, user["password_hash"], user["password_salt"]
+            ):
+                self.send_error_json("Invalid credentials", HTTPStatus.UNAUTHORIZED)
+                return
+
+            token, max_age = create_session(conn, user["id"])
+
+        self.send_json(
+            {"logged_in": True},
+            extra_headers={"Set-Cookie": session_cookie_header(token, max_age)},
+        )
+
+    def handle_logout(self) -> None:
+        cookie_header = self.headers.get("Cookie")
+
+        if cookie_header:
+            jar = SimpleCookie()
+            jar.load(cookie_header)
+            morsel = jar.get(COOKIE_NAME)
+
+            if morsel:
+                with db_connection() as conn:
+                    conn.execute(
+                        "DELETE FROM sessions WHERE token = ?", (morsel.value,)
+                    )
+
+        self.send_json(
+            {"logged_out": True},
+            extra_headers={"Set-Cookie": cleared_session_cookie_header()},
+        )
+
+    def handle_change_password(self) -> None:
+        with db_connection() as conn:
+            user = session_user(conn, self.headers.get("Cookie"))
+
+            if not user:
+                self.send_error_json("Not authenticated", HTTPStatus.UNAUTHORIZED)
+                return
+
+            body = self.read_json_body(max_size=2_000)
+            current_password = str(body.get("current_password", ""))
+            new_password = str(body.get("new_password", ""))
+
+            if not verify_password(
+                current_password, user["password_hash"], user["password_salt"]
+            ):
+                self.send_error_json(
+                    "Current password is incorrect", HTTPStatus.UNAUTHORIZED
+                )
+                return
+
+            if len(new_password) < 8:
+                raise ValueError("New password must be at least 8 characters")
+
+            digest, salt = hash_password(new_password)
+            conn.execute(
+                "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?",
+                (digest, salt, user["id"]),
             )
+
+        self.send_json({"changed": True})
+
+    def handle_create_post(self) -> None:
+        with db_connection() as conn:
+            user = session_user(conn, self.headers.get("Cookie"))
+
+            if not user:
+                self.send_error_json("Not authenticated", HTTPStatus.UNAUTHORIZED)
+                return
+
+            body = self.read_json_body(max_size=POST_BODY_MAX + 200)
+            text = str(body.get("body", "")).strip()
+            visibility = str(body.get("visibility", "public")).strip().lower()
+
+            if not text:
+                raise ValueError("Post body must not be empty")
+
+            if len(text) > POST_BODY_MAX:
+                raise ValueError(f"Post body exceeds {POST_BODY_MAX} characters")
+
+            if visibility not in VISIBILITIES:
+                raise ValueError(f"visibility must be one of {VISIBILITIES}")
+
+            escaped = html.escape(text)
+            now = int(time.time())
+            cursor = conn.execute(
+                "INSERT INTO posts (user_id, body, visibility, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (user["id"], escaped, visibility, now),
+            )
+            post_id = cursor.lastrowid
+
+        self.send_json(
+            {
+                "id": post_id,
+                "body": escaped,
+                "visibility": visibility,
+                "created_at": now,
+            },
+            status=HTTPStatus.CREATED,
+        )
+
+    def handle_create_guestbook_entry(self) -> None:
+        client_ip = self.client_address[0]
+        now = time.time()
+        last = _last_guestbook_post_by_ip.get(client_ip)
+
+        if last is not None and now - last < GUESTBOOK_MIN_INTERVAL_SECONDS:
+            self.send_error_json(
+                "Please wait before signing again", HTTPStatus.TOO_MANY_REQUESTS
+            )
+            return
+
+        body = self.read_json_body(
+            max_size=GUESTBOOK_NAME_MAX + GUESTBOOK_MESSAGE_MAX + 200
+        )
+        name = str(body.get("name", "")).strip()
+        message = str(body.get("message", "")).strip()
+
+        if not name or not message:
+            raise ValueError("name and message are required")
+
+        if len(name) > GUESTBOOK_NAME_MAX:
+            raise ValueError(f"name exceeds {GUESTBOOK_NAME_MAX} characters")
+
+        if len(message) > GUESTBOOK_MESSAGE_MAX:
+            raise ValueError(f"message exceeds {GUESTBOOK_MESSAGE_MAX} characters")
+
+        handle = self.query_param("handle", "maxwell")
+        created_at = int(now)
+        escaped_name = html.escape(name)
+        escaped_message = html.escape(message)
+
+        with db_connection() as conn:
+            cursor = conn.execute(
+                "INSERT INTO guestbook_entries (handle, name, message, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (handle, escaped_name, escaped_message, created_at),
+            )
+            entry_id = cursor.lastrowid
+
+        _last_guestbook_post_by_ip[client_ip] = now
+
+        self.send_json(
+            {
+                "id": entry_id,
+                "name": escaped_name,
+                "message": escaped_message,
+                "created_at": created_at,
+            },
+            status=HTTPStatus.CREATED,
+        )
+
+    # -- PATCH -------------------------------------------------------------
+
+    def do_PATCH(self) -> None:
+        if self.request_path() != "/profile":
+            self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
+            return
+
+        try:
+            with db_connection() as conn:
+                user = session_user(conn, self.headers.get("Cookie"))
+
+                if not user:
+                    self.send_error_json("Not authenticated", HTTPStatus.UNAUTHORIZED)
+                    return
+
+                body = self.read_json_body(max_size=20_000)
+                editable = ("status", "mood", "location", "tagline", "about", "mission")
+                updates = {}
+
+                for field in editable:
+                    if field in body:
+                        value = body[field]
+
+                        if not isinstance(value, str):
+                            raise ValueError(f"{field} must be a string")
+
+                        updates[field] = value
+
+                if not updates:
+                    raise ValueError("No editable fields were provided")
+
+                assignments = ", ".join(f"{field} = ?" for field in updates)
+                conn.execute(
+                    f"UPDATE users SET {assignments} WHERE id = ?",
+                    (*updates.values(), user["id"]),
+                )
+
+                refreshed = conn.execute(
+                    "SELECT * FROM users WHERE id = ?", (user["id"],)
+                ).fetchone()
+
+            self.send_json({"saved": True, "profile": profile_payload(refreshed)})
+        except (
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            ValueError,
+            RuntimeError,
+            sqlite3.Error,
+        ) as error:
+            self.send_error_json(str(error), HTTPStatus.BAD_REQUEST)
+
+    # -- PUT (retired) -------------------------------------------------------
+
+    def do_PUT(self) -> None:
+        self.send_error_json(
+            "PUT /profile is retired. POST /auth/login, then PATCH /profile.",
+            HTTPStatus.GONE,
+        )
 
 
 def main() -> None:
-    profile = load_profile()
+    with db_connection() as conn:
+        init_schema(conn)
+        migrate_seed_if_needed(conn)
 
-    print(
-        f"Macksie Profile API serving {profile['handle']} "
-        f"on {HOST}:{PORT}",
-        flush=True,
-    )
+    print(f"Macksie Profile API listening on {HOST}:{PORT}", flush=True)
 
     server = ThreadingHTTPServer((HOST, PORT), ProfileHandler)
     server.serve_forever()
