@@ -15,6 +15,7 @@ tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "t
 uuid = { version = "1.24.0", features = ["v4", "serde"] }
 
 blake3 = "1.8.2"
+sha2 = "0.11.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"

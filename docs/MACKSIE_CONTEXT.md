@@ -339,6 +339,10 @@ Intelligence and authority are independent:
 Local models handle private conversation, routine analysis, offline work, and
 small tasks. Codex handles repository implementation and testing. Claude is
 suited to server operations, browser verification, and independent review.
+Dame can also route explicitly requested architecture, review, coordination,
+and implementation shifts through the installed Kiro CLI. Ordinary Kiro
+consultations do not automatically trust tools; tool-enabled shifts remain
+subject to Dame's independent safety and authority gates.
 Dame chooses an appropriate worker, tells Maxwell where information is going,
 records real envelopes and results, and never claims a provider responded when
 it did not.
@@ -430,13 +434,18 @@ services. Inspect both before assuming their current state.
 Reported and recently verified work includes:
 
 - Rust Core identity, Ed25519 keys, pairing, signed messages, federation, and
-  tests.
+  tests. Its first Vault implementation stores owner-only local files and lets
+  trusted same-identity devices list, upload, and download them with signed
+  LAN requests. Vault requests use freshness checks and replay rejection.
+  Vault v1 deliberately caps files at 10 MiB because it uses bounded JSON;
+  larger media needs a later authenticated streaming or chunked protocol.
 - A signed Directory rendezvous service.
 - Persistent Maxwell and Scarlett Cores.
 - A Kotlin/Compose Android client with the yellow-and-black theme.
 - A SQLite-backed Maxwell profile with login, Wall, and guestbook.
-- Dame local models, provider routing, real Codex and Claude CLI handoffs,
-  autonomy gates, Kingdom health, and Round Table synthesis.
+- Dame local models, provider discovery and routing, real Codex, Claude, and
+  Kiro CLI handoffs, autonomy gates, local conversation continuity, hardware
+  monitoring, Kingdom health, and Round Table synthesis.
 
 Repository state remains authoritative. Do not claim completion without
 inspection and applicable tests.

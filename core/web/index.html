@@ -186,6 +186,19 @@
   </section>
 
   <section class="card wide">
+    <h2>VAULT <span class="yellow" id="file-count">0</span></h2>
+    <p class="muted">
+      Files stored on this Core, reachable from your paired devices.
+    </p>
+
+    <input type="file" id="file-input" style="display:none">
+    <button id="upload-button">UPLOAD FILE</button>
+    <span class="muted" id="upload-status"></span>
+
+    <div id="files" class="empty">No files yet.</div>
+  </section>
+
+  <section class="card wide">
     <h2>WHAT EXISTS RIGHT NOW</h2>
     <p>
       This Core owns an identity, recognizes permanent devices, verifies
@@ -283,15 +296,54 @@
     }
   }
 
+  function formatBytes(size) {
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function renderFiles(files) {
+    const container = byId("files");
+    container.replaceChildren();
+    setText("file-count", files.length);
+
+    if (!files.length) {
+      container.className = "empty";
+      container.textContent = "No files yet.";
+      return;
+    }
+
+    container.className = "";
+
+    for (const file of [...files].reverse()) {
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const link = document.createElement("a");
+      link.href = `/api/v1/files/${file.file_id}/content`;
+      link.textContent = file.file_name;
+      link.style.color = "inherit";
+
+      const details = document.createElement("div");
+      details.className = "muted";
+      details.textContent =
+        `${formatBytes(file.size_bytes)} · ${new Date(file.uploaded_at_unix * 1000).toLocaleString()}`;
+
+      item.append(link, details);
+      container.append(item);
+    }
+  }
+
   async function refresh() {
     try {
-      const [health, identity, device, network, trusted, messages] = await Promise.all([
+      const [health, identity, device, network, trusted, messages, files] = await Promise.all([
         api("/api/v1/health"),
         api("/api/v1/identity"),
         api("/api/v1/device"),
         api("/api/v1/network"),
         api("/api/v1/trusted-devices"),
-        api("/api/v1/messages")
+        api("/api/v1/messages"),
+        api("/api/v1/files")
       ]);
 
       setText("status", "CORE ONLINE");
@@ -308,6 +360,7 @@
 
       renderTrusted(trusted);
       renderMessages(messages);
+      renderFiles(files);
     } catch (error) {
       byId("status").textContent = "CORE ERROR";
       byId("status").classList.add("error");
@@ -338,8 +391,47 @@
     }
   }
 
+  function readAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1] ?? "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadFile(file) {
+    const status = byId("upload-status");
+    status.textContent = `Uploading ${file.name}…`;
+
+    try {
+      const content_base64 = await readAsBase64(file);
+
+      await api("/api/v1/files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          file_name: file.name,
+          content_type: file.type || "application/octet-stream",
+          content_base64
+        })
+      });
+
+      status.textContent = "";
+      refresh();
+    } catch (error) {
+      status.textContent = `Upload failed: ${error.message}`;
+    }
+  }
+
   byId("pair-button").addEventListener("click", startPairing);
   byId("refresh-button").addEventListener("click", refresh);
+  byId("upload-button").addEventListener("click", () => byId("file-input").click());
+  byId("file-input").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if (file) uploadFile(file);
+    event.target.value = "";
+  });
 
   refresh();
   setInterval(refresh, 10000);

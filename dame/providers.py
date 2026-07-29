@@ -42,8 +42,28 @@ def local_model(mode: str, task: str = "general") -> str:
     return LOCAL_MODELS.get(mode, LOCAL_MODELS["local"])
 
 
+def detect_cli_tools() -> dict[str, str]:
+    """Return a mapping of tool_name -> path for all AI CLI tools found on PATH.
+
+    Called at runtime so Dame always reflects the actual installation state
+    rather than assuming a fixed set. New tools appear automatically once
+    installed.
+    """
+    candidates = [
+        "ollama", "claude", "codex", "kiro-cli", "llm", "aider", "sgpt",
+        "fabric", "oterm", "tgpt", "gptscript",
+    ]
+    result: dict[str, str] = {}
+    for tool in candidates:
+        path = shutil.which(tool)
+        if path:
+            result[tool] = path
+    return result
+
+
 def registry(mode: str) -> list[Provider]:
-    return [
+    detected = detect_cli_tools()
+    providers: list[Provider] = [
         Provider(
             name="ollama",
             kind="local",
@@ -57,11 +77,11 @@ def registry(mode: str) -> list[Provider]:
         Provider(
             name="claude",
             kind="online",
-            location="Anthropic cloud / Claude CLI",
+            location="Claude CLI (subscription)",
             private=False,
-            configured=bool(os.environ.get("ANTHROPIC_API_KEY")) or bool(shutil.which("claude")),
-            model=os.environ.get("DAME_CLAUDE_MODEL", DEFAULT_CLAUDE_MODEL),
-            capabilities=("chat", "review", "operations"),
+            configured=bool(detected.get("claude")),
+            model=os.environ.get("DAME_CLAUDE_MODEL", "claude (subscription)"),
+            capabilities=("chat", "review", "operations", "browser", "files"),
             data_policy="request leaves this device",
         ),
         Provider(
@@ -69,12 +89,61 @@ def registry(mode: str) -> list[Provider]:
             kind="online",
             location="OpenAI Codex CLI",
             private=False,
-            configured=bool(shutil.which("codex")),
+            configured=bool(detected.get("codex")),
             model="codex exec",
             capabilities=("code", "test", "repository"),
             data_policy="job context leaves this device",
         ),
+        Provider(
+            name="kiro",
+            kind="online",
+            location="Kiro CLI",
+            private=False,
+            configured=bool(detected.get("kiro-cli")),
+            model="kiro-cli chat",
+            capabilities=(
+                "chat",
+                "architecture",
+                "review",
+                "coordination",
+                "files",
+                "commands",
+                "implementation",
+            ),
+            data_policy=(
+                "request leaves this device; authentication and model selection "
+                "are managed by Kiro CLI"
+            ),
+        ),
     ]
+
+    # Surface llm CLI if installed — powerful multi-provider gateway
+    if detected.get("llm"):
+        providers.append(Provider(
+            name="llm",
+            kind="gateway",
+            location="local CLI gateway (Simon Willison's llm)",
+            private=False,
+            configured=True,
+            model=os.environ.get("DAME_LLM_MODEL", "auto"),
+            capabilities=("chat", "summarize", "embeddings", "multi-provider"),
+            data_policy="depends on configured llm backend",
+        ))
+
+    # Surface aider if installed
+    if detected.get("aider"):
+        providers.append(Provider(
+            name="aider",
+            kind="online",
+            location="Aider AI pair programmer CLI",
+            private=False,
+            configured=True,
+            model="auto",
+            capabilities=("code", "repository", "refactor"),
+            data_policy="repository context and request leave this device",
+        ))
+
+    return providers
 
 
 def _system_prompt(mode: str) -> str:
@@ -88,7 +157,17 @@ def _system_prompt(mode: str) -> str:
         "Dame who lies to her lord is no Dame at all."
     )
     if mode == "whisper":
-        return base
+        # Whisper is a 1.5b model — a full context block overwhelms it and
+        # causes hallucination. Give it just enough to stay grounded.
+        whisper_context = (
+            "Macksie is Maxwell's personal software project: a local-first "
+            "social OS with an Android app, a Rust Core, a Python AI "
+            "coordinator (Dame), and a SQLite-backed web profile. "
+            "maxwell.macksie.com and scarlett.macksie.com are the first two "
+            "identities. All code lives in ~/macksie. "
+            "Active agents: Claude (Android), Codex (repository), Dame (coordination)."
+        )
+        return f"{base}\n\n{whisper_context}"
     return f"{base}\n\n{context_block()}"
 
 
@@ -141,39 +220,12 @@ def ask_local(prompt: str, *, mode: str, task: str = "general") -> tuple[str, st
 
 
 def ask_claude(prompt: str) -> tuple[str, str]:
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    model = os.environ.get("DAME_CLAUDE_MODEL", DEFAULT_CLAUDE_MODEL)
-    if not api_key:
-        return "Claude is not configured: ANTHROPIC_API_KEY is missing.", model
-
-    payload = json.dumps(
-        {
-            "model": model,
-            "max_tokens": 1600,
-            "messages": [{"role": "user", "content": prompt}],
-        }
-    ).encode()
-    request = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=payload,
-        headers={
-            "Content-Type": "application/json",
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            result = json.loads(response.read().decode())
-        answer = "\n".join(
-            part.get("text", "")
-            for part in result.get("content", [])
-            if part.get("type") == "text"
-        ).strip()
-        return answer or "Claude returned an empty response.", model
-    except (OSError, ValueError, urllib.error.URLError) as error:
-        return f"Claude request failed: {error}", model
+    """Deprecated: was used for Anthropic API key calls. All Claude requests
+    now go through ask_claude_cli() which uses the subscription CLI.
+    Kept to avoid breaking any external callers; do not use internally.
+    """
+    model = "claude (deprecated API path)"
+    return "Claude API path is deprecated. Use ask_claude_cli() instead.", model
 
 
 def _run_cli(command: list[str]) -> tuple[str, str]:
@@ -223,6 +275,47 @@ def ask_codex(prompt: str) -> tuple[str, str]:
     return output, "codex exec"
 
 
+def ask_codex_game(prompt: str) -> tuple[str, str]:
+    """Ask Codex for inert game data without repository access or persistence."""
+
+    output, error = _run_cli(
+        [
+            "codex",
+            "exec",
+            "--ephemeral",
+            "--sandbox",
+            "read-only",
+            "--skip-git-repo-check",
+            "-C",
+            "/tmp",
+            prompt,
+        ]
+    )
+    if error:
+        return f"Codex request failed: {error}", "codex exec (read-only)"
+    return output, "codex exec (read-only)"
+
+
+def ask_kiro_cli(prompt: str, *, allow_tools: bool = False) -> tuple[str, str]:
+    """Ask Kiro non-interactively, optionally with its real tool interface.
+
+    A consultation omits trust flags. A tool-enabled shift uses Kiro's
+    supported ``--trust-all-tools`` flag, but callers must apply Dame's safety
+    and autonomy gates before selecting that path.
+    """
+
+    command = ["kiro-cli", "chat", "--no-interactive"]
+    if allow_tools:
+        command.append("--trust-all-tools")
+    command.append(prompt)
+    output, error = _run_cli(command)
+    if error:
+        return f"Kiro CLI request failed: {error}", "kiro-cli chat"
+    if "Kiro is having trouble responding right now:" in output:
+        return f"Kiro CLI request failed: {output}", "kiro-cli chat"
+    return output, "kiro-cli chat"
+
+
 def summon_interactive(provider: str, cwd: str | None = None) -> tuple[bool, str]:
     """Yield the terminal directly to an explicitly named provider.
 
@@ -246,6 +339,109 @@ def summon_interactive(provider: str, cwd: str | None = None) -> tuple[bool, str
     if completed.returncode:
         return False, f"{provider} exited with status {completed.returncode}"
     return True, f"{provider} shift complete"
+
+
+# ---------------------------------------------------------------------------
+# General summon — open any tool, CLI or GUI
+# ---------------------------------------------------------------------------
+
+# Aliases: friendly name -> (binary, gui, description)
+# gui=True means launch in background and return to Dame immediately.
+_SUMMON_ALIASES: dict[str, tuple[str, bool, str]] = {
+    # AI CLI agents — terminal, blocking
+    "claude":       ("claude",          False, "Claude Code CLI"),
+    "codex":        ("codex",           False, "Codex CLI"),
+    "kiro":         ("kiro-cli",        False, "Kiro CLI"),
+    "aider":        ("aider",           False, "Aider AI pair programmer"),
+    "llm":          ("llm",             False, "Simon Willison's LLM CLI"),
+    "sgpt":         ("sgpt",            False, "Shell-GPT"),
+    "ollama":       ("ollama",          False, "Ollama CLI"),
+    # GUI apps — background, non-blocking
+    "gimp":         ("gimp",            True,  "GIMP image editor"),
+    "chrome":       ("google-chrome",   True,  "Google Chrome"),
+    "chromium":     ("chromium",        True,  "Chromium browser"),
+    "firefox":      ("firefox",         True,  "Firefox"),
+    "brave":        ("brave-browser",   True,  "Brave browser"),
+    "code":         ("code",            True,  "VS Code"),
+    "studio":       ("android-studio",  True,  "Android Studio"),
+    "android-studio": ("android-studio", True, "Android Studio"),
+    "dolphin":      ("dolphin",         True,  "Dolphin file manager"),
+    "obs":          ("obs",             True,  "OBS Studio"),
+    "kdenlive":     ("kdenlive",        True,  "Kdenlive video editor"),
+    "vlc":          ("vlc",             True,  "VLC media player"),
+    "inkscape":     ("inkscape",        True,  "Inkscape"),
+    "blender":      ("blender",         True,  "Blender 3D"),
+    "resolve":      ("resolve",         True,  "DaVinci Resolve"),
+}
+
+
+def summon(name: str, cwd: str | None = None) -> tuple[bool, str]:
+    """Open any tool by name — CLI agents block and return to Dame;
+    GUI apps launch in background and Dame resumes immediately.
+
+    Unknown names are tried directly as binaries so Dame never needs
+    updating just because a new tool was installed.
+    """
+    key = name.lower().strip()
+    alias = _SUMMON_ALIASES.get(key)
+
+    if alias:
+        binary, gui, label = alias
+    else:
+        # Unknown name — try it directly as a binary
+        binary = name
+        # Heuristic: if it has no known CLI flag behavior, assume GUI.
+        # The user can always correct by just running it anyway.
+        gui = not bool(shutil.which(binary) and _looks_like_cli(binary))
+        label = name
+
+    path = shutil.which(binary)
+    if not path:
+        # Try the original name as a fallback (e.g. 'kiro-cli' vs 'kiro')
+        path = shutil.which(name)
+        if path:
+            binary = name
+        else:
+            return False, (
+                f"{label!r} is not installed or not on PATH. "
+                f"(tried: {binary!r})"
+            )
+
+    if gui:
+        # Launch detached — don't block Dame's terminal
+        try:
+            subprocess.Popen(
+                [path],
+                cwd=cwd,
+                start_new_session=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return True, f"{label} launched"
+        except OSError as error:
+            return False, f"could not launch {label}: {error}"
+    else:
+        # CLI — inherit terminal, block until exit
+        command = [path, "chat"] if key == "kiro" else [path]
+        try:
+            completed = subprocess.run(command, cwd=cwd, check=False)
+        except KeyboardInterrupt:
+            return True, f"{label} interrupted"
+        except OSError as error:
+            return False, f"could not summon {label}: {error}"
+        if completed.returncode not in (0, 130):  # 130 = Ctrl+C
+            return False, f"{label} exited with status {completed.returncode}"
+        return True, f"{label} session complete"
+
+
+def _looks_like_cli(binary: str) -> bool:
+    """Rough heuristic: known CLI tools by name fragment."""
+    cli_fragments = (
+        "claude", "codex", "kiro", "aider", "llm", "sgpt", "ollama",
+        "python", "node", "bash", "fish", "zsh", "vim", "nvim", "nano",
+        "git", "ssh", "htop", "btop",
+    )
+    return any(frag in binary.lower() for frag in cli_fragments)
 
 
 def ask_claude_cli(prompt: str) -> tuple[str, str]:

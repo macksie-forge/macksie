@@ -1,0 +1,612 @@
+use crate::error::AppResult;
+use crate::paths::state_dir;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashMap,
+    fs,
+    fs::OpenOptions,
+    io::Write,
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use uuid::Uuid;
+
+const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
+const REQUEST_FRESHNESS_SECONDS: u64 = 5 * 60;
+
+/// A signed request from one of an identity's own trusted devices, asking
+/// this Core's Vault for its file catalog — used over the LAN (a phone is a
+/// different machine, so unlike the local dashboard it can't rely on
+/// "reached 127.0.0.1" as proof of trust).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct FileListRequest {
+    pub protocol_version: u8,
+    pub device_id: String,
+    pub requested_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct FileListProof<'a> {
+    protocol_version: u8,
+    device_id: &'a str,
+    requested_at_unix: u64,
+}
+
+impl FileListRequest {
+    pub fn verify(&self, device_public_key_base64: &str) -> AppResult<()> {
+        if self.protocol_version != 1 {
+            return Err("Unsupported vault protocol version".to_string());
+        }
+
+        let proof = serde_json::to_vec(&FileListProof {
+            protocol_version: self.protocol_version,
+            device_id: &self.device_id,
+            requested_at_unix: self.requested_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize vault list proof: {error}"))?;
+
+        verify_signature(&proof, &self.signature, device_public_key_base64)
+    }
+}
+
+/// A signed request uploading a file's bytes plus their claimed hash — the
+/// server independently recomputes the hash of the decoded bytes and
+/// rejects a mismatch, so a signed manifest can't be replayed with swapped
+/// content.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct FileUploadRequest {
+    pub protocol_version: u8,
+    pub device_id: String,
+    pub file_name: String,
+    pub content_type: String,
+    pub content_hash: String,
+    pub uploaded_at_unix: u64,
+    pub content_base64: String,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct FileUploadProof<'a> {
+    protocol_version: u8,
+    device_id: &'a str,
+    file_name: &'a str,
+    content_type: &'a str,
+    content_hash: &'a str,
+    uploaded_at_unix: u64,
+}
+
+impl FileUploadRequest {
+    pub fn verify(&self, device_public_key_base64: &str) -> AppResult<()> {
+        if self.protocol_version != 1 {
+            return Err("Unsupported vault protocol version".to_string());
+        }
+
+        let proof = serde_json::to_vec(&FileUploadProof {
+            protocol_version: self.protocol_version,
+            device_id: &self.device_id,
+            file_name: &self.file_name,
+            content_type: &self.content_type,
+            content_hash: &self.content_hash,
+            uploaded_at_unix: self.uploaded_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize vault upload proof: {error}"))?;
+
+        verify_signature(&proof, &self.signature, device_public_key_base64)
+    }
+}
+
+/// A signed request asking to download one file's bytes by ID.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct FileDownloadRequest {
+    pub protocol_version: u8,
+    pub device_id: String,
+    pub file_id: String,
+    pub requested_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct FileDownloadProof<'a> {
+    protocol_version: u8,
+    device_id: &'a str,
+    file_id: &'a str,
+    requested_at_unix: u64,
+}
+
+impl FileDownloadRequest {
+    pub fn verify(&self, device_public_key_base64: &str) -> AppResult<()> {
+        if self.protocol_version != 1 {
+            return Err("Unsupported vault protocol version".to_string());
+        }
+
+        let proof = serde_json::to_vec(&FileDownloadProof {
+            protocol_version: self.protocol_version,
+            device_id: &self.device_id,
+            file_id: &self.file_id,
+            requested_at_unix: self.requested_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize vault download proof: {error}"))?;
+
+        verify_signature(&proof, &self.signature, device_public_key_base64)
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct FileDownloadResponse {
+    pub file_name: String,
+    pub content_type: String,
+    pub size_bytes: u64,
+    pub content_base64: String,
+}
+
+fn verify_signature(proof: &[u8], signature_base64: &str, public_key_base64: &str) -> AppResult<()> {
+    let public_key_data = STANDARD
+        .decode(public_key_base64)
+        .map_err(|error| format!("Invalid device public key encoding: {error}"))?;
+
+    let public_key_bytes: [u8; 32] = public_key_data
+        .try_into()
+        .map_err(|_| "Device public key must contain 32 bytes".to_string())?;
+
+    let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+        .map_err(|error| format!("Invalid device Ed25519 key: {error}"))?;
+
+    let signature_data = STANDARD
+        .decode(signature_base64)
+        .map_err(|error| format!("Invalid signature encoding: {error}"))?;
+
+    let signature = Signature::from_slice(&signature_data)
+        .map_err(|error| format!("Invalid signature: {error}"))?;
+
+    verifying_key
+        .verify_strict(proof, &signature)
+        .map_err(|_| "Vault request signature verification failed".to_string())
+}
+
+/// Metadata for one file kept in this identity's Vault. The actual bytes live
+/// in a separate file on disk, named after `file_id`, under this store's
+/// `files_dir` — this struct is just the catalog entry.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct StoredFile {
+    pub file_id: String,
+    pub file_name: String,
+    pub content_type: String,
+    pub size_bytes: u64,
+    pub content_hash: String,
+    pub uploaded_by_device_id: String,
+    pub uploaded_at_unix: u64,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct FileIndex {
+    files: Vec<StoredFile>,
+}
+
+pub struct FileStore {
+    index_path: PathBuf,
+    files_dir: PathBuf,
+    index: Mutex<Vec<StoredFile>>,
+    seen_requests: Mutex<HashMap<String, u64>>,
+}
+
+pub fn load_file_store(base_dir: Option<&Path>) -> AppResult<FileStore> {
+    let dir = state_dir(base_dir)?;
+
+    FileStore::load_from_paths(dir.join("vault_index.json"), dir.join("vault_files"))
+}
+
+impl FileStore {
+    pub fn load_from_paths(index_path: PathBuf, files_dir: PathBuf) -> AppResult<Self> {
+        let files = load_index(&index_path)?;
+
+        Ok(Self {
+            index_path,
+            files_dir,
+            index: Mutex::new(files),
+            seen_requests: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// Accept a signed LAN request exactly once and only near its signed time.
+    ///
+    /// Signatures prove who made a request, but without this check a captured
+    /// download request could be replayed indefinitely. The short time window
+    /// tolerates ordinary device clock drift; the in-memory signature cache
+    /// rejects replays inside that window. Restarting Core clears the cache,
+    /// but the freshness window still bounds any replay opportunity.
+    pub fn accept_signed_request(&self, signature: &str, signed_at_unix: u64) -> AppResult<()> {
+        let now = now_unix()?;
+        if now.abs_diff(signed_at_unix) > REQUEST_FRESHNESS_SECONDS {
+            return Err("Vault request timestamp is outside the allowed window".to_string());
+        }
+
+        let mut seen = self
+            .seen_requests
+            .lock()
+            .map_err(|_| "Vault replay cache lock failed".to_string())?;
+        seen.retain(|_, timestamp| now.abs_diff(*timestamp) <= REQUEST_FRESHNESS_SECONDS);
+
+        if seen.contains_key(signature) {
+            return Err("Vault request has already been used".to_string());
+        }
+        seen.insert(signature.to_string(), signed_at_unix);
+        Ok(())
+    }
+
+    pub fn list(&self) -> AppResult<Vec<StoredFile>> {
+        let index = self
+            .index
+            .lock()
+            .map_err(|_| "Vault index lock failed".to_string())?;
+
+        Ok(index.clone())
+    }
+
+    /// Stores a new file's bytes plus its catalog entry. `content_hash` is a
+    /// hex-encoded BLAKE3 digest of `bytes`, verified against the caller's
+    /// claimed hash when one is supplied (the signed remote-upload path) —
+    /// callers acting locally on their own behalf can pass `None`.
+    pub fn save(
+        &self,
+        file_name: String,
+        content_type: String,
+        bytes: &[u8],
+        claimed_hash: Option<&str>,
+        uploaded_by_device_id: String,
+    ) -> AppResult<StoredFile> {
+        if file_name.trim().is_empty() {
+            return Err("file_name must not be empty".to_string());
+        }
+
+        if bytes.is_empty() {
+            return Err("File contents must not be empty".to_string());
+        }
+
+        if bytes.len() > MAX_FILE_BYTES {
+            return Err("File exceeds the 10 MiB Vault v1 limit".to_string());
+        }
+
+        // SHA-256, not BLAKE3 (used elsewhere in this crate) — this hash is
+        // also computed independently by Android clients via the platform's
+        // built-in MessageDigest to verify a signed upload's claimed hash,
+        // and Android has no built-in BLAKE3.
+        let content_hash = hex_encode(&Sha256::digest(bytes));
+
+        if let Some(claimed) = claimed_hash {
+            if claimed != content_hash {
+                return Err("Uploaded content does not match the signed hash".to_string());
+            }
+        }
+
+        let file_id = Uuid::new_v4().to_string();
+
+        fs::create_dir_all(&self.files_dir)
+            .map_err(|error| format!("Could not create {}: {error}", self.files_dir.display()))?;
+
+        let content_path = self.files_dir.join(&file_id);
+
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&content_path)
+            .map_err(|error| format!("Could not create {}: {error}", content_path.display()))?;
+
+        file.write_all(bytes)
+            .map_err(|error| format!("Could not write {}: {error}", content_path.display()))?;
+
+        let stored = StoredFile {
+            file_id,
+            file_name,
+            content_type,
+            size_bytes: bytes.len() as u64,
+            content_hash,
+            uploaded_by_device_id,
+            uploaded_at_unix: now_unix()?,
+        };
+
+        let mut index = self
+            .index
+            .lock()
+            .map_err(|_| "Vault index lock failed".to_string())?;
+
+        index.push(stored.clone());
+        save_index(&self.index_path, &index)?;
+
+        Ok(stored)
+    }
+
+    /// Reads a file's metadata and bytes together, for serving a download.
+    pub fn read(&self, file_id: &str) -> AppResult<(StoredFile, Vec<u8>)> {
+        let metadata = {
+            let index = self
+                .index
+                .lock()
+                .map_err(|_| "Vault index lock failed".to_string())?;
+
+            index
+                .iter()
+                .find(|file| file.file_id == file_id)
+                .cloned()
+                .ok_or_else(|| "Unknown file".to_string())?
+        };
+
+        let content_path = self.files_dir.join(&metadata.file_id);
+
+        let bytes = fs::read(&content_path)
+            .map_err(|error| format!("Could not read {}: {error}", content_path.display()))?;
+
+        Ok((metadata, bytes))
+    }
+}
+
+fn load_index(path: &Path) -> AppResult<Vec<StoredFile>> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+
+    let index: FileIndex = serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid vault index {}: {error}", path.display()))?;
+
+    Ok(index.files)
+}
+
+fn save_index(path: &Path, files: &[StoredFile]) -> AppResult<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("Invalid vault index path: {}", path.display()))?;
+
+    fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+
+    let text = serde_json::to_string_pretty(&FileIndex {
+        files: files.to_vec(),
+    })
+    .map_err(|error| format!("Could not serialize vault index: {error}"))?;
+
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+
+    file.write_all(format!("{text}\n").as_bytes())
+        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
+}
+
+fn now_unix() -> AppResult<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .map_err(|error| format!("System clock is invalid: {error}"))
+}
+
+/// Decodes base64 file content from an API request, used by both the local
+/// unsigned upload handler and the signed remote one.
+pub fn decode_base64(content_base64: &str) -> AppResult<Vec<u8>> {
+    STANDARD
+        .decode(content_base64)
+        .map_err(|error| format!("Invalid base64 file content: {error}"))
+}
+
+pub fn encode_base64(bytes: &[u8]) -> String {
+    STANDARD.encode(bytes)
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    fn test_store() -> (tempfile::TempDir, FileStore) {
+        let directory = tempdir().expect("temporary directory");
+        let store = FileStore::load_from_paths(
+            directory.path().join("vault_index.json"),
+            directory.path().join("vault_files"),
+        )
+        .expect("file store");
+
+        (directory, store)
+    }
+
+    #[test]
+    fn saves_and_lists_a_file() {
+        let (_directory, store) = test_store();
+
+        let stored = store
+            .save(
+                "notes.txt".to_string(),
+                "text/plain".to_string(),
+                b"hello vault",
+                None,
+                "desktop".to_string(),
+            )
+            .expect("save file");
+
+        assert_eq!(stored.file_name, "notes.txt");
+        assert_eq!(stored.size_bytes, 11);
+
+        let listed = store.list().expect("list files");
+        assert_eq!(listed, vec![stored]);
+    }
+
+    #[test]
+    fn read_returns_original_bytes() {
+        let (_directory, store) = test_store();
+
+        let stored = store
+            .save(
+                "photo.jpg".to_string(),
+                "image/jpeg".to_string(),
+                b"not really a jpeg",
+                None,
+                "desktop".to_string(),
+            )
+            .expect("save file");
+
+        let (metadata, bytes) = store.read(&stored.file_id).expect("read file");
+
+        assert_eq!(metadata, stored);
+        assert_eq!(bytes, b"not really a jpeg");
+    }
+
+    #[test]
+    fn rejects_content_not_matching_claimed_hash() {
+        let (_directory, store) = test_store();
+
+        let error = store
+            .save(
+                "notes.txt".to_string(),
+                "text/plain".to_string(),
+                b"hello vault",
+                Some("0000000000000000000000000000000000000000000000000000000000000000"),
+                "phone".to_string(),
+            )
+            .expect_err("mismatched hash must fail");
+
+        assert!(error.contains("does not match"));
+    }
+
+    #[test]
+    fn persists_across_reload() {
+        let directory = tempdir().expect("temporary directory");
+        let index_path = directory.path().join("vault_index.json");
+        let files_dir = directory.path().join("vault_files");
+
+        let stored = FileStore::load_from_paths(index_path.clone(), files_dir.clone())
+            .expect("file store")
+            .save(
+                "notes.txt".to_string(),
+                "text/plain".to_string(),
+                b"hello vault",
+                None,
+                "desktop".to_string(),
+            )
+            .expect("save file");
+
+        let reloaded = FileStore::load_from_paths(index_path, files_dir)
+            .expect("reload file store")
+            .list()
+            .expect("list files");
+
+        assert_eq!(reloaded, vec![stored]);
+    }
+
+    #[test]
+    fn unknown_file_id_returns_error() {
+        let (_directory, store) = test_store();
+
+        let error = store.read("nope").expect_err("unknown file must fail");
+        assert!(error.contains("Unknown file"));
+    }
+
+    #[test]
+    fn rejects_stale_and_replayed_signed_requests() {
+        let (_directory, store) = test_store();
+        let now = now_unix().expect("current time");
+
+        store
+            .accept_signed_request("fresh-signature", now)
+            .expect("fresh request");
+
+        let replay = store
+            .accept_signed_request("fresh-signature", now)
+            .expect_err("replay must fail");
+        assert!(replay.contains("already been used"));
+
+        let stale = store
+            .accept_signed_request("old-signature", now - REQUEST_FRESHNESS_SECONDS - 1)
+            .expect_err("stale request must fail");
+        assert!(stale.contains("outside the allowed window"));
+    }
+
+    fn generate_key() -> ed25519_dalek::SigningKey {
+        use getrandom::{SysRng, rand_core::UnwrapErr};
+        let mut random = UnwrapErr(SysRng);
+        ed25519_dalek::SigningKey::generate(&mut random)
+    }
+
+    #[test]
+    fn signed_list_request_verifies_against_matching_key() {
+        use ed25519_dalek::Signer;
+
+        let key = generate_key();
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+
+        let mut request = FileListRequest {
+            protocol_version: 1,
+            device_id: "phone".to_string(),
+            requested_at_unix: 1,
+            signature: String::new(),
+        };
+
+        let proof = serde_json::to_vec(&FileListProof {
+            protocol_version: request.protocol_version,
+            device_id: &request.device_id,
+            requested_at_unix: request.requested_at_unix,
+        })
+        .expect("serialize proof");
+
+        let signature: Signature = key.sign(&proof);
+        request.signature = STANDARD.encode(signature.to_bytes());
+
+        request.verify(&public_key).expect("valid signature must verify");
+    }
+
+    #[test]
+    fn signed_upload_request_rejects_tampering() {
+        use ed25519_dalek::Signer;
+
+        let key = generate_key();
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+
+        let mut request = FileUploadRequest {
+            protocol_version: 1,
+            device_id: "phone".to_string(),
+            file_name: "notes.txt".to_string(),
+            content_type: "text/plain".to_string(),
+            content_hash: "abc123".to_string(),
+            uploaded_at_unix: 1,
+            content_base64: STANDARD.encode(b"hello"),
+            signature: String::new(),
+        };
+
+        let proof = serde_json::to_vec(&FileUploadProof {
+            protocol_version: request.protocol_version,
+            device_id: &request.device_id,
+            file_name: &request.file_name,
+            content_type: &request.content_type,
+            content_hash: &request.content_hash,
+            uploaded_at_unix: request.uploaded_at_unix,
+        })
+        .expect("serialize proof");
+
+        let signature: Signature = key.sign(&proof);
+        request.signature = STANDARD.encode(signature.to_bytes());
+        request.content_hash = "tampered".to_string();
+
+        let error = request
+            .verify(&public_key)
+            .expect_err("tampered request must fail");
+
+        assert!(error.contains("signature verification failed"));
+    }
+}

@@ -6,12 +6,14 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
 import java.security.Security
 import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
@@ -57,6 +59,14 @@ data class StoredMessage(
     val messageId: String,
     val body: String,
     val acceptedAtUnix: Long,
+)
+
+data class VaultFile(
+    val fileId: String,
+    val fileName: String,
+    val contentType: String,
+    val sizeBytes: Long,
+    val uploadedAtUnix: Long,
 )
 
 class DeviceIdentity(context: Context) {
@@ -326,6 +336,30 @@ class MacksieClient(
         }
 
     /**
+     * Lists signed posts on this identity's own feed. Only reachable when
+     * `baseUrl` is this device's own embedded Core (`127.0.0.1`) — this is
+     * the local-only `/api/v1/messages` route, matching "this is my own
+     * Manor feed," not a way to read someone else's.
+     */
+    suspend fun listMessages(): List<StoredMessage> =
+        withContext(Dispatchers.IO) {
+            val response = requestArray(
+                method = "GET",
+                path = "/api/v1/messages",
+            )
+
+            (0 until response.length()).map { index ->
+                val message = response.getJSONObject(index)
+
+                StoredMessage(
+                    messageId = message.getString("message_id"),
+                    body = message.getString("body"),
+                    acceptedAtUnix = message.getLong("accepted_at_unix"),
+                )
+            }
+        }
+
+    /**
      * Asks this phone's own Core to relay a message to a *different*
      * Macksie identity (e.g. "scarlett.macksie.com"), via the Macksie
      * Directory. Requires this device to already be paired and requires
@@ -376,6 +410,149 @@ class MacksieClient(
             )
 
             response.getString("to_identity")
+        }
+
+    /** Lists files in this identity's Vault, reached over the signed LAN route. */
+    suspend fun listFiles(): List<VaultFile> =
+        withContext(Dispatchers.IO) {
+            val requestedAtUnix = System.currentTimeMillis() / 1000L
+
+            val proof = fileListProof(
+                deviceId = device.deviceId,
+                requestedAtUnix = requestedAtUnix,
+            )
+
+            val body = JSONObject()
+                .put("protocol_version", 1)
+                .put("device_id", device.deviceId)
+                .put("requested_at_unix", requestedAtUnix)
+                .put(
+                    "signature",
+                    device.sign(
+                        proof.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+
+            val response = requestArray(
+                method = "POST",
+                path = "/api/v1/files/list",
+                body = body,
+            )
+
+            (0 until response.length()).map { index ->
+                val file = response.getJSONObject(index)
+
+                VaultFile(
+                    fileId = file.getString("file_id"),
+                    fileName = file.getString("file_name"),
+                    contentType = file.getString("content_type"),
+                    sizeBytes = file.getLong("size_bytes"),
+                    uploadedAtUnix = file.getLong("uploaded_at_unix"),
+                )
+            }
+        }
+
+    /** Uploads a file's bytes to this identity's Vault over the signed LAN route. */
+    suspend fun uploadFile(
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray,
+    ): VaultFile =
+        withContext(Dispatchers.IO) {
+            require(bytes.isNotEmpty()) {
+                "File is empty"
+            }
+
+            val contentHash = MessageDigest.getInstance("SHA-256")
+                .digest(bytes)
+                .joinToString("") { byte -> "%02x".format(byte) }
+
+            val uploadedAtUnix = System.currentTimeMillis() / 1000L
+
+            val proof = fileUploadProof(
+                deviceId = device.deviceId,
+                fileName = fileName,
+                contentType = contentType,
+                contentHash = contentHash,
+                uploadedAtUnix = uploadedAtUnix,
+            )
+
+            val body = JSONObject()
+                .put("protocol_version", 1)
+                .put("device_id", device.deviceId)
+                .put("file_name", fileName)
+                .put("content_type", contentType)
+                .put("content_hash", contentHash)
+                .put("uploaded_at_unix", uploadedAtUnix)
+                .put(
+                    "content_base64",
+                    Base64.encodeToString(bytes, Base64.NO_WRAP),
+                )
+                .put(
+                    "signature",
+                    device.sign(
+                        proof.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+
+            val response = request(
+                method = "POST",
+                path = "/api/v1/files/upload",
+                body = body,
+            )
+
+            VaultFile(
+                fileId = response.getString("file_id"),
+                fileName = response.getString("file_name"),
+                contentType = response.getString("content_type"),
+                sizeBytes = response.getLong("size_bytes"),
+                uploadedAtUnix = response.getLong("uploaded_at_unix"),
+            )
+        }
+
+    /** Downloads one file's bytes from this identity's Vault. */
+    suspend fun downloadFile(fileId: String): Pair<VaultFile, ByteArray> =
+        withContext(Dispatchers.IO) {
+            val requestedAtUnix = System.currentTimeMillis() / 1000L
+
+            val proof = fileDownloadProof(
+                deviceId = device.deviceId,
+                fileId = fileId,
+                requestedAtUnix = requestedAtUnix,
+            )
+
+            val body = JSONObject()
+                .put("protocol_version", 1)
+                .put("device_id", device.deviceId)
+                .put("file_id", fileId)
+                .put("requested_at_unix", requestedAtUnix)
+                .put(
+                    "signature",
+                    device.sign(
+                        proof.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+
+            val response = request(
+                method = "POST",
+                path = "/api/v1/files/download",
+                body = body,
+            )
+
+            val bytes = Base64.decode(
+                response.getString("content_base64"),
+                Base64.NO_WRAP,
+            )
+
+            val file = VaultFile(
+                fileId = fileId,
+                fileName = response.getString("file_name"),
+                contentType = response.getString("content_type"),
+                sizeBytes = response.getLong("size_bytes"),
+                uploadedAtUnix = 0L,
+            )
+
+            file to bytes
         }
 
     private fun request(
@@ -434,6 +611,106 @@ class MacksieClient(
         }
 
         return JSONObject(responseText)
+    }
+
+    /** Same request/error handling as [request], for endpoints returning a JSON array. */
+    private fun requestArray(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+    ): JSONArray {
+        val connection = URL("$baseUrl$path")
+            .openConnection() as HttpURLConnection
+
+        connection.requestMethod = method
+        connection.connectTimeout = 8_000
+        connection.readTimeout = 8_000
+        connection.setRequestProperty(
+            "Accept",
+            "application/json",
+        )
+
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json; charset=utf-8",
+            )
+
+            connection.outputStream.use { stream ->
+                stream.write(
+                    body.toString()
+                        .toByteArray(StandardCharsets.UTF_8),
+                )
+            }
+        }
+
+        val responseCode = connection.responseCode
+
+        val responseText = (
+            if (responseCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+        )?.bufferedReader()
+            ?.use { reader -> reader.readText() }
+            .orEmpty()
+
+        connection.disconnect()
+
+        if (responseCode !in 200..299) {
+            val errorMessage = runCatching {
+                JSONObject(responseText).getString("error")
+            }.getOrElse {
+                "Core returned HTTP $responseCode"
+            }
+
+            error(errorMessage)
+        }
+
+        return JSONArray(responseText)
+    }
+
+    private fun fileListProof(
+        deviceId: String,
+        requestedAtUnix: Long,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","device_id":${quote(deviceId)}""")
+            append(""","requested_at_unix":$requestedAtUnix}""")
+        }
+    }
+
+    private fun fileUploadProof(
+        deviceId: String,
+        fileName: String,
+        contentType: String,
+        contentHash: String,
+        uploadedAtUnix: Long,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","device_id":${quote(deviceId)}""")
+            append(""","file_name":${quote(fileName)}""")
+            append(""","content_type":${quote(contentType)}""")
+            append(""","content_hash":${quote(contentHash)}""")
+            append(""","uploaded_at_unix":$uploadedAtUnix}""")
+        }
+    }
+
+    private fun fileDownloadProof(
+        deviceId: String,
+        fileId: String,
+        requestedAtUnix: Long,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","device_id":${quote(deviceId)}""")
+            append(""","file_id":${quote(fileId)}""")
+            append(""","requested_at_unix":$requestedAtUnix}""")
+        }
     }
 
     private fun pairingProof(

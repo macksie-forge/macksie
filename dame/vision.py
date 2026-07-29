@@ -59,6 +59,8 @@ convenience, not requirements.
 Real, working pieces as of 2026-07-29:
 - Macksie Core (Rust/Axum, `core/`): per-identity Ed25519 device
   identity, 6-digit challenge/response pairing, signed message store.
+  Running as a systemd user service on megadesk (PID stable, health OK,
+  private dashboard 127.0.0.1:7331, LAN gateway 10.37.1.240:7332).
 - Macksie Directory (`directory/`): a signed, trust-on-first-use
   rendezvous service — given an identity, returns its current address
   and public key. Deployed and running on macksie-server:7400 (LAN
@@ -72,22 +74,47 @@ Real, working pieces as of 2026-07-29:
   `nodes/` + `scripts/deploy-nodes.sh` run persistent Maxwell and
   Scarlett Core containers.
 - Android app (`android/`, Kotlin/Compose, black-and-yellow theme):
-  pairs with and messages a Core. Does not yet run its own Core (that
-  JNI/porting work is a separate future phase).
+  pairs with and messages a Core. As of 2026-07-29, the Android client
+  has proven LAN relay communication — two devices communicating
+  directly over the local network without any internet hop, using
+  Core's LAN gateway (port 7332). Claude is actively developing the
+  Android app. Does not yet run its own embedded Core (JNI/porting is
+  a separate future phase).
+- Forgejo Git forge (`deploy/forgejo/`): macksie-forgejo container
+  defined and deployed on macksie-server (port 8097). Forgejo 15.0.5.
+  Git routing layer (`deploy/git-gateway/`): nginx-based gateway
+  (port 8098) that routes {handle}.macksie.com/git to the forge.
+  GIT_ROUTING_V1.md defines the full Cloudflare → NPM → gateway →
+  Forgejo chain. Personal Git addresses: maxwell.macksie.com/git,
+  canonical clone URL: git.macksie.com/{handle}/{repo}.git.
 - `web/maxwell-profile/`: a real SQLite-backed profile site with
   session auth, a Wall, and a guestbook, live at maxwell.macksie.com.
-- Dame herself (this codebase): local-first AI coordinator. Modes
-  whisper/local/deep/cloud/roundtable pick intelligence; autonomy
-  advise/assist/work is a *separate* axis controlling how much Dame
-  may act without asking. Regular safety prefers local work and asks before
-  invoking online specialists. Safe mode guarantees local-only operation.
+- Dame herself (this codebase, version 0.6.0): local-first AI
+  coordinator with persistent discovery. Modes whisper/local/deep/
+  cloud/roundtable pick intelligence; autonomy advise/assist/work is a
+  *separate* axis controlling how much Dame may act without asking.
+  Regular safety prefers local work and asks before invoking online
+  specialists. Safe mode guarantees local-only operation. Dame can
+  research, track, and suggest new AI models and CLI tools via
+  `dame discover` and runs background self-improvement via
+  `dame self improve`.
 
-Not yet built: git hosting (planned: Gitea, not a from-scratch clone),
-Lightning payments / streaming sats (planned: LNbits + Podcasting 2.0
-Value4Value conventions), file/photo sync, offline mesh ("Macksie
-Relay" — for disaster zones, festivals, no-internet scenarios), a full
-retro social layer (comments, friends, photo albums) on the profile
-site.
+Currently installed Ollama models on megadesk:
+  qwen2.5:1.5b (whisper/986MB), qwen3.5:4b (local/3.4GB),
+  qwen3.5:9b (deep/6.6GB), qwen2.5-coder:3b (1.9GB),
+  macksie-coder:latest (custom coder/1.9GB).
+
+Active development agents (as of 2026-07-29):
+  Claude: Android app (Kotlin/Compose, LAN relay, emulator testing)
+  Codex: repository implementation tasks (via dame take over / dame self improve)
+  Dame: coordination, routing, local analysis, research, self-maintenance
+  Kiro: architecture, cross-agent coordination, vision, improvement
+
+Not yet built: Lightning payments / streaming sats (planned: LNbits +
+Podcasting 2.0 Value4Value conventions), file/photo sync, full offline
+mesh beyond LAN relay (Macksie Relay — for disaster zones, festivals,
+no-internet scenarios), a full retro social layer (comments, friends,
+photo albums) on the profile site, Troll Room with charter and voting.
 
 Style the whole project already follows: prefer mature open-source
 integrations over building things from scratch, minimal dependencies,

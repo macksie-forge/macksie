@@ -17,13 +17,16 @@ from .config import (
     save_settings,
 )
 from .providers import (
-    ask_claude,
     ask_claude_cli,
     ask_codex,
+    ask_codex_game,
+    ask_kiro_cli,
     ask_local,
     registry,
+    summon,
     summon_interactive,
 )
+from .game import generation_prompt, is_game_request, parse_game, run_game
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
 from .evidence import (
@@ -47,6 +50,20 @@ from .takeover import (
     save_incoming,
 )
 from .vision import context_block
+from .monitor import print_once as print_stats, watch_loop, open_watch_window
+from .discovery import (
+    load_state as load_discovery,
+    render_state as render_discovery,
+    render_log as render_discovery_log,
+    run_scan as run_discovery_scan,
+    record_research as record_discovery_research,
+    extract_top_recommendation,
+    apply_recommendation,
+    _research_prompt as discovery_research_prompt,
+)
+
+RECENT_MEMORY_ENTRIES = 4
+RECENT_MEMORY_CHARS = 6000
 
 
 def repository_root() -> Path:
@@ -54,9 +71,47 @@ def repository_root() -> Path:
     return Path(configured).expanduser() if configured else Path.home() / "macksie"
 
 
-def record(prompt: str, answer: str, selected: Route, model: str) -> None:
+def recent_memory() -> str:
+    """Return a small, local-only conversation window for continuity.
+
+    Conversation history is not evidence and must never be added to an online
+    provider handoff. Malformed or unavailable history simply means Dame
+    continues without memory.
+    """
+
+    source = data_home() / "conversation.jsonl"
+    try:
+        lines = source.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+
+    exchanges: list[str] = []
+    for line in lines[-RECENT_MEMORY_ENTRIES:]:
+        try:
+            entry = json.loads(line)
+            prompt = str(entry["prompt"]).strip()
+            answer = str(entry["answer"]).strip()
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if prompt and answer:
+            exchanges.append(f"MAXWELL: {prompt}\nDAME: {answer}")
+
+    memory = "\n\n".join(exchanges)
+    if len(memory) > RECENT_MEMORY_CHARS:
+        memory = memory[-RECENT_MEMORY_CHARS:]
+    if not memory:
+        return ""
+    return (
+        "\n\nRECENT LOCAL CONVERSATION MEMORY\n"
+        "This is conversational context, not verified evidence. Use it for "
+        "continuity, and prefer the current request and repository evidence "
+        "when they differ.\n"
+        f"{memory}"
+    )
+
+
+def record(prompt: str, answer: str, selected: Route, model: str) -> bool:
     destination = data_home() / "conversation.jsonl"
-    destination.parent.mkdir(parents=True, exist_ok=True)
     entry = {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "prompt": prompt,
@@ -65,8 +120,13 @@ def record(prompt: str, answer: str, selected: Route, model: str) -> None:
         "model": model,
         "mode": selected.mode,
     }
-    with destination.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        return False
+    return True
 
 
 def show_status(settings: Settings) -> None:
@@ -334,27 +394,46 @@ def gated_to_proceed(settings: Settings, question: str) -> bool:
     return True
 
 
-def summon_aid(provider: str, settings: Settings) -> None:
-    """Temporarily yield Dame's terminal to Codex or Claude."""
-
-    if provider not in ("codex", "claude"):
-        raise ValueError("usage: dame summon aid codex|claude")
-    if settings.safety == "safe":
+def do_summon(name: str, settings: Settings) -> None:
+    """dame summon <anything> — open any tool, CLI or GUI."""
+    # AI CLI agents are online; block if safe mode is set
+    online_agents = {"codex", "claude", "kiro", "aider", "llm", "sgpt"}
+    if name.lower() in online_agents and settings.safety == "safe":
         print(
-            "The Vigil holds thee within these walls. Speak `dame regular` "
-            f"before summoning {provider.title()} from beyond."
+            f"The Vigil holds thee within these walls. Speak `dame regular` "
+            f"before summoning {name.title()} from beyond."
         )
         return
 
-    print(
-        f"Dame yields the watch to {provider.title()}. "
-        "Exit that session to return to Dame."
-    )
-    succeeded, detail = summon_interactive(provider, str(repository_root()))
+    succeeded, detail = summon(name, str(repository_root()))
     if succeeded:
         print(f"{detail}. Dame resumes the watch.")
     else:
-        print(f"Summoning failed: {detail}. Dame remains at the watch.")
+        print(f"Summoning failed: {detail}")
+
+
+def play_game(settings: Settings) -> None:
+    """Generate one fresh Codex adventure and run its validated data locally."""
+
+    if settings.safety == "safe":
+        print(
+            "The Vigil keeps Codex beyond the walls, my lord. Speak "
+            "`dame regular` before asking for a newly generated game."
+        )
+        return
+    print("[Dame: asking Codex to dream up a new game...]")
+    answer, model = ask_codex_game(generation_prompt())
+    if answer.startswith("Codex request failed:"):
+        print(answer)
+        return
+    try:
+        game = parse_game(answer)
+    except ValueError as error:
+        print(f"Codex's game scroll was malformed: {error}. Ask again for a new game.")
+        return
+    selected = Route("codex", "cloud", "game", "explicit play request")
+    record("Generate a new text game", f"Generated: {game.title}", selected, model)
+    run_game(game)
 
 
 def respond(prompt: str, settings: Settings) -> None:
@@ -364,6 +443,8 @@ def respond(prompt: str, settings: Settings) -> None:
         f"[Dame: {selected.provider} / {selected.mode} / "
         f"{selected.task} — {selected.reason}]"
     )
+    # Show a live hardware snapshot so you can see GPU/CPU/RAM while Dame thinks
+    print_stats()
 
     if selected.provider == "codex":
         envelope_path = handoff("codex", prompt, selected)
@@ -375,13 +456,38 @@ def respond(prompt: str, settings: Settings) -> None:
         print("Codex rides forth on thy errand...")
         answer, model = ask_codex(job_envelope("codex", prompt, selected))
         save_result("codex", answer)
+    elif selected.provider == "kiro":
+        envelope_path = handoff("kiro", provider_prompt, selected)
+        tool_enabled = selected.task in {"ops", "android", "code", "research"}
+        shift_kind = "tool-enabled shift" if tool_enabled else "consultation"
+        print(f"Prepared Kiro {shift_kind}: {envelope_path}")
+        question = (
+            "Let Kiro use its CLI tools within the Macksie repository?"
+            if tool_enabled
+            else "Send this consultation to Kiro now?"
+        )
+        if not gated_to_proceed(settings, question):
+            return
+        answer, model = ask_kiro_cli(
+            envelope_path.read_text(encoding="utf-8"),
+            allow_tools=tool_enabled,
+        )
+        save_result("kiro", answer)
     elif selected.provider in ("claude", "roundtable"):
-        if selected.provider == "claude" and selected.task == "ops":
+        # Tasks that need Claude to actually read files or run commands use
+        # the CLI (-p flag). "ops" was already doing this; android, code, and
+        # research tasks also need real file access, not a blind text prompt.
+        CLI_TASKS = {"ops", "android", "code", "research"}
+        if selected.provider == "claude" and selected.task in CLI_TASKS:
             envelope_path = handoff("claude", prompt, selected)
             print(f"Prepared Claude job envelope: {envelope_path}")
-            if not gated_to_proceed(
-                settings, "Let Claude actually run commands and verify this?"
-            ):
+            if selected.task == "ops":
+                question = "Let Claude actually run commands and verify this?"
+            elif selected.task == "android":
+                question = "Let Claude read the repository and review the Android app?"
+            else:
+                question = "Let Claude read the repository and work on this?"
+            if not gated_to_proceed(settings, question):
                 return
             answer, model = ask_claude_cli(envelope_path.read_text(encoding="utf-8"))
             save_result("claude", answer)
@@ -390,7 +496,7 @@ def respond(prompt: str, settings: Settings) -> None:
             print(f"Prepared Claude job envelope: {envelope_path}")
             if not gated_to_proceed(settings, "Send this request to Claude now?"):
                 return
-            answer, model = ask_claude(prompt)
+            answer, model = ask_claude_cli(envelope_path.read_text(encoding="utf-8"))
             save_result("claude", answer)
         else:
             envelope_path = handoff("roundtable-claude", provider_prompt, selected)
@@ -404,7 +510,7 @@ def respond(prompt: str, settings: Settings) -> None:
                 f"{envelope_path.read_text(encoding='utf-8')}\n"
                 "Answer independently. Do not defer to the local member."
             )
-            cloud_answer, cloud_model = ask_claude(cloud_prompt)
+            cloud_answer, cloud_model = ask_claude_cli(cloud_prompt)
             answer, judge_model = ask_local(
                 roundtable_judge_prompt(provider_prompt, local_answer, cloud_answer),
                 mode="local",
@@ -423,6 +529,9 @@ def respond(prompt: str, settings: Settings) -> None:
                 ),
             )
     else:
+        memory = recent_memory()
+        if memory:
+            provider_prompt = f"{memory}\n\nCURRENT REQUEST\n{provider_prompt}"
         answer, model = ask_local(
             provider_prompt, mode=selected.mode, task=selected.task
         )
@@ -515,6 +624,136 @@ def take_over(argument: str | None, settings: Settings) -> None:
     )
 
 
+def show_board(settings: Settings) -> None:
+    """dame board — show active agent workstreams from git log and handoffs."""
+    root = repository_root()
+    lines = ["Dame Board — Active Workstreams", "================================"]
+
+    # Recent commits grouped loosely by topic
+    try:
+        import subprocess as _sp
+        result = _sp.run(
+            ["git", "log", "--oneline", "--since=3 days ago", "--format=%h %s"],
+            cwd=root, text=True, capture_output=True, timeout=10, check=False,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            lines.append("\nRecent commits (last 3 days):")
+            for line in result.stdout.strip().splitlines()[:15]:
+                lines.append(f"  {line}")
+        else:
+            lines.append("\nRecent commits: none in last 3 days")
+    except Exception:  # noqa: BLE001
+        lines.append("\nRecent commits: unavailable")
+
+    # Active handoff files
+    handoffs_dir = data_home() / "handoffs"
+    if handoffs_dir.exists():
+        handoff_files = sorted(handoffs_dir.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if handoff_files:
+            lines.append("\nLatest handoffs (agent work in progress):")
+            for hf in handoff_files[:6]:
+                age_secs = int(__import__("time").time() - hf.stat().st_mtime)
+                age = f"{age_secs // 3600}h ago" if age_secs >= 3600 else f"{age_secs // 60}m ago"
+                lines.append(f"  {hf.name:<40} {age}")
+        else:
+            lines.append("\nHandoffs: none")
+    else:
+        lines.append("\nHandoffs: none yet")
+
+    # Discovery top recommendation
+    disc = load_discovery()
+    if disc.top_recommendation:
+        lines.append(f"\nDame's top pick:  {disc.top_recommendation}")
+    if disc.last_scan:
+        lines.append(f"Last model scan:  {disc.last_scan[:19]}")
+    if disc.last_research:
+        lines.append(f"Last research:    {disc.last_research[:19]}")
+
+    # Active agents summary
+    lines.append("\nKnown active agents:")
+    lines.append("  Claude  → Android app (Kotlin/Compose, LAN relay)")
+    lines.append("  Codex   → repository implementation (via dame take over)")
+    lines.append("  Dame    → coordination, local analysis, discovery, research")
+    lines.append("  Kiro    → architecture, cross-agent coordination")
+
+    print("\n".join(lines))
+
+
+def discover_command(arguments: list[str], settings: Settings) -> None:
+    """Handle all `dame discover` subcommands."""
+    sub = arguments[0].lower() if arguments else "show"
+
+    if sub in ("show", "state", ""):
+        state = load_discovery()
+        if not state.last_scan:
+            print("No discovery data yet. Running initial scan...")
+            state = run_discovery_scan()
+        print(render_discovery(state))
+
+    elif sub == "scan":
+        print("Scanning installed tools and models...")
+        state = run_discovery_scan()
+        print(render_discovery(state))
+        print(f"\nScan complete. {len(state.tools)} tools checked, {len(state.models)} models tracked.")
+
+    elif sub == "research":
+        state = load_discovery()
+        if not state.last_scan:
+            print("Running initial scan first...")
+            state = run_discovery_scan()
+
+        prompt = discovery_research_prompt(state)
+        selected = Route("claude", "cloud", "research", "discovery research Quest")
+        envelope_path = handoff("discovery-research", prompt, selected)
+        print(f"Prepared research Quest: {envelope_path}")
+
+        if settings.safety == "safe":
+            print("The Vigil holds — research Quest saved but not sent.")
+            return
+        if not gated_to_proceed(settings, "Let Claude research new AI tools and models now?"):
+            return
+
+        print("The Scout rides forth to survey the realm of AI...")
+        answer, model = ask_claude_cli(prompt)
+
+        recs = extract_top_recommendation(answer)
+        record_discovery_research(
+            summary=answer[:500],
+            recommendations=recs,
+            source="claude-cli",
+            model=model,
+        )
+        print(answer)
+        if recs:
+            print(f"\nTop recommendation saved: {recs[0]}")
+        record(prompt, answer, selected, model)
+
+    elif sub == "apply":
+        state = load_discovery()
+        if not state.top_recommendation:
+            print("No recommendation on file. Run `dame discover research` first.")
+            return
+        rec = state.top_recommendation
+        print(f"Top recommendation: {rec}")
+        if not gated_to_proceed(settings, f"Apply this recommendation now?"):
+            return
+        success, detail = apply_recommendation(rec)
+        if success:
+            print(f"✓ {detail}")
+            # Re-scan so the new model shows up
+            run_discovery_scan()
+        else:
+            print(f"✗ {detail}")
+
+    elif sub == "log":
+        state = load_discovery()
+        print(render_discovery_log(state))
+
+    else:
+        print(f"Unknown discover subcommand: {sub!r}")
+        print("Usage: dame discover [scan|research|apply|log]")
+
+
 def help_text() -> str:
     return """Dame — sworn servant of the Kingdom of Macksie, scalable and local-first
 
@@ -522,13 +761,25 @@ def help_text() -> str:
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
   dame providers                    Show provider abilities and data boundaries
+  dame board                        Show active agent workstreams and handoffs
+  dame watch                        Live CPU/RAM/GPU graph (Ctrl+C to stop)
+  dame watch window                 Open dame watch in a new terminal window
   dame truth                        Inspect repository facts before making claims
   dame kingdom                      Check Directory and identity Cores
+  dame discover                     Show discovery state (installed tools & models)
+  dame discover scan                Scan installed tools and models right now
+  dame discover research            Ask Claude what's new in AI tools and models
+  dame discover apply               Apply the top recommendation (e.g. pull a model)
+  dame discover log                 Show full discovery history
   dame self status                  Show Dame installation and brains
   dame self check                   Compile and test Dame
   dame self improve "goal"          Ask Codex for one scoped Dame improvement
-  dame summon aid codex             Enter Codex directly; exit to return to Dame
-  dame summon aid claude            Enter Claude directly; exit to return to Dame
+  dame summon claude            Summon Claude CLI (yields terminal)
+  dame summon codex             Summon Codex CLI (yields terminal)
+  dame summon kiro              Summon Kiro CLI (yields terminal)
+  dame summon gimp              Launch GIMP (background)
+  dame summon chrome            Launch Chrome (background)
+  dame summon <anything>        Summon any installed tool by name
   dame take over                    Read copied handoff; Codex acts, Claude reviews
   dame take over paste              Paste a handoff ending with END
   dame take over <file>             Import a handoff file
@@ -537,15 +788,22 @@ def help_text() -> str:
   dame regular                       Prefer local; ask before online specialists
   dame safety safe|regular
   dame autonomy advise|assist|work
-  dame scout models                  Research downloadable and online AI options
+  dame scout models                  (legacy) research AI providers via Claude
   dame version
 
 Natural requests work too:
+  dame game
+  dame play game
+  dame "let's play"
+  dame "do you want to play a game"
   dame "use your smallest brain and explain this"
   dame "think harder about this architecture"
   dame "stay offline and review this idea"
   dame "ask Codex to implement this"
   dame "ask Claude for a second opinion"
+  dame "ask Kiro to examine this architecture"
+  dame "what are the agents working on"
+  dame "research new AI models"
 """
 
 
@@ -570,8 +828,11 @@ def command(arguments: list[str]) -> int:
         return 0
 
     first = arguments[0].lower()
+    request = " ".join(arguments)
     try:
-        if first in ("help", "-h", "--help"):
+        if is_game_request(request):
+            play_game(settings)
+        elif first in ("help", "-h", "--help"):
             print(help_text())
         elif first in ("version", "-v", "--version"):
             print(f"dame {__version__}")
@@ -579,6 +840,18 @@ def command(arguments: list[str]) -> int:
             show_status(settings)
         elif first == "providers":
             show_providers(settings)
+        elif first == "board":
+            show_board(settings)
+        elif first == "watch":
+            if len(arguments) > 1 and arguments[1] in ("--window", "window"):
+                if open_watch_window():
+                    print("Dame Watch opened in a new terminal window.")
+                else:
+                    print("Could not find a supported terminal. Run `dame watch` directly in a split pane.")
+            else:
+                watch_loop()
+        elif first == "discover":
+            discover_command(arguments[1:], settings)
         elif first in ("truth", "evidence"):
             print(render_evidence(inspect_repository(repository_root())))
         elif first == "scout" and (len(arguments) == 1 or arguments[1].lower() == "models"):
@@ -599,10 +872,9 @@ def command(arguments: list[str]) -> int:
                 )
         elif (
             first == "summon"
-            and len(arguments) == 3
-            and arguments[1].lower() == "aid"
+            and len(arguments) >= 2
         ):
-            summon_aid(arguments[2].lower(), settings)
+            do_summon(arguments[1].lower(), settings)
         elif first in ("takeover", "take-over"):
             take_over(arguments[1] if len(arguments) > 1 else None, settings)
         elif first == "take" and len(arguments) >= 2 and arguments[1].lower() == "over":

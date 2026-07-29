@@ -1,7 +1,13 @@
 import unittest
 from unittest.mock import patch
 
-from dame.providers import ask_claude_cli, ask_codex, registry, summon_interactive
+from dame.providers import (
+    ask_claude_cli,
+    ask_codex,
+    ask_codex_game,
+    registry,
+    summon_interactive,
+)
 
 
 class MissingBinaryTests(unittest.TestCase):
@@ -10,6 +16,15 @@ class MissingBinaryTests(unittest.TestCase):
             answer, model = ask_codex("do something")
         self.assertIn("not installed", answer)
         self.assertEqual(model, "codex exec")
+
+    @patch("dame.providers._run_cli")
+    def test_game_generation_uses_ephemeral_read_only_codex(self, run_cli):
+        run_cli.return_value = ("{}", "")
+        ask_codex_game("make a game")
+        command = run_cli.call_args.args[0]
+        self.assertIn("--ephemeral", command)
+        self.assertEqual(command[command.index("--sandbox") + 1], "read-only")
+        self.assertEqual(command[command.index("-C") + 1], "/tmp")
 
     def test_ask_claude_cli_reports_missing_binary_instead_of_hanging(self):
         with patch("shutil.which", return_value=None):

@@ -97,7 +97,32 @@ def checks() -> list[SelfCheck]:
         SelfCheck("Ollama", bool(shutil.which("ollama")), shutil.which("ollama") or "missing"),
         SelfCheck("Codex CLI", bool(shutil.which("codex")), shutil.which("codex") or "missing"),
         SelfCheck("Claude CLI", bool(shutil.which("claude")), shutil.which("claude") or "missing"),
+        SelfCheck(
+            "Kiro CLI",
+            bool(shutil.which("kiro-cli")),
+            shutil.which("kiro-cli") or "missing",
+        ),
     ]
+
+    # Discovery state — tells Maxwell if Dame has been keeping up with the world
+    try:
+        from .discovery import load_state  # noqa: PLC0415
+        disc_state = load_state()
+        has_scan = bool(disc_state.last_scan)
+        results.append(SelfCheck(
+            "Discovery scan",
+            has_scan,
+            disc_state.last_scan[:19] if has_scan else "never — run `dame discover scan`",
+        ))
+        has_research = bool(disc_state.last_research)
+        results.append(SelfCheck(
+            "Discovery research",
+            has_research,
+            disc_state.last_research[:19] if has_research
+            else "never — run `dame discover research`",
+        ))
+    except Exception as error:  # noqa: BLE001
+        results.append(SelfCheck("Discovery", False, str(error)))
 
     commands = [
         (

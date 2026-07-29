@@ -3,6 +3,7 @@ pub mod crypto;
 pub mod device;
 pub mod error;
 pub mod federation;
+pub mod files;
 pub mod identity;
 pub mod message;
 pub mod pairing;
@@ -53,6 +54,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let device_keys = crypto::load_device_keys(base_dir_ref)?;
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
+    let files = files::load_file_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
@@ -87,6 +89,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         device_keys,
         pairing,
         messages,
+        files,
         config,
         federation,
         sibling_cache,

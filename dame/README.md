@@ -58,8 +58,8 @@ judge to identify agreement, disagreement, one decision, and one next action.
 
 ## Shift handoffs
 
-For an urgent, direct interactive shift, type `summon aid codex` or
-`summon aid claude` inside a Dame conversation. Dame yields the terminal to
+For an urgent, direct interactive shift, use `dame summon codex`,
+`dame summon claude`, or `dame summon kiro`. Dame yields the terminal to
 that provider immediately. Exit the provider normally to return to the same
 `Dame >` prompt. The explicit summons is the authorization, so Dame does not
 add a second autonomy prompt; `safe` mode remains a hard local-only boundary.
@@ -96,6 +96,15 @@ changes provider settings.
   project context) at `~/.local/share/dame/handoffs/codex-next.md`, then
   actually runs `codex exec` on it — she doesn't just leave a note for a
   human to relay anymore.
+- `kiro`: an explicitly requested architecture, coordination, and implementation
+  specialist. Ordinary consultations do not automatically trust tools. For
+  code, operations, Android, or research work, Dame can grant Kiro its real CLI
+  tools after the same `advise`/`assist`/`work` authority gate used for other
+  online specialists. `dame summon kiro` is the direct interactive path.
+
+`dame summon <anything>` is the general escape hatch for installed CLI
+interfaces. Known online agents are still blocked by safe mode; regular mode
+lets Maxwell use them without requiring Dame itself to be rewritten each time.
 
 Whether Dame actually invokes Codex or the Claude CLI (as opposed to just
 preparing the job and telling you) is gated by `dame autonomy`:

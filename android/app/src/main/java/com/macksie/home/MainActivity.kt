@@ -1,9 +1,13 @@
 package com.macksie.home
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
 import android.os.Bundle
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -154,6 +158,18 @@ private fun MacksieScreen(device: DeviceIdentity) {
         mutableStateOf(false)
     }
 
+    var vaultFiles by remember {
+        mutableStateOf<List<VaultFile>>(emptyList())
+    }
+
+    var vaultStatus by remember {
+        mutableStateOf("")
+    }
+
+    var feedMessages by remember {
+        mutableStateOf<List<StoredMessage>>(emptyList())
+    }
+
     val scope = rememberCoroutineScope()
 
     val nearbyPeers = remember {
@@ -205,6 +221,87 @@ private fun MacksieScreen(device: DeviceIdentity) {
                 "Error: ${error.message ?: "Unknown error"}"
             } finally {
                 busy = false
+            }
+        }
+    }
+
+    fun refreshVaultAndFeed() {
+        if (coreUrl.isBlank()) return
+
+        val client = MacksieClient(coreUrl, device)
+
+        scope.launch {
+            runCatching { client.listFiles() }
+                .onSuccess { files -> vaultFiles = files }
+
+            runCatching { client.listMessages() }
+                .onSuccess { messages -> feedMessages = messages }
+        }
+    }
+
+    fun queryFileName(uri: android.net.Uri): String {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+
+            if (nameIndex >= 0 && cursor.moveToFirst()) {
+                return cursor.getString(nameIndex)
+            }
+        }
+
+        return "file"
+    }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+
+        scope.launch {
+            vaultStatus = "Uploading…"
+
+            vaultStatus = try {
+                val resolver = context.contentResolver
+                val bytes = resolver.openInputStream(uri)?.use { stream -> stream.readBytes() }
+                    ?: error("Could not read the selected file")
+                val fileName = queryFileName(uri)
+                val contentType = resolver.getType(uri) ?: "application/octet-stream"
+
+                MacksieClient(coreUrl, device).uploadFile(fileName, contentType, bytes)
+
+                refreshVaultAndFeed()
+                ""
+            } catch (error: Exception) {
+                "Upload failed: ${error.message ?: "Unknown error"}"
+            }
+        }
+    }
+
+    fun downloadVaultFile(file: VaultFile) {
+        scope.launch {
+            vaultStatus = "Downloading ${file.fileName}…"
+
+            vaultStatus = try {
+                val (metadata, bytes) = MacksieClient(coreUrl, device).downloadFile(file.fileId)
+
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, metadata.fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, metadata.contentType)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+
+                val resolver = context.contentResolver
+                val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Could not create a Downloads entry")
+
+                resolver.openOutputStream(itemUri)?.use { stream -> stream.write(bytes) }
+
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(itemUri, values, null, null)
+
+                "Saved ${metadata.fileName} to Downloads"
+            } catch (error: Exception) {
+                "Download failed: ${error.message ?: "Unknown error"}"
             }
         }
     }
@@ -313,6 +410,7 @@ private fun MacksieScreen(device: DeviceIdentity) {
                             ).connect()
 
                             coreInfo = info
+                            refreshVaultAndFeed()
 
                             "Connected to ${info.identity}"
                         }
@@ -424,6 +522,72 @@ private fun MacksieScreen(device: DeviceIdentity) {
                     SectionDivider()
 
                     Text(
+                        text = "VAULT",
+                        color = MacksieYellow,
+                        fontWeight = FontWeight.Black,
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Files stored on this Core, reachable from your paired devices.",
+                        color = MacksieMuted,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        enabled = !busy && coreUrl.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { filePickerLauncher.launch("*/*") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MacksieYellow,
+                            contentColor = Color.Black,
+                        ),
+                    ) {
+                        Text(
+                            text = "UPLOAD FILE",
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+
+                    if (vaultStatus.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = vaultStatus,
+                            color = MacksieMuted,
+                        )
+                    }
+
+                    if (vaultFiles.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        vaultFiles.forEach { file ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { downloadVaultFile(file) }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = file.fileName,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f),
+                                )
+
+                                Text(
+                                    text = "${file.sizeBytes / 1024} KB",
+                                    color = MacksieMuted,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SectionDivider()
+
+                    Text(
                         text = "SEND A SIGNED MESSAGE",
                         color = MacksieYellow,
                         fontWeight = FontWeight.Black,
@@ -459,6 +623,8 @@ private fun MacksieScreen(device: DeviceIdentity) {
                                     device,
                                 ).sendMessage(message)
 
+                                refreshVaultAndFeed()
+
                                 "Signed message accepted: ${stored.messageId.take(8)}"
                             }
                         },
@@ -471,6 +637,31 @@ private fun MacksieScreen(device: DeviceIdentity) {
                             text = "SEND SIGNED MESSAGE",
                             fontWeight = FontWeight.Black,
                         )
+                    }
+
+                    if (feedMessages.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "YOUR FEED",
+                            color = MacksieYellow,
+                            fontWeight = FontWeight.Black,
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        feedMessages.reversed().forEach { post ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = post.body,
+                                    color = Color.White,
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -552,6 +743,93 @@ private fun MacksieScreen(device: DeviceIdentity) {
                             text = "SEND ACROSS MACKSIE",
                             fontWeight = FontWeight.Black,
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SectionDivider()
+
+                    Text(
+                        text = "VAULT",
+                        color = MacksieYellow,
+                        fontWeight = FontWeight.Black,
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Files stay on your Core. This trusted device signs every transfer request.",
+                        color = MacksieMuted,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            enabled = !busy && coreUrl.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            onClick = { refreshVaultAndFeed() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MacksieYellow,
+                                contentColor = Color.Black,
+                            ),
+                        ) {
+                            Text("REFRESH", fontWeight = FontWeight.Black)
+                        }
+
+                        Button(
+                            enabled = !busy && coreUrl.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            onClick = { filePickerLauncher.launch("*/*") },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MacksieYellow,
+                                contentColor = Color.Black,
+                            ),
+                        ) {
+                            Text("UPLOAD", fontWeight = FontWeight.Black)
+                        }
+                    }
+
+                    if (vaultStatus.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(vaultStatus, color = MacksieMuted)
+                    }
+
+                    vaultFiles.forEach { file ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { downloadVaultFile(file) }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = file.fileName,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "${file.sizeBytes / 1024} KB ↓",
+                                color = MacksieMuted,
+                            )
+                        }
+                    }
+
+                    if (feedMessages.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "THIS DEVICE'S FEED",
+                            color = MacksieYellow,
+                            fontWeight = FontWeight.Black,
+                        )
+                        feedMessages.takeLast(5).reversed().forEach { stored ->
+                            Text(
+                                text = stored.body,
+                                color = Color.White,
+                                modifier = Modifier.padding(vertical = 6.dp),
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

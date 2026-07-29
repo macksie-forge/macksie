@@ -4,6 +4,10 @@ use crate::{
     device::Device,
     error::AppResult,
     federation::{FederatedMessage, FederationClient, RelaySendRequest, verify_federated_message},
+    files::{
+        FileDownloadRequest, FileDownloadResponse, FileListRequest, FileStore, FileUploadRequest,
+        StoredFile, decode_base64, encode_base64,
+    },
     identity::Identity,
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
@@ -11,12 +15,13 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{Path, State},
-    http::StatusCode,
-    response::Html,
+    body::Body,
+    extract::{DefaultBodyLimit, Path, State},
+    http::{StatusCode, header},
+    response::{Html, IntoResponse, Response},
     routing::{get, post},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     net::{IpAddr, UdpSocket},
@@ -33,6 +38,7 @@ pub(crate) struct AppState {
     pub(crate) device_keys: DeviceKeys,
     pub(crate) pairing: PairingManager,
     pub(crate) messages: MessageStore,
+    pub(crate) files: FileStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -72,12 +78,14 @@ pub struct BoundCore {
 }
 
 /// Binds Core's listening socket(s) without serving any requests yet.
+#[allow(clippy::too_many_arguments)]
 pub async fn bind(
     identity: Identity,
     device: Device,
     device_keys: DeviceKeys,
     pairing: PairingManager,
     messages: MessageStore,
+    files: FileStore,
     config: CoreConfig,
     federation: Option<FederationClient>,
     sibling_cache: Arc<SiblingCache>,
@@ -105,6 +113,7 @@ pub async fn bind(
         device_keys,
         pairing,
         messages,
+        files,
         network,
         federation,
         sibling_cache,
@@ -203,6 +212,9 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/federation/send", post(post_federation_send))
         .route("/api/v1/sync/pull", post(post_sync_pull))
+        .route("/api/v1/files", get(list_files_local).post(upload_file_local))
+        .route("/api/v1/files/{file_id}/content", get(get_file_content))
+        .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
         .with_state(state)
 }
 
@@ -223,6 +235,10 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/federation/send", post(post_federation_send))
         .route("/api/v1/sync/pull", post(post_sync_pull))
+        .route("/api/v1/files/list", post(list_files_signed))
+        .route("/api/v1/files/upload", post(upload_file_signed))
+        .route("/api/v1/files/download", post(download_file_signed))
+        .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
         .with_state(state)
 }
 
@@ -454,6 +470,171 @@ async fn post_sync_pull(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
+#[derive(Deserialize)]
+struct LocalFileUpload {
+    file_name: String,
+    content_type: String,
+    content_base64: String,
+}
+
+/// Lists Vault files — local-only. Reaching this at all already proves the
+/// caller is on this machine (the local router is bound to 127.0.0.1), the
+/// same trust basis as the existing unsigned `GET /api/v1/messages`.
+async fn list_files_local(State(state): State<Arc<AppState>>) -> ApiResult<Vec<StoredFile>> {
+    state
+        .files
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+/// Adds a file to the Vault from the local dashboard — no signature needed,
+/// same local-machine trust basis as `list_files_local`. Stored under this
+/// Core's own device ID, since it's Core acting on its own behalf.
+async fn upload_file_local(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<LocalFileUpload>,
+) -> ApiResult<StoredFile> {
+    let bytes = decode_base64(&request.content_base64)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    state
+        .files
+        .save(
+            request.file_name,
+            request.content_type,
+            &bytes,
+            None,
+            state.device.device_id.to_string(),
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+/// Streams a Vault file's raw bytes — local-only, so a plain `<a href>` in
+/// the dashboard just downloads it with no JS/base64 needed.
+async fn get_file_content(
+    State(state): State<Arc<AppState>>,
+    Path(file_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let (metadata, bytes) = state
+        .files
+        .read(&file_id)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))?;
+
+    let content_type = header::HeaderValue::from_str(&metadata.content_type)
+        .unwrap_or_else(|_| header::HeaderValue::from_static("application/octet-stream"));
+
+    let disposition = header::HeaderValue::from_str(&format!(
+        "attachment; filename=\"{}\"",
+        metadata.file_name.replace('"', "")
+    ))
+    .unwrap_or_else(|_| header::HeaderValue::from_static("attachment"));
+
+    Ok((
+        [
+            (header::CONTENT_TYPE, content_type),
+            (header::CONTENT_DISPOSITION, disposition),
+        ],
+        Body::from(bytes),
+    )
+        .into_response())
+}
+
+/// A trusted device of this identity, reached over the LAN (a different
+/// machine, so unlike the local dashboard it needs a signed proof), asking
+/// for the Vault's file catalog.
+async fn list_files_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<FileListRequest>,
+) -> ApiResult<Vec<StoredFile>> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    request
+        .verify(&trusted)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    state
+        .files
+        .accept_signed_request(&request.signature, request.requested_at_unix)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    state
+        .files
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn upload_file_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<FileUploadRequest>,
+) -> ApiResult<StoredFile> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    request
+        .verify(&trusted)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    state
+        .files
+        .accept_signed_request(&request.signature, request.uploaded_at_unix)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    let bytes = decode_base64(&request.content_base64)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    state
+        .files
+        .save(
+            request.file_name,
+            request.content_type,
+            &bytes,
+            Some(&request.content_hash),
+            request.device_id,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn download_file_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<FileDownloadRequest>,
+) -> ApiResult<FileDownloadResponse> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    request
+        .verify(&trusted)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    state
+        .files
+        .accept_signed_request(&request.signature, request.requested_at_unix)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    let (metadata, bytes) = state
+        .files
+        .read(&request.file_id)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))?;
+
+    Ok(Json(FileDownloadResponse {
+        file_name: metadata.file_name,
+        content_type: metadata.content_type,
+        size_bytes: metadata.size_bytes,
+        content_base64: encode_base64(&bytes),
+    }))
+}
+
+fn trusted_device_public_key(state: &AppState, device_id: &str) -> Result<String, ApiError> {
+    let trusted = state
+        .pairing
+        .trusted_devices()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    trusted
+        .iter()
+        .find(|device| device.device_id == device_id)
+        .map(|device| device.public_key.clone())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Sender device is not trusted"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -493,6 +674,11 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
             )
             .expect("test message store"),
+            files: FileStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-vault-index-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-vault-files-test-{suffix}")),
+            )
+            .expect("test file store"),
             network: NetworkInfo {
                 local_url: "http://127.0.0.1:7331".to_string(),
                 lan_enabled: true,

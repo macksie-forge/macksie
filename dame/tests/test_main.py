@@ -1,6 +1,8 @@
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from dame.config import Settings
@@ -10,9 +12,11 @@ from dame.main import (
     label_local_analysis,
     job_envelope,
     model_scout_envelope,
+    recent_memory,
+    record,
     roundtable_fallback,
     roundtable_judge_prompt,
-    summon_aid,
+    do_summon,
     unusable_answer,
 )
 from dame.routing import Route
@@ -36,17 +40,63 @@ class GatedToProceedTests(unittest.TestCase):
             self.assertTrue(gated_to_proceed(settings, "Proceed?"))
 
 
-class SummonAidTests(unittest.TestCase):
-    @patch("dame.main.summon_interactive", return_value=(True, "codex shift complete"))
-    def test_explicit_summon_opens_provider_without_second_prompt(self, summon):
+class SummonTests(unittest.TestCase):
+    @patch("dame.main.summon", return_value=(True, "codex session complete"))
+    def test_explicit_summon_opens_tool_without_second_prompt(self, mock_summon):
         with patch("builtins.input", side_effect=AssertionError("should not ask")):
-            summon_aid("codex", Settings(safety="regular", autonomy="assist"))
-        summon.assert_called_once()
+            do_summon("codex", Settings(safety="regular", autonomy="assist"))
+        mock_summon.assert_called_once()
 
-    @patch("dame.main.summon_interactive")
-    def test_safe_mode_blocks_online_summon(self, summon):
-        summon_aid("claude", Settings(safety="safe"))
-        summon.assert_not_called()
+    @patch("dame.main.summon")
+    def test_safe_mode_blocks_online_agents(self, mock_summon):
+        do_summon("claude", Settings(safety="safe"))
+        mock_summon.assert_not_called()
+
+    @patch("dame.main.summon", return_value=(True, "GIMP launched"))
+    def test_gui_apps_are_not_blocked_by_safe_mode(self, mock_summon):
+        """GUI apps like gimp/chrome are not online AI agents — safe mode doesn't block them."""
+        do_summon("gimp", Settings(safety="safe"))
+        mock_summon.assert_called_once()
+
+    @patch("dame.main.summon", return_value=(False, "blorp is not installed or not on PATH"))
+    def test_missing_tool_reports_error(self, mock_summon):
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            do_summon("blorp", Settings())
+        self.assertIn("Summoning failed", buf.getvalue())
+
+
+class ConversationMemoryTests(unittest.TestCase):
+    def test_recent_memory_is_bounded_and_ignores_malformed_lines(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            history = Path(temporary) / "conversation.jsonl"
+            entries = [
+                {"prompt": f"question {index}", "answer": f"answer {index}"}
+                for index in range(6)
+            ]
+            history.write_text(
+                "\n".join(
+                    [json.dumps(entries[0]), "not json"]
+                    + [json.dumps(entry) for entry in entries[1:]]
+                ),
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {"DAME_HOME": temporary}):
+                memory = recent_memory()
+
+        self.assertNotIn("question 0", memory)
+        self.assertNotIn("question 1", memory)
+        self.assertIn("question 2", memory)
+        self.assertIn("question 5", memory)
+        self.assertIn("not verified evidence", memory)
+
+    def test_record_fails_softly_when_history_is_unwritable(self):
+        selected = Route("ollama", "local", "general", "test")
+        with tempfile.NamedTemporaryFile() as not_a_directory:
+            with patch.dict(os.environ, {"DAME_HOME": not_a_directory.name}):
+                self.assertFalse(record("hello", "greetings", selected, "test-model"))
 
 
 class JobEnvelopeTests(unittest.TestCase):
