@@ -137,6 +137,15 @@ customization. Do not make it look like a generic enterprise dashboard.
 - **Backup and Continuity:** local and encrypted off-site backups, restore
   testing, trusted replication, failover, recovery, and optional managed
   services.
+- **Macksie Commons / The Commons:** an explicitly opt-in cooperative storage
+  and delivery network. Node owners choose exact disk, monthly bandwidth,
+  battery, metered-network, and idle-time limits. User data is encrypted
+  locally, divided into opaque chunks, erasure-coded, and distributed so a
+  storage volunteer cannot identify the owner, filename, contents, or recover
+  the complete object. The system verifies possession, repairs lost
+  redundancy, enforces local quotas, and never executes stored fragments.
+  Cache, durable backup, and delegated service continuity are separate trust
+  levels. Participation is voluntary and instantly revocable.
 - **Relay, Beacon, and SOS:** same-LAN and hotspot messaging,
   store-and-forward delivery, temporary gateways, emergency communication,
   and later radio or mesh adapters without unrealistic unlimited-mesh claims.
@@ -249,6 +258,29 @@ The immediate product is a convincing two-person Macksie network:
 11. A reviewed path to encryption and multi-device synchronization.
 
 Build one excellent node, make it repeatable, then grow the network.
+
+## Priority network direction: The Commons
+
+After the identity-root, delegated-node, and public Core trust boundaries are
+reviewed, prioritize a small real Commons proof:
+
+1. Define authenticated encrypted-chunk and signed storage-lease formats.
+2. Let a node donate an exact storage and monthly-bandwidth allowance.
+3. Encrypt and erasure-code one test object locally.
+4. Distribute fragments across independently authorized Maxwell and Scarlett
+   nodes.
+5. Remove one available copy and prove recovery from the remaining fragments.
+6. Enforce quotas and bandwidth locally on every donating node.
+7. Add possession checks, redundancy monitoring, and automatic repair.
+
+Do not use convergent cross-user encryption merely to gain deduplication; it
+can reveal whether another user possesses known content. The product and
+protocol name is always **The Commons**; do not substitute alternate names.
+Do not describe The Commons as malware in public product or security
+documentation. The useful
+"virus" metaphor means rapid voluntary growth and resilience through many
+consenting nodes, never unauthorized installation, access, storage, execution,
+or resource use.
 
 ## Funding
 

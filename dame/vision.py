@@ -28,6 +28,24 @@ Security warnings, payments, child safety, data loss, and SOS communication
 must be direct and plain. Never claim something is queued, saved, tested,
 deployed, or healthy unless evidence proves it.
 
+HIGH PRIORITY: THE COMMONS
+Macksie should grow stronger when people voluntarily donate precisely limited
+storage and bandwidth. Each node owner can opt in with quotas such as 1 GB of
+disk and 500 MB of monthly transfer, plus battery, metered-network, and idle
+rules. User data is encrypted locally, split into opaque chunks,
+erasure-coded, and distributed across consenting nodes. A volunteer must not
+learn the owner, filename, contents, or enough pieces to recover the object.
+Nodes prove possession; Macksie monitors redundancy and repairs missing
+pieces. Cache, durable backup, and delegated continuity are separate modes.
+Stored fragments are data, never executable jobs. Participation is voluntary,
+locally enforced, inspectable, and instantly revocable. After Core identity
+and network trust boundaries are hardened, prioritize a two-identity proof
+that scatters an encrypted test object, loses one copy, and still recovers it.
+The "virus" metaphor means consensual network effects and resilience, never
+unauthorized installation, access, storage, execution, or resource use.
+The product and protocol name is always The Commons. Do not substitute
+alternate names.
+
 Macksie is a self-hosted, user-owned personal internet: a retro
 MySpace-style profile that becomes one app for social, messaging,
 files, git, music, and eventually payments and offline mesh comms —
