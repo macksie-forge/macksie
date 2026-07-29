@@ -17,12 +17,18 @@ but must not make it cloud-owned or turn the essential node into a monolith.
 - `cloud`: an explicitly unlocked online provider
 - `roundtable`: independent local and online answers
 
-Intelligence and authority are separate. `advise`, `assist`, and `work`
-autonomy modes describe what Dame may do; changing models never grants more
-authority.
+Intelligence, safety, and authority are separate:
 
-Cloud access is locked by default. Maxwell must explicitly open it before
-Dame sends information to an online provider.
+- `regular` safety prefers local models, delegates suitable implementation to
+  Codex and verifiable operations to Claude, and uses `assist` autonomy by
+  default so Dame asks before invoking them.
+- `safe` safety guarantees local-only routing, even if a request explicitly
+  names an online provider.
+- `advise`, `assist`, and `work` describe how much Dame may act. Changing
+  intelligence never grants more authority.
+
+There is no separate cloud switch to remember. Existing pre-0.5 settings
+migrate to `regular + assist`.
 
 ## Truth and evidence
 
@@ -68,6 +74,12 @@ Dame doesn't just pick a brain, she can actually call it:
 Run `dame providers` to see each member of the Provider Guild, including its
 capabilities and whether request data stays local or leaves the device.
 
+`dame scout models` prepares a privacy-scoped, read-only research Quest and,
+in regular mode, asks before letting Claude investigate current free-tier
+online services and downloadable models. Reports are dated and saved with
+Dame's other handoffs. Scouting never installs a model, creates an account, or
+changes provider settings.
+
 - `ollama`: always local, always available.
 - `claude`: text-only requests use the Messages API directly. Requests
   Dame classifies as `ops` (server/deploy/verify/health-style questions —
@@ -86,8 +98,8 @@ preparing the job and telling you) is gated by `dame autonomy`:
 - `assist`: asks `[y/N]` before invoking.
 - `work`: invokes automatically.
 
-This applies independently of which cloud/local mode is selected. The cloud
-lock is a separate gate on top of Dame's autonomy setting.
+This applies independently of which intelligence is selected. Safe mode is a
+hard local-only boundary on top of Dame's autonomy setting.
 
 Every provider handoff and its actual result are saved under
 `~/.local/share/dame/handoffs/`, and Dame's `local`/`deep` responses (not

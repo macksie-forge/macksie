@@ -9,6 +9,7 @@ from dame.main import (
     ensure_roundtable_structure,
     label_local_analysis,
     job_envelope,
+    model_scout_envelope,
     roundtable_fallback,
     roundtable_judge_prompt,
     unusable_answer,
@@ -82,6 +83,12 @@ class JobEnvelopeTests(unittest.TestCase):
         answer = label_local_analysis("Everything is deployed and running.", True)
         self.assertIn("not proven", answer)
         self.assertIn("Treat that claim as unverified", answer)
+
+    def test_provider_scout_is_read_only_and_privacy_scoped(self):
+        envelope = model_scout_envelope()
+        self.assertIn("Do not install, download, edit, deploy, or sign up", envelope)
+        self.assertIn("Do not send repository contents", envelope)
+        self.assertIn("primary sources", envelope)
 
 
 if __name__ == "__main__":

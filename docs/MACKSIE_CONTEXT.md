@@ -177,6 +177,10 @@ Intelligence and authority are independent:
 
 - Intelligence: whisper, local, deep, cloud, Round Table.
 - Authority: advise, assist, work, and later carefully scoped operation.
+- Safety: regular or safe. Regular is the default local-first experience:
+  Dame may select Codex for implementation and Claude for verifiable
+  operations, but `assist` authority asks before invoking them. Safe mode is
+  a hard local-only boundary even when a request names an online provider.
 
 Local models handle private conversation, routine analysis, offline work, and
 small tasks. Codex handles repository implementation and testing. Claude is
@@ -184,6 +188,13 @@ suited to server operations, browser verification, and independent review.
 Dame chooses an appropriate worker, tells Maxwell where information is going,
 records real envelopes and results, and never claims a provider responded when
 it did not.
+
+Dame must not require Maxwell to repeatedly unlock a separate cloud switch.
+She should work naturally under regular safety, disclose when information
+would leave the device, and ask at the consequential boundary. Provider
+scouting is a read-only Quest: research current free-tier online services and
+downloadable models from primary sources, save dated findings, and never
+install, register, spend, or send private Macksie data during scouting.
 
 Online calls, spending, deployment, deletion, publishing, purchases, and
 permission expansion require explicit policy and confirmation. A smarter model

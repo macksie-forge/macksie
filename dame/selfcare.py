@@ -69,7 +69,7 @@ def status(settings: Settings) -> str:
         f"Launcher:   {launcher or 'missing'}",
         f"Mode:       {settings.intelligence}",
         f"Autonomy:   {settings.autonomy}",
-        f"Cloud:      {'allowed' if settings.allow_cloud else 'locked'}",
+        f"Safety:     {settings.safety}",
         "Configured brains:",
     ]
     for model in sorted(expected):

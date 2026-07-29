@@ -79,8 +79,8 @@ Real, working pieces as of 2026-07-29:
 - Dame herself (this codebase): local-first AI coordinator. Modes
   whisper/local/deep/cloud/roundtable pick intelligence; autonomy
   advise/assist/work is a *separate* axis controlling how much Dame
-  may act without asking. Cloud access and spending are locked by
-  default — Maxwell has to explicitly unlock them.
+  may act without asking. Regular safety prefers local work and asks before
+  invoking online specialists. Safe mode guarantees local-only operation.
 
 Not yet built: git hosting (planned: Gitea, not a from-scratch clone),
 Lightning payments / streaming sats (planned: LNbits + Podcasting 2.0

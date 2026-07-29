@@ -33,19 +33,24 @@ class RoutingTests(unittest.TestCase):
         result = route("Is the directory server healthy and reachable?", Settings())
         self.assertEqual(result.task, "ops")
 
-    def test_ops_task_routes_to_claude_when_cloud_allowed(self):
+    def test_regular_ops_task_routes_to_claude(self):
         result = route(
             "Check whether the core is online and reachable",
-            Settings(allow_cloud=True),
+            Settings(),
         )
         self.assertEqual((result.provider, result.task), ("claude", "ops"))
 
-    def test_ops_task_stays_local_when_cloud_locked(self):
+    def test_safe_mode_overrides_even_explicit_online_request(self):
         result = route(
-            "Check whether the core is online and reachable",
-            Settings(allow_cloud=False),
+            "Ask Claude to check whether the core is online",
+            Settings(safety="safe"),
         )
         self.assertEqual(result.provider, "ollama")
+        self.assertIn("safe mode", result.reason)
+
+    def test_regular_code_task_routes_to_codex(self):
+        result = route("Implement this Rust patch", Settings())
+        self.assertEqual(result.provider, "codex")
 
 
 if __name__ == "__main__":

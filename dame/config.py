@@ -8,14 +8,14 @@ from pathlib import Path
 
 INTELLIGENCE_MODES = ("whisper", "local", "deep", "cloud", "roundtable")
 AUTONOMY_MODES = ("advise", "assist", "work")
+SAFETY_MODES = ("regular", "safe")
 
 
 @dataclass
 class Settings:
     intelligence: str = "local"
-    autonomy: str = "advise"
-    allow_cloud: bool = False
-    spending_limit_usd: float = 0.0
+    autonomy: str = "assist"
+    safety: str = "regular"
 
 
 def data_home() -> Path:
@@ -33,16 +33,21 @@ def load_settings() -> Settings:
     except (OSError, ValueError):
         return Settings()
 
+    # Settings written before Dame 0.5 used a separate allow_cloud switch and
+    # defaulted to advise. Migrate those installations to Maxwell's requested
+    # experience: regular local-first operation that asks before acting.
+    legacy = "safety" not in raw
     settings = Settings(
         intelligence=raw.get("intelligence", "local"),
-        autonomy=raw.get("autonomy", "advise"),
-        allow_cloud=bool(raw.get("allow_cloud", False)),
-        spending_limit_usd=max(0.0, float(raw.get("spending_limit_usd", 0.0))),
+        autonomy="assist" if legacy else raw.get("autonomy", "assist"),
+        safety=raw.get("safety", "regular"),
     )
     if settings.intelligence not in INTELLIGENCE_MODES:
         settings.intelligence = "local"
     if settings.autonomy not in AUTONOMY_MODES:
-        settings.autonomy = "advise"
+        settings.autonomy = "assist"
+    if settings.safety not in SAFETY_MODES:
+        settings.safety = "regular"
     return settings
 
 

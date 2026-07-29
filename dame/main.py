@@ -10,6 +10,7 @@ from . import __version__
 from .config import (
     AUTONOMY_MODES,
     INTELLIGENCE_MODES,
+    SAFETY_MODES,
     Settings,
     data_home,
     load_settings,
@@ -65,10 +66,13 @@ def show_status(settings: Settings) -> None:
     print(f"Dame {__version__}")
     print(f"Intelligence: {settings.intelligence}")
     print(f"Autonomy:     {settings.autonomy}")
-    print(f"Cloud:        {'allowed' if settings.allow_cloud else 'locked'}")
+    print(f"Safety:       {settings.safety}")
     print("Providers:")
     for provider in registry(settings.intelligence):
-        state = "ready" if provider.configured else "not configured"
+        if settings.safety == "safe" and not provider.private:
+            state = "blocked (safe)"
+        else:
+            state = "ready" if provider.configured else "not configured"
         privacy = "local/private" if provider.private else "online"
         print(f"  {provider.name:<8} {state:<15} {privacy:<14} {provider.model}")
 
@@ -77,7 +81,10 @@ def show_providers(settings: Settings) -> None:
     print("Dame Provider Guild")
     print("===================")
     for provider in registry(settings.intelligence):
-        state = "ready" if provider.configured else "not configured"
+        if settings.safety == "safe" and not provider.private:
+            state = "blocked by safe mode"
+        else:
+            state = "ready" if provider.configured else "not configured"
         print(f"{provider.name} ({provider.kind}) — {state}")
         print(f"  Brain:        {provider.model}")
         print(f"  Where:        {provider.location}")
@@ -99,6 +106,20 @@ def set_autonomy(settings: Settings, value: str) -> None:
     settings.autonomy = value
     save_settings(settings)
     print(f"By thy word — Dame's autonomy is now set to {value}.")
+
+
+def set_safety(settings: Settings, value: str) -> None:
+    if value not in SAFETY_MODES:
+        raise ValueError(f"safety must be one of: {', '.join(SAFETY_MODES)}")
+    settings.safety = value
+    save_settings(settings)
+    if value == "safe":
+        print("Safe mode engaged — every thought and tool stays on this device.")
+    else:
+        print(
+            "Regular mode engaged — Dame prefers local thought and asks before "
+            "calling online specialists."
+        )
 
 
 def job_envelope(provider: str, prompt: str, selected: Route) -> str:
@@ -234,6 +255,51 @@ def save_result(provider: str, answer: str) -> Path:
     return destination
 
 
+def model_scout_envelope() -> str:
+    return f"""# Dame Provider Scout Quest
+
+Research current AI models and services that could strengthen Dame.
+
+Prioritize:
+- genuinely free or useful free-tier online models;
+- downloadable open-weight models suited to this computer and future Android;
+- tool calling, coding, vision, speech, embeddings, and private local use;
+- license, context size, hardware requirements, privacy, rate limits, and cost;
+- primary sources and current official documentation.
+
+Rules:
+- This is read-only research. Do not install, download, edit, deploy, or sign up.
+- Do not send repository contents, conversations, secrets, or private data.
+- Distinguish free, free-tier, trial, open-weight, and paid offerings precisely.
+- Treat provider availability and pricing as changeable; include source links
+  and the date checked.
+- Recommend at most five experiments, ordered by value to Dame.
+
+Macksie context:
+{context_block()}
+"""
+
+
+def scout_models(settings: Settings) -> None:
+    envelope = model_scout_envelope()
+    selected = Route("claude", "cloud", "ops", "Provider Scout research")
+    envelope_path = handoff("provider-scout", envelope, selected)
+    print(f"Prepared Provider Scout Quest: {envelope_path}")
+
+    if settings.safety == "safe":
+        print("Safe mode is local-only. The research Quest is saved but was not sent.")
+        return
+    if not gated_to_proceed(settings, "Let Claude research current AI providers now?"):
+        return
+
+    print("The Provider Scout rides...")
+    answer, model = ask_claude_cli(envelope)
+    result_path = save_result("provider-scout", answer)
+    print(answer)
+    print(f"Saved Provider Scout report: {result_path}")
+    record("Scout current AI models and providers", answer, selected, model)
+
+
 def confirm(question: str) -> bool:
     try:
         return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
@@ -272,9 +338,6 @@ def respond(prompt: str, settings: Settings) -> None:
         envelope_path = handoff("codex", prompt, selected)
         print(f"Prepared Codex job envelope: {envelope_path}")
 
-        if not settings.allow_cloud:
-            print("Cloud access is locked. Run `dame cloud on` before sending an online request.")
-            return
         if not gated_to_proceed(settings, "Send this to Codex now?"):
             return
 
@@ -282,10 +345,6 @@ def respond(prompt: str, settings: Settings) -> None:
         answer, model = ask_codex(job_envelope("codex", prompt, selected))
         save_result("codex", answer)
     elif selected.provider in ("claude", "roundtable"):
-        if not settings.allow_cloud:
-            print("Cloud access is locked. Run `dame cloud on` before sending an online request.")
-            return
-
         if selected.provider == "claude" and selected.task == "ops":
             envelope_path = handoff("claude", prompt, selected)
             print(f"Prepared Claude job envelope: {envelope_path}")
@@ -298,7 +357,7 @@ def respond(prompt: str, settings: Settings) -> None:
         elif selected.provider == "claude":
             envelope_path = handoff("claude", prompt, selected)
             print(f"Prepared Claude job envelope: {envelope_path}")
-            if not gated_to_proceed(settings, "Send this paid request to Claude now?"):
+            if not gated_to_proceed(settings, "Send this request to Claude now?"):
                 return
             answer, model = ask_claude(prompt)
             save_result("claude", answer)
@@ -352,8 +411,8 @@ def improve_self(goal: str, settings: Settings) -> None:
     envelope_path = handoff("dame-self", envelope, selected)
     print(f"Prepared self-improvement envelope: {envelope_path}")
 
-    if not settings.allow_cloud:
-        print("Cloud access is locked. Review the envelope, then run `dame cloud on` when ready.")
+    if settings.safety == "safe":
+        print("Safe mode is local-only. The Codex envelope is saved but was not sent.")
         return
     if not gated_to_proceed(settings, "Let Codex improve Dame within this scope?"):
         return
@@ -387,9 +446,8 @@ def take_over(argument: str | None, settings: Settings) -> None:
     )
     print(f"Prepared Codex takeover envelope: {codex_path}")
 
-    if not settings.allow_cloud:
-        print("Cloud access is locked. The handoff is safe and saved; no provider was called.")
-        print("Run `dame cloud on` when you want Dame to continue.")
+    if settings.safety == "safe":
+        print("Safe mode is local-only. The handoff is saved; no provider was called.")
         return
     if not gated_to_proceed(settings, "Let Codex take over this handoff?"):
         return
@@ -442,8 +500,11 @@ def help_text() -> str:
   dame take over paste              Paste a handoff ending with END
   dame take over <file>             Import a handoff file
   dame mode whisper|local|deep|cloud|roundtable
+  dame safe                          Stay completely local
+  dame regular                       Prefer local; ask before online specialists
+  dame safety safe|regular
   dame autonomy advise|assist|work
-  dame cloud on|off
+  dame scout models                  Research downloadable and online AI options
   dame version
 
 Natural requests work too:
@@ -487,6 +548,8 @@ def command(arguments: list[str]) -> int:
             show_providers(settings)
         elif first in ("truth", "evidence"):
             print(render_evidence(inspect_repository(repository_root())))
+        elif first == "scout" and (len(arguments) == 1 or arguments[1].lower() == "models"):
+            scout_models(settings)
         elif first == "kingdom":
             print(render_kingdom(inspect_kingdom()))
         elif first == "self" and len(arguments) >= 2:
@@ -509,15 +572,14 @@ def command(arguments: list[str]) -> int:
             set_mode(settings, arguments[1].lower())
         elif first == "autonomy" and len(arguments) == 2:
             set_autonomy(settings, arguments[1].lower())
+        elif first in SAFETY_MODES and len(arguments) == 1:
+            set_safety(settings, first)
+        elif first == "safety" and len(arguments) == 2:
+            set_safety(settings, arguments[1].lower())
         elif first == "cloud" and len(arguments) == 2:
-            settings.allow_cloud = arguments[1].lower() == "on"
-            save_settings(settings)
-            gate = "unbarred — the roads to the wider realm lie open" if settings.allow_cloud else "barred once more"
-            print(f"The gate to the cloud is {gate}.")
-        elif first == "budget" and len(arguments) == 2:
-            settings.spending_limit_usd = max(0.0, float(arguments[1]))
-            save_settings(settings)
-            print(f"Dame cloud spending limit set to ${settings.spending_limit_usd:.2f}.")
+            # Friendly migration for old muscle memory; no separate cloud
+            # switch remains.
+            set_safety(settings, "regular" if arguments[1].lower() == "on" else "safe")
         else:
             respond(" ".join(arguments), settings)
     except (ValueError, OSError) as error:

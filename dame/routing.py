@@ -44,17 +44,32 @@ def route(prompt: str, settings: Settings) -> Route:
         return Route("ollama", "whisper", task, "explicit lightweight request")
     if "think harder" in text or "be smarter" in text or "deep mode" in text:
         return Route("ollama", "deep", task, "explicit deeper local reasoning")
+    if settings.safety == "safe":
+        return Route(
+            "ollama",
+            "deep" if HARD_WORDS.search(prompt) else "local",
+            task,
+            "safe mode keeps every request on this device",
+        )
     if "ask claude" in text or "use claude" in text:
         return Route("claude", "cloud", task, "explicit Claude request")
     if "ask codex" in text or "use codex" in text:
         return Route("codex", "cloud", task, "explicit Codex handoff request")
 
-    if task == "ops" and settings.allow_cloud:
+    if task == "ops":
         return Route(
             "claude",
             "cloud",
             task,
-            "server/verification task needs real tool access Ollama doesn't have",
+            "regular mode delegates verifiable operations to Claude",
+        )
+
+    if task == "code":
+        return Route(
+            "codex",
+            "cloud",
+            task,
+            "regular mode delegates repository implementation to Codex",
         )
 
     if settings.intelligence == "cloud":
