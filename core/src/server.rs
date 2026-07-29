@@ -166,6 +166,11 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/pairing/approve", post(approve_pairing))
         .route("/api/v1/messages", post(post_message))
+        .route(
+            "/api/v1/federation/messages",
+            post(post_federated_message),
+        )
+        .route("/api/v1/federation/send", post(post_federation_send))
         .with_state(state)
 }
 
