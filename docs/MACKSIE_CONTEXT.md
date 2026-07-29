@@ -97,6 +97,44 @@ Never put private information in logs, fixtures, commits, screenshots, or AI
 handoffs. Security must be strong without requiring ordinary users to become
 cryptographers or server administrators.
 
+### Anonymous participation and Troll mode
+
+Make playful pseudonymous participation a product priority. A person should be
+able to open Macksie and enter public spaces as a **Troll** without exposing a
+real name, profile, email address, phone number, personal Macksie address, or
+social graph to other users. Troll is a fun product role, not permission to
+harass people or evade community rules.
+
+Troll mode must be anonymous to the public while remaining strongly moderated:
+
+- Generate a local, replaceable pseudonymous key rather than requiring a
+  public real-world identity.
+- Keep reputation, moderation history, and rate limits scoped to the
+  pseudonymous Troll identity or community; do not build a global advertising
+  identity or cross-service tracking profile.
+- Minimize server logs and retention. Never market Troll mode as protection
+  from device compromise, network observation, or valid legal process.
+- Use graduated trust, conservative posting limits, spam and abuse detection,
+  community reports, blocking, quarantine, slow mode, temporary restrictions,
+  transparent moderation reasons, and appeals.
+- Let communities define additional rules while preserving a small network-wide
+  floor against threats, targeted harassment, exploitation, non-consensual
+  private material, and automated abuse.
+- Anonymous users cannot contact protected child accounts, discover private
+  family identities, or receive access to private pictures unless a trusted
+  adult explicitly grants a separate relationship.
+- Keep private moderation evidence access-controlled, purpose-limited, and
+  short-lived where practical. Public moderation records should not reveal the
+  operator's private identity.
+- Preserve local-first and self-hosted moderation: a node can enforce its own
+  boundaries and share only carefully designed abuse signals, not a central
+  dossier of everyone using Macksie.
+
+The first proof should be an ephemeral Troll session that can read a public
+room, post under a generated medieval-style pseudonym, be rate-limited,
+reported, blocked, muted, and banned, then demonstrate that none of those
+actions expose or weaken Maxwell and Scarlett's protected identities.
+
 ## Experience and brand
 
 The default visual identity is yellow and black: freedom, visibility, energy,
@@ -267,8 +305,23 @@ The immediate product is a convincing two-person Macksie network:
 9. Persistent storage and backups.
 10. Child-account and family controls.
 11. A reviewed path to encryption and multi-device synchronization.
+12. A small anonymous Troll-mode public room with strong moderation and no
+    access to protected family identities.
 
 Build one excellent node, make it repeatable, then grow the network.
+
+## Priority social direction: Troll mode
+
+After the Maxwell-and-Scarlett private relationship boundaries are working,
+build the smallest safe anonymous public-space proof described above. Troll
+mode is a distinct participation context, not a hidden alternate setting on a
+normal profile. It must never silently merge pseudonymous activity into a
+person's named profile or reuse private relationship data for recommendations.
+
+Moderation is part of the protocol and product architecture, not an afterthought.
+Define signed moderation events, community-scoped roles, report and appeal
+flows, local blocklists, rate-limit signals, and minimal evidence retention
+before attempting large public rooms or discovery feeds.
 
 ## Priority network direction: The Commons
 
