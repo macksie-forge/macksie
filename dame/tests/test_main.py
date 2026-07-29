@@ -4,7 +4,14 @@ import unittest
 from unittest.mock import patch
 
 from dame.config import Settings
-from dame.main import gated_to_proceed, job_envelope
+from dame.main import (
+    gated_to_proceed,
+    ensure_roundtable_structure,
+    job_envelope,
+    roundtable_fallback,
+    roundtable_judge_prompt,
+    unusable_answer,
+)
 from dame.routing import Route
 
 
@@ -33,6 +40,34 @@ class JobEnvelopeTests(unittest.TestCase):
         self.assertIn("implement the thing", envelope)
         self.assertIn("Macksie", envelope)
         self.assertIn("Do not commit, push, deploy", envelope)
+
+    def test_roundtable_judge_must_choose_a_decision(self):
+        prompt = roundtable_judge_prompt("What next?", "Build Com", "Build Git")
+        self.assertIn("Judge the claims", prompt)
+        self.assertIn("DECISION", prompt)
+        self.assertIn("NEXT ACTION", prompt)
+
+    def test_empty_model_output_is_unusable(self):
+        self.assertTrue(unusable_answer("The local model returned an empty response."))
+        self.assertFalse(unusable_answer("Use authenticated reverse proxies."))
+
+    def test_roundtable_fallback_never_claims_consensus(self):
+        answer = roundtable_fallback(
+            "The local model returned an empty response.",
+            "Install Gitea.",
+        )
+        self.assertIn("not a Round Table decision", answer)
+        self.assertIn("verify every referenced repository path", answer)
+
+    def test_roundtable_structure_adds_missing_next_action(self):
+        answer = ensure_roundtable_structure(
+            "AGREEMENT\nYes\nDISAGREEMENT\nNone\nDECISION\nBuild it."
+        )
+        self.assertIn("NEXT ACTION", answer)
+
+    def test_roundtable_structure_rejects_missing_decision(self):
+        answer = ensure_roundtable_structure("AGREEMENT\nYes")
+        self.assertIn("not a Round Table decision", answer)
 
 
 if __name__ == "__main__":

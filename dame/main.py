@@ -41,7 +41,7 @@ def show_status(settings: Settings) -> None:
     print(f"Intelligence: {settings.intelligence}")
     print(f"Autonomy:     {settings.autonomy}")
     print(f"Cloud:        {'allowed' if settings.allow_cloud else 'locked'}")
-    print(f"Spend limit:  ${settings.spending_limit_usd:.2f}")
+    print(f"Cloud ceiling: ${settings.spending_limit_usd:.2f} per authorized job")
     print("Providers:")
     for provider in registry(settings.intelligence):
         state = "ready" if provider.configured else "not configured"
@@ -100,6 +100,71 @@ def handoff(provider: str, prompt: str, selected: Route) -> Path:
     return destination
 
 
+def roundtable_judge_prompt(
+    request: str,
+    local_answer: str,
+    cloud_answer: str,
+) -> str:
+    return f"""You are Dame chairing the Macksie Round Table.
+
+MAXWELL'S REQUEST
+{request}
+
+LOCAL MEMBER
+{local_answer}
+
+CLOUD MEMBER
+{cloud_answer}
+
+Produce one concise decision with exactly these headings:
+AGREEMENT
+DISAGREEMENT
+DECISION
+NEXT ACTION
+
+Judge the claims; do not merely paste or summarize both answers. Prefer
+verified facts, identify uncertainty, and choose one concrete next action."""
+
+
+def unusable_answer(answer: str) -> bool:
+    lowered = answer.strip().lower()
+    return not lowered or "returned an empty response" in lowered or lowered.startswith(
+        ("local ai request failed:", "claude request failed:")
+    )
+
+
+def roundtable_fallback(local_answer: str, cloud_answer: str) -> str:
+    available = []
+    if not unusable_answer(local_answer):
+        available.append("local")
+    if not unusable_answer(cloud_answer):
+        available.append("cloud")
+    source = " and ".join(available) if available else "no"
+    return (
+        "AGREEMENT\n"
+        "A reliable comparison was not completed.\n\n"
+        "DISAGREEMENT\n"
+        "One or more members failed to return a usable answer.\n\n"
+        "DECISION\n"
+        f"Treat the {source} member output as unverified advice, not a Round Table decision.\n\n"
+        "NEXT ACTION\n"
+        "Retry the failed member and verify every referenced repository path before acting."
+    )
+
+
+def ensure_roundtable_structure(answer: str) -> str:
+    required = ("AGREEMENT", "DISAGREEMENT", "DECISION")
+    if any(heading not in answer for heading in required):
+        return roundtable_fallback("", "")
+    if "NEXT ACTION" not in answer:
+        return (
+            f"{answer.rstrip()}\n\n"
+            "NEXT ACTION\n"
+            "Verify the decision against repository evidence and define one bounded implementation milestone."
+        )
+    return answer
+
+
 def save_result(provider: str, answer: str) -> Path:
     timestamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     destination = data_home() / "handoffs" / f"{provider}-result-{timestamp}.md"
@@ -145,6 +210,12 @@ def respond(prompt: str, settings: Settings) -> None:
         envelope_path = handoff("codex", prompt, selected)
         print(f"Prepared Codex job envelope: {envelope_path}")
 
+        if not settings.allow_cloud:
+            print("Cloud access is locked. Run `dame cloud on` before sending an online request.")
+            return
+        if settings.spending_limit_usd <= 0:
+            print("Cloud authorization is locked. Set a positive per-job ceiling with `dame budget <dollars>`.")
+            return
         if not gated_to_proceed(settings, "Send this to Codex now?"):
             return
 
@@ -160,23 +231,49 @@ def respond(prompt: str, settings: Settings) -> None:
             return
 
         if selected.provider == "claude" and selected.task == "ops":
+            envelope_path = handoff("claude", prompt, selected)
+            print(f"Prepared Claude job envelope: {envelope_path}")
             if not gated_to_proceed(
                 settings, "Let Claude actually run commands and verify this?"
             ):
                 return
-            answer, model = ask_claude_cli(job_envelope("claude", prompt, selected))
+            answer, model = ask_claude_cli(envelope_path.read_text(encoding="utf-8"))
             save_result("claude", answer)
         elif selected.provider == "claude":
+            envelope_path = handoff("claude", prompt, selected)
+            print(f"Prepared Claude job envelope: {envelope_path}")
+            if not gated_to_proceed(settings, "Send this paid request to Claude now?"):
+                return
             answer, model = ask_claude(prompt)
+            save_result("claude", answer)
         else:
-            local_answer, local_model = ask_local(prompt, mode="deep", task=selected.task)
+            envelope_path = handoff("roundtable-claude", prompt, selected)
+            print(f"Prepared Round Table job envelope: {envelope_path}")
+            if not gated_to_proceed(settings, "Convene the local and cloud Round Table now?"):
+                return
+            local_answer, local_model = ask_local(prompt, mode="local", task=selected.task)
             cloud_prompt = (
-                "Independently answer Maxwell's request, then critique this "
-                f"local answer:\n\n{prompt}\n\nLOCAL ANSWER:\n{local_answer}"
+                f"{envelope_path.read_text(encoding='utf-8')}\n"
+                "Answer independently. Do not defer to the local member."
             )
             cloud_answer, cloud_model = ask_claude(cloud_prompt)
-            answer = f"LOCAL ({local_model})\n{local_answer}\n\nCLAUDE ({cloud_model})\n{cloud_answer}"
-            model = f"{local_model} + {cloud_model}"
+            answer, judge_model = ask_local(
+                roundtable_judge_prompt(prompt, local_answer, cloud_answer),
+                mode="local",
+                task="general",
+            )
+            if unusable_answer(answer):
+                answer = roundtable_fallback(local_answer, cloud_answer)
+            answer = ensure_roundtable_structure(answer)
+            model = f"{local_model} + {cloud_model} -> judge:{judge_model}"
+            save_result(
+                "roundtable",
+                (
+                    f"# Dame's decision\n\n{answer}\n\n"
+                    f"# Local member ({local_model})\n\n{local_answer}\n\n"
+                    f"# Cloud member ({cloud_model})\n\n{cloud_answer}\n"
+                ),
+            )
     else:
         answer, model = ask_local(prompt, mode=selected.mode, task=selected.task)
 
@@ -194,7 +291,7 @@ def help_text() -> str:
   dame mode whisper|local|deep|cloud|roundtable
   dame autonomy advise|assist|work
   dame cloud on|off
-  dame budget <dollars>
+  dame budget <dollars>              Set per-job cloud authorization ceiling
   dame version
 
 Natural requests work too:

@@ -16,7 +16,12 @@ Intelligence and authority are separate. `advise`, `assist`, and `work`
 autonomy modes describe what Dame may do; changing models never grants more
 authority.
 
-Cloud access and spending are locked by default.
+Cloud access and spending are locked by default. The configured dollar value
+is a per-job authorization ceiling, not an accounting meter: provider CLIs do
+not currently return reliable cost data to Dame.
+
+Round Table mode gets independent local and cloud answers, then asks a local
+judge to identify agreement, disagreement, one decision, and one next action.
 
 ## Providers
 

@@ -82,6 +82,7 @@ def ask_ollama(prompt: str, *, mode: str, task: str = "general") -> tuple[str, s
         {
             "model": model,
             "stream": False,
+            "think": False,
             "keep_alive": "30m",
             "messages": [
                 {
