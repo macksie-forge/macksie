@@ -25,15 +25,20 @@ rsync -az --delete \
 ssh "$server" "
   install -d -m 0750 \
     '$remote_dir/data/gitea/conf' \
-    '$remote_dir/data/gitea/public/assets/css'
+    '$remote_dir/data/gitea/public/assets/css' \
+    '$remote_dir/data/gitea/templates/custom'
   if [ ! -s '$remote_dir/data/gitea/conf/app.ini' ]; then
     install -m 0600 \
       '$remote_dir/app.ini' \
       '$remote_dir/data/gitea/conf/app.ini'
   fi
   install -m 0644 \
-    '$remote_dir/custom/public/assets/css/index.css' \
-    '$remote_dir/data/gitea/public/assets/css/index.css'
+    '$remote_dir/custom/public/assets/css/macksie.css' \
+    '$remote_dir/data/gitea/public/assets/css/macksie.css'
+  install -m 0644 \
+    '$remote_dir/custom/templates/custom/header.tmpl' \
+    '$remote_dir/data/gitea/templates/custom/header.tmpl'
+  rm -f '$remote_dir/data/gitea/public/assets/css/index.css'
   chmod 0600 \
     '$remote_dir/secrets/secret_key' \
     '$remote_dir/secrets/internal_token'

@@ -106,6 +106,7 @@
   font-size: clamp(4rem, 7.5vw, 7rem);
   line-height: 0.88;
   letter-spacing: -0.07em;
+  font-family: Georgia, "Times New Roman", serif;
 }
 
 .git-hero h1 span {
@@ -289,6 +290,7 @@
   font-size: clamp(2.2rem, 4.5vw, 4rem);
   line-height: 1;
   letter-spacing: -0.055em;
+  font-family: Georgia, "Times New Roman", serif;
 }
 
 .handle-section > div > p:last-child {
@@ -394,6 +396,7 @@
 .git-grid h3 {
   margin: 65px 0 16px;
   font-size: 1.45rem;
+  font-family: Georgia, "Times New Roman", serif;
 }
 
 .git-grid p {
@@ -422,6 +425,52 @@
   line-height: 1.8;
 }
 
+.git-covenant {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto 100px;
+  padding: 48px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 34px;
+  color: var(--git-black);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 28px, rgba(80, 55, 0, 0.06) 29px),
+    var(--git-paper);
+  border: 6px double var(--git-yellow);
+  box-shadow: 12px 12px 0 rgba(255, 212, 0, 0.12);
+}
+
+.git-seal {
+  width: 78px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  color: var(--git-yellow);
+  background: #8f1f15;
+  clip-path: polygon(50% 0, 92% 15%, 85% 72%, 50% 100%, 15% 72%, 8% 15%);
+  font: 900 2.3rem Georgia, serif;
+}
+
+.git-covenant h2 {
+  max-width: 720px;
+  margin: 0;
+  font: 700 clamp(1.8rem, 3.5vw, 3.4rem)/1 Georgia, "Times New Roman", serif;
+}
+
+.git-covenant p:last-child {
+  max-width: 680px;
+  line-height: 1.6;
+}
+
+.git-covenant > a {
+  padding: 12px 14px;
+  color: var(--git-black);
+  border: 2px solid var(--git-black);
+  font: 700 0.7rem "IBM Plex Mono", monospace;
+  white-space: nowrap;
+}
+
 .git-footer {
   min-height: 160px;
   display: grid;
@@ -444,6 +493,15 @@
   .handle-section,
   .git-note {
     grid-template-columns: 1fr;
+  }
+
+  .git-covenant {
+    grid-template-columns: auto 1fr;
+  }
+
+  .git-covenant > a {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .git-hero {
@@ -482,6 +540,17 @@
   .git-note,
   .git-footer {
     width: min(100% - 24px, 1180px);
+  }
+
+  .git-covenant {
+    width: min(100% - 24px, 1180px);
+    margin-bottom: 70px;
+    padding: 28px 20px;
+    grid-template-columns: 1fr;
+  }
+
+  .git-covenant > a {
+    grid-column: auto;
   }
 
   .git-nav {

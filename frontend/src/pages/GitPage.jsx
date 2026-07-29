@@ -65,6 +65,7 @@ export default function GitPage() {
           <strong>MACKSIE</strong>
         </a>
         <div className="git-nav-links">
+          <a href="/charter">The Charter</a>
           <a href="https://git.macksie.com/explore/repos">Explore code</a>
           <a href="https://git.macksie.com/user/login">Sign in</a>
           <a className="nav-signup" href="https://git.macksie.com/user/sign_up">
@@ -198,6 +199,19 @@ export default function GitPage() {
           Macksie URL is designed to stay stable as the system grows toward
           user-owned and self-hosted nodes.
         </p>
+      </section>
+
+      <section className="git-covenant" aria-label="The code covenant">
+        <span className="git-seal" aria-hidden="true">M</span>
+        <div>
+          <p className="git-kicker">THE CODE COVENANT</p>
+          <h2>Free the code. Keep the keys. Leave by the same open gate.</h2>
+          <p>
+            Build alone, form a guild, trade freely, or fork the realm. Macksie
+            serves the maker; the maker does not serve the platform.
+          </p>
+        </div>
+        <a href="/charter">Read the Founding Charter →</a>
       </section>
 
       <footer className="git-footer">

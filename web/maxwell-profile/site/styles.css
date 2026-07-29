@@ -908,3 +908,238 @@ footer {
         scroll-behavior: auto !important;
     }
 }
+
+/* The Charter Skin -------------------------------------------------------
+   Retro personal keep, governed by Macksie's permanent yellow-and-black
+   visual constitution. The loud local personality stays; the corporate
+   purple and blue do not. */
+
+:root {
+    --navy: #15120a;
+    --deep-blue: #080704;
+    --yahoo-purple: #6f5511;
+    --yellow: #f5c518;
+    --orange: #d89214;
+    --cyan: #fff0a3;
+    --hot-pink: #c23521;
+    --lime: #d9ff55;
+    --panel: #fff4c4;
+    --ink: #171207;
+    --border: #8c690d;
+    --charter-gold: #f5c518;
+    --charter-paper: #fff4c4;
+    --charter-wax: #9d2418;
+}
+
+body {
+    color: #fff7d6;
+    background:
+        linear-gradient(rgba(245, 197, 24, .035) 1px, transparent 1px)
+            0 0 / 42px 42px,
+        linear-gradient(90deg, rgba(245, 197, 24, .035) 1px, transparent 1px)
+            0 0 / 42px 42px,
+        radial-gradient(circle at 50% 0, #392d0a, transparent 38rem),
+        #080704;
+}
+
+a {
+    color: #5a3e00;
+}
+
+a:hover {
+    color: var(--charter-wax);
+}
+
+.yahoo-bar {
+    color: #0a0905;
+    background:
+        linear-gradient(90deg, transparent 49.5%, rgba(0, 0, 0, .08) 50%, transparent 50.5%),
+        linear-gradient(#ffe76c, var(--charter-gold));
+    border-top-color: #fff5b3;
+    border-bottom-color: #806000;
+}
+
+.yahoo-logo {
+    color: #0a0905;
+    font-style: normal;
+    letter-spacing: -.08em;
+    text-shadow: 2px 2px #ffe96f;
+}
+
+.yahoo-logo::first-letter {
+    color: var(--charter-wax);
+}
+
+.yahoo-bar nav a {
+    color: #161005;
+    font-family: "Courier New", monospace;
+    text-transform: uppercase;
+}
+
+.ticker {
+    color: var(--charter-gold);
+    background: #080704;
+    border-color: var(--charter-gold);
+}
+
+.page-shell {
+    border-inline: 1px solid rgba(245, 197, 24, .18);
+}
+
+.hero {
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, .92), rgba(40, 29, 3, .55)),
+        repeating-linear-gradient(
+            0deg,
+            transparent 0 5px,
+            rgba(245, 197, 24, .05) 6px
+        ),
+        radial-gradient(circle at 88% 30%, #55400b, transparent 24rem),
+        #090704;
+    border-color: #ffe878 #735500 #735500 #ffe878;
+    box-shadow:
+        0 0 0 5px #121009,
+        0 0 30px rgba(245, 197, 24, .22);
+}
+
+.hero h1,
+.myspace-box > h2,
+.blurb h3,
+.bulletin h2 {
+    font-family: Georgia, "Times New Roman", serif;
+}
+
+.hero h1 span {
+    color: var(--charter-gold);
+    text-shadow: 3px 3px #000;
+}
+
+.hero h1 {
+    color: #fff4c4;
+    text-shadow:
+        4px 4px 0 #2c2104,
+        7px 7px 0 #9d2418;
+}
+
+.hero-badge {
+    color: #0a0905;
+    background: var(--charter-gold);
+    border-color: #fff2a0 #735700 #735700 #fff2a0;
+}
+
+.retro-divider {
+    background: repeating-linear-gradient(
+        90deg,
+        var(--charter-gold) 0 18px,
+        #080704 18px 36px
+    );
+}
+
+.myspace-box,
+.music-player,
+.bulletin,
+.counter-box,
+.node-monitor,
+.browser-window {
+    border-radius: 0;
+    box-shadow: 7px 7px 0 rgba(245, 197, 24, .12);
+}
+
+.myspace-box {
+    color: var(--ink);
+    background:
+        repeating-linear-gradient(0deg, transparent 0 25px, rgba(99, 68, 0, .045) 26px),
+        var(--charter-paper);
+    border-color: var(--border);
+}
+
+.myspace-box > h2 {
+    color: #0c0903;
+    background: var(--charter-gold);
+    border-bottom-color: #7c5d00;
+}
+
+.profile-photo {
+    background: #0a0905;
+    border-color: var(--charter-gold);
+}
+
+.profile-facts div {
+    border-bottom-color: rgba(89, 61, 0, .25);
+}
+
+.block-signal {
+    margin-top: 7px;
+    padding: 9px 6px !important;
+    color: #0b0904;
+    background: var(--charter-gold);
+    border: 2px solid #151005 !important;
+}
+
+.block-explainer {
+    margin: 8px 0 0;
+    font: 10px/1.35 "Courier New", monospace;
+}
+
+.contact-grid a,
+.win98-button {
+    color: #0a0905;
+    background: var(--charter-gold);
+    border-color: #fff0a0 #715500 #715500 #fff0a0;
+}
+
+.interest-table th {
+    color: #0a0905;
+    background: #e8bc20;
+}
+
+.bulletin {
+    color: #171207;
+    background: #fff0a3;
+    border-color: var(--charter-wax);
+}
+
+.bulletin-title {
+    color: #fff6cc;
+    background: var(--charter-wax);
+}
+
+.music-player,
+.node-monitor {
+    color: #fff1af;
+    background: #0b0904;
+    border-color: var(--charter-gold);
+}
+
+.music-screen {
+    color: var(--charter-gold);
+    background: #151005;
+    border-color: #7b5d08;
+}
+
+.player-controls button:disabled {
+    cursor: not-allowed;
+    filter: grayscale(.25);
+    opacity: .62;
+}
+
+.coming-soon-ribbon {
+    margin: 6px 0;
+    color: #0a0905;
+    background: var(--charter-gold);
+    font: 700 10px/1.8 "Courier New", monospace;
+    letter-spacing: .08em;
+    text-align: center;
+}
+
+.directory-item a[aria-disabled="true"]::after {
+    content: " · SOON";
+    color: var(--charter-wax);
+    font: 700 9px "Courier New", monospace;
+}
+
+.footer-buttons span {
+    color: #0a0905;
+    background: var(--charter-gold);
+    border-color: #fff0a0 #715500 #715500 #fff0a0;
+}

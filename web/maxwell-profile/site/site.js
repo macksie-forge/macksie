@@ -35,8 +35,10 @@ function renderModules(modules) {
         entry.className = "directory-item";
 
         const link = document.createElement("a");
-        link.href = "#";
+        link.href = "#directory";
         link.textContent = module.name;
+        link.setAttribute("aria-disabled", "true");
+        link.title = `${module.name} is ${module.status.toLowerCase()}`;
 
         const description = document.createElement("p");
         description.textContent = module.description;
@@ -174,7 +176,7 @@ function renderWall(posts) {
 
         const wrapper = document.createElement("div");
         const body = document.createElement("p");
-        body.innerHTML = post.body;
+        body.textContent = post.body;
 
         if (post.visibility !== "public") {
             const badge = document.createElement("small");
@@ -260,10 +262,10 @@ function renderGuestbook(entries) {
         box.className = "guestbook-entry";
 
         const name = document.createElement("strong");
-        name.innerHTML = entry.name;
+        name.textContent = entry.name;
 
         const message = document.createElement("p");
-        message.innerHTML = entry.message;
+        message.textContent = entry.message;
 
         box.append(name, message);
         container.append(box);
