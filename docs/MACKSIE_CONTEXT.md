@@ -35,6 +35,15 @@ The simplest product description is:
 
 The `com` in `macksie.com` means communication.
 
+The public founding covenant is the Genesis Edition of **The Founding Charter
+of Macksie**, published at `macksie.com/charter` and stored in
+`docs/MACKSIE_CHARTER.md`. Its original text is immutable and future changes
+must be append-only numbered amendments with public history. The Charter
+centers individual sovereignty, ownership, privacy, free expression and
+association, open code, voluntary federation, small room governments, the
+right of exit, honest resilient communication, and protection without
+universal surveillance.
+
 ## First real network
 
 Macksie begins as a father-and-daughter network:

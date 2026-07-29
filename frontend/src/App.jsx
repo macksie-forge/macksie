@@ -3,6 +3,7 @@ import {
 } from "@mui/material";
 import "./App.css";
 import LiveDemo from "./components/LiveDemo";
+import CharterPage from "./pages/CharterPage";
 import GitPage from "./pages/GitPage";
 
 const features = [
@@ -17,6 +18,10 @@ export default function App() {
     return <GitPage />;
   }
 
+  if (window.location.pathname === "/charter" || window.location.pathname === "/charter/") {
+    return <CharterPage />;
+  }
+
   return (
     <Box className="page">
       <AppBar position="fixed" elevation={0} className="nav">
@@ -26,6 +31,7 @@ export default function App() {
             <Stack direction="row" spacing={3} className="links">
               <a href="#platform">Platform</a>
               <a href="#ownership">Ownership</a>
+              <a href="/charter">Charter</a>
               <a href="#future">Future</a>
             </Stack>
             <Button className="navButton">Enter Macksie</Button>
