@@ -18,6 +18,19 @@ from .config import (
 from .providers import ask_claude, ask_claude_cli, ask_codex, ask_local, registry
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
+from .selfcare import (
+    checks as self_checks,
+    improvement_envelope,
+    render_checks as render_self_checks,
+    status as self_status,
+)
+from .takeover import (
+    claude_review_envelope,
+    codex_envelope,
+    preview as preview_handoff,
+    read_handoff,
+    save_incoming,
+)
 from .vision import context_block
 
 
@@ -281,6 +294,97 @@ def respond(prompt: str, settings: Settings) -> None:
     record(prompt, answer, selected, model)
 
 
+def improve_self(goal: str, settings: Settings) -> None:
+    before = self_checks()
+    print(render_self_checks(before))
+    print()
+
+    envelope = improvement_envelope(goal, before)
+    selected = Route("codex", "cloud", "code", "Dame self-improvement")
+    envelope_path = handoff("dame-self", envelope, selected)
+    print(f"Prepared self-improvement envelope: {envelope_path}")
+
+    if not settings.allow_cloud:
+        print("Cloud access is locked. Review the envelope, then run `dame cloud on` when ready.")
+        return
+    if settings.spending_limit_usd <= 0:
+        print("Cloud authorization is locked. Set a positive per-job ceiling with `dame budget <dollars>`.")
+        return
+    if not gated_to_proceed(settings, "Let Codex improve Dame within this scope?"):
+        return
+
+    print("Dame is asking Codex to improve her...")
+    answer, model = ask_codex(envelope)
+    result_path = save_result("dame-self", answer)
+    print(answer)
+    print(f"Saved result: {result_path}")
+    print()
+    print(render_self_checks(self_checks()))
+    record(goal, answer, selected, model)
+
+
+def take_over(argument: str | None, settings: Settings) -> None:
+    incoming, source = read_handoff(argument)
+    incoming_path = save_incoming(incoming)
+    print(preview_handoff(incoming, source, incoming_path))
+    print()
+    if source in ("clipboard", "terminal paste") and not confirm(
+        "Trust this imported text as the handoff to evaluate?"
+    ):
+        print("Takeover cancelled. The incoming handoff remains saved for inspection.")
+        return
+
+    codex_job = codex_envelope(incoming)
+    codex_path = handoff(
+        "takeover-codex",
+        codex_job,
+        Route("codex", "cloud", "code", "incoming shift handoff"),
+    )
+    print(f"Prepared Codex takeover envelope: {codex_path}")
+
+    if not settings.allow_cloud:
+        print("Cloud access is locked. The handoff is safe and saved; no provider was called.")
+        print("Run `dame cloud on` and set a budget when you want Dame to continue.")
+        return
+    if settings.spending_limit_usd <= 0:
+        print("Cloud authorization is locked. The handoff is safe and saved; no provider was called.")
+        print("Set a positive per-job ceiling with `dame budget <dollars>`.")
+        return
+    if not gated_to_proceed(settings, "Let Codex take over this handoff?"):
+        return
+
+    print("Codex is taking the implementation shift...")
+    codex_answer, codex_model = ask_codex(codex_job)
+    codex_result = save_result("takeover-codex", codex_answer)
+    print(codex_answer)
+    print(f"Saved Codex result: {codex_result}")
+    record(incoming, codex_answer, Route("codex", "cloud", "code", "takeover"), codex_model)
+    print()
+
+    review_job = claude_review_envelope(incoming, codex_answer)
+    review_path = handoff(
+        "takeover-claude",
+        review_job,
+        Route("claude", "cloud", "ops", "independent takeover review"),
+    )
+    print(f"Prepared Claude review envelope: {review_path}")
+    if not gated_to_proceed(settings, "Let Claude independently review this shift?"):
+        print("Takeover stopped after Codex. Claude review remains prepared.")
+        return
+
+    print("Claude is reviewing the shift...")
+    claude_answer, claude_model = ask_claude_cli(review_job)
+    claude_result = save_result("takeover-claude", claude_answer)
+    print(claude_answer)
+    print(f"Saved Claude result: {claude_result}")
+    record(
+        incoming,
+        claude_answer,
+        Route("claude", "cloud", "ops", "takeover review"),
+        claude_model,
+    )
+
+
 def help_text() -> str:
     return """Dame — Macksie's scalable local-first AI
 
@@ -288,6 +392,12 @@ def help_text() -> str:
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
   dame kingdom                      Check Directory and identity Cores
+  dame self status                  Show Dame installation and brains
+  dame self check                   Compile and test Dame
+  dame self improve "goal"          Ask Codex for one scoped Dame improvement
+  dame take over                    Read copied handoff; Codex acts, Claude reviews
+  dame take over paste              Paste a handoff ending with END
+  dame take over <file>             Import a handoff file
   dame mode whisper|local|deep|cloud|roundtable
   dame autonomy advise|assist|work
   dame cloud on|off
@@ -329,6 +439,22 @@ def command(arguments: list[str]) -> int:
             show_status(settings)
         elif first == "kingdom":
             print(render_kingdom(inspect_kingdom()))
+        elif first == "self" and len(arguments) >= 2:
+            action = arguments[1].lower()
+            if action == "status":
+                print(self_status(settings))
+            elif action == "check":
+                print(render_self_checks(self_checks()))
+            elif action == "improve" and len(arguments) >= 3:
+                improve_self(" ".join(arguments[2:]), settings)
+            else:
+                raise ValueError(
+                    "usage: dame self status|check|improve \"goal\""
+                )
+        elif first in ("takeover", "take-over"):
+            take_over(arguments[1] if len(arguments) > 1 else None, settings)
+        elif first == "take" and len(arguments) >= 2 and arguments[1].lower() == "over":
+            take_over(arguments[2] if len(arguments) > 2 else None, settings)
         elif first == "mode" and len(arguments) == 2:
             set_mode(settings, arguments[1].lower())
         elif first == "autonomy" and len(arguments) == 2:

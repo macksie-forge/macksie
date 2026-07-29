@@ -28,6 +28,27 @@ not currently return reliable cost data to Dame.
 Round Table mode gets independent local and cloud answers, then asks a local
 judge to identify agreement, disagreement, one decision, and one next action.
 
+## Self maintenance
+
+- `dame self status` shows the active installation, configured brains, and
+  available specialists.
+- `dame self check` compiles Dame, runs her tests, and verifies configured
+  local models and provider CLIs.
+- `dame self improve "goal"` records a verified preflight, prepares a
+  Dame-only Codex job, applies autonomy/cloud gates, saves the real result, and
+  reruns the checks. It never silently commits or deploys.
+
+## Shift handoffs
+
+Copy a handoff from Codex or Claude and run `dame take over`. Dame stores the
+original before doing anything. With cloud locked, she stops safely. With
+cloud authorized, Codex takes the implementation shift and Claude performs a
+separate read-only review. `assist` mode asks before each provider; `work`
+mode proceeds automatically.
+
+Use `dame take over paste` to paste until `END`, or
+`dame take over path/to/handoff.md` to import a file.
+
 ## Providers
 
 Dame doesn't just pick a brain, she can actually call it:
