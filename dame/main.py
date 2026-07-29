@@ -17,6 +17,7 @@ from .config import (
 )
 from .providers import ask_claude, ask_local, registry
 from .routing import Route, route
+from .kingdom import inspect as inspect_kingdom, render as render_kingdom
 
 
 def record(prompt: str, answer: str, selected: Route, model: str) -> None:
@@ -133,6 +134,7 @@ def help_text() -> str:
   dame                              Start a conversation
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
+  dame kingdom                      Check Directory and identity Cores
   dame mode whisper|local|deep|cloud|roundtable
   dame autonomy advise|assist|work
   dame cloud on|off
@@ -172,6 +174,8 @@ def command(arguments: list[str]) -> int:
             print(f"dame {__version__}")
         elif first == "status":
             show_status(settings)
+        elif first == "kingdom":
+            print(render_kingdom(inspect_kingdom()))
         elif first == "mode" and len(arguments) == 2:
             set_mode(settings, arguments[1].lower())
         elif first == "autonomy" and len(arguments) == 2:
