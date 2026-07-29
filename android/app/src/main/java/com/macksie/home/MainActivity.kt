@@ -1,8 +1,11 @@
 package com.macksie.home
 
+import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,16 +53,28 @@ private val MacksieBorder = Color(0xFF303030)
 private val MacksieMuted = Color(0xFFA7A7A7)
 
 /**
- * Placeholder port advertised for nearby-device discovery until a Core runs
- * embedded in this app (see plan phase 4) — until then there is nothing
- * real listening on this port, so a discovered peer isn't yet connectable,
- * only visible.
+ * Placeholder port advertised for nearby-device discovery. The embedded
+ * Core (started by [MacksieCoreForegroundService]) doesn't expose itself
+ * on the LAN by default (`lan_enabled` is off), so a discovered peer isn't
+ * yet connectable through this port — only visible. Wiring discovery to
+ * the embedded Core's real LAN-facing port is separate follow-on work.
  */
 private const val NEARBY_PLACEHOLDER_PORT = 47332
 
+/** Where this phone's own embedded Core listens — see [MacksieCoreForegroundService]. */
+private const val EMBEDDED_CORE_URL = "http://127.0.0.1:7331"
+
 class MainActivity : ComponentActivity() {
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Foreground service runs either way; only the notification's visibility depends on this. */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+
+        startForegroundService(Intent(this, MacksieCoreForegroundService::class.java))
 
         val deviceIdentity = DeviceIdentity(applicationContext)
 
@@ -97,7 +112,7 @@ private fun MacksieScreen(device: DeviceIdentity) {
 
     var coreUrl by remember {
         mutableStateOf(
-            preferences.getString("core_url", "").orEmpty(),
+            preferences.getString("core_url", EMBEDDED_CORE_URL).orEmpty(),
         )
     }
 
