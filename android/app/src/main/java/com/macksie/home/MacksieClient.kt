@@ -5,15 +5,38 @@ import android.os.Build
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
+import java.security.Security
 import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.UUID
+
+/**
+ * Stock Android only exposes Ed25519 key generation through AndroidKeyStore,
+ * which never lets a private key leave the hardware-backed keystore. This
+ * v1 identity format needs to persist a portable PKCS#8 key itself, so it
+ * needs a real software Ed25519 provider. BouncyCastle is registered under
+ * its own name here (displacing Android's stripped-down built-in "BC"
+ * provider, which only supports DSA/DH/RSA) so KeyPairGenerator/KeyFactory/
+ * Signature("Ed25519", "BC") consistently resolve to a provider that
+ * generates and exports real key material, on every Android version.
+ */
+private object Ed25519Provider {
+    val NAME: String = BouncyCastleProvider.PROVIDER_NAME
+
+    init {
+        if (Security.getProvider(NAME) !is BouncyCastleProvider) {
+            Security.removeProvider(NAME)
+            Security.insertProviderAt(BouncyCastleProvider(), 1)
+        }
+    }
+}
 
 data class CoreInfo(
     val identity: String,
@@ -101,12 +124,12 @@ class DeviceIdentity(context: Context) {
         )
 
         val privateKey = KeyFactory
-            .getInstance("Ed25519")
+            .getInstance("Ed25519", Ed25519Provider.NAME)
             .generatePrivate(
                 PKCS8EncodedKeySpec(privateKeyBytes),
             )
 
-        val signature = Signature.getInstance("Ed25519")
+        val signature = Signature.getInstance("Ed25519", Ed25519Provider.NAME)
 
         signature.initSign(privateKey)
         signature.update(message)
@@ -126,7 +149,7 @@ class DeviceIdentity(context: Context) {
         }
 
         val keyPair = KeyPairGenerator
-            .getInstance("Ed25519")
+            .getInstance("Ed25519", Ed25519Provider.NAME)
             .generateKeyPair()
 
         val encodedPublicKey = keyPair.public.encoded
