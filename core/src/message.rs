@@ -218,6 +218,51 @@ impl MessageStore {
 
         Ok(messages.clone())
     }
+
+    /// Messages accepted after `since_unix` — used to answer a sibling
+    /// device's sync-pull request with only what it doesn't have yet.
+    pub fn list_since(&self, since_unix: u64) -> AppResult<Vec<StoredMessage>> {
+        let messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+
+        Ok(messages
+            .iter()
+            .filter(|message| message.accepted_at_unix > since_unix)
+            .cloned()
+            .collect())
+    }
+
+    /// Merges messages pulled from a sibling device of the same identity
+    /// into local storage. Messages are immutable and append-only once
+    /// accepted, so merging is just deduplication by `message_id` — no
+    /// conflict resolution is needed. Returns how many were newly added.
+    pub fn merge(&self, incoming: Vec<StoredMessage>) -> AppResult<usize> {
+        let mut messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+
+        let mut added = 0;
+
+        for message in incoming {
+            let already_present = messages
+                .iter()
+                .any(|existing| existing.message_id == message.message_id);
+
+            if !already_present {
+                messages.push(message);
+                added += 1;
+            }
+        }
+
+        if added > 0 {
+            save_messages(&self.path, &messages)?;
+        }
+
+        Ok(added)
+    }
 }
 
 fn message_proof_bytes(request: &SignedMessageRequest) -> AppResult<Vec<u8>> {
@@ -388,5 +433,64 @@ mod tests {
             .expect_err("untrusted sender must fail");
 
         assert!(error.contains("not trusted"));
+    }
+
+    #[test]
+    fn merge_adds_only_new_messages_by_id() {
+        let directory = tempdir().expect("temporary directory");
+        let store = MessageStore::load_from_path(directory.path().join("messages.json"))
+            .expect("message store");
+
+        let (request, trusted) = signed_message();
+        let existing = store
+            .accept(request, &[trusted])
+            .expect("accept signed message");
+
+        let duplicate = existing.clone();
+
+        let incoming_new = StoredMessage {
+            protocol_version: 1,
+            message_id: Uuid::new_v4().to_string(),
+            identity: "scarlett.macksie.com".to_string(),
+            sender_device_id: "federation".to_string(),
+            body: "from another device".to_string(),
+            sent_at_unix: 2,
+            accepted_at_unix: 2,
+            signature: "sig".to_string(),
+        };
+
+        let added = store
+            .merge(vec![duplicate, incoming_new.clone()])
+            .expect("merge messages");
+
+        assert_eq!(added, 1);
+
+        let all = store.list().expect("list");
+        assert_eq!(all.len(), 2);
+        assert!(all.iter().any(|message| message.message_id == incoming_new.message_id));
+    }
+
+    #[test]
+    fn list_since_excludes_already_seen_messages() {
+        let directory = tempdir().expect("temporary directory");
+        let store = MessageStore::load_from_path(directory.path().join("messages.json"))
+            .expect("message store");
+
+        let (request, trusted) = signed_message();
+        let stored = store
+            .accept(request, &[trusted])
+            .expect("accept signed message");
+
+        assert_eq!(
+            store.list_since(0).expect("list since epoch"),
+            vec![stored.clone()]
+        );
+
+        assert!(
+            store
+                .list_since(stored.accepted_at_unix)
+                .expect("list since now")
+                .is_empty()
+        );
     }
 }

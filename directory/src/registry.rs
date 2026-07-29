@@ -19,6 +19,11 @@ const REGISTRATION_FRESHNESS_SECONDS: u64 = 300;
 pub struct DirectoryRegistration {
     pub protocol_version: u8,
     pub identity: String,
+    /// Which of this identity's devices is registering. Trust-on-first-use
+    /// is scoped to (identity, device_id), not identity alone — this is
+    /// what allows one identity to have multiple live devices/Cores at
+    /// once, each with its own signing key.
+    pub device_id: String,
     pub address: String,
     pub public_key: String,
     pub registered_at_unix: u64,
@@ -28,6 +33,7 @@ pub struct DirectoryRegistration {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct DirectoryEntry {
     pub identity: String,
+    pub device_id: String,
     pub address: String,
     pub public_key: String,
     pub last_seen_unix: u64,
@@ -42,6 +48,7 @@ struct DirectoryFile {
 struct RegistrationProof<'a> {
     protocol_version: u8,
     identity: &'a str,
+    device_id: &'a str,
     address: &'a str,
     public_key: &'a str,
     registered_at_unix: u64,
@@ -49,7 +56,7 @@ struct RegistrationProof<'a> {
 
 pub struct Directory {
     path: PathBuf,
-    entries: Mutex<HashMap<String, DirectoryEntry>>,
+    entries: Mutex<HashMap<(String, String), DirectoryEntry>>,
 }
 
 pub fn load_directory() -> AppResult<Directory> {
@@ -72,16 +79,19 @@ impl Directory {
             entries: Mutex::new(
                 entries
                     .into_iter()
-                    .map(|entry| (entry.identity.clone(), entry))
+                    .map(|entry| ((entry.identity.clone(), entry.device_id.clone()), entry))
                     .collect(),
             ),
         })
     }
 
-    /// Registers or refreshes an identity's current address. The first
-    /// registration for an identity establishes (trust-on-first-use) which
-    /// public key owns it; every later registration for that identity must
-    /// be signed by that same key, so a stranger cannot hijack the entry.
+    /// Registers or refreshes one of an identity's devices. The first
+    /// registration for a given (identity, device_id) establishes
+    /// (trust-on-first-use) which public key owns it; later registrations
+    /// for that same device must be signed by that same key, so a stranger
+    /// cannot hijack it. A *different* device_id under the same identity is
+    /// free to register its own independent key — this is what lets one
+    /// identity have several live devices/Cores at once.
     pub fn register(&self, request: DirectoryRegistration) -> AppResult<DirectoryEntry> {
         if request.protocol_version != 1 {
             return Err("Unsupported directory protocol version".to_string());
@@ -89,6 +99,10 @@ impl Directory {
 
         if request.identity.trim().is_empty() {
             return Err("identity must not be empty".to_string());
+        }
+
+        if request.device_id.trim().is_empty() {
+            return Err("device_id must not be empty".to_string());
         }
 
         if request.address.trim().is_empty() {
@@ -107,10 +121,12 @@ impl Directory {
             .lock()
             .map_err(|_| "Directory state lock failed".to_string())?;
 
-        let signing_public_key = match entries.get(&request.identity) {
+        let key = (request.identity.clone(), request.device_id.clone());
+
+        let signing_public_key = match entries.get(&key) {
             Some(existing) if existing.public_key != request.public_key => {
                 return Err(
-                    "identity is already registered with a different public key".to_string(),
+                    "this device is already registered with a different public key".to_string(),
                 );
             }
             Some(existing) => existing.public_key.clone(),
@@ -121,12 +137,13 @@ impl Directory {
 
         let entry = DirectoryEntry {
             identity: request.identity.clone(),
+            device_id: request.device_id,
             address: request.address,
             public_key: request.public_key,
             last_seen_unix: now,
         };
 
-        entries.insert(entry.identity.clone(), entry.clone());
+        entries.insert(key, entry.clone());
 
         let snapshot: Vec<DirectoryEntry> = entries.values().cloned().collect();
         save_entries(&self.path, &snapshot)?;
@@ -134,13 +151,36 @@ impl Directory {
         Ok(entry)
     }
 
+    /// Returns the identity's most recently seen device — used for
+    /// cross-identity federation delivery, where any one reachable device
+    /// is a reasonable delivery target.
     pub fn lookup(&self, identity: &str) -> AppResult<Option<DirectoryEntry>> {
         let entries = self
             .entries
             .lock()
             .map_err(|_| "Directory state lock failed".to_string())?;
 
-        Ok(entries.get(identity).cloned())
+        Ok(entries
+            .values()
+            .filter(|entry| entry.identity == identity)
+            .max_by_key(|entry| entry.last_seen_unix)
+            .cloned())
+    }
+
+    /// Returns every currently-registered device for an identity — used for
+    /// same-identity multi-device sync, where each of a person's own
+    /// devices needs to know about all the others.
+    pub fn list_devices(&self, identity: &str) -> AppResult<Vec<DirectoryEntry>> {
+        let entries = self
+            .entries
+            .lock()
+            .map_err(|_| "Directory state lock failed".to_string())?;
+
+        Ok(entries
+            .values()
+            .filter(|entry| entry.identity == identity)
+            .cloned()
+            .collect())
     }
 }
 
@@ -166,6 +206,7 @@ fn verify_registration(request: &DirectoryRegistration, public_key_base64: &str)
     let proof = serde_json::to_vec(&RegistrationProof {
         protocol_version: request.protocol_version,
         identity: &request.identity,
+        device_id: &request.device_id,
         address: &request.address,
         public_key: &request.public_key,
         registered_at_unix: request.registered_at_unix,
@@ -236,6 +277,7 @@ mod tests {
     fn signed_registration(
         signing_key: &SigningKey,
         identity: &str,
+        device_id: &str,
         address: &str,
         registered_at_unix: u64,
     ) -> DirectoryRegistration {
@@ -244,6 +286,7 @@ mod tests {
         let mut request = DirectoryRegistration {
             protocol_version: 1,
             identity: identity.to_string(),
+            device_id: device_id.to_string(),
             address: address.to_string(),
             public_key,
             registered_at_unix,
@@ -253,6 +296,7 @@ mod tests {
         let proof = serde_json::to_vec(&RegistrationProof {
             protocol_version: request.protocol_version,
             identity: &request.identity,
+            device_id: &request.device_id,
             address: &request.address,
             public_key: &request.public_key,
             registered_at_unix: request.registered_at_unix,
@@ -278,7 +322,13 @@ mod tests {
 
         let key = generate_key();
         let now = now_unix().expect("now");
-        let request = signed_registration(&key, "maxwell.macksie.com", "http://1.2.3.4:7331", now);
+        let request = signed_registration(
+            &key,
+            "maxwell.macksie.com",
+            "phone",
+            "http://1.2.3.4:7331",
+            now,
+        );
 
         let entry = store.register(request).expect("register identity");
 
@@ -290,6 +340,43 @@ mod tests {
             .expect("entry present");
 
         assert_eq!(looked_up, entry);
+    }
+
+    #[test]
+    fn one_identity_can_register_multiple_devices() {
+        let directory = tempdir().expect("temporary directory");
+        let store = Directory::load_from_path(directory.path().join("directory.json"))
+            .expect("load directory");
+
+        let now = now_unix().expect("now");
+
+        let phone_key = generate_key();
+        let phone = signed_registration(
+            &phone_key,
+            "maxwell.macksie.com",
+            "phone",
+            "http://1.2.3.4:7331",
+            now,
+        );
+        store.register(phone).expect("register phone");
+
+        let desktop_key = generate_key();
+        let desktop = signed_registration(
+            &desktop_key,
+            "maxwell.macksie.com",
+            "desktop",
+            "http://5.6.7.8:7331",
+            now,
+        );
+        store.register(desktop).expect("register desktop");
+
+        let devices = store
+            .list_devices("maxwell.macksie.com")
+            .expect("list devices");
+
+        assert_eq!(devices.len(), 2);
+        assert!(devices.iter().any(|entry| entry.device_id == "phone"));
+        assert!(devices.iter().any(|entry| entry.device_id == "desktop"));
     }
 
     #[test]
@@ -314,8 +401,13 @@ mod tests {
 
         let key = generate_key();
         let now = now_unix().expect("now");
-        let mut request =
-            signed_registration(&key, "maxwell.macksie.com", "http://1.2.3.4:7331", now);
+        let mut request = signed_registration(
+            &key,
+            "maxwell.macksie.com",
+            "phone",
+            "http://1.2.3.4:7331",
+            now,
+        );
         request.address = "http://evil.example:1".to_string();
 
         let error = store
@@ -325,20 +417,27 @@ mod tests {
     }
 
     #[test]
-    fn rejects_key_change_for_existing_identity() {
+    fn rejects_key_change_for_existing_device() {
         let directory = tempdir().expect("temporary directory");
         let store = Directory::load_from_path(directory.path().join("directory.json"))
             .expect("load directory");
 
         let key = generate_key();
         let now = now_unix().expect("now");
-        let first = signed_registration(&key, "maxwell.macksie.com", "http://1.2.3.4:7331", now);
+        let first = signed_registration(
+            &key,
+            "maxwell.macksie.com",
+            "phone",
+            "http://1.2.3.4:7331",
+            now,
+        );
         store.register(first).expect("first registration");
 
         let other_key = generate_key();
         let second = signed_registration(
             &other_key,
             "maxwell.macksie.com",
+            "phone",
             "http://5.6.7.8:7331",
             now,
         );
@@ -357,7 +456,8 @@ mod tests {
             .expect("load directory");
 
         let key = generate_key();
-        let request = signed_registration(&key, "maxwell.macksie.com", "http://1.2.3.4:7331", 1);
+        let request =
+            signed_registration(&key, "maxwell.macksie.com", "phone", "http://1.2.3.4:7331", 1);
 
         let error = store
             .register(request)
@@ -373,7 +473,13 @@ mod tests {
 
         let key = generate_key();
         let now = now_unix().expect("now");
-        let request = signed_registration(&key, "maxwell.macksie.com", "http://1.2.3.4:7331", now);
+        let request = signed_registration(
+            &key,
+            "maxwell.macksie.com",
+            "phone",
+            "http://1.2.3.4:7331",
+            now,
+        );
 
         Directory::load_from_path(path.clone())
             .expect("load directory")

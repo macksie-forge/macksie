@@ -271,6 +271,45 @@ impl PairingManager {
 
         Ok(state.trusted.clone())
     }
+
+    /// Merges a trusted-device list pulled from a sibling device of the
+    /// same identity. Keyed by `device_id`, keeping whichever side's entry
+    /// has the later `paired_at_unix` (last-write-wins) — simple, not a
+    /// full CRDT, but correct for the append/re-pair cases this needs to
+    /// handle today. Returns how many entries were added or updated.
+    pub fn merge_trusted_devices(&self, incoming: Vec<TrustedDevice>) -> AppResult<usize> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Pairing state lock failed".to_string())?;
+
+        let mut changed = 0;
+
+        for candidate in incoming {
+            match state
+                .trusted
+                .iter_mut()
+                .find(|existing| existing.device_id == candidate.device_id)
+            {
+                Some(existing) if candidate.paired_at_unix > existing.paired_at_unix => {
+                    *existing = candidate;
+                    changed += 1;
+                }
+                Some(_) => {}
+                None => {
+                    state.trusted.push(candidate);
+                    changed += 1;
+                }
+            }
+        }
+
+        if changed > 0 {
+            let snapshot = state.trusted.clone();
+            save_trusted_devices(&self.trusted_path, &snapshot)?;
+        }
+
+        Ok(changed)
+    }
 }
 
 fn record_failed_attempt(state: &mut PairingState) -> bool {
@@ -467,5 +506,48 @@ mod tests {
                 .expect("trusted devices")
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn merge_adds_unknown_devices_and_prefers_newer_pairing() {
+        let directory = tempdir().expect("temporary directory");
+        let manager = test_manager(directory.path().join("trusted.json"));
+
+        let request = signed_request(&manager);
+        let original = manager.approve(request).expect("approve device");
+
+        let mut stale_update = original.clone();
+        stale_update.device_name = "should-not-win".to_string();
+        stale_update.paired_at_unix = original.paired_at_unix.saturating_sub(1);
+
+        let mut fresh_update = original.clone();
+        fresh_update.device_name = "renamed-elsewhere".to_string();
+        fresh_update.paired_at_unix = original.paired_at_unix + 1000;
+
+        let brand_new = TrustedDevice {
+            identity: "maxwell.macksie.com".to_string(),
+            device_id: Uuid::new_v4().to_string(),
+            device_name: "another-device".to_string(),
+            device_type: "linux-desktop".to_string(),
+            public_key: original.public_key.clone(),
+            paired_at_unix: original.paired_at_unix,
+        };
+
+        let changed = manager
+            .merge_trusted_devices(vec![stale_update, fresh_update, brand_new.clone()])
+            .expect("merge trusted devices");
+
+        assert_eq!(changed, 2);
+
+        let devices = manager.trusted_devices().expect("trusted devices");
+        assert_eq!(devices.len(), 2);
+
+        let merged_original = devices
+            .iter()
+            .find(|device| device.device_id == original.device_id)
+            .expect("original device present");
+
+        assert_eq!(merged_original.device_name, "renamed-elsewhere");
+        assert!(devices.iter().any(|device| device.device_id == brand_new.device_id));
     }
 }

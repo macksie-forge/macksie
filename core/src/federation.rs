@@ -13,6 +13,16 @@ struct DirectoryEntry {
     public_key: String,
 }
 
+/// One of this identity's own devices, as seen by the Directory — used for
+/// same-identity multi-device sync (see `sync.rs`), distinct from the
+/// single-address `resolve` used for cross-identity federation delivery.
+#[derive(Clone, Debug, Deserialize)]
+pub struct SiblingDevice {
+    pub device_id: String,
+    pub address: String,
+    pub public_key: String,
+}
+
 /// A request from a locally-trusted device, asking its own Core to relay
 /// a message outward to another identity. Verified against the device's
 /// already-trusted public key (see `pairing.rs`) — distinct from the
@@ -141,12 +151,41 @@ impl FederationClient {
         Ok(Some((entry.address, entry.public_key)))
     }
 
-    /// Registers this Core's current address with the Directory, signed
-    /// with the Core's own device key. Must be called again periodically
-    /// (see `main.rs`) so lookups reflect whether this Core is online.
+    /// Every currently-registered device for an identity (per the
+    /// Directory) — used to find this identity's *other* devices for
+    /// multi-device sync.
+    pub async fn list_siblings(&self, identity: &str) -> AppResult<Vec<SiblingDevice>> {
+        let url = format!("{}/api/v1/directory/{identity}/devices", self.directory_url);
+
+        let response = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .map_err(|error| format!("Could not reach the directory: {error}"))?;
+
+        if !response.status().is_success() {
+            return Err(format!(
+                "Directory device list failed: HTTP {}",
+                response.status()
+            ));
+        }
+
+        response
+            .json()
+            .await
+            .map_err(|error| format!("Invalid directory response: {error}"))
+    }
+
+    /// Registers this device's current address with the Directory under
+    /// `identity`, signed with this device's own key. Must be called again
+    /// periodically (see `lib.rs`) so lookups reflect whether it's online.
+    /// `device_id` scopes trust-on-first-use to this device specifically,
+    /// so other devices of the same identity can register independently.
     pub async fn register(
         &self,
         identity: &str,
+        device_id: &str,
         address: &str,
         keys: &DeviceKeys,
     ) -> AppResult<()> {
@@ -156,6 +195,7 @@ impl FederationClient {
         let proof = serde_json::to_vec(&RegistrationProof {
             protocol_version: 1,
             identity,
+            device_id,
             address,
             public_key: &public_key,
             registered_at_unix,
@@ -165,6 +205,7 @@ impl FederationClient {
         let request = RegistrationRequest {
             protocol_version: 1,
             identity: identity.to_string(),
+            device_id: device_id.to_string(),
             address: address.to_string(),
             public_key,
             registered_at_unix,
@@ -305,6 +346,7 @@ pub fn verify_federated_message(
 struct RegistrationProof<'a> {
     protocol_version: u8,
     identity: &'a str,
+    device_id: &'a str,
     address: &'a str,
     public_key: &'a str,
     registered_at_unix: u64,
@@ -314,6 +356,7 @@ struct RegistrationProof<'a> {
 struct RegistrationRequest {
     protocol_version: u8,
     identity: String,
+    device_id: String,
     address: String,
     public_key: String,
     registered_at_unix: u64,

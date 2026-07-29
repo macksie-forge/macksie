@@ -7,6 +7,7 @@ use crate::{
     identity::Identity,
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
+    sync::{SiblingCache, SyncPullRequest, SyncPullResponse, handle_pull},
 };
 use axum::{
     Json, Router,
@@ -26,14 +27,16 @@ use tokio::{net::TcpListener, sync::watch};
 const DASHBOARD_HTML: &str = include_str!("../web/index.html");
 const LAN_HTML: &str = include_str!("../web/lan.html");
 
-struct AppState {
-    identity: Identity,
-    device: Device,
-    device_keys: DeviceKeys,
-    pairing: PairingManager,
-    messages: MessageStore,
+pub(crate) struct AppState {
+    pub(crate) identity: Identity,
+    pub(crate) device: Device,
+    pub(crate) device_keys: DeviceKeys,
+    pub(crate) pairing: PairingManager,
+    pub(crate) messages: MessageStore,
     network: NetworkInfo,
-    federation: Option<FederationClient>,
+    pub(crate) federation: Option<FederationClient>,
+    pub(crate) sibling_cache: Arc<SiblingCache>,
+    pub(crate) http: reqwest::Client,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -77,6 +80,7 @@ pub async fn bind(
     messages: MessageStore,
     config: CoreConfig,
     federation: Option<FederationClient>,
+    sibling_cache: Arc<SiblingCache>,
 ) -> AppResult<BoundCore> {
     let local_address = format!("{}:{}", config.listen_address, config.listen_port);
 
@@ -103,6 +107,8 @@ pub async fn bind(
         messages,
         network,
         federation,
+        sibling_cache,
+        http: reqwest::Client::new(),
     });
 
     let local_listener = TcpListener::bind(&local_address)
@@ -140,6 +146,13 @@ pub async fn bind(
 }
 
 impl BoundCore {
+    /// Exposes the shared application state so an embedding host can spawn
+    /// background tasks (like periodic sync) sharing the same in-memory
+    /// message/pairing state as the HTTP handlers, before calling `serve`.
+    pub(crate) fn state(&self) -> Arc<AppState> {
+        self.state.clone()
+    }
+
     pub async fn serve(self, shutdown: watch::Receiver<bool>) -> AppResult<()> {
         let Some(lan_listener) = self.lan_listener else {
             return axum::serve(self.local_listener, build_local_router(self.state))
@@ -159,25 +172,6 @@ impl BoundCore {
             .map(|_| ())
             .map_err(|error| format!("Macksie Core server failed: {error}"))
     }
-}
-
-/// Convenience wrapper: bind then serve immediately, blocking until shutdown.
-/// Used by the standalone binary; embedding hosts should call [`bind`] and
-/// [`BoundCore::serve`] separately so bind errors surface before spawning.
-pub async fn run(
-    identity: Identity,
-    device: Device,
-    device_keys: DeviceKeys,
-    pairing: PairingManager,
-    messages: MessageStore,
-    config: CoreConfig,
-    federation: Option<FederationClient>,
-    shutdown: watch::Receiver<bool>,
-) -> AppResult<()> {
-    bind(identity, device, device_keys, pairing, messages, config, federation)
-        .await?
-        .serve(shutdown)
-        .await
 }
 
 async fn wait_for_shutdown(mut shutdown: watch::Receiver<bool>) {
@@ -208,6 +202,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
             post(post_federated_message),
         )
         .route("/api/v1/federation/send", post(post_federation_send))
+        .route("/api/v1/sync/pull", post(post_sync_pull))
         .with_state(state)
 }
 
@@ -227,6 +222,7 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
             post(post_federated_message),
         )
         .route("/api/v1/federation/send", post(post_federation_send))
+        .route("/api/v1/sync/pull", post(post_sync_pull))
         .with_state(state)
 }
 
@@ -436,6 +432,28 @@ async fn post_federation_send(
     })))
 }
 
+/// A sibling device of the same identity asks for everything it doesn't
+/// have yet — the receiving half of same-identity multi-device sync (see
+/// `sync.rs`). Authorized against the sibling cache, not the trusted-device
+/// list — trusted devices are things *this* Core's own owner has paired,
+/// while siblings are this identity's *other* Cores, learned from the
+/// Directory.
+async fn post_sync_pull(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SyncPullRequest>,
+) -> ApiResult<SyncPullResponse> {
+    if request.identity != state.identity.identity {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("This Core is {}, not {}", state.identity.identity, request.identity),
+        ));
+    }
+
+    handle_pull(&request, &state.sibling_cache, &state.messages, &state.pairing)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,6 +500,8 @@ mod tests {
                 lan_port: 7332,
             },
             federation,
+            sibling_cache: Arc::new(SiblingCache::new(Uuid::nil().to_string())),
+            http: reqwest::Client::new(),
         })
     }
 

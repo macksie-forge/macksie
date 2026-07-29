@@ -9,6 +9,7 @@ pub mod pairing;
 mod paths;
 pub mod security_log;
 pub mod server;
+pub mod sync;
 
 use error::AppResult;
 use federation::FederationClient;
@@ -54,6 +55,8 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let messages = message::load_message_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
 
+    let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
+
     let federation = match (&config.directory_url, &config.public_address) {
         (Some(directory_url), Some(public_address)) => {
             let client = FederationClient::new(directory_url.clone());
@@ -61,8 +64,10 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
             spawn_directory_registration(
                 client.clone(),
                 identity.identity.clone(),
+                device.device_id.to_string(),
                 public_address.clone(),
                 device_keys.clone(),
+                sibling_cache.clone(),
             );
 
             Some(client)
@@ -84,8 +89,13 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         messages,
         config,
         federation,
+        sibling_cache,
     )
     .await?;
+
+    if bound.state().federation.is_some() {
+        sync::spawn_periodic_sync(bound.state());
+    }
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let task = tokio::spawn(bound.serve(shutdown_rx));
@@ -93,19 +103,27 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     Ok(CoreHandle { shutdown_tx, task })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_directory_registration(
     client: FederationClient,
     identity: String,
+    device_id: String,
     public_address: String,
     device_keys: crypto::DeviceKeys,
+    sibling_cache: std::sync::Arc<sync::SiblingCache>,
 ) {
     tokio::spawn(async move {
         loop {
             if let Err(error) = client
-                .register(&identity, &public_address, &device_keys)
+                .register(&identity, &device_id, &public_address, &device_keys)
                 .await
             {
                 eprintln!("Directory registration failed: {error}");
+            }
+
+            match client.list_siblings(&identity).await {
+                Ok(siblings) => sibling_cache.replace(siblings),
+                Err(error) => eprintln!("Sibling refresh failed: {error}"),
             }
 
             tokio::time::sleep(DIRECTORY_REFRESH_INTERVAL).await;

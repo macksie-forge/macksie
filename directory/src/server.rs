@@ -29,6 +29,10 @@ pub async fn run(directory: Directory, listen_address: String, listen_port: u16)
             "/api/v1/directory/{identity}",
             get(lookup_identity).put(register_identity),
         )
+        .route(
+            "/api/v1/directory/{identity}/devices",
+            get(list_identity_devices),
+        )
         .with_state(state);
 
     axum::serve(listener, router)
@@ -79,4 +83,16 @@ async fn lookup_identity(
         Some(entry) => Ok(Json(entry)),
         None => Err(api_error(StatusCode::NOT_FOUND, "Unknown identity")),
     }
+}
+
+/// Every currently-registered device for an identity — used by a person's
+/// own devices to find each other for multi-device sync.
+async fn list_identity_devices(
+    State(directory): State<Arc<Directory>>,
+    Path(identity): Path<String>,
+) -> ApiResult<Vec<DirectoryEntry>> {
+    directory
+        .list_devices(&identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
