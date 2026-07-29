@@ -351,6 +351,38 @@ infrastructure should not become the permanent owner of profiles, messages,
 files, or identity. Managed hosting is an optional convenience that preserves
 ownership and export rights.
 
+### Git identity and stable routes
+
+Treat personal Git as an optional module of every Macksie identity:
+
+- `macksie.com/git` is the public signup, discovery, and shared-project entry.
+- `maxwell.macksie.com/git` is Maxwell's stable personal development address.
+- `{handle}.macksie.com/git` is the optional stable Git address for every
+  Macksie account.
+- `git.macksie.com/{handle}` is the isolated shared Forgejo implementation used
+  during the first hosted phase.
+
+The Macksie identity owns the handle. Forgejo is an attached service and must
+not run an independent long-term namespace that can assign the same handle to
+someone else. One registration transaction validates the 3–20 character
+Macksie name, reserves it, creates the durable identity, and then provisions or
+links the matching Forgejo account. Disable Forgejo's independent public
+registration when that Macksie provisioning path is ready.
+
+Use a wildcard DNS and TLS gateway for user subdomains, with specific
+infrastructure and founder hosts taking precedence. The gateway may redirect
+browser routes to the shared forge at first. Do not promise authenticated Git
+pushes through cross-host redirects because clients may drop credentials;
+display `git.macksie.com/{handle}/{repo}.git` clone URLs until the personal
+gateway natively implements Git smart HTTP or routes directly to the user's
+node.
+
+The stable `{handle}.macksie.com/git` address must survive migration from the
+shared forge to a self-hosted node. Git deletion does not delete the Macksie
+identity, handle changes use signed redirects and cooldowns, and partial
+provisioning must be rolled back or quarantined rather than creating two
+owners for one name. The implementation contract is in `docs/GIT_ROUTING_V1.md`.
+
 ## Current verified direction
 
 The repository is historically `~/macksie` on a Fedora KDE development
