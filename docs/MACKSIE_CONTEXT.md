@@ -377,6 +377,11 @@ display `git.macksie.com/{handle}/{repo}.git` clone URLs until the personal
 gateway natively implements Git smart HTTP or routes directly to the user's
 node.
 
+The hosted wildcard DNS, Cloudflare-to-origin certificate, Nginx Proxy Manager
+wildcard host, and isolated Git gateway are active. Public verification confirms
+valid personal profile and repository redirects, 404 responses for reserved
+names, and exact-host precedence for Maxwell and the shared forge.
+
 The stable `{handle}.macksie.com/git` address must survive migration from the
 shared forge to a self-hosted node. Git deletion does not delete the Macksie
 identity, handle changes use signed redirects and cooldowns, and partial

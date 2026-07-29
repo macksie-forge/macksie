@@ -1,5 +1,19 @@
 # Macksie Git routing v1
 
+## Deployment status
+
+The first hosted wildcard route is active:
+
+- Cloudflare proxies `*.macksie.com` to the Macksie origin.
+- The origin uses a wildcard Cloudflare Origin CA certificate with strict
+  origin verification.
+- Nginx Proxy Manager forwards wildcard hosts to the isolated Git gateway on
+  port `8098`.
+- Exact hosts such as `maxwell.macksie.com` and `git.macksie.com` take
+  precedence over the wildcard.
+- Public checks verify personal profile and repository redirects, reserved-name
+  rejection, and the existing exact routes.
+
 ## Product contract
 
 - `macksie.com/git` is the public entrance for signup, discovery, and shared
