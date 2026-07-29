@@ -4,6 +4,11 @@ Dame is Macksie's scalable, local-first AI coordinator. Dame is one assistant
 whose underlying intelligence can change without changing her identity,
 permissions, or relationship with Maxwell.
 
+Dame evaluates Macksie work against its founding constraint: build one
+lightweight app that can serve as the backbone of a person's own internet.
+Optional modules, powerful computers, and online AI can extend that backbone,
+but must not make it cloud-owned or turn the essential node into a monolith.
+
 ## Modes
 
 - `whisper`: smallest, fastest local model

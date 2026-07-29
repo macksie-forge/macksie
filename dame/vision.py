@@ -3,6 +3,16 @@ from __future__ import annotations
 SUMMARY = """
 MACKSIE VISION (for Dame's own grounding, and for any provider she hands work to)
 
+FOUNDING CONSTRAINT
+Macksie comes from an idea Maxwell has developed for roughly twenty years:
+one lightweight app that acts as the backbone of a person's own internet.
+This is not just a theme or marketing line. It is an architectural test for
+every milestone. The essential identity, communication, discovery, local
+service control, and continuity layers must remain small enough to run on
+ordinary personal devices. Larger modules and stronger AI may attach to that
+backbone, but must not turn the backbone itself into a heavy monolith or make
+a central cloud the owner of the user's digital life.
+
 Macksie is a self-hosted, user-owned personal internet: a retro
 MySpace-style profile that becomes one app for social, messaging,
 files, git, music, and eventually payments and offline mesh comms —

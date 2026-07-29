@@ -1,0 +1,293 @@
+# Macksie Durable Project Context
+
+Updated: 2026-07-29
+
+## Purpose
+
+This is persistent project knowledge for AI and human contributors working on
+Macksie. Before changing Macksie code:
+
+1. Read this file.
+2. Inspect the repository and current Git status.
+3. Treat repository state and verified live diagnostics as authoritative when
+   they differ from this document.
+4. Preserve unrelated and uncommitted work.
+5. Never expose secrets, private keys, databases, private messages, or
+   user-uploaded media.
+
+## Founding constraint
+
+Macksie comes from an idea Maxwell has developed for roughly twenty years:
+one lightweight app that acts as the backbone of a person's own internet.
+
+This is an architectural test, not merely a slogan. Essential identity,
+communication, discovery, local service control, and continuity must remain
+small enough to run on ordinary personal devices. Larger modules and stronger
+AI can attach to this backbone without turning it into a heavy monolith or
+making a central cloud the owner of the user's digital life.
+
+The simplest product description is:
+
+> Macksie is a retro MySpace-inspired social operating system combining
+> communication, profiles, files, photos, music, short video, publishing,
+> payments, applications, backups, AI, and devices into one coherent,
+> user-owned system.
+
+The `com` in `macksie.com` means communication.
+
+## First real network
+
+Macksie begins as a father-and-daughter network:
+
+- `maxwell.macksie.com`
+- `scarlett.macksie.com`
+
+Maxwell's profile is the flagship public profile. Scarlett's demonstrates
+protected family identities, trusted contacts, parental controls, private
+communication, and private picture sharing.
+
+The first proof is two independently owned identities that can securely
+connect, customize profiles, post, communicate privately, exchange selected
+pictures, comment, receive notifications, and work from Android and Linux.
+
+Web resources use URL forms such as:
+
+- `https://maxwell.macksie.com/profile`
+- `https://maxwell.macksie.com/music`
+- `https://maxwell.macksie.com/photos`
+
+`maxwell@macksie.com` is a human communication identity and possible future
+email address. Do not append web paths to the email-style form.
+
+## Product principles
+
+### User ownership
+
+Users own their identity, keys, files, posts, photos, social graph, creative
+work, device relationships, and canonical publishing records. They can export
+and move them.
+
+### Local first
+
+Actions succeed locally first where practical. Meaningful functionality
+continues without internet access. Trusted nodes synchronize after reconnecting
+and nearby devices can communicate without a distant cloud.
+
+### Open source and self-hostable
+
+The core remains open source, self-hostable, and free for basic self-hosting.
+Revenue comes from optional convenience, infrastructure, backup, continuity,
+hardware, and professional services.
+
+### Integration first
+
+Prefer adapters to mature open-source projects over unnecessary rewrites or
+forks. Keep upstream compatibility. Macksie Core unifies identity, permissions,
+events, synchronization, and experience above those tools.
+
+### Modular internally, unified externally
+
+Macksie feels like one application while major capabilities remain separate
+modules with explicit APIs and permissions. Do not build a fragile monolith.
+
+### Privacy and understandable security
+
+Messages, family photos, backups, keys, and files are private by default.
+Never put private information in logs, fixtures, commits, screenshots, or AI
+handoffs. Security must be strong without requiring ordinary users to become
+cryptographers or server administrators.
+
+## Experience and brand
+
+The default visual identity is yellow and black: freedom, visibility, energy,
+and independence. The Profile OS combines early MySpace personality, a
+personal homepage, a customizable desktop, a music profile, a family photo
+wall, and a modern communication dashboard.
+
+Profiles support banners, avatars, backgrounds, themes, fonts, cards, module
+ordering, Top Friends, music, guestbooks, links, status, mood, visibility, and
+eventually drag-and-drop layouts and safe custom CSS.
+
+The default remains polished, accessible, responsive, and useful without
+customization. Do not make it look like a generic enterprise dashboard.
+
+## Core modules
+
+- **Home:** dashboard, launcher, notifications, activity, recent files,
+  devices, synchronization, backups, and installed modules.
+- **Profile:** personal homepage, identity, biography, themes, friends,
+  profile music, posts, photos, guestbook, and public modules.
+- **Wall:** posts, pictures, music, clips, links, comments, replies, reactions,
+  bulletins, chronological feeds, and user-controlled discovery.
+- **Friends:** friends, followers, family, Top Friends, Top 8, trusted contacts,
+  groups, blocks, and distinct recovery relationships.
+- **Com:** direct and group messages, contacts, voice notes, file sharing,
+  calls, meetings, email adapters, offline inboxes, LAN messaging, and
+  emergency communication. Long-term content is end-to-end encrypted.
+- **Pic:** original-quality photos, camera backup, albums, captions, tagging,
+  metadata controls, and per-photo or per-album visibility.
+- **Jam:** profile songs, artists, releases, playlists, credits, downloads,
+  streaming, Lightning tips, purchases, contributor splits, and Podcasting
+  2.0 integration.
+- **Ivy:** short video, local editing, offline drafts, Jam attribution,
+  remix permissions, discovery, direct tips, and contributor splits.
+- **Files:** local-first documents and media, sharing, sync, offline copies,
+  versions, publishing, and application integration. Nextcloud can remain an
+  adapter.
+- **Backup and Continuity:** local and encrypted off-site backups, restore
+  testing, trusted replication, failover, recovery, and optional managed
+  services.
+- **Relay, Beacon, and SOS:** same-LAN and hotspot messaging,
+  store-and-forward delivery, temporary gateways, emergency communication,
+  and later radio or mesh adapters without unrealistic unlimited-mesh claims.
+- **Pay and Support:** noncustodial Lightning payments where practical,
+  value-for-value streaming, tips, purchases, subscriptions, crowdfunding,
+  bounties, and transparent project goals.
+- **Publish and Library:** signed canonical releases, creators, contributors,
+  versions, licenses, hashes, canonical sources, public-domain material,
+  Creative Commons works, open software, and offline education collections.
+- **Sites, Shop, Marketplace, and Auctions:** identity-linked publishing and
+  commerce without central ownership of every listing or transaction.
+- **Software:** permission-declaring modules and adapters to mature open-source
+  applications.
+- **Arcade:** open-source games, RetroArch, legal user-provided libraries,
+  invitations, netplay, achievements, and family controls.
+- **Cameras:** private local cameras and trusted alerts.
+- **News and Podcasts:** user-controlled sources, creator-owned feeds,
+  transcripts, chapters, attribution, and value streaming.
+- **Studio:** profile, theme, layout, and creator workspace.
+- **Dame:** one local-first assistant that can scale from tiny local models to
+  gaming-PC models and explicitly authorized online specialists.
+
+## AI strategy
+
+Dame is the single user-facing AI. Dame's identity, memory, safety policy, and
+Macksie knowledge live above any particular model.
+
+Intelligence and authority are independent:
+
+- Intelligence: whisper, local, deep, cloud, Round Table.
+- Authority: advise, assist, work, and later carefully scoped operation.
+
+Local models handle private conversation, routine analysis, offline work, and
+small tasks. Codex handles repository implementation and testing. Claude is
+suited to server operations, browser verification, and independent review.
+Dame chooses an appropriate worker, tells Maxwell where information is going,
+records real envelopes and results, and never claims a provider responded when
+it did not.
+
+Online calls, spending, deployment, deletion, publishing, purchases, and
+permission expansion require explicit policy and confirmation. A smarter model
+never automatically receives greater authority.
+
+Architecture roles may include:
+
+- **Dick:** system architecture, boundaries, integration, and long-term
+  consistency.
+- **Jane:** identity, encryption, device trust, recovery, threat modeling,
+  logging, and permission boundaries.
+
+## Architecture
+
+Macksie Core is the small trusted control plane for identity, device trust,
+permissions, configuration, events, synchronization, discovery, security
+logging, backups, module registration, health, local APIs, and recovery.
+Core must not absorb every product feature.
+
+Rust is preferred for trusted identity, security, protocol, device, event, and
+long-running core services.
+
+Modules communicate through stable APIs and events. Shared concepts include
+identity ID, device ID, content ID, visibility policy, trust relationship,
+signed event, attachment, notification, sync state, and canonical record.
+
+Synchronization must account for offline operation, multiple devices,
+conflicts, deletions, permission changes, key rotation, revoked devices,
+duplicate delivery, partial media upload, and resumable transfer. It is not
+simple file copying.
+
+Macksie naming and discovery help peers locate one another. Central
+infrastructure should not become the permanent owner of profiles, messages,
+files, or identity. Managed hosting is an optional convenience that preserves
+ownership and export rights.
+
+## Current verified direction
+
+The repository is historically `~/macksie` on a Fedora KDE development
+computer. The Ubuntu home server runs reverse proxying and self-hosted
+services. Inspect both before assuming their current state.
+
+Reported and recently verified work includes:
+
+- Rust Core identity, Ed25519 keys, pairing, signed messages, federation, and
+  tests.
+- A signed Directory rendezvous service.
+- Persistent Maxwell and Scarlett Cores.
+- A Kotlin/Compose Android client with the yellow-and-black theme.
+- A SQLite-backed Maxwell profile with login, Wall, and guestbook.
+- Dame local models, provider routing, real Codex and Claude CLI handoffs,
+  autonomy gates, Kingdom health, and Round Table synthesis.
+
+Repository state remains authoritative. Do not claim completion without
+inspection and applicable tests.
+
+Do not reintroduce WordPress or WooCommerce as the core architecture.
+
+## Immediate milestone
+
+The immediate product is a convincing two-person Macksie network:
+
+1. Secure identities and login.
+2. Maxwell and Scarlett profiles.
+3. Profile editing and customization.
+4. Posts, comments, replies, and Top Friends.
+5. Trusted-contact relationships.
+6. Private messaging.
+7. Picture upload, albums, and private picture sharing.
+8. Notifications and responsive mobile layouts.
+9. Persistent storage and backups.
+10. Child-account and family controls.
+11. A reviewed path to encryption and multi-device synchronization.
+
+Build one excellent node, make it repeatable, then grow the network.
+
+## Funding
+
+Do not fund Macksie by selling personal data or manipulating attention.
+Potential revenue includes managed nodes, encrypted backup and continuity,
+Macksie Box hardware, Creator Pro infrastructure, founder memberships,
+deliverable-based crowdfunding, grants, direct Lightning support, professional
+services, and community bounties.
+
+Creators retain ownership, attribution, audience relationships, and payment
+routes. Self-hosting remains possible without payment.
+
+## Development discipline
+
+Before work:
+
+- Inspect `pwd`, repository root, Git status, branch, and recent commits.
+- Read existing code before replacing it.
+- Preserve unrelated changes.
+
+Never:
+
+- Expose or commit secrets, keys, databases, messages, or uploaded media.
+- Run destructive Git or filesystem operations without explicit approval.
+- Force-push without explicit justification and permission.
+- Claim tests, commands, deployments, or provider responses that did not
+  actually occur.
+
+Prefer coherent milestones, focused commits, and the repository's existing
+package managers and validation tools. Report files changed, commands run,
+tests, limitations, and Git status.
+
+## Long-term destination
+
+Macksie becomes an operating system for a user-owned digital life: one owned
+identity for communication, photos, publishing, music, video, files, backups,
+games, cameras, commerce, creator support, local AI, and essential offline
+operation.
+
+The experience is unified. The architecture is modular. The user remains the
+owner.
