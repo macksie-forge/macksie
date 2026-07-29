@@ -218,6 +218,30 @@ temporary mutes and bans, a King or Queen, elected Knights and Dames, one
 proposal type, one secret ballot type, quorum, moderator recall, and an appeal
 vote. Build and test these mechanics before adding a global discovery feed.
 
+### Universal block signal and local government
+
+Prioritize an always-visible public block count on every Macksie account:
+`Blocked by N accounts`. Count distinct, currently active, valid account-level
+blocks rather than raw button presses or an irreversible lifetime total.
+Blocker identities remain private. A block is immediate personal sovereignty
+and needs no stated reason; its aggregate is a safety signal, never proof of
+guilt or an automatic trigger for bans, demotion, or search suppression.
+
+Keep named-account blocks, Troll and room-local blocks, moderation judgments,
+and votes as separate primitives. Troll blocks work locally but must not alter
+a named global count until the system can enforce one-person-one-count without
+revealing the Troll owner. Protected child accounts show the universal count
+without drill-down, trends, notifications, or relationship leakage.
+
+Rooms are small local governments under signed charters. Kings and Queens are
+room-scoped, constrained, recallable custodians; Knights and Dames are
+reviewable moderators; voting controls shared authority, charters, offices,
+appeals, and long restrictions, never another person's right to block.
+Thresholds may trigger review but cannot automatically punish. Preserve a
+narrow network-wide safety floor and node owners' right to refuse hosting or
+federation. The full initial contract is in
+`docs/MODERATION_GOVERNANCE_V1.md`.
+
 ## Experience and brand
 
 The default visual identity is yellow and black: freedom, visibility, energy,
