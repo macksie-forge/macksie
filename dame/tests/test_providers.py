@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from dame.providers import ask_claude_cli, ask_codex
+from dame.providers import ask_claude_cli, ask_codex, registry
 
 
 class MissingBinaryTests(unittest.TestCase):
@@ -16,6 +16,14 @@ class MissingBinaryTests(unittest.TestCase):
             answer, model = ask_claude_cli("do something")
         self.assertIn("not installed", answer)
         self.assertEqual(model, "claude -p")
+
+
+class RegistryTests(unittest.TestCase):
+    def test_every_provider_declares_capabilities_and_data_policy(self):
+        for provider in registry("local"):
+            self.assertTrue(provider.kind)
+            self.assertTrue(provider.capabilities)
+            self.assertTrue(provider.data_policy)
 
 
 if __name__ == "__main__":

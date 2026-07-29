@@ -18,6 +18,13 @@ from .config import (
 from .providers import ask_claude, ask_claude_cli, ask_codex, ask_local, registry
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
+from .evidence import (
+    has_risky_current_claim,
+    inspect_repository,
+    needs_repository_evidence,
+    prompt_block as evidence_prompt_block,
+    render as render_evidence,
+)
 from .selfcare import (
     checks as self_checks,
     improvement_envelope,
@@ -32,6 +39,11 @@ from .takeover import (
     save_incoming,
 )
 from .vision import context_block
+
+
+def repository_root() -> Path:
+    configured = os.environ.get("MACKSIE_ROOT")
+    return Path(configured).expanduser() if configured else Path.home() / "macksie"
 
 
 def record(prompt: str, answer: str, selected: Route, model: str) -> None:
@@ -59,6 +71,18 @@ def show_status(settings: Settings) -> None:
         state = "ready" if provider.configured else "not configured"
         privacy = "local/private" if provider.private else "online"
         print(f"  {provider.name:<8} {state:<15} {privacy:<14} {provider.model}")
+
+
+def show_providers(settings: Settings) -> None:
+    print("Dame Provider Guild")
+    print("===================")
+    for provider in registry(settings.intelligence):
+        state = "ready" if provider.configured else "not configured"
+        print(f"{provider.name} ({provider.kind}) — {state}")
+        print(f"  Brain:        {provider.model}")
+        print(f"  Where:        {provider.location}")
+        print(f"  Capabilities: {', '.join(provider.capabilities)}")
+        print(f"  Data:         {provider.data_policy}")
 
 
 def set_mode(settings: Settings, value: str) -> None:
@@ -103,6 +127,31 @@ def job_envelope(provider: str, prompt: str, selected: Route) -> str:
             "",
         ]
     )
+
+
+def grounded_prompt(prompt: str) -> tuple[str, bool]:
+    """Attach fresh read-only evidence when the question is about reality."""
+
+    if not needs_repository_evidence(prompt):
+        return prompt, False
+    evidence = inspect_repository(repository_root())
+    return f"{prompt}\n\n{evidence_prompt_block(evidence)}", True
+
+
+def label_local_analysis(answer: str, evidence_used: bool) -> str:
+    if evidence_used:
+        labeled = (
+            "[Truth Check: repository evidence inspected; live services not checked.]\n"
+            f"{answer}"
+        )
+        if has_risky_current_claim(answer):
+            labeled += (
+                "\n\n[Truth Check warning: the model used live, deployment, test, "
+                "or absolute language not proven by this repository snapshot. "
+                "Treat that claim as unverified and run the relevant check.]"
+            )
+        return labeled
+    return answer
 
 
 def handoff(provider: str, prompt: str, selected: Route) -> Path:
@@ -213,6 +262,7 @@ def gated_to_proceed(settings: Settings, question: str) -> bool:
 
 def respond(prompt: str, settings: Settings) -> None:
     selected = route(prompt, settings)
+    provider_prompt, evidence_used = grounded_prompt(prompt)
     print(
         f"[Dame: {selected.provider} / {selected.mode} / "
         f"{selected.task} — {selected.reason}]"
@@ -253,18 +303,20 @@ def respond(prompt: str, settings: Settings) -> None:
             answer, model = ask_claude(prompt)
             save_result("claude", answer)
         else:
-            envelope_path = handoff("roundtable-claude", prompt, selected)
+            envelope_path = handoff("roundtable-claude", provider_prompt, selected)
             print(f"Prepared Round Table job envelope: {envelope_path}")
             if not gated_to_proceed(settings, "Convene the local and cloud Round Table now?"):
                 return
-            local_answer, local_model = ask_local(prompt, mode="local", task=selected.task)
+            local_answer, local_model = ask_local(
+                provider_prompt, mode="local", task=selected.task
+            )
             cloud_prompt = (
                 f"{envelope_path.read_text(encoding='utf-8')}\n"
                 "Answer independently. Do not defer to the local member."
             )
             cloud_answer, cloud_model = ask_claude(cloud_prompt)
             answer, judge_model = ask_local(
-                roundtable_judge_prompt(prompt, local_answer, cloud_answer),
+                roundtable_judge_prompt(provider_prompt, local_answer, cloud_answer),
                 mode="local",
                 task="general",
             )
@@ -281,7 +333,10 @@ def respond(prompt: str, settings: Settings) -> None:
                 ),
             )
     else:
-        answer, model = ask_local(prompt, mode=selected.mode, task=selected.task)
+        answer, model = ask_local(
+            provider_prompt, mode=selected.mode, task=selected.task
+        )
+        answer = label_local_analysis(answer, evidence_used)
 
     print(answer)
     record(prompt, answer, selected, model)
@@ -377,6 +432,8 @@ def help_text() -> str:
   dame                              Start a conversation
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
+  dame providers                    Show provider abilities and data boundaries
+  dame truth                        Inspect repository facts before making claims
   dame kingdom                      Check Directory and identity Cores
   dame self status                  Show Dame installation and brains
   dame self check                   Compile and test Dame
@@ -426,6 +483,10 @@ def command(arguments: list[str]) -> int:
             print(f"dame {__version__}")
         elif first == "status":
             show_status(settings)
+        elif first == "providers":
+            show_providers(settings)
+        elif first in ("truth", "evidence"):
+            print(render_evidence(inspect_repository(repository_root())))
         elif first == "kingdom":
             print(render_kingdom(inspect_kingdom()))
         elif first == "self" and len(arguments) >= 2:

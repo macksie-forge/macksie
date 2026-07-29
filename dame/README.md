@@ -21,9 +21,21 @@ Intelligence and authority are separate. `advise`, `assist`, and `work`
 autonomy modes describe what Dame may do; changing models never grants more
 authority.
 
-Cloud access and spending are locked by default. The configured dollar value
-is a per-job authorization ceiling, not an accounting meter: provider CLIs do
-not currently return reliable cost data to Dame.
+Cloud access is locked by default. Maxwell must explicitly open it before
+Dame sends information to an online provider.
+
+## Truth and evidence
+
+`dame truth` records a fresh, read-only repository snapshot: time, branch,
+commit, present components, and uncommitted paths. When a local request asks
+what is currently installed, working, tested, or present, Dame injects that
+snapshot into the model prompt and marks the answer as repository-grounded.
+Repository evidence does not prove that a deployed service is healthy;
+`dame kingdom` performs that separate check.
+
+Personality never upgrades a guess into a fact. Dame may joke in greetings,
+empty states, and harmless errors, but security, payments, child safety,
+possible data loss, and SOS communication remain direct and plain.
 
 Round Table mode gets independent local and cloud answers, then asks a local
 judge to identify agreement, disagreement, one decision, and one next action.
@@ -53,6 +65,9 @@ Use `dame take over paste` to paste until `END`, or
 
 Dame doesn't just pick a brain, she can actually call it:
 
+Run `dame providers` to see each member of the Provider Guild, including its
+capabilities and whether request data stays local or leaves the device.
+
 - `ollama`: always local, always available.
 - `claude`: text-only requests use the Messages API directly. Requests
   Dame classifies as `ops` (server/deploy/verify/health-style questions —
@@ -71,9 +86,8 @@ preparing the job and telling you) is gated by `dame autonomy`:
 - `assist`: asks `[y/N]` before invoking.
 - `work`: invokes automatically.
 
-This applies independently of which cloud/local mode is selected — the
-`allow_cloud`/`spending_limit_usd` lock is a separate gate on top for any
-provider that costs money.
+This applies independently of which cloud/local mode is selected. The cloud
+lock is a separate gate on top of Dame's autonomy setting.
 
 Every provider handoff and its actual result are saved under
 `~/.local/share/dame/handoffs/`, and Dame's `local`/`deep` responses (not

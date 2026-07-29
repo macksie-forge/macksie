@@ -11,6 +11,7 @@ from pathlib import Path
 from . import __version__
 from .config import Settings
 from .providers import local_model, registry
+from .evidence import inspect_repository
 
 
 @dataclass(frozen=True)
@@ -84,8 +85,14 @@ def status(settings: Settings) -> str:
 
 def checks() -> list[SelfCheck]:
     root = repository()
+    evidence = inspect_repository(root)
     results = [
         SelfCheck("Repository", (root / "dame/main.py").is_file(), str(root)),
+        SelfCheck(
+            "Truth evidence",
+            evidence.commit != "unknown" and "dame" in evidence.components,
+            f"{evidence.branch} @ {evidence.commit}",
+        ),
         SelfCheck("Launcher", bool(shutil.which("dame")), shutil.which("dame") or "missing"),
         SelfCheck("Ollama", bool(shutil.which("ollama")), shutil.which("ollama") or "missing"),
         SelfCheck("Codex CLI", bool(shutil.which("codex")), shutil.which("codex") or "missing"),

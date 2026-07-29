@@ -17,10 +17,13 @@ PROVIDER_TIMEOUT_SECONDS = 600
 @dataclass(frozen=True)
 class Provider:
     name: str
+    kind: str
     location: str
     private: bool
     configured: bool
     model: str
+    capabilities: tuple[str, ...]
+    data_policy: str
 
 
 LOCAL_MODELS = {
@@ -43,24 +46,33 @@ def registry(mode: str) -> list[Provider]:
     return [
         Provider(
             name="ollama",
+            kind="local",
             location="this device",
             private=True,
             configured=True,
             model=local_model(mode),
+            capabilities=("chat", "summarize", "code"),
+            data_policy="stays on this device",
         ),
         Provider(
             name="claude",
+            kind="online",
             location="Anthropic cloud / Claude CLI",
             private=False,
             configured=bool(os.environ.get("ANTHROPIC_API_KEY")) or bool(shutil.which("claude")),
             model=os.environ.get("DAME_CLAUDE_MODEL", DEFAULT_CLAUDE_MODEL),
+            capabilities=("chat", "review", "operations"),
+            data_policy="request leaves this device",
         ),
         Provider(
             name="codex",
+            kind="online",
             location="OpenAI Codex CLI",
             private=False,
             configured=bool(shutil.which("codex")),
             model="codex exec",
+            capabilities=("code", "test", "repository"),
+            data_policy="job context leaves this device",
         ),
     ]
 

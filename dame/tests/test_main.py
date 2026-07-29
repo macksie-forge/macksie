@@ -7,6 +7,7 @@ from dame.config import Settings
 from dame.main import (
     gated_to_proceed,
     ensure_roundtable_structure,
+    label_local_analysis,
     job_envelope,
     roundtable_fallback,
     roundtable_judge_prompt,
@@ -68,6 +69,19 @@ class JobEnvelopeTests(unittest.TestCase):
     def test_roundtable_structure_rejects_missing_decision(self):
         answer = ensure_roundtable_structure("AGREEMENT\nYes")
         self.assertIn("not a Round Table decision", answer)
+
+    def test_grounded_local_answer_declares_evidence_limit(self):
+        answer = label_local_analysis("The files exist.", True)
+        self.assertIn("repository evidence inspected", answer)
+        self.assertIn("live services not checked", answer)
+
+    def test_ordinary_local_answer_is_not_noisily_labeled(self):
+        self.assertEqual(label_local_analysis("A fun idea.", False), "A fun idea.")
+
+    def test_risky_local_claim_gets_deterministic_warning(self):
+        answer = label_local_analysis("Everything is deployed and running.", True)
+        self.assertIn("not proven", answer)
+        self.assertIn("Treat that claim as unverified", answer)
 
 
 if __name__ == "__main__":
