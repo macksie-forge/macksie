@@ -1,0 +1,36 @@
+:root {
+  --color-primary: #f5c518;
+  --color-primary-hover: #ffd84d;
+  --color-primary-active: #c99e00;
+  --color-accent: #f5c518;
+}
+
+body {
+  background:
+    radial-gradient(circle at top, rgba(245, 197, 24, 0.08), transparent 32rem),
+    #0a0a0a;
+}
+
+.page-content.home,
+.page-content.explore {
+  border-top: 3px solid #f5c518;
+}
+
+.ui.menu .item.brand,
+.ui.header,
+a {
+  text-underline-offset: 0.2em;
+}
+
+.ui.primary.button,
+.ui.green.button {
+  color: #090909;
+  background: #f5c518;
+  border-color: #f5c518;
+}
+
+.ui.primary.button:hover,
+.ui.green.button:hover {
+  color: #090909;
+  background: #ffd84d;
+}
