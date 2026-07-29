@@ -16,9 +16,10 @@ small) persistent API.
   container over the docker network
 - No WordPress, no analytics, no third-party assets
 
-## What's live today
+## API surface in this stack
 
-- `GET/PATCH /api/profile` — public identity fields (auth required to write)
+- `GET/PATCH /api/profile` — public identity fields and profile modules (auth
+  required to write)
 - `GET/POST /api/posts` — the Wall (auth required to post; `visibility` is
   `public`/`friends`/`private`, though "friends" has no effect until a real
   friend relationship exists)
@@ -27,7 +28,9 @@ small) persistent API.
 
 `/admin` (reachable via `scripts/maxwell-profile-admin.sh`, an SSH tunnel to
 the server's `127.0.0.1:8096`) is a small login-gated editor for the profile
-identity fields only — it does not post to the Wall.
+identity fields only — it does not yet expose module editing and does not post
+to the Wall. Authenticated API clients may PATCH `modules` as an array of
+objects containing `name`, `description`, and `status`.
 
 ## Multi-tenant by design
 

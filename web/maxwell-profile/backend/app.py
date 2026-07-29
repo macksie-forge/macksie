@@ -43,6 +43,9 @@ GUESTBOOK_NAME_MAX = 60
 GUESTBOOK_MESSAGE_MAX = 1_000
 GUESTBOOK_MIN_INTERVAL_SECONDS = 15
 
+PROFILE_MODULES_MAX = 32
+PROFILE_MODULE_FIELD_MAX = 500
+
 _last_guestbook_post_by_ip: dict[str, float] = {}
 
 
@@ -259,6 +262,49 @@ def profile_payload(user: sqlite3.Row) -> dict:
         "email": user["email"],
         "modules": json.loads(user["modules_json"]),
     }
+
+
+def validated_modules(value) -> list[dict[str, str]]:
+    if not isinstance(value, list):
+        raise ValueError("modules must be an array")
+
+    if len(value) > PROFILE_MODULES_MAX:
+        raise ValueError(f"modules may contain at most {PROFILE_MODULES_MAX} entries")
+
+    modules = []
+
+    for index, module in enumerate(value):
+        if not isinstance(module, dict):
+            raise ValueError(f"modules[{index}] must be an object")
+
+        unknown_fields = set(module) - {"name", "description", "status"}
+
+        if unknown_fields:
+            fields = ", ".join(sorted(unknown_fields))
+            raise ValueError(f"modules[{index}] has unknown fields: {fields}")
+
+        normalized = {}
+
+        for field in ("name", "description", "status"):
+            field_value = module.get(field, "")
+
+            if not isinstance(field_value, str):
+                raise ValueError(f"modules[{index}].{field} must be a string")
+
+            if len(field_value) > PROFILE_MODULE_FIELD_MAX:
+                raise ValueError(
+                    f"modules[{index}].{field} exceeds "
+                    f"{PROFILE_MODULE_FIELD_MAX} characters"
+                )
+
+            normalized[field] = field_value
+
+        if not normalized["name"].strip():
+            raise ValueError(f"modules[{index}].name is required")
+
+        modules.append(normalized)
+
+    return modules
 
 
 def post_payload(row) -> dict:
@@ -871,6 +917,11 @@ class ProfileHandler(BaseHTTPRequestHandler):
                             raise ValueError(f"{field} must be a string")
 
                         updates[field] = value
+
+                if "modules" in body:
+                    updates["modules_json"] = json.dumps(
+                        validated_modules(body["modules"])
+                    )
 
                 if not updates:
                     raise ValueError("No editable fields were provided")
