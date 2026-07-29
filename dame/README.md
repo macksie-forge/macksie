@@ -18,6 +18,38 @@ authority.
 
 Cloud access and spending are locked by default.
 
+## Providers
+
+Dame doesn't just pick a brain, she can actually call it:
+
+- `ollama`: always local, always available.
+- `claude`: text-only requests use the Messages API directly. Requests
+  Dame classifies as `ops` (server/deploy/verify/health-style questions —
+  things Ollama has no tool access to actually check) use the real
+  `claude -p` CLI instead, which can run commands and verify things, not
+  just discuss them.
+- `codex`: Dame prepares a signed job envelope (the request plus Macksie's
+  project context) at `~/.local/share/dame/handoffs/codex-next.md`, then
+  actually runs `codex exec` on it — she doesn't just leave a note for a
+  human to relay anymore.
+
+Whether Dame actually invokes Codex or the Claude CLI (as opposed to just
+preparing the job and telling you) is gated by `dame autonomy`:
+
+- `advise`: never acts, just prepares the envelope and tells you to run it.
+- `assist`: asks `[y/N]` before invoking.
+- `work`: invokes automatically.
+
+This applies independently of which cloud/local mode is selected — the
+`allow_cloud`/`spending_limit_usd` lock is a separate gate on top for any
+provider that costs money.
+
+Every provider handoff and its actual result are saved under
+`~/.local/share/dame/handoffs/`, and Dame's `local`/`deep` responses (not
+`whisper`, to keep it fast) are grounded with a condensed Macksie project
+summary (`dame/vision.py`) so she — and anything she hands work to — knows
+what's actually built versus still planned.
+
 ## Kingdom health
 
 `dame kingdom` checks the deployed Directory, registration freshness, and

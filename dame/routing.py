@@ -22,11 +22,21 @@ HARD_WORDS = re.compile(
     r"\b(architect|security|threat|design|hard|deep|carefully|compare)\b",
     re.IGNORECASE,
 )
+OPS_WORDS = re.compile(
+    r"\b(deploy|server|browser|verify|reachable|health|online|restart|"
+    r"kingdom|directory|running|uptime)\b",
+    re.IGNORECASE,
+)
 
 
 def route(prompt: str, settings: Settings) -> Route:
     text = prompt.lower()
-    task = "code" if CODE_WORDS.search(prompt) else "general"
+    if OPS_WORDS.search(prompt):
+        task = "ops"
+    elif CODE_WORDS.search(prompt):
+        task = "code"
+    else:
+        task = "general"
 
     if "stay offline" in text or "no cloud" in text:
         return Route("ollama", "deep" if HARD_WORDS.search(prompt) else "local", task, "explicit offline request")
@@ -38,6 +48,14 @@ def route(prompt: str, settings: Settings) -> Route:
         return Route("claude", "cloud", task, "explicit Claude request")
     if "ask codex" in text or "use codex" in text:
         return Route("codex", "cloud", task, "explicit Codex handoff request")
+
+    if task == "ops" and settings.allow_cloud:
+        return Route(
+            "claude",
+            "cloud",
+            task,
+            "server/verification task needs real tool access Ollama doesn't have",
+        )
 
     if settings.intelligence == "cloud":
         return Route("claude", "cloud", task, "configured cloud mode")

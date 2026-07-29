@@ -29,6 +29,24 @@ class RoutingTests(unittest.TestCase):
         result = route("Stay offline and think carefully", Settings(intelligence="cloud"))
         self.assertEqual(result.provider, "ollama")
 
+    def test_ops_task_detected(self):
+        result = route("Is the directory server healthy and reachable?", Settings())
+        self.assertEqual(result.task, "ops")
+
+    def test_ops_task_routes_to_claude_when_cloud_allowed(self):
+        result = route(
+            "Check whether the core is online and reachable",
+            Settings(allow_cloud=True),
+        )
+        self.assertEqual((result.provider, result.task), ("claude", "ops"))
+
+    def test_ops_task_stays_local_when_cloud_locked(self):
+        result = route(
+            "Check whether the core is online and reachable",
+            Settings(allow_cloud=False),
+        )
+        self.assertEqual(result.provider, "ollama")
+
 
 if __name__ == "__main__":
     unittest.main()

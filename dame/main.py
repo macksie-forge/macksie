@@ -15,9 +15,10 @@ from .config import (
     load_settings,
     save_settings,
 )
-from .providers import ask_claude, ask_local, registry
+from .providers import ask_claude, ask_claude_cli, ask_codex, ask_local, registry
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
+from .vision import context_block
 
 
 def record(prompt: str, answer: str, selected: Route, model: str) -> None:
@@ -64,34 +65,73 @@ def set_autonomy(settings: Settings, value: str) -> None:
     print(f"Dame autonomy set to {value}.")
 
 
-def handoff(provider: str, prompt: str, selected: Route) -> None:
+def job_envelope(provider: str, prompt: str, selected: Route) -> str:
+    return "\n".join(
+        [
+            "# Dame AI job envelope",
+            "",
+            f"Target: {provider}",
+            f"Requested intelligence: {selected.mode}",
+            f"Task type: {selected.task}",
+            "",
+            "## Maxwell's request",
+            "",
+            prompt,
+            "",
+            "## Rules",
+            "",
+            "- Inspect the actual repository before making claims.",
+            "- Preserve all existing and uncommitted work.",
+            "- Do not commit, push, deploy, purchase, or delete without explicit permission.",
+            "- Return files changed, commands run, tests, limitations, and the next recommendation.",
+            "",
+            "## Macksie context",
+            "",
+            context_block(),
+            "",
+        ]
+    )
+
+
+def handoff(provider: str, prompt: str, selected: Route) -> Path:
     destination = data_home() / "handoffs" / f"{provider}-next.md"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        "\n".join(
-            [
-                "# Dame AI handoff",
-                "",
-                f"Target: {provider}",
-                f"Requested intelligence: {selected.mode}",
-                f"Task type: {selected.task}",
-                "",
-                "## Maxwell's request",
-                "",
-                prompt,
-                "",
-                "## Rules",
-                "",
-                "- Inspect the actual repository before making claims.",
-                "- Preserve all existing and uncommitted work.",
-                "- Do not commit, push, deploy, purchase, or delete without explicit permission.",
-                "- Return files changed, commands run, tests, limitations, and the next recommendation.",
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    print(f"Prepared {provider} handoff: {destination}")
+    destination.write_text(job_envelope(provider, prompt, selected), encoding="utf-8")
+    return destination
+
+
+def save_result(provider: str, answer: str) -> Path:
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
+    destination = data_home() / "handoffs" / f"{provider}-result-{timestamp}.md"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(answer, encoding="utf-8")
+    return destination
+
+
+def confirm(question: str) -> bool:
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+
+
+def gated_to_proceed(settings: Settings, question: str) -> bool:
+    """Applies Dame's autonomy setting before she actually acts (runs a
+    provider that can execute real commands or spend money). Intelligence
+    (which brain) and authority (whether she may act) are kept separate —
+    this is the authority half."""
+
+    if settings.autonomy == "advise":
+        print(
+            "Autonomy is 'advise' — Dame won't act on this herself. "
+            "Run `dame autonomy assist` to have her ask each time, "
+            "or `dame autonomy work` to let her act automatically."
+        )
+        return False
+    if settings.autonomy == "assist":
+        return confirm(question)
+    return True
 
 
 def respond(prompt: str, settings: Settings) -> None:
@@ -102,10 +142,16 @@ def respond(prompt: str, settings: Settings) -> None:
     )
 
     if selected.provider == "codex":
-        handoff("codex", prompt, selected)
-        return
+        envelope_path = handoff("codex", prompt, selected)
+        print(f"Prepared Codex job envelope: {envelope_path}")
 
-    if selected.provider in ("claude", "roundtable"):
+        if not gated_to_proceed(settings, "Send this to Codex now?"):
+            return
+
+        print("Running Codex...")
+        answer, model = ask_codex(job_envelope("codex", prompt, selected))
+        save_result("codex", answer)
+    elif selected.provider in ("claude", "roundtable"):
         if not settings.allow_cloud:
             print("Cloud access is locked. Run `dame cloud on` before sending an online request.")
             return
@@ -113,14 +159,24 @@ def respond(prompt: str, settings: Settings) -> None:
             print("Cloud spending is locked. Set a positive limit with `dame budget <dollars>`.")
             return
 
-    if selected.provider == "claude":
-        answer, model = ask_claude(prompt)
-    elif selected.provider == "roundtable":
-        local_answer, local_model = ask_local(prompt, mode="deep", task=selected.task)
-        cloud_prompt = f"Independently answer Maxwell's request, then critique this local answer:\n\n{prompt}\n\nLOCAL ANSWER:\n{local_answer}"
-        cloud_answer, cloud_model = ask_claude(cloud_prompt)
-        answer = f"LOCAL ({local_model})\n{local_answer}\n\nCLAUDE ({cloud_model})\n{cloud_answer}"
-        model = f"{local_model} + {cloud_model}"
+        if selected.provider == "claude" and selected.task == "ops":
+            if not gated_to_proceed(
+                settings, "Let Claude actually run commands and verify this?"
+            ):
+                return
+            answer, model = ask_claude_cli(job_envelope("claude", prompt, selected))
+            save_result("claude", answer)
+        elif selected.provider == "claude":
+            answer, model = ask_claude(prompt)
+        else:
+            local_answer, local_model = ask_local(prompt, mode="deep", task=selected.task)
+            cloud_prompt = (
+                "Independently answer Maxwell's request, then critique this "
+                f"local answer:\n\n{prompt}\n\nLOCAL ANSWER:\n{local_answer}"
+            )
+            cloud_answer, cloud_model = ask_claude(cloud_prompt)
+            answer = f"LOCAL ({local_model})\n{local_answer}\n\nCLAUDE ({cloud_model})\n{cloud_answer}"
+            model = f"{local_model} + {cloud_model}"
     else:
         answer, model = ask_local(prompt, mode=selected.mode, task=selected.task)
 

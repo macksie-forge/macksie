@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+SUMMARY = """
+MACKSIE VISION (for Dame's own grounding, and for any provider she hands work to)
+
+Macksie is a self-hosted, user-owned personal internet: a retro
+MySpace-style profile that becomes one app for social, messaging,
+files, git, music, and eventually payments and offline mesh comms —
+with every person owning their own identity, data, and node. No
+central company hosts anyone's data. The `.macksie.com` domain layer
+is discovery/rendezvous, not the host — reachability follows whichever
+device or node is actually online. Long-term the phone itself is the
+real host; a home "Core" node and paid managed hosting are optional
+convenience, not requirements.
+
+Real, working pieces as of 2026-07-29:
+- Macksie Core (Rust/Axum, `core/`): per-identity Ed25519 device
+  identity, 6-digit challenge/response pairing, signed message store.
+- Macksie Directory (`directory/`): a signed, trust-on-first-use
+  rendezvous service — given an identity, returns its current address
+  and public key. Deployed and running on macksie-server:7400 (LAN
+  reachable; public internet needs Maxwell to add a router
+  port-forward or an nginx-proxy-manager entry — neither AI should do
+  that without him).
+- Cross-identity federation (`core/src/federation.rs`): two separate
+  identities' Cores (e.g. maxwell/scarlett) can message each other
+  directly, resolved via the Directory, with a client-facing
+  `POST /api/v1/federation/send` a paired device can call.
+  `nodes/` + `scripts/deploy-nodes.sh` run persistent Maxwell and
+  Scarlett Core containers.
+- Android app (`android/`, Kotlin/Compose, black-and-yellow theme):
+  pairs with and messages a Core. Does not yet run its own Core (that
+  JNI/porting work is a separate future phase).
+- `web/maxwell-profile/`: a real SQLite-backed profile site with
+  session auth, a Wall, and a guestbook, live at maxwell.macksie.com.
+- Dame herself (this codebase): local-first AI coordinator. Modes
+  whisper/local/deep/cloud/roundtable pick intelligence; autonomy
+  advise/assist/work is a *separate* axis controlling how much Dame
+  may act without asking. Cloud access and spending are locked by
+  default — Maxwell has to explicitly unlock them.
+
+Not yet built: git hosting (planned: Gitea, not a from-scratch clone),
+Lightning payments / streaming sats (planned: LNbits + Podcasting 2.0
+Value4Value conventions), file/photo sync, offline mesh ("Macksie
+Relay" — for disaster zones, festivals, no-internet scenarios), a full
+retro social layer (comments, friends, photo albums) on the profile
+site.
+
+Style the whole project already follows: prefer mature open-source
+integrations over building things from scratch, minimal dependencies,
+real tests, small stdlib-first services over heavy frameworks. It's
+early — Maxwell is fine with breakage and fast iteration right now.
+""".strip()
+
+
+def context_block() -> str:
+    """A prompt-ready block of Macksie project context, for grounding
+    Dame's own local answers and for the job envelopes handed to other
+    providers."""
+
+    return SUMMARY
