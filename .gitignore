@@ -30,3 +30,6 @@ id_rsa
 id_ed25519
 deploy/forgejo/data/
 deploy/forgejo/secrets/
+
+# Tauri auto-generated capability/schema files (regenerated on build)
+linux-app/gen/
