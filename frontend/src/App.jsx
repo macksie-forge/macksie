@@ -3,6 +3,7 @@ import {
 } from "@mui/material";
 import "./App.css";
 import LiveDemo from "./components/LiveDemo";
+import GitPage from "./pages/GitPage";
 
 const features = [
   ["COM", "Talk without limits", "Messages, voice, video, email and groups in one private communications system."],
@@ -12,6 +13,10 @@ const features = [
 ];
 
 export default function App() {
+  if (window.location.pathname === "/git" || window.location.pathname === "/git/") {
+    return <GitPage />;
+  }
+
   return (
     <Box className="page">
       <AppBar position="fixed" elevation={0} className="nav">
