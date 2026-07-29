@@ -1,0 +1,24 @@
+services:
+  profile-api:
+    build:
+      context: ./backend
+    container_name: maxwell-profile-api
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+      - ./site/profile.json:/seed/profile.json:ro
+    ports:
+      - "127.0.0.1:8096:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  maxwell-profile:
+    build:
+      context: .
+    container_name: maxwell-profile
+    restart: unless-stopped
+    depends_on:
+      - profile-api
+    ports:
+      - "8095:80"

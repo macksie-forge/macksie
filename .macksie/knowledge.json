@@ -1,0 +1,22 @@
+{
+  "project":"Macksie",
+  "version":"0.1",
+  "mission":"Build the world's best personal operating system.",
+  "identity":{
+    "owner":"Maxwell",
+    "assistant":"Macksie"
+  },
+  "goals":[
+    "Local-first AI",
+    "Natural language interface",
+    "Desktop dashboard",
+    "Android companion",
+    "Linux operating system",
+    "Cloud synchronization"
+  ],
+  "systems":[],
+  "ideas":[],
+  "decisions":[],
+  "problems":[],
+  "solutions":[]
+}
