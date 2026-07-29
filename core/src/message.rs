@@ -164,6 +164,57 @@ impl MessageStore {
         Ok(stored)
     }
 
+    /// Stores a message that arrived via cross-identity federation (see
+    /// `federation.rs`), rather than from a locally-paired device. The
+    /// caller is responsible for verifying the sender's signature first —
+    /// this method only handles size limits and deduplication.
+    pub fn accept_federated(
+        &self,
+        message_id: String,
+        from_identity: String,
+        body: String,
+        sent_at_unix: u64,
+        signature: String,
+    ) -> AppResult<StoredMessage> {
+        if body.trim().is_empty() {
+            return Err("Message body cannot be empty".to_string());
+        }
+
+        if body.len() > MAX_MESSAGE_BYTES {
+            return Err("Message exceeds the 64 KiB limit".to_string());
+        }
+
+        Uuid::parse_str(&message_id).map_err(|error| format!("Invalid message ID: {error}"))?;
+
+        let mut messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+
+        if messages
+            .iter()
+            .any(|message| message.message_id == message_id)
+        {
+            return Err("Message ID already exists".to_string());
+        }
+
+        let stored = StoredMessage {
+            protocol_version: 1,
+            message_id,
+            identity: from_identity,
+            sender_device_id: "federation".to_string(),
+            body,
+            sent_at_unix,
+            accepted_at_unix: now_unix()?,
+            signature,
+        };
+
+        messages.push(stored.clone());
+        save_messages(&self.path, &messages)?;
+
+        Ok(stored)
+    }
+
     pub fn list(&self) -> AppResult<Vec<StoredMessage>> {
         let messages = self
             .messages
@@ -306,6 +357,27 @@ mod tests {
             .expect_err("tampered message must fail");
 
         assert!(error.contains("signature verification failed"));
+    }
+
+    #[test]
+    fn accepts_federated_message_tagged_with_origin_identity() {
+        let directory = tempdir().expect("temporary directory");
+        let store = MessageStore::load_from_path(directory.path().join("messages.json"))
+            .expect("message store");
+
+        let stored = store
+            .accept_federated(
+                Uuid::new_v4().to_string(),
+                "scarlett.macksie.com".to_string(),
+                "hi dad".to_string(),
+                1,
+                "sig".to_string(),
+            )
+            .expect("accept federated message");
+
+        assert_eq!(stored.identity, "scarlett.macksie.com");
+        assert_eq!(stored.sender_device_id, "federation");
+        assert_eq!(store.list().expect("list"), vec![stored]);
     }
 
     #[test]

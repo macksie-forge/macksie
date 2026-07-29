@@ -21,6 +21,16 @@ pub struct CoreConfig {
 
     #[serde(default = "default_lan_port")]
     pub lan_port: u16,
+
+    /// Base URL of the Macksie Directory used for cross-identity federation
+    /// (e.g. "https://directory.macksie.com"). Federation is disabled if unset.
+    #[serde(default)]
+    pub directory_url: Option<String>,
+
+    /// This Core's own externally-reachable address, registered with the
+    /// Directory so other identities' Cores can federate messages to it.
+    #[serde(default)]
+    pub public_address: Option<String>,
 }
 
 fn default_listen_address() -> String {
@@ -47,6 +57,8 @@ impl Default for CoreConfig {
             lan_enabled: false,
             lan_address: default_lan_address(),
             lan_port: default_lan_port(),
+            directory_url: None,
+            public_address: None,
         }
     }
 }

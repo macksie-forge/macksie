@@ -1,6 +1,6 @@
 use crate::error::AppResult;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ed25519_dalek::SigningKey;
+use ed25519_dalek::{Signature, Signer, SigningKey};
 use getrandom::{SysRng, rand_core::UnwrapErr};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -18,6 +18,7 @@ struct StoredDeviceKey {
     private_key: String,
 }
 
+#[derive(Clone)]
 pub struct DeviceKeys {
     signing_key: SigningKey,
 }
@@ -25,6 +26,11 @@ pub struct DeviceKeys {
 impl DeviceKeys {
     pub fn public_key_base64(&self) -> String {
         STANDARD.encode(self.signing_key.verifying_key().to_bytes())
+    }
+
+    pub fn sign_base64(&self, message: &[u8]) -> String {
+        let signature: Signature = self.signing_key.sign(message);
+        STANDARD.encode(signature.to_bytes())
     }
 }
 
@@ -115,6 +121,36 @@ mod tests {
         let loaded = load_or_create_device_keys(&path).expect("reload key");
 
         assert_eq!(created.public_key_base64(), loaded.public_key_base64());
+    }
+
+    #[test]
+    fn signs_message_verifiable_with_its_own_public_key() {
+        use ed25519_dalek::{Signature, VerifyingKey};
+
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("keys.json");
+        let keys = load_or_create_device_keys(&path).expect("create key");
+
+        let message = b"hello macksie";
+        let signature_base64 = keys.sign_base64(message);
+
+        let public_key_bytes: [u8; 32] = STANDARD
+            .decode(keys.public_key_base64())
+            .expect("decode public key")
+            .try_into()
+            .expect("32 bytes");
+
+        let verifying_key = VerifyingKey::from_bytes(&public_key_bytes).expect("verifying key");
+
+        let signature_bytes = STANDARD
+            .decode(signature_base64)
+            .expect("decode signature");
+
+        let signature = Signature::from_slice(&signature_bytes).expect("signature");
+
+        verifying_key
+            .verify_strict(message, &signature)
+            .expect("signature verifies");
     }
 
     #[test]

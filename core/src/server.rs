@@ -2,6 +2,7 @@ use crate::{
     config::CoreConfig,
     device::Device,
     error::AppResult,
+    federation::{FederatedMessage, FederationClient, verify_federated_message},
     identity::Identity,
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
@@ -31,6 +32,7 @@ struct AppState {
     pairing: PairingManager,
     messages: MessageStore,
     network: NetworkInfo,
+    federation: Option<FederationClient>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -62,6 +64,7 @@ pub async fn run(
     pairing: PairingManager,
     messages: MessageStore,
     config: CoreConfig,
+    federation: Option<FederationClient>,
 ) -> AppResult<()> {
     let local_address = format!("{}:{}", config.listen_address, config.listen_port);
 
@@ -87,6 +90,7 @@ pub async fn run(
         pairing,
         messages,
         network,
+        federation,
     });
 
     let local_listener = TcpListener::bind(&local_address)
@@ -142,6 +146,10 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/pairing/approve", post(approve_pairing))
         .route("/api/v1/trusted-devices", get(get_trusted_devices))
         .route("/api/v1/messages", get(get_messages).post(post_message))
+        .route(
+            "/api/v1/federation/messages",
+            post(post_federated_message),
+        )
         .with_state(state)
 }
 
@@ -275,6 +283,51 @@ async fn get_messages(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Store
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
+async fn post_federated_message(
+    State(state): State<Arc<AppState>>,
+    Json(message): Json<FederatedMessage>,
+) -> ApiResult<StoredMessage> {
+    if message.to_identity != state.identity.identity {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("This Core is {}, not {}", state.identity.identity, message.to_identity),
+        ));
+    }
+
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, sender_public_key)) = federation
+        .resolve(&message.from_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", message.from_identity),
+        ));
+    };
+
+    verify_federated_message(&message, &sender_public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    state
+        .messages
+        .accept_federated(
+            message.message_id,
+            message.from_identity,
+            message.body,
+            message.sent_at_unix,
+            message.signature,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,6 +366,7 @@ mod tests {
                 lan_url: Some("http://192.168.1.50:7332".to_string()),
                 lan_port: 7332,
             },
+            federation: None,
         })
     }
 
@@ -355,6 +409,48 @@ mod tests {
             .expect("message list");
 
         assert!(messages.is_empty());
+    }
+
+    #[tokio::test]
+    async fn federated_message_rejected_when_federation_unconfigured() {
+        let state = test_state();
+
+        let message = FederatedMessage {
+            protocol_version: 1,
+            message_id: uuid::Uuid::new_v4().to_string(),
+            from_identity: "scarlett.macksie.com".to_string(),
+            to_identity: state.identity.identity.clone(),
+            body: "hi dad".to_string(),
+            sent_at_unix: 1,
+            signature: "sig".to_string(),
+        };
+
+        let error = post_federated_message(State(state), Json(message))
+            .await
+            .expect_err("must fail without federation configured");
+
+        assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn federated_message_rejected_for_wrong_recipient() {
+        let state = test_state();
+
+        let message = FederatedMessage {
+            protocol_version: 1,
+            message_id: uuid::Uuid::new_v4().to_string(),
+            from_identity: "scarlett.macksie.com".to_string(),
+            to_identity: "somebody-else.macksie.com".to_string(),
+            body: "hi dad".to_string(),
+            sent_at_unix: 1,
+            signature: "sig".to_string(),
+        };
+
+        let error = post_federated_message(State(state), Json(message))
+            .await
+            .expect_err("must reject a message addressed to someone else");
+
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

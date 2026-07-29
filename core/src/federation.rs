@@ -1,0 +1,341 @@
+use crate::{crypto::DeviceKeys, error::AppResult};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use std::time::{SystemTime, UNIX_EPOCH};
+use uuid::Uuid;
+
+const MAX_FEDERATED_MESSAGE_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Deserialize)]
+struct DirectoryEntry {
+    address: String,
+    public_key: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct FederatedMessage {
+    pub protocol_version: u8,
+    pub message_id: String,
+    pub from_identity: String,
+    pub to_identity: String,
+    pub body: String,
+    pub sent_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct FederatedMessageProof<'a> {
+    protocol_version: u8,
+    message_id: &'a str,
+    from_identity: &'a str,
+    to_identity: &'a str,
+    body: &'a str,
+    sent_at_unix: u64,
+}
+
+#[derive(Clone)]
+pub struct FederationClient {
+    directory_url: String,
+    http: reqwest::Client,
+}
+
+impl FederationClient {
+    pub fn new(directory_url: String) -> Self {
+        Self {
+            directory_url: directory_url.trim_end_matches('/').to_string(),
+            http: reqwest::Client::new(),
+        }
+    }
+
+    /// Looks up an identity's current address and public key via the
+    /// Macksie Directory. Returns Ok(None) if the identity has never
+    /// registered (distinct from a network/transport error).
+    pub async fn resolve(&self, identity: &str) -> AppResult<Option<(String, String)>> {
+        let url = format!("{}/api/v1/directory/{identity}", self.directory_url);
+
+        let response = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .map_err(|error| format!("Could not reach the directory: {error}"))?;
+
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+
+        if !response.status().is_success() {
+            return Err(format!(
+                "Directory lookup failed: HTTP {}",
+                response.status()
+            ));
+        }
+
+        let entry: DirectoryEntry = response
+            .json()
+            .await
+            .map_err(|error| format!("Invalid directory response: {error}"))?;
+
+        Ok(Some((entry.address, entry.public_key)))
+    }
+
+    /// Registers this Core's current address with the Directory, signed
+    /// with the Core's own device key. Must be called again periodically
+    /// (see `main.rs`) so lookups reflect whether this Core is online.
+    pub async fn register(
+        &self,
+        identity: &str,
+        address: &str,
+        keys: &DeviceKeys,
+    ) -> AppResult<()> {
+        let registered_at_unix = now_unix()?;
+        let public_key = keys.public_key_base64();
+
+        let proof = serde_json::to_vec(&RegistrationProof {
+            protocol_version: 1,
+            identity,
+            address,
+            public_key: &public_key,
+            registered_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize registration proof: {error}"))?;
+
+        let request = RegistrationRequest {
+            protocol_version: 1,
+            identity: identity.to_string(),
+            address: address.to_string(),
+            public_key,
+            registered_at_unix,
+            signature: keys.sign_base64(&proof),
+        };
+
+        let url = format!("{}/api/v1/directory/{identity}", self.directory_url);
+
+        let response = self
+            .http
+            .put(&url)
+            .json(&request)
+            .send()
+            .await
+            .map_err(|error| format!("Could not reach the directory: {error}"))?;
+
+        if !response.status().is_success() {
+            let text = response.text().await.unwrap_or_default();
+            return Err(format!("Directory registration failed: {text}"));
+        }
+
+        Ok(())
+    }
+
+    /// Signs and delivers a message directly to another identity's Core.
+    pub async fn send(
+        &self,
+        from_identity: &str,
+        to_identity: &str,
+        body: &str,
+        keys: &DeviceKeys,
+    ) -> AppResult<()> {
+        let Some((address, _public_key)) = self.resolve(to_identity).await? else {
+            return Err(format!("{to_identity} is not registered with the directory"));
+        };
+
+        let sent_at_unix = now_unix()?;
+        let message_id = Uuid::new_v4().to_string();
+
+        let proof = serde_json::to_vec(&FederatedMessageProof {
+            protocol_version: 1,
+            message_id: &message_id,
+            from_identity,
+            to_identity,
+            body,
+            sent_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
+
+        let message = FederatedMessage {
+            protocol_version: 1,
+            message_id,
+            from_identity: from_identity.to_string(),
+            to_identity: to_identity.to_string(),
+            body: body.to_string(),
+            sent_at_unix,
+            signature: keys.sign_base64(&proof),
+        };
+
+        let url = format!(
+            "{}/api/v1/federation/messages",
+            address.trim_end_matches('/')
+        );
+
+        let response = self
+            .http
+            .post(&url)
+            .json(&message)
+            .send()
+            .await
+            .map_err(|error| format!("Could not reach {to_identity}'s Core: {error}"))?;
+
+        if !response.status().is_success() {
+            let text = response.text().await.unwrap_or_default();
+            return Err(format!("{to_identity}'s Core rejected the message: {text}"));
+        }
+
+        Ok(())
+    }
+}
+
+/// Verifies a federated message was actually signed by `sender_public_key`.
+/// Called by the server after resolving the sender's public key via the
+/// Directory (see `server.rs`'s federation inbox handler).
+pub fn verify_federated_message(
+    message: &FederatedMessage,
+    sender_public_key_base64: &str,
+) -> AppResult<()> {
+    if message.protocol_version != 1 {
+        return Err("Unsupported federation protocol version".to_string());
+    }
+
+    if message.body.trim().is_empty() {
+        return Err("Message body cannot be empty".to_string());
+    }
+
+    if message.body.len() > MAX_FEDERATED_MESSAGE_BYTES {
+        return Err("Message exceeds the 64 KiB limit".to_string());
+    }
+
+    Uuid::parse_str(&message.message_id)
+        .map_err(|error| format!("Invalid message ID: {error}"))?;
+
+    let public_key_data = STANDARD
+        .decode(sender_public_key_base64)
+        .map_err(|error| format!("Invalid sender public key encoding: {error}"))?;
+
+    let public_key_bytes: [u8; 32] = public_key_data
+        .try_into()
+        .map_err(|_| "Sender public key must contain 32 bytes".to_string())?;
+
+    let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+        .map_err(|error| format!("Invalid sender Ed25519 key: {error}"))?;
+
+    let signature_data = STANDARD
+        .decode(&message.signature)
+        .map_err(|error| format!("Invalid message signature encoding: {error}"))?;
+
+    let signature = Signature::from_slice(&signature_data)
+        .map_err(|error| format!("Invalid message signature: {error}"))?;
+
+    let proof = serde_json::to_vec(&FederatedMessageProof {
+        protocol_version: message.protocol_version,
+        message_id: &message.message_id,
+        from_identity: &message.from_identity,
+        to_identity: &message.to_identity,
+        body: &message.body,
+        sent_at_unix: message.sent_at_unix,
+    })
+    .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
+
+    verifying_key
+        .verify_strict(&proof, &signature)
+        .map_err(|_| "Federated message signature verification failed".to_string())
+}
+
+#[derive(Serialize)]
+struct RegistrationProof<'a> {
+    protocol_version: u8,
+    identity: &'a str,
+    address: &'a str,
+    public_key: &'a str,
+    registered_at_unix: u64,
+}
+
+#[derive(Serialize)]
+struct RegistrationRequest {
+    protocol_version: u8,
+    identity: String,
+    address: String,
+    public_key: String,
+    registered_at_unix: u64,
+    signature: String,
+}
+
+fn now_unix() -> AppResult<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .map_err(|error| format!("System clock is invalid: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+    use getrandom::{SysRng, rand_core::UnwrapErr};
+
+    fn generate_key() -> SigningKey {
+        let mut random = UnwrapErr(SysRng);
+        SigningKey::generate(&mut random)
+    }
+
+    fn signed_message(signing_key: &SigningKey) -> FederatedMessage {
+        let mut message = FederatedMessage {
+            protocol_version: 1,
+            message_id: Uuid::new_v4().to_string(),
+            from_identity: "scarlett.macksie.com".to_string(),
+            to_identity: "maxwell.macksie.com".to_string(),
+            body: "hi dad".to_string(),
+            sent_at_unix: 1,
+            signature: String::new(),
+        };
+
+        let proof = serde_json::to_vec(&FederatedMessageProof {
+            protocol_version: message.protocol_version,
+            message_id: &message.message_id,
+            from_identity: &message.from_identity,
+            to_identity: &message.to_identity,
+            body: &message.body,
+            sent_at_unix: message.sent_at_unix,
+        })
+        .expect("serialize proof");
+
+        let signature: Signature = signing_key.sign(&proof);
+        message.signature = STANDARD.encode(signature.to_bytes());
+
+        message
+    }
+
+    #[test]
+    fn verifies_correctly_signed_message() {
+        let key = generate_key();
+        let message = signed_message(&key);
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+
+        verify_federated_message(&message, &public_key).expect("valid signature must verify");
+    }
+
+    #[test]
+    fn rejects_tampered_message() {
+        let key = generate_key();
+        let mut message = signed_message(&key);
+        message.body = "tampered".to_string();
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+
+        let error = verify_federated_message(&message, &public_key)
+            .expect_err("tampered message must fail");
+
+        assert!(error.contains("signature verification failed"));
+    }
+
+    #[test]
+    fn rejects_wrong_public_key() {
+        let key = generate_key();
+        let message = signed_message(&key);
+        let wrong_key = generate_key();
+        let wrong_public_key = STANDARD.encode(wrong_key.verifying_key().to_bytes());
+
+        let error = verify_federated_message(&message, &wrong_public_key)
+            .expect_err("wrong key must fail");
+
+        assert!(error.contains("signature verification failed"));
+    }
+}
