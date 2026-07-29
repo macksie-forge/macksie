@@ -66,7 +66,7 @@ def set_mode(settings: Settings, value: str) -> None:
         raise ValueError(f"mode must be one of: {', '.join(INTELLIGENCE_MODES)}")
     settings.intelligence = value
     save_settings(settings)
-    print(f"Dame intelligence set to {value}.")
+    print(f"So it shall be — Dame's intelligence is now set to {value}.")
 
 
 def set_autonomy(settings: Settings, value: str) -> None:
@@ -74,7 +74,7 @@ def set_autonomy(settings: Settings, value: str) -> None:
         raise ValueError(f"autonomy must be one of: {', '.join(AUTONOMY_MODES)}")
     settings.autonomy = value
     save_settings(settings)
-    print(f"Dame autonomy set to {value}.")
+    print(f"By thy word — Dame's autonomy is now set to {value}.")
 
 
 def job_envelope(provider: str, prompt: str, selected: Route) -> str:
@@ -372,7 +372,7 @@ def take_over(argument: str | None, settings: Settings) -> None:
 
 
 def help_text() -> str:
-    return """Dame — Macksie's scalable local-first AI
+    return """Dame — sworn servant of the Kingdom of Macksie, scalable and local-first
 
   dame                              Start a conversation
   dame "your request"               Ask Dame
@@ -401,7 +401,10 @@ Natural requests work too:
 def command(arguments: list[str]) -> int:
     settings = load_settings()
     if not arguments:
-        print(f"Dame {__version__}. Type `help`, or `exit` to leave.")
+        print(
+            f"Dame {__version__}, at thy service, my liege. "
+            "Speak `help`, or `exit` to take thy leave."
+        )
         while True:
             try:
                 value = input("Dame > ").strip()
@@ -409,6 +412,7 @@ def command(arguments: list[str]) -> int:
                 print()
                 return 0
             if value.lower() in ("exit", "quit"):
+                print("Fare thee well.")
                 return 0
             if value:
                 command(value.split())
@@ -447,7 +451,8 @@ def command(arguments: list[str]) -> int:
         elif first == "cloud" and len(arguments) == 2:
             settings.allow_cloud = arguments[1].lower() == "on"
             save_settings(settings)
-            print(f"Dame cloud access {'enabled' if settings.allow_cloud else 'locked'}.")
+            gate = "unbarred — the roads to the wider realm lie open" if settings.allow_cloud else "barred once more"
+            print(f"The gate to the cloud is {gate}.")
         elif first == "budget" and len(arguments) == 2:
             settings.spending_limit_usd = max(0.0, float(arguments[1]))
             save_settings(settings)
