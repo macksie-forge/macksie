@@ -232,7 +232,7 @@ async function submitPost() {
     const text = textarea.value.trim();
 
     if (!text) {
-        setFormMessage("compose-message", "Speak thy mind ere thou post.", false);
+        setFormMessage("compose-message", "Write something before posting.", false);
         return;
     }
 
@@ -271,7 +271,7 @@ function renderGuestbook(entries) {
     if (!entries.length) {
         const empty = document.createElement("p");
         empty.className = "wall-empty";
-        empty.textContent = "No pilgrim has yet signed the guestbook.";
+        empty.textContent = "No one has signed the guestbook yet.";
         container.append(empty);
         return;
     }
@@ -332,7 +332,7 @@ async function submitGuestbookEntry(event) {
 
         name.value = "";
         message.value = "";
-        setFormMessage("guestbook-form-message", "Signed. Many thanks, good pilgrim!", true);
+        setFormMessage("guestbook-form-message", "Signed. Thanks for stopping by!", true);
         await loadGuestbook();
     } catch (error) {
         setFormMessage(
@@ -388,7 +388,7 @@ async function login() {
         showComposeUI(true);
         await loadWall();
     } catch (error) {
-        setFormMessage("login-message", `The seal was not accepted: ${error.message}`, false);
+        setFormMessage("login-message", `Login failed: ${error.message}`, false);
     }
 }
 
@@ -405,7 +405,7 @@ async function submitSignup() {
     const email = input.value.trim();
 
     if (!email) {
-        setFormMessage("signup-message", "An email is required to join the rolls.", false);
+        setFormMessage("signup-message", "An email is required to sign up.", false);
         return;
     }
 
@@ -425,7 +425,7 @@ async function submitSignup() {
         input.value = "";
         setFormMessage("signup-message", body.message, true);
     } catch (error) {
-        setFormMessage("signup-message", `The rolls would not take it: ${error.message}`, false);
+        setFormMessage("signup-message", `Couldn't save that: ${error.message}`, false);
     }
 }
 

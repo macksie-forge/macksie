@@ -51,7 +51,7 @@ function buildHeader(activeSlug) {
     const light = document.createElement("span");
     light.className = "status-light";
 
-    status.append(light, document.createTextNode(" KEEP OF MY LORD"));
+    status.append(light, document.createTextNode(" ONLINE"));
 
     bar.append(logo, nav, status);
     return bar;
@@ -69,7 +69,7 @@ function buildFooter() {
     const updated = document.createElement("span");
     updated.id = "last-updated";
     updated.textContent = "Last updated this very eve";
-    line2.append("© My Lord Maxwell and Macksie · ", updated);
+    line2.append("© Maxwell and Macksie · ", updated);
 
     footer.append(line1, line2);
     return footer;

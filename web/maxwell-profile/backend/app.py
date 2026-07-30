@@ -718,7 +718,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
             user = session_user(conn, self.headers.get("Cookie"))
 
         if not user:
-            self.send_error_json("Thou art not recognized at the gate", HTTPStatus.UNAUTHORIZED)
+            self.send_error_json("Not logged in", HTTPStatus.UNAUTHORIZED)
             return
 
         self.send_json({"handle": user["handle"], "display_name": user["display_name"]})
@@ -769,7 +769,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
         password = str(body.get("password", ""))
 
         if not handle or not password:
-            raise ValueError("thy name and thy seal are both required")
+            raise ValueError("a handle and password are both required")
 
         with db_connection() as conn:
             user = conn.execute(
@@ -779,7 +779,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
             if not user or not verify_password(
                 password, user["password_hash"], user["password_salt"]
             ):
-                self.send_error_json("Thy seal is not recognized", HTTPStatus.UNAUTHORIZED)
+                self.send_error_json("Incorrect password", HTTPStatus.UNAUTHORIZED)
                 return
 
             token, max_age = create_session(conn, user["id"])
@@ -813,7 +813,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
             user = session_user(conn, self.headers.get("Cookie"))
 
             if not user:
-                self.send_error_json("Thou art not recognized at the gate", HTTPStatus.UNAUTHORIZED)
+                self.send_error_json("Not logged in", HTTPStatus.UNAUTHORIZED)
                 return
 
             body = self.read_json_body(max_size=2_000)
@@ -844,7 +844,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
             user = session_user(conn, self.headers.get("Cookie"))
 
             if not user:
-                self.send_error_json("Thou art not recognized at the gate", HTTPStatus.UNAUTHORIZED)
+                self.send_error_json("Not logged in", HTTPStatus.UNAUTHORIZED)
                 return
 
             body = self.read_json_body(max_size=POST_BODY_MAX + 200)
@@ -852,10 +852,10 @@ class ProfileHandler(BaseHTTPRequestHandler):
             visibility = str(body.get("visibility", "public")).strip().lower()
 
             if not text:
-                raise ValueError("thou must speak some word before posting")
+                raise ValueError("you must write something before posting")
 
             if len(text) > POST_BODY_MAX:
-                raise ValueError(f"thy words exceed {POST_BODY_MAX} characters")
+                raise ValueError(f"your post exceeds {POST_BODY_MAX} characters")
 
             if visibility not in VISIBILITIES:
                 raise ValueError(f"visibility must be one of {VISIBILITIES}")
@@ -886,7 +886,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
         if last is not None and now - last < GUESTBOOK_MIN_INTERVAL_SECONDS:
             self.send_error_json(
-                "Patience, pilgrim — wait ere thou sign again", HTTPStatus.TOO_MANY_REQUESTS
+                "Please wait a moment before signing again", HTTPStatus.TOO_MANY_REQUESTS
             )
             return
 
@@ -897,13 +897,13 @@ class ProfileHandler(BaseHTTPRequestHandler):
         message = str(body.get("message", "")).strip()
 
         if not name or not message:
-            raise ValueError("thy name and thy message are both required")
+            raise ValueError("a name and message are both required")
 
         if len(name) > GUESTBOOK_NAME_MAX:
-            raise ValueError(f"thy name exceeds {GUESTBOOK_NAME_MAX} characters")
+            raise ValueError(f"your name exceeds {GUESTBOOK_NAME_MAX} characters")
 
         if len(message) > GUESTBOOK_MESSAGE_MAX:
-            raise ValueError(f"thy message exceeds {GUESTBOOK_MESSAGE_MAX} characters")
+            raise ValueError(f"your message exceeds {GUESTBOOK_MESSAGE_MAX} characters")
 
         handle = self.query_param("handle", "maxwell")
         created_at = int(now)
@@ -937,14 +937,14 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
         try:
             if last is not None and now - last < SIGNUP_MIN_INTERVAL_SECONDS:
-                raise ValueError("Patience, pilgrim — wait ere thou sign the rolls again")
+                raise ValueError("Please wait a moment before signing up again")
 
             body = self.read_json_body(max_size=SIGNUP_EMAIL_MAX + SIGNUP_SOURCE_MAX + 200)
             email = str(body.get("email", "")).strip().lower()
             source = str(body.get("source", "")).strip()
 
             if not email:
-                raise ValueError("an email is required to join the rolls")
+                raise ValueError("an email is required to sign up")
 
             if len(email) > SIGNUP_EMAIL_MAX or not EMAIL_PATTERN.match(email):
                 raise ValueError("that does not look like a real email")
@@ -983,9 +983,9 @@ class ProfileHandler(BaseHTTPRequestHandler):
                 "email": email,
                 "already": already,
                 "message": (
-                    "Thou art already upon the rolls."
+                    "You're already signed up."
                     if already
-                    else "Thou art upon the rolls. The herald shall ring when the gates open."
+                    else "You're signed up. We'll let you know when it opens."
                 ),
             },
             status=HTTPStatus.OK if already else HTTPStatus.CREATED,
@@ -1004,7 +1004,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
                 user = session_user(conn, self.headers.get("Cookie"))
 
                 if not user:
-                    self.send_error_json("Thou art not recognized at the gate", HTTPStatus.UNAUTHORIZED)
+                    self.send_error_json("Not logged in", HTTPStatus.UNAUTHORIZED)
                     return
 
                 body = self.read_json_body(max_size=20_000)
