@@ -96,6 +96,10 @@ TASKS = (
     ),
 )
 
+# The first real Macksie network is Maxwell and Scarlett. Harden Kin before
+# lower-priority protocol experiments on every newly started shift.
+TASKS = tuple(sorted(TASKS, key=lambda task: task[0] != "kin-app"))
+
 
 def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
