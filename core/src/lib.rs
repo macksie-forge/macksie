@@ -1,3 +1,4 @@
+pub mod com;
 pub mod config;
 pub mod compute;
 pub mod crypto;
@@ -6,6 +7,7 @@ pub mod error;
 pub mod federation;
 pub mod files;
 pub mod governance;
+pub mod harp;
 pub mod identity;
 pub mod iptv;
 pub mod message;
@@ -61,6 +63,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let messages = message::load_message_store(base_dir_ref)?;
     let files = files::load_file_store(base_dir_ref)?;
     let governance = governance::load_governance_store(base_dir_ref)?;
+    let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
     let charters = governance::load_charter_store(base_dir_ref)?;
     let moderation = governance::load_moderation_store(base_dir_ref)?;
@@ -101,6 +104,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         messages,
         files,
         governance,
+        key_exchange,
         blocks,
         charters,
         moderation,
