@@ -63,28 +63,6 @@ textarea {
     font: inherit;
 }
 
-.browser-warning {
-    min-height: 25px;
-    padding: 5px 12px;
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-    color: #000;
-    font: bold 11px "Courier New", monospace;
-    background: repeating-linear-gradient(
-        -45deg,
-        var(--gold),
-        var(--gold) 12px,
-        #111 12px,
-        #111 24px
-    );
-}
-
-.browser-warning span {
-    padding: 2px 7px;
-    background: var(--gold);
-}
-
 .yahoo-bar {
     min-height: 56px;
     padding: 8px clamp(12px, 4vw, 45px);
@@ -102,12 +80,10 @@ textarea {
 .yahoo-logo {
     color: #0a0905;
     font-family: Georgia, serif;
-    font-size: clamp(25px, 4vw, 42px);
+    font-size: clamp(22px, 3.4vw, 34px);
     font-weight: 900;
-    letter-spacing: -.08em;
+    letter-spacing: -.04em;
     text-decoration: none;
-    text-shadow: 2px 2px var(--gold-bright);
-    transform: rotate(-3deg);
 }
 
 .yahoo-logo::first-letter {
@@ -148,30 +124,6 @@ textarea {
     border: 1px solid #163d0f;
     border-radius: 50%;
     box-shadow: 0 0 8px var(--live);
-}
-
-.ticker {
-    overflow: hidden;
-    color: var(--gold);
-    background: var(--black);
-    border-bottom: 2px solid var(--gold);
-    font: bold 12px "Courier New", monospace;
-}
-
-.ticker-track {
-    width: max-content;
-    padding: 7px 0;
-    animation: ticker 26s linear infinite;
-}
-
-@keyframes ticker {
-    from {
-        transform: translateX(100vw);
-    }
-
-    to {
-        transform: translateX(-100%);
-    }
 }
 
 .page-shell {
@@ -947,21 +899,6 @@ footer {
     font: 11px "Courier New", monospace;
 }
 
-.footer-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 7px;
-}
-
-.footer-buttons span {
-    padding: 4px 7px;
-    color: #0a0905;
-    background: var(--gold);
-    border: 2px outset #fff0a0;
-    font-size: 9px;
-}
-
 /* Module directory grid (Manor's full 17-module survey) ------------------- */
 
 .module-grid {
@@ -1148,10 +1085,6 @@ footer {
 }
 
 @media (max-width: 720px) {
-    .browser-warning {
-        display: none;
-    }
-
     .yahoo-bar {
         align-items: flex-start;
         flex-direction: column;

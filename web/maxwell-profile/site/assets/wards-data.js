@@ -15,7 +15,7 @@ const MACKSIE_WARDS = [
         name: "Plaza",
         tagline: "The public forum, ruled by no one crown.",
         description:
-            "A Reddit-style public square. Any soul may found a Topic and " +
+            "A public square. Any soul may found a Topic and " +
             "become its King or Queen, setting the rules of their own patch " +
             "rather than bowing to one central admin — the Kingdom " +
             "philosophy, carried down to forum level. Every post is signed " +
@@ -120,8 +120,8 @@ const MACKSIE_WARDS = [
         name: "Ivy",
         tagline: "Short moving pictures, thirty seconds at a time.",
         description:
-            "A short-video network in the spirit of the old vine and the " +
-            "new reel, tied into Harp for music attribution and splits.",
+            "A short-video network for quick, thirty-second clips, tied " +
+            "into Harp for music attribution and splits.",
         status: "foretold",
         statusLabel: "FORETOLD"
     },
@@ -208,7 +208,7 @@ const MACKSIE_WARDS = [
         name: "Forge",
         tagline: "Self-hosted git, one repo per keep.",
         description:
-            "A self-hostable, GitHub-style git service. Every subject " +
+            "A self-hostable git service. Every subject " +
             "hosts their own repositories under their own domain, same " +
             "ownership model as everything else in the realm.",
         status: "live",
