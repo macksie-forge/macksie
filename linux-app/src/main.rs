@@ -13,6 +13,19 @@ use tauri::{
 static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 
 const CORE_URL: &str = "http://127.0.0.1:7331";
+const CORE_ADDR: &str = "127.0.0.1:7331";
+
+/// True if something is already listening on Core's port — most likely
+/// macksie-core.service, the always-on background instance.
+async fn core_already_running() -> bool {
+    tokio::time::timeout(
+        std::time::Duration::from_millis(300),
+        tokio::net::TcpStream::connect(CORE_ADDR),
+    )
+    .await
+    .map(|result| result.is_ok())
+    .unwrap_or(false)
+}
 
 #[tokio::main]
 async fn main() {
@@ -26,18 +39,27 @@ async fn main() {
                 .expect("resolve app data directory");
 
             tauri::async_runtime::spawn(async move {
-                match macksie_core::start(Some(base_dir), "linux-desktop").await {
-                    Ok(handle) => {
-                        *CORE_HANDLE.lock().expect("Core handle lock poisoned") = Some(handle);
-
-                        if let Some(window) = app_handle.get_webview_window("main") {
-                            if let Ok(url) = CORE_URL.parse() {
-                                let _ = window.navigate(url);
-                            }
+                // Core may already be running as a standalone background
+                // service (e.g. macksie-core.service) — in that case don't
+                // start a second instance (it would just fail to bind the
+                // port), reuse the one that's already up.
+                if core_already_running().await {
+                    println!("Reusing already-running Macksie Core at {CORE_URL}");
+                } else {
+                    match macksie_core::start(Some(base_dir), "linux-desktop").await {
+                        Ok(handle) => {
+                            *CORE_HANDLE.lock().expect("Core handle lock poisoned") = Some(handle);
+                        }
+                        Err(error) => {
+                            eprintln!("Failed to start embedded Macksie Core: {error}");
+                            return;
                         }
                     }
-                    Err(error) => {
-                        eprintln!("Failed to start embedded Macksie Core: {error}");
+                }
+
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    if let Ok(url) = CORE_URL.parse() {
+                        let _ = window.navigate(url);
                     }
                 }
             });
