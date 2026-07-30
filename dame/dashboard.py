@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 
 from .config import Settings, load_settings
 from .evidence import inspect_repository
+from .agent import run_agent
 from .health import PROBEABLE_PROVIDERS, check_all
 from .kingdom import inspect as inspect_kingdom
 from .monitor import collect
@@ -44,6 +45,10 @@ ONLINE_PROVIDERS = {"claude", "codex", "kiro", "groq", "gemini", "opencode"}
 MAX_PROMPT_CHARS = 20_000
 DASHBOARD_JOB_TIMEOUT = 45
 DASHBOARD_BUILD_TIMEOUT = 120
+# Dame's own agent loop bounds itself (12 steps, 60s per run/delegate), so
+# this is a display timeout for the dashboard's elapsed/timeout meter, not
+# an enforced cutoff on the background thread.
+DASHBOARD_AGENT_TIMEOUT = 300
 
 
 class DashboardState:
@@ -158,7 +163,7 @@ class DashboardState:
         prompt = str(payload.get("prompt", "")).strip()
         allow_tools = bool(payload.get("allow_tools", False))
         work_mode = str(payload.get("work_mode", "")).lower()
-        if provider not in {"dame", *ONLINE_PROVIDERS}:
+        if provider not in {"dame", "agent", *ONLINE_PROVIDERS}:
             raise ValueError("Unknown council member")
         if not prompt or len(prompt) > MAX_PROMPT_CHARS:
             raise ValueError("Prompt must contain 1 to 20,000 characters")
@@ -182,6 +187,8 @@ class DashboardState:
                 "timeout_seconds": (
                     DASHBOARD_BUILD_TIMEOUT
                     if provider == "opencode"
+                    else DASHBOARD_AGENT_TIMEOUT
+                    if provider == "agent"
                     else DASHBOARD_JOB_TIMEOUT
                 ),
             }
@@ -220,6 +227,9 @@ class DashboardState:
                     mode=self.settings.intelligence,
                     timeout=DASHBOARD_JOB_TIMEOUT,
                 )
+            elif provider == "agent":
+                answer = run_agent(prompt, self.settings, repo_root=self.repository)
+                model = "dame agent (tool loop)"
             elif provider == "claude":
                 answer, model = ask_claude_cli(
                     envelope, timeout=DASHBOARD_JOB_TIMEOUT

@@ -93,6 +93,37 @@ class DashboardStateTests(unittest.TestCase):
         self.assertNotIn("<script>", html)
         self.assertIn('src="/app.js"', html)
 
+    @patch("dame.dashboard.run_agent", return_value="Wrote the file.")
+    def test_agent_job_runs_dames_own_tool_loop(self, run_agent):
+        state = self.state(Settings(autonomy="assist"))
+        job_id = state.create_job({"provider": "agent", "prompt": "write a file"})
+        for _ in range(100):
+            job = state.job(job_id)
+            if job["status"] != "working":
+                break
+            time.sleep(0.01)
+        self.assertEqual(job["status"], "complete")
+        self.assertEqual(job["answer"], "Wrote the file.")
+        self.assertEqual(job["timeout_seconds"], 300)
+        run_agent.assert_called_once()
+        self.assertEqual(run_agent.call_args.args[0], "write a file")
+
+    def test_agent_job_respects_safe_mode(self):
+        state = self.state(Settings(safety="regular"))
+        # create_job itself doesn't gate "agent" the way it gates
+        # ONLINE_PROVIDERS (Dame's own loop reasons locally by default) —
+        # the safety check happens inside run_agent, surfaced as a failed
+        # job rather than a rejected request.
+        state.settings.safety = "safe"
+        job_id = state.create_job({"provider": "agent", "prompt": "do something"})
+        for _ in range(100):
+            job = state.job(job_id)
+            if job["status"] != "working":
+                break
+            time.sleep(0.01)
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("Vigil", job["error"])
+
     @patch("dame.dashboard.check_all")
     def test_check_health_returns_real_probe_results_not_just_configured_flag(self, check_all):
         from dame.health import HealthResult
