@@ -757,7 +757,8 @@ def discover_command(arguments: list[str], settings: Settings) -> None:
 def help_text() -> str:
     return """Dame — sworn servant of the Kingdom of Macksie, scalable and local-first
 
-  dame                              Start a conversation
+  dame                              Open the Lord's local command dashboard
+  dame chat                         Start a terminal conversation
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
   dame providers                    Show provider abilities and data boundaries
@@ -810,6 +811,13 @@ Natural requests work too:
 def command(arguments: list[str]) -> int:
     settings = load_settings()
     if not arguments:
+        from .dashboard import serve_dashboard
+
+        serve_dashboard(settings, repository_root())
+        return 0
+
+    if arguments[0].lower() in ("chat", "talk"):
+        arguments = arguments[1:]
         print(
             f"Dame {__version__}, at thy service, my lord. "
             "Speak `help`, or `exit` to take thy leave."

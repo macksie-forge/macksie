@@ -445,7 +445,10 @@ Reported and recently verified work includes:
 - A SQLite-backed Maxwell profile with login, Wall, and guestbook.
 - Dame local models, provider discovery and routing, real Codex, Claude, and
   Kiro CLI handoffs, autonomy gates, local conversation continuity, hardware
-  monitoring, Kingdom health, and Round Table synthesis.
+  monitoring, Kingdom health, and Round Table synthesis. Dame 0.7 opens a
+  loopback-only yellow-and-black command dashboard by default, unifying the
+  four-member provider council with workstation, server, node, and repository
+  status; `dame chat` preserves the terminal interface.
 
 Repository state remains authoritative. Do not claim completion without
 inspection and applicable tests.

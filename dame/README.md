@@ -9,6 +9,19 @@ lightweight app that can serve as the backbone of a person's own internet.
 Optional modules, powerful computers, and online AI can extend that backbone,
 but must not make it cloud-owned or turn the essential node into a monolith.
 
+## Command dashboard
+
+Run `dame` to open the Lord's private command dashboard on
+`http://127.0.0.1:7373`. It shows live workstation CPU, memory, GPU and
+Ollama state; Macksie server resources; Directory and identity-node health;
+repository state; and the installed provider council. Maxwell can address
+Dame, Claude, Codex, or Kiro from one audience chamber. Online and
+tool-capable shifts are labeled before the request is sent.
+
+The dashboard binds only to loopback and uses an unguessable per-process token
+for mutating requests. Safe mode remains a hard local-only boundary. Run
+`dame chat` for the original terminal conversation.
+
 ## Modes
 
 - `whisper`: smallest, fastest local model
