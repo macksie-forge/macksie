@@ -72,6 +72,44 @@ All fields except `signature` are covered by deterministic proof bytes.
 Map-like fields use sorted keys. Strings are length-framed, not delimiter
 joined.
 
+### Fixed grant vector v1
+
+Implementations must reproduce this byte sequence before signature
+verification. Each field is framed by a four-byte big-endian length; the
+domain separator `MACKSIE-KIN-GRANT` itself is not framed.
+
+```text
+protocol_version: 1
+grant_id: grant-pic.album.read
+relationship_id: relationship-maxwell-scarlett
+issuer_identity: maxwell.macksie.com
+audience_identity: scarlett.macksie.com
+capability: pic.album.read
+resource_id: resource-family-album
+audience_device_id: scarlett-phone
+not_before_unix: 100
+expires_at_unix: 1000
+issued_at_unix: 100
+constraints: {}
+```
+
+```text
+4d41434b5349452d4b494e2d4752414e540000000101
+000000146772616e742d7069632e616c62756d2e72656164
+0000001d72656c6174696f6e736869702d6d617877656c6c2d736361726c657474
+000000136d617877656c6c2e6d61636b7369652e636f6d
+00000014736361726c6574742e6d61636b7369652e636f6d
+0000000e7069632e616c62756d2e72656164
+000000157265736f757263652d66616d696c792d616c62756d
+0000000e736361726c6574742d70686f6e65
+000000080000000000000064
+0000000800000000000003e8
+000000080000000000000064
+0000000400000000
+```
+
+Whitespace and line breaks in the display above are not part of the vector.
+
 ## Revocation
 
 ```text

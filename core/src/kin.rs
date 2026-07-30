@@ -491,6 +491,35 @@ mod tests {
     }
 
     #[test]
+    fn grant_proof_v1_matches_fixed_interop_vector() {
+        let proof = grant(Capability::PicAlbumRead)
+            .proof_bytes()
+            .expect("proof bytes");
+        let actual = proof
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+
+        assert_eq!(
+            actual,
+            concat!(
+                "4d41434b5349452d4b494e2d4752414e540000000101",
+                "000000146772616e742d7069632e616c62756d2e72656164",
+                "0000001d72656c6174696f6e736869702d6d617877656c6c2d736361726c657474",
+                "000000136d617877656c6c2e6d61636b7369652e636f6d",
+                "00000014736361726c6574742e6d61636b7369652e636f6d",
+                "0000000e7069632e616c62756d2e72656164",
+                "000000157265736f757263652d66616d696c792d616c62756d",
+                "0000000e736361726c6574742d70686f6e65",
+                "000000080000000000000064",
+                "0000000800000000000003e8",
+                "000000080000000000000064",
+                "0000000400000000"
+            )
+        );
+    }
+
+    #[test]
     fn unevaluated_constraints_fail_closed() {
         let mut ledger = KinLedger::default();
         let mut constrained = grant(Capability::PicAlbumRead);
