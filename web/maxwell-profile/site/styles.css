@@ -516,19 +516,41 @@ textarea {
 }
 
 .blog-entry {
-    padding: 13px;
-    display: grid;
-    grid-template-columns: 95px 1fr;
-    gap: 12px;
+    padding: 12px 13px 12px 16px;
+    border-left: 4px solid var(--gold-dim);
     border-bottom: 1px dotted rgba(89, 61, 0, .3);
+    transition: border-color 120ms ease;
+}
+
+.blog-entry:hover {
+    border-left-color: var(--wax);
 }
 
 .blog-entry:last-child {
     border-bottom: 0;
 }
 
-.blog-entry time {
+.blog-entry-byline {
+    margin-bottom: 6px;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.blog-entry-byline strong {
     color: var(--wax);
+    font-size: 13px;
+}
+
+.blog-entry-number {
+    color: #8c690d;
+    font: 11px "Courier New", monospace;
+}
+
+.blog-entry time {
+    margin-left: auto;
+    color: #6b551d;
     font-size: 11px;
     font-weight: bold;
 }
@@ -703,6 +725,7 @@ textarea {
 }
 
 .login-box input,
+.compose-box input,
 .compose-box textarea {
     padding: 7px;
     font: 13px Arial, sans-serif;

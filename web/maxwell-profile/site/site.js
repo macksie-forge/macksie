@@ -178,8 +178,20 @@ function renderWall(posts) {
         const entry = document.createElement("article");
         entry.className = "blog-entry";
 
+        const byline = document.createElement("div");
+        byline.className = "blog-entry-byline";
+
+        const author = document.createElement("strong");
+        author.textContent = "Maxwell";
+
+        const postNumber = document.createElement("span");
+        postNumber.className = "blog-entry-number";
+        postNumber.textContent = `No.${post.id}`;
+
         const time = document.createElement("time");
         time.textContent = formatTimestamp(post.created_at);
+
+        byline.append(author, postNumber, time);
 
         const wrapper = document.createElement("div");
         const body = document.createElement("p");
@@ -193,7 +205,7 @@ function renderWall(posts) {
         }
 
         wrapper.append(body);
-        entry.append(time, wrapper);
+        entry.append(byline, wrapper);
         feed.append(entry);
     });
 }
@@ -386,11 +398,43 @@ async function logout() {
     await loadWall();
 }
 
+// -- Email signup --------------------------------------------------------
+
+async function submitSignup() {
+    const input = document.getElementById("signup-email");
+    const email = input.value.trim();
+
+    if (!email) {
+        setFormMessage("signup-message", "An email is required to join the rolls.", false);
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/signup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, source: "maxwell.macksie.com/plaza" })
+        });
+
+        const body = await response.json();
+
+        if (!response.ok) {
+            throw new Error(body.error || `HTTP ${response.status}`);
+        }
+
+        input.value = "";
+        setFormMessage("signup-message", body.message, true);
+    } catch (error) {
+        setFormMessage("signup-message", `The rolls would not take it: ${error.message}`, false);
+    }
+}
+
 function wireEvents() {
     const loginButton = document.getElementById("login-button");
     const composeSubmit = document.getElementById("compose-submit");
     const logoutButton = document.getElementById("logout-button");
     const guestbookForm = document.getElementById("guestbook-form");
+    const signupButton = document.getElementById("signup-button");
 
     if (loginButton) {
         loginButton.addEventListener("click", login);
@@ -406,6 +450,10 @@ function wireEvents() {
 
     if (guestbookForm) {
         guestbookForm.addEventListener("submit", submitGuestbookEntry);
+    }
+
+    if (signupButton) {
+        signupButton.addEventListener("click", submitSignup);
     }
 }
 
