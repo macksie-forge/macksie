@@ -18,6 +18,8 @@ class KiroProviderTests(unittest.TestCase):
             [
                 "kiro-cli",
                 "chat",
+                "--agent",
+                "macksie",
                 "--no-interactive",
                 "review this architecture",
             ],
@@ -41,6 +43,8 @@ class KiroProviderTests(unittest.TestCase):
             [
                 "kiro-cli",
                 "chat",
+                "--agent",
+                "macksie",
                 "--no-interactive",
                 "--trust-all-tools",
                 "implement this",
@@ -82,7 +86,7 @@ class KiroProviderTests(unittest.TestCase):
         self.assertTrue(succeeded)
         self.assertIn("session complete", detail)
         run.assert_called_once_with(
-            ["/usr/bin/kiro-cli", "chat"],
+            ["/usr/bin/kiro-cli", "chat", "--agent", "macksie"],
             cwd="/tmp/macksie",
             check=False,
         )
