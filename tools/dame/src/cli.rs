@@ -8,6 +8,7 @@ pub enum Command {
     Build,
     Context,
     Release,
+    Dashboard,
     Ask { provider: String, goal: String },
     Say { message: String },
     Relay { source: String },
@@ -35,6 +36,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         "relay" => Ok(Command::Relay {
             source: args.get(1).cloned().unwrap_or_else(|| "ai".into()),
         }),
+        "dashboard" | "dash" | "statusboard" => Ok(Command::Dashboard),
         "flow" => Ok(Command::Flow),
         "help" | "-h" | "--help" => Ok(Command::Help),
         "version" | "-V" | "--version" => Ok(Command::Version),
@@ -81,6 +83,7 @@ pub fn help() -> &'static str {
      dame say \"build the Drive app\"\n\
      dame say \"ask Claude to review the server\"\n\
      dame relay claude\n\
+     dame dashboard\n\
      dame flow\n\
      dame report\n\
      dame doctor\n\
@@ -126,6 +129,13 @@ mod tests {
     #[test]
     fn recognizes_flow() {
         assert_eq!(parse(&["flow".into()]).unwrap(), Command::Flow);
+    }
+
+    #[test]
+    fn recognizes_dashboard_and_its_aliases() {
+        for alias in ["dashboard", "dash", "statusboard"] {
+            assert_eq!(parse(&[alias.into()]).unwrap(), Command::Dashboard);
+        }
     }
 
     #[test]

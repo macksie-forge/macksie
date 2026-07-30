@@ -2,6 +2,7 @@ mod ask;
 mod build;
 mod cli;
 mod context;
+mod dashboard;
 mod doctor;
 mod flow;
 mod inventory;
@@ -44,6 +45,7 @@ fn main() -> ExitCode {
         Ok(Command::Ask { provider, goal }) => run_ask(&provider, &goal),
         Ok(Command::Say { message }) => run_say(&message),
         Ok(Command::Relay { source }) => run_relay(&source),
+        Ok(Command::Dashboard) => run(dashboard::print),
         Err(error) => fail(&format!("{error}\n\n{}", cli::help())),
     }
 }
