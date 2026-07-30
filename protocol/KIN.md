@@ -1,0 +1,153 @@
+# Kin protocol
+
+Status: v1 authorization candidate; persistence and federation not yet wired
+
+Kin is Macksie's private relationship and capability protocol. A relationship
+provides human context. Only a signed grant provides authority.
+
+The first Rust candidate lives at `core/src/kin.rs` and currently implements:
+
+- exact capability and resource matching;
+- optional device scope;
+- validity intervals;
+- issuer-only protocol-v1 revocation;
+- deterministic length-framed signature proof bytes;
+- protected-account contact denial for anonymous and Troll contexts;
+- a hard separation between fragment storage, content reading, and recovery.
+
+Core must verify Ed25519 signatures before accepting an event. The pure ledger
+does not and must not be exposed directly as an HTTP authorization service.
+
+## Vocabulary
+
+```text
+relationship  mutual recognition between independently owned identities
+grant         signed, narrow authority from issuer to audience
+invocation    a request to exercise one grant
+receipt       signed result of an invocation
+revocation    signed invalidation of a grant for future authorization
+capability    exact action a module understands
+resource      exact object or protocol scope affected
+```
+
+## Capability registry v1
+
+```text
+com.message.send
+com.message.receive
+presence.read
+pic.album.read
+pic.album.contribute
+files.resource.read
+backup.fragment.store
+backup.restore.assist
+recovery.guardian.participate
+```
+
+Unknown capabilities fail closed. A future registry can add versioned
+capabilities without treating a prefix as a wildcard. Protocol v1 has no
+delegation and no `*` capability.
+
+## Grant
+
+```text
+protocol_version
+grant_id
+relationship_id
+issuer_identity
+audience_identity
+capability
+resource_id
+audience_device_id: optional
+not_before_unix
+expires_at_unix: optional
+constraints
+issued_at_unix
+signature
+```
+
+All fields except `signature` are covered by deterministic proof bytes.
+Map-like fields use sorted keys. Strings are length-framed, not delimiter
+joined.
+
+## Revocation
+
+```text
+protocol_version
+revocation_id
+grant_id
+revoked_by_identity
+revoked_at_unix
+signature
+```
+
+Only the issuer may revoke in v1. Delegated revocation requires a separately
+specified proof chain. Revocation limits future authorization and cannot undo
+an irreversible action or erase content already decrypted.
+
+Offline peers may temporarily lack a revocation. Modules must show pending
+revocation state, use short grants for high-risk capabilities, and advance
+content-key epochs when access changes.
+
+## Authorization
+
+A request is allowed only when one accepted, signature-verified grant matches:
+
+```text
+audience identity
+capability
+resource ID
+device ID when scoped
+current validity interval
+not revoked
+module-understood constraints
+```
+
+Every check is conjunctive. A storage grant never implies file reading. Album
+reading never implies contribution. Family membership never implies recovery.
+
+## Protected accounts
+
+Protected-account contact policy runs before module authorization:
+
+- anonymous contexts are denied;
+- Troll contexts are denied;
+- named identities still require an approved relationship and exact grant;
+- a group must satisfy its protected-contact policy for every participant;
+- the protected status and private Kin graph are not published.
+
+## Influences and boundaries
+
+[UCAN](https://ucan.xyz/specification/) demonstrates offline-verifiable,
+user-originated capability authorization. Its
+[delegation format](https://ucan.xyz/delegation/) separates authority from
+key transfer and binds issuer, audience, subject, command, constraints, and
+validity. Its [revocation specification](https://ucan.xyz/revocation/)
+explicitly notes that revocation limits future misuse but cannot undo
+irreversible mutations.
+
+Kin adopts those principles but not UCAN's full policy language, DIDs, CBOR
+envelope, delegation chain, or wire compatibility in v1. Macksie should not
+claim UCAN compatibility without interoperability tests and a reviewed
+dependency.
+
+[MLS Architecture](https://datatracker.ietf.org/doc/html/rfc9750) keeps
+application authorization outside group key agreement. Future Com/Pic
+encryption can use MLS while Kin remains responsible for who is allowed to
+perform membership and resource operations.
+
+## Integration sequence
+
+1. Review `core/src/kin.rs` proof encoding and publish fixed vectors.
+2. Add Ed25519 verification using Core's trusted identity/device keys.
+3. Store append-only grants and revocations in owner-private state.
+4. Add replay, freshness, and duplicate-event handling.
+5. Expose a local-only inspection surface.
+6. Add signed LAN invocation requests from paired devices.
+7. Synchronize Kin events between same-identity devices.
+8. Federate relationship proposals and grants between Maxwell and Scarlett.
+9. Gate one private test album through `pic.album.read`.
+10. Exercise offline revocation and verify future access denial on both nodes.
+
+Do not add recovery, delegation, wildcard capabilities, public relationship
+discovery, or storage placement until this sequence passes.
