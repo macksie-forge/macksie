@@ -217,7 +217,10 @@ perform membership and resource operations.
 6. Add signed LAN invocation requests from paired devices.
 7. Synchronize Kin events between same-identity devices.
 8. Federate relationship proposals and grants between Maxwell and Scarlett.
-9. Gate one private test album through `pic.album.read`.
+9. Gate one private test album through `pic.album.read`. The first in-Core
+   boundary is implemented in `core/src/pic.rs`: even album metadata requires
+   an exact verified grant for `pic.album/{album_id}` and the requesting
+   device.
 10. Exercise offline revocation and verify future access denial on both nodes.
 
 Do not add recovery, delegation, wildcard capabilities, public relationship

@@ -6,13 +6,16 @@
 //! identity layer before calling [`KinLedger::accept_grant`] or
 //! [`KinLedger::accept_revocation`].
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const KIN_PROTOCOL_VERSION: u8 = 1;
 const MAX_TEXT_BYTES: usize = 256;
 const MAX_CONSTRAINTS: usize = 16;
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub enum Capability {
     ComMessageSend,
     ComMessageReceive,
@@ -41,7 +44,7 @@ impl Capability {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Grant {
     pub protocol_version: u8,
     pub grant_id: String,
@@ -58,7 +61,7 @@ pub struct Grant {
     pub signature: String,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Revocation {
     pub protocol_version: u8,
     pub revocation_id: String,
@@ -208,8 +211,20 @@ impl Revocation {
 }
 
 impl KinLedger {
-    /// Accepts a grant only after the caller verifies its signature.
-    pub fn accept_grant(&mut self, grant: Grant) -> Result<(), String> {
+    /// Verifies and accepts a grant from a public key already bound to the
+    /// claimed issuer by Core's trusted identity/device layer.
+    pub fn accept_grant_verified(
+        &mut self,
+        grant: Grant,
+        trusted_issuer_public_key_base64: &str,
+    ) -> Result<(), String> {
+        grant.verify_signature(trusted_issuer_public_key_base64)?;
+        self.accept_grant(grant)
+    }
+
+    /// Tests and trusted persistence replay use this after verification.
+    /// Network and API callers must use [`Self::accept_grant_verified`].
+    fn accept_grant(&mut self, grant: Grant) -> Result<(), String> {
         grant.validate()?;
         if self.grants.contains_key(&grant.grant_id) {
             return Err("Kin grant ID already exists".to_string());
@@ -218,11 +233,20 @@ impl KinLedger {
         Ok(())
     }
 
-    /// Accepts a revocation only after the caller verifies its signature.
-    ///
-    /// Protocol v1 permits only the grant issuer to revoke. Delegated
-    /// revocation can be added later with an explicit proof chain.
-    pub fn accept_revocation(&mut self, revocation: Revocation) -> Result<(), String> {
+    /// Verifies and accepts a revocation from a public key already bound to
+    /// the revoking identity by Core's trusted identity/device layer.
+    pub fn accept_revocation_verified(
+        &mut self,
+        revocation: Revocation,
+        trusted_revoker_public_key_base64: &str,
+    ) -> Result<(), String> {
+        revocation.verify_signature(trusted_revoker_public_key_base64)?;
+        self.accept_revocation(revocation)
+    }
+
+    /// Protocol v1 permits only the grant issuer to revoke. Tests and trusted
+    /// persistence replay use this after verification.
+    fn accept_revocation(&mut self, revocation: Revocation) -> Result<(), String> {
         revocation.validate()?;
         let grant = self
             .grants
@@ -295,6 +319,28 @@ impl KinLedger {
     }
 }
 
+impl Grant {
+    pub fn verify_signature(&self, trusted_issuer_public_key_base64: &str) -> Result<(), String> {
+        verify_ed25519(
+            &self.proof_bytes()?,
+            &self.signature,
+            trusted_issuer_public_key_base64,
+            "Kin grant",
+        )
+    }
+}
+
+impl Revocation {
+    pub fn verify_signature(&self, trusted_revoker_public_key_base64: &str) -> Result<(), String> {
+        verify_ed25519(
+            &self.proof_bytes()?,
+            &self.signature,
+            trusted_revoker_public_key_base64,
+            "Kin revocation",
+        )
+    }
+}
+
 /// Protected accounts reject Troll and anonymous contact regardless of a
 /// remote claim. Named contact still requires a valid Kin relationship grant.
 pub fn protected_contact_allowed(
@@ -322,9 +368,35 @@ fn frame(destination: &mut Vec<u8>, value: &[u8]) {
     destination.extend_from_slice(value);
 }
 
+fn verify_ed25519(
+    proof: &[u8],
+    signature_base64: &str,
+    public_key_base64: &str,
+    event_name: &str,
+) -> Result<(), String> {
+    let public_key_data = STANDARD
+        .decode(public_key_base64)
+        .map_err(|error| format!("Invalid {event_name} public key encoding: {error}"))?;
+    let public_key_bytes: [u8; 32] = public_key_data
+        .try_into()
+        .map_err(|_| format!("{event_name} public key must contain exactly 32 bytes"))?;
+    let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+        .map_err(|error| format!("Invalid {event_name} public key: {error}"))?;
+    let signature_data = STANDARD
+        .decode(signature_base64)
+        .map_err(|error| format!("Invalid {event_name} signature encoding: {error}"))?;
+    let signature = Signature::from_slice(&signature_data)
+        .map_err(|error| format!("Invalid {event_name} signature: {error}"))?;
+
+    verifying_key
+        .verify_strict(proof, &signature)
+        .map_err(|_| format!("{event_name} signature verification failed"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
 
     fn grant(capability: Capability) -> Grant {
         Grant {
@@ -352,6 +424,22 @@ mod tests {
             resource_id: "resource-family-album",
             at_unix: 200,
         }
+    }
+
+    fn sign_grant(mut grant: Grant, key: &SigningKey) -> Grant {
+        grant.signature = STANDARD.encode(
+            key.sign(&grant.proof_bytes().expect("grant proof"))
+                .to_bytes(),
+        );
+        grant
+    }
+
+    fn sign_revocation(mut revocation: Revocation, key: &SigningKey) -> Revocation {
+        revocation.signature = STANDARD.encode(
+            key.sign(&revocation.proof_bytes().expect("revocation proof"))
+                .to_bytes(),
+        );
+        revocation
     }
 
     #[test]
@@ -433,6 +521,64 @@ mod tests {
             })
             .expect_err("wrong issuer must fail");
         assert!(error.contains("issuer"));
+    }
+
+    #[test]
+    fn verified_acceptance_rejects_tampering_and_wrong_keys() {
+        let issuer = SigningKey::from_bytes(&[7; 32]);
+        let stranger = SigningKey::from_bytes(&[8; 32]);
+        let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
+        let stranger_public_key = STANDARD.encode(stranger.verifying_key().to_bytes());
+
+        let signed = sign_grant(grant(Capability::PicAlbumRead), &issuer);
+        let mut ledger = KinLedger::default();
+        ledger
+            .accept_grant_verified(signed.clone(), &public_key)
+            .expect("valid signed grant");
+
+        let mut tampered = signed.clone();
+        tampered.resource_id = "resource-different-album".to_string();
+        let error = KinLedger::default()
+            .accept_grant_verified(tampered, &public_key)
+            .expect_err("tampered grant must fail");
+        assert!(error.contains("signature verification failed"));
+
+        let error = KinLedger::default()
+            .accept_grant_verified(signed, &stranger_public_key)
+            .expect_err("wrong trusted key must fail");
+        assert!(error.contains("signature verification failed"));
+    }
+
+    #[test]
+    fn verified_revocation_blocks_an_existing_verified_grant() {
+        let issuer = SigningKey::from_bytes(&[7; 32]);
+        let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
+        let signed_grant = sign_grant(grant(Capability::PicAlbumRead), &issuer);
+        let grant_id = signed_grant.grant_id.clone();
+        let mut ledger = KinLedger::default();
+        ledger
+            .accept_grant_verified(signed_grant, &public_key)
+            .expect("valid signed grant");
+
+        let revocation = sign_revocation(
+            Revocation {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                revocation_id: "verified-revocation".to_string(),
+                grant_id,
+                revoked_by_identity: "maxwell.macksie.com".to_string(),
+                revoked_at_unix: 300,
+                signature: "replaced-by-signature".to_string(),
+            },
+            &issuer,
+        );
+        ledger
+            .accept_revocation_verified(revocation, &public_key)
+            .expect("valid signed revocation");
+
+        assert_eq!(
+            ledger.authorize(&request(Capability::PicAlbumRead)),
+            Decision::Denied(Denial::Revoked)
+        );
     }
 
     #[test]
