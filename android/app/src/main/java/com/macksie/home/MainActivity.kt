@@ -1,8 +1,11 @@
 package com.macksie.home
 
 import android.Manifest
+import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -10,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +71,15 @@ private const val NEARBY_PLACEHOLDER_PORT = 47332
 
 /** Where this phone's own embedded Core listens — see [MacksieCoreForegroundService]. */
 private const val EMBEDDED_CORE_URL = "http://127.0.0.1:7331"
+
+/**
+ * Most-recent photos backed up per tap of "BACKUP PHOTOS". Camera backup and
+ * a single manual file pick both end up calling the same
+ * [MacksieClient.uploadFile] — this is just a different, larger source of
+ * bytes, not a separate upload path. Kept small so one tap stays fast and
+ * bounded rather than silently uploading an entire camera roll.
+ */
+private const val CAMERA_BACKUP_LIMIT = 12
 
 class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -306,6 +319,127 @@ private fun MacksieScreen(device: DeviceIdentity) {
         }
     }
 
+    /**
+     * Backs up the most recent photos from this device's camera roll into
+     * this identity's Vault, tagged private — personal backup, not a public
+     * Portrait post. Reuses [MacksieClient.uploadFile] exactly as the manual
+     * file picker does; the only difference is where the bytes come from.
+     */
+    fun backupCameraPhotos() {
+        scope.launch {
+            vaultStatus = "Finding recent photos…"
+
+            vaultStatus = try {
+                val resolver = context.contentResolver
+                val projection = arrayOf(
+                    MediaStore.Images.Media._ID,
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                )
+
+                val queryArgs = Bundle().apply {
+                    putStringArray(
+                        ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                        arrayOf(MediaStore.Images.Media.DATE_ADDED),
+                    )
+                    putInt(
+                        ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                        ContentResolver.QUERY_SORT_DIRECTION_DESCENDING,
+                    )
+                    putInt(ContentResolver.QUERY_ARG_LIMIT, CAMERA_BACKUP_LIMIT)
+                }
+
+                val photos = mutableListOf<Pair<android.net.Uri, String>>()
+
+                resolver.query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    queryArgs,
+                    null,
+                )?.use { cursor ->
+                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                    val nameColumn = cursor.getColumnIndexOrThrow(
+                        MediaStore.Images.Media.DISPLAY_NAME,
+                    )
+
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(idColumn)
+                        val name = cursor.getString(nameColumn) ?: "photo_$id.jpg"
+                        val uri = ContentUris.withAppendedId(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                            id,
+                        )
+
+                        photos.add(uri to name)
+                    }
+                }
+
+                if (photos.isEmpty()) {
+                    "No photos found to back up"
+                } else {
+                    var uploaded = 0
+                    var skipped = 0
+
+                    for ((index, entry) in photos.withIndex()) {
+                        val (uri, name) = entry
+                        vaultStatus = "Backing up photo ${index + 1} of ${photos.size}…"
+
+                        // One bad photo (a duplicate MediaStore row for the same
+                        // shot is common) shouldn't abort the rest of the batch.
+                        runCatching {
+                            val bytes = resolver.openInputStream(uri)?.use { stream ->
+                                stream.readBytes()
+                            }
+                            val contentType = resolver.getType(uri) ?: "image/jpeg"
+
+                            require(bytes != null && bytes.isNotEmpty()) {
+                                "Could not read photo"
+                            }
+
+                            MacksieClient(coreUrl, device).uploadFile(
+                                fileName = name,
+                                contentType = contentType,
+                                bytes = bytes,
+                                visibility = "private",
+                            )
+                        }.onSuccess {
+                            uploaded += 1
+                        }.onFailure {
+                            skipped += 1
+                        }
+                    }
+
+                    refreshVaultAndFeed()
+
+                    if (skipped == 0) {
+                        "Backed up $uploaded photo(s) to your private Vault"
+                    } else {
+                        "Backed up $uploaded photo(s), skipped $skipped " +
+                            "(already backed up or unreadable)"
+                    }
+                }
+            } catch (error: Exception) {
+                "Photo backup failed: ${error.message ?: "Unknown error"}"
+            }
+        }
+    }
+
+    val photoPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) backupCameraPhotos() }
+
+    fun requestCameraBackup() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_IMAGES,
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (granted) {
+            backupCameraPhotos()
+        } else {
+            photoPermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MacksieBackground,
@@ -536,19 +670,39 @@ private fun MacksieScreen(device: DeviceIdentity) {
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Button(
-                        enabled = !busy && coreUrl.isNotBlank(),
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { filePickerLauncher.launch("*/*") },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MacksieYellow,
-                            contentColor = Color.Black,
-                        ),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = "UPLOAD FILE",
-                            fontWeight = FontWeight.Black,
-                        )
+                        Button(
+                            enabled = !busy && coreUrl.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            onClick = { filePickerLauncher.launch("*/*") },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MacksieYellow,
+                                contentColor = Color.Black,
+                            ),
+                        ) {
+                            Text(
+                                text = "UPLOAD FILE",
+                                fontWeight = FontWeight.Black,
+                            )
+                        }
+
+                        Button(
+                            enabled = !busy && coreUrl.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            onClick = { requestCameraBackup() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MacksieYellow,
+                                contentColor = Color.Black,
+                            ),
+                        ) {
+                            Text(
+                                text = "BACKUP PHOTOS",
+                                fontWeight = FontWeight.Black,
+                            )
+                        }
                     }
 
                     if (vaultStatus.isNotEmpty()) {
@@ -577,7 +731,7 @@ private fun MacksieScreen(device: DeviceIdentity) {
                                 )
 
                                 Text(
-                                    text = "${file.sizeBytes / 1024} KB",
+                                    text = "${file.sizeBytes / 1024} KB · ${file.visibility}",
                                     color = MacksieMuted,
                                 )
                             }
@@ -790,6 +944,18 @@ private fun MacksieScreen(device: DeviceIdentity) {
                         ) {
                             Text("UPLOAD", fontWeight = FontWeight.Black)
                         }
+
+                        Button(
+                            enabled = !busy && coreUrl.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            onClick = { requestCameraBackup() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MacksieYellow,
+                                contentColor = Color.Black,
+                            ),
+                        ) {
+                            Text("PHOTOS", fontWeight = FontWeight.Black)
+                        }
                     }
 
                     if (vaultStatus.isNotBlank()) {
@@ -810,7 +976,7 @@ private fun MacksieScreen(device: DeviceIdentity) {
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "${file.sizeBytes / 1024} KB ↓",
+                                text = "${file.sizeBytes / 1024} KB · ${file.visibility} ↓",
                                 color = MacksieMuted,
                             )
                         }

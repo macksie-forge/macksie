@@ -6,7 +6,7 @@ use crate::{
     federation::{FederatedMessage, FederationClient, RelaySendRequest, verify_federated_message},
     files::{
         FileDownloadRequest, FileDownloadResponse, FileListRequest, FileStore, FileUploadRequest,
-        StoredFile, decode_base64, encode_base64,
+        StoredFile, Visibility, decode_base64, encode_base64,
     },
     identity::Identity,
     message::{MessageStore, SignedMessageRequest, StoredMessage},
@@ -474,6 +474,8 @@ async fn post_sync_pull(
 struct LocalFileUpload {
     file_name: String,
     content_type: String,
+    #[serde(default)]
+    visibility: Visibility,
     content_base64: String,
 }
 
@@ -505,6 +507,7 @@ async fn upload_file_local(
             request.content_type,
             &bytes,
             None,
+            request.visibility,
             state.device.device_id.to_string(),
         )
         .map(Json)
@@ -589,6 +592,7 @@ async fn upload_file_signed(
             request.content_type,
             &bytes,
             Some(&request.content_hash),
+            request.visibility,
             request.device_id,
         )
         .map(Json)

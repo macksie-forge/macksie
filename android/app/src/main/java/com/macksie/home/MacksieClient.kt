@@ -66,6 +66,7 @@ data class VaultFile(
     val fileName: String,
     val contentType: String,
     val sizeBytes: Long,
+    val visibility: String,
     val uploadedAtUnix: Long,
 )
 
@@ -447,16 +448,25 @@ class MacksieClient(
                     fileName = file.getString("file_name"),
                     contentType = file.getString("content_type"),
                     sizeBytes = file.getLong("size_bytes"),
+                    visibility = file.optString("visibility", "private"),
                     uploadedAtUnix = file.getLong("uploaded_at_unix"),
                 )
             }
         }
 
-    /** Uploads a file's bytes to this identity's Vault over the signed LAN route. */
+    /**
+     * Uploads a file's bytes to this identity's Vault over the signed LAN
+     * route. `visibility` defaults to "private" — Vault backup that never
+     * leaves this identity's own trusted devices. Pass "public" to mark it
+     * as a Portrait candidate instead (see [[project-macksie-vision]]).
+     * Camera backup and a single manual file pick both call this same
+     * function; they differ only in where the bytes come from.
+     */
     suspend fun uploadFile(
         fileName: String,
         contentType: String,
         bytes: ByteArray,
+        visibility: String = "private",
     ): VaultFile =
         withContext(Dispatchers.IO) {
             require(bytes.isNotEmpty()) {
@@ -474,6 +484,7 @@ class MacksieClient(
                 fileName = fileName,
                 contentType = contentType,
                 contentHash = contentHash,
+                visibility = visibility,
                 uploadedAtUnix = uploadedAtUnix,
             )
 
@@ -483,6 +494,7 @@ class MacksieClient(
                 .put("file_name", fileName)
                 .put("content_type", contentType)
                 .put("content_hash", contentHash)
+                .put("visibility", visibility)
                 .put("uploaded_at_unix", uploadedAtUnix)
                 .put(
                     "content_base64",
@@ -506,6 +518,7 @@ class MacksieClient(
                 fileName = response.getString("file_name"),
                 contentType = response.getString("content_type"),
                 sizeBytes = response.getLong("size_bytes"),
+                visibility = response.optString("visibility", "private"),
                 uploadedAtUnix = response.getLong("uploaded_at_unix"),
             )
         }
@@ -549,6 +562,7 @@ class MacksieClient(
                 fileName = response.getString("file_name"),
                 contentType = response.getString("content_type"),
                 sizeBytes = response.getLong("size_bytes"),
+                visibility = "private",
                 uploadedAtUnix = 0L,
             )
 
@@ -688,6 +702,7 @@ class MacksieClient(
         fileName: String,
         contentType: String,
         contentHash: String,
+        visibility: String,
         uploadedAtUnix: Long,
     ): String {
         return buildString {
@@ -696,6 +711,7 @@ class MacksieClient(
             append(""","file_name":${quote(fileName)}""")
             append(""","content_type":${quote(contentType)}""")
             append(""","content_hash":${quote(contentHash)}""")
+            append(""","visibility":${quote(visibility)}""")
             append(""","uploaded_at_unix":$uploadedAtUnix}""")
         }
     }

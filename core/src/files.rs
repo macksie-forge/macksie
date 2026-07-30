@@ -55,6 +55,34 @@ impl FileListRequest {
     }
 }
 
+/// A file's sharing level. `Private` (the default) is Vault proper — backup
+/// that never leaves this identity's own trusted devices. `Public` marks a
+/// file as a Portrait candidate: eligible to be shown on this identity's
+/// public profile and, later, to carry a Treasury value block for tips. This
+/// is a deliberately minimal seed of that split, not the Portrait feature
+/// itself — see [[project-macksie-vision]] for the fuller theory.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Visibility {
+    Private,
+    Public,
+}
+
+impl Default for Visibility {
+    fn default() -> Self {
+        Visibility::Private
+    }
+}
+
+impl Visibility {
+    fn as_str(self) -> &'static str {
+        match self {
+            Visibility::Private => "private",
+            Visibility::Public => "public",
+        }
+    }
+}
+
 /// A signed request uploading a file's bytes plus their claimed hash — the
 /// server independently recomputes the hash of the decoded bytes and
 /// rejects a mismatch, so a signed manifest can't be replayed with swapped
@@ -66,6 +94,8 @@ pub struct FileUploadRequest {
     pub file_name: String,
     pub content_type: String,
     pub content_hash: String,
+    #[serde(default)]
+    pub visibility: Visibility,
     pub uploaded_at_unix: u64,
     pub content_base64: String,
     pub signature: String,
@@ -78,6 +108,7 @@ struct FileUploadProof<'a> {
     file_name: &'a str,
     content_type: &'a str,
     content_hash: &'a str,
+    visibility: &'a str,
     uploaded_at_unix: u64,
 }
 
@@ -93,6 +124,7 @@ impl FileUploadRequest {
             file_name: &self.file_name,
             content_type: &self.content_type,
             content_hash: &self.content_hash,
+            visibility: self.visibility.as_str(),
             uploaded_at_unix: self.uploaded_at_unix,
         })
         .map_err(|error| format!("Could not serialize vault upload proof: {error}"))?;
@@ -179,6 +211,8 @@ pub struct StoredFile {
     pub content_type: String,
     pub size_bytes: u64,
     pub content_hash: String,
+    #[serde(default)]
+    pub visibility: Visibility,
     pub uploaded_by_device_id: String,
     pub uploaded_at_unix: u64,
 }
@@ -258,6 +292,7 @@ impl FileStore {
         content_type: String,
         bytes: &[u8],
         claimed_hash: Option<&str>,
+        visibility: Visibility,
         uploaded_by_device_id: String,
     ) -> AppResult<StoredFile> {
         if file_name.trim().is_empty() {
@@ -307,6 +342,7 @@ impl FileStore {
             content_type,
             size_bytes: bytes.len() as u64,
             content_hash,
+            visibility,
             uploaded_by_device_id,
             uploaded_at_unix: now_unix()?,
         };
@@ -437,6 +473,7 @@ mod tests {
                 "text/plain".to_string(),
                 b"hello vault",
                 None,
+                Visibility::Private,
                 "desktop".to_string(),
             )
             .expect("save file");
@@ -458,6 +495,7 @@ mod tests {
                 "image/jpeg".to_string(),
                 b"not really a jpeg",
                 None,
+                Visibility::Private,
                 "desktop".to_string(),
             )
             .expect("save file");
@@ -478,6 +516,7 @@ mod tests {
                 "text/plain".to_string(),
                 b"hello vault",
                 Some("0000000000000000000000000000000000000000000000000000000000000000"),
+                Visibility::Private,
                 "phone".to_string(),
             )
             .expect_err("mismatched hash must fail");
@@ -498,6 +537,7 @@ mod tests {
                 "text/plain".to_string(),
                 b"hello vault",
                 None,
+                Visibility::Private,
                 "desktop".to_string(),
             )
             .expect("save file");
@@ -584,6 +624,7 @@ mod tests {
             file_name: "notes.txt".to_string(),
             content_type: "text/plain".to_string(),
             content_hash: "abc123".to_string(),
+            visibility: Visibility::Private,
             uploaded_at_unix: 1,
             content_base64: STANDARD.encode(b"hello"),
             signature: String::new(),
@@ -595,6 +636,7 @@ mod tests {
             file_name: &request.file_name,
             content_type: &request.content_type,
             content_hash: &request.content_hash,
+            visibility: request.visibility.as_str(),
             uploaded_at_unix: request.uploaded_at_unix,
         })
         .expect("serialize proof");

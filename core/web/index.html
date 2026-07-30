@@ -193,6 +193,10 @@
 
     <input type="file" id="file-input" style="display:none">
     <button id="upload-button">UPLOAD FILE</button>
+    <label class="muted">
+      <input type="checkbox" id="upload-public">
+      Public (Portrait candidate, not just private backup)
+    </label>
     <span class="muted" id="upload-status"></span>
 
     <div id="files" class="empty">No files yet.</div>
@@ -326,8 +330,9 @@
 
       const details = document.createElement("div");
       details.className = "muted";
+      const visibility = file.visibility || "private";
       details.textContent =
-        `${formatBytes(file.size_bytes)} · ${new Date(file.uploaded_at_unix * 1000).toLocaleString()}`;
+        `${formatBytes(file.size_bytes)} · ${visibility} · ${new Date(file.uploaded_at_unix * 1000).toLocaleString()}`;
 
       item.append(link, details);
       container.append(item);
@@ -413,6 +418,7 @@
         body: JSON.stringify({
           file_name: file.name,
           content_type: file.type || "application/octet-stream",
+          visibility: byId("upload-public").checked ? "public" : "private",
           content_base64
         })
       });
