@@ -11,6 +11,7 @@ pub mod iptv;
 pub mod message;
 pub mod pairing;
 mod paths;
+pub mod plaza;
 pub mod security_log;
 pub mod server;
 pub mod sync;
@@ -60,6 +61,10 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let messages = message::load_message_store(base_dir_ref)?;
     let files = files::load_file_store(base_dir_ref)?;
     let governance = governance::load_governance_store(base_dir_ref)?;
+    let blocks = governance::load_block_store(base_dir_ref)?;
+    let charters = governance::load_charter_store(base_dir_ref)?;
+    let moderation = governance::load_moderation_store(base_dir_ref)?;
+    let appeals = governance::load_appeal_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
@@ -96,6 +101,10 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         messages,
         files,
         governance,
+        blocks,
+        charters,
+        moderation,
+        appeals,
         config,
         federation,
         sibling_cache,
