@@ -35,6 +35,25 @@ The simplest product description is:
 
 The `com` in `macksie.com` means communication.
 
+## Kin is the Macksie protocol
+
+Kin is the trust, continuity, replication, and authorization fabric behind the
+entire Macksie experience. It is how independently owned identities and devices
+form explicit relationships, grant narrow capabilities, exchange signed
+events, preserve encrypted data, reconcile after disconnection, repair
+redundancy, revoke future access, and keep a person's internet alive without
+one company permanently owning it.
+
+The executable currently called Macksie Core is the small trusted engine that
+runs Kin on a device. Kin is incorporated into almost every feature through
+stable capabilities and events, but it must not become a giant monolith:
+modules retain their own product behavior and heavy runtimes. Trust is never a
+master key. Storage participation, content access, backup restoration, and
+recovery authority remain separate explicit grants.
+
+The durable architecture is defined in `docs/KIN_ARCHITECTURE.md`,
+`docs/KIN_APP_V1.md`, and `docs/KIN_CONTINUITY_LEDGER_V1.md`.
+
 The public founding covenant is the Genesis Edition of **The Founding Charter
 of Macksie**, published at `macksie.com/charter` and stored in
 `docs/MACKSIE_CHARTER.md`. Its original text is immutable and future changes

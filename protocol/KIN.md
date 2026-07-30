@@ -2,8 +2,10 @@
 
 Status: v1 authorization candidate; persistence and federation not yet wired
 
-Kin is Macksie's private relationship and capability protocol. A relationship
-provides human context. Only a signed grant provides authority.
+Kin is the Macksie protocol: the common trust, authorization, event,
+synchronization, and continuity fabric used by Macksie modules. A relationship
+provides human context. Only a signed grant provides authority. Kin is shared
+infrastructure rather than one giant feature implementation.
 
 The first Rust candidate lives at `core/src/kin.rs` and currently implements:
 
