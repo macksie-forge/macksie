@@ -113,7 +113,11 @@ changes provider settings.
   specialist. Ordinary consultations do not automatically trust tools. For
   code, operations, Android, or research work, Dame can grant Kiro its real CLI
   tools after the same `advise`/`assist`/`work` authority gate used for other
-  online specialists. `dame summon kiro` is the direct interactive path.
+  online specialists. Dame always selects the repository-local `macksie` Kiro
+  agent, which loads the managed context, Charter, OS doctrine, and concise
+  `.kiro/steering/macksie-memory.md` at the start of every shift. Raw Dame
+  conversation history remains local and is not used as online-agent memory.
+  `dame summon kiro` is the direct interactive path.
 
 `dame summon <anything>` is the general escape hatch for installed CLI
 interfaces. Known online agents are still blocked by safe mode; regular mode

@@ -304,7 +304,13 @@ def ask_kiro_cli(prompt: str, *, allow_tools: bool = False) -> tuple[str, str]:
     and autonomy gates before selecting that path.
     """
 
-    command = ["kiro-cli", "chat", "--no-interactive"]
+    command = [
+        "kiro-cli",
+        "chat",
+        "--agent",
+        "macksie",
+        "--no-interactive",
+    ]
     if allow_tools:
         command.append("--trust-all-tools")
     command.append(prompt)
@@ -422,7 +428,7 @@ def summon(name: str, cwd: str | None = None) -> tuple[bool, str]:
             return False, f"could not launch {label}: {error}"
     else:
         # CLI — inherit terminal, block until exit
-        command = [path, "chat"] if key == "kiro" else [path]
+        command = [path, "chat", "--agent", "macksie"] if key == "kiro" else [path]
         try:
             completed = subprocess.run(command, cwd=cwd, check=False)
         except KeyboardInterrupt:

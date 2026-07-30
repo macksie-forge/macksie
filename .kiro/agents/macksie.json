@@ -1,0 +1,28 @@
+{
+  "name": "macksie",
+  "description": "Macksie's persistent project engineer, coordinated by Dame",
+  "prompt": "file://./macksie-prompt.md",
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "grep",
+    "glob",
+    "thinking",
+    "todo"
+  ],
+  "allowedTools": [
+    "read",
+    "grep",
+    "glob"
+  ],
+  "resources": [
+    "file://../../AGENTS.md",
+    "file://../../docs/MACKSIE_CONTEXT.md",
+    "file://../../docs/MACKSIE_ONE_APP_OS_V1.md",
+    "file://../../docs/MACKSIE_CHARTER.md",
+    "file://../steering/macksie-memory.md"
+  ],
+  "includeMcpJson": true,
+  "welcomeMessage": "Kiro remembers the realm. Repository evidence remains the law."
+}
