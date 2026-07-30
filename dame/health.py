@@ -15,6 +15,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+from . import ledger
 from .providers import (
     ask_claude_cli,
     ask_codex_read_only,
@@ -113,9 +114,13 @@ def check_provider(name: str, *, timeout: int = DEFAULT_PROBE_TIMEOUT) -> Health
         else:
             return HealthResult(name, "error", f"{name} is not a probeable provider", name)
     except Exception as error:  # noqa: BLE001 — a probe must never crash the caller
-        return HealthResult(name, "error", f"probe raised: {error}", name)
+        result = HealthResult(name, "error", f"probe raised: {error}", name)
+        ledger.record(result.name, result.status, result.detail)
+        return result
 
-    return _classify(name, answer, model)
+    result = _classify(name, answer, model)
+    ledger.record(result.name, result.status, result.detail)
+    return result
 
 
 def check_all(

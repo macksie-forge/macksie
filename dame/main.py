@@ -46,6 +46,8 @@ from .health import (
     pick_first_available,
     render as render_health,
 )
+from .agent import run_agent
+from .ledger import render as render_ledger
 from .game import generation_prompt, is_game_request, parse_game, run_game
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
@@ -955,6 +957,8 @@ def help_text() -> str:
   dame health                       Actually ping every provider right now (who's out of data?)
   dame health claude groq           Ping specific providers only
   dame delegate "goal"              Health-check councillors, then send the goal to the first one that answers
+  dame agent "goal"                 Dame's own tool loop: reads/writes files, runs commands, can delegate sub-tasks
+  dame credits                      Show recent real provider reliability (who's actually been failing)
   dame work plan "goal"             Ask any configured model for a read-only plan
   dame work build "goal"            Let OpenCode implement under Dame's bounds
   dame work build model=p/m "goal"  Use a specific provider/model, including experimental
@@ -1060,6 +1064,10 @@ def command(arguments: list[str]) -> int:
             show_health(arguments[1:])
         elif first == "delegate":
             run_delegate(" ".join(arguments[1:]), settings)
+        elif first == "agent":
+            print(run_agent(" ".join(arguments[1:]), settings, repo_root=repository_root()))
+        elif first == "credits":
+            print(render_ledger())
         elif first in ("work", "forge"):
             run_work(arguments[1:], settings)
         elif first == "board":
