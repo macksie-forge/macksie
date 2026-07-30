@@ -1,16 +1,5 @@
 "use strict";
 
-const fallbackModules = [
-    { name: "Com", description: "Private communion.", status: "UNDER SIEGE OF WORK" },
-    { name: "Files", description: "Thy own cloud.", status: "FORETOLD" },
-    { name: "Music", description: "Creator-owned minstrelsy.", status: "FORETOLD" },
-    { name: "Video", description: "Creator-owned moving pictures.", status: "FORETOLD" },
-    { name: "Arcade", description: "Games and netplay.", status: "FORETOLD" },
-    { name: "Software", description: "Open software.", status: "FORETOLD" },
-    { name: "Pay", description: "Lightning payments.", status: "FORETOLD" },
-    { name: "Relay", description: "Emergency communion.", status: "AWAITING ITS HOUR" }
-];
-
 function setText(id, value) {
     const element = document.getElementById(id);
 
@@ -19,40 +8,73 @@ function setText(id, value) {
     }
 }
 
-function renderModules(modules) {
-    const directory = document.getElementById("module-directory");
-    const topEight = document.getElementById("top-eight-grid");
+// -- Module directory / Round Table of Eight --------------------------------
 
-    if (!directory || !topEight) {
+function statusClass(status) {
+    if (status === "live") {
+        return "status-live";
+    }
+
+    if (status === "progress") {
+        return "status-progress";
+    }
+
+    return "";
+}
+
+function moduleHref(module) {
+    return module.externalHref || `/${module.slug}/`;
+}
+
+function renderModuleDirectory() {
+    const directory = document.getElementById("module-directory");
+
+    if (!directory || typeof MACKSIE_MODULES === "undefined") {
         return;
     }
 
     directory.replaceChildren();
-    topEight.replaceChildren();
 
-    modules.slice(0, 8).forEach((module) => {
-        const entry = document.createElement("div");
-        entry.className = "directory-item";
+    MACKSIE_MODULES.forEach((module) => {
+        const tile = document.createElement("a");
+        tile.className = "module-tile";
+        tile.href = moduleHref(module);
 
-        const link = document.createElement("a");
-        link.href = "#directory";
-        link.textContent = module.name;
-        link.setAttribute("aria-disabled", "true");
-        link.title = `${module.name} is ${module.status.toLowerCase()}`;
+        const name = document.createElement("strong");
+        name.textContent = module.name;
 
-        const description = document.createElement("p");
-        description.textContent = module.description;
+        const tagline = document.createElement("p");
+        tagline.textContent = module.tagline;
 
         const status = document.createElement("span");
-        status.textContent = module.status;
+        status.className = statusClass(module.status);
+        status.textContent = module.statusLabel;
 
-        entry.append(link, description, status);
-        directory.append(entry);
+        tile.append(name, tagline, status);
+        directory.append(tile);
+    });
+}
 
-        const topItem = document.createElement("div");
-        topItem.className = "top-eight-item";
-        topItem.textContent = module.name;
-        topEight.append(topItem);
+function renderTopEight() {
+    const topEight = document.getElementById("top-eight-grid");
+
+    if (!topEight || typeof MACKSIE_MODULES === "undefined") {
+        return;
+    }
+
+    topEight.replaceChildren();
+
+    const rank = { live: 0, progress: 1, foretold: 2 };
+    const featured = [...MACKSIE_MODULES]
+        .sort((a, b) => rank[a.status] - rank[b.status])
+        .slice(0, 8);
+
+    featured.forEach((module) => {
+        const item = document.createElement("a");
+        item.className = "top-eight-item";
+        item.href = moduleHref(module);
+        item.textContent = module.name;
+        topEight.append(item);
     });
 }
 
@@ -80,11 +102,8 @@ async function loadProfile() {
         if (email && profile.email) {
             email.href = `mailto:${profile.email}`;
         }
-
-        renderModules(profile.modules || fallbackModules);
     } catch (error) {
         console.warn("Using embedded profile data:", error);
-        renderModules(fallbackModules);
     }
 }
 
@@ -121,18 +140,6 @@ function updateVisitorCounter() {
     counter.textContent = String(visits).padStart(6, "0");
 }
 
-function updateModifiedDate() {
-    const target = document.getElementById("last-updated");
-
-    if (!target) {
-        return;
-    }
-
-    const modified = new Date(document.lastModified);
-
-    target.textContent = `Last updated ${modified.toLocaleDateString()}`;
-}
-
 function formatTimestamp(unixSeconds) {
     return new Date(unixSeconds * 1000).toLocaleString();
 }
@@ -148,7 +155,7 @@ function setFormMessage(id, text, ok) {
     element.className = `form-message ${ok ? "ok" : "err"}`;
 }
 
-// -- Wall (posts) ---------------------------------------------------------
+// -- Plaza (posts) ------------------------------------------------------
 
 function renderWall(posts) {
     const feed = document.getElementById("wall-feed");
@@ -162,7 +169,7 @@ function renderWall(posts) {
     if (!posts.length) {
         const empty = document.createElement("p");
         empty.className = "wall-empty";
-        empty.textContent = "The wall stands bare — no word yet inscribed.";
+        empty.textContent = "The Plaza stands quiet — no word yet inscribed.";
         feed.append(empty);
         return;
     }
@@ -204,7 +211,7 @@ async function loadWall() {
         const body = await response.json();
         renderWall(body.posts || []);
     } catch (error) {
-        console.warn("Could not load the wall:", error);
+        console.warn("Could not load the Plaza:", error);
     }
 }
 
@@ -231,7 +238,7 @@ async function submitPost() {
         }
 
         textarea.value = "";
-        setFormMessage("compose-message", "Inscribed upon the wall.", true);
+        setFormMessage("compose-message", "Inscribed upon the Plaza.", true);
         await loadWall();
     } catch (error) {
         setFormMessage("compose-message", `The posting failed: ${error.message}`, false);
@@ -402,9 +409,10 @@ function wireEvents() {
     }
 }
 
+renderModuleDirectory();
+renderTopEight();
 loadProfile();
 updateVisitorCounter();
-updateModifiedDate();
 updateClock();
 setInterval(updateClock, 1000);
 

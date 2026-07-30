@@ -1,20 +1,31 @@
+/* Macksie — the Charter Skin ------------------------------------------------
+   One retro personal keep, one palette: gold and black, medieval and
+   handmade. No corporate blue, no purple, no pink — just the realm's own
+   colors, everywhere, on every page. */
+
 :root {
     color-scheme: dark;
-    --navy: #003399;
-    --deep-blue: #001f66;
-    --yahoo-purple: #5f1696;
-    --yellow: #ffe500;
-    --orange: #ff7a00;
-    --cyan: #00e5ff;
-    --hot-pink: #ff2bd6;
-    --lime: #65ff57;
-    --panel: #f7f7ff;
-    --ink: #11142a;
-    --border: #1f4da0;
+    --gold: #f5c518;
+    --gold-bright: #ffe76c;
+    --gold-deep: #d89214;
+    --gold-dim: #8c690d;
+    --paper: #fff4c4;
+    --ink: #171207;
+    --black: #080704;
+    --black-soft: #15120a;
+    --wax: #9d2418;
+    --wax-bright: #c23521;
+    --live: #4a9c3d;
+    --progress: var(--gold);
+    --foretold: #8c7a4a;
 }
 
 * {
     box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 html {
@@ -24,24 +35,25 @@ html {
 body {
     margin: 0;
     min-width: 320px;
-    color: #f6f7ff;
+    color: #fff7d6;
     font-family: Arial, Helvetica, sans-serif;
     background:
-        radial-gradient(circle at 10px 10px, #ffffff 1px, transparent 2px)
+        linear-gradient(rgba(245, 197, 24, .035) 1px, transparent 1px)
             0 0 / 42px 42px,
-        radial-gradient(circle at 30px 25px, #707bff 1px, transparent 2px)
-            0 0 / 55px 55px,
-        linear-gradient(135deg, #03051a, #111653 45%, #050619);
+        linear-gradient(90deg, rgba(245, 197, 24, .035) 1px, transparent 1px)
+            0 0 / 42px 42px,
+        radial-gradient(circle at 50% 0, #392d0a, transparent 38rem),
+        var(--black);
     background-attachment: fixed;
 }
 
 a {
-    color: #0037c4;
+    color: var(--gold-deep);
     font-weight: bold;
 }
 
 a:hover {
-    color: #e00072;
+    color: var(--wax);
     text-decoration-style: wavy;
 }
 
@@ -61,8 +73,8 @@ textarea {
     font: bold 11px "Courier New", monospace;
     background: repeating-linear-gradient(
         -45deg,
-        #ffe500,
-        #ffe500 12px,
+        var(--gold),
+        var(--gold) 12px,
         #111 12px,
         #111 24px
     );
@@ -70,7 +82,7 @@ textarea {
 
 .browser-warning span {
     padding: 2px 7px;
-    background: #ffe500;
+    background: var(--gold);
 }
 
 .yahoo-bar {
@@ -79,22 +91,27 @@ textarea {
     display: flex;
     align-items: center;
     gap: 25px;
-    color: #111;
-    background: linear-gradient(#fff882, #ffd600);
-    border-top: 3px solid #fff;
-    border-bottom: 5px ridge #8c7400;
+    color: #0a0905;
+    background:
+        linear-gradient(90deg, transparent 49.5%, rgba(0, 0, 0, .08) 50%, transparent 50.5%),
+        linear-gradient(var(--gold-bright), var(--gold));
+    border-top: 3px solid #fff5b3;
+    border-bottom: 5px ridge #806000;
 }
 
 .yahoo-logo {
-    color: #d60000;
+    color: #0a0905;
     font-family: Georgia, serif;
     font-size: clamp(25px, 4vw, 42px);
-    font-style: italic;
     font-weight: 900;
-    letter-spacing: -3px;
+    letter-spacing: -.08em;
     text-decoration: none;
-    text-shadow: 2px 2px #fff;
+    text-shadow: 2px 2px var(--gold-bright);
     transform: rotate(-3deg);
+}
+
+.yahoo-logo::first-letter {
+    color: var(--wax);
 }
 
 .yahoo-bar nav {
@@ -105,8 +122,17 @@ textarea {
 }
 
 .yahoo-bar nav a {
-    color: #00157a;
-    font-size: 13px;
+    color: #161005;
+    font-family: "Courier New", monospace;
+    font-size: 12px;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.yahoo-bar nav a:hover,
+.yahoo-bar nav a[aria-current="page"] {
+    color: var(--wax);
+    text-decoration: underline wavy;
 }
 
 .tiny-status {
@@ -118,17 +144,17 @@ textarea {
     width: 9px;
     height: 9px;
     display: inline-block;
-    background: #00b82e;
-    border: 1px solid #004d14;
+    background: var(--live);
+    border: 1px solid #163d0f;
     border-radius: 50%;
-    box-shadow: 0 0 8px #00ff40;
+    box-shadow: 0 0 8px var(--live);
 }
 
 .ticker {
     overflow: hidden;
-    color: #fff;
-    background: #161616;
-    border-bottom: 2px solid var(--cyan);
+    color: var(--gold);
+    background: var(--black);
+    border-bottom: 2px solid var(--gold);
     font: bold 12px "Courier New", monospace;
 }
 
@@ -151,6 +177,7 @@ textarea {
 .page-shell {
     width: min(1460px, calc(100% - 24px));
     margin: 18px auto 50px;
+    border-inline: 1px solid rgba(245, 197, 24, .18);
 }
 
 .hero {
@@ -163,49 +190,58 @@ textarea {
     position: relative;
     overflow: hidden;
     background:
-        linear-gradient(90deg, rgba(0, 0, 0, .78), rgba(0, 0, 70, .25)),
+        linear-gradient(90deg, rgba(0, 0, 0, .92), rgba(40, 29, 3, .55)),
         repeating-linear-gradient(
             0deg,
-            transparent 0,
-            transparent 5px,
-            rgba(255, 255, 255, .05) 6px
+            transparent 0 5px,
+            rgba(245, 197, 24, .05) 6px
         ),
-        linear-gradient(135deg, #5900a7, #0039a9 52%, #0099a8);
-    border: 5px ridge #bfceff;
+        radial-gradient(circle at 88% 30%, #55400b, transparent 24rem),
+        var(--black-soft);
+    border: 5px ridge;
+    border-color: var(--gold-bright) #735500 #735500 var(--gold-bright);
     box-shadow:
-        0 0 0 5px #121212,
-        0 0 30px rgba(0, 229, 255, .55);
+        0 0 0 5px #121009,
+        0 0 30px rgba(245, 197, 24, .22);
 }
 
 .hero::after {
     content: "★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦";
     position: absolute;
     inset: 15px 20px auto auto;
-    color: var(--yellow);
+    color: var(--gold);
     letter-spacing: 9px;
     transform: rotate(4deg);
 }
 
 .eyebrow {
     margin: 0;
-    color: var(--yellow);
+    color: var(--gold);
     font: bold 14px "Courier New", monospace;
     letter-spacing: 4px;
 }
 
+.hero h1,
+.myspace-box > h2,
+.blurb h3,
+.bulletin h2 {
+    font-family: Georgia, "Times New Roman", serif;
+}
+
 .hero h1 {
     margin: 5px 0;
-    color: #fff;
-    font-size: clamp(44px, 9vw, 108px);
-    line-height: .78;
-    letter-spacing: -6px;
+    color: var(--paper);
+    font-size: clamp(40px, 8vw, 96px);
+    line-height: .82;
+    letter-spacing: -4px;
     text-shadow:
-        4px 4px 0 #001e66,
-        7px 7px 0 #ff1bb9;
+        4px 4px 0 #2c2104,
+        7px 7px 0 var(--wax);
 }
 
 .hero h1 span {
-    color: var(--yellow);
+    color: var(--gold);
+    text-shadow: 3px 3px #000;
 }
 
 .hero-tagline {
@@ -218,9 +254,10 @@ textarea {
     min-width: 210px;
     padding: 22px;
     text-align: center;
-    color: #111;
-    background: var(--yellow);
-    border: 5px double #111;
+    color: #0a0905;
+    background: var(--gold);
+    border: 5px double;
+    border-color: #fff2a0 #735700 #735700 #fff2a0;
     transform: rotate(3deg);
     box-shadow: 9px 9px 0 rgba(0, 0, 0, .55);
 }
@@ -249,19 +286,12 @@ textarea {
 .retro-divider {
     height: 18px;
     margin: 15px 0;
-    background:
-        linear-gradient(
-            90deg,
-            var(--yellow) 0 12.5%,
-            var(--hot-pink) 12.5% 25%,
-            var(--cyan) 25% 37.5%,
-            var(--lime) 37.5% 50%,
-            var(--yellow) 50% 62.5%,
-            var(--hot-pink) 62.5% 75%,
-            var(--cyan) 75% 87.5%,
-            var(--lime) 87.5% 100%
-        );
-    border: 3px outset #fff;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--gold) 0 18px,
+        var(--black) 18px 36px
+    );
+    border: 3px outset #fff5b3;
 }
 
 .three-column-layout {
@@ -278,21 +308,30 @@ textarea {
     gap: 14px;
 }
 
+.myspace-box,
+.music-player,
+.bulletin,
+.counter-box,
+.node-monitor {
+    box-shadow: 7px 7px 0 rgba(245, 197, 24, .12);
+}
+
 .myspace-box {
     overflow: hidden;
     color: var(--ink);
-    background: var(--panel);
-    border: 3px solid #7896d2;
-    box-shadow: 4px 4px 0 rgba(0, 0, 0, .5);
+    background:
+        repeating-linear-gradient(0deg, transparent 0 25px, rgba(99, 68, 0, .045) 26px),
+        var(--paper);
+    border: 3px solid var(--gold-dim);
 }
 
 .myspace-box > h2 {
     margin: 0;
     padding: 7px 9px;
-    color: #fff;
+    color: #0c0903;
     font-size: 15px;
-    background: linear-gradient(#3d73c9, var(--navy));
-    border-bottom: 2px solid #001a56;
+    background: var(--gold);
+    border-bottom: 2px solid #7c5d00;
 }
 
 .profile-card {
@@ -306,8 +345,8 @@ textarea {
 .profile-photo {
     margin: 13px;
     padding: 5px;
-    background: #fff;
-    border: 2px solid #111;
+    background: var(--black);
+    border: 2px solid var(--gold);
 }
 
 .profile-photo img {
@@ -317,8 +356,9 @@ textarea {
 
 .quote {
     margin: 12px;
-    color: #b50000;
-    font-family: "Comic Sans MS", cursive;
+    color: var(--wax);
+    font-family: Georgia, serif;
+    font-style: italic;
     font-weight: bold;
     text-align: center;
 }
@@ -332,17 +372,32 @@ textarea {
     display: grid;
     grid-template-columns: 75px 1fr;
     padding: 4px 0;
-    border-bottom: 1px dotted #8c8c8c;
+    border-bottom: 1px dotted rgba(89, 61, 0, .35);
 }
 
 .profile-facts dt {
-    color: #555;
+    color: #6b551d;
     font-weight: bold;
 }
 
 .profile-facts dd {
     margin: 0;
     font-weight: bold;
+}
+
+.block-signal {
+    margin-top: 7px;
+    padding: 9px 6px !important;
+    color: #0b0904;
+    background: var(--gold);
+    border: 2px solid #151005 !important;
+}
+
+.block-explainer {
+    margin: 8px 0 0;
+    padding: 0 13px;
+    font: 10px/1.35 "Courier New", monospace;
+    color: #6b551d;
 }
 
 .contact-grid {
@@ -354,11 +409,11 @@ textarea {
 
 .contact-grid a {
     padding: 7px 5px;
-    color: #002c9f;
+    color: #0a0905;
     font-size: 11px;
     text-align: center;
-    background: #dce7ff;
-    border: 2px outset #fff;
+    background: var(--gold);
+    border: 2px outset #fff0a0;
     text-decoration: none;
 }
 
@@ -376,22 +431,22 @@ textarea {
 .interest-table td {
     padding: 8px;
     vertical-align: top;
-    border: 1px solid #b6c6ea;
+    border: 1px solid rgba(140, 105, 13, .35);
 }
 
 .interest-table th {
     width: 70px;
-    color: #ff5300;
+    color: #0a0905;
     text-align: left;
-    background: #dce7ff;
+    background: #e8bc20;
 }
 
 .counter-box {
     padding: 14px;
     text-align: center;
-    color: #00ff55;
-    background: #050505;
-    border: 4px ridge #d0d0d0;
+    color: var(--gold);
+    background: var(--black);
+    border: 4px ridge var(--gold-dim);
     font-family: "Courier New", monospace;
 }
 
@@ -404,11 +459,11 @@ textarea {
     display: inline-block;
     margin: 8px;
     padding: 5px 8px;
-    color: #ff3434;
+    color: var(--wax-bright);
     font-size: 24px;
     letter-spacing: 5px;
     background: #160000;
-    border: 2px inset #aaa;
+    border: 2px inset var(--gold-dim);
 }
 
 .blurb {
@@ -416,12 +471,12 @@ textarea {
 }
 
 .blurb + .blurb {
-    border-top: 1px dashed #8d9ec4;
+    border-top: 1px dashed rgba(140, 105, 13, .5);
 }
 
 .blurb h3 {
     margin: 0 0 5px;
-    color: #ff4f00;
+    color: var(--wax);
     font-size: 15px;
 }
 
@@ -433,36 +488,30 @@ textarea {
 
 .bulletin {
     padding: 17px;
-    color: #101010;
-    background:
-        linear-gradient(rgba(255, 255, 255, .94), rgba(255, 255, 255, .94)),
-        repeating-linear-gradient(
-            0deg,
-            transparent 0 26px,
-            #9cc2ff 27px
-        );
-    border: 4px double #ff7600;
+    color: var(--ink);
+    background: #fff0a3;
+    border: 4px double var(--wax);
     box-shadow: 5px 5px 0 rgba(0, 0, 0, .5);
 }
 
 .bulletin-title {
     margin: -17px -17px 16px;
     padding: 6px 12px;
-    color: #fff;
-    background: #ff6500;
+    color: #fff6cc;
+    background: var(--wax);
     font-size: 12px;
     font-weight: bold;
 }
 
 .bulletin h2 {
     margin: 0 0 10px;
-    color: #0037a5;
+    color: var(--wax);
     font: bold 27px Georgia, serif;
 }
 
 .bulletin-meta {
     margin-top: 13px;
-    color: #666;
+    color: #6b551d;
     font-size: 11px;
 }
 
@@ -471,7 +520,7 @@ textarea {
     display: grid;
     grid-template-columns: 95px 1fr;
     gap: 12px;
-    border-bottom: 1px dotted #7b8ab1;
+    border-bottom: 1px dotted rgba(89, 61, 0, .3);
 }
 
 .blog-entry:last-child {
@@ -479,14 +528,14 @@ textarea {
 }
 
 .blog-entry time {
-    color: #f04600;
+    color: var(--wax);
     font-size: 11px;
     font-weight: bold;
 }
 
 .blog-entry h3 {
     margin: 0 0 5px;
-    color: #003bb0;
+    color: var(--gold-deep);
     font-size: 16px;
 }
 
@@ -496,18 +545,22 @@ textarea {
     line-height: 1.5;
 }
 
+.music-player,
+.node-monitor {
+    color: #fff1af;
+    background: var(--black-soft);
+    border: 5px ridge var(--gold);
+}
+
 .music-player {
     padding: 14px;
-    color: #e5f7ff;
-    background: linear-gradient(#444, #080808);
-    border: 5px ridge #b7b7b7;
 }
 
 .music-screen {
     padding: 13px;
-    color: #63ff5f;
-    background: #031505;
-    border: 3px inset #aaa;
+    color: var(--gold);
+    background: #151005;
+    border: 3px inset var(--gold-dim);
     font-family: "Courier New", monospace;
 }
 
@@ -519,7 +572,7 @@ textarea {
 
 .music-screen strong {
     margin: 7px 0;
-    color: #7effff;
+    color: var(--gold-bright);
 }
 
 .player-controls {
@@ -531,10 +584,16 @@ textarea {
 .player-controls button,
 .win98-button {
     padding: 6px 12px;
-    color: #000;
-    background: #c6c6c6;
-    border: 3px outset #fff;
+    color: #0a0905;
+    background: var(--gold);
+    border: 3px outset #fff0a0;
     font-weight: bold;
+}
+
+.player-controls button:disabled {
+    cursor: not-allowed;
+    filter: grayscale(.35);
+    opacity: .62;
 }
 
 .equalizer {
@@ -547,7 +606,7 @@ textarea {
 .equalizer i {
     width: 8%;
     min-height: 7px;
-    background: linear-gradient(#ff3434, #ffe600, #42ff43);
+    background: linear-gradient(var(--wax-bright), var(--gold), var(--gold-bright));
     animation: equalize 1s ease-in-out infinite alternate;
 }
 
@@ -571,8 +630,17 @@ textarea {
 
 .music-player p {
     margin-bottom: 0;
-    color: #ccc;
+    color: #cbb877;
     font-size: 11px;
+}
+
+.coming-soon-ribbon {
+    margin: 6px 0;
+    color: #0a0905;
+    background: var(--gold);
+    font: 700 10px/1.8 "Courier New", monospace;
+    letter-spacing: .08em;
+    text-align: center;
 }
 
 .guestbook {
@@ -583,12 +651,13 @@ textarea {
     margin: 12px;
     padding: 10px;
     background: #fff7c6;
-    border: 1px dashed #9c7900;
+    border: 1px dashed var(--gold-dim);
 }
 
 .guestbook-entry p {
     margin: 4px 0 0;
-    font-family: "Comic Sans MS", cursive;
+    font-family: Georgia, serif;
+    font-style: italic;
 }
 
 .guestbook-form {
@@ -596,14 +665,14 @@ textarea {
     padding-top: 10px;
     display: grid;
     gap: 8px;
-    border-top: 1px dashed #9c7900;
+    border-top: 1px dashed var(--gold-dim);
 }
 
 .guestbook-form input,
 .guestbook-form textarea {
     padding: 7px;
     font: 13px Arial, sans-serif;
-    border: 2px inset #888;
+    border: 2px inset var(--gold-dim);
 }
 
 .guestbook-form textarea {
@@ -613,7 +682,7 @@ textarea {
 
 .wall-empty {
     margin: 12px;
-    color: #555;
+    color: #6b551d;
     font-size: 12px;
 }
 
@@ -623,8 +692,8 @@ textarea {
     padding: 10px;
     display: grid;
     gap: 8px;
-    background: #eef3ff;
-    border: 1px dashed #7896d2;
+    background: rgba(245, 197, 24, .12);
+    border: 1px dashed var(--gold-dim);
 }
 
 .login-box {
@@ -637,7 +706,7 @@ textarea {
 .compose-box textarea {
     padding: 7px;
     font: 13px Arial, sans-serif;
-    border: 2px inset #888;
+    border: 2px inset var(--gold-dim);
 }
 
 .compose-box textarea {
@@ -649,8 +718,8 @@ textarea {
     display: inline-block;
     margin-bottom: 4px;
     padding: 1px 6px;
-    color: #fff;
-    background: #244a9c;
+    color: #fff6cc;
+    background: var(--wax);
     font: bold 9px "Courier New", monospace;
 }
 
@@ -660,30 +729,30 @@ textarea {
 }
 
 .form-message.ok {
-    color: #1a7a1a;
+    color: var(--live);
 }
 
 .form-message.err {
-    color: #b50000;
+    color: var(--wax-bright);
 }
 
 .directory-box {
-    color: #161616;
-    background: #fff;
-    border: 4px ridge #b0b0b0;
+    color: var(--ink);
+    background: var(--paper);
+    border: 4px ridge var(--gold-dim);
 }
 
 .directory-header {
     padding: 9px;
-    color: #111;
-    background: linear-gradient(#fff875, #ffd600);
-    border-bottom: 2px solid #987b00;
+    color: #0a0905;
+    background: linear-gradient(var(--gold-bright), var(--gold));
+    border-bottom: 2px solid #7c5d00;
     font: bold 13px Arial, sans-serif;
 }
 
 .directory-header span {
     margin-right: 7px;
-    color: #d10000;
+    color: var(--wax);
     font: italic 24px Georgia, serif;
 }
 
@@ -695,18 +764,23 @@ textarea {
 .directory-item {
     padding: 9px 10px;
     position: relative;
-    border-top: 1px solid #d4d4d4;
+    border-top: 1px solid rgba(140, 105, 13, .3);
 }
 
 .directory-item a {
-    color: #4d0694;
+    color: var(--wax);
     font-family: Georgia, serif;
     font-size: 17px;
+    text-decoration: none;
+}
+
+.directory-item a:hover {
+    text-decoration: underline wavy;
 }
 
 .directory-item p {
     margin: 3px 0;
-    padding-right: 57px;
+    padding-right: 68px;
     font-size: 11px;
 }
 
@@ -715,9 +789,26 @@ textarea {
     position: absolute;
     top: 10px;
     right: 7px;
-    color: #fff;
-    background: #244a9c;
+    color: #fff6cc;
+    background: var(--foretold);
     font: bold 8px "Courier New", monospace;
+    white-space: nowrap;
+}
+
+.directory-item span.status-live {
+    color: #ecffe9;
+    background: var(--live);
+}
+
+.directory-item span.status-progress {
+    color: #0a0905;
+    background: var(--progress);
+}
+
+.directory-item a[aria-disabled="true"]::after {
+    content: " · SOON";
+    color: var(--wax);
+    font: 700 9px "Courier New", monospace;
 }
 
 .top-eight {
@@ -736,42 +827,43 @@ textarea {
     padding: 7px;
     display: grid;
     place-items: center;
-    color: #fff;
+    color: #0a0905;
     text-align: center;
     background:
-        linear-gradient(135deg, rgba(255, 255, 255, .15), transparent),
-        #291177;
-    border: 3px outset #a7bfff;
-    font: bold 12px "Comic Sans MS", cursive;
+        linear-gradient(135deg, rgba(255, 255, 255, .25), transparent),
+        var(--gold);
+    border: 3px outset #fff0a0;
+    font: bold 12px Georgia, serif;
 }
 
 .top-eight-item:nth-child(2n) {
-    background-color: #005f8e;
+    background-color: var(--gold-deep);
 }
 
 .top-eight-item:nth-child(3n) {
-    background-color: #861062;
+    background-color: var(--wax-bright);
+    color: #fff6cc;
 }
 
 .geo-box {
     padding: 12px;
-    color: #fff;
+    color: #fff7d6;
     background:
-        linear-gradient(rgba(34, 0, 77, .83), rgba(34, 0, 77, .83)),
-        radial-gradient(circle, #fff 1px, transparent 2px)
+        linear-gradient(rgba(21, 16, 5, .88), rgba(21, 16, 5, .88)),
+        radial-gradient(circle, var(--gold) 1px, transparent 2px)
             0 0 / 18px 18px;
-    border: 4px ridge #ff61eb;
+    border: 4px ridge var(--gold);
 }
 
 .geo-box h2 {
     margin: 0;
-    color: var(--yellow);
-    font-family: "Comic Sans MS", cursive;
-    text-shadow: 2px 2px #f000a8;
+    color: var(--gold);
+    font-family: Georgia, serif;
+    text-shadow: 2px 2px var(--wax);
 }
 
 .geo-box a {
-    color: #75ffff;
+    color: var(--gold-bright);
 }
 
 .construction-strip {
@@ -779,57 +871,56 @@ textarea {
     margin: 12px 0;
     background: repeating-linear-gradient(
         -45deg,
-        #ffd400 0 10px,
-        #111 10px 20px
+        var(--gold) 0 10px,
+        var(--black) 10px 20px
     );
-    border: 2px outset #ddd;
+    border: 2px outset var(--gold-dim);
 }
 
 .small-copy {
     font-size: 10px;
     line-height: 1.5;
+    color: #cbb877;
 }
 
 .node-monitor {
     padding: 10px;
-    color: #55ff77;
-    background: #040904;
-    border: 4px inset #aaa;
     font: bold 11px "Courier New", monospace;
 }
 
 .node-monitor h2 {
     margin: 0 0 10px;
-    color: #fff;
+    color: var(--gold);
     font-size: 14px;
+    font-family: Georgia, serif;
 }
 
 .node-monitor div {
     padding: 5px 0;
     display: flex;
     justify-content: space-between;
-    border-bottom: 1px dotted #185521;
+    border-bottom: 1px dotted rgba(245, 197, 24, .18);
 }
 
 .green {
-    color: #4dff54;
+    color: var(--live);
 }
 
 .yellow {
-    color: #ffe600;
+    color: var(--gold);
 }
 
 .blue {
-    color: #62d8ff;
+    color: var(--gold-bright);
 }
 
 footer {
     margin-top: 18px;
     padding: 18px;
-    color: #dbe4ff;
+    color: #fff7d6;
     text-align: center;
-    background: rgba(0, 0, 30, .9);
-    border: 4px ridge #a9b8e3;
+    background: rgba(21, 16, 5, .92);
+    border: 4px ridge var(--gold-dim);
     font: 11px "Courier New", monospace;
 }
 
@@ -842,10 +933,184 @@ footer {
 
 .footer-buttons span {
     padding: 4px 7px;
-    color: #fff;
-    background: #1c3488;
-    border: 2px outset #91a8ff;
+    color: #0a0905;
+    background: var(--gold);
+    border: 2px outset #fff0a0;
     font-size: 9px;
+}
+
+/* Module directory grid (Manor's full 17-module survey) ------------------- */
+
+.module-grid {
+    padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.module-tile {
+    padding: 12px;
+    display: block;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--paper);
+    border: 3px outset var(--gold);
+    position: relative;
+}
+
+.module-tile:hover {
+    border-style: inset;
+    background: #fff0a3;
+}
+
+.module-tile strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--wax);
+    font: bold 16px Georgia, serif;
+}
+
+.module-tile p {
+    margin: 0;
+    padding-right: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.module-tile span {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 5px;
+    color: #fff6cc;
+    background: var(--foretold);
+    font: bold 8px "Courier New", monospace;
+}
+
+.module-tile span.status-live {
+    color: #ecffe9;
+    background: var(--live);
+}
+
+.module-tile span.status-progress {
+    color: #0a0905;
+    background: var(--progress);
+}
+
+/* Single-module pages (Plaza, Harp, Forge, and the 13 placeholders) ------- */
+
+.module-page {
+    display: grid;
+    gap: 14px;
+}
+
+.module-hero {
+    padding: clamp(20px, 4vw, 40px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    color: var(--paper);
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, .92), rgba(40, 29, 3, .55)),
+        radial-gradient(circle at 88% 30%, #55400b, transparent 24rem),
+        var(--black-soft);
+    border: 5px ridge;
+    border-color: var(--gold-bright) #735500 #735500 var(--gold-bright);
+    box-shadow: 0 0 0 5px #121009, 0 0 30px rgba(245, 197, 24, .22);
+}
+
+.module-hero h1 {
+    margin: 6px 0;
+    font: bold clamp(34px, 6vw, 64px) Georgia, serif;
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #2c2104, 5px 5px 0 var(--wax);
+}
+
+.module-hero .eyebrow {
+    letter-spacing: 3px;
+}
+
+.module-hero p {
+    max-width: 620px;
+    margin: 10px 0 0;
+    font: bold 15px "Courier New", monospace;
+}
+
+.module-status-badge {
+    min-width: 190px;
+    padding: 18px;
+    text-align: center;
+    color: #0a0905;
+    background: var(--foretold);
+    border: 5px double #fff2a0;
+    box-shadow: 9px 9px 0 rgba(0, 0, 0, .55);
+}
+
+.module-status-badge.status-live {
+    background: var(--live);
+    color: #ecffe9;
+}
+
+.module-status-badge.status-progress {
+    background: var(--gold);
+}
+
+.module-status-badge strong,
+.module-status-badge small {
+    display: block;
+}
+
+.module-status-badge strong {
+    margin: 5px 0;
+    font-size: 20px;
+}
+
+.module-body {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+@media (max-width: 780px) {
+    .module-body {
+        grid-template-columns: 1fr;
+    }
+}
+
+.module-cta {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 10px 18px;
+    color: #0a0905;
+    background: var(--gold);
+    border: 3px outset #fff0a0;
+    font: bold 13px "Courier New", monospace;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.module-cta:hover {
+    border-style: inset;
+}
+
+.related-modules {
+    display: grid;
+    gap: 8px;
+}
+
+.related-modules a {
+    padding: 8px;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--paper);
+    border: 2px solid var(--gold-dim);
+    font-size: 12px;
+}
+
+.related-modules a:hover {
+    background: #fff0a3;
 }
 
 @media (max-width: 1050px) {
@@ -874,12 +1139,14 @@ footer {
         display: none;
     }
 
-    .hero {
+    .hero,
+    .module-hero {
         align-items: flex-start;
         flex-direction: column;
     }
 
-    .hero-badge {
+    .hero-badge,
+    .module-status-badge {
         min-width: 0;
         width: 100%;
         transform: none;
@@ -907,239 +1174,4 @@ footer {
         animation-iteration-count: 1 !important;
         scroll-behavior: auto !important;
     }
-}
-
-/* The Charter Skin -------------------------------------------------------
-   Retro personal keep, governed by Macksie's permanent yellow-and-black
-   visual constitution. The loud local personality stays; the corporate
-   purple and blue do not. */
-
-:root {
-    --navy: #15120a;
-    --deep-blue: #080704;
-    --yahoo-purple: #6f5511;
-    --yellow: #f5c518;
-    --orange: #d89214;
-    --cyan: #fff0a3;
-    --hot-pink: #c23521;
-    --lime: #d9ff55;
-    --panel: #fff4c4;
-    --ink: #171207;
-    --border: #8c690d;
-    --charter-gold: #f5c518;
-    --charter-paper: #fff4c4;
-    --charter-wax: #9d2418;
-}
-
-body {
-    color: #fff7d6;
-    background:
-        linear-gradient(rgba(245, 197, 24, .035) 1px, transparent 1px)
-            0 0 / 42px 42px,
-        linear-gradient(90deg, rgba(245, 197, 24, .035) 1px, transparent 1px)
-            0 0 / 42px 42px,
-        radial-gradient(circle at 50% 0, #392d0a, transparent 38rem),
-        #080704;
-}
-
-a {
-    color: #5a3e00;
-}
-
-a:hover {
-    color: var(--charter-wax);
-}
-
-.yahoo-bar {
-    color: #0a0905;
-    background:
-        linear-gradient(90deg, transparent 49.5%, rgba(0, 0, 0, .08) 50%, transparent 50.5%),
-        linear-gradient(#ffe76c, var(--charter-gold));
-    border-top-color: #fff5b3;
-    border-bottom-color: #806000;
-}
-
-.yahoo-logo {
-    color: #0a0905;
-    font-style: normal;
-    letter-spacing: -.08em;
-    text-shadow: 2px 2px #ffe96f;
-}
-
-.yahoo-logo::first-letter {
-    color: var(--charter-wax);
-}
-
-.yahoo-bar nav a {
-    color: #161005;
-    font-family: "Courier New", monospace;
-    text-transform: uppercase;
-}
-
-.ticker {
-    color: var(--charter-gold);
-    background: #080704;
-    border-color: var(--charter-gold);
-}
-
-.page-shell {
-    border-inline: 1px solid rgba(245, 197, 24, .18);
-}
-
-.hero {
-    background:
-        linear-gradient(90deg, rgba(0, 0, 0, .92), rgba(40, 29, 3, .55)),
-        repeating-linear-gradient(
-            0deg,
-            transparent 0 5px,
-            rgba(245, 197, 24, .05) 6px
-        ),
-        radial-gradient(circle at 88% 30%, #55400b, transparent 24rem),
-        #090704;
-    border-color: #ffe878 #735500 #735500 #ffe878;
-    box-shadow:
-        0 0 0 5px #121009,
-        0 0 30px rgba(245, 197, 24, .22);
-}
-
-.hero h1,
-.myspace-box > h2,
-.blurb h3,
-.bulletin h2 {
-    font-family: Georgia, "Times New Roman", serif;
-}
-
-.hero h1 span {
-    color: var(--charter-gold);
-    text-shadow: 3px 3px #000;
-}
-
-.hero h1 {
-    color: #fff4c4;
-    text-shadow:
-        4px 4px 0 #2c2104,
-        7px 7px 0 #9d2418;
-}
-
-.hero-badge {
-    color: #0a0905;
-    background: var(--charter-gold);
-    border-color: #fff2a0 #735700 #735700 #fff2a0;
-}
-
-.retro-divider {
-    background: repeating-linear-gradient(
-        90deg,
-        var(--charter-gold) 0 18px,
-        #080704 18px 36px
-    );
-}
-
-.myspace-box,
-.music-player,
-.bulletin,
-.counter-box,
-.node-monitor,
-.browser-window {
-    border-radius: 0;
-    box-shadow: 7px 7px 0 rgba(245, 197, 24, .12);
-}
-
-.myspace-box {
-    color: var(--ink);
-    background:
-        repeating-linear-gradient(0deg, transparent 0 25px, rgba(99, 68, 0, .045) 26px),
-        var(--charter-paper);
-    border-color: var(--border);
-}
-
-.myspace-box > h2 {
-    color: #0c0903;
-    background: var(--charter-gold);
-    border-bottom-color: #7c5d00;
-}
-
-.profile-photo {
-    background: #0a0905;
-    border-color: var(--charter-gold);
-}
-
-.profile-facts div {
-    border-bottom-color: rgba(89, 61, 0, .25);
-}
-
-.block-signal {
-    margin-top: 7px;
-    padding: 9px 6px !important;
-    color: #0b0904;
-    background: var(--charter-gold);
-    border: 2px solid #151005 !important;
-}
-
-.block-explainer {
-    margin: 8px 0 0;
-    font: 10px/1.35 "Courier New", monospace;
-}
-
-.contact-grid a,
-.win98-button {
-    color: #0a0905;
-    background: var(--charter-gold);
-    border-color: #fff0a0 #715500 #715500 #fff0a0;
-}
-
-.interest-table th {
-    color: #0a0905;
-    background: #e8bc20;
-}
-
-.bulletin {
-    color: #171207;
-    background: #fff0a3;
-    border-color: var(--charter-wax);
-}
-
-.bulletin-title {
-    color: #fff6cc;
-    background: var(--charter-wax);
-}
-
-.music-player,
-.node-monitor {
-    color: #fff1af;
-    background: #0b0904;
-    border-color: var(--charter-gold);
-}
-
-.music-screen {
-    color: var(--charter-gold);
-    background: #151005;
-    border-color: #7b5d08;
-}
-
-.player-controls button:disabled {
-    cursor: not-allowed;
-    filter: grayscale(.25);
-    opacity: .62;
-}
-
-.coming-soon-ribbon {
-    margin: 6px 0;
-    color: #0a0905;
-    background: var(--charter-gold);
-    font: 700 10px/1.8 "Courier New", monospace;
-    letter-spacing: .08em;
-    text-align: center;
-}
-
-.directory-item a[aria-disabled="true"]::after {
-    content: " · SOON";
-    color: var(--charter-wax);
-    font: 700 9px "Courier New", monospace;
-}
-
-.footer-buttons span {
-    color: #0a0905;
-    background: var(--charter-gold);
-    border-color: #fff0a0 #715500 #715500 #fff0a0;
 }

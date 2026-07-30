@@ -8,46 +8,5 @@
   "about": "I, Maxwell, do build Macksie: an open-source, self-hosted personal internet where every soul owns their own identity, files, communion, and digital life.",
   "mission": "To bring back the joy and character of the old web — with modern privacy, creator ownership, coin paid direct, and no corporate landlord.",
   "email": "maxwell@macksie.com",
-  "modules": [
-    {
-      "name": "Com",
-      "description": "Messages, calls, companies and private communion.",
-      "status": "UNDER SIEGE OF WORK"
-    },
-    {
-      "name": "Files",
-      "description": "Thy own cloud, scrolls, portraits and backups.",
-      "status": "FORETOLD"
-    },
-    {
-      "name": "Music",
-      "description": "Creator-owned minstrelsy, feeds and direct Lightning support.",
-      "status": "FORETOLD"
-    },
-    {
-      "name": "Video",
-      "description": "Creator-owned moving pictures, the original never surrendered.",
-      "status": "FORETOLD"
-    },
-    {
-      "name": "Arcade",
-      "description": "Games, servers, emulators and automatic netplay.",
-      "status": "FORETOLD"
-    },
-    {
-      "name": "Software",
-      "description": "Open-source discovery, publishing and funding.",
-      "status": "FORETOLD"
-    },
-    {
-      "name": "Pay",
-      "description": "Direct noncustodial Lightning payments and splits.",
-      "status": "FORETOLD"
-    },
-    {
-      "name": "Relay",
-      "description": "Resilient offline and emergency communion.",
-      "status": "AWAITING ITS HOUR"
-    }
-  ]
+  "modules": []
 }

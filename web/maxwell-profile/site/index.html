@@ -8,52 +8,25 @@
     >
     <meta
         name="description"
-        content="My lord Maxwell's public Macksie profile and personal keep."
+        content="My lord Maxwell's public Macksie profile and personal keep — the Manor, launcher to seventeen medieval-themed modules."
     >
 
-    <title>Maxwell's Macksie — My Lord's Corner of the Realm</title>
+    <title>Maxwell's Macksie — The Manor</title>
 
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
+    <script src="/assets/modules-data.js" defer></script>
+    <script src="/assets/chrome.js" defer></script>
     <script src="/site.js" defer></script>
 </head>
 
 <body>
-    <div class="browser-warning">
-        <span>★ BEST BEHELD UPON THY OWN MACHINE ★</span>
-        <span>NO SPIES · NO WORDPRESS · NO CORPORATE LANDLORD</span>
-    </div>
-
-    <header class="yahoo-bar">
-        <a class="yahoo-logo" href="/">MACKSIE!</a>
-
-        <nav aria-label="Directory navigation">
-            <a href="#profile">My Lord's Page</a>
-            <a href="#blurbs">Proclamations</a>
-            <a href="#blog">Chronicle</a>
-            <a href="#music">Minstrelsy</a>
-            <a href="#directory">Directory</a>
-            <a href="#guestbook">Guestbook</a>
-        </nav>
-
-        <span class="tiny-status">
-            <span class="status-light"></span>
-            KEEP OF MY LORD
-        </span>
-    </header>
-
-    <div class="ticker" aria-label="Macksie announcement">
-        <div class="ticker-track">
-            HEAR YE, HEAR YE — WELCOME TO MY LORD MAXWELL'S MACKSIE ★ CEASE THY
-            RENTING OF THY DIGITAL LIFE ★ THE PERSONAL INTERNET RETURNS
-            ★ OPEN SOURCE ★ SELF HOSTED ★ CREATOR OWNED ★ LIGHTNING POWERED ★
-        </div>
-    </div>
+    <div id="site-chrome-top"></div>
 
     <main class="page-shell">
         <section class="hero">
             <div>
-                <p class="eyebrow">THOU HAST ENTERED THE KEEP OF</p>
+                <p class="eyebrow">THOU HAST ENTERED THE MANOR OF</p>
                 <h1>MAXWELL'S<br><span>MACKSIE</span></h1>
                 <p id="tagline" class="hero-tagline">
                     My lord's profile. My lord's server. My lord's corner of the realm.
@@ -127,7 +100,7 @@
 
                         <a href="#guestbook">✎ Sign the Guestbook</a>
                         <a href="https://macksie.com">★ Return to Macksie</a>
-                        <a href="#directory">☁ Survey the Holdings</a>
+                        <a href="#realm">☁ Survey the Realm</a>
                     </div>
                 </section>
 
@@ -218,12 +191,14 @@
                     <p>
                         Every subject of Macksie is granted a profile, an
                         identity, a cloud, a means of communion, and a hall of
-                        applications they may truly own and host themselves.
+                        seventeen modules they may truly own and host themselves.
                     </p>
 
                     <p>
                         This page stands as the first public example:
-                        <strong>maxwell.macksie.com</strong>.
+                        <strong>maxwell.macksie.com</strong>. Speak thy mind
+                        in the <a href="/plaza/">Plaza</a>, or browse the full
+                        realm below.
                     </p>
 
                     <div class="bulletin-meta">
@@ -231,80 +206,18 @@
                     </div>
                 </section>
 
-                <section class="myspace-box" id="blog">
-                    <h2>My Lord's Wall</h2>
-
-                    <div id="login-box" class="login-box">
-                        <input
-                            id="login-password"
-                            type="password"
-                            placeholder="Password"
-                            autocomplete="current-password"
-                        >
-                        <button
-                            type="button"
-                            id="login-button"
-                            class="win98-button"
-                        >
-                            ENTER THY SEAL TO POST
-                        </button>
-                        <span id="login-message" class="form-message"></span>
+                <section class="directory-box" id="realm">
+                    <div class="directory-header">
+                        <span>MACKSIE!</span>
+                        SURVEY MY LORD'S REALM — ALL SEVENTEEN MODULES
                     </div>
 
-                    <div id="compose-box" class="compose-box" hidden>
-                        <textarea
-                            id="compose-body"
-                            placeholder="Speak thy mind..."
-                            maxlength="5000"
-                        ></textarea>
-                        <div class="actions">
-                            <button
-                                type="button"
-                                id="compose-submit"
-                                class="win98-button"
-                            >
-                                POST TO THE WALL
-                            </button>
-                            <button
-                                type="button"
-                                id="logout-button"
-                                class="win98-button"
-                            >
-                                TAKE THY LEAVE
-                            </button>
-                        </div>
-                        <span id="compose-message" class="form-message"></span>
-                    </div>
-
-                    <div id="wall-feed" class="wall-feed">
-                        <p class="wall-empty">Summoning the wall…</p>
-                    </div>
-                </section>
-
-                <section class="music-player" id="music">
-                    <div class="music-screen">
-                        <span>NOW SOUNDING</span>
-                        <strong>BUILDING THE INTERNET ANEW</strong>
-                        <small>by my lord Maxwell &amp; Macksie</small>
-                    </div>
-
-                    <div class="player-controls">
-                        <button type="button" disabled title="The minstrel player is coming soon">◀◀</button>
-                        <button type="button" disabled title="The minstrel player is coming soon">▶</button>
-                        <button type="button" disabled title="The minstrel player is coming soon">■</button>
-                        <button type="button" disabled title="The minstrel player is coming soon">▶▶</button>
-                    </div>
-                    <p class="coming-soon-ribbon">MINSTREL PLAYER · COMING SOON</p>
-
-                    <div class="equalizer" aria-hidden="true">
-                        <i></i><i></i><i></i><i></i><i></i>
-                        <i></i><i></i><i></i><i></i><i></i>
-                    </div>
-
-                    <p>
-                        The true creator-owned minstrel player shall connect to
-                        my lord's Macksie node and Podcasting 2.0 feed.
+                    <p class="directory-intro">
+                        Every module of Macksie, in one hall. Live ones await
+                        thee now; the rest are foretold or under siege of work.
                     </p>
+
+                    <div id="module-directory" class="module-grid"></div>
                 </section>
 
                 <section class="myspace-box guestbook" id="guestbook">
@@ -336,25 +249,6 @@
             </section>
 
             <aside class="right-column">
-                <section class="directory-box" id="directory">
-                    <div class="directory-header">
-                        <span>MACKSIE!</span>
-                        DIRECTORY
-                    </div>
-
-                    <p class="directory-intro">
-                        Survey my lord's personal realm.
-                    </p>
-
-                    <div id="module-directory" class="module-directory">
-                        <div class="directory-item">
-                            <a href="#">Com</a>
-                            <p>Messages, calls and private communion.</p>
-                            <span>UNDER SIEGE OF WORK</span>
-                        </div>
-                    </div>
-                </section>
-
                 <section class="myspace-box top-eight">
                     <h2>My Lord's Round Table of Eight</h2>
                     <div id="top-eight-grid"></div>
@@ -365,9 +259,9 @@
 
                     <ul>
                         <li><a href="https://macksie.com">Macksie.com</a></li>
-                        <li><a href="#blog">The Chronicle</a></li>
-                        <li><a href="#directory">Macksie Directory</a></li>
-                        <li><a href="#music">My Lord's Minstrelsy</a></li>
+                        <li><a href="/plaza/">The Plaza</a></li>
+                        <li><a href="/forge/">The Forge</a></li>
+                        <li><a href="/harp/">My Lord's Minstrelsy</a></li>
                     </ul>
 
                     <div class="construction-strip"></div>
@@ -382,22 +276,22 @@
                     <h2>WATCH OF THE KEEP</h2>
 
                     <div>
-                        <span>PROFILE</span>
+                        <span>MANOR</span>
                         <strong class="green">ONLINE</strong>
                     </div>
 
                     <div>
-                        <span>CORE</span>
+                        <span>PLAZA</span>
+                        <strong class="green">ONLINE</strong>
+                    </div>
+
+                    <div>
+                        <span>VAULT (CORE)</span>
                         <strong class="yellow">UNDER SIEGE OF WORK</strong>
                     </div>
 
                     <div>
-                        <span>COM</span>
-                        <strong class="yellow">UNDER SIEGE OF WORK</strong>
-                    </div>
-
-                    <div>
-                        <span>LIGHTNING</span>
+                        <span>TREASURY</span>
                         <strong class="blue">FORETOLD</strong>
                     </div>
 
@@ -408,25 +302,8 @@
                 </section>
             </aside>
         </div>
-
-        <footer>
-            <p>
-                <strong>MAXWELL.MACKSIE.COM</strong>
-                · MADE BY HAND · HELD AT HOME · NO WORDPRESS
-            </p>
-
-            <p>
-                © My Lord Maxwell and Macksie ·
-                <span id="last-updated">Last updated this very eve</span>
-            </p>
-
-            <div class="footer-buttons">
-                <span>OPEN SOURCE</span>
-                <span>SELF HOSTED</span>
-                <span>LIGHTNING READY</span>
-                <span>MADE BY HUMAN HANDS</span>
-            </div>
-        </footer>
     </main>
+
+    <div id="site-chrome-footer"></div>
 </body>
 </html>
