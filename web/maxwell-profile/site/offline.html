@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>This Keep Lies Dark — Macksie</title>
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <style>
+        :root {
+            color-scheme: dark;
+            --gold: #f5c518;
+            --gold-dim: #8c690d;
+            --paper: #fff4c4;
+            --ink: #171207;
+            --black: #080704;
+            --wax: #9d2418;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            color: var(--paper);
+            font-family: Arial, Helvetica, sans-serif;
+            background:
+                radial-gradient(circle at 50% 30%, #2c2104, transparent 40rem),
+                var(--black);
+        }
+
+        main {
+            width: min(560px, 100%);
+            padding: clamp(24px, 5vw, 44px);
+            text-align: center;
+            background: rgba(21, 16, 5, .85);
+            border: 3px solid var(--gold-dim);
+        }
+
+        .torch {
+            font-size: 44px;
+            filter: grayscale(1) opacity(.6);
+        }
+
+        .eyebrow {
+            margin: 14px 0 0;
+            color: var(--wax);
+            font: bold 12px "Courier New", monospace;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 10px 0;
+            font: bold clamp(28px, 6vw, 42px) Georgia, "Times New Roman", serif;
+            color: var(--gold);
+        }
+
+        p {
+            margin: 0 0 14px;
+            font-size: 15px;
+            line-height: 1.6;
+            color: #d8cba0;
+        }
+
+        p:last-of-type { margin-bottom: 0; }
+
+        .actions {
+            margin-top: 22px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 11px 20px;
+            border-radius: 999px;
+            font: bold 13px "Courier New", monospace;
+            text-transform: uppercase;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn.primary { background: var(--gold); color: var(--ink); }
+        .btn.primary:hover { background: #ffe76c; }
+        .btn.secondary { background: transparent; color: var(--gold); border: 1px solid var(--gold-dim); }
+        .btn.secondary:hover { border-color: var(--gold); }
+
+        .fine-print {
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px dashed rgba(245, 197, 24, .25);
+            font-size: 11px;
+            color: #7c7256;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="torch" aria-hidden="true">&#128367;</div>
+        <p class="eyebrow">No Lord Is Home</p>
+        <h1>This Keep Lies Dark.</h1>
+        <p>
+            The node behind this address is not answering — offline, asleep,
+            or simply between one place and the next. No message reaches a
+            keep that is not standing.
+        </p>
+        <p>
+            This is not a company's outage. There is no central server for
+            this address to fail over to — a Macksie identity is only ever
+            as reachable as the device that holds it. When it is quiet, the
+            address falls quiet with it. That is the whole point of owning
+            it yourself, not a flaw in the design.
+        </p>
+        <div class="actions">
+            <a class="btn primary" href="javascript:location.reload()">Knock Again</a>
+            <a class="btn secondary" href="https://macksie.com">What Is Macksie?</a>
+        </div>
+        <p class="fine-print">
+            If this is your own keep: check that your node's service is
+            running and that its address is still correctly pointed here.
+        </p>
+    </main>
+</body>
+</html>
