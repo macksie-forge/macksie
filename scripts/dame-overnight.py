@@ -192,7 +192,10 @@ This is an isolated experiment, not production. Read AGENTS.md and
 ~/.codex/MACKSIE_CONTEXT.md. Preserve every pre-existing change. Do not edit
 outside experiments/overnight/{name}. Do not commit, push, deploy, use the
 network, read secrets, or claim production readiness. Prefer Python standard
-library or Rust with no new dependencies. Run bounded local tests."""
+library or Rust with no new dependencies. Run bounded local tests. If this
+experiment already exists, audit it instead of starting over: find one concrete
+correctness, security, portability, or test-coverage weakness, improve it
+without gratuitous rewrites, and record the remaining production boundary."""
         envelope = create_envelope(
             goal,
             REPOSITORY,
