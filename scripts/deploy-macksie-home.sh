@@ -46,7 +46,7 @@ server {
 
     location / {
         add_header Cache-Control \"no-cache\" always;
-        try_files \$uri \$uri/ /index.html;
+        try_files \$uri \$uri/ =404;
     }
 }
 NGINX
