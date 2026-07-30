@@ -62,6 +62,22 @@ class ClassificationTests(unittest.TestCase):
         result = check_provider("not-a-real-provider")
         self.assertEqual(result.status, "error")
 
+    @patch("dame.health.ask_kiro_cli", return_value=("kiro-cli returned no output", "kiro-cli chat"))
+    def test_empty_response_is_not_silently_reported_as_ok(self, _ask):
+        # Caught live via `dame health`: a CLI that exits 0 with empty
+        # stdout looks identical to a real "OK" answer unless this is
+        # checked explicitly — must not count as a working provider.
+        result = check_provider("kiro")
+        self.assertEqual(result.status, "empty")
+
+    @patch("dame.health.ask_llm", return_value=("OK", "llm"))
+    def test_llm_probe_passes_the_probe_timeout_through(self, ask_llm):
+        # ask_llm previously had no timeout parameter at all, so this probe
+        # silently used the 600s default instead of the ~20s probe budget.
+        check_provider("llm", timeout=7)
+        ask_llm.assert_called_once()
+        self.assertEqual(ask_llm.call_args.kwargs.get("timeout"), 7)
+
     @patch("dame.health.ask_claude_cli", side_effect=RuntimeError("boom"))
     def test_probe_never_raises_even_if_provider_call_does(self, _ask):
         result = check_provider("claude")

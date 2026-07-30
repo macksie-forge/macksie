@@ -679,7 +679,7 @@ def ask_claude_cli(prompt: str, *, timeout: int | None = None) -> tuple[str, str
     return output, "claude -p"
 
 
-def ask_llm(prompt: str) -> tuple[str, str]:
+def ask_llm(prompt: str, *, timeout: int | None = None) -> tuple[str, str]:
     """Invoke Simon Willison's `llm` CLI non-interactively.
 
     `llm` is a universal gateway: it can talk to OpenAI, Anthropic, Gemini,
@@ -693,7 +693,7 @@ def ask_llm(prompt: str) -> tuple[str, str]:
         command += ["-m", model]
     command.append(prompt)
 
-    output, error = _run_cli(command)
+    output, error = _run_cli(command, timeout=timeout)
     if error:
         return f"llm request failed: {error}", "llm"
     model_label = f"llm ({model})" if model else "llm (default model)"

@@ -67,6 +67,15 @@ class HealthResult:
 def _classify(name: str, answer: str, model: str) -> HealthResult:
     lowered = answer.lower()
     if "request failed:" not in lowered:
+        # _run_cli's success path returns exactly "{binary} returned no
+        # output" when the process exited 0 with empty stdout — a real CLI
+        # answering "OK" and a CLI silently producing nothing both look
+        # identical to the "no 'request failed:' marker" check above.
+        # Surface it as its own status rather than a false "ok" (caught
+        # live: `dame health` reported kiro as OK when it had actually
+        # returned nothing).
+        if lowered.endswith("returned no output"):
+            return HealthResult(name, "empty", answer, model)
         return HealthResult(name, "ok", answer.strip()[:200], model)
 
     if "not installed or not on path" in lowered:
@@ -100,7 +109,7 @@ def check_provider(name: str, *, timeout: int = DEFAULT_PROBE_TIMEOUT) -> Health
         elif name == "kiro":
             answer, model = ask_kiro_cli(PROBE_PROMPT, allow_tools=False, timeout=timeout)
         elif name == "llm":
-            answer, model = ask_llm(PROBE_PROMPT)
+            answer, model = ask_llm(PROBE_PROMPT, timeout=timeout)
         else:
             return HealthResult(name, "error", f"{name} is not a probeable provider", name)
     except Exception as error:  # noqa: BLE001 — a probe must never crash the caller
@@ -160,6 +169,7 @@ STATUS_LABELS = {
     "timeout": "TIMED OUT",
     "not_installed": "NOT INSTALLED",
     "error": "ERROR",
+    "empty": "EMPTY RESPONSE",
 }
 
 
