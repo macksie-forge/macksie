@@ -36,6 +36,7 @@ from .work_protocol import (
     save_envelope as save_work_envelope,
     save_result as save_work_result,
 )
+from .health import PROBEABLE_PROVIDERS, check_all, render as render_health
 from .game import generation_prompt, is_game_request, parse_game, run_game
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
@@ -169,6 +170,30 @@ def show_providers(settings: Settings) -> None:
         print(f"  Where:        {provider.location}")
         print(f"  Capabilities: {', '.join(provider.capabilities)}")
         print(f"  Data:         {provider.data_policy}")
+
+
+def show_health(names: list[str]) -> None:
+    """dame health [provider ...] — actually ping providers right now.
+
+    Unlike `dame status`/`dame providers` (which only check whether a CLI
+    is installed), this sends one tiny real request to each provider and
+    reports whether it's genuinely answering, out of quota, timing out, or
+    missing — the thing Maxwell actually needs before delegating work,
+    since running out of quota mid-session is the failure that keeps
+    happening in practice.
+    """
+    requested = tuple(name.lower() for name in names if name.lower() in PROBEABLE_PROVIDERS)
+    unknown = [name for name in names if name.lower() not in PROBEABLE_PROVIDERS]
+    targets = requested or PROBEABLE_PROVIDERS
+    print(f"Pinging {len(targets)} councillor(s) now — this makes real requests, one moment...")
+    results = check_all(targets)
+    print()
+    print(render_health(results))
+    if unknown:
+        print(
+            f"\n(Ignored unknown/unprobeable name(s): {', '.join(unknown)}. "
+            f"Probeable: {', '.join(PROBEABLE_PROVIDERS)}, plus opencode via `dame work plan`.)"
+        )
 
 
 def set_mode(settings: Settings, value: str) -> None:
@@ -848,6 +873,8 @@ def help_text() -> str:
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
   dame providers                    Show provider abilities and data boundaries
+  dame health                       Actually ping every provider right now (who's out of data?)
+  dame health claude groq           Ping specific providers only
   dame work plan "goal"             Ask any configured model for a read-only plan
   dame work build "goal"            Let OpenCode implement under Dame's bounds
   dame work build model=p/m "goal"  Use a specific provider/model, including experimental
@@ -949,6 +976,8 @@ def command(arguments: list[str]) -> int:
             show_status(settings)
         elif first == "providers":
             show_providers(settings)
+        elif first == "health":
+            show_health(arguments[1:])
         elif first in ("work", "forge"):
             run_work(arguments[1:], settings)
         elif first == "board":

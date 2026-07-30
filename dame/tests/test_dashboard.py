@@ -93,6 +93,21 @@ class DashboardStateTests(unittest.TestCase):
         self.assertNotIn("<script>", html)
         self.assertIn('src="/app.js"', html)
 
+    @patch("dame.dashboard.check_all")
+    def test_check_health_returns_real_probe_results_not_just_configured_flag(self, check_all):
+        from dame.health import HealthResult
+
+        check_all.return_value = [
+            HealthResult("claude", "ok", "OK", "claude -p"),
+            HealthResult("groq", "rate_limited", "Groq (llm) request failed: quota exceeded", "groq/x"),
+        ]
+        state = self.state()
+        payload = state.check_health()
+        self.assertEqual(
+            [item["name"] for item in payload["results"]], ["claude", "groq"]
+        )
+        self.assertEqual(payload["results"][1]["status"], "rate_limited")
+
 
 if __name__ == "__main__":
     unittest.main()

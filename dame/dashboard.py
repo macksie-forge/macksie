@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 
 from .config import Settings, load_settings
 from .evidence import inspect_repository
+from .health import PROBEABLE_PROVIDERS, check_all
 from .kingdom import inspect as inspect_kingdom
 from .monitor import collect
 from .providers import (
@@ -130,6 +131,27 @@ class DashboardState:
             cached = {"state": "offline", "label": "Macksie Server", "detail": str(error)}
         self.cached_server = (now, cached)
         return cached
+
+    def check_health(self) -> dict[str, Any]:
+        """Actually ping every probeable provider right now and report the
+        real result — separate from `public_state()`'s `configured` flag,
+        which only means the CLI is installed, not that it can answer.
+        Deliberately only runs when a lord explicitly asks (POST, token
+        required) rather than on the dashboard's normal poll cycle, since
+        probing costs real quota on every online provider.
+        """
+        results = check_all(PROBEABLE_PROVIDERS)
+        return {
+            "results": [
+                {
+                    "name": result.name,
+                    "status": result.status,
+                    "detail": result.detail,
+                    "model": result.model,
+                }
+                for result in results
+            ]
+        }
 
     def create_job(self, payload: dict[str, Any]) -> str:
         provider = str(payload.get("provider", "")).lower()
@@ -341,7 +363,14 @@ def handler_factory(state: DashboardState) -> type[BaseHTTPRequestHandler]:
             if self.headers.get("X-Dame-Token") != state.token:
                 self._json({"error": "Invalid dashboard token"}, HTTPStatus.FORBIDDEN)
                 return
-            if urlparse(self.path).path != "/api/jobs":
+            path = urlparse(self.path).path
+            if path == "/api/health":
+                try:
+                    self._json(state.check_health())
+                except Exception as error:  # noqa: BLE001
+                    self._json({"error": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            if path != "/api/jobs":
                 self._json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 return
             try:
