@@ -21,6 +21,8 @@ from .providers import (
     ask_codex,
     ask_codex_game,
     ask_kiro_cli,
+    ask_llm,
+    ask_gemini,
     ask_local,
     registry,
     summon,
@@ -51,6 +53,7 @@ from .takeover import (
 )
 from .vision import context_block
 from .monitor import print_once as print_stats, watch_loop, open_watch_window
+from .council import run_council, PERSONAS as COUNCIL_PERSONAS
 from .discovery import (
     load_state as load_discovery,
     render_state as render_discovery,
@@ -528,6 +531,22 @@ def respond(prompt: str, settings: Settings) -> None:
                     f"# Cloud member ({cloud_model})\n\n{cloud_answer}\n"
                 ),
             )
+    elif selected.provider == "llm":
+        envelope_path = handoff("llm", provider_prompt, selected)
+        print(f"Prepared llm job envelope: {envelope_path}")
+        if not gated_to_proceed(settings, "Send this request to llm now?"):
+            return
+        print("Dispatching to the llm gateway...")
+        answer, model = ask_llm(envelope_path.read_text(encoding="utf-8"))
+        save_result("llm", answer)
+    elif selected.provider == "gemini":
+        envelope_path = handoff("gemini", provider_prompt, selected)
+        print(f"Prepared Gemini job envelope: {envelope_path}")
+        if not gated_to_proceed(settings, "Send this request to Gemini now?"):
+            return
+        print("Summoning the Gemini oracle...")
+        answer, model = ask_gemini(envelope_path.read_text(encoding="utf-8"))
+        save_result("gemini", answer)
     else:
         memory = recent_memory()
         if memory:
@@ -703,6 +722,29 @@ def discover_command(arguments: list[str], settings: Settings) -> None:
             state = run_discovery_scan()
 
         prompt = discovery_research_prompt(state)
+
+        local_mode = len(arguments) > 1 and arguments[1].lower() in ("--local", "local")
+        if local_mode:
+            # Free, on-device research pass — no cloud spend, no confirmation
+            # gate needed, safe to run unattended (e.g. from a daily timer).
+            print("Dame surveys the realm of AI herself, on her own local mind...")
+            # Whisper-mode (qwen2.5:1.5b) is the model the keepwarm timer keeps
+            # hot, and its lighter system prompt keeps prefill fast enough for
+            # an unattended daily run — the heavier "local"/"deep" models with
+            # the full context block can take minutes on CPU for this prompt.
+            answer, model = ask_local(prompt, mode="whisper", task="research")
+            recs = extract_top_recommendation(answer)
+            record_discovery_research(
+                summary=answer[:500],
+                recommendations=recs,
+                source="ollama-local",
+                model=model,
+            )
+            print(answer)
+            if recs:
+                print(f"\nTop recommendation saved: {recs[0]}")
+            return
+
         selected = Route("claude", "cloud", "research", "discovery research Quest")
         envelope_path = handoff("discovery-research", prompt, selected)
         print(f"Prepared research Quest: {envelope_path}")
@@ -757,11 +799,17 @@ def discover_command(arguments: list[str], settings: Settings) -> None:
 def help_text() -> str:
     return """Dame — sworn servant of the Kingdom of Macksie, scalable and local-first
 
-  dame                              Open the Lord's local command dashboard
+  dame                              Open the Lord's terminal command dashboard
+  dame web                          Open the same dashboard in a browser tab
   dame chat                         Start a terminal conversation
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
   dame providers                    Show provider abilities and data boundaries
+  dame council                      Convene a guild council (default: Codex × Groq)
+  dame council codex groq           Two-member council
+  dame council codex claude groq    Three-member council
+  dame council codex claude groq gemini  Four-way council (requires Gemini API key)
+  dame council codex groq "topic"   Seed the council with a specific topic
   dame board                        Show active agent workstreams and handoffs
   dame watch                        Live CPU/RAM/GPU graph (Ctrl+C to stop)
   dame watch window                 Open dame watch in a new terminal window
@@ -811,6 +859,12 @@ Natural requests work too:
 def command(arguments: list[str]) -> int:
     settings = load_settings()
     if not arguments:
+        from .tui import run_tui
+
+        run_tui(settings, repository_root())
+        return 0
+
+    if arguments[0].lower() == "web":
         from .dashboard import serve_dashboard
 
         serve_dashboard(settings, repository_root())
@@ -858,6 +912,18 @@ def command(arguments: list[str]) -> int:
                     print("Could not find a supported terminal. Run `dame watch` directly in a split pane.")
             else:
                 watch_loop()
+        elif first == "council":
+            # dame council [agent1 agent2 ...] ["topic"]
+            # defaults to codex × groq on the vertical slice priority
+            known = set(COUNCIL_PERSONAS.keys())
+            members = [a.lower() for a in arguments[1:] if a.lower() in known]
+            topic_parts = [a for a in arguments[1:] if a.lower() not in known]
+            if not members:
+                members = ["codex", "groq"]
+            topic = " ".join(topic_parts) if topic_parts else (
+                "Coordination plan for the Android-to-Linux vertical slice"
+            )
+            run_council(members, topic, settings)
         elif first == "discover":
             discover_command(arguments[1:], settings)
         elif first in ("truth", "evidence"):

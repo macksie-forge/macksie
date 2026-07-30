@@ -109,10 +109,18 @@ def route(prompt: str, settings: Settings) -> Route:
         return Route("codex", "cloud", task, "explicit Codex delegation")
     if re.search(r"\b(ask|use|have|get|tell|let)\s+kiro\b", text):
         return Route("kiro", "cloud", task, "explicit Kiro consultation")
+    if re.search(r"\b(ask|use|have|get|tell|let)\s+llm\b", text):
+        return Route("llm", "cloud", task, "explicit llm gateway request")
+    if re.search(r"\b(ask|use|have|get|tell|let)\s+gemini\b", text):
+        return Route("gemini", "cloud", task, "explicit Gemini request")
     if "ask claude" in text or "use claude" in text:
         return Route("claude", "cloud", task, "explicit Claude request")
     if "ask codex" in text or "use codex" in text:
         return Route("codex", "cloud", task, "explicit Codex handoff request")
+    if "ask llm" in text or "use llm" in text:
+        return Route("llm", "cloud", task, "explicit llm gateway request")
+    if "ask gemini" in text or "use gemini" in text:
+        return Route("gemini", "cloud", task, "explicit Gemini request")
     if "round table" in text or "roundtable" in text:
         return Route("roundtable", "roundtable", task, "explicit Round Table request")
 

@@ -22,13 +22,21 @@ from .config import Settings, load_settings
 from .evidence import inspect_repository
 from .kingdom import inspect as inspect_kingdom
 from .monitor import collect
-from .providers import ask_claude_cli, ask_codex, ask_kiro_cli, ask_local, registry
+from .providers import (
+    ask_claude_cli,
+    ask_codex,
+    ask_gemini_llm,
+    ask_groq,
+    ask_kiro_cli,
+    ask_local,
+    registry,
+)
 from .vision import context_block
 
 DASHBOARD_HOST = "127.0.0.1"
 DASHBOARD_PORT = 7373
 ASSET_ROOT = Path(__file__).with_name("dashboard")
-ONLINE_PROVIDERS = {"claude", "codex", "kiro"}
+ONLINE_PROVIDERS = {"claude", "codex", "kiro", "groq", "gemini"}
 MAX_PROMPT_CHARS = 20_000
 
 
@@ -157,6 +165,10 @@ class DashboardState:
                 answer, model = ask_claude_cli(envelope)
             elif provider == "codex":
                 answer, model = ask_codex(envelope)
+            elif provider == "groq":
+                answer, model = ask_groq(envelope)
+            elif provider == "gemini":
+                answer, model = ask_gemini_llm(envelope)
             else:
                 answer, model = ask_kiro_cli(envelope, allow_tools=allow_tools)
             update = {"status": "complete", "answer": answer, "model": model}

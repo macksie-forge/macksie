@@ -50,8 +50,8 @@ def detect_cli_tools() -> dict[str, str]:
     installed.
     """
     candidates = [
-        "ollama", "claude", "codex", "kiro-cli", "llm", "aider", "sgpt",
-        "fabric", "oterm", "tgpt", "gptscript",
+        "ollama", "claude", "codex", "kiro-cli", "llm", "gemini", "aider",
+        "sgpt", "fabric", "oterm", "tgpt", "gptscript",
     ]
     result: dict[str, str] = {}
     for tool in candidates:
@@ -95,6 +95,16 @@ def registry(mode: str) -> list[Provider]:
             data_policy="job context leaves this device",
         ),
         Provider(
+            name="groq",
+            kind="online",
+            location="Groq (via llm gateway)",
+            private=False,
+            configured=bool(detected.get("llm")),
+            model=os.environ.get("DAME_GROQ_MODEL", "groq/llama-3.3-70b-versatile"),
+            capabilities=("chat", "fast", "outside-view"),
+            data_policy="request leaves this device — Groq's privacy policy applies",
+        ),
+        Provider(
             name="kiro",
             kind="online",
             location="Kiro CLI",
@@ -129,6 +139,18 @@ def registry(mode: str) -> list[Provider]:
             capabilities=("chat", "summarize", "embeddings", "multi-provider"),
             data_policy="depends on configured llm backend",
         ))
+
+    # Gemini CLI — always shown; configured flag reflects whether it is installed
+    providers.append(Provider(
+        name="gemini",
+        kind="online",
+        location="Google Gemini CLI",
+        private=False,
+        configured=bool(detected.get("gemini")),
+        model=os.environ.get("DAME_GEMINI_MODEL", "gemini (default)"),
+        capabilities=("chat", "summarize", "reasoning", "long-context"),
+        data_policy="request leaves this device — Google's privacy policy applies",
+    ))
 
     # Surface aider if installed
     if detected.get("aider"):
@@ -360,6 +382,7 @@ _SUMMON_ALIASES: dict[str, tuple[str, bool, str]] = {
     "kiro":         ("kiro-cli",        False, "Kiro CLI"),
     "aider":        ("aider",           False, "Aider AI pair programmer"),
     "llm":          ("llm",             False, "Simon Willison's LLM CLI"),
+    "gemini":       ("gemini",          False, "Google Gemini CLI"),
     "sgpt":         ("sgpt",            False, "Shell-GPT"),
     "ollama":       ("ollama",          False, "Ollama CLI"),
     # GUI apps — background, non-blocking
@@ -461,3 +484,75 @@ def ask_claude_cli(prompt: str) -> tuple[str, str]:
     if error:
         return f"Claude CLI request failed: {error}", "claude -p"
     return output, "claude -p"
+
+
+def ask_llm(prompt: str) -> tuple[str, str]:
+    """Invoke Simon Willison's `llm` CLI non-interactively.
+
+    `llm` is a universal gateway: it can talk to OpenAI, Anthropic, Gemini,
+    Mistral, Groq, and local Ollama through one interface. The active model
+    is whatever Maxwell has configured with `llm models default` (or the
+    DAME_LLM_MODEL environment variable).
+    """
+    model = os.environ.get("DAME_LLM_MODEL")
+    command = ["llm", "prompt"]
+    if model:
+        command += ["-m", model]
+    command.append(prompt)
+
+    output, error = _run_cli(command)
+    if error:
+        return f"llm request failed: {error}", "llm"
+    model_label = f"llm ({model})" if model else "llm (default model)"
+    return output, model_label
+
+
+def ask_groq(prompt: str, model: str = "groq/llama-3.3-70b-versatile") -> tuple[str, str]:
+    """Invoke Groq through the llm gateway (llm-groq plugin).
+
+    Requires a Groq API key set via: llm keys set groq
+    Override the model with DAME_GROQ_MODEL env var.
+    """
+    model = os.environ.get("DAME_GROQ_MODEL", model)
+    command = ["llm", "-m", model, prompt]
+    output, error = _run_cli(command)
+    if error:
+        return f"Groq (llm) request failed: {error}", model
+    return output, model
+
+
+def ask_gemini_llm(prompt: str, model: str = "gemini/gemini-flash-latest") -> tuple[str, str]:
+    """Invoke Gemini through the llm gateway (llm-gemini plugin).
+
+    Requires a Gemini API key set via: llm keys set gemini
+    Uses gemini-flash-latest by default — fast and currently available.
+    Override with DAME_GEMINI_LLM_MODEL env var.
+    """
+    model = os.environ.get("DAME_GEMINI_LLM_MODEL", model)
+    command = ["llm", "-m", model, prompt]
+    output, error = _run_cli(command)
+    if error:
+        return f"Gemini (llm) request failed: {error}", model
+    return output, model
+
+
+def ask_gemini(prompt: str) -> tuple[str, str]:
+    """Invoke the Gemini CLI non-interactively.
+
+    Uses `gemini --prompt` for a single non-interactive query so Dame can
+    call it programmatically. Falls back to DAME_GEMINI_MODEL to select a
+    specific model (e.g. gemini-2.0-flash, gemini-1.5-pro).
+    """
+    model = os.environ.get("DAME_GEMINI_MODEL")
+    command = ["gemini"]
+    if model:
+        command += ["--model", model]
+    # The Gemini CLI accepts a bare prompt as a positional argument in
+    # non-interactive mode; -p / --prompt passes it without opening the REPL.
+    command += ["-p", prompt]
+
+    output, error = _run_cli(command)
+    if error:
+        return f"Gemini request failed: {error}", "gemini"
+    model_label = f"gemini ({model})" if model else "gemini (default model)"
+    return output, model_label
