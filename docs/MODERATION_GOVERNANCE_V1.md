@@ -207,7 +207,10 @@ Public block counts create an incentive to manipulate them, so the count needs:
 
 - distinct-identity deduplication;
 - account maturity and proof-of-personhood experiments that preserve
-  pseudonymity;
+  pseudonymity, principally the signed web-of-trust **Vouch** mechanism in
+  `docs/VOUCH_PROTOCOL_V1.md`, which lets an established member extend trust
+  to a pseudonymous Troll ID without ever exposing the named account behind
+  it;
 - rate limits and delayed aggregation during suspicious bursts;
 - detection of reciprocal rings and coordinated campaigns;
 - quarantine of questionable contributions without undoing local blocks;
