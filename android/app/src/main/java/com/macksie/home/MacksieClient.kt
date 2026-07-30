@@ -766,7 +766,35 @@ class MacksieClient(
         }
     }
 
+    /**
+     * Matches serde_json's default string escaping exactly (quote, backslash,
+     * and control characters only). This must byte-for-byte match what the
+     * Rust side reconstructs when verifying a signature, so it deliberately
+     * does not use `org.json.JSONObject.quote`, which also escapes `/` as
+     * `\/` — a mismatch that silently invalidates every signed proof
+     * containing a slash (base64 data, "image/png" content types, etc).
+     */
     private fun quote(value: String): String {
-        return JSONObject.quote(value)
+        val builder = StringBuilder(value.length + 2)
+        builder.append('"')
+
+        for (character in value) {
+            when (character) {
+                '"' -> builder.append("\\\"")
+                '\\' -> builder.append("\\\\")
+                '\n' -> builder.append("\\n")
+                '\r' -> builder.append("\\r")
+                '\t' -> builder.append("\\t")
+                else -> if (character.code < 0x20) {
+                    builder.append("\\u")
+                    builder.append(character.code.toString(16).padStart(4, '0'))
+                } else {
+                    builder.append(character)
+                }
+            }
+        }
+
+        builder.append('"')
+        return builder.toString()
     }
 }
