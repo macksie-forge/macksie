@@ -26,6 +26,35 @@ class DashboardStateTests(unittest.TestCase):
                 {"provider": "kiro", "prompt": "inspect", "allow_tools": True}
             )
 
+    def test_advise_rejects_opencode_build(self):
+        with self.assertRaises(PermissionError):
+            self.state(Settings(autonomy="advise")).create_job(
+                {
+                    "provider": "opencode",
+                    "prompt": "implement it",
+                    "work_mode": "build",
+                }
+            )
+
+    @patch("dame.dashboard.execute_work", return_value=("built", "opencode/test"))
+    def test_bounded_opencode_build_runs_from_dashboard(self, execute):
+        state = self.state(Settings(autonomy="assist"))
+        job_id = state.create_job(
+            {
+                "provider": "opencode",
+                "prompt": "implement it",
+                "work_mode": "build",
+            }
+        )
+        for _ in range(100):
+            job = state.job(job_id)
+            if job["status"] != "working":
+                break
+            time.sleep(0.01)
+        self.assertEqual(job["status"], "complete")
+        self.assertEqual(job["timeout_seconds"], 120)
+        self.assertEqual(execute.call_args.kwargs["timeout"], 120)
+
     def test_prompt_length_is_bounded(self):
         with self.assertRaises(ValueError):
             self.state().create_job({"provider": "dame", "prompt": "x" * 20_001})
@@ -41,6 +70,23 @@ class DashboardStateTests(unittest.TestCase):
             time.sleep(0.01)
         self.assertEqual(job["status"], "complete")
         self.assertEqual(job["answer"], "At thy service.")
+        self.assertGreaterEqual(job["elapsed_seconds"], 0)
+        self.assertEqual(job["timeout_seconds"], 45)
+
+    @patch("dame.dashboard.cancel_active_provider_processes")
+    @patch("dame.dashboard.ask_local")
+    def test_active_dashboard_shift_can_be_cancelled(self, ask_local, cancel):
+        release = __import__("threading").Event()
+        ask_local.side_effect = lambda *_args, **_kwargs: (
+            release.wait(1) and "late answer",
+            "local",
+        )
+        state = self.state()
+        job_id = state.create_job({"provider": "dame", "prompt": "wait"})
+        self.assertEqual(state.cancel_jobs([job_id]), 1)
+        self.assertEqual(state.job(job_id)["status"], "cancelled")
+        cancel.assert_called_once()
+        release.set()
 
     def test_dashboard_has_external_script_for_strict_csp(self):
         html = (Path(__file__).parents[1] / "dashboard/index.html").read_text()

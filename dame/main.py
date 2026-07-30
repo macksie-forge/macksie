@@ -28,6 +28,14 @@ from .providers import (
     summon,
     summon_interactive,
 )
+from .work_protocol import (
+    create_envelope as create_work_envelope,
+    execute as execute_work,
+    is_local_model,
+    parse_arguments as parse_work_arguments,
+    save_envelope as save_work_envelope,
+    save_result as save_work_result,
+)
 from .game import generation_prompt, is_game_request, parse_game, run_game
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
@@ -400,7 +408,7 @@ def gated_to_proceed(settings: Settings, question: str) -> bool:
 def do_summon(name: str, settings: Settings) -> None:
     """dame summon <anything> — open any tool, CLI or GUI."""
     # AI CLI agents are online; block if safe mode is set
-    online_agents = {"codex", "claude", "kiro", "aider", "llm", "sgpt"}
+    online_agents = {"codex", "claude", "opencode", "kiro", "aider", "llm", "sgpt"}
     if name.lower() in online_agents and settings.safety == "safe":
         print(
             f"The Vigil holds thee within these walls. Speak `dame regular` "
@@ -413,6 +421,41 @@ def do_summon(name: str, settings: Settings) -> None:
         print(f"{detail}. Dame resumes the watch.")
     else:
         print(f"Summoning failed: {detail}")
+
+
+def run_work(arguments: list[str], settings: Settings) -> None:
+    mode, model, goal = parse_work_arguments(arguments)
+    envelope = create_work_envelope(
+        goal,
+        repository_root(),
+        mode=mode,
+        model=model,
+    )
+    envelope_path = save_work_envelope(envelope)
+    print(f"Prepared Macksie AI Work Protocol job: {envelope_path}")
+    print(f"  Mode:    {mode}")
+    print(f"  Runtime: OpenCode")
+    print(f"  Model:   {model or 'OpenCode selection'}")
+
+    if settings.safety == "safe" and not is_local_model(model):
+        print(
+            "The Vigil holds — safe mode requires an explicit local model "
+            "(ollama/..., lmstudio/..., or local/...). The job remains saved."
+        )
+        return
+    if not gated_to_proceed(
+        settings,
+        f"Let Dame dispatch this {mode} job through OpenCode?",
+    ):
+        return
+
+    print("Dame dispatches the bounded work envelope...")
+    answer, model_label = execute_work(envelope)
+    result_path = save_work_result(envelope, answer, model_label)
+    print(answer)
+    print(f"Saved work result: {result_path}")
+    selected = Route("opencode", "cloud", "code", "Macksie AI Work Protocol")
+    record(goal, answer, selected, model_label)
 
 
 def play_game(settings: Settings) -> None:
@@ -805,7 +848,10 @@ def help_text() -> str:
   dame "your request"               Ask Dame
   dame status                       Show brains, permissions, and providers
   dame providers                    Show provider abilities and data boundaries
-  dame council                      Convene a guild council (default: Codex × Groq)
+  dame work plan "goal"             Ask any configured model for a read-only plan
+  dame work build "goal"            Let OpenCode implement under Dame's bounds
+  dame work build model=p/m "goal"  Use a specific provider/model, including experimental
+  dame council                      Convene Dame × Groq × Gemini × Claude concurrently
   dame council codex groq           Two-member council
   dame council codex claude groq    Three-member council
   dame council codex claude groq gemini  Four-way council (requires Gemini API key)
@@ -825,6 +871,7 @@ def help_text() -> str:
   dame self improve "goal"          Ask Codex for one scoped Dame improvement
   dame summon claude            Summon Claude CLI (yields terminal)
   dame summon codex             Summon Codex CLI (yields terminal)
+  dame summon opencode          Summon OpenCode CLI (yields terminal)
   dame summon kiro              Summon Kiro CLI (yields terminal)
   dame summon gimp              Launch GIMP (background)
   dame summon chrome            Launch Chrome (background)
@@ -902,6 +949,8 @@ def command(arguments: list[str]) -> int:
             show_status(settings)
         elif first == "providers":
             show_providers(settings)
+        elif first in ("work", "forge"):
+            run_work(arguments[1:], settings)
         elif first == "board":
             show_board(settings)
         elif first == "watch":
@@ -914,12 +963,12 @@ def command(arguments: list[str]) -> int:
                 watch_loop()
         elif first == "council":
             # dame council [agent1 agent2 ...] ["topic"]
-            # defaults to codex × groq on the vertical slice priority
+            # Default council mixes one local and three independent online models.
             known = set(COUNCIL_PERSONAS.keys())
             members = [a.lower() for a in arguments[1:] if a.lower() in known]
             topic_parts = [a for a in arguments[1:] if a.lower() not in known]
             if not members:
-                members = ["codex", "groq"]
+                members = ["dame", "groq", "gemini", "claude"]
             topic = " ".join(topic_parts) if topic_parts else (
                 "Coordination plan for the Android-to-Linux vertical slice"
             )

@@ -3,7 +3,7 @@ as Maxwell, and any proposed change surfaces as a medieval decree prompt
 that Maxwell must approve before anything is recorded or acted upon.
 
 Usage (from Dame CLI):
-    dame council                    # default: Codex × Groq
+    dame council                    # default: Dame × Groq × Gemini × Claude
     dame council codex groq         # explicit pair
     dame council codex claude groq  # three-way
     dame council codex groq "fix the sync timing gap"  # seeded topic
@@ -14,14 +14,26 @@ change, it is formatted as a DECREE and held for approval before proceeding.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
 from datetime import datetime
+from typing import Callable
 
-from .providers import ask_llm, ask_claude_cli, ask_local, ask_gemini_llm
-from .evidence import inspect_repository, render as render_evidence
+from .providers import (
+    ask_claude_cli,
+    ask_codex_read_only,
+    cancel_active_provider_processes,
+    ask_gemini_llm,
+    ask_groq,
+    ask_kiro_cli,
+    ask_local,
+)
+from .evidence import inspect_repository
 from .config import Settings, data_home
 
 BDIV = "═" * 64
@@ -74,23 +86,173 @@ PERSONAS: dict[str, str] = {
     ),
 }
 
-# Which function to call for each agent
-def _call(agent: str, prompt: str) -> str:
+# Which actual provider/model to call for each council member.
+def _call(agent: str, prompt: str, *, timeout: int) -> str:
     if agent == "gemini":
         persona = PERSONAS["gemini"]
-        return ask_gemini_llm(f"{persona}\n\n{prompt}")[0].strip()
-    elif agent in ("groq", "kiro", "dame"):
-        # All routed through llm/Groq for speed
-        persona = PERSONAS.get(agent, PERSONAS["groq"])
-        return ask_llm(f"{persona}\n\n{prompt}")[0].strip()
+        return ask_gemini_llm(
+            f"{persona}\n\n{prompt}", timeout=timeout
+        )[0].strip()
+    elif agent == "groq":
+        persona = PERSONAS["groq"]
+        return ask_groq(f"{persona}\n\n{prompt}", timeout=timeout)[0].strip()
+    elif agent == "kiro":
+        persona = PERSONAS["kiro"]
+        return ask_kiro_cli(
+            f"{persona}\n\n{prompt}", allow_tools=False, timeout=timeout
+        )[0].strip()
+    elif agent == "dame":
+        persona = PERSONAS["dame"]
+        return ask_local(
+            f"{persona}\n\n{prompt}", mode="local", timeout=timeout
+        )[0].strip()
     elif agent == "claude":
         persona = PERSONAS["claude"]
-        return ask_llm(f"{persona}\n\n{prompt}")[0].strip()
+        return ask_claude_cli(
+            f"{persona}\n\n{prompt}", timeout=timeout
+        )[0].strip()
     elif agent == "codex":
         persona = PERSONAS["codex"]
-        return ask_llm(f"{persona}\n\n{prompt}")[0].strip()
+        return ask_codex_read_only(
+            f"{persona}\n\n{prompt}", timeout=timeout
+        )[0].strip()
     else:
-        return ask_llm(f"You are {agent}, speaking as Maxwell. 3 sentences max.\n\n{prompt}")[0].strip()
+        return f"{agent} is not a configured council provider."
+
+
+def _failed(response: str) -> bool:
+    lowered = response.lower()
+    return not response.strip() or any(
+        marker in lowered
+        for marker in (
+            "request failed:",
+            "timed out after",
+            "not installed or not on path",
+            "having trouble responding",
+        )
+    )
+
+
+def _parallel_turn(
+    agents: list[str],
+    prompts: dict[str, str],
+    *,
+    timeout: int,
+    on_progress: Callable[[dict[str, str], float, int], None] | None = None,
+) -> dict[str, str]:
+    """Run one independent turn per provider concurrently.
+
+    Each provider has the same short deadline. CLI process groups are stopped
+    by the provider layer on timeout, so a disconnected service cannot leave
+    a hidden coding agent running in the background.
+    """
+
+    responses: dict[str, str] = {}
+    executor = ThreadPoolExecutor(max_workers=len(agents))
+    futures = {
+        executor.submit(_call, agent, prompts[agent], timeout=timeout): agent
+        for agent in agents
+    }
+    statuses = {agent: "THINKING" for agent in agents}
+    pending = set(futures)
+    started = time.monotonic()
+    deadline = started + timeout + 3
+    try:
+        if on_progress:
+            on_progress(statuses.copy(), 0.0, timeout)
+        while pending and time.monotonic() < deadline:
+            done, pending = wait(
+                pending,
+                timeout=min(1.0, max(0.0, deadline - time.monotonic())),
+                return_when=FIRST_COMPLETED,
+            )
+            for future in done:
+                agent = futures[future]
+                try:
+                    responses[agent] = future.result()
+                except Exception as error:
+                    responses[agent] = f"{agent} request failed: {error}"
+                statuses[agent] = "ERROR" if _failed(responses[agent]) else "DONE"
+            if on_progress:
+                on_progress(statuses.copy(), time.monotonic() - started, timeout)
+    finally:
+        for future in pending:
+            agent = futures[future]
+            if not future.done():
+                future.cancel()
+                responses[agent] = f"{agent} request failed: council deadline reached"
+                statuses[agent] = "TIMEOUT"
+        if pending:
+            cancel_active_provider_processes()
+        if on_progress:
+            on_progress(statuses.copy(), time.monotonic() - started, timeout)
+        executor.shutdown(wait=False, cancel_futures=True)
+    return responses
+
+
+def _progress_lines(
+    agents: list[str],
+    statuses: dict[str, str],
+    elapsed: float,
+    timeout: int,
+) -> list[str]:
+    """Render honest time-budget bars; model completion percentage is unknowable."""
+
+    width = 20
+    used = min(1.0, elapsed / timeout)
+    filled = min(width, int(width * used))
+    bar = "█" * filled + "░" * (width - filled)
+    lines = [
+        f"  Council heartbeat: {elapsed:5.1f}s elapsed / {timeout}s deadline"
+    ]
+    for agent in agents:
+        status = statuses.get(agent, "WAITING")
+        marker = {
+            "THINKING": "●",
+            "DONE": "✓",
+            "ERROR": "!",
+            "TIMEOUT": "×",
+        }.get(status, "·")
+        display_bar = "█" * width if status == "DONE" else bar
+        lines.append(
+            f"  {marker} {agent.upper():8} [{display_bar}] {status}"
+        )
+    lines.append("  Ctrl+C cancels every active CLI provider.")
+    return lines
+
+
+class _ProgressDisplay:
+    """Update one terminal status block without flooding redirected logs."""
+
+    def __init__(self, agents: list[str]) -> None:
+        self.agents = agents
+        self.lines = 0
+        self.last_log_second = -1
+        self.tty = sys.stdout.isatty()
+
+    def update(
+        self, statuses: dict[str, str], elapsed: float, timeout: int
+    ) -> None:
+        lines = _progress_lines(self.agents, statuses, elapsed, timeout)
+        if self.tty:
+            if self.lines:
+                sys.stdout.write(f"\033[{self.lines}F")
+            for line in lines:
+                sys.stdout.write(f"\033[2K{line}\n")
+            sys.stdout.flush()
+            self.lines = len(lines)
+            return
+
+        second = int(elapsed)
+        finished = all(status != "THINKING" for status in statuses.values())
+        if second == self.last_log_second and not finished:
+            return
+        self.last_log_second = second
+        summary = ", ".join(
+            f"{agent}={statuses.get(agent, 'WAITING').lower()}"
+            for agent in self.agents
+        )
+        print(f"  [{elapsed:4.1f}s/{timeout}s] {summary}", flush=True)
 
 
 # ── Decree detection and approval ────────────────────────────────────────────
@@ -194,7 +356,7 @@ def run_council(
     agents: list[str],
     topic: str,
     settings: Settings,
-    rounds: int = 3,
+    rounds: int = 1,
 ) -> None:
     """Run a multi-agent council session. Each agent speaks as Maxwell.
     Proposed changes surface as decrees for approval."""
@@ -204,6 +366,7 @@ def run_council(
         return
 
     ground = _ground(topic)
+    timeout = max(5, int(os.environ.get("DAME_COUNCIL_TIMEOUT", "45")))
     history: list[Turn] = []
 
     print(f"\n{BDIV}")
@@ -212,44 +375,59 @@ def run_council(
     print(f"  {topic}")
     print(BDIV)
 
-    # Opening question — framed as Maxwell speaking
-    opening = (
-        f"{ground}\n\n"
-        f"Maxwell has convened a council on this topic: {topic}\n\n"
-        f"You are the first to speak. Open the session as Maxwell — "
-        f"state the problem clearly and ask the next member a direct question."
-    )
-
     for round_num in range(1, rounds + 1):
         print(f"\n{'  Round ' + str(round_num) + ' ':─^64}")
-        for i, agent in enumerate(agents):
-            # Build prompt from history
+        transcript = "\n".join(
+            f"  {turn.agent.upper()}: {turn.response}" for turn in history[-8:]
+        )
+        prompts: dict[str, str] = {}
+        for agent in agents:
             if not history:
-                prompt = opening
-            else:
-                last = history[-1]
-                prompt = (
+                prompts[agent] = (
                     f"{ground}\n\n"
-                    f"The council so far:\n"
-                    + "\n".join(
-                        f"  {t.agent.upper()}: {t.response}" for t in history[-4:]
-                    )
+                    f"Maxwell has convened a council on this topic: {topic}\n\n"
+                    "Give your independent assessment. State the problem and one "
+                    "recommended next action."
+                )
+            else:
+                prompts[agent] = (
+                    f"{ground}\n\n"
+                    f"The previous round:\n{transcript}"
                     + f"\n\nYou are {agent.upper()}, speaking as Maxwell. "
-                    f"Respond to what was just said. "
-                    f"If you have a concrete change to propose, prefix it with DECREE:. "
-                    f"Then address the next member: "
-                    f"{agents[(i + 1) % len(agents)].upper()}."
+                    "Challenge or refine the other answers independently. If you "
+                    "propose a concrete change, prefix it with DECREE:."
                 )
 
-            response = _call(agent, prompt)
-            history.append(Turn(agent=agent, prompt=prompt, response=response))
+        print(
+            f"  Dame dispatches {len(agents)} models together "
+            f"(maximum {timeout}s each; Ctrl+C cancels them)."
+        )
+        progress = _ProgressDisplay(agents)
+        try:
+            responses = _parallel_turn(
+                agents,
+                prompts,
+                timeout=timeout,
+                on_progress=progress.update,
+            )
+        except KeyboardInterrupt:
+            stopped = cancel_active_provider_processes()
+            print(
+                f"\n  Council cancelled. Dame stopped {stopped} provider "
+                "process(es)."
+            )
+            return
 
-            # Print the turn
+        for agent in agents:
+            response = responses.get(agent, f"{agent} request failed: no response")
+            history.append(Turn(agent=agent, prompt=prompts[agent], response=response))
             print(f"\n  {agent.upper()}")
             for line in response.split("\n"):
                 print(f"  {line}")
 
-            # Surface any decrees
+            if _failed(response):
+                print("  [Dame dismissed this failed member and continued.]")
+                continue
             decrees = _extract_decrees(response)
             for decree in decrees:
                 _present_decree(agent, decree, settings)
@@ -263,8 +441,29 @@ def run_council(
         + "\n\nAs Maxwell, summarise the agreed coordination plan in 4 bullet points. "
         "If there are open decrees, list them. Be concrete — file names, next actions, owner."
     )
-    summary = _call(agents[0], summary_prompt)
-    print(f"\n  PLAN (by {agents[0].upper()})")
+    print("  Dame is synthesizing the completed answers.")
+    summary_progress = _ProgressDisplay(["dame"])
+    try:
+        summary = _parallel_turn(
+            ["dame"],
+            {"dame": summary_prompt},
+            timeout=timeout,
+            on_progress=summary_progress.update,
+        )["dame"]
+    except KeyboardInterrupt:
+        stopped = cancel_active_provider_processes()
+        print(
+            f"\n  Summary cancelled. Dame stopped {stopped} provider process(es)."
+        )
+        return
+    summary_author = "dame"
+    if _failed(summary):
+        usable = [turn.response for turn in history if not _failed(turn.response)]
+        summary = "\n".join(f"- {response}" for response in usable[-4:]) or (
+            "No council member returned a usable response."
+        )
+        summary_author = "available members"
+    print(f"\n  PLAN (by {summary_author.upper()})")
     for line in summary.split("\n"):
         print(f"  {line}")
 

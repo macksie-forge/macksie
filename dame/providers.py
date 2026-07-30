@@ -2,16 +2,21 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import shutil
 import subprocess
+import threading
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 
 from .vision import context_block
 
 DEFAULT_CLAUDE_MODEL = "claude-haiku-4-5-20251001"
 PROVIDER_TIMEOUT_SECONDS = 600
+_ACTIVE_CLI_PROCESSES: set[subprocess.Popen[str]] = set()
+_ACTIVE_CLI_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -50,7 +55,7 @@ def detect_cli_tools() -> dict[str, str]:
     installed.
     """
     candidates = [
-        "ollama", "claude", "codex", "kiro-cli", "llm", "gemini", "aider",
+        "ollama", "claude", "codex", "kiro-cli", "llm", "gemini", "opencode", "aider",
         "sgpt", "fabric", "oterm", "tgpt", "gptscript",
     ]
     result: dict[str, str] = {}
@@ -93,6 +98,22 @@ def registry(mode: str) -> list[Provider]:
             model="codex exec",
             capabilities=("code", "test", "repository"),
             data_policy="job context leaves this device",
+        ),
+        Provider(
+            name="opencode",
+            kind="agent-runtime",
+            location="OpenCode CLI",
+            private=False,
+            configured=bool(detected.get("opencode")),
+            model=os.environ.get("DAME_WORK_MODEL", "OpenCode selected model"),
+            capabilities=(
+                "code",
+                "test",
+                "repository",
+                "multi-provider",
+                "experimental-models",
+            ),
+            data_policy="depends on selected model provider; tools run locally",
         ),
         Provider(
             name="groq",
@@ -193,7 +214,13 @@ def _system_prompt(mode: str) -> str:
     return f"{base}\n\n{context_block()}"
 
 
-def ask_ollama(prompt: str, *, mode: str, task: str = "general") -> tuple[str, str]:
+def ask_ollama(
+    prompt: str,
+    *,
+    mode: str,
+    task: str = "general",
+    timeout: int = 240,
+) -> tuple[str, str]:
     model = local_model(mode, task)
     payload = json.dumps(
         {
@@ -221,7 +248,7 @@ def ask_ollama(prompt: str, *, mode: str, task: str = "general") -> tuple[str, s
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=240) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read().decode())
         answer = result.get("message", {}).get("content", "").strip()
         return answer or "The local model returned an empty response.", model
@@ -229,10 +256,18 @@ def ask_ollama(prompt: str, *, mode: str, task: str = "general") -> tuple[str, s
         return f"Local AI request failed: {error}", model
 
 
-def ask_local(prompt: str, *, mode: str, task: str = "general") -> tuple[str, str]:
-    answer, model = ask_ollama(prompt, mode=mode, task=task)
+def ask_local(
+    prompt: str,
+    *,
+    mode: str,
+    task: str = "general",
+    timeout: int = 240,
+) -> tuple[str, str]:
+    answer, model = ask_ollama(prompt, mode=mode, task=task, timeout=timeout)
     if mode == "deep" and answer.startswith("Local AI request failed:"):
-        fallback_answer, fallback_model = ask_ollama(prompt, mode="local", task=task)
+        fallback_answer, fallback_model = ask_ollama(
+            prompt, mode="local", task=task, timeout=timeout
+        )
         return (
             f"[Deep model unavailable; continued with {fallback_model}.]\n"
             f"{fallback_answer}",
@@ -250,7 +285,13 @@ def ask_claude(prompt: str) -> tuple[str, str]:
     return "Claude API path is deprecated. Use ask_claude_cli() instead.", model
 
 
-def _run_cli(command: list[str]) -> tuple[str, str]:
+def _run_cli(
+    command: list[str],
+    *,
+    cwd: str | None = None,
+    environment: dict[str, str] | None = None,
+    timeout: int | None = None,
+) -> tuple[str, str]:
     """Runs a coding-agent CLI non-interactively and returns (output, error).
 
     error is empty on success. Never raises — a missing binary, timeout, or
@@ -263,25 +304,81 @@ def _run_cli(command: list[str]) -> tuple[str, str]:
     if not shutil.which(binary):
         return "", f"{binary} is not installed or not on PATH"
 
+    limit = timeout if timeout is not None else PROVIDER_TIMEOUT_SECONDS
+    process: subprocess.Popen[str] | None = None
     try:
-        completed = subprocess.run(
+        process = subprocess.Popen(
             command,
+            cwd=cwd,
+            env=environment,
             text=True,
-            capture_output=True,
-            timeout=PROVIDER_TIMEOUT_SECONDS,
-            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
         )
+        with _ACTIVE_CLI_LOCK:
+            _ACTIVE_CLI_PROCESSES.add(process)
+        stdout, stderr = process.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
-        return "", f"{binary} timed out after {PROVIDER_TIMEOUT_SECONDS}s"
+        if process is not None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                process.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.communicate()
+        return "", f"{binary} timed out after {limit}s"
+    except KeyboardInterrupt:
+        if process is not None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                process.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.communicate()
+        raise
     except OSError as error:
         return "", f"Could not run {binary}: {error}"
+    finally:
+        if process is not None:
+            with _ACTIVE_CLI_LOCK:
+                _ACTIVE_CLI_PROCESSES.discard(process)
 
-    if completed.returncode != 0:
-        detail = completed.stderr.strip() or completed.stdout.strip() or "no output"
-        return "", f"{binary} exited {completed.returncode}: {detail}"
+    if process.returncode != 0:
+        detail = stderr.strip() or stdout.strip() or "no output"
+        return "", f"{binary} exited {process.returncode}: {detail}"
 
-    output = completed.stdout.strip()
+    output = stdout.strip()
     return (output or f"{binary} returned no output"), ""
+
+
+def cancel_active_provider_processes() -> int:
+    """Stop every non-interactive provider CLI currently dispatched by Dame."""
+
+    with _ACTIVE_CLI_LOCK:
+        processes = list(_ACTIVE_CLI_PROCESSES)
+    stopped = 0
+    for process in processes:
+        if process.poll() is not None:
+            continue
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+            stopped += 1
+        except ProcessLookupError:
+            continue
+    return stopped
 
 
 def ask_codex(prompt: str) -> tuple[str, str]:
@@ -295,6 +392,90 @@ def ask_codex(prompt: str) -> tuple[str, str]:
     if error:
         return f"Codex request failed: {error}", "codex exec"
     return output, "codex exec"
+
+
+def ask_codex_read_only(prompt: str, *, timeout: int = 60) -> tuple[str, str]:
+    """Ask Codex for council advice without granting repository writes."""
+
+    command = [
+        "codex",
+        "exec",
+        "--ephemeral",
+        "--sandbox",
+        "read-only",
+        "-C",
+        str(Path.home() / "macksie"),
+        prompt,
+    ]
+    output, error = _run_cli(command, timeout=timeout)
+    if error:
+        return f"Codex request failed: {error}", "codex exec (read-only)"
+    return output, "codex exec (read-only)"
+
+
+def ask_opencode(
+    prompt: str,
+    *,
+    cwd: str,
+    model: str | None,
+    agent: str,
+    config: dict[str, object],
+    timeout: int | None = None,
+) -> tuple[str, str]:
+    """Run one provider-neutral coding turn through OpenCode.
+
+    Dame supplies the complete runtime permission policy through OpenCode's
+    inline configuration environment variable. This avoids silently changing
+    Maxwell's interactive OpenCode preferences and keeps every work envelope
+    independently auditable.
+    """
+
+    command = [
+        "opencode",
+        "run",
+        "--pure",
+        "--format",
+        "json",
+        "--agent",
+        agent,
+        "--dir",
+        cwd,
+    ]
+    if model:
+        command += ["--model", model]
+    command.append(prompt)
+
+    environment = os.environ.copy()
+    environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config, separators=(",", ":"))
+    output, error = _run_cli(
+        command,
+        cwd=cwd,
+        environment=environment,
+        timeout=timeout,
+    )
+    label = f"opencode ({model or 'selected model'}, {agent})"
+    if error:
+        return f"OpenCode request failed: {error}", label
+    return _opencode_text(output), label
+
+
+def _opencode_text(output: str) -> str:
+    """Extract assistant text from OpenCode's JSONL event stream."""
+
+    texts: list[str] = []
+    for line in output.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") != "text":
+            continue
+        part = event.get("part")
+        if isinstance(part, dict):
+            text = part.get("text")
+            if isinstance(text, str) and text.strip():
+                texts.append(text.strip())
+    return "\n\n".join(texts) or "OpenCode completed without a textual summary."
 
 
 def ask_codex_game(prompt: str) -> tuple[str, str]:
@@ -318,7 +499,12 @@ def ask_codex_game(prompt: str) -> tuple[str, str]:
     return output, "codex exec (read-only)"
 
 
-def ask_kiro_cli(prompt: str, *, allow_tools: bool = False) -> tuple[str, str]:
+def ask_kiro_cli(
+    prompt: str,
+    *,
+    allow_tools: bool = False,
+    timeout: int | None = None,
+) -> tuple[str, str]:
     """Ask Kiro non-interactively, optionally with its real tool interface.
 
     A consultation omits trust flags. A tool-enabled shift uses Kiro's
@@ -336,7 +522,7 @@ def ask_kiro_cli(prompt: str, *, allow_tools: bool = False) -> tuple[str, str]:
     if allow_tools:
         command.append("--trust-all-tools")
     command.append(prompt)
-    output, error = _run_cli(command)
+    output, error = _run_cli(command, timeout=timeout)
     if error:
         return f"Kiro CLI request failed: {error}", "kiro-cli chat"
     if "Kiro is having trouble responding right now:" in output:
@@ -379,6 +565,7 @@ _SUMMON_ALIASES: dict[str, tuple[str, bool, str]] = {
     # AI CLI agents — terminal, blocking
     "claude":       ("claude",          False, "Claude Code CLI"),
     "codex":        ("codex",           False, "Codex CLI"),
+    "opencode":     ("opencode",        False, "OpenCode coding agent"),
     "kiro":         ("kiro-cli",        False, "Kiro CLI"),
     "aider":        ("aider",           False, "Aider AI pair programmer"),
     "llm":          ("llm",             False, "Simon Willison's LLM CLI"),
@@ -466,21 +653,21 @@ def summon(name: str, cwd: str | None = None) -> tuple[bool, str]:
 def _looks_like_cli(binary: str) -> bool:
     """Rough heuristic: known CLI tools by name fragment."""
     cli_fragments = (
-        "claude", "codex", "kiro", "aider", "llm", "sgpt", "ollama",
+        "claude", "codex", "opencode", "kiro", "aider", "llm", "sgpt", "ollama",
         "python", "node", "bash", "fish", "zsh", "vim", "nvim", "nano",
         "git", "ssh", "htop", "btop",
     )
     return any(frag in binary.lower() for frag in cli_fragments)
 
 
-def ask_claude_cli(prompt: str) -> tuple[str, str]:
+def ask_claude_cli(prompt: str, *, timeout: int | None = None) -> tuple[str, str]:
     """Actually invokes the Claude Code CLI non-interactively (real tool
     access — commands, browser checks, file reads) rather than the plain
     text-completion API used by `ask_claude`. For tasks that need Claude to
     verify or operate on something, not just discuss it.
     """
 
-    output, error = _run_cli(["claude", "-p", prompt])
+    output, error = _run_cli(["claude", "-p", prompt], timeout=timeout)
     if error:
         return f"Claude CLI request failed: {error}", "claude -p"
     return output, "claude -p"
@@ -507,7 +694,12 @@ def ask_llm(prompt: str) -> tuple[str, str]:
     return output, model_label
 
 
-def ask_groq(prompt: str, model: str = "groq/llama-3.3-70b-versatile") -> tuple[str, str]:
+def ask_groq(
+    prompt: str,
+    model: str = "groq/llama-3.3-70b-versatile",
+    *,
+    timeout: int | None = None,
+) -> tuple[str, str]:
     """Invoke Groq through the llm gateway (llm-groq plugin).
 
     Requires a Groq API key set via: llm keys set groq
@@ -515,13 +707,18 @@ def ask_groq(prompt: str, model: str = "groq/llama-3.3-70b-versatile") -> tuple[
     """
     model = os.environ.get("DAME_GROQ_MODEL", model)
     command = ["llm", "-m", model, prompt]
-    output, error = _run_cli(command)
+    output, error = _run_cli(command, timeout=timeout)
     if error:
         return f"Groq (llm) request failed: {error}", model
     return output, model
 
 
-def ask_gemini_llm(prompt: str, model: str = "gemini/gemini-flash-latest") -> tuple[str, str]:
+def ask_gemini_llm(
+    prompt: str,
+    model: str = "gemini/gemini-flash-latest",
+    *,
+    timeout: int | None = None,
+) -> tuple[str, str]:
     """Invoke Gemini through the llm gateway (llm-gemini plugin).
 
     Requires a Gemini API key set via: llm keys set gemini
@@ -530,7 +727,7 @@ def ask_gemini_llm(prompt: str, model: str = "gemini/gemini-flash-latest") -> tu
     """
     model = os.environ.get("DAME_GEMINI_LLM_MODEL", model)
     command = ["llm", "-m", model, prompt]
-    output, error = _run_cli(command)
+    output, error = _run_cli(command, timeout=timeout)
     if error:
         return f"Gemini (llm) request failed: {error}", model
     return output, model

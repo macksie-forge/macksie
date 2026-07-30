@@ -91,9 +91,11 @@ class Dashboard:
         self.provider_idx = 0
         self.notice = "Speak your question below. TAB switches who answers. ENTER sends."
         self.answer_lines: list[str] = ["DAME AWAITS", "", "Ask anything about the Macksie protocol, my lord."]
-        self.job_id: str | None = None
-        self.job_provider: str | None = None
+        self.jobs: dict[str, str] = {}
+        self.reported_jobs: set[str] = set()
         self.pending_confirm: str | None = None  # prompt text awaiting y/N
+        self.pending_providers: list[str] = []
+        self.pending_work = False
         self.quit = False
 
         curses.curs_set(1)
@@ -135,7 +137,7 @@ class Dashboard:
 
     def _submit(self) -> None:
         prompt = self.buffer.strip()
-        if not prompt or self.job_id is not None:
+        if not prompt:
             return
         provider = self._selected_provider()
         if provider != "dame" and self.pending_confirm is None:
@@ -146,36 +148,126 @@ class Dashboard:
                 + "  [y] confirm  [n/ESC] cancel"
             )
             return
-        self._dispatch(provider, prompt)
+        self._dispatch_many([provider], prompt)
 
-    def _dispatch(self, provider: str, prompt: str) -> None:
+    def _dispatch_many(self, providers: list[str], prompt: str) -> None:
         try:
-            self.job_id = self.state.create_job(
-                {"provider": provider, "prompt": prompt, "allow_tools": False}
-            )
-            self.job_provider = provider
+            if self.jobs and all(
+                (self.state.job(job_id) or {}).get("status") != "working"
+                for job_id in self.jobs
+            ):
+                self.jobs.clear()
+                self.reported_jobs.clear()
+                self.answer_lines = []
+            for provider in providers:
+                job_id = self.state.create_job(
+                    {"provider": provider, "prompt": prompt, "allow_tools": False}
+                )
+                self.jobs[job_id] = provider
             self.buffer = ""
             self.pending_confirm = None
-            self.answer_lines = [f"{provider.upper()} HAS TAKEN THE SCROLL…"]
+            self.pending_providers = []
+            self.pending_work = False
+            names = " × ".join(provider.upper() for provider in providers)
+            self.answer_lines = [
+                f"SHIFT DISPATCHED · {names}",
+                "",
+                "Dame remains local. Worker models are bounded to 45 seconds.",
+            ]
+            self.notice = "Workers active. F3 cancels the entire shift."
         except (ValueError, PermissionError) as error:
             self.answer_lines = ["THE DECREE WAS NOT SENT", "", str(error)]
             self.pending_confirm = None
+            self.pending_providers = []
+            self.pending_work = False
 
-    def _poll_job(self) -> None:
-        if self.job_id is None:
+    def _dispatch_council(self) -> None:
+        prompt = self.buffer.strip()
+        if not prompt:
+            self.notice = "Type a task first, then press F2."
             return
-        job = self.state.job(self.job_id)
-        if job is None or job.get("status") == "working":
+        providers = [
+            name for name in COUNCIL_ORDER if self._configured(name)
+        ]
+        online = [name for name in providers if name != "dame"]
+        if online:
+            self.pending_confirm = prompt
+            self.pending_providers = providers
+            self.notice = (
+                f"Dispatch to {', '.join(name.upper() for name in providers)}? "
+                "Online requests leave this device. [y/N]"
+            )
             return
-        if job.get("status") == "complete":
-            header = f"{job['provider'].upper()} · {job.get('model', '')}"
-            body = job.get("answer", "")
-        else:
-            header = "THE SHIFT FAILED"
-            body = job.get("error", "")
-        self.answer_lines = [header, ""] + body.splitlines()
-        self.job_id = None
-        self.job_provider = None
+        self._dispatch_many(["dame"], prompt)
+
+    def _dispatch_work(self) -> None:
+        prompt = self.buffer.strip()
+        if not prompt:
+            self.notice = "Type an implementation goal first, then press F4."
+            return
+        self.pending_confirm = prompt
+        self.pending_providers = ["opencode"]
+        self.pending_work = True
+        self.notice = (
+            "Let OpenCode implement this through Dame's bounded work protocol? [y/N]"
+        )
+
+    def _start_confirmed(self) -> None:
+        if self.pending_work:
+            prompt = self.pending_confirm or ""
+            try:
+                job_id = self.state.create_job(
+                    {
+                        "provider": "opencode",
+                        "prompt": prompt,
+                        "work_mode": "build",
+                    }
+                )
+                self.jobs[job_id] = "opencode"
+                self.buffer = ""
+                self.answer_lines = [
+                    "BOUNDED BUILD DISPATCHED · OPENCODE",
+                    "",
+                    "Dame's deny-by-default work envelope controls repository access.",
+                ]
+                self.notice = "OpenCode build active. F3 cancels the shift."
+            except (ValueError, PermissionError) as error:
+                self.answer_lines = ["THE BUILD WAS NOT SENT", "", str(error)]
+            finally:
+                self.pending_confirm = None
+                self.pending_providers = []
+                self.pending_work = False
+            return
+        providers = self.pending_providers or [self._selected_provider()]
+        self._dispatch_many(providers, self.pending_confirm or "")
+
+    def _poll_jobs(self) -> None:
+        for job_id, provider in list(self.jobs.items()):
+            job = self.state.job(job_id)
+            if job is None or job.get("status") == "working":
+                continue
+            if job_id not in self.reported_jobs:
+                status = job.get("status", "failed").upper()
+                model = job.get("model", "")
+                body = job.get("answer") or job.get("error") or "No response"
+                self.answer_lines.extend(
+                    ["", f"{provider.upper()} · {status} · {model}", *body.splitlines()]
+                )
+                self.reported_jobs.add(job_id)
+        if self.jobs and all(
+            (self.state.job(job_id) or {}).get("status") != "working"
+            for job_id in self.jobs
+        ):
+            self.notice = "Shift complete. Type another task or press F2 for council."
+
+    def _cancel(self) -> None:
+        active = [
+            job_id
+            for job_id in self.jobs
+            if (self.state.job(job_id) or {}).get("status") == "working"
+        ]
+        cancelled = self.state.cancel_jobs(active)
+        self.notice = f"Cancelled {cancelled} active worker(s). Dame still holds the court."
 
     # ── drawing ──────────────────────────────────────────────────────
 
@@ -194,7 +286,7 @@ class Dashboard:
         repo = data.get("repository", {})
 
         row = 0
-        _put(stdscr, row, 0, "DAME'S COMMAND · TERMINAL COURT", w, yellow)
+        _put(stdscr, row, 0, "DAME · LOCAL COMMAND CENTER", w, yellow)
         status = (
             f"SAFETY:{dame.get('safety', '—').upper()}  "
             f"AUTONOMY:{dame.get('autonomy', '—').upper()}  "
@@ -240,6 +332,34 @@ class Dashboard:
             x += len(label) + 1
         row += 1
         _put(stdscr, row, 0, self.notice[: max(0, w - 1)], w)
+        row += 1
+        active_parts: list[str] = []
+        for job_id, provider in self.jobs.items():
+            job = self.state.job(job_id)
+            if not job:
+                continue
+            status = str(job.get("status", "unknown")).upper()
+            elapsed = float(job.get("elapsed_seconds", 0))
+            limit = int(job.get("timeout_seconds", 45))
+            pct = 100.0 if status == "COMPLETE" else min(100.0, elapsed / limit * 100)
+            active_parts.append(
+                f"{provider.upper()} {_bar(pct, 8)} {status} {elapsed:.0f}/{limit}s"
+            )
+        _put(
+            stdscr,
+            row,
+            0,
+            "WORKERS  " + (" · ".join(active_parts) if active_parts else "NONE"),
+            w,
+        )
+        row += 1
+        _put(
+            stdscr,
+            row,
+            0,
+            "ENTER ask · TAB select · F2 all models · F3 cancel · F4 bounded build · ESC exit",
+            w,
+        )
         row += 1
         _put(stdscr, row, 0, "─" * w, w)
         row += 1
@@ -290,15 +410,22 @@ class Dashboard:
     def handle_key(self, key: int) -> None:
         if self.pending_confirm is not None:
             if key in (ord("y"), ord("Y")):
-                provider = self._selected_provider()
-                self._dispatch(provider, self.pending_confirm)
+                self._start_confirmed()
             elif key in (ord("n"), ord("N"), 27):
                 self.pending_confirm = None
+                self.pending_providers = []
+                self.pending_work = False
                 self.notice = "Decree set aside."
             return
 
         if key == 27:  # ESC
             self.quit = True
+        elif key == curses.KEY_F2:
+            self._dispatch_council()
+        elif key == curses.KEY_F3:
+            self._cancel()
+        elif key == curses.KEY_F4:
+            self._dispatch_work()
         elif key == 9:  # TAB
             self._cycle_provider()
         elif key in (curses.KEY_ENTER, 10, 13):
@@ -312,7 +439,7 @@ class Dashboard:
         self.snap.start()
         try:
             while not self.quit:
-                self._poll_job()
+                self._poll_jobs()
                 self.draw()
                 try:
                     key = self.stdscr.getch()

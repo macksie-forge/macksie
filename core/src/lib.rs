@@ -1,4 +1,5 @@
 pub mod config;
+pub mod compute;
 pub mod crypto;
 pub mod device;
 pub mod error;

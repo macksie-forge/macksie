@@ -24,7 +24,8 @@ from .kingdom import inspect as inspect_kingdom
 from .monitor import collect
 from .providers import (
     ask_claude_cli,
-    ask_codex,
+    ask_codex_read_only,
+    cancel_active_provider_processes,
     ask_gemini_llm,
     ask_groq,
     ask_kiro_cli,
@@ -32,12 +33,16 @@ from .providers import (
     registry,
 )
 from .vision import context_block
+from .work_protocol import create_envelope as create_work_envelope
+from .work_protocol import execute as execute_work
 
 DASHBOARD_HOST = "127.0.0.1"
 DASHBOARD_PORT = 7373
 ASSET_ROOT = Path(__file__).with_name("dashboard")
-ONLINE_PROVIDERS = {"claude", "codex", "kiro", "groq", "gemini"}
+ONLINE_PROVIDERS = {"claude", "codex", "kiro", "groq", "gemini", "opencode"}
 MAX_PROMPT_CHARS = 20_000
+DASHBOARD_JOB_TIMEOUT = 45
+DASHBOARD_BUILD_TIMEOUT = 120
 
 
 class DashboardState:
@@ -130,6 +135,7 @@ class DashboardState:
         provider = str(payload.get("provider", "")).lower()
         prompt = str(payload.get("prompt", "")).strip()
         allow_tools = bool(payload.get("allow_tools", False))
+        work_mode = str(payload.get("work_mode", "")).lower()
         if provider not in {"dame", *ONLINE_PROVIDERS}:
             raise ValueError("Unknown council member")
         if not prompt or len(prompt) > MAX_PROMPT_CHARS:
@@ -140,47 +146,130 @@ class DashboardState:
             raise ValueError("This tool switch applies only to Kiro shifts")
         if allow_tools and self.settings.autonomy == "advise":
             raise PermissionError("Advise authority does not permit tool-enabled shifts")
+        if work_mode:
+            if provider != "opencode" or work_mode not in {"plan", "build", "review"}:
+                raise ValueError("Work mode requires OpenCode plan, build, or review")
+            if self.settings.autonomy == "advise":
+                raise PermissionError("Advise authority does not permit implementation")
         job_id = uuid.uuid4().hex
         with self.jobs_lock:
             self.jobs[job_id] = {
                 "id": job_id, "provider": provider, "status": "working",
                 "answer": "", "model": "", "error": "",
+                "started_at": time.monotonic(), "finished_at": None,
+                "timeout_seconds": (
+                    DASHBOARD_BUILD_TIMEOUT
+                    if provider == "opencode"
+                    else DASHBOARD_JOB_TIMEOUT
+                ),
             }
         threading.Thread(
             target=self._run_job,
-            args=(job_id, provider, prompt, allow_tools),
+            args=(job_id, provider, prompt, allow_tools, work_mode),
             daemon=True,
         ).start()
         return job_id
 
-    def _run_job(self, job_id: str, provider: str, prompt: str, allow_tools: bool) -> None:
+    def _run_job(
+        self,
+        job_id: str,
+        provider: str,
+        prompt: str,
+        allow_tools: bool,
+        work_mode: str,
+    ) -> None:
         try:
             envelope = (
                 f"{context_block()}\n\nDASHBOARD REQUEST FROM MAXWELL\n{prompt}\n\n"
                 "Return a direct answer and distinguish completed work from advice."
             )
-            if provider == "dame":
-                answer, model = ask_local(prompt, mode=self.settings.intelligence)
+            if provider == "opencode":
+                envelope = create_work_envelope(
+                    prompt,
+                    self.repository,
+                    mode=work_mode or "plan",
+                )
+                answer, model = execute_work(
+                    envelope, timeout=DASHBOARD_BUILD_TIMEOUT
+                )
+            elif provider == "dame":
+                answer, model = ask_local(
+                    prompt,
+                    mode=self.settings.intelligence,
+                    timeout=DASHBOARD_JOB_TIMEOUT,
+                )
             elif provider == "claude":
-                answer, model = ask_claude_cli(envelope)
+                answer, model = ask_claude_cli(
+                    envelope, timeout=DASHBOARD_JOB_TIMEOUT
+                )
             elif provider == "codex":
-                answer, model = ask_codex(envelope)
+                answer, model = ask_codex_read_only(
+                    envelope, timeout=DASHBOARD_JOB_TIMEOUT
+                )
             elif provider == "groq":
-                answer, model = ask_groq(envelope)
+                answer, model = ask_groq(
+                    envelope, timeout=DASHBOARD_JOB_TIMEOUT
+                )
             elif provider == "gemini":
-                answer, model = ask_gemini_llm(envelope)
+                answer, model = ask_gemini_llm(
+                    envelope, timeout=DASHBOARD_JOB_TIMEOUT
+                )
             else:
-                answer, model = ask_kiro_cli(envelope, allow_tools=allow_tools)
-            update = {"status": "complete", "answer": answer, "model": model}
+                answer, model = ask_kiro_cli(
+                    envelope,
+                    allow_tools=allow_tools,
+                    timeout=DASHBOARD_JOB_TIMEOUT,
+                )
+            failed = "request failed:" in answer.lower()
+            update = {
+                "status": "failed" if failed else "complete",
+                "answer": "" if failed else answer,
+                "model": model,
+                "error": answer if failed else "",
+                "finished_at": time.monotonic(),
+            }
         except Exception as error:  # noqa: BLE001
-            update = {"status": "failed", "error": str(error)}
+            update = {
+                "status": "failed",
+                "error": str(error),
+                "finished_at": time.monotonic(),
+            }
         with self.jobs_lock:
-            self.jobs[job_id].update(update)
+            if self.jobs[job_id]["status"] == "working":
+                self.jobs[job_id].update(update)
 
     def job(self, job_id: str) -> dict[str, Any] | None:
         with self.jobs_lock:
             job = self.jobs.get(job_id)
-            return dict(job) if job else None
+            if not job:
+                return None
+            result = dict(job)
+            finished = result.get("finished_at") or time.monotonic()
+            result["elapsed_seconds"] = max(
+                0.0, finished - result["started_at"]
+            )
+            return result
+
+    def cancel_jobs(self, job_ids: list[str] | None = None) -> int:
+        """Cancel dashboard work and terminate its active CLI process groups."""
+
+        targets = set(job_ids) if job_ids is not None else None
+        cancelled = 0
+        now = time.monotonic()
+        with self.jobs_lock:
+            for job_id, job in self.jobs.items():
+                if targets is not None and job_id not in targets:
+                    continue
+                if job["status"] != "working":
+                    continue
+                job.update(
+                    status="cancelled",
+                    error="Cancelled by Maxwell",
+                    finished_at=now,
+                )
+                cancelled += 1
+        cancel_active_provider_processes()
+        return cancelled
 
 
 def handler_factory(state: DashboardState) -> type[BaseHTTPRequestHandler]:
