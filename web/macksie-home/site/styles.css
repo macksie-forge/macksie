@@ -1,0 +1,502 @@
+/* Macksie.com — the Kingdom's front gate. Same Charter Skin (gold and
+   black) as every other Macksie property, condensed to one page. */
+
+:root {
+    color-scheme: dark;
+    --gold: #f5c518;
+    --gold-bright: #ffe76c;
+    --gold-deep: #d89214;
+    --gold-dim: #8c690d;
+    --paper: #fff4c4;
+    --ink: #171207;
+    --black: #080704;
+    --black-soft: #15120a;
+    --wax: #9d2418;
+    --wax-bright: #c23521;
+    --live: #4a9c3d;
+    --progress: var(--gold);
+    --foretold: #8c7a4a;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    color: #fff7d6;
+    font-family: Arial, Helvetica, sans-serif;
+    background:
+        linear-gradient(rgba(245, 197, 24, .035) 1px, transparent 1px)
+            0 0 / 42px 42px,
+        linear-gradient(90deg, rgba(245, 197, 24, .035) 1px, transparent 1px)
+            0 0 / 42px 42px,
+        radial-gradient(circle at 50% 0, #392d0a, transparent 38rem),
+        var(--black);
+    background-attachment: fixed;
+}
+
+a {
+    color: var(--gold-deep);
+    font-weight: bold;
+}
+
+a:hover {
+    color: var(--wax);
+    text-decoration-style: wavy;
+}
+
+.browser-warning {
+    min-height: 25px;
+    padding: 5px 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    color: #000;
+    font: bold 11px "Courier New", monospace;
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--gold),
+        var(--gold) 12px,
+        #111 12px,
+        #111 24px
+    );
+}
+
+.browser-warning span {
+    padding: 2px 7px;
+    background: var(--gold);
+}
+
+.yahoo-bar {
+    min-height: 56px;
+    padding: 8px clamp(12px, 4vw, 45px);
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    color: #0a0905;
+    background:
+        linear-gradient(90deg, transparent 49.5%, rgba(0, 0, 0, .08) 50%, transparent 50.5%),
+        linear-gradient(var(--gold-bright), var(--gold));
+    border-top: 3px solid #fff5b3;
+    border-bottom: 5px ridge #806000;
+}
+
+.yahoo-logo {
+    color: #0a0905;
+    font-family: Georgia, serif;
+    font-size: clamp(25px, 4vw, 42px);
+    font-weight: 900;
+    letter-spacing: -.08em;
+    text-decoration: none;
+    text-shadow: 2px 2px var(--gold-bright);
+    transform: rotate(-3deg);
+}
+
+.yahoo-logo::first-letter {
+    color: var(--wax);
+}
+
+.yahoo-bar nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 17px;
+    flex: 1;
+    justify-content: flex-end;
+}
+
+.yahoo-bar nav a {
+    color: #161005;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.yahoo-bar nav a:hover {
+    color: var(--wax);
+    text-decoration: underline wavy;
+}
+
+.ticker {
+    overflow: hidden;
+    color: var(--gold);
+    background: var(--black);
+    border-bottom: 2px solid var(--gold);
+    font: bold 12px "Courier New", monospace;
+}
+
+.ticker-track {
+    width: max-content;
+    padding: 7px 0;
+    animation: ticker 30s linear infinite;
+}
+
+@keyframes ticker {
+    from {
+        transform: translateX(100vw);
+    }
+
+    to {
+        transform: translateX(-100%);
+    }
+}
+
+.page-shell {
+    width: min(1100px, calc(100% - 24px));
+    margin: 18px auto 50px;
+    display: grid;
+    gap: 16px;
+}
+
+.hero {
+    min-height: 225px;
+    padding: clamp(22px, 5vw, 58px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 35px;
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, .92), rgba(40, 29, 3, .55)),
+        repeating-linear-gradient(
+            0deg,
+            transparent 0 5px,
+            rgba(245, 197, 24, .05) 6px
+        ),
+        radial-gradient(circle at 88% 30%, #55400b, transparent 24rem),
+        var(--black-soft);
+    border: 5px ridge;
+    border-color: var(--gold-bright) #735500 #735500 var(--gold-bright);
+    box-shadow: 0 0 0 5px #121009, 0 0 30px rgba(245, 197, 24, .22);
+}
+
+.hero::after {
+    content: "★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦";
+    position: absolute;
+    inset: 15px 20px auto auto;
+    color: var(--gold);
+    letter-spacing: 9px;
+    transform: rotate(4deg);
+}
+
+.eyebrow {
+    margin: 0;
+    color: var(--gold);
+    font: bold 14px "Courier New", monospace;
+    letter-spacing: 4px;
+}
+
+.hero h1 {
+    margin: 5px 0;
+    color: var(--paper);
+    font: bold clamp(40px, 8vw, 88px) Georgia, "Times New Roman", serif;
+    line-height: .86;
+    letter-spacing: -3px;
+    text-shadow: 4px 4px 0 #2c2104, 7px 7px 0 var(--wax);
+}
+
+.hero h1 span {
+    color: var(--gold);
+    text-shadow: 3px 3px #000;
+}
+
+.hero-tagline {
+    max-width: 640px;
+    margin: 20px 0 0;
+    font: bold clamp(14px, 1.7vw, 18px)/1.5 "Courier New", monospace;
+}
+
+.hero-badge {
+    min-width: 190px;
+    padding: 20px;
+    text-align: center;
+    color: #0a0905;
+    background: var(--gold);
+    border: 5px double;
+    border-color: #fff2a0 #735700 #735700 #fff2a0;
+    transform: rotate(3deg);
+    box-shadow: 9px 9px 0 rgba(0, 0, 0, .55);
+}
+
+.hero-badge span,
+.hero-badge strong,
+.hero-badge small {
+    display: block;
+}
+
+.hero-badge strong {
+    margin: 5px 0;
+    font: bold 22px Georgia, serif;
+}
+
+.retro-divider {
+    height: 16px;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--gold) 0 18px,
+        var(--black) 18px 36px
+    );
+    border: 3px outset #fff5b3;
+}
+
+.myspace-box {
+    overflow: hidden;
+    color: var(--ink);
+    background:
+        repeating-linear-gradient(0deg, transparent 0 25px, rgba(99, 68, 0, .045) 26px),
+        var(--paper);
+    border: 3px solid var(--gold-dim);
+    box-shadow: 7px 7px 0 rgba(245, 197, 24, .12);
+}
+
+.myspace-box > h2 {
+    margin: 0;
+    padding: 9px 14px;
+    color: #0c0903;
+    font: bold 17px Georgia, serif;
+    background: var(--gold);
+    border-bottom: 2px solid #7c5d00;
+}
+
+.myspace-box > p.lede {
+    margin: 0;
+    padding: 14px 16px 0;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.blurb {
+    padding: 12px 16px;
+}
+
+.blurb + .blurb {
+    border-top: 1px dashed rgba(140, 105, 13, .5);
+}
+
+.blurb h3 {
+    margin: 0 0 5px;
+    color: var(--wax);
+    font: bold 15px Georgia, serif;
+}
+
+.blurb p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.bulletin {
+    padding: 18px;
+    color: var(--ink);
+    background: #fff0a3;
+    border: 4px double var(--wax);
+    box-shadow: 5px 5px 0 rgba(0, 0, 0, .5);
+}
+
+.bulletin-title {
+    margin: -18px -18px 16px;
+    padding: 7px 14px;
+    color: #fff6cc;
+    background: var(--wax);
+    font: bold 12px "Courier New", monospace;
+}
+
+.bulletin h2 {
+    margin: 0 0 10px;
+    color: var(--wax);
+    font: bold 26px Georgia, serif;
+}
+
+.bulletin p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.bulletin p:last-child {
+    margin-bottom: 0;
+}
+
+.module-grid {
+    padding: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
+}
+
+.module-tile {
+    padding: 11px;
+    display: block;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--paper);
+    border: 3px outset var(--gold);
+}
+
+a.module-tile:hover {
+    border-style: inset;
+    background: #fff0a3;
+}
+
+span.module-tile {
+    cursor: default;
+    filter: grayscale(.15);
+    opacity: .82;
+}
+
+.module-tile strong {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--wax);
+    font: bold 14px Georgia, serif;
+}
+
+.module-tile p {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.4;
+}
+
+.module-tile span.badge {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 2px 5px;
+    color: #fff6cc;
+    background: var(--foretold);
+    font: bold 8px "Courier New", monospace;
+}
+
+.module-tile span.badge.status-live {
+    color: #ecffe9;
+    background: var(--live);
+}
+
+.module-tile span.badge.status-progress {
+    color: #0a0905;
+    background: var(--progress);
+}
+
+.charter-brief {
+    padding: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 4px 16px;
+}
+
+.charter-brief div {
+    padding: 8px 4px;
+    border-bottom: 1px dotted rgba(140, 105, 13, .35);
+}
+
+.charter-brief strong {
+    display: block;
+    color: var(--wax);
+    font: bold 13px Georgia, serif;
+}
+
+.charter-brief span {
+    font: italic 12px Georgia, serif;
+    color: #443800;
+}
+
+.cta-row {
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.module-cta {
+    display: inline-block;
+    padding: 10px 18px;
+    color: #0a0905;
+    background: var(--gold);
+    border: 3px outset #fff0a0;
+    font: bold 13px "Courier New", monospace;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.module-cta:hover {
+    border-style: inset;
+}
+
+.module-cta.secondary {
+    background: transparent;
+    color: var(--gold);
+    border-color: var(--gold-dim);
+}
+
+footer {
+    margin-top: 4px;
+    padding: 18px;
+    color: #fff7d6;
+    text-align: center;
+    background: rgba(21, 16, 5, .92);
+    border: 4px ridge var(--gold-dim);
+    font: 11px "Courier New", monospace;
+}
+
+.footer-buttons {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+}
+
+.footer-buttons span {
+    padding: 4px 7px;
+    color: #0a0905;
+    background: var(--gold);
+    border: 2px outset #fff0a0;
+    font-size: 9px;
+}
+
+@media (max-width: 720px) {
+    .browser-warning {
+        display: none;
+    }
+
+    .yahoo-bar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 7px;
+    }
+
+    .yahoo-bar nav {
+        justify-content: flex-start;
+    }
+
+    .hero {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .hero-badge {
+        min-width: 0;
+        width: 100%;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+}
