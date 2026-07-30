@@ -107,6 +107,15 @@ module-understood constraints
 
 Every check is conjunctive. A storage grant never implies file reading. Album
 reading never implies contribution. Family membership never implies recovery.
+Protocol v1 has no constraint evaluator: a grant containing any constraint
+therefore fails closed during authorization. A future evaluator must define
+each accepted key and value before such a grant can confer authority; unknown
+keys must continue to fail closed.
+
+Revocation IDs are replay-protected and a revocation timestamp cannot predate
+the grant it invalidates. Once a valid revocation is learned, the grant remains
+revoked even when a requester supplies an earlier operation timestamp; callers
+must not regain authority by backdating an invocation.
 
 ## Protected accounts
 

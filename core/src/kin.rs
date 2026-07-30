@@ -91,6 +91,7 @@ pub enum Denial {
     Expired,
     Revoked,
     WrongDevice,
+    UnsupportedConstraints,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -103,6 +104,7 @@ pub enum Decision {
 pub struct KinLedger {
     grants: BTreeMap<String, Grant>,
     revoked_grants: BTreeSet<String>,
+    revocation_ids: BTreeSet<String>,
 }
 
 impl Grant {
@@ -229,6 +231,13 @@ impl KinLedger {
         if grant.issuer_identity != revocation.revoked_by_identity {
             return Err("Only the Kin grant issuer may revoke protocol-v1 grants".to_string());
         }
+        if revocation.revoked_at_unix < grant.issued_at_unix {
+            return Err("Kin revocation cannot predate its grant".to_string());
+        }
+        if self.revocation_ids.contains(&revocation.revocation_id) {
+            return Err("Kin revocation ID already exists".to_string());
+        }
+        self.revocation_ids.insert(revocation.revocation_id);
         self.revoked_grants.insert(revocation.grant_id);
         Ok(())
     }
@@ -263,6 +272,13 @@ impl KinLedger {
                 .is_some_and(|device| device != request.audience_device_id)
             {
                 denial = Denial::WrongDevice;
+                continue;
+            }
+            // Constraint syntax is signed but no protocol-v1 evaluator exists
+            // yet. Ignoring a constraint would silently grant more authority
+            // than the issuer expressed, so constrained grants fail closed.
+            if !grant.constraints.is_empty() {
+                denial = Denial::UnsupportedConstraints;
                 continue;
             }
             return Decision::Allowed {
@@ -472,5 +488,67 @@ mod tests {
             first.proof_bytes().expect("first proof"),
             second.proof_bytes().expect("changed proof")
         );
+    }
+
+    #[test]
+    fn unevaluated_constraints_fail_closed() {
+        let mut ledger = KinLedger::default();
+        let mut constrained = grant(Capability::PicAlbumRead);
+        constrained
+            .constraints
+            .insert("history".into(), "future".into());
+        ledger.accept_grant(constrained).expect("accept grant");
+
+        assert_eq!(
+            ledger.authorize(&request(Capability::PicAlbumRead)),
+            Decision::Denied(Denial::UnsupportedConstraints)
+        );
+    }
+
+    #[test]
+    fn revocations_cannot_predate_grants_or_reuse_event_ids() {
+        let mut ledger = KinLedger::default();
+        let first = grant(Capability::PicAlbumRead);
+        let first_id = first.grant_id.clone();
+        ledger.accept_grant(first).expect("accept first grant");
+
+        let error = ledger
+            .accept_revocation(Revocation {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                revocation_id: "revoke-before-issuance".to_string(),
+                grant_id: first_id.clone(),
+                revoked_by_identity: "maxwell.macksie.com".to_string(),
+                revoked_at_unix: 99,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect_err("backdated revocation must fail");
+        assert!(error.contains("predate"));
+
+        ledger
+            .accept_revocation(Revocation {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                revocation_id: "shared-revocation-id".to_string(),
+                grant_id: first_id,
+                revoked_by_identity: "maxwell.macksie.com".to_string(),
+                revoked_at_unix: 300,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect("accept first revocation");
+
+        let mut second = grant(Capability::PicAlbumContribute);
+        second.grant_id = "second-grant".to_string();
+        let second_id = second.grant_id.clone();
+        ledger.accept_grant(second).expect("accept second grant");
+        let error = ledger
+            .accept_revocation(Revocation {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                revocation_id: "shared-revocation-id".to_string(),
+                grant_id: second_id,
+                revoked_by_identity: "maxwell.macksie.com".to_string(),
+                revoked_at_unix: 400,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect_err("duplicate event ID must fail");
+        assert!(error.contains("already exists"));
     }
 }
