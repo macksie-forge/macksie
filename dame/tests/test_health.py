@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from dame.health import HealthResult, check_all, check_provider, render
+from dame.health import HealthResult, check_all, check_provider, pick_first_available, render
 
 
 class ClassificationTests(unittest.TestCase):
@@ -79,6 +79,38 @@ class CheckAllTests(unittest.TestCase):
 
     def test_empty_names_returns_empty_list(self):
         self.assertEqual(check_all(()), [])
+
+
+class PickFirstAvailableTests(unittest.TestCase):
+    @patch(
+        "dame.health.ask_claude_cli",
+        return_value=("Claude CLI request failed: quota exceeded, 429", "claude -p"),
+    )
+    @patch("dame.health.ask_groq", return_value=("OK", "groq/llama-3.3-70b-versatile"))
+    def test_skips_rate_limited_leader_and_picks_next_healthy_candidate(self, _groq, _claude):
+        chosen, results = pick_first_available(("claude", "groq"))
+        self.assertIsNotNone(chosen)
+        self.assertEqual(chosen.name, "groq")
+        self.assertEqual({r.name for r in results}, {"claude", "groq"})
+
+    @patch("dame.health.ask_claude_cli", return_value=("OK", "claude -p"))
+    @patch("dame.health.ask_groq", return_value=("OK", "groq/llama-3.3-70b-versatile"))
+    def test_prefers_earlier_candidate_even_if_later_one_also_healthy(self, _groq, _claude):
+        chosen, _results = pick_first_available(("claude", "groq"))
+        self.assertEqual(chosen.name, "claude")
+
+    @patch(
+        "dame.health.ask_claude_cli",
+        return_value=("Claude CLI request failed: quota exceeded", "claude -p"),
+    )
+    @patch(
+        "dame.health.ask_groq",
+        return_value=("Groq (llm) request failed: rate limit", "groq/x"),
+    )
+    def test_returns_none_when_nobody_is_available(self, _groq, _claude):
+        chosen, results = pick_first_available(("claude", "groq"))
+        self.assertIsNone(chosen)
+        self.assertEqual(len(results), 2)
 
 
 class RenderTests(unittest.TestCase):

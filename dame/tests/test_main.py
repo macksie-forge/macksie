@@ -1,13 +1,18 @@
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 from dame.config import Settings
+from dame.health import HealthResult
 from dame.main import (
+    DEFAULT_DELEGATION_ORDER,
     gated_to_proceed,
+    delegation_order,
     ensure_roundtable_structure,
     label_local_analysis,
     job_envelope,
@@ -16,6 +21,7 @@ from dame.main import (
     record,
     roundtable_fallback,
     roundtable_judge_prompt,
+    run_delegate,
     do_summon,
     unusable_answer,
 )
@@ -153,6 +159,64 @@ class JobEnvelopeTests(unittest.TestCase):
         self.assertIn("Do not install, download, edit, deploy, or sign up", envelope)
         self.assertIn("Do not send repository contents", envelope)
         self.assertIn("primary sources", envelope)
+
+
+class DelegationOrderTests(unittest.TestCase):
+    def test_defaults_when_no_override_set(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DAME_DELEGATE_ORDER", None)
+            self.assertEqual(delegation_order(), DEFAULT_DELEGATION_ORDER)
+
+    def test_env_override_is_parsed_and_trimmed(self):
+        with patch.dict(os.environ, {"DAME_DELEGATE_ORDER": "groq, kiro ,claude"}):
+            self.assertEqual(delegation_order(), ("groq", "kiro", "claude"))
+
+
+class RunDelegateTests(unittest.TestCase):
+    def test_rejects_empty_goal(self):
+        with self.assertRaises(ValueError):
+            run_delegate("   ", Settings())
+
+    def test_safe_mode_refuses_to_leave_the_device(self):
+        with self.assertRaises(PermissionError):
+            run_delegate("plan the next milestone", Settings(safety="safe"))
+
+    @patch("dame.main.ask_groq", return_value=("Plan: do the thing.", "groq/llama-3.3-70b-versatile"))
+    @patch("dame.main.pick_first_available")
+    def test_dispatches_the_real_goal_to_the_provider_that_passed_health_check(
+        self, pick_first_available, ask_groq
+    ):
+        chosen = HealthResult("groq", "ok", "OK", "groq/llama-3.3-70b-versatile")
+        skipped = HealthResult("claude", "rate_limited", "Claude CLI request failed: quota exceeded", "claude -p")
+        pick_first_available.return_value = (chosen, [skipped, chosen])
+
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            run_delegate("plan the next milestone", Settings())
+
+        output = buffer.getvalue()
+        self.assertIn("skipped claude", output)
+        self.assertIn("Delegating to GROQ", output)
+        self.assertIn("Plan: do the thing.", output)
+        ask_groq.assert_called_once()
+        self.assertIn("plan the next milestone", ask_groq.call_args.args[0])
+
+    @patch("dame.main.ask_local", return_value=("Local plan.", "qwen3.5:4b"))
+    @patch("dame.main.pick_first_available")
+    def test_falls_back_to_local_brain_when_nobody_is_available(
+        self, pick_first_available, ask_local
+    ):
+        skipped = HealthResult("claude", "timeout", "claude timed out after 20s", "claude -p")
+        pick_first_available.return_value = (None, [skipped])
+
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            run_delegate("plan the next milestone", Settings())
+
+        output = buffer.getvalue()
+        self.assertIn("falling back to the local brain", output)
+        self.assertIn("Local plan.", output)
+        ask_local.assert_called_once()
 
 
 if __name__ == "__main__":

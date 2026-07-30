@@ -129,7 +129,32 @@ def check_all(
     return sorted(results, key=lambda result: order[result.name])
 
 
-_STATUS_LABELS = {
+def pick_first_available(
+    order: tuple[str, ...],
+    *,
+    timeout: int = DEFAULT_PROBE_TIMEOUT,
+) -> tuple[HealthResult | None, list[HealthResult]]:
+    """Health-check every candidate in `order` concurrently, then return the
+    first one (by priority, not by response speed) that's actually
+    answering right now, plus the full set of results so a caller can
+    explain what got skipped and why.
+
+    This is the "find a smarter AI that's actually working" primitive:
+    instead of trying the most-preferred provider, waiting out its full
+    timeout on a quota error, and only then falling back, Dame checks
+    every candidate up front and picks the best one that's real right now.
+    """
+
+    results = check_all(order, timeout=timeout)
+    by_name = {result.name: result for result in results}
+    for name in order:
+        result = by_name.get(name)
+        if result is not None and result.status == "ok":
+            return result, results
+    return None, results
+
+
+STATUS_LABELS = {
     "ok": "OK",
     "rate_limited": "OUT OF DATA",
     "timeout": "TIMED OUT",
@@ -141,7 +166,7 @@ _STATUS_LABELS = {
 def render(results: list[HealthResult]) -> str:
     lines = ["Dame's Live Provider Check", "=========================="]
     for result in results:
-        label = _STATUS_LABELS.get(result.status, result.status.upper())
+        label = STATUS_LABELS.get(result.status, result.status.upper())
         detail = result.detail.strip().splitlines()[0] if result.detail.strip() else ""
         detail = detail[:100]
         lines.append(f"{label:<14} {result.name:<8} {detail}")

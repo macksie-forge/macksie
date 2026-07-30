@@ -20,6 +20,9 @@ from .providers import (
     ask_claude_cli,
     ask_codex,
     ask_codex_game,
+    ask_codex_read_only,
+    ask_gemini_llm,
+    ask_groq,
     ask_kiro_cli,
     ask_llm,
     ask_gemini,
@@ -36,7 +39,13 @@ from .work_protocol import (
     save_envelope as save_work_envelope,
     save_result as save_work_result,
 )
-from .health import PROBEABLE_PROVIDERS, check_all, render as render_health
+from .health import (
+    PROBEABLE_PROVIDERS,
+    STATUS_LABELS,
+    check_all,
+    pick_first_available,
+    render as render_health,
+)
 from .game import generation_prompt, is_game_request, parse_game, run_game
 from .routing import Route, route
 from .kingdom import inspect as inspect_kingdom, render as render_kingdom
@@ -194,6 +203,76 @@ def show_health(names: list[str]) -> None:
             f"\n(Ignored unknown/unprobeable name(s): {', '.join(unknown)}. "
             f"Probeable: {', '.join(PROBEABLE_PROVIDERS)}, plus opencode via `dame work plan`.)"
         )
+
+
+# Rough "most capable first" order for a general delegated goal — claude
+# and gemini are the strongest general reasoners currently sworn in, groq
+# is fast, kiro leans architectural, codex leans code. Override with
+# DAME_DELEGATE_ORDER (comma-separated) if this stops matching reality.
+DEFAULT_DELEGATION_ORDER = ("claude", "gemini", "groq", "kiro", "codex")
+
+
+def delegation_order() -> tuple[str, ...]:
+    override = os.environ.get("DAME_DELEGATE_ORDER")
+    if not override:
+        return DEFAULT_DELEGATION_ORDER
+    return tuple(name.strip().lower() for name in override.split(",") if name.strip())
+
+
+def run_delegate(goal: str, settings: Settings) -> None:
+    """dame delegate "goal" — health-check every online councillor first,
+    then actually send the goal to the first one that's genuinely
+    answering right now, instead of guessing and eating a full timeout on
+    whichever provider happens to be out of quota this session.
+    """
+    if not goal.strip():
+        raise ValueError('usage: dame delegate "goal"')
+    if settings.safety == "safe":
+        raise PermissionError(
+            "The Vigil holds thee within these walls — speak `dame regular` "
+            "before delegating beyond this device."
+        )
+
+    order = delegation_order()
+    print(f"Dame is testing {len(order)} councillor(s) to find one that answers right now...")
+    chosen, results = pick_first_available(order)
+    for result in results:
+        if chosen is not None and result.name == chosen.name:
+            continue
+        label = STATUS_LABELS.get(result.status, result.status.upper())
+        print(f"  skipped {result.name:<8} {label}")
+
+    if chosen is None:
+        print(
+            "\nNo online councillor is answering right now — falling back "
+            "to the local brain."
+        )
+        answer, model = ask_local(
+            f"{context_block()}\n\nMaxwell's request: {goal}",
+            mode=settings.intelligence,
+        )
+        print(f"\n{model}\n\n{answer}")
+        return
+
+    print(f"\nDelegating to {chosen.name.upper()} ({chosen.model}) — it answered the health check just now.")
+    envelope = (
+        f"{context_block()}\n\nDELEGATED REQUEST FROM MAXWELL (Dame chose this "
+        f"councillor after a live health check)\n{goal}\n\n"
+        "Return a direct answer and distinguish completed work from advice."
+    )
+    if chosen.name == "claude":
+        answer, model = ask_claude_cli(envelope)
+    elif chosen.name == "gemini":
+        answer, model = ask_gemini_llm(envelope)
+    elif chosen.name == "groq":
+        answer, model = ask_groq(envelope)
+    elif chosen.name == "kiro":
+        answer, model = ask_kiro_cli(envelope, allow_tools=False)
+    elif chosen.name == "codex":
+        answer, model = ask_codex_read_only(envelope)
+    else:
+        answer, model = (f"{chosen.name} is not wired for delegation yet.", chosen.name)
+    print(f"\n{model}\n\n{answer}")
 
 
 def set_mode(settings: Settings, value: str) -> None:
@@ -875,6 +954,7 @@ def help_text() -> str:
   dame providers                    Show provider abilities and data boundaries
   dame health                       Actually ping every provider right now (who's out of data?)
   dame health claude groq           Ping specific providers only
+  dame delegate "goal"              Health-check councillors, then send the goal to the first one that answers
   dame work plan "goal"             Ask any configured model for a read-only plan
   dame work build "goal"            Let OpenCode implement under Dame's bounds
   dame work build model=p/m "goal"  Use a specific provider/model, including experimental
@@ -978,6 +1058,8 @@ def command(arguments: list[str]) -> int:
             show_providers(settings)
         elif first == "health":
             show_health(arguments[1:])
+        elif first == "delegate":
+            run_delegate(" ".join(arguments[1:]), settings)
         elif first in ("work", "forge"):
             run_work(arguments[1:], settings)
         elif first == "board":
