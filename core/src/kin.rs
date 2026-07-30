@@ -580,4 +580,34 @@ mod tests {
             .expect_err("duplicate event ID must fail");
         assert!(error.contains("already exists"));
     }
+
+    #[test]
+    fn revocation_proof_v1_matches_fixed_interop_vector() {
+        let proof = Revocation {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            revocation_id: "revoke-family-album".to_string(),
+            grant_id: "grant-pic.album.read".to_string(),
+            revoked_by_identity: "maxwell.macksie.com".to_string(),
+            revoked_at_unix: 300,
+            signature: "test-only-signature".to_string(),
+        }
+        .proof_bytes()
+        .expect("proof bytes");
+        let actual = proof
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+
+        assert_eq!(
+            actual,
+            concat!(
+                "4d41434b5349452d4b494e2d5245564f4b45",
+                "0000000101",
+                "000000137265766f6b652d66616d696c792d616c62756d",
+                "000000146772616e742d7069632e616c62756d2e72656164",
+                "000000136d617877656c6c2e6d61636b7369652e636f6d",
+                "00000008000000000000012c"
+            )
+        );
+    }
 }

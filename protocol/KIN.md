@@ -125,6 +125,28 @@ Only the issuer may revoke in v1. Delegated revocation requires a separately
 specified proof chain. Revocation limits future authorization and cannot undo
 an irreversible action or erase content already decrypted.
 
+### Fixed revocation vector v1
+
+```text
+protocol_version: 1
+revocation_id: revoke-family-album
+grant_id: grant-pic.album.read
+revoked_by_identity: maxwell.macksie.com
+revoked_at_unix: 300
+```
+
+```text
+4d41434b5349452d4b494e2d5245564f4b45
+0000000101
+000000137265766f6b652d66616d696c792d616c62756d
+000000146772616e742d7069632e616c62756d2e72656164
+000000136d617877656c6c2e6d61636b7369652e636f6d
+00000008000000000000012c
+```
+
+The domain separator is `MACKSIE-KIN-REVOKE`; whitespace and line breaks in
+the display are not part of the vector.
+
 Offline peers may temporarily lack a revocation. Modules must show pending
 revocation state, use short grants for high-risk capabilities, and advance
 content-key epochs when access changes.
