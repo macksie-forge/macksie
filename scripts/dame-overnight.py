@@ -97,11 +97,25 @@ TASKS = (
         behavior from production cryptography, federation, identity
         integration, and actual durable backup guarantees.""",
     ),
+    (
+        "kin-continuity",
+        """Work only below experiments/overnight/kin-continuity. Prototype the
+        three-peer Kin continuity ledger described in
+        docs/KIN_CONTINUITY_LEDGER_V1.md using generated test-only identities
+        and synthetic content. Model signed append-only events, causal parents,
+        manifests, tombstones, device revocation, deterministic Merkle roots,
+        missing-fragment repair, and a long-offline device returning. Prove in
+        tests that valid current fragments repair while deleted resources,
+        revoked access, and obsolete versions do not resurrect. Compression,
+        encryption, and erasure coding may be explicit symbolic interfaces in
+        this experiment; never claim they are production cryptography.""",
+    ),
 )
 
 # The first real Macksie network is Maxwell and Scarlett. Harden Kin before
 # lower-priority protocol experiments on every newly started shift.
-TASKS = tuple(sorted(TASKS, key=lambda task: task[0] != "kin-app"))
+KIN_PRIORITY = {"kin-app": 0, "kin-continuity": 1}
+TASKS = tuple(sorted(TASKS, key=lambda task: KIN_PRIORITY.get(task[0], 2)))
 
 
 def timestamp() -> str:
