@@ -8,7 +8,7 @@ function setText(id, value) {
     }
 }
 
-// -- Module directory / Round Table of Eight --------------------------------
+// -- Ward directory / Round Table of Eight -----------------------------
 
 function statusClass(status) {
     if (status === "live") {
@@ -22,33 +22,33 @@ function statusClass(status) {
     return "";
 }
 
-function moduleHref(module) {
-    return module.externalHref || `/${module.slug}/`;
+function wardHref(ward) {
+    return ward.externalHref || `/${ward.slug}/`;
 }
 
-function renderModuleDirectory() {
+function renderWardDirectory() {
     const directory = document.getElementById("module-directory");
 
-    if (!directory || typeof MACKSIE_MODULES === "undefined") {
+    if (!directory || typeof MACKSIE_WARDS === "undefined") {
         return;
     }
 
     directory.replaceChildren();
 
-    MACKSIE_MODULES.forEach((module) => {
+    MACKSIE_WARDS.forEach((ward) => {
         const tile = document.createElement("a");
         tile.className = "module-tile";
-        tile.href = moduleHref(module);
+        tile.href = wardHref(ward);
 
         const name = document.createElement("strong");
-        name.textContent = module.name;
+        name.textContent = ward.name;
 
         const tagline = document.createElement("p");
-        tagline.textContent = module.tagline;
+        tagline.textContent = ward.tagline;
 
         const status = document.createElement("span");
-        status.className = statusClass(module.status);
-        status.textContent = module.statusLabel;
+        status.className = statusClass(ward.status);
+        status.textContent = ward.statusLabel;
 
         tile.append(name, tagline, status);
         directory.append(tile);
@@ -58,22 +58,22 @@ function renderModuleDirectory() {
 function renderTopEight() {
     const topEight = document.getElementById("top-eight-grid");
 
-    if (!topEight || typeof MACKSIE_MODULES === "undefined") {
+    if (!topEight || typeof MACKSIE_WARDS === "undefined") {
         return;
     }
 
     topEight.replaceChildren();
 
     const rank = { live: 0, progress: 1, foretold: 2 };
-    const featured = [...MACKSIE_MODULES]
+    const featured = [...MACKSIE_WARDS]
         .sort((a, b) => rank[a.status] - rank[b.status])
         .slice(0, 8);
 
-    featured.forEach((module) => {
+    featured.forEach((ward) => {
         const item = document.createElement("a");
         item.className = "top-eight-item";
-        item.href = moduleHref(module);
-        item.textContent = module.name;
+        item.href = wardHref(ward);
+        item.textContent = ward.name;
         topEight.append(item);
     });
 }
@@ -409,7 +409,7 @@ function wireEvents() {
     }
 }
 
-renderModuleDirectory();
+renderWardDirectory();
 renderTopEight();
 loadProfile();
 updateVisitorCounter();

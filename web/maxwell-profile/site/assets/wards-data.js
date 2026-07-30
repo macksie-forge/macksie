@@ -1,13 +1,15 @@
 "use strict";
 
 /*
- * The single source of truth for Macksie's 17 medieval-themed modules.
- * Manor is the launcher/dashboard itself (site root), not a subpage.
+ * The single source of truth for Macksie's 18 medieval-themed Wards — a
+ * Ward being one self-contained section of the realm (never call these
+ * "modules" in anything user-facing). Manor is the launcher/dashboard
+ * itself (site root), not a subpage.
  * status: "live" (real and working), "progress" (real work exists, not
  * public yet), or "foretold" (not built).
  */
 
-const MACKSIE_MODULES = [
+const MACKSIE_WARDS = [
     {
         slug: "plaza",
         name: "Plaza",
@@ -48,6 +50,21 @@ const MACKSIE_MODULES = [
         statusLabel: "FORETOLD"
     },
     {
+        slug: "court",
+        name: "Court",
+        tagline: "Courtship, held to older rules.",
+        description:
+            "A dating ward run on courtly rules rather than an engagement " +
+            "algorithm. Suitors present themselves with a real, signed " +
+            "identity — no bots, no catfish, no bottomless swipe deck " +
+            "tuned to keep thee scrolling and lonely. Interest must be " +
+            "mutual before word may be exchanged, then a proper " +
+            "introduction follows, the way courtship worked before it " +
+            "became a numbers game.",
+        status: "foretold",
+        statusLabel: "FORETOLD"
+    },
+    {
         slug: "vault",
         name: "Vault",
         tagline: "Thy own cloud, synced across thy own devices.",
@@ -56,7 +73,7 @@ const MACKSIE_MODULES = [
             "anything worth keeping — that never leaves thy own " +
             "trusted devices unless thou mark it public. The underlying " +
             "engine (signed uploads, camera-roll backup, private/public " +
-            "visibility) is real and running inside Macksie Core today; " +
+            "visibility) is real and running inside the Keep today; " +
             "it simply is not yet wired to this public keep.",
         status: "progress",
         statusLabel: "UNDER SIEGE OF WORK"
@@ -201,5 +218,5 @@ const MACKSIE_MODULES = [
 ];
 
 if (typeof window !== "undefined") {
-    window.MACKSIE_MODULES = MACKSIE_MODULES;
+    window.MACKSIE_WARDS = MACKSIE_WARDS;
 }

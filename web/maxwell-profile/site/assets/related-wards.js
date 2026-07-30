@@ -1,14 +1,14 @@
 "use strict";
 
 /*
- * Small "elsewhere in the realm" widget for single-module pages: a handful
- * of other modules to wander to next, plus a link back to Manor.
+ * Small "elsewhere in the realm" widget for single-Ward pages: a handful
+ * of other Wards to wander to next, plus a link back to Manor.
  */
 
-function renderRelatedModules() {
+function renderRelatedWards() {
     const container = document.getElementById("related-modules");
 
-    if (!container || typeof MACKSIE_MODULES === "undefined") {
+    if (!container || typeof MACKSIE_WARDS === "undefined") {
         return;
     }
 
@@ -21,19 +21,19 @@ function renderRelatedModules() {
     manor.textContent = "Manor — back to the launcher";
     container.append(manor);
 
-    const others = MACKSIE_MODULES.filter((module) => module.slug !== activeSlug);
+    const others = MACKSIE_WARDS.filter((ward) => ward.slug !== activeSlug);
 
     for (let index = others.length - 1; index > 0; index -= 1) {
         const swap = Math.floor(Math.random() * (index + 1));
         [others[index], others[swap]] = [others[swap], others[index]];
     }
 
-    others.slice(0, 4).forEach((module) => {
+    others.slice(0, 4).forEach((ward) => {
         const link = document.createElement("a");
-        link.href = module.externalHref || `/${module.slug}/`;
-        link.textContent = `${module.name} — ${module.tagline}`;
+        link.href = ward.externalHref || `/${ward.slug}/`;
+        link.textContent = `${ward.name} — ${ward.tagline}`;
         container.append(link);
     });
 }
 
-renderRelatedModules();
+renderRelatedWards();

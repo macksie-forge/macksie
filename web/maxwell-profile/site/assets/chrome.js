@@ -2,8 +2,8 @@
 
 /*
  * Shared header/ticker/footer, injected on every page from one source so
- * the nav never drifts out of sync across 17 module pages plus Manor.
- * Requires modules-data.js to be loaded first, and two mount points in the
+ * the nav never drifts out of sync across 18 Ward pages plus Manor.
+ * Requires wards-data.js to be loaded first, and two mount points in the
  * page markup: #site-chrome-top and #site-chrome-footer.
  */
 
@@ -30,7 +30,7 @@ function buildHeader(activeSlug) {
     logo.textContent = "MACKSIE!";
 
     const nav = document.createElement("nav");
-    nav.setAttribute("aria-label", "Module directory navigation");
+    nav.setAttribute("aria-label", "Ward directory navigation");
 
     const manorLink = document.createElement("a");
     manorLink.href = "/";
@@ -42,12 +42,12 @@ function buildHeader(activeSlug) {
 
     nav.append(manorLink);
 
-    MACKSIE_MODULES.forEach((module) => {
+    MACKSIE_WARDS.forEach((ward) => {
         const link = document.createElement("a");
-        link.href = `/${module.slug}/`;
-        link.textContent = module.name;
+        link.href = `/${ward.slug}/`;
+        link.textContent = ward.name;
 
-        if (module.slug === activeSlug) {
+        if (ward.slug === activeSlug) {
             link.setAttribute("aria-current", "page");
         }
 

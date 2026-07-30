@@ -1,6 +1,6 @@
 # Macksie Durable Project Context
 
-Updated: 2026-07-29
+Updated: 2026-07-30
 
 ## Purpose
 
@@ -14,6 +14,29 @@ Macksie. Before changing Macksie code:
 4. Preserve unrelated and uncommitted work.
 5. Never expose secrets, private keys, databases, private messages, or
    user-uploaded media.
+
+## Naming: Wards, not modules; the Keep, not "Macksie Core"
+
+Locked in 2026-07-30 during the medieval retheme of `maxwell.macksie.com`,
+this is the public-facing product vocabulary:
+
+- What this document (in older sections below) calls "modules" or "Core
+  modules" are, in anything a user reads, called **Wards** — eighteen of
+  them, listed in the Wards section below, replacing the stale list.
+  Engineering text may still say "module" as a generic term (Guild's own
+  plugin system, for instance, genuinely manages third-party "modules") —
+  the rule governs user-facing language, not every internal identifier.
+- What this document calls **Macksie Core** — the small trusted engine
+  described in the Architecture section — is called **the Keep** wherever a
+  person reads about it. The crate name, binary name (`macksie-core`), and
+  systemd/Docker service names (`macksie-core-maxwell`, etc.) are unchanged;
+  only the product-facing name changed. Architecture prose below still says
+  "Macksie Core" where that literally names the executable/crate.
+
+The canonical, always-current Ward list lives in code at
+`web/maxwell-profile/site/assets/wards-data.js` (name, tagline, description,
+status per Ward) — treat that file as authoritative over the prose list
+below if they ever drift apart again.
 
 ## Founding constraint
 
@@ -284,62 +307,71 @@ eventually drag-and-drop layouts and safe custom CSS.
 The default remains polished, accessible, responsive, and useful without
 customization. Do not make it look like a generic enterprise dashboard.
 
-## Core modules
+## The eighteen Wards
 
-- **Home:** dashboard, launcher, notifications, activity, recent files,
-  devices, synchronization, backups, and installed modules.
-- **Profile:** personal homepage, identity, biography, themes, friends,
-  profile music, posts, photos, guestbook, and public modules.
-- **Wall:** posts, pictures, music, clips, links, comments, replies, reactions,
-  bulletins, chronological feeds, and user-controlled discovery.
-- **Friends:** friends, followers, family, Top Friends, Top 8, trusted contacts,
-  groups, blocks, and distinct recovery relationships.
-- **Com:** direct and group messages, contacts, voice notes, file sharing,
-  calls, meetings, email adapters, offline inboxes, LAN messaging, and
-  emergency communication. Long-term content is end-to-end encrypted.
-- **Pic:** original-quality photos, camera backup, albums, captions, tagging,
-  metadata controls, and per-photo or per-album visibility.
-- **Jam:** profile songs, artists, releases, playlists, credits, downloads,
-  streaming, Lightning tips, purchases, contributor splits, and Podcasting
-  2.0 integration.
-- **Ivy:** short video, local editing, offline drafts, Jam attribution,
-  remix permissions, discovery, direct tips, and contributor splits.
-- **Files:** local-first documents and media, sharing, sync, offline copies,
-  versions, publishing, and application integration. Nextcloud can remain an
-  adapter.
-- **Backup and Continuity:** local and encrypted off-site backups, restore
-  testing, trusted replication, failover, recovery, and optional managed
-  services.
-- **Macksie Commons / The Commons:** an explicitly opt-in cooperative storage
-  and delivery network. Node owners choose exact disk, monthly bandwidth,
-  battery, metered-network, and idle-time limits. User data is encrypted
-  locally, divided into opaque chunks, erasure-coded, and distributed so a
-  storage volunteer cannot identify the owner, filename, contents, or recover
-  the complete object. The system verifies possession, repairs lost
-  redundancy, enforces local quotas, and never executes stored fragments.
-  Cache, durable backup, and delegated service continuity are separate trust
-  levels. Participation is voluntary and instantly revocable.
-- **Relay, Beacon, and SOS:** same-LAN and hotspot messaging,
-  store-and-forward delivery, temporary gateways, emergency communication,
-  and later radio or mesh adapters without unrealistic unlimited-mesh claims.
-- **Pay and Support:** noncustodial Lightning payments where practical,
-  value-for-value streaming, tips, purchases, subscriptions, crowdfunding,
-  bounties, and transparent project goals.
-- **Publish and Library:** signed canonical releases, creators, contributors,
-  versions, licenses, hashes, canonical sources, public-domain material,
-  Creative Commons works, open software, and offline education collections.
-- **Sites, Shop, Marketplace, and Auctions:** identity-linked publishing and
-  commerce without central ownership of every listing or transaction.
-- **Software:** permission-declaring modules and adapters to mature open-source
-  applications.
-- **Arcade:** open-source games, RetroArch, legal user-provided libraries,
-  invitations, netplay, achievements, and family controls.
-- **Cameras:** private local cameras and trusted alerts.
-- **News and Podcasts:** user-controlled sources, creator-owned feeds,
-  transcripts, chapters, attribution, and value streaming.
-- **Studio:** profile, theme, layout, and creator workspace.
-- **Dame:** one local-first assistant that can scale from tiny local models to
-  gaming-PC models and explicitly authorized online specialists.
+Replaces the stale module list below (kept only as a mapping reference to
+older sessions' language). Superseded by the medieval naming pass locked in
+2026-07-29 and reconciled with actual site content on 2026-07-30. The
+canonical source is `web/maxwell-profile/site/assets/wards-data.js`; treat
+this prose as a summary of that file, not the other way around.
+
+- **Manor** *(was Home + Profile + Studio)*: dashboard, launcher, personal
+  homepage, identity, themes, and the Ward directory itself. Live.
+- **Plaza** *(was Wall)*: public forum; today one shared wall, in time
+  sovereign per-Topic self-governance (Small Crowns, Article VI). Live.
+- **Herald** *(was Com)*: calls, messages, video, meetings, unified. Foretold.
+- **Portrait** *(was Pic)*: photos, albums, camera backup, per-photo
+  visibility. Foretold; feeds from Vault's public-visibility files.
+- **Vault** *(was Files)*: personal cloud/file store. Its engine (signed
+  uploads, camera-roll backup, private/public visibility) already runs
+  inside the Keep — see naming note above — not yet wired to the public
+  site. In progress.
+- **Sanctuary** *(was Backup and Continuity)*: local and encrypted off-site
+  backup, failover, recovery. Foretold.
+- **Beacon** *(was Relay, Beacon, and SOS)*: offline/emergency comms, also
+  reused as an identity access tier (see Priority network direction
+  sections below). Foretold.
+- **Harp** *(was Jam, with News and Podcasts' podcast half merged in)*:
+  music, podcasts, internet radio, value-block streaming sats. In progress
+  (player UI built, not wired to a real feed).
+- **Ivy**: unchanged, short video, tied to Harp for attribution and splits.
+  Foretold.
+- **Treasury** *(half of Pay and Support)*: the one noncustodial Lightning
+  payment layer threaded through every other Ward. Foretold.
+- **Patronage** *(the other half of Pay and Support)*: crowdfunding and
+  bounties. Foretold.
+- **Faire** *(was Sites, Shop, Marketplace, and Auctions — "Sites" itself
+  was cut, see below)*: commerce/marketplace/auctions, Lightning-first.
+  Foretold.
+- **Guild** *(was Software)*: discovery, publishing, and funding for
+  third-party modules and adapters — this is the one place "module" remains
+  correct, describing what Guild manages, not what Guild itself is.
+  Foretold.
+- **Melee** *(was Arcade)*: games, emulation, netplay, invites via Herald.
+  Foretold.
+- **Sentinel** *(was Cameras)*: home camera monitoring, ties into Herald,
+  Manor, Sanctuary, Beacon. Foretold.
+- **Chronicle** *(was News and Podcasts' news half)*: news aggregation,
+  community-ranked search. Foretold.
+- **Forge** *(was Git, an existing near-term milestone above)*: self-hosted
+  git per identity. Live at `git.macksie.com`, linked from
+  `maxwell.macksie.com/forge/`.
+- **Court** *(new, 2026-07-30)*: a dating Ward run on courtly rules rather
+  than an engagement algorithm — real signed identities, mutual interest
+  required before contact. Foretold, freshly named.
+
+**Cut, not forgotten:** *Friends* (Top Friends/trusted contacts) is not a
+separate Ward — it lives as a cross-cutting identity feature on Manor (the
+"Round Table of Eight"). *Publish and Library* (canonical releases,
+public-domain/Creative Commons collections) and *Sites* (user-built
+websites) were explicitly decided against on 2026-07-29 — do not resurrect
+under those names without a fresh product decision. **Macksie Commons /
+The Commons** is not a Ward either — it's protocol-level infrastructure
+Vault/Sanctuary are meant to sit on top of; see "Priority network
+direction: The Commons" below, which still applies unchanged.
+
+**Dame** is not a Ward — it is the AI layer described in the AI strategy
+section below, present across every Ward rather than confined to one.
 
 ## AI strategy
 
@@ -520,6 +552,19 @@ Reported and recently verified work includes:
   loopback-only yellow-and-black command dashboard by default, unifying the
   four-member provider council with workstation, server, node, and repository
   status; `dame chat` preserves the terminal interface.
+- `maxwell.macksie.com` (2026-07-30, Claude): full medieval retheme. One
+  consolidated gold-and-black `styles.css` (was two conflicting palettes,
+  several components never themed). Manor rebuilt as the actual
+  dashboard/launcher with a live 18-Ward directory grid
+  (`assets/wards-data.js` is the canonical Ward list). Plaza (the Wall),
+  Harp (music player), and Forge (real link to `git.macksie.com`) are live
+  single-Ward pages; the remaining 15 are honest placeholders stating real
+  status. The Genesis Charter is now actually published at
+  `maxwell.macksie.com/charter/`, verbatim from `docs/MACKSIE_CHARTER.md`,
+  and linked from Manor — it was written but never live before this. Fixed
+  a real bug in the process: `[hidden]` was losing to `.compose-box`'s own
+  `display: grid` by CSS origin rules, so the login/compose toggle never
+  actually hid the logged-out box.
 
 Repository state remains authoritative. Do not claim completion without
 inspection and applicable tests.
