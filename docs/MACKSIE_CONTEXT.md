@@ -366,6 +366,58 @@ permission boundaries.
 
 ## Architecture
 
+### One app, several capability tiers
+
+Macksie is the one app; Macksie OS is the environment where that app receives
+full system capability. Preserve three honest tiers:
+
+- **Macksie OS:** the complete launcher, always-available Core, owned update
+  path, Beacon, services, and optional attached modules on minimal Android or
+  Linux.
+- **Macksie Companion:** the normal Android, iOS, Windows, macOS, or Linux app,
+  using every capability the host grants without falsely promising background
+  hosting or system control.
+- **Macksie Beacon:** a bounded client/bridge for vintage or constrained
+  machines, including Windows 95/98 and Commodore 64. It discovers, displays,
+  and exchanges short messages through a modern trusted Bridge; it never holds
+  identity roots, recovery shares, Bitcoin signing keys, or private media.
+
+Start Macksie OS as a selectable Android launcher plus a narrow AOSP
+GSI/reference-device image, and as a minimal Alpine/postmarketOS or mainstream
+Linux session/image. Do not create a new kernel or permanent vendor fork.
+iPhone is explicitly a Companion because background execution and local
+network access are platform-controlled. The complete doctrine and staged
+proofs are in `docs/MACKSIE_ONE_APP_OS_V1.md`.
+
+Beacon is a transport-independent, signed, expiring capability manifest. It
+degrades across paired addresses, mDNS/DNS-SD, BLE, platform peer-to-peer,
+bounded legacy UDP, Directory rendezvous, QR/removable media, serial, modem,
+and packet-radio Bridges. Discovery never substitutes for authentication, and
+rotating identifiers/minimal announcements reduce passive tracking.
+
+### Kinship recovery and Bitcoin separation
+
+Offer explicit identity recovery policies: Iron Key (no recovery), Kinship
+(guardian threshold), and optional Continuity (guardian threshold plus an
+explicit service participant). Daily device keys remain rotatable; recovery
+authorizes a root rotation and revocation rather than revealing an old device
+key. Prefer threshold authorization over reconstructing a plaintext root once
+the ceremony and distributed key generation have been reviewed.
+
+The Kinship Cloud encrypts objects locally, erasure-codes ciphertext, and
+places opaque fragments only on voluntary nodes with owner-defined quotas.
+Storage placement spans failure domains and continuously proves/repairs
+redundancy. Guardian recovery authority and storage participation are separate
+roles; neither reveals files, social graphs, Troll ownership, or Bitcoin
+balances.
+
+Bitcoin custody is strictly separate from Macksie identity. Bitcoin keys are
+never derived from identity keys, never sent to online AI, and never scattered
+automatically through The Commons. Macksie may coordinate watch-only
+descriptors, independent hardware-backed family multisig keys, recovery
+metadata, and BIP 174 PSBT transport. Use signet drills and external review
+before any mainnet custody feature.
+
 Macksie Core is the small trusted control plane for identity, device trust,
 permissions, configuration, events, synchronization, discovery, security
 logging, backups, module registration, health, local APIs, and recovery.

@@ -13,6 +13,25 @@ ordinary personal devices. Larger modules and stronger AI may attach to that
 backbone, but must not turn the backbone itself into a heavy monolith or make
 a central cloud the owner of the user's digital life.
 
+ONE APP, THREE HONEST TIERS
+Macksie is the one app. Macksie OS is the complete launcher/Core environment
+on minimal Android or Linux. Macksie Companion runs within stock Android, iOS,
+Windows, macOS, or Linux and uses only capabilities the host truly grants.
+Macksie Beacon lets constrained and vintage devices discover nodes, display
+status, and exchange bounded text through a modern Bridge. Vintage clients
+never hold root identity, guardian, private-media, or Bitcoin signing keys.
+
+KINSHIP RECOVERY AND BITCOIN
+Users choose Iron Key (no recovery), Kinship threshold recovery, or optional
+Continuity. Recovery rotates root authority and revokes devices; it must not
+silently reveal old keys. The Kinship Cloud encrypts locally, erasure-codes
+opaque ciphertext, honors volunteer quotas, spans failure domains, proves
+possession, and repairs redundancy. Bitcoin keys are wholly separate from
+Macksie identity and online AI. Macksie may coordinate watch-only descriptors,
+independent hardware-backed multisig, and PSBT transport on signet before any
+reviewed mainnet feature. Never scatter plaintext seeds or invent new custody
+cryptography.
+
 DAME IS THE COORDINATOR
 There is no separate assistant named Jane. Dame is the single named
 user-facing coordinator, including security coordination, task assignment,
