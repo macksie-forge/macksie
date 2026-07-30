@@ -90,9 +90,7 @@ impl ValueBlock {
         for collaborator in &self.collaborators {
             require_label(&collaborator.identity, "Collaborator identity", 256)?;
             if collaborator.identity == self.creator_identity {
-                return Err(
-                    "Creator must not also be listed as a collaborator".to_string()
-                );
+                return Err("Creator must not also be listed as a collaborator".to_string());
             }
             if !seen.insert(collaborator.identity.clone()) {
                 return Err(format!(
@@ -110,9 +108,7 @@ impl ValueBlock {
         // exceed 100% (leaving the creator with a negative share would mean
         // this block claims to pay out more than the payment it describes).
         if collaborator_total > 100.0 + f64::EPSILON {
-            return Err(
-                "Collaborator splits must not sum to more than 100%".to_string(),
-            );
+            return Err("Collaborator splits must not sum to more than 100%".to_string());
         }
 
         Ok(())
@@ -120,7 +116,12 @@ impl ValueBlock {
 
     /// The creator's implicit share once collaborators are paid.
     pub fn creator_share_percent(&self) -> f64 {
-        100.0 - self.collaborators.iter().map(|c| c.split_percent).sum::<f64>()
+        100.0
+            - self
+                .collaborators
+                .iter()
+                .map(|c| c.split_percent)
+                .sum::<f64>()
     }
 
     pub fn verify(&self, creator_public_key_base64: &str) -> AppResult<()> {
@@ -153,7 +154,8 @@ impl ValueBlock {
         let mut remaining = amount_msat;
         let mut parts = Vec::with_capacity(self.collaborators.len() + 1);
         for collaborator in &self.collaborators {
-            let share = ((amount_msat as f64) * (collaborator.split_percent / 100.0)).floor() as u64;
+            let share =
+                ((amount_msat as f64) * (collaborator.split_percent / 100.0)).floor() as u64;
             let share = share.min(remaining);
             remaining -= share;
             parts.push((collaborator.identity.clone(), share));
@@ -254,7 +256,9 @@ impl ValueEvent {
 
 fn require_label(value: &str, label: &str, max_bytes: usize) -> AppResult<()> {
     if value.trim().is_empty() || value.len() > max_bytes {
-        return Err(format!("{label} must contain between 1 and {max_bytes} bytes"));
+        return Err(format!(
+            "{label} must contain between 1 and {max_bytes} bytes"
+        ));
     }
     Ok(())
 }

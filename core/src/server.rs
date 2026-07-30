@@ -1,4 +1,8 @@
 use crate::{
+    com::{
+        ComSendRequest, ComSendResponse, DecryptRequest, DecryptResponse, EncryptRequest,
+        KeyExchangeStore, KeyLookupResponse, PublishKeyRequest, SignedKeyPublication,
+    },
     config::CoreConfig,
     crypto::DeviceKeys,
     device::Device,
@@ -8,10 +12,19 @@ use crate::{
         FileDownloadRequest, FileDownloadResponse, FileListRequest, FileStore, FileUploadRequest,
         StoredFile, Visibility, decode_base64, encode_base64,
     },
+    governance::{
+        AppealReviewRequest, AppealStore, BallotResult, BlockAction, BlockCountResponse,
+        BlockStore, CastVoteRequest, CharterStore, CreateBallotRequest, CreateBlockRequest,
+        CreateCharterRequest, CreateModerationRequest, GovernanceStore, ModerationEvent,
+        ModerationStore, RoomCharter, SignedAppeal, SignedBallot, SignedBlockEvent, SignedVote,
+        SubmitAppealRequest,
+    },
     identity::Identity,
     iptv::{CatalogRequest, Channel, fetch_catalog},
+    kin::{Capability, Grant, KIN_PROTOCOL_VERSION, KinStore},
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
+    pic::{PrivateAlbumView, SignedAlbumReadRequest, test_album},
     sync::{SiblingCache, SyncPullRequest, SyncPullResponse, handle_pull},
 };
 use axum::{
@@ -25,8 +38,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     net::{IpAddr, UdpSocket},
     sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tokio::{net::TcpListener, sync::watch};
 
@@ -41,6 +56,13 @@ pub(crate) struct AppState {
     pub(crate) pairing: PairingManager,
     pub(crate) messages: MessageStore,
     pub(crate) files: FileStore,
+    pub(crate) governance: GovernanceStore,
+    pub(crate) key_exchange: KeyExchangeStore,
+    pub(crate) kin: KinStore,
+    pub(crate) blocks: BlockStore,
+    pub(crate) charters: CharterStore,
+    pub(crate) moderation: ModerationStore,
+    pub(crate) appeals: AppealStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -66,6 +88,11 @@ struct PairingInfo {
     public_key: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct CreateTestAlbumGrantRequest {
+    device_id: String,
+}
+
 type ApiError = (StatusCode, Json<Value>);
 type ApiResult<T> = Result<Json<T>, ApiError>;
 
@@ -88,6 +115,13 @@ pub async fn bind(
     pairing: PairingManager,
     messages: MessageStore,
     files: FileStore,
+    governance: GovernanceStore,
+    key_exchange: KeyExchangeStore,
+    kin: KinStore,
+    blocks: BlockStore,
+    charters: CharterStore,
+    moderation: ModerationStore,
+    appeals: AppealStore,
     config: CoreConfig,
     federation: Option<FederationClient>,
     sibling_cache: Arc<SiblingCache>,
@@ -116,6 +150,13 @@ pub async fn bind(
         pairing,
         messages,
         files,
+        governance,
+        key_exchange,
+        kin,
+        blocks,
+        charters,
+        moderation,
+        appeals,
         network,
         federation,
         sibling_cache,
@@ -172,9 +213,8 @@ impl BoundCore {
                 .map_err(|error| format!("Macksie Core failed: {error}"));
         };
 
-        let local_server =
-            axum::serve(self.local_listener, build_local_router(self.state.clone()))
-                .with_graceful_shutdown(wait_for_shutdown(shutdown.clone()));
+        let local_server = axum::serve(self.local_listener, build_local_router(self.state.clone()))
+            .with_graceful_shutdown(wait_for_shutdown(shutdown.clone()));
 
         let lan_server = axum::serve(lan_listener, build_lan_router(self.state))
             .with_graceful_shutdown(wait_for_shutdown(shutdown));
@@ -195,6 +235,11 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/health", get(health))
         .route("/identity", get(get_identity))
         .route("/device", get(get_device))
+        .route("/api/v1/com/key", post(publish_key).get(list_keys))
+        .route("/api/v1/com/key/{identity}", get(lookup_key))
+        .route("/api/v1/com/encrypt", post(com_encrypt))
+        .route("/api/v1/com/decrypt", post(com_decrypt))
+        .route("/api/v1/com/send", post(com_send))
         .route("/api/v1/health", get(health))
         .route("/api/v1/identity", get(get_identity))
         .route("/api/v1/device", get(get_device))
@@ -208,14 +253,56 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/pairing/approve", post(approve_pairing))
         .route("/api/v1/trusted-devices", get(get_trusted_devices))
         .route("/api/v1/messages", get(get_messages).post(post_message))
-        .route(
-            "/api/v1/federation/messages",
-            post(post_federated_message),
-        )
+        .route("/api/v1/federation/messages", post(post_federated_message))
         .route("/api/v1/federation/send", post(post_federation_send))
         .route("/api/v1/sync/pull", post(post_sync_pull))
-        .route("/api/v1/files", get(list_files_local).post(upload_file_local))
+        .route(
+            "/api/v1/files",
+            get(list_files_local).post(upload_file_local),
+        )
         .route("/api/v1/files/{file_id}/content", get(get_file_content))
+        .route("/api/v1/kin/grants", get(list_kin_grants))
+        .route(
+            "/api/v1/kin/test-album/grant",
+            post(grant_test_album_access),
+        )
+        .route("/api/v1/pic/albums/test", get(get_test_album_local))
+        .route(
+            "/api/v1/governance/ballots",
+            get(list_ballots).post(create_ballot),
+        )
+        .route("/api/v1/governance/votes", post(cast_vote))
+        .route(
+            "/api/v1/governance/ballots/{ballot_id}/result",
+            get(get_ballot_result),
+        )
+        .route("/api/v1/governance/blocks", post(create_block_event))
+        .route(
+            "/api/v1/governance/blocks/{identity}/count",
+            get(get_block_count),
+        )
+        .route(
+            "/api/v1/governance/charters",
+            get(list_charters).post(create_charter),
+        )
+        .route("/api/v1/governance/charters/{charter_id}", get(get_charter))
+        .route(
+            "/api/v1/governance/moderation",
+            get(list_moderation).post(create_moderation_event),
+        )
+        .route(
+            "/api/v1/governance/moderation/{identity}",
+            get(get_moderation_for_identity),
+        )
+        .route(
+            "/api/v1/governance/appeals",
+            get(list_appeals).post(submit_appeal),
+        )
+        .route("/api/v1/governance/appeals/{appeal_id}", get(get_appeal))
+        .route(
+            "/api/v1/governance/appeals/{appeal_id}/review",
+            post(review_appeal),
+        )
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
@@ -233,15 +320,13 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/pairing/approve", post(approve_pairing))
         .route("/api/v1/messages", post(post_message))
-        .route(
-            "/api/v1/federation/messages",
-            post(post_federated_message),
-        )
+        .route("/api/v1/federation/messages", post(post_federated_message))
         .route("/api/v1/federation/send", post(post_federation_send))
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route("/api/v1/files/list", post(list_files_signed))
         .route("/api/v1/files/upload", post(upload_file_signed))
         .route("/api/v1/files/download", post(download_file_signed))
+        .route("/api/v1/pic/albums/read", post(read_album_signed))
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
@@ -302,6 +387,284 @@ async fn get_device(State(state): State<Arc<AppState>>) -> Json<Device> {
 
 async fn get_network(State(state): State<Arc<AppState>>) -> Json<NetworkInfo> {
     Json(state.network.clone())
+}
+
+async fn list_ballots(State(state): State<Arc<AppState>>) -> ApiResult<Vec<SignedBallot>> {
+    state
+        .governance
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn create_ballot(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateBallotRequest>,
+) -> ApiResult<SignedBallot> {
+    state
+        .governance
+        .create(
+            request,
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn cast_vote(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CastVoteRequest>,
+) -> ApiResult<SignedVote> {
+    state
+        .governance
+        .cast(
+            request,
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_ballot_result(
+    State(state): State<Arc<AppState>>,
+    Path(ballot_id): Path<String>,
+) -> ApiResult<BallotResult> {
+    state
+        .governance
+        .result(&ballot_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+// ===== Block handlers =====
+
+async fn create_block_event(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateBlockRequest>,
+) -> ApiResult<SignedBlockEvent> {
+    let result = match request.action {
+        BlockAction::Block => state.blocks.block(
+            &request.blocked_identity,
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            &state.device_keys,
+        ),
+        BlockAction::Unblock => state.blocks.unblock(
+            &request.blocked_identity,
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            &state.device_keys,
+        ),
+    };
+    result
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_block_count(
+    State(state): State<Arc<AppState>>,
+    Path(identity): Path<String>,
+) -> ApiResult<BlockCountResponse> {
+    state
+        .blocks
+        .block_count(&identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+// ===== Charter handlers =====
+
+async fn list_charters(State(state): State<Arc<AppState>>) -> ApiResult<Vec<RoomCharter>> {
+    state
+        .charters
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn create_charter(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateCharterRequest>,
+) -> ApiResult<RoomCharter> {
+    state
+        .charters
+        .create(request, &state.identity.identity, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_charter(
+    State(state): State<Arc<AppState>>,
+    Path(charter_id): Path<String>,
+) -> ApiResult<RoomCharter> {
+    state
+        .charters
+        .get(&charter_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+// ===== Moderation handlers =====
+
+async fn list_moderation(State(state): State<Arc<AppState>>) -> ApiResult<Vec<ModerationEvent>> {
+    state
+        .moderation
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn create_moderation_event(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateModerationRequest>,
+) -> ApiResult<ModerationEvent> {
+    state
+        .moderation
+        .create(
+            request,
+            &state.identity.identity,
+            "Crown",
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_moderation_for_identity(
+    State(state): State<Arc<AppState>>,
+    Path(identity): Path<String>,
+) -> ApiResult<Vec<ModerationEvent>> {
+    state
+        .moderation
+        .for_identity(&identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+// ===== Appeal handlers =====
+
+async fn list_appeals(State(state): State<Arc<AppState>>) -> ApiResult<Vec<SignedAppeal>> {
+    state
+        .appeals
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn submit_appeal(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SubmitAppealRequest>,
+) -> ApiResult<SignedAppeal> {
+    state
+        .appeals
+        .submit(request, &state.identity.identity, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_appeal(
+    State(state): State<Arc<AppState>>,
+    Path(appeal_id): Path<String>,
+) -> ApiResult<SignedAppeal> {
+    state
+        .appeals
+        .get(&appeal_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+async fn review_appeal(
+    State(state): State<Arc<AppState>>,
+    Path(appeal_id): Path<String>,
+    Json(request): Json<AppealReviewRequest>,
+) -> ApiResult<SignedAppeal> {
+    state
+        .appeals
+        .review(&appeal_id, request)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+// ===== Key exchange handlers =====
+
+async fn publish_key(
+    State(state): State<Arc<AppState>>,
+    Json(mut request): Json<PublishKeyRequest>,
+) -> ApiResult<SignedKeyPublication> {
+    if request.exchange_public_key_base64.is_empty() {
+        request.exchange_public_key_base64 = state.device_keys.exchange_public_key_base64();
+    }
+    state
+        .key_exchange
+        .publish(request, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn lookup_key(
+    State(state): State<Arc<AppState>>,
+    Path(identity): Path<String>,
+) -> ApiResult<KeyLookupResponse> {
+    state
+        .key_exchange
+        .lookup(&identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+async fn list_keys(State(state): State<Arc<AppState>>) -> ApiResult<Vec<SignedKeyPublication>> {
+    state
+        .key_exchange
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn com_encrypt(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<EncryptRequest>,
+) -> ApiResult<crate::crypto::EncryptedPayload> {
+    state
+        .key_exchange
+        .encrypt_for_identity(&request.recipient_identity, &request.plaintext)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn com_decrypt(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<DecryptRequest>,
+) -> ApiResult<DecryptResponse> {
+    let plaintext = crate::crypto::decrypt_e2ee(
+        &request.encrypted_payload,
+        state.device_keys.exchange_private(),
+    )
+    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(DecryptResponse { plaintext }))
+}
+
+async fn com_send(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ComSendRequest>,
+) -> ApiResult<ComSendResponse> {
+    let (message_id, payload) = state
+        .key_exchange
+        .encrypt_and_store(
+            &request.recipient_identity,
+            &request.plaintext,
+            &state.device.device_id.to_string(),
+            &state.identity.identity,
+            &state.messages,
+        )
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(ComSendResponse {
+        message_id: message_id.to_string(),
+        encrypted_payload: payload,
+    }))
 }
 
 async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json<PairingInfo> {
@@ -385,7 +748,10 @@ async fn post_federated_message(
     if message.to_identity != state.identity.identity {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
-            format!("This Core is {}, not {}", state.identity.identity, message.to_identity),
+            format!(
+                "This Core is {}, not {}",
+                state.identity.identity, message.to_identity
+            ),
         ));
     }
 
@@ -416,6 +782,7 @@ async fn post_federated_message(
             message.message_id,
             message.from_identity,
             message.body,
+            message.content_type,
             message.sent_at_unix,
             message.signature,
         )
@@ -481,13 +848,21 @@ async fn post_sync_pull(
     if request.identity != state.identity.identity {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
-            format!("This Core is {}, not {}", state.identity.identity, request.identity),
+            format!(
+                "This Core is {}, not {}",
+                state.identity.identity, request.identity
+            ),
         ));
     }
 
-    handle_pull(&request, &state.sibling_cache, &state.messages, &state.pairing)
-        .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+    handle_pull(
+        &request,
+        &state.sibling_cache,
+        &state.messages,
+        &state.pairing,
+    )
+    .map(Json)
+    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
 #[derive(Deserialize)]
@@ -646,6 +1021,95 @@ async fn download_file_signed(
     }))
 }
 
+async fn list_kin_grants(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Grant>> {
+    state
+        .kin
+        .grants()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn grant_test_album_access(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateTestAlbumGrantRequest>,
+) -> ApiResult<Grant> {
+    trusted_device_public_key(&state, &request.device_id)?;
+    let now =
+        now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let album = test_album(&state.identity.identity)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let mut grant = Grant {
+        protocol_version: KIN_PROTOCOL_VERSION,
+        grant_id: uuid::Uuid::new_v4().to_string(),
+        relationship_id: format!("same-identity:{}", state.identity.identity),
+        issuer_identity: state.identity.identity.clone(),
+        audience_identity: state.identity.identity.clone(),
+        capability: Capability::PicAlbumRead,
+        resource_id: album.resource_id(),
+        audience_device_id: Some(request.device_id),
+        not_before_unix: now,
+        expires_at_unix: Some(now.saturating_add(30 * 24 * 60 * 60)),
+        constraints: BTreeMap::new(),
+        issued_at_unix: now,
+        signature: "pending".to_string(),
+    };
+    grant.signature = state.device_keys.sign_base64(
+        &grant
+            .proof_bytes()
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    );
+    state
+        .kin
+        .accept_grant_verified(grant.clone(), &state.device_keys.public_key_base64())
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(grant))
+}
+
+async fn get_test_album_local(State(state): State<Arc<AppState>>) -> ApiResult<PrivateAlbumView> {
+    test_album(&state.identity.identity)
+        .map(|album| Json(album.owner_view()))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn read_album_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SignedAlbumReadRequest>,
+) -> ApiResult<PrivateAlbumView> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+    request
+        .verify(&trusted)
+        .map_err(|error| api_error(StatusCode::UNAUTHORIZED, error))?;
+    let now =
+        now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if now.abs_diff(request.requested_at_unix) > 300 {
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "Pic request timestamp is outside the five-minute freshness window",
+        ));
+    }
+    let album = test_album(&state.identity.identity)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if request.album_id != album.resource_id().trim_start_matches("pic.album/") {
+        return Err(api_error(StatusCode::NOT_FOUND, "Private album not found"));
+    }
+    album
+        .read_from_store(
+            &state.kin,
+            &state.identity.identity,
+            &request.device_id,
+            now,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::FORBIDDEN, error))
+}
+
+fn now_unix_server() -> AppResult<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .map_err(|error| format!("System clock is before Unix epoch: {error}"))
+}
+
 fn trusted_device_public_key(state: &AppState, device_id: &str) -> Result<String, ApiError> {
     let trusted = state
         .pairing
@@ -703,6 +1167,34 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-vault-files-test-{suffix}")),
             )
             .expect("test file store"),
+            governance: GovernanceStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-governance-test-{suffix}.json")),
+            )
+            .expect("test governance store"),
+            key_exchange: KeyExchangeStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-key-exchange-test-{suffix}.json")),
+            )
+            .expect("test key exchange store"),
+            kin: KinStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-kin-test-{suffix}.json")),
+            )
+            .expect("test Kin store"),
+            blocks: BlockStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-blocks-test-{suffix}.json")),
+            )
+            .expect("test block store"),
+            charters: CharterStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-charters-test-{suffix}.json")),
+            )
+            .expect("test charter store"),
+            moderation: ModerationStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-moderation-test-{suffix}.json")),
+            )
+            .expect("test moderation store"),
+            appeals: AppealStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-appeals-test-{suffix}.json")),
+            )
+            .expect("test appeal store"),
             network: NetworkInfo {
                 local_url: "http://127.0.0.1:7331".to_string(),
                 lan_enabled: true,
@@ -768,6 +1260,7 @@ mod tests {
             from_identity: "scarlett.macksie.com".to_string(),
             to_identity: state.identity.identity.clone(),
             body: "hi dad".to_string(),
+            content_type: "text/plain".to_string(),
             sent_at_unix: 1,
             signature: "sig".to_string(),
         };
@@ -789,6 +1282,7 @@ mod tests {
             from_identity: "scarlett.macksie.com".to_string(),
             to_identity: "somebody-else.macksie.com".to_string(),
             body: "hi dad".to_string(),
+            content_type: "text/plain".to_string(),
             sent_at_unix: 1,
             signature: "sig".to_string(),
         };
@@ -850,5 +1344,29 @@ mod tests {
 
         assert!(network.lan_enabled);
         assert_eq!(network.lan_url.as_deref(), Some("http://192.168.1.50:7332"));
+    }
+
+    #[tokio::test]
+    async fn kin_routes_start_private_and_reject_untrusted_grants() {
+        let state = test_state();
+        let Json(grants) = list_kin_grants(State(state.clone()))
+            .await
+            .expect("list Kin grants");
+        assert!(grants.is_empty());
+
+        let Json(album) = get_test_album_local(State(state.clone()))
+            .await
+            .expect("local private album metadata");
+        assert_eq!(album.album_id, "maxwell-scarlett-test");
+
+        let error = grant_test_album_access(
+            State(state),
+            Json(CreateTestAlbumGrantRequest {
+                device_id: "not-paired".to_string(),
+            }),
+        )
+        .await
+        .expect_err("untrusted device must not receive a grant");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 }

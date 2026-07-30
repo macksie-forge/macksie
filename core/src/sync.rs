@@ -51,7 +51,12 @@ pub struct SyncPullResponse {
 }
 
 impl SyncPullRequest {
-    fn sign(identity: &str, device_id: &str, since_unix: u64, keys: &DeviceKeys) -> AppResult<Self> {
+    fn sign(
+        identity: &str,
+        device_id: &str,
+        since_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<Self> {
         let proof = proof_bytes(identity, device_id, since_unix)?;
 
         Ok(Self {
@@ -235,7 +240,9 @@ async fn pull_from_sibling(
         .unwrap_or(since_unix);
 
     state.messages.merge(payload.messages)?;
-    state.pairing.merge_trusted_devices(payload.trusted_devices)?;
+    state
+        .pairing
+        .merge_trusted_devices(payload.trusted_devices)?;
 
     Ok(now)
 }
@@ -311,6 +318,7 @@ mod tests {
                 identity: "maxwell.macksie.com".to_string(),
                 sender_device_id: "desktop".to_string(),
                 body: "hello from desktop".to_string(),
+                content_type: "text/plain".to_string(),
                 sent_at_unix: 1,
                 accepted_at_unix: 1,
                 signature: "sig".to_string(),

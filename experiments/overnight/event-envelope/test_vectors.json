@@ -1,0 +1,96 @@
+{
+  "description": "Macksie Event Envelope test vectors v1",
+  "format": "MKS1/TLV proof + Ed25519 envelope",
+  "key_derivation": "All vectors use the same deterministic Ed25519 key: seed = 32 bytes of 0x01",
+  "signing_key_base64": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+  "verifying_key_base64": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "vectors": [
+    {
+      "id": "simple-greeting",
+      "input": {
+        "message_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "identity": "maxwell.macksie.com",
+        "sender_device_id": "00000000-0000-0000-0000-000000000001",
+        "body": "Hello from Macksie.",
+        "sent_at_unix": 1722249600
+      },
+      "expected_proof_hex": "4d4b5331010501002461316232633364342d653566362d373839302d616263642d6566313233343536373839300200136d617877656c6c2e6d61636b7369652e636f6d03002430303030303030302d303030302d303030302d303030302d30303030303030303030303104001348656c6c6f2066726f6d204d61636b7369652e0500080000000066a77180",
+      "expected_proof_sha256": "e6686ae9b61ba2693f9e3d8469627c049fad27fc277eee7b0e0ab001b7821346",
+      "expected_signature_hex": "142a1aa4c89ea21d14112936528b26893b4b1df0802459a229643ec6a47883b6f9e1fe500ff75a0b2e5c9ee2d0217d8711116ea68c27e332ec16e249f648450c"
+    },
+    {
+      "id": "federated-message",
+      "input": {
+        "message_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+        "identity": "scarlett.macksie.com",
+        "sender_device_id": "federation",
+        "body": "hi dad",
+        "sent_at_unix": 1
+      },
+      "expected_proof_hex": "4d4b5331010501002466343761633130622d353863632d343337322d613536372d306530326232633364343739020014736361726c6574742e6d61636b7369652e636f6d03000a66656465726174696f6e0400066869206461640500080000000000000001",
+      "expected_proof_sha256": "c5e19d649647c35e892ec52973455ea79903b3367998d410f81647ebffc78ae4",
+      "expected_signature_hex": "3c3541a1952efac96296462feaeb7e19e68962c545e5a52840e917e54ad524d9ed24f74f53b8d313a646aaf9c65cc74d87bf56a7206c1dbcdf588519d483d202"
+    },
+    {
+      "id": "all-ascii",
+      "input": {
+        "message_id": "550e8400-e29b-41d4-a716-446655440000",
+        "identity": "test.macksie.local",
+        "sender_device_id": "550e8400-e29b-41d4-a716-446655440001",
+        "body": "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+        "sent_at_unix": 9999999999
+      },
+      "expected_proof_hex": "4d4b5331010501002435353065383430302d653239622d343164342d613731362d343436363535343430303030020012746573742e6d61636b7369652e6c6f63616c03002435353065383430302d653239622d343164342d613731362d3434363635353434303030310400202122232425262728292a2b2c2d2e2f3a3b3c3d3e3f405b5c5d5e5f607b7c7d7e05000800000002540be3ff",
+      "expected_proof_sha256": "e32883af839060a15f049eca700648d6a61188a9302a1e872489f33a57d10e5e",
+      "expected_signature_hex": "304caf53f24a0cf51ab05a638594e36d1d6b55ffeec9b8ab53d48f893423a6e9c3d29e69ccbad4fd3a94b6759ed8004f3b95228587a460ca0fa22cd8516df10d"
+    },
+    {
+      "id": "unicode-content",
+      "input": {
+        "message_id": "uni-1",
+        "identity": "\u00fcser.macksie.com",
+        "sender_device_id": "dev-\u00fcnicode",
+        "body": "Hello, \u4e16\u754c!",
+        "sent_at_unix": 42
+      },
+      "expected_proof_hex": "4d4b53310105010005756e692d31020011c3bc7365722e6d61636b7369652e636f6d03000c6465762dc3bc6e69636f646504000e48656c6c6f2c20e4b896e7958c21050008000000000000002a",
+      "expected_proof_sha256": "0b402a69cc44ef5035306b50bca6997f1337f69daeecfa6db45653ac66bd5e84"
+    },
+    {
+      "id": "all-empty-strings",
+      "input": {
+        "message_id": "",
+        "identity": "",
+        "sender_device_id": "",
+        "body": "",
+        "sent_at_unix": 0
+      },
+      "expected_proof_hex": "4d4b533101050100000200000300000400000500080000000000000000",
+      "expected_proof_sha256": "7c9be3160d673aa91424aed8a823474e55655fbae90f4b06a810c886a4c92253"
+    },
+    {
+      "id": "max-timestamp",
+      "input": {
+        "message_id": "max-ts",
+        "identity": "test.macksie.local",
+        "sender_device_id": "ts-device",
+        "body": "edge",
+        "sent_at_unix": 18446744073709551615
+      },
+      "expected_proof_hex": "4d4b533101050100066d61782d7473020012746573742e6d61636b7369652e6c6f63616c03000974732d64657669636504000465646765050008ffffffffffffffff",
+      "expected_proof_sha256": "06f9b722d494bc02f9b36e497a5348ca926c853126ff061a1a2033e30a568e04"
+    },
+    {
+      "id": "long-identity",
+      "input": {
+        "message_id": "lid-1",
+        "identity": "a-very-long-identity-string-that-is-still-well-within-bounds.macksie.com",
+        "sender_device_id": "dev-1",
+        "body": "long identity test",
+        "sent_at_unix": 1000
+      },
+      "expected_proof_hex": "4d4b533101050100056c69642d31020048612d766572792d6c6f6e672d6964656e746974792d737472696e672d746861742d69732d7374696c6c2d77656c6c2d77697468696e2d626f756e64732e6d61636b7369652e636f6d0300056465762d310400126c6f6e67206964656e74697479207465737405000800000000000003e8",
+      "expected_proof_sha256": "0fcdb921afebf3bd5ac404b611887ace8308480b2f8df563d080b70076bf6157"
+    }
+  ]
+}

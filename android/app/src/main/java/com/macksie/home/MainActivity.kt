@@ -179,6 +179,10 @@ private fun MacksieScreen(device: DeviceIdentity) {
         mutableStateOf("")
     }
 
+    var privateAlbum by remember {
+        mutableStateOf<PrivateAlbum?>(null)
+    }
+
     var feedMessages by remember {
         mutableStateOf<List<StoredMessage>>(emptyList())
     }
@@ -674,6 +678,70 @@ private fun MacksieScreen(device: DeviceIdentity) {
                             text = "PAIR PHONE",
                             fontWeight = FontWeight.Black,
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SectionDivider()
+
+                    Text(
+                        text = "KIN PRIVATE ALBUM",
+                        color = MacksieYellow,
+                        fontWeight = FontWeight.Black,
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "The Linux Core must grant this exact phone access. The request is signed and checked by Kin.",
+                        color = MacksieMuted,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        enabled = !busy && coreUrl.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            perform("Asking Kin for private album access…") {
+                                val album = MacksieClient(
+                                    coreUrl,
+                                    device,
+                                ).readPrivateTestAlbum()
+                                privateAlbum = album
+                                "Kin authorized ${album.title}"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MacksieYellow,
+                            contentColor = Color.Black,
+                        ),
+                    ) {
+                        Text(
+                            text = "OPEN KIN TEST ALBUM",
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+
+                    privateAlbum?.let { album ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MacksiePanel,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = album.title,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "${album.ownerIdentity} · ${album.albumId}",
+                                    color = MacksieMuted,
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

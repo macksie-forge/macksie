@@ -138,7 +138,9 @@ pub struct Queue {
 
 fn require_label(value: &str, label: &str, max_bytes: usize) -> AppResult<()> {
     if value.trim().is_empty() || value.len() > max_bytes {
-        return Err(format!("{label} must contain between 1 and {max_bytes} bytes"));
+        return Err(format!(
+            "{label} must contain between 1 and {max_bytes} bytes"
+        ));
     }
     Ok(())
 }
@@ -219,14 +221,26 @@ impl HarpStore {
             created_at_unix,
             keys,
         )?;
-        let mut tracks = self.tracks.lock().map_err(|_| "Tracks lock failed".to_string())?;
+        let mut tracks = self
+            .tracks
+            .lock()
+            .map_err(|_| "Tracks lock failed".to_string())?;
         tracks.push(track.clone());
-        save_json(&self.tracks_path, &TrackFile { items: tracks.clone() })?;
+        save_json(
+            &self.tracks_path,
+            &TrackFile {
+                items: tracks.clone(),
+            },
+        )?;
         Ok(track)
     }
 
     pub fn list_tracks(&self) -> AppResult<Vec<SignedTrack>> {
-        Ok(self.tracks.lock().map_err(|_| "Tracks lock failed".to_string())?.clone())
+        Ok(self
+            .tracks
+            .lock()
+            .map_err(|_| "Tracks lock failed".to_string())?
+            .clone())
     }
 
     /// Append a track to `owner_identity`'s queue, creating it if this is
@@ -234,14 +248,23 @@ impl HarpStore {
     /// a track that was never created.
     pub fn append_to_queue(&self, owner_identity: &str, track_id: &str) -> AppResult<Queue> {
         {
-            let tracks = self.tracks.lock().map_err(|_| "Tracks lock failed".to_string())?;
+            let tracks = self
+                .tracks
+                .lock()
+                .map_err(|_| "Tracks lock failed".to_string())?;
             if !tracks.iter().any(|t| t.track_id == track_id) {
                 return Err("Track not found".to_string());
             }
         }
 
-        let mut queues = self.queues.lock().map_err(|_| "Queues lock failed".to_string())?;
-        let queue = match queues.iter_mut().find(|q| q.owner_identity == owner_identity) {
+        let mut queues = self
+            .queues
+            .lock()
+            .map_err(|_| "Queues lock failed".to_string())?;
+        let queue = match queues
+            .iter_mut()
+            .find(|q| q.owner_identity == owner_identity)
+        {
             Some(existing) => {
                 existing.track_ids.push(track_id.to_string());
                 existing.clone()
@@ -255,12 +278,20 @@ impl HarpStore {
                 created
             }
         };
-        save_json(&self.queues_path, &QueueFile { items: queues.clone() })?;
+        save_json(
+            &self.queues_path,
+            &QueueFile {
+                items: queues.clone(),
+            },
+        )?;
         Ok(queue)
     }
 
     pub fn queue_for(&self, owner_identity: &str) -> AppResult<Queue> {
-        let queues = self.queues.lock().map_err(|_| "Queues lock failed".to_string())?;
+        let queues = self
+            .queues
+            .lock()
+            .map_err(|_| "Queues lock failed".to_string())?;
         Ok(queues
             .iter()
             .find(|q| q.owner_identity == owner_identity)
@@ -278,8 +309,7 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     }
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
@@ -406,8 +436,12 @@ mod tests {
             )
             .expect("create track b");
 
-        store.append_to_queue("maxwell.macksie.com", &first.track_id).expect("append a");
-        store.append_to_queue("maxwell.macksie.com", &second.track_id).expect("append b");
+        store
+            .append_to_queue("maxwell.macksie.com", &first.track_id)
+            .expect("append a");
+        store
+            .append_to_queue("maxwell.macksie.com", &second.track_id)
+            .expect("append b");
 
         let queue = store.queue_for("maxwell.macksie.com").expect("queue");
         assert_eq!(queue.track_ids, vec![first.track_id, second.track_id]);
@@ -442,6 +476,13 @@ mod tests {
 
         let reloaded = HarpStore::load_from_paths(tracks_path, queues_path).expect("reload store");
         assert_eq!(reloaded.list_tracks().expect("list").len(), 1);
-        assert_eq!(reloaded.queue_for("maxwell.macksie.com").expect("queue").track_ids.len(), 1);
+        assert_eq!(
+            reloaded
+                .queue_for("maxwell.macksie.com")
+                .expect("queue")
+                .track_ids
+                .len(),
+            1
+        );
     }
 }

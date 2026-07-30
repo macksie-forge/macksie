@@ -9,8 +9,8 @@
 //! module can be wired to later, not duplicated here.
 
 use crate::{crypto::DeviceKeys, error::AppResult};
-use ed25519_dalek::{Signature, VerifyingKey};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -228,7 +228,9 @@ impl SignedTrollFlag {
 
 fn require_label(value: &str, label: &str, max_bytes: usize) -> AppResult<()> {
     if value.trim().is_empty() || value.len() > max_bytes {
-        return Err(format!("{label} must contain between 1 and {max_bytes} bytes"));
+        return Err(format!(
+            "{label} must contain between 1 and {max_bytes} bytes"
+        ));
     }
     Ok(())
 }
@@ -312,15 +314,33 @@ impl PlazaStore {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<SignedTopic> {
-        let topic = SignedTopic::signed(name, founder_identity.to_string(), rules, created_at_unix, keys)?;
-        let mut topics = self.topics.lock().map_err(|_| "Topics lock failed".to_string())?;
+        let topic = SignedTopic::signed(
+            name,
+            founder_identity.to_string(),
+            rules,
+            created_at_unix,
+            keys,
+        )?;
+        let mut topics = self
+            .topics
+            .lock()
+            .map_err(|_| "Topics lock failed".to_string())?;
         topics.push(topic.clone());
-        save_json(&self.topics_path, &TopicFile { items: topics.clone() })?;
+        save_json(
+            &self.topics_path,
+            &TopicFile {
+                items: topics.clone(),
+            },
+        )?;
         Ok(topic)
     }
 
     pub fn list_topics(&self) -> AppResult<Vec<SignedTopic>> {
-        Ok(self.topics.lock().map_err(|_| "Topics lock failed".to_string())?.clone())
+        Ok(self
+            .topics
+            .lock()
+            .map_err(|_| "Topics lock failed".to_string())?
+            .clone())
     }
 
     pub fn create_post(
@@ -332,21 +352,45 @@ impl PlazaStore {
         keys: &DeviceKeys,
     ) -> AppResult<SignedPost> {
         {
-            let topics = self.topics.lock().map_err(|_| "Topics lock failed".to_string())?;
+            let topics = self
+                .topics
+                .lock()
+                .map_err(|_| "Topics lock failed".to_string())?;
             if !topics.iter().any(|t| t.topic_id == topic_id) {
                 return Err("Topic not found".to_string());
             }
         }
-        let post = SignedPost::signed(topic_id, author_identity.to_string(), body, created_at_unix, keys)?;
-        let mut posts = self.posts.lock().map_err(|_| "Posts lock failed".to_string())?;
+        let post = SignedPost::signed(
+            topic_id,
+            author_identity.to_string(),
+            body,
+            created_at_unix,
+            keys,
+        )?;
+        let mut posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
         posts.push(post.clone());
-        save_json(&self.posts_path, &PostFile { items: posts.clone() })?;
+        save_json(
+            &self.posts_path,
+            &PostFile {
+                items: posts.clone(),
+            },
+        )?;
         Ok(post)
     }
 
     pub fn list_posts(&self, topic_id: &str) -> AppResult<Vec<SignedPost>> {
-        let posts = self.posts.lock().map_err(|_| "Posts lock failed".to_string())?;
-        Ok(posts.iter().filter(|p| p.topic_id == topic_id).cloned().collect())
+        let posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
+        Ok(posts
+            .iter()
+            .filter(|p| p.topic_id == topic_id)
+            .cloned()
+            .collect())
     }
 
     pub fn troll_flag_post(
@@ -357,7 +401,10 @@ impl PlazaStore {
         keys: &DeviceKeys,
     ) -> AppResult<SignedTrollFlag> {
         let post = {
-            let posts = self.posts.lock().map_err(|_| "Posts lock failed".to_string())?;
+            let posts = self
+                .posts
+                .lock()
+                .map_err(|_| "Posts lock failed".to_string())?;
             posts
                 .iter()
                 .find(|p| p.post_id == post_id)
@@ -377,9 +424,15 @@ impl PlazaStore {
             return Err("Already troll-flagged this post".to_string());
         }
 
-        let flag = SignedTrollFlag::signed(&post, flagger_identity.to_string(), created_at_unix, keys)?;
+        let flag =
+            SignedTrollFlag::signed(&post, flagger_identity.to_string(), created_at_unix, keys)?;
         flags.push(flag.clone());
-        save_json(&self.troll_flags_path, &TrollFlagFile { items: flags.clone() })?;
+        save_json(
+            &self.troll_flags_path,
+            &TrollFlagFile {
+                items: flags.clone(),
+            },
+        )?;
         Ok(flag)
     }
 
@@ -405,8 +458,7 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     }
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
@@ -494,14 +546,29 @@ mod tests {
         assert_eq!(error, "Topic not found");
 
         let topic = store
-            .create_topic("Tech".to_string(), "maxwell.macksie.com", String::new(), 1_800_000_000, &keys)
+            .create_topic(
+                "Tech".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1_800_000_000,
+                &keys,
+            )
             .expect("create topic");
 
         let post = store
-            .create_post(topic.topic_id.clone(), "maxwell.macksie.com", "hello".to_string(), 1_800_000_001, &keys)
+            .create_post(
+                topic.topic_id.clone(),
+                "maxwell.macksie.com",
+                "hello".to_string(),
+                1_800_000_001,
+                &keys,
+            )
             .expect("create post");
 
-        assert_eq!(store.list_posts(&topic.topic_id).expect("list posts").len(), 1);
+        assert_eq!(
+            store.list_posts(&topic.topic_id).expect("list posts").len(),
+            1
+        );
         post.verify(&keys.public_key_base64()).expect("verifies");
     }
 
@@ -512,23 +579,50 @@ mod tests {
         let flagger_keys = keys("scarlett");
 
         let topic = store
-            .create_topic("Tech".to_string(), "maxwell.macksie.com", String::new(), 1_800_000_000, &author_keys)
+            .create_topic(
+                "Tech".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1_800_000_000,
+                &author_keys,
+            )
             .expect("create topic");
         let post = store
-            .create_post(topic.topic_id, "maxwell.macksie.com", "hot take".to_string(), 1_800_000_001, &author_keys)
+            .create_post(
+                topic.topic_id,
+                "maxwell.macksie.com",
+                "hot take".to_string(),
+                1_800_000_001,
+                &author_keys,
+            )
             .expect("create post");
 
         let self_flag_error = store
-            .troll_flag_post(&post.post_id, "maxwell.macksie.com", 1_800_000_002, &author_keys)
+            .troll_flag_post(
+                &post.post_id,
+                "maxwell.macksie.com",
+                1_800_000_002,
+                &author_keys,
+            )
             .expect_err("author cannot flag own post");
         assert!(self_flag_error.contains("own post"));
 
         store
-            .troll_flag_post(&post.post_id, "scarlett.macksie.com", 1_800_000_002, &flagger_keys)
+            .troll_flag_post(
+                &post.post_id,
+                "scarlett.macksie.com",
+                1_800_000_002,
+                &flagger_keys,
+            )
             .expect("flag post");
 
         let duplicate_error = store
-            .troll_flag_post(&post.post_id, "scarlett.macksie.com", 1_800_000_003, &flagger_keys)
+            .troll_flag_post(
+                &post.post_id,
+                "scarlett.macksie.com",
+                1_800_000_003,
+                &flagger_keys,
+            )
             .expect_err("duplicate flag from same flagger must be rejected");
         assert!(duplicate_error.contains("Already troll-flagged"));
 
@@ -544,14 +638,25 @@ mod tests {
         let keys = keys("maxwell");
 
         {
-            let store = PlazaStore::load_from_paths(topics_path.clone(), posts_path.clone(), flags_path.clone())
-                .expect("plaza store");
+            let store = PlazaStore::load_from_paths(
+                topics_path.clone(),
+                posts_path.clone(),
+                flags_path.clone(),
+            )
+            .expect("plaza store");
             store
-                .create_topic("Tech".to_string(), "maxwell.macksie.com", String::new(), 1_800_000_000, &keys)
+                .create_topic(
+                    "Tech".to_string(),
+                    "maxwell.macksie.com",
+                    String::new(),
+                    1_800_000_000,
+                    &keys,
+                )
                 .expect("create topic");
         }
 
-        let reloaded = PlazaStore::load_from_paths(topics_path, posts_path, flags_path).expect("reload store");
+        let reloaded =
+            PlazaStore::load_from_paths(topics_path, posts_path, flags_path).expect("reload store");
         assert_eq!(reloaded.list_topics().expect("list").len(), 1);
     }
 }

@@ -548,6 +548,10 @@ mod tests {
             .expect("original device present");
 
         assert_eq!(merged_original.device_name, "renamed-elsewhere");
-        assert!(devices.iter().any(|device| device.device_id == brand_new.device_id));
+        assert!(
+            devices
+                .iter()
+                .any(|device| device.device_id == brand_new.device_id)
+        );
     }
 }

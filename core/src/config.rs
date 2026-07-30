@@ -1,9 +1,6 @@
 use crate::{error::AppResult, paths::state_dir};
 use serde::{Deserialize, Serialize};
-use std::{
-    fs,
-    path::Path,
-};
+use std::{fs, path::Path};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct CoreConfig {

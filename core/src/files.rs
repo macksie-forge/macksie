@@ -177,7 +177,11 @@ pub struct FileDownloadResponse {
     pub content_base64: String,
 }
 
-fn verify_signature(proof: &[u8], signature_base64: &str, public_key_base64: &str) -> AppResult<()> {
+fn verify_signature(
+    proof: &[u8],
+    signature_base64: &str,
+    public_key_base64: &str,
+) -> AppResult<()> {
     let public_key_data = STANDARD
         .decode(public_key_base64)
         .map_err(|error| format!("Invalid device public key encoding: {error}"))?;
@@ -608,7 +612,9 @@ mod tests {
         let signature: Signature = key.sign(&proof);
         request.signature = STANDARD.encode(signature.to_bytes());
 
-        request.verify(&public_key).expect("valid signature must verify");
+        request
+            .verify(&public_key)
+            .expect("valid signature must verify");
     }
 
     #[test]

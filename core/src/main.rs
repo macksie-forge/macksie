@@ -67,6 +67,9 @@ async fn run_federate_command(arguments: &[String]) -> AppResult<()> {
         .send(&identity.identity, to_identity, &message, &device_keys)
         .await?;
 
-    println!("Sent federated message from {} to {to_identity}", identity.identity);
+    println!(
+        "Sent federated message from {} to {to_identity}",
+        identity.identity
+    );
     Ok(())
 }

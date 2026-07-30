@@ -91,8 +91,14 @@ pub struct FederatedMessage {
     pub from_identity: String,
     pub to_identity: String,
     pub body: String,
+    #[serde(default = "default_content_type")]
+    pub content_type: String,
     pub sent_at_unix: u64,
     pub signature: String,
+}
+
+fn default_content_type() -> String {
+    "text/plain".to_string()
 }
 
 #[derive(Serialize)]
@@ -102,6 +108,7 @@ struct FederatedMessageProof<'a> {
     from_identity: &'a str,
     to_identity: &'a str,
     body: &'a str,
+    content_type: Option<&'a str>,
     sent_at_unix: u64,
 }
 
@@ -239,7 +246,9 @@ impl FederationClient {
         keys: &DeviceKeys,
     ) -> AppResult<()> {
         let Some((address, _public_key)) = self.resolve(to_identity).await? else {
-            return Err(format!("{to_identity} is not registered with the directory"));
+            return Err(format!(
+                "{to_identity} is not registered with the directory"
+            ));
         };
 
         let sent_at_unix = now_unix()?;
@@ -251,6 +260,7 @@ impl FederationClient {
             from_identity,
             to_identity,
             body,
+            content_type: None,
             sent_at_unix,
         })
         .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
@@ -261,6 +271,7 @@ impl FederationClient {
             from_identity: from_identity.to_string(),
             to_identity: to_identity.to_string(),
             body: body.to_string(),
+            content_type: "text/plain".to_string(),
             sent_at_unix,
             signature: keys.sign_base64(&proof),
         };
@@ -306,8 +317,7 @@ pub fn verify_federated_message(
         return Err("Message exceeds the 64 KiB limit".to_string());
     }
 
-    Uuid::parse_str(&message.message_id)
-        .map_err(|error| format!("Invalid message ID: {error}"))?;
+    Uuid::parse_str(&message.message_id).map_err(|error| format!("Invalid message ID: {error}"))?;
 
     let public_key_data = STANDARD
         .decode(sender_public_key_base64)
@@ -327,12 +337,18 @@ pub fn verify_federated_message(
     let signature = Signature::from_slice(&signature_data)
         .map_err(|error| format!("Invalid message signature: {error}"))?;
 
+    let content_type = if message.content_type == "text/plain" {
+        None
+    } else {
+        Some(message.content_type.as_str())
+    };
     let proof = serde_json::to_vec(&FederatedMessageProof {
         protocol_version: message.protocol_version,
         message_id: &message.message_id,
         from_identity: &message.from_identity,
         to_identity: &message.to_identity,
         body: &message.body,
+        content_type,
         sent_at_unix: message.sent_at_unix,
     })
     .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
@@ -388,6 +404,7 @@ mod tests {
             from_identity: "scarlett.macksie.com".to_string(),
             to_identity: "maxwell.macksie.com".to_string(),
             body: "hi dad".to_string(),
+            content_type: "text/plain".to_string(),
             sent_at_unix: 1,
             signature: String::new(),
         };
@@ -398,6 +415,7 @@ mod tests {
             from_identity: &message.from_identity,
             to_identity: &message.to_identity,
             body: &message.body,
+            content_type: None,
             sent_at_unix: message.sent_at_unix,
         })
         .expect("serialize proof");
@@ -458,7 +476,9 @@ mod tests {
         request.signature = STANDARD.encode(signature.to_bytes());
 
         let public_key = STANDARD.encode(key.verifying_key().to_bytes());
-        request.verify(&public_key).expect("valid relay request must verify");
+        request
+            .verify(&public_key)
+            .expect("valid relay request must verify");
     }
 
     #[test]
@@ -504,8 +524,8 @@ mod tests {
         let wrong_key = generate_key();
         let wrong_public_key = STANDARD.encode(wrong_key.verifying_key().to_bytes());
 
-        let error = verify_federated_message(&message, &wrong_public_key)
-            .expect_err("wrong key must fail");
+        let error =
+            verify_federated_message(&message, &wrong_public_key).expect_err("wrong key must fail");
 
         assert!(error.contains("signature verification failed"));
     }

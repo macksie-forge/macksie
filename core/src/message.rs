@@ -22,6 +22,8 @@ pub struct SignedMessageRequest {
     pub identity: String,
     pub sender_device_id: String,
     pub body: String,
+    #[serde(default = "default_content_type")]
+    pub content_type: String,
     pub sent_at_unix: u64,
     pub signature: String,
 }
@@ -33,9 +35,15 @@ pub struct StoredMessage {
     pub identity: String,
     pub sender_device_id: String,
     pub body: String,
+    #[serde(default = "default_content_type")]
+    pub content_type: String,
     pub sent_at_unix: u64,
     pub accepted_at_unix: u64,
     pub signature: String,
+}
+
+fn default_content_type() -> String {
+    "text/plain".to_string()
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -50,6 +58,8 @@ struct MessageProof<'a> {
     identity: &'a str,
     sender_device_id: &'a str,
     body: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_type: Option<&'a str>,
     sent_at_unix: u64,
 }
 
@@ -142,12 +152,14 @@ impl MessageStore {
             return Err("Message ID already exists".to_string());
         }
 
+        let content_type = request.content_type.clone();
         let stored = StoredMessage {
             protocol_version: request.protocol_version,
             message_id: request.message_id,
             identity: request.identity,
             sender_device_id: request.sender_device_id,
             body: request.body,
+            content_type,
             sent_at_unix: request.sent_at_unix,
             accepted_at_unix: now_unix()?,
             signature: request.signature,
@@ -156,6 +168,46 @@ impl MessageStore {
         messages.push(stored.clone());
         save_messages(&self.path, &messages)?;
 
+        Ok(stored)
+    }
+
+    /// Stores a message without signature verification — for local dashboard
+    /// and Com E2EE helper routes that run on localhost only.
+    pub fn store_unsigned(
+        &self,
+        message_id: Uuid,
+        identity: &str,
+        sender_device_id: &str,
+        body: &str,
+        content_type: &str,
+    ) -> AppResult<StoredMessage> {
+        if body.trim().is_empty() {
+            return Err("Message body cannot be empty".to_string());
+        }
+        if body.len() > MAX_MESSAGE_BYTES {
+            return Err("Message exceeds the 64 KiB limit".to_string());
+        }
+        let mut messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+        let message_id_str = message_id.to_string();
+        if messages.iter().any(|m| m.message_id == message_id_str) {
+            return Err("Message ID already exists".to_string());
+        }
+        let stored = StoredMessage {
+            protocol_version: 1,
+            message_id: message_id_str,
+            identity: identity.to_string(),
+            sender_device_id: sender_device_id.to_string(),
+            body: body.to_string(),
+            content_type: content_type.to_string(),
+            sent_at_unix: now_unix()?,
+            accepted_at_unix: now_unix()?,
+            signature: String::new(),
+        };
+        messages.push(stored.clone());
+        save_messages(&self.path, &messages)?;
         Ok(stored)
     }
 
@@ -168,6 +220,7 @@ impl MessageStore {
         message_id: String,
         from_identity: String,
         body: String,
+        content_type: String,
         sent_at_unix: u64,
         signature: String,
     ) -> AppResult<StoredMessage> {
@@ -199,6 +252,7 @@ impl MessageStore {
             identity: from_identity,
             sender_device_id: "federation".to_string(),
             body,
+            content_type,
             sent_at_unix,
             accepted_at_unix: now_unix()?,
             signature,
@@ -266,12 +320,18 @@ impl MessageStore {
 }
 
 fn message_proof_bytes(request: &SignedMessageRequest) -> AppResult<Vec<u8>> {
+    let content_type = if request.content_type == "text/plain" {
+        None
+    } else {
+        Some(request.content_type.as_str())
+    };
     serde_json::to_vec(&MessageProof {
         protocol_version: request.protocol_version,
         message_id: &request.message_id,
         identity: &request.identity,
         sender_device_id: &request.sender_device_id,
         body: &request.body,
+        content_type,
         sent_at_unix: request.sent_at_unix,
     })
     .map_err(|error| format!("Could not serialize message proof: {error}"))
@@ -353,6 +413,7 @@ mod tests {
             identity: trusted.identity.clone(),
             sender_device_id: device_id,
             body: "Hello from Macksie.".to_string(),
+            content_type: "text/plain".to_string(),
             sent_at_unix: 1,
             signature: String::new(),
         };
@@ -410,6 +471,7 @@ mod tests {
                 Uuid::new_v4().to_string(),
                 "scarlett.macksie.com".to_string(),
                 "hi dad".to_string(),
+                "text/plain".to_string(),
                 1,
                 "sig".to_string(),
             )
@@ -454,6 +516,7 @@ mod tests {
             identity: "scarlett.macksie.com".to_string(),
             sender_device_id: "federation".to_string(),
             body: "from another device".to_string(),
+            content_type: "text/plain".to_string(),
             sent_at_unix: 2,
             accepted_at_unix: 2,
             signature: "sig".to_string(),
@@ -467,7 +530,10 @@ mod tests {
 
         let all = store.list().expect("list");
         assert_eq!(all.len(), 2);
-        assert!(all.iter().any(|message| message.message_id == incoming_new.message_id));
+        assert!(
+            all.iter()
+                .any(|message| message.message_id == incoming_new.message_id)
+        );
     }
 
     #[test]

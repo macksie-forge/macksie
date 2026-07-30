@@ -5,22 +5,43 @@
 //! only after Kin authorizes an exact album resource for the requesting
 //! identity and device.
 
-use crate::kin::{AuthorizationRequest, Capability, Decision, Denial, KinLedger};
+use crate::kin::{AuthorizationRequest, Capability, Decision, Denial, KinLedger, KinStore};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
 
 const MAX_ALBUM_ID_BYTES: usize = 128;
+pub const TEST_ALBUM_ID: &str = "maxwell-scarlett-test";
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct PrivateAlbum {
     album_id: String,
     owner_identity: String,
     title: String,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PrivateAlbumView<'a> {
-    pub album_id: &'a str,
-    pub owner_identity: &'a str,
-    pub title: &'a str,
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct PrivateAlbumView {
+    pub album_id: String,
+    pub owner_identity: String,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct SignedAlbumReadRequest {
+    pub protocol_version: u8,
+    pub device_id: String,
+    pub album_id: String,
+    pub requested_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct AlbumReadProof<'a> {
+    protocol_version: u8,
+    device_id: &'a str,
+    album_id: &'a str,
+    requested_at_unix: u64,
 }
 
 impl PrivateAlbum {
@@ -44,13 +65,13 @@ impl PrivateAlbum {
     }
 
     /// Returns private metadata only after an exact Kin read grant succeeds.
-    pub fn read<'a>(
-        &'a self,
+    pub fn read(
+        &self,
         ledger: &KinLedger,
         audience_identity: &str,
         audience_device_id: &str,
         at_unix: u64,
-    ) -> Result<PrivateAlbumView<'a>, Denial> {
+    ) -> Result<PrivateAlbumView, Denial> {
         let resource_id = self.resource_id();
         let request = AuthorizationRequest {
             audience_identity,
@@ -60,14 +81,79 @@ impl PrivateAlbum {
             at_unix,
         };
         match ledger.authorize(&request) {
-            Decision::Allowed { .. } => Ok(PrivateAlbumView {
-                album_id: &self.album_id,
-                owner_identity: &self.owner_identity,
-                title: &self.title,
-            }),
+            Decision::Allowed { .. } => Ok(self.owner_view()),
             Decision::Denied(reason) => Err(reason),
         }
     }
+
+    pub fn read_from_store(
+        &self,
+        store: &KinStore,
+        audience_identity: &str,
+        audience_device_id: &str,
+        at_unix: u64,
+    ) -> Result<PrivateAlbumView, String> {
+        let resource_id = self.resource_id();
+        let request = AuthorizationRequest {
+            audience_identity,
+            audience_device_id,
+            capability: Capability::PicAlbumRead,
+            resource_id: &resource_id,
+            at_unix,
+        };
+        match store.authorize(&request)? {
+            Decision::Allowed { .. } => Ok(self.owner_view()),
+            Decision::Denied(reason) => Err(format!("Kin denied private album access: {reason:?}")),
+        }
+    }
+
+    pub(crate) fn owner_view(&self) -> PrivateAlbumView {
+        PrivateAlbumView {
+            album_id: self.album_id.clone(),
+            owner_identity: self.owner_identity.clone(),
+            title: self.title.clone(),
+        }
+    }
+}
+
+impl SignedAlbumReadRequest {
+    pub fn verify(&self, trusted_device_public_key_base64: &str) -> Result<(), String> {
+        if self.protocol_version != 1 {
+            return Err("Unsupported Pic request protocol version".to_string());
+        }
+        validate_album_id(&self.album_id)?;
+        let proof = serde_json::to_vec(&AlbumReadProof {
+            protocol_version: self.protocol_version,
+            device_id: &self.device_id,
+            album_id: &self.album_id,
+            requested_at_unix: self.requested_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize Pic read proof: {error}"))?;
+        let public_key_data = STANDARD
+            .decode(trusted_device_public_key_base64)
+            .map_err(|error| format!("Invalid Pic public key encoding: {error}"))?;
+        let public_key_bytes: [u8; 32] = public_key_data
+            .try_into()
+            .map_err(|_| "Pic public key must contain exactly 32 bytes".to_string())?;
+        let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+            .map_err(|error| format!("Invalid Pic public key: {error}"))?;
+        let signature_data = STANDARD
+            .decode(&self.signature)
+            .map_err(|error| format!("Invalid Pic signature encoding: {error}"))?;
+        let signature = Signature::from_slice(&signature_data)
+            .map_err(|error| format!("Invalid Pic signature: {error}"))?;
+        verifying_key
+            .verify_strict(&proof, &signature)
+            .map_err(|_| "Pic request signature verification failed".to_string())
+    }
+}
+
+pub fn test_album(owner_identity: &str) -> Result<PrivateAlbum, String> {
+    PrivateAlbum::new(
+        TEST_ALBUM_ID.to_string(),
+        owner_identity.to_string(),
+        "Maxwell and Scarlett — Private Kin Test".to_string(),
+    )
 }
 
 pub fn album_resource_id(album_id: &str) -> String {
@@ -96,7 +182,7 @@ fn validate_album_id(album_id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::kin::{Grant, KIN_PROTOCOL_VERSION};
-    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use base64::engine::general_purpose::STANDARD;
     use ed25519_dalek::{Signer, SigningKey};
     use std::collections::BTreeMap;
 
@@ -199,5 +285,35 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn signed_album_request_verifies_and_detects_tampering() {
+        let key = SigningKey::from_bytes(&[9; 32]);
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+        let mut request = SignedAlbumReadRequest {
+            protocol_version: 1,
+            device_id: "scarlett-phone".to_string(),
+            album_id: TEST_ALBUM_ID.to_string(),
+            requested_at_unix: 200,
+            signature: "pending".to_string(),
+        };
+        let proof = serde_json::to_vec(&AlbumReadProof {
+            protocol_version: request.protocol_version,
+            device_id: &request.device_id,
+            album_id: &request.album_id,
+            requested_at_unix: request.requested_at_unix,
+        })
+        .expect("Pic read proof");
+        request.signature = STANDARD.encode(key.sign(&proof).to_bytes());
+        request
+            .verify(&public_key)
+            .expect("valid signed Pic request");
+
+        request.album_id = "different-album".to_string();
+        let error = request
+            .verify(&public_key)
+            .expect_err("tampering must invalidate signature");
+        assert!(error.contains("signature verification failed"));
     }
 }

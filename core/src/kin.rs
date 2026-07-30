@@ -6,10 +6,18 @@
 //! identity layer before calling [`KinLedger::accept_grant`] or
 //! [`KinLedger::accept_revocation`].
 
+use crate::{error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::{self, OpenOptions},
+    io::Write,
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 pub const KIN_PROTOCOL_VERSION: u8 = 1;
 const MAX_TEXT_BYTES: usize = 256;
@@ -103,11 +111,29 @@ pub enum Decision {
     Denied(Denial),
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct KinLedger {
     grants: BTreeMap<String, Grant>,
     revoked_grants: BTreeSet<String>,
     revocation_ids: BTreeSet<String>,
+    revocations: BTreeMap<String, Revocation>,
+}
+
+pub struct KinStore {
+    path: PathBuf,
+    ledger: Mutex<KinLedger>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct KinSnapshot {
+    protocol_version: u8,
+    grants: Vec<Grant>,
+    revocations: Vec<Revocation>,
+}
+
+pub fn load_kin_store(base_dir: Option<&Path>) -> AppResult<KinStore> {
+    let directory = state_dir(base_dir)?.join("kin");
+    KinStore::load_from_path(directory.join("events.json"))
 }
 
 impl Grant {
@@ -261,8 +287,10 @@ impl KinLedger {
         if self.revocation_ids.contains(&revocation.revocation_id) {
             return Err("Kin revocation ID already exists".to_string());
         }
-        self.revocation_ids.insert(revocation.revocation_id);
-        self.revoked_grants.insert(revocation.grant_id);
+        self.revocation_ids.insert(revocation.revocation_id.clone());
+        self.revoked_grants.insert(revocation.grant_id.clone());
+        self.revocations
+            .insert(revocation.revocation_id.clone(), revocation);
         Ok(())
     }
 
@@ -317,6 +345,140 @@ impl KinLedger {
             .values()
             .filter(|grant| !self.revoked_grants.contains(&grant.grant_id))
     }
+
+    pub fn grants(&self) -> impl Iterator<Item = &Grant> {
+        self.grants.values()
+    }
+
+    pub fn revocations(&self) -> impl Iterator<Item = &Revocation> {
+        self.revocations.values()
+    }
+}
+
+impl KinStore {
+    pub fn load_from_path(path: PathBuf) -> Result<Self, String> {
+        let ledger = if path.exists() {
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+                .map_err(|error| format!("Could not secure {}: {error}", path.display()))?;
+            let bytes = fs::read(&path)
+                .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+            let snapshot: KinSnapshot = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("Invalid Kin store {}: {error}", path.display()))?;
+            snapshot.into_ledger()?
+        } else {
+            KinLedger::default()
+        };
+        Ok(Self {
+            path,
+            ledger: Mutex::new(ledger),
+        })
+    }
+
+    pub fn accept_grant_verified(
+        &self,
+        grant: Grant,
+        trusted_issuer_public_key_base64: &str,
+    ) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_grant_verified(grant, trusted_issuer_public_key_base64)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    pub fn accept_revocation_verified(
+        &self,
+        revocation: Revocation,
+        trusted_revoker_public_key_base64: &str,
+    ) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_revocation_verified(revocation, trusted_revoker_public_key_base64)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    pub fn authorize(&self, request: &AuthorizationRequest<'_>) -> Result<Decision, String> {
+        let guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        Ok(guard.authorize(request))
+    }
+
+    pub fn grants(&self) -> Result<Vec<Grant>, String> {
+        let guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        Ok(guard.grants().cloned().collect())
+    }
+
+    pub fn revocations(&self) -> Result<Vec<Revocation>, String> {
+        let guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        Ok(guard.revocations().cloned().collect())
+    }
+}
+
+impl KinSnapshot {
+    fn from_ledger(ledger: &KinLedger) -> Self {
+        Self {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            grants: ledger.grants().cloned().collect(),
+            revocations: ledger.revocations().cloned().collect(),
+        }
+    }
+
+    fn into_ledger(self) -> Result<KinLedger, String> {
+        if self.protocol_version != KIN_PROTOCOL_VERSION {
+            return Err("Unsupported persisted Kin protocol version".to_string());
+        }
+        let mut ledger = KinLedger::default();
+        for grant in self.grants {
+            ledger.accept_grant(grant)?;
+        }
+        for revocation in self.revocations {
+            ledger.accept_revocation(revocation)?;
+        }
+        Ok(ledger)
+    }
+}
+
+fn save_snapshot(path: &Path, ledger: &KinLedger) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("Invalid Kin store path: {}", path.display()))?;
+    fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+    let bytes = serde_json::to_vec_pretty(&KinSnapshot::from_ledger(ledger))
+        .map_err(|error| format!("Could not serialize Kin store: {error}"))?;
+    let temporary = path.with_extension("json.tmp");
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(&temporary)
+        .map_err(|error| format!("Could not open {}: {error}", temporary.display()))?;
+    file.write_all(&bytes)
+        .and_then(|_| file.write_all(b"\n"))
+        .and_then(|_| file.sync_all())
+        .map_err(|error| format!("Could not write {}: {error}", temporary.display()))?;
+    fs::rename(&temporary, path)
+        .map_err(|error| format!("Could not replace {}: {error}", path.display()))?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
 }
 
 impl Grant {
@@ -397,6 +559,8 @@ fn verify_ed25519(
 mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
+    use std::os::unix::fs::PermissionsExt;
+    use tempfile::tempdir;
 
     fn grant(capability: Capability) -> Grant {
         Grant {
@@ -755,5 +919,47 @@ mod tests {
                 "00000008000000000000012c"
             )
         );
+    }
+
+    #[test]
+    fn verified_events_persist_and_reload_with_private_permissions() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("kin/events.json");
+        let issuer = SigningKey::from_bytes(&[7; 32]);
+        let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
+        let signed = sign_grant(grant(Capability::PicAlbumRead), &issuer);
+
+        let store = KinStore::load_from_path(path.clone()).expect("empty Kin store");
+        store
+            .accept_grant_verified(signed, &public_key)
+            .expect("persist verified grant");
+        assert_eq!(
+            fs::metadata(&path)
+                .expect("Kin metadata")
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+
+        let reloaded = KinStore::load_from_path(path).expect("reloaded Kin store");
+        assert!(matches!(
+            reloaded
+                .authorize(&request(Capability::PicAlbumRead))
+                .expect("authorization"),
+            Decision::Allowed { .. }
+        ));
+    }
+
+    #[test]
+    fn corrupt_persisted_kin_state_fails_loudly() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("kin.json");
+        fs::write(&path, b"not-json").expect("write corrupt state");
+
+        let error = KinStore::load_from_path(path)
+            .err()
+            .expect("corrupt state must fail");
+        assert!(error.contains("Invalid Kin store"));
     }
 }

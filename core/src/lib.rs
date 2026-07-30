@@ -1,6 +1,6 @@
 pub mod com;
-pub mod config;
 pub mod compute;
+pub mod config;
 pub mod crypto;
 pub mod device;
 pub mod error;
@@ -66,6 +66,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let files = files::load_file_store(base_dir_ref)?;
     let governance = governance::load_governance_store(base_dir_ref)?;
     let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
+    let kin = kin::load_kin_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
     let charters = governance::load_charter_store(base_dir_ref)?;
     let moderation = governance::load_moderation_store(base_dir_ref)?;
@@ -107,6 +108,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         files,
         governance,
         key_exchange,
+        kin,
         blocks,
         charters,
         moderation,

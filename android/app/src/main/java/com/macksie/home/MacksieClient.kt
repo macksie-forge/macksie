@@ -70,6 +70,12 @@ data class VaultFile(
     val uploadedAtUnix: Long,
 )
 
+data class PrivateAlbum(
+    val albumId: String,
+    val ownerIdentity: String,
+    val title: String,
+)
+
 class DeviceIdentity(context: Context) {
     private val preferences = context.getSharedPreferences(
         "macksie_android_device",
@@ -569,6 +575,37 @@ class MacksieClient(
             file to bytes
         }
 
+    /** Reads the Kin-gated private interoperability album from a paired Core. */
+    suspend fun readPrivateTestAlbum(): PrivateAlbum =
+        withContext(Dispatchers.IO) {
+            val requestedAtUnix = System.currentTimeMillis() / 1000L
+            val albumId = "maxwell-scarlett-test"
+            val proof = albumReadProof(
+                deviceId = device.deviceId,
+                albumId = albumId,
+                requestedAtUnix = requestedAtUnix,
+            )
+            val body = JSONObject()
+                .put("protocol_version", 1)
+                .put("device_id", device.deviceId)
+                .put("album_id", albumId)
+                .put("requested_at_unix", requestedAtUnix)
+                .put(
+                    "signature",
+                    device.sign(proof.toByteArray(StandardCharsets.UTF_8)),
+                )
+            val response = request(
+                method = "POST",
+                path = "/api/v1/pic/albums/read",
+                body = body,
+            )
+            PrivateAlbum(
+                albumId = response.getString("album_id"),
+                ownerIdentity = response.getString("owner_identity"),
+                title = response.getString("title"),
+            )
+        }
+
     private fun request(
         method: String,
         path: String,
@@ -693,6 +730,19 @@ class MacksieClient(
         return buildString {
             append("""{"protocol_version":1""")
             append(""","device_id":${quote(deviceId)}""")
+            append(""","requested_at_unix":$requestedAtUnix}""")
+        }
+    }
+
+    private fun albumReadProof(
+        deviceId: String,
+        albumId: String,
+        requestedAtUnix: Long,
+    ): String {
+        return buildString {
+            append("""{"protocol_version":1""")
+            append(""","device_id":${quote(deviceId)}""")
+            append(""","album_id":${quote(albumId)}""")
             append(""","requested_at_unix":$requestedAtUnix}""")
         }
     }

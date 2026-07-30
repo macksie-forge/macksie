@@ -212,11 +212,74 @@
   </section>
 
   <section class="card wide">
+    <h2>GOVERNANCE <span class="yellow" id="ballot-count">0</span></h2>
+    <p class="muted">
+      Ballots, block signals, charters, moderation, and appeals on this Core.
+    </p>
+    <div id="ballots" class="empty">No ballots yet.</div>
+  </section>
+
+  <section class="card">
+    <h2>BLOCKS <span class="yellow" id="block-count">0</span></h2>
+    <p class="muted">
+      Signed block/unblock events on this Core.
+    </p>
+    <div id="blocks" class="empty">No block events.</div>
+  </section>
+
+  <section class="card">
+    <h2>CHARTERS <span class="yellow" id="charter-count">0</span></h2>
+    <p class="muted">
+      Room charters governing communities.
+    </p>
+    <div id="charters" class="empty">No charters yet.</div>
+  </section>
+
+  <section class="card">
+    <h2>MODERATION <span class="yellow" id="moderation-count">0</span></h2>
+    <p class="muted">
+      Moderation actions issued on this Core.
+    </p>
+    <div id="moderation" class="empty">No moderation events.</div>
+  </section>
+
+  <section class="card">
+    <h2>APPEALS <span class="yellow" id="appeal-count">0</span></h2>
+    <p class="muted">
+      Appeals submitted against moderation actions.
+    </p>
+    <div id="appeals" class="empty">No appeals yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>COM E2EE KEYS <span class="yellow" id="comkey-count">0</span></h2>
+    <p class="muted">
+      X25519 exchange keys published by identities for end-to-end encrypted messaging.
+    </p>
+    <button id="publish-key-button">PUBLISH MY KEY</button>
+    <div id="comkeys" class="empty">No keys published yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>KIN PRIVATE ALBUM <span class="yellow" id="kin-grant-count">0</span></h2>
+    <p>
+      <strong id="kin-album-title">Loading private album…</strong>
+    </p>
+    <p class="muted">
+      Pair an Android device, then use its “GRANT ALBUM” button under Trusted
+      Devices. Kin persists the signed, device-scoped grant; the phone still
+      has to sign its read request.
+    </p>
+    <div id="kin-grants" class="empty">No private album grants yet.</div>
+  </section>
+
+  <section class="card wide">
     <h2>WHAT EXISTS RIGHT NOW</h2>
     <p>
       This Core owns an identity, recognizes permanent devices, verifies
       cryptographic pairing proofs, and accepts signed messages from trusted
-      devices.
+      devices. Ballots, block signals, charters, moderation, and appeals are
+      integrated via the governance module.
     </p>
   </section>
 </main>
@@ -274,7 +337,58 @@
       details.className = "muted";
       details.textContent = `${device.device_type} · ${device.device_id}`;
 
-      item.append(name, details);
+      const grant = document.createElement("button");
+      grant.textContent = "GRANT ALBUM";
+      grant.style.marginTop = "0.6rem";
+      grant.addEventListener("click", async () => {
+        grant.disabled = true;
+        try {
+          await api("/api/v1/kin/test-album/grant", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ device_id: device.device_id })
+          });
+          await renderKin();
+        } catch (error) {
+          alert(`Kin grant failed: ${error.message}`);
+        } finally {
+          grant.disabled = false;
+        }
+      });
+
+      item.append(name, details, grant);
+      container.append(item);
+    }
+  }
+
+  async function renderKin() {
+    const [album, grants] = await Promise.all([
+      api("/api/v1/pic/albums/test"),
+      api("/api/v1/kin/grants")
+    ]);
+    setText("kin-album-title", album.title);
+    const relevant = grants.filter(grant =>
+      grant.capability === "PicAlbumRead" &&
+      grant.resource_id === `pic.album/${album.album_id}`
+    );
+    setText("kin-grant-count", relevant.length);
+    const container = byId("kin-grants");
+    container.replaceChildren();
+    if (!relevant.length) {
+      container.className = "empty";
+      container.textContent = "No private album grants yet.";
+      return;
+    }
+    container.className = "";
+    for (const grant of relevant) {
+      const item = document.createElement("div");
+      item.className = "item";
+      const title = document.createElement("strong");
+      title.textContent = `AUTHORIZED DEVICE · ${grant.audience_device_id}`;
+      const meta = document.createElement("div");
+      meta.className = "muted";
+      meta.textContent = `Expires ${new Date(grant.expires_at_unix * 1000).toLocaleString()}`;
+      item.append(title, meta);
       container.append(item);
     }
   }
@@ -375,6 +489,13 @@
       renderTrusted(trusted);
       renderMessages(messages);
       renderFiles(files);
+      renderBallots();
+      renderBlocks();
+      renderCharters();
+      renderModeration();
+      renderAppeals();
+      renderComKeys();
+      await renderKin();
     } catch (error) {
       byId("status").textContent = "CORE ERROR";
       byId("status").classList.add("error");
@@ -439,6 +560,181 @@
     }
   }
 
+  function renderBallots() {
+    const container = byId("ballots");
+    if (!container) return;
+
+    api("/api/v1/governance/ballots").then((ballots) => {
+      container.replaceChildren();
+      setText("ballot-count", ballots.length);
+
+      if (!ballots.length) {
+        container.className = "empty";
+        container.textContent = "No ballots yet.";
+        return;
+      }
+
+      container.className = "";
+
+      for (const ballot of [...ballots].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+
+        const title = document.createElement("strong");
+        title.textContent = ballot.title;
+
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `${ballot.choices.length} choices · ${ballot.status} · ${new Date(ballot.created_at_unix * 1000).toLocaleDateString()}`;
+
+        item.append(title, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderBlocks() {
+    const container = byId("blocks");
+    if (!container) return;
+
+    api("/api/v1/governance/blocks").then((blocks) => {
+      container.replaceChildren();
+      setText("block-count", blocks.length);
+
+      if (!blocks.length) {
+        container.className = "empty";
+        container.textContent = "No block events.";
+        return;
+      }
+      container.className = "";
+      for (const event of [...blocks].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const text = document.createElement("strong");
+        text.textContent = `${event.action.toUpperCase()} ${event.blocked_identity}`;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `by ${event.blocker_identity} · ${new Date(event.created_at_unix * 1000).toLocaleString()}`;
+        item.append(text, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderCharters() {
+    const container = byId("charters");
+    if (!container) return;
+
+    api("/api/v1/governance/charters").then((charters) => {
+      container.replaceChildren();
+      setText("charter-count", charters.length);
+
+      if (!charters.length) {
+        container.className = "empty";
+        container.textContent = "No charters yet.";
+        return;
+      }
+      container.className = "";
+      for (const charter of [...charters].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const name = document.createElement("strong");
+        name.textContent = charter.room_name;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `Crown: ${charter.crown_identity} · ${charter.officers.length} officers · ${new Date(charter.created_at_unix * 1000).toLocaleDateString()}`;
+        item.append(name, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderModeration() {
+    const container = byId("moderation");
+    if (!container) return;
+
+    api("/api/v1/governance/moderation").then((events) => {
+      container.replaceChildren();
+      setText("moderation-count", events.length);
+
+      if (!events.length) {
+        container.className = "empty";
+        container.textContent = "No moderation events.";
+        return;
+      }
+      container.className = "";
+      for (const event of [...events].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const action = document.createElement("strong");
+        action.textContent = `${event.action} → ${event.target_identity}`;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        const duration = event.duration_seconds ? ` · ${event.duration_seconds}s` : "";
+        meta.textContent = `by ${event.issued_by_title} ${event.issued_by_identity}${duration} · ${new Date(event.issued_at_unix * 1000).toLocaleString()}`;
+        item.append(action, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderAppeals() {
+    const container = byId("appeals");
+    if (!container) return;
+
+    api("/api/v1/governance/appeals").then((appeals) => {
+      container.replaceChildren();
+      setText("appeal-count", appeals.length);
+
+      if (!appeals.length) {
+        container.className = "empty";
+        container.textContent = "No appeals yet.";
+        return;
+      }
+      container.className = "";
+      for (const appeal of [...appeals].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const who = document.createElement("strong");
+        who.textContent = appeal.appellant_identity;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        const result = appeal.result ? ` · ${appeal.result}` : " · pending";
+        meta.textContent = `Event: ${appeal.event_id}${result} · ${new Date(appeal.submitted_at_unix * 1000).toLocaleString()}`;
+        item.append(who, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderComKeys() {
+    const container = byId("comkeys");
+    if (!container) return;
+
+    api("/api/v1/com/key").then((keys) => {
+      container.replaceChildren();
+      setText("comkey-count", keys.length);
+
+      if (!keys.length) {
+        container.className = "empty";
+        container.textContent = "No keys published yet.";
+        return;
+      }
+      container.className = "";
+      for (const key of [...keys].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const who = document.createElement("strong");
+        who.textContent = key.identity;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `${key.device_name} · ${key.device_id}`;
+        item.append(who, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
   byId("pair-button").addEventListener("click", startPairing);
   byId("refresh-button").addEventListener("click", refresh);
   byId("upload-button").addEventListener("click", () => byId("file-input").click());
@@ -446,6 +742,16 @@
     const file = event.target.files[0];
     if (file) uploadFile(file);
     event.target.value = "";
+  });
+  byId("publish-key-button").addEventListener("click", async () => {
+    try {
+      await api("/api/v1/com/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identity: "", exchange_public_key_base64: "", device_id: "", device_name: "" }),
+      });
+      refresh();
+    } catch (e) { alert(`Publish key failed: ${e.message}`); }
   });
 
   refresh();
