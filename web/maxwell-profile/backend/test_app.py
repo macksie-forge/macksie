@@ -8,9 +8,19 @@ import unittest
 _TEST_DATA_DIR = tempfile.mkdtemp(prefix="macksie-profile-test-")
 os.environ["PROFILE_DATA_DIR"] = _TEST_DATA_DIR
 
-from app import PROFILE_MODULES_MAX, validated_modules
+from app import EMAIL_PATTERN, PROFILE_MODULES_MAX, validated_modules
 
 unittest.addModuleCleanup(shutil.rmtree, _TEST_DATA_DIR)
+
+
+class EmailPatternTests(unittest.TestCase):
+    def test_accepts_ordinary_emails(self):
+        for email in ("maxwell@macksie.com", "a.b+tag@example.co"):
+            self.assertTrue(EMAIL_PATTERN.match(email), email)
+
+    def test_rejects_missing_at_or_domain_dot(self):
+        for email in ("not-an-email", "missing-domain@", "@missing-local.com", "no-dot@localhost"):
+            self.assertFalse(EMAIL_PATTERN.match(email), email)
 
 
 class ValidatedModulesTests(unittest.TestCase):

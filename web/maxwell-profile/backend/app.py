@@ -8,6 +8,7 @@ import hmac
 import html
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -46,7 +47,19 @@ GUESTBOOK_MIN_INTERVAL_SECONDS = 15
 PROFILE_MODULES_MAX = 32
 PROFILE_MODULE_FIELD_MAX = 500
 
+SIGNUP_EMAIL_MAX = 254
+SIGNUP_SOURCE_MAX = 40
+SIGNUP_MIN_INTERVAL_SECONDS = 5
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+SIGNUP_CORS_ORIGINS = {
+    "https://macksie.com",
+    "https://www.macksie.com",
+    "https://maxwell.macksie.com",
+}
+
 _last_guestbook_post_by_ip: dict[str, float] = {}
+_last_signup_by_ip: dict[str, float] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -111,6 +124,13 @@ def init_schema(conn: sqlite3.Connection) -> None:
             handle TEXT NOT NULL,
             name TEXT NOT NULL,
             message TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS email_signups (
+            id INTEGER PRIMARY KEY,
+            email TEXT UNIQUE NOT NULL,
+            source TEXT NOT NULL DEFAULT '',
             created_at INTEGER NOT NULL
         );
         """
@@ -546,8 +566,24 @@ class ProfileHandler(BaseHTTPRequestHandler):
             extra_headers,
         )
 
-    def send_error_json(self, message: str, status: HTTPStatus) -> None:
-        self.send_json({"error": message}, status)
+    def send_error_json(
+        self,
+        message: str,
+        status: HTTPStatus,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        self.send_json({"error": message}, status, extra_headers)
+
+    def cors_headers(self) -> dict[str, str]:
+        origin = self.headers.get("Origin", "")
+
+        if origin not in SIGNUP_CORS_ORIGINS:
+            return {}
+
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Vary": "Origin",
+        }
 
     def request_path(self) -> str:
         return urlparse(self.path).path
@@ -711,6 +747,10 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
             if path == "/guestbook":
                 self.handle_create_guestbook_entry()
+                return
+
+            if path == "/signup":
+                self.handle_create_signup()
                 return
 
             self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
@@ -890,6 +930,68 @@ class ProfileHandler(BaseHTTPRequestHandler):
             status=HTTPStatus.CREATED,
         )
 
+    def handle_create_signup(self) -> None:
+        client_ip = self.client_address[0]
+        now = time.time()
+        last = _last_signup_by_ip.get(client_ip)
+
+        try:
+            if last is not None and now - last < SIGNUP_MIN_INTERVAL_SECONDS:
+                raise ValueError("Patience, pilgrim — wait ere thou sign the rolls again")
+
+            body = self.read_json_body(max_size=SIGNUP_EMAIL_MAX + SIGNUP_SOURCE_MAX + 200)
+            email = str(body.get("email", "")).strip().lower()
+            source = str(body.get("source", "")).strip()
+
+            if not email:
+                raise ValueError("an email is required to join the rolls")
+
+            if len(email) > SIGNUP_EMAIL_MAX or not EMAIL_PATTERN.match(email):
+                raise ValueError("that does not look like a real email")
+
+            if len(source) > SIGNUP_SOURCE_MAX:
+                raise ValueError(f"source exceeds {SIGNUP_SOURCE_MAX} characters")
+        except ValueError as error:
+            status = (
+                HTTPStatus.TOO_MANY_REQUESTS
+                if "Patience" in str(error)
+                else HTTPStatus.BAD_REQUEST
+            )
+            self.send_error_json(str(error), status, extra_headers=self.cors_headers())
+            return
+
+        created_at = int(now)
+
+        with db_connection() as conn:
+            try:
+                cursor = conn.execute(
+                    "INSERT INTO email_signups (email, source, created_at) "
+                    "VALUES (?, ?, ?)",
+                    (email, source, created_at),
+                )
+                signup_id = cursor.lastrowid
+                already = False
+            except sqlite3.IntegrityError:
+                already = True
+                signup_id = None
+
+        _last_signup_by_ip[client_ip] = now
+
+        self.send_json(
+            {
+                "id": signup_id,
+                "email": email,
+                "already": already,
+                "message": (
+                    "Thou art already upon the rolls."
+                    if already
+                    else "Thou art upon the rolls. The herald shall ring when the gates open."
+                ),
+            },
+            status=HTTPStatus.OK if already else HTTPStatus.CREATED,
+            extra_headers=self.cors_headers(),
+        )
+
     # -- PATCH -------------------------------------------------------------
 
     def do_PATCH(self) -> None:
@@ -945,6 +1047,18 @@ class ProfileHandler(BaseHTTPRequestHandler):
             sqlite3.Error,
         ) as error:
             self.send_error_json(str(error), HTTPStatus.BAD_REQUEST)
+
+    # -- OPTIONS (CORS preflight, /signup only) -----------------------------
+
+    def do_OPTIONS(self) -> None:
+        if self.request_path() != "/signup":
+            self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
+            return
+
+        headers = self.cors_headers()
+        headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+        headers["Access-Control-Allow-Headers"] = "Content-Type"
+        self.send_bytes(b"", "text/plain", HTTPStatus.NO_CONTENT, headers)
 
     # -- PUT (retired) -------------------------------------------------------
 
