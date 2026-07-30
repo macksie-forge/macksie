@@ -1,5 +1,8 @@
 "use strict";
 
+const OWNER_HANDLE = (window.location.hostname.split(".")[0] || "maxwell").toLowerCase();
+let ownerDisplayName = "";
+
 function setText(id, value) {
     const element = document.getElementById(id);
 
@@ -89,6 +92,8 @@ async function loadProfile() {
         }
 
         const profile = await response.json();
+
+        ownerDisplayName = profile.name || "";
 
         setText("tagline", profile.tagline);
         setText("status", profile.status);
@@ -182,7 +187,7 @@ function renderWall(posts) {
         byline.className = "blog-entry-byline";
 
         const author = document.createElement("strong");
-        author.textContent = "Maxwell";
+        author.textContent = ownerDisplayName || "—";
 
         const postNumber = document.createElement("span");
         postNumber.className = "blog-entry-number";
@@ -212,7 +217,7 @@ function renderWall(posts) {
 
 async function loadWall() {
     try {
-        const response = await fetch("/api/posts?handle=maxwell", {
+        const response = await fetch(`/api/posts?handle=${OWNER_HANDLE}`, {
             cache: "no-store"
         });
 
@@ -293,7 +298,7 @@ function renderGuestbook(entries) {
 
 async function loadGuestbook() {
     try {
-        const response = await fetch("/api/guestbook?handle=maxwell", {
+        const response = await fetch(`/api/guestbook?handle=${OWNER_HANDLE}`, {
             cache: "no-store"
         });
 
@@ -315,7 +320,7 @@ async function submitGuestbookEntry(event) {
     const message = document.getElementById("guestbook-message");
 
     try {
-        const response = await fetch("/api/guestbook?handle=maxwell", {
+        const response = await fetch(`/api/guestbook?handle=${OWNER_HANDLE}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -374,7 +379,7 @@ async function login() {
         const response = await fetch("/api/auth/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ handle: "maxwell", password: password.value })
+            body: JSON.stringify({ handle: OWNER_HANDLE, password: password.value })
         });
 
         const body = await response.json();
@@ -413,7 +418,7 @@ async function submitSignup() {
         const response = await fetch("/api/signup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, source: "maxwell.macksie.com/plaza" })
+            body: JSON.stringify({ email, source: `${window.location.hostname}/plaza` })
         });
 
         const body = await response.json();

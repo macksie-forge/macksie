@@ -1,0 +1,28 @@
+services:
+  profile-api:
+    build:
+      context: ./backend
+    container_name: scarlett-profile-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      GUESTBOOK_REQUIRES_APPROVAL: "true"
+    volumes:
+      - ./data:/data
+      - ./site/profile.json:/seed/profile.json:ro
+    ports:
+      - "127.0.0.1:8196:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  scarlett-profile:
+    build:
+      context: .
+    container_name: scarlett-profile
+    restart: unless-stopped
+    depends_on:
+      - profile-api
+    ports:
+      - "8195:80"

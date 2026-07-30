@@ -32,11 +32,19 @@ identity fields only — it does not yet expose module editing and does not post
 to the Wall. Authenticated API clients may PATCH `modules` as an array of
 objects containing `name`, `description`, and `status`.
 
-## Multi-tenant by design
+## Multi-tenant schema, single-tenant deployment
 
-The `users` table is keyed by `handle`, even though only `maxwell` exists
-today. Adding a second identity (e.g. Scarlett) is meant to be an `INSERT`,
-not a schema migration or a second copy of this stack.
+The `users` table is keyed by `handle` and the code has no hardcoded
+assumption that `maxwell` is the only possible value — but each *deployment*
+of this stack is still meant to seed and serve exactly one identity, sharing
+nothing at the container or database level with any other identity's copy.
+Scarlett's profile (`web/scarlett-profile/`) is a second copy of this exact
+stack, its own containers, its own SQLite database, its own admin password —
+not a second row inserted into this database. This matches how Core is
+already split into separate `macksie-core-maxwell`/`macksie-core-scarlett`
+containers rather than one Core serving two identities (see
+`project-macksie` notes): no identity's data lives in another identity's
+database, ever, even when it's the same parent running both.
 
 ## Not yet built
 

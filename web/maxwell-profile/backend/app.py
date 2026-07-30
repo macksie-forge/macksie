@@ -43,6 +43,9 @@ POST_BODY_MAX = 5_000
 GUESTBOOK_NAME_MAX = 60
 GUESTBOOK_MESSAGE_MAX = 1_000
 GUESTBOOK_MIN_INTERVAL_SECONDS = 15
+GUESTBOOK_REQUIRES_APPROVAL = os.environ.get(
+    "GUESTBOOK_REQUIRES_APPROVAL", ""
+).strip().lower() in ("1", "true", "yes")
 
 PROFILE_MODULES_MAX = 32
 PROFILE_MODULE_FIELD_MAX = 500
@@ -124,6 +127,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
             handle TEXT NOT NULL,
             name TEXT NOT NULL,
             message TEXT NOT NULL,
+            approved INTEGER NOT NULL DEFAULT 1,
             created_at INTEGER NOT NULL
         );
 
@@ -135,6 +139,15 @@ def init_schema(conn: sqlite3.Connection) -> None:
         );
         """
     )
+
+    existing_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(guestbook_entries)")
+    }
+
+    if "approved" not in existing_columns:
+        conn.execute(
+            "ALTER TABLE guestbook_entries ADD COLUMN approved INTEGER NOT NULL DEFAULT 1"
+        )
 
 
 def load_legacy_profile() -> dict:
@@ -166,6 +179,7 @@ def migrate_seed_if_needed(conn: sqlite3.Connection) -> None:
 
     profile = load_legacy_profile()
     digest, salt = hash_password(password)
+    handle = str(profile.get("handle", "maxwell.macksie.com")).split(".")[0] or "maxwell"
 
     conn.execute(
         """
@@ -176,7 +190,7 @@ def migrate_seed_if_needed(conn: sqlite3.Connection) -> None:
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            "maxwell",
+            handle,
             profile.get("name", "Maxwell"),
             profile.get("email", "maxwell@macksie.com"),
             digest,
@@ -341,6 +355,7 @@ def guestbook_payload(row) -> dict:
         "id": row["id"],
         "name": row["name"],
         "message": row["message"],
+        "approved": bool(row["approved"]),
         "created_at": row["created_at"],
     }
 
@@ -436,6 +451,13 @@ ADMIN_HTML = """<!doctype html>
 
     <script>
         const fields = ["status", "mood", "location", "tagline", "about", "mission"];
+        let ownerHandle = "maxwell";
+
+        async function loadOwnerHandle() {
+            const response = await fetch("/status", { cache: "no-store" });
+            const status = await response.json();
+            ownerHandle = (status.handle || ownerHandle).split(".")[0];
+        }
 
         function report(text, ok) {
             const el = document.querySelector("#message");
@@ -457,7 +479,7 @@ ADMIN_HTML = """<!doctype html>
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                        handle: "maxwell",
+                        handle: ownerHandle,
                         password: document.querySelector("#password").value,
                     }),
                 });
@@ -511,6 +533,7 @@ ADMIN_HTML = """<!doctype html>
         document.querySelector("#login-button").addEventListener("click", login);
         document.querySelector("#save-button").addEventListener("click", save);
         document.querySelector("#logout-button").addEventListener("click", logout);
+        loadOwnerHandle();
     </script>
 </body>
 </html>
@@ -633,6 +656,10 @@ class ProfileHandler(BaseHTTPRequestHandler):
                 self.handle_get_guestbook()
                 return
 
+            if path == "/guestbook/pending":
+                self.handle_get_guestbook_pending()
+                return
+
             if path == "/auth/me":
                 self.handle_get_session()
                 return
@@ -642,12 +669,15 @@ class ProfileHandler(BaseHTTPRequestHandler):
             self.send_error_json(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def handle_get_profile(self) -> None:
-        handle = self.query_param("handle", "maxwell")
+        handle = self.query_param("handle", "")
 
         with db_connection() as conn:
-            user = conn.execute(
-                "SELECT * FROM users WHERE handle = ?", (handle,)
-            ).fetchone()
+            if handle:
+                user = conn.execute(
+                    "SELECT * FROM users WHERE handle = ?", (handle,)
+                ).fetchone()
+            else:
+                user = conn.execute("SELECT * FROM users ORDER BY id LIMIT 1").fetchone()
 
         if not user:
             self.send_error_json("Unknown profile", HTTPStatus.NOT_FOUND)
@@ -658,7 +688,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
     def handle_get_status(self) -> None:
         with db_connection() as conn:
             user = conn.execute(
-                "SELECT * FROM users WHERE handle = 'maxwell'"
+                "SELECT * FROM users ORDER BY id LIMIT 1"
             ).fetchone()
 
         self.send_json(
@@ -706,9 +736,25 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
         with db_connection() as conn:
             rows = conn.execute(
-                "SELECT * FROM guestbook_entries WHERE handle = ? "
+                "SELECT * FROM guestbook_entries WHERE handle = ? AND approved = 1 "
                 "ORDER BY created_at DESC LIMIT 100",
                 (handle,),
+            ).fetchall()
+
+        self.send_json({"entries": [guestbook_payload(row) for row in rows]})
+
+    def handle_get_guestbook_pending(self) -> None:
+        with db_connection() as conn:
+            user = session_user(conn, self.headers.get("Cookie"))
+
+            if not user:
+                self.send_error_json("Not logged in", HTTPStatus.UNAUTHORIZED)
+                return
+
+            rows = conn.execute(
+                "SELECT * FROM guestbook_entries WHERE handle = ? AND approved = 0 "
+                "ORDER BY created_at DESC LIMIT 100",
+                (user["handle"],),
             ).fetchall()
 
         self.send_json({"entries": [guestbook_payload(row) for row in rows]})
@@ -747,6 +793,14 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
             if path == "/guestbook":
                 self.handle_create_guestbook_entry()
+                return
+
+            if path.startswith("/guestbook/") and path.endswith("/approve"):
+                self.handle_moderate_guestbook_entry(path, approve=True)
+                return
+
+            if path.startswith("/guestbook/") and path.endswith("/reject"):
+                self.handle_moderate_guestbook_entry(path, approve=False)
                 return
 
             if path == "/signup":
@@ -909,12 +963,14 @@ class ProfileHandler(BaseHTTPRequestHandler):
         created_at = int(now)
         escaped_name = html.escape(name)
         escaped_message = html.escape(message)
+        approved = 0 if GUESTBOOK_REQUIRES_APPROVAL else 1
 
         with db_connection() as conn:
             cursor = conn.execute(
-                "INSERT INTO guestbook_entries (handle, name, message, created_at) "
-                "VALUES (?, ?, ?, ?)",
-                (handle, escaped_name, escaped_message, created_at),
+                "INSERT INTO guestbook_entries "
+                "(handle, name, message, approved, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (handle, escaped_name, escaped_message, approved, created_at),
             )
             entry_id = cursor.lastrowid
 
@@ -925,10 +981,48 @@ class ProfileHandler(BaseHTTPRequestHandler):
                 "id": entry_id,
                 "name": escaped_name,
                 "message": escaped_message,
+                "approved": bool(approved),
                 "created_at": created_at,
             },
             status=HTTPStatus.CREATED,
         )
+
+    def handle_moderate_guestbook_entry(self, path: str, *, approve: bool) -> None:
+        parts = path.strip("/").split("/")
+
+        if len(parts) != 3 or not parts[1].isdigit():
+            self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
+            return
+
+        entry_id = int(parts[1])
+
+        with db_connection() as conn:
+            user = session_user(conn, self.headers.get("Cookie"))
+
+            if not user:
+                self.send_error_json("Not logged in", HTTPStatus.UNAUTHORIZED)
+                return
+
+            entry = conn.execute(
+                "SELECT * FROM guestbook_entries WHERE id = ? AND handle = ?",
+                (entry_id, user["handle"]),
+            ).fetchone()
+
+            if not entry:
+                self.send_error_json("Unknown guestbook entry", HTTPStatus.NOT_FOUND)
+                return
+
+            if approve:
+                conn.execute(
+                    "UPDATE guestbook_entries SET approved = 1 WHERE id = ?",
+                    (entry_id,),
+                )
+            else:
+                conn.execute(
+                    "DELETE FROM guestbook_entries WHERE id = ?", (entry_id,)
+                )
+
+        self.send_json({"id": entry_id, "approved": approve})
 
     def handle_create_signup(self) -> None:
         client_ip = self.client_address[0]
