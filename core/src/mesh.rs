@@ -1,0 +1,455 @@
+//! Local network peer discovery — the piece that lets two Macksie Cores on
+//! the same LAN find and message each other with **no Directory involved at
+//! all**. This is what makes Beacon (offline/emergency communion) and
+//! "phone-as-host" actually work when there is no wider internet to reach a
+//! Directory through: a festival with no signal, a disaster with the
+//! internet down, or a network an authoritarian government has cut off or
+//! is watching. See `protocol/FEDERATION.md` for the Directory-based path
+//! this complements rather than replaces.
+//!
+//! Each Core periodically broadcasts a signed [`MeshAnnouncement`] over UDP
+//! on the local subnet and listens for the same from others. Anything heard
+//! is verified (Ed25519, same proof-signing pattern as `federation.rs`) and
+//! kept in a [`MeshPeerTable`] keyed by identity, with a last-seen timestamp
+//! so stale entries (a phone that walked out of range) can be pruned.
+//! Message delivery to a known mesh peer reuses `federation::deliver_to_address`
+//! directly against the peer's LAN address — no Directory lookup needed.
+
+use crate::{crypto::DeviceKeys, error::AppResult};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tokio::net::UdpSocket;
+
+/// UDP port used for mesh announcements. Distinct from the HTTP
+/// `listen_port`/`lan_port` in `config.rs` — this is datagram broadcast
+/// traffic, not a request/response HTTP port.
+pub const MESH_ANNOUNCE_PORT: u16 = 47331;
+
+const ANNOUNCE_INTERVAL_SECS: u64 = 15;
+const STALE_AFTER_SECS: u64 = 90;
+const MAX_ANNOUNCEMENT_BYTES: usize = 2048;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct MeshAnnouncement {
+    protocol_version: u8,
+    identity: String,
+    device_id: String,
+    public_key: String,
+    exchange_public_key: String,
+    http_port: u16,
+    announced_at_unix: u64,
+    signature: String,
+}
+
+#[derive(Serialize)]
+struct MeshAnnouncementProof<'a> {
+    protocol_version: u8,
+    identity: &'a str,
+    device_id: &'a str,
+    public_key: &'a str,
+    exchange_public_key: &'a str,
+    http_port: u16,
+    announced_at_unix: u64,
+}
+
+impl MeshAnnouncement {
+    fn verify(&self) -> AppResult<()> {
+        if self.protocol_version != 1 {
+            return Err("Unsupported mesh protocol version".to_string());
+        }
+
+        let public_key_data = STANDARD
+            .decode(&self.public_key)
+            .map_err(|error| format!("Invalid mesh peer public key encoding: {error}"))?;
+
+        let public_key_bytes: [u8; 32] = public_key_data
+            .try_into()
+            .map_err(|_| "Mesh peer public key must contain 32 bytes".to_string())?;
+
+        let verifying_key = VerifyingKey::from_bytes(&public_key_bytes)
+            .map_err(|error| format!("Invalid mesh peer Ed25519 key: {error}"))?;
+
+        let signature_data = STANDARD
+            .decode(&self.signature)
+            .map_err(|error| format!("Invalid mesh announcement signature encoding: {error}"))?;
+
+        let signature = Signature::from_slice(&signature_data)
+            .map_err(|error| format!("Invalid mesh announcement signature: {error}"))?;
+
+        let proof = serde_json::to_vec(&MeshAnnouncementProof {
+            protocol_version: self.protocol_version,
+            identity: &self.identity,
+            device_id: &self.device_id,
+            public_key: &self.public_key,
+            exchange_public_key: &self.exchange_public_key,
+            http_port: self.http_port,
+            announced_at_unix: self.announced_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize mesh announcement proof: {error}"))?;
+
+        verifying_key
+            .verify_strict(&proof, &signature)
+            .map_err(|_| "Mesh announcement signature verification failed".to_string())
+    }
+}
+
+/// A nearby Core discovered via a verified local network announcement —
+/// distinct from [`crate::federation::SiblingDevice`] (same identity, learned
+/// from the Directory) and [`crate::pairing::TrustedDevice`] (paired by this
+/// identity's own owner). A mesh peer is a *different* identity's device,
+/// found with no Directory involved.
+#[derive(Clone, Debug, Serialize)]
+pub struct MeshPeer {
+    pub identity: String,
+    pub device_id: String,
+    pub address: String,
+    pub public_key: String,
+    pub exchange_public_key: String,
+    pub last_seen_unix: u64,
+}
+
+/// The set of nearby identities currently reachable over the local network,
+/// refreshed continuously by [`spawn_mesh_listener`] and periodically culled
+/// of entries that have gone quiet (see [`MeshPeerTable::prune_stale`]).
+pub struct MeshPeerTable {
+    own_device_id: String,
+    peers: Mutex<HashMap<String, MeshPeer>>,
+}
+
+impl MeshPeerTable {
+    pub fn new(own_device_id: String) -> Self {
+        Self {
+            own_device_id,
+            peers: Mutex::new(HashMap::new()),
+        }
+    }
+
+    fn upsert(&self, peer: MeshPeer) {
+        if peer.device_id == self.own_device_id {
+            return;
+        }
+
+        self.peers
+            .lock()
+            .expect("mesh peer table lock")
+            .insert(peer.identity.clone(), peer);
+    }
+
+    /// The address of a specific identity, if it's been heard from
+    /// recently — the local-mesh equivalent of `FederationClient::resolve`,
+    /// used to skip the Directory entirely when a peer is right there.
+    pub fn resolve(&self, identity: &str) -> Option<MeshPeer> {
+        self.peers
+            .lock()
+            .expect("mesh peer table lock")
+            .get(identity)
+            .cloned()
+    }
+
+    pub fn snapshot(&self) -> Vec<MeshPeer> {
+        let mut peers: Vec<MeshPeer> = self
+            .peers
+            .lock()
+            .expect("mesh peer table lock")
+            .values()
+            .cloned()
+            .collect();
+
+        peers.sort_by(|a, b| a.identity.cmp(&b.identity));
+        peers
+    }
+
+    /// Drops any peer not heard from within `max_age_secs` — a phone that
+    /// left the room, or a festival-goer who walked out of range.
+    pub fn prune_stale(&self, max_age_secs: u64) {
+        let cutoff = now_unix().saturating_sub(max_age_secs);
+        self.peers
+            .lock()
+            .expect("mesh peer table lock")
+            .retain(|_, peer| peer.last_seen_unix >= cutoff);
+    }
+}
+
+fn now_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+fn build_announcement(
+    identity: &str,
+    device_id: &str,
+    http_port: u16,
+    keys: &DeviceKeys,
+) -> AppResult<MeshAnnouncement> {
+    let public_key = keys.public_key_base64();
+    let exchange_public_key = keys.exchange_public_key_base64();
+    let announced_at_unix = now_unix();
+
+    let proof = serde_json::to_vec(&MeshAnnouncementProof {
+        protocol_version: 1,
+        identity,
+        device_id,
+        public_key: &public_key,
+        exchange_public_key: &exchange_public_key,
+        http_port,
+        announced_at_unix,
+    })
+    .map_err(|error| format!("Could not serialize mesh announcement proof: {error}"))?;
+
+    Ok(MeshAnnouncement {
+        protocol_version: 1,
+        identity: identity.to_string(),
+        device_id: device_id.to_string(),
+        public_key,
+        exchange_public_key,
+        http_port,
+        announced_at_unix,
+        signature: keys.sign_base64(&proof),
+    })
+}
+
+/// Periodically broadcasts this device's signed presence on the local
+/// subnet. A bind or broadcast failure (e.g. no IPv4 network at all) is
+/// logged and retried rather than treated as fatal — mesh discovery is a
+/// nice-to-have layered on top of a working Core, not a startup requirement.
+pub fn spawn_mesh_announcer(identity: String, device_id: String, http_port: u16, keys: DeviceKeys) {
+    tokio::spawn(async move {
+        loop {
+            if let Err(error) = announce_once(&identity, &device_id, http_port, &keys).await {
+                eprintln!("Mesh announcement failed: {error}");
+            }
+
+            tokio::time::sleep(std::time::Duration::from_secs(ANNOUNCE_INTERVAL_SECS)).await;
+        }
+    });
+}
+
+async fn announce_once(
+    identity: &str,
+    device_id: &str,
+    http_port: u16,
+    keys: &DeviceKeys,
+) -> AppResult<()> {
+    let announcement = build_announcement(identity, device_id, http_port, keys)?;
+    let payload = serde_json::to_vec(&announcement)
+        .map_err(|error| format!("Could not serialize mesh announcement: {error}"))?;
+
+    let socket = UdpSocket::bind("0.0.0.0:0")
+        .await
+        .map_err(|error| format!("Could not open a socket to announce on: {error}"))?;
+
+    socket
+        .set_broadcast(true)
+        .map_err(|error| format!("Could not enable broadcast: {error}"))?;
+
+    socket
+        .send_to(&payload, ("255.255.255.255", MESH_ANNOUNCE_PORT))
+        .await
+        .map_err(|error| format!("Could not send mesh announcement: {error}"))?;
+
+    Ok(())
+}
+
+/// Listens for other Cores' announcements and keeps `table` up to date.
+/// Runs for the lifetime of the process; a single malformed or unverifiable
+/// datagram (whether corrupt, foreign, or an attempted forgery) is dropped
+/// and logged, never allowed to take the listener down.
+pub fn spawn_mesh_listener(table: std::sync::Arc<MeshPeerTable>) {
+    tokio::spawn(async move {
+        let socket = match UdpSocket::bind(("0.0.0.0", MESH_ANNOUNCE_PORT)).await {
+            Ok(socket) => socket,
+            Err(error) => {
+                eprintln!("Mesh listener could not bind: {error}");
+                return;
+            }
+        };
+
+        let mut buffer = vec![0u8; MAX_ANNOUNCEMENT_BYTES];
+
+        loop {
+            let (length, sender) = match socket.recv_from(&mut buffer).await {
+                Ok(received) => received,
+                Err(error) => {
+                    eprintln!("Mesh listener read failed: {error}");
+                    continue;
+                }
+            };
+
+            if let Err(error) = handle_datagram(&table, &buffer[..length], sender) {
+                eprintln!("Ignored mesh announcement from {sender}: {error}");
+            }
+        }
+    });
+}
+
+fn handle_datagram(table: &MeshPeerTable, datagram: &[u8], sender: SocketAddr) -> AppResult<()> {
+    let announcement: MeshAnnouncement = serde_json::from_slice(datagram)
+        .map_err(|error| format!("Malformed mesh announcement: {error}"))?;
+
+    announcement.verify()?;
+
+    table.upsert(MeshPeer {
+        identity: announcement.identity,
+        device_id: announcement.device_id,
+        address: format!("http://{}:{}", sender.ip(), announcement.http_port),
+        public_key: announcement.public_key,
+        exchange_public_key: announcement.exchange_public_key,
+        last_seen_unix: now_unix(),
+    });
+
+    Ok(())
+}
+
+/// Periodically drops mesh peers that have gone quiet, so a peer table
+/// never grows to reflect devices that left hours ago.
+pub fn spawn_mesh_pruner(table: std::sync::Arc<MeshPeerTable>) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(STALE_AFTER_SECS / 3)).await;
+            table.prune_stale(STALE_AFTER_SECS);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+    use getrandom::{SysRng, rand_core::UnwrapErr};
+
+    fn generate_key() -> SigningKey {
+        let mut random = UnwrapErr(SysRng);
+        SigningKey::generate(&mut random)
+    }
+
+    fn signed_announcement(signing_key: &SigningKey, device_id: &str) -> MeshAnnouncement {
+        let public_key = STANDARD.encode(signing_key.verifying_key().to_bytes());
+        let exchange_public_key = "irrelevant-for-this-test".to_string();
+
+        let mut announcement = MeshAnnouncement {
+            protocol_version: 1,
+            identity: "scarlett.macksie.com".to_string(),
+            device_id: device_id.to_string(),
+            public_key,
+            exchange_public_key,
+            http_port: 7332,
+            announced_at_unix: 1,
+            signature: String::new(),
+        };
+
+        let proof = serde_json::to_vec(&MeshAnnouncementProof {
+            protocol_version: announcement.protocol_version,
+            identity: &announcement.identity,
+            device_id: &announcement.device_id,
+            public_key: &announcement.public_key,
+            exchange_public_key: &announcement.exchange_public_key,
+            http_port: announcement.http_port,
+            announced_at_unix: announcement.announced_at_unix,
+        })
+        .expect("serialize proof");
+
+        let signature: Signature = signing_key.sign(&proof);
+        announcement.signature = STANDARD.encode(signature.to_bytes());
+        announcement
+    }
+
+    #[test]
+    fn verifies_correctly_signed_announcement() {
+        let key = generate_key();
+        let announcement = signed_announcement(&key, "device-a");
+        announcement.verify().expect("valid signature must verify");
+    }
+
+    #[test]
+    fn rejects_tampered_announcement() {
+        let key = generate_key();
+        let mut announcement = signed_announcement(&key, "device-a");
+        announcement.identity = "attacker.macksie.com".to_string();
+
+        let error = announcement
+            .verify()
+            .expect_err("tampered announcement must fail");
+        assert!(error.contains("signature verification failed"));
+    }
+
+    #[test]
+    fn table_ignores_own_device() {
+        let table = MeshPeerTable::new("own-device".to_string());
+        table.upsert(MeshPeer {
+            identity: "maxwell.macksie.com".to_string(),
+            device_id: "own-device".to_string(),
+            address: "http://127.0.0.1:7332".to_string(),
+            public_key: "k".to_string(),
+            exchange_public_key: "x".to_string(),
+            last_seen_unix: now_unix(),
+        });
+
+        assert!(table.resolve("maxwell.macksie.com").is_none());
+        assert!(table.snapshot().is_empty());
+    }
+
+    #[test]
+    fn table_resolves_and_prunes_peers() {
+        let table = MeshPeerTable::new("own-device".to_string());
+        table.upsert(MeshPeer {
+            identity: "scarlett.macksie.com".to_string(),
+            device_id: "device-a".to_string(),
+            address: "http://192.168.1.42:7332".to_string(),
+            public_key: "k".to_string(),
+            exchange_public_key: "x".to_string(),
+            last_seen_unix: now_unix(),
+        });
+
+        assert!(table.resolve("scarlett.macksie.com").is_some());
+        assert_eq!(table.snapshot().len(), 1);
+
+        // A peer last seen far in the past is pruned.
+        table.upsert(MeshPeer {
+            identity: "stale.macksie.com".to_string(),
+            device_id: "device-b".to_string(),
+            address: "http://192.168.1.43:7332".to_string(),
+            public_key: "k".to_string(),
+            exchange_public_key: "x".to_string(),
+            last_seen_unix: 1,
+        });
+
+        table.prune_stale(STALE_AFTER_SECS);
+        assert!(table.resolve("stale.macksie.com").is_none());
+        assert!(table.resolve("scarlett.macksie.com").is_some());
+    }
+
+    #[test]
+    fn handle_datagram_rejects_malformed_payload() {
+        let table = MeshPeerTable::new("own-device".to_string());
+        let sender: SocketAddr = "192.168.1.99:9999".parse().expect("valid socket address");
+
+        let error = handle_datagram(&table, b"not json", sender)
+            .expect_err("malformed payload must be rejected");
+        assert!(error.contains("Malformed mesh announcement"));
+    }
+
+    #[test]
+    fn handle_datagram_accepts_valid_announcement_and_derives_address() {
+        let table = MeshPeerTable::new("own-device".to_string());
+        let key = generate_key();
+        let announcement = signed_announcement(&key, "device-a");
+        let payload = serde_json::to_vec(&announcement).expect("serialize");
+        let sender: SocketAddr = "192.168.1.50:9999".parse().expect("valid socket address");
+
+        handle_datagram(&table, &payload, sender).expect("valid datagram must be accepted");
+
+        let peer = table
+            .resolve("scarlett.macksie.com")
+            .expect("peer must be resolvable");
+        assert_eq!(peer.address, "http://192.168.1.50:7332");
+    }
+}

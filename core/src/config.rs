@@ -28,6 +28,14 @@ pub struct CoreConfig {
     /// Directory so other identities' Cores can federate messages to it.
     #[serde(default)]
     pub public_address: Option<String>,
+
+    /// Whether to broadcast and listen for other Cores on the local
+    /// network (see `mesh.rs`) — the piece that lets two nearby identities
+    /// find and message each other with no Directory and no wider internet
+    /// at all. On by default: unlike Directory federation, this never
+    /// leaves the local subnet, so there's little reason to disable it.
+    #[serde(default = "default_mesh_enabled")]
+    pub mesh_enabled: bool,
 }
 
 fn default_listen_address() -> String {
@@ -46,6 +54,10 @@ fn default_lan_port() -> u16 {
     7332
 }
 
+fn default_mesh_enabled() -> bool {
+    true
+}
+
 impl Default for CoreConfig {
     fn default() -> Self {
         Self {
@@ -56,6 +68,7 @@ impl Default for CoreConfig {
             lan_port: default_lan_port(),
             directory_url: None,
             public_address: None,
+            mesh_enabled: default_mesh_enabled(),
         }
     }
 }

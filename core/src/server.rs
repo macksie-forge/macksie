@@ -22,6 +22,7 @@ use crate::{
     identity::Identity,
     iptv::{CatalogRequest, Channel, fetch_catalog},
     kin::{Capability, Grant, KIN_PROTOCOL_VERSION, KinStore},
+    mesh::{MeshPeer, MeshPeerTable},
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
     pic::{PrivateAlbumView, SignedAlbumReadRequest, test_album},
@@ -66,6 +67,7 @@ pub(crate) struct AppState {
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
+    pub(crate) mesh_peers: Arc<MeshPeerTable>,
     pub(crate) http: reqwest::Client,
 }
 
@@ -125,6 +127,7 @@ pub async fn bind(
     config: CoreConfig,
     federation: Option<FederationClient>,
     sibling_cache: Arc<SiblingCache>,
+    mesh_peers: Arc<MeshPeerTable>,
 ) -> AppResult<BoundCore> {
     let local_address = format!("{}:{}", config.listen_address, config.listen_port);
 
@@ -160,6 +163,7 @@ pub async fn bind(
         network,
         federation,
         sibling_cache,
+        mesh_peers,
         http: reqwest::Client::new(),
     });
 
@@ -244,6 +248,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/identity", get(get_identity))
         .route("/api/v1/device", get(get_device))
         .route("/api/v1/network", get(get_network))
+        .route("/api/v1/mesh/peers", get(get_mesh_peers))
         .route("/api/v1/pairing/info", get(get_pairing_info))
         .route("/api/v1/pairing/start", post(start_pairing))
         .route(
@@ -313,6 +318,7 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/", get(lan_root))
         .route("/api/v1/health", get(health))
+        .route("/api/v1/mesh/peers", get(get_mesh_peers))
         .route("/api/v1/pairing/info", get(get_pairing_info))
         .route(
             "/api/v1/pairing/challenge/{code}",
@@ -387,6 +393,14 @@ async fn get_device(State(state): State<Arc<AppState>>) -> Json<Device> {
 
 async fn get_network(State(state): State<Arc<AppState>>) -> Json<NetworkInfo> {
     Json(state.network.clone())
+}
+
+/// Identities currently reachable on the local network, discovered with no
+/// Directory involved at all (see `mesh.rs`). Read-only, same sensitivity
+/// tier as `/api/v1/network` — anyone who can already reach this Core's LAN
+/// port can see this.
+async fn get_mesh_peers(State(state): State<Arc<AppState>>) -> Json<Vec<MeshPeer>> {
+    Json(state.mesh_peers.snapshot())
 }
 
 async fn list_ballots(State(state): State<Arc<AppState>>) -> ApiResult<Vec<SignedBallot>> {
@@ -798,12 +812,19 @@ async fn post_federation_send(
     State(state): State<Arc<AppState>>,
     Json(request): Json<RelaySendRequest>,
 ) -> ApiResult<Value> {
-    let Some(federation) = &state.federation else {
+    // Prefer a nearby peer found on the local network over the Directory —
+    // this is what lets delivery keep working with no wider internet at
+    // all (see `mesh.rs`). Only when nobody nearby has this identity do we
+    // need Directory-based federation configured, which in turn requires
+    // internet access to reach the Directory at all.
+    let mesh_peer = state.mesh_peers.resolve(&request.to_identity);
+
+    if mesh_peer.is_none() && state.federation.is_none() {
         return Err(api_error(
             StatusCode::SERVICE_UNAVAILABLE,
-            "Federation is not configured on this Core",
+            "No nearby peer was found, and federation is not configured on this Core",
         ));
-    };
+    }
 
     let trusted = state
         .pairing
@@ -819,8 +840,10 @@ async fn post_federation_send(
         .verify(&device.public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
-    federation
-        .send(
+    let via = if let Some(peer) = mesh_peer {
+        crate::federation::deliver_to_address(
+            &state.http,
+            &peer.address,
             &state.identity.identity,
             &request.to_identity,
             &request.body,
@@ -829,10 +852,37 @@ async fn post_federation_send(
         .await
         .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
 
+        "mesh"
+    } else {
+        federation_send_via_directory(&state, &request).await?;
+        "directory"
+    };
+
     Ok(Json(json!({
         "sent": true,
-        "to_identity": request.to_identity
+        "to_identity": request.to_identity,
+        "via": via
     })))
+}
+
+async fn federation_send_via_directory(
+    state: &AppState,
+    request: &RelaySendRequest,
+) -> Result<(), ApiError> {
+    let federation = state
+        .federation
+        .as_ref()
+        .expect("checked for Some above alongside the mesh-peer check");
+
+    federation
+        .send(
+            &state.identity.identity,
+            &request.to_identity,
+            &request.body,
+            &state.device_keys,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))
 }
 
 /// A sibling device of the same identity asks for everything it doesn't
@@ -1203,6 +1253,7 @@ mod tests {
             },
             federation,
             sibling_cache: Arc::new(SiblingCache::new(Uuid::nil().to_string())),
+            mesh_peers: Arc::new(MeshPeerTable::new(Uuid::nil().to_string())),
             http: reqwest::Client::new(),
         })
     }

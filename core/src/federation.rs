@@ -237,7 +237,8 @@ impl FederationClient {
         Ok(())
     }
 
-    /// Signs and delivers a message directly to another identity's Core.
+    /// Signs and delivers a message directly to another identity's Core,
+    /// resolving its address via the Directory first.
     pub async fn send(
         &self,
         from_identity: &str,
@@ -251,51 +252,66 @@ impl FederationClient {
             ));
         };
 
-        let sent_at_unix = now_unix()?;
-        let message_id = Uuid::new_v4().to_string();
-
-        let proof = serde_json::to_vec(&FederatedMessageProof {
-            protocol_version: 1,
-            message_id: &message_id,
-            from_identity,
-            to_identity,
-            body,
-            content_type: None,
-            sent_at_unix,
-        })
-        .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
-
-        let message = FederatedMessage {
-            protocol_version: 1,
-            message_id,
-            from_identity: from_identity.to_string(),
-            to_identity: to_identity.to_string(),
-            body: body.to_string(),
-            content_type: "text/plain".to_string(),
-            sent_at_unix,
-            signature: keys.sign_base64(&proof),
-        };
-
-        let url = format!(
-            "{}/api/v1/federation/messages",
-            address.trim_end_matches('/')
-        );
-
-        let response = self
-            .http
-            .post(&url)
-            .json(&message)
-            .send()
-            .await
-            .map_err(|error| format!("Could not reach {to_identity}'s Core: {error}"))?;
-
-        if !response.status().is_success() {
-            let text = response.text().await.unwrap_or_default();
-            return Err(format!("{to_identity}'s Core rejected the message: {text}"));
-        }
-
-        Ok(())
+        deliver_to_address(&self.http, &address, from_identity, to_identity, body, keys).await
     }
+}
+
+/// Signs and delivers a message directly to a known Core address — the
+/// shared last mile for both Directory-resolved delivery
+/// ([`FederationClient::send`]) and mesh-resolved delivery (see `mesh.rs`),
+/// which skips the Directory lookup entirely in favor of an address learned
+/// from a local network announcement.
+pub async fn deliver_to_address(
+    http: &reqwest::Client,
+    address: &str,
+    from_identity: &str,
+    to_identity: &str,
+    body: &str,
+    keys: &DeviceKeys,
+) -> AppResult<()> {
+    let sent_at_unix = now_unix()?;
+    let message_id = Uuid::new_v4().to_string();
+
+    let proof = serde_json::to_vec(&FederatedMessageProof {
+        protocol_version: 1,
+        message_id: &message_id,
+        from_identity,
+        to_identity,
+        body,
+        content_type: None,
+        sent_at_unix,
+    })
+    .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
+
+    let message = FederatedMessage {
+        protocol_version: 1,
+        message_id,
+        from_identity: from_identity.to_string(),
+        to_identity: to_identity.to_string(),
+        body: body.to_string(),
+        content_type: "text/plain".to_string(),
+        sent_at_unix,
+        signature: keys.sign_base64(&proof),
+    };
+
+    let url = format!(
+        "{}/api/v1/federation/messages",
+        address.trim_end_matches('/')
+    );
+
+    let response = http
+        .post(&url)
+        .json(&message)
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach {to_identity}'s Core: {error}"))?;
+
+    if !response.status().is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!("{to_identity}'s Core rejected the message: {text}"));
+    }
+
+    Ok(())
 }
 
 /// Verifies a federated message was actually signed by `sender_public_key`.

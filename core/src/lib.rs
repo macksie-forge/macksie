@@ -11,6 +11,7 @@ pub mod harp;
 pub mod identity;
 pub mod iptv;
 pub mod kin;
+pub mod mesh;
 pub mod message;
 pub mod pairing;
 mod paths;
@@ -75,6 +76,26 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
 
+    let mesh_peers = std::sync::Arc::new(mesh::MeshPeerTable::new(device.device_id.to_string()));
+
+    if config.mesh_enabled {
+        // Listening for peers is safe with no LAN HTTP server up — it's only
+        // inbound UDP. But announcing a port nobody's serving would let peers
+        // discover us and then fail to deliver, so only announce (make
+        // ourselves reachable) once the LAN HTTP listener actually exists.
+        if config.lan_enabled {
+            mesh::spawn_mesh_announcer(
+                identity.identity.clone(),
+                device.device_id.to_string(),
+                config.lan_port,
+                device_keys.clone(),
+            );
+        }
+
+        mesh::spawn_mesh_listener(mesh_peers.clone());
+        mesh::spawn_mesh_pruner(mesh_peers.clone());
+    }
+
     let federation = match (&config.directory_url, &config.public_address) {
         (Some(directory_url), Some(public_address)) => {
             let client = FederationClient::new(directory_url.clone());
@@ -116,6 +137,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         config,
         federation,
         sibling_cache,
+        mesh_peers,
     )
     .await?;
 
