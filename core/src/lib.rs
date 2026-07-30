@@ -6,6 +6,7 @@ pub mod error;
 pub mod federation;
 pub mod files;
 pub mod identity;
+pub mod iptv;
 pub mod message;
 pub mod pairing;
 mod paths;

@@ -30,6 +30,10 @@
 
         </activity>
 
+        <activity
+            android:name=".IptvActivity"
+            android:exported="false" />
+
         <service
             android:name=".MacksieCoreForegroundService"
             android:foregroundServiceType="dataSync"

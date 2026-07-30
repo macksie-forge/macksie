@@ -570,6 +570,30 @@ private fun MacksieScreen(device: DeviceIdentity) {
                         "${info.deviceName} · ${info.deviceType}",
                     )
                     Detail("Core version", info.version)
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            context.startActivity(
+                                Intent(context, IptvActivity::class.java)
+                                    .putExtra(
+                                        IptvActivity.EXTRA_CORE_URL,
+                                        coreUrl.trim().trimEnd('/'),
+                                    ),
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MacksieYellow,
+                            contentColor = Color.Black,
+                        ),
+                    ) {
+                        Text(
+                            text = "OPEN IPTV",
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))

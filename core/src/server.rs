@@ -9,6 +9,7 @@ use crate::{
         StoredFile, Visibility, decode_base64, encode_base64,
     },
     identity::Identity,
+    iptv::{CatalogRequest, Channel, fetch_catalog},
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
     sync::{SiblingCache, SyncPullRequest, SyncPullResponse, handle_pull},
@@ -31,6 +32,7 @@ use tokio::{net::TcpListener, sync::watch};
 
 const DASHBOARD_HTML: &str = include_str!("../web/index.html");
 const LAN_HTML: &str = include_str!("../web/lan.html");
+const IPTV_HTML: &str = include_str!("../web/iptv.html");
 
 pub(crate) struct AppState {
     pub(crate) identity: Identity,
@@ -214,6 +216,8 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route("/api/v1/files", get(list_files_local).post(upload_file_local))
         .route("/api/v1/files/{file_id}/content", get(get_file_content))
+        .route("/iptv", get(iptv_root))
+        .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
         .with_state(state)
 }
@@ -238,12 +242,28 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/files/list", post(list_files_signed))
         .route("/api/v1/files/upload", post(upload_file_signed))
         .route("/api/v1/files/download", post(download_file_signed))
+        .route("/iptv", get(iptv_root))
+        .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
         .with_state(state)
 }
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
     (status, Json(json!({ "error": message.into() })))
+}
+
+async fn iptv_root() -> Html<&'static str> {
+    Html(IPTV_HTML)
+}
+
+async fn iptv_catalog(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CatalogRequest>,
+) -> ApiResult<Vec<Channel>> {
+    fetch_catalog(&state.http, &request)
+        .await
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))
 }
 
 fn local_ipv4() -> Option<String> {
