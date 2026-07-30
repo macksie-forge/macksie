@@ -87,12 +87,15 @@ TASKS = (
         the trusted family and relationship-permissions app. It must make
         relationship type, messaging permission, presence permission, album
         access, backup participation, and recovery authority separate explicit
-        grants. Include a protected-child mode that rejects anonymous contact,
-        a visible revoke flow, local/pending/synced/revoked states, accessible
-        keyboard behavior, realistic empty/error states, and no real personal
-        data. Add a protocol-focused test suite for its state transitions and a
-        README that distinguishes working prototype behavior from production
-        cryptography, federation, and identity integration.""",
+        grants. Storage participation must mean opaque encrypted-fragment
+        custody only and must never imply content keys or file access. Include
+        a protected-child mode that rejects anonymous contact, a visible revoke
+        flow, measurable redundancy/proof state, local/pending/synced/revoked
+        states, accessible keyboard behavior, realistic empty/error states,
+        and no real personal data. Add a protocol-focused test suite for its
+        state transitions and a README that distinguishes working prototype
+        behavior from production cryptography, federation, identity
+        integration, and actual durable backup guarantees.""",
     ),
 )
 

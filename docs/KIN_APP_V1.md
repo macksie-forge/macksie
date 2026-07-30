@@ -22,6 +22,135 @@ Kin does not publish a social graph, infer relationships from behavior, suggest
 contacts from private data, or turn family membership into a universal role
 that grants every permission.
 
+## Kin across Macksie
+
+Kin is the shared authorization vocabulary for every Macksie service. It does
+not move each service's private data into one database and does not give a
+person universal access merely because they are trusted.
+
+Each module asks one narrow question:
+
+```text
+Com:       may this identity contact me or join this conversation?
+Pic:       may this identity read or contribute to this album?
+Files:     may this identity read this exact resource?
+Relay:     may this node carry this opaque envelope until it expires?
+Commons:   may this node store these opaque encrypted fragments within quota?
+Backup:    may this node hold a fragment, verify possession, or assist restore?
+Recovery:  may this guardian authorize an identity-root rotation?
+Hearth:    may this identity see or change this household item?
+```
+
+The answer is always capability-, direction-, resource-, device-, and
+time-scoped. `family`, `friend`, `guardian`, and `trusted node` are human
+labels, not master permissions.
+
+## Kin private cloud
+
+Kin makes a voluntary private cloud from owned devices and trusted friends'
+devices, while keeping storage trust separate from content access.
+
+### Non-negotiable rule
+
+**A node authorized to store a backup does not receive the file key.**
+
+The source device:
+
+1. generates a fresh random data-encryption key for each object;
+2. encrypts the object locally with authenticated encryption;
+3. divides and erasure-codes the ciphertext;
+4. assigns opaque fragments to authorized Kin nodes under signed leases;
+5. retains encrypted metadata needed to locate, verify, and reconstruct it;
+6. distributes recovery authority separately from storage participation.
+
+A storage node receives only:
+
+```text
+opaque fragment ID
+opaque ciphertext fragment
+integrity/proof material
+lease expiry
+disk and bandwidth budget
+authorized requester key
+```
+
+It does not receive:
+
+```text
+file name
+owner's public profile
+relationship label
+album or folder name
+plaintext hash
+data-encryption key
+complete encrypted object
+recovery or Bitcoin key
+```
+
+Trusted friends may knowingly volunteer their hardware, but ordinary storage
+operation should not tell them whose file a fragment represents. Network and
+timing observations can still leak information; Macksie must not promise
+perfect anonymity without a reviewed transport and placement design.
+
+### Three permissions that must never collapse
+
+1. **Storage:** a node may keep an opaque fragment.
+2. **Content access:** a person may receive a wrapped object key and decrypt a
+   named resource.
+3. **Recovery:** a guardian may participate in a threshold process that
+   authorizes identity rotation or releases separately protected recovery
+   material.
+
+One person may hold any combination, but each grant is explicit. A friend who
+stores fragments cannot read them. A family member who can view an album does
+not become a recovery guardian. A recovery guardian does not automatically
+receive files or learn which volunteer node stores them.
+
+### Continuous safety
+
+“Backed up at all times” is a desired service level, not an absolute promise.
+Kin should show measurable state:
+
+```text
+encrypted locally
+3 of 5 fragments verified
+survives loss of 2 assigned fragments
+last possession proof: 4 minutes ago
+repair queued on an owned device
+monthly volunteer bandwidth remaining
+restore drill last passed: date
+```
+
+The owner chooses minimum redundancy, failure domains, proof frequency,
+repair budget, metered-network behavior, battery limits, and whether a managed
+node may participate. Core reports degraded redundancy immediately and never
+shows `safe` merely because upload completed once.
+
+### Revocation
+
+Revocation depends on what was granted:
+
+- **Storage revocation:** stop assigning fragments, request deletion, expire
+  the lease, rotate opaque identifiers, and repair redundancy elsewhere. The
+  system verifies replacement before claiming the backup is healthy.
+- **Content-access revocation:** stop future key delivery, rotate the resource
+  key or group epoch, and encrypt future versions for remaining recipients.
+- **Device revocation:** remove the device from future authorization and key
+  epochs without ending the human relationship.
+- **Recovery revocation:** replace the guardian share through the declared
+  threshold policy and verify the new recovery set.
+
+Revocation cannot erase plaintext or keys legitimately downloaded while
+content access was active. The product must say this plainly. Storage-only
+nodes never had plaintext access, so their revocation does not require
+pretending to claw back readable files.
+
+If a storage node ignores deletion, its fragments remain encrypted and become
+useless after leases and relevant keys rotate. Macksie still records the
+failed deletion acknowledgement and stops trusting that node; cryptography
+limits damage but does not turn an uncooperative machine into a cooperative
+one.
+
 ## Research applied
 
 Macksie should reuse mature protocol ideas without copying another product's
