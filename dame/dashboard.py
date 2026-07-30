@@ -44,6 +44,15 @@ ASSET_ROOT = Path(__file__).with_name("dashboard")
 ONLINE_PROVIDERS = {"claude", "codex", "kiro", "groq", "gemini", "opencode"}
 MAX_PROMPT_CHARS = 20_000
 DASHBOARD_JOB_TIMEOUT = 45
+# The local model costs no quota — waiting longer for it is free. This
+# desktop's Ollama is VRAM-constrained to one concurrent request (`ollama
+# ps` shows `-np 1`), so a second local call queues behind whatever's
+# already running; a 45s deadline shared with online providers was firing
+# spuriously on nothing more than ordinary contention (reproduced live:
+# `dame`'s bare TUI shift failed with "timed out" while another local
+# call was in flight, even though the model itself answers in ~3s once
+# it actually gets a turn).
+DASHBOARD_LOCAL_TIMEOUT = 120
 DASHBOARD_BUILD_TIMEOUT = 120
 # Dame's own agent loop bounds itself (12 steps, 60s per run/delegate), so
 # this is a display timeout for the dashboard's elapsed/timeout meter, not
@@ -189,6 +198,8 @@ class DashboardState:
                     if provider == "opencode"
                     else DASHBOARD_AGENT_TIMEOUT
                     if provider == "agent"
+                    else DASHBOARD_LOCAL_TIMEOUT
+                    if provider == "dame"
                     else DASHBOARD_JOB_TIMEOUT
                 ),
             }
@@ -225,7 +236,7 @@ class DashboardState:
                 answer, model = ask_local(
                     prompt,
                     mode=self.settings.intelligence,
-                    timeout=DASHBOARD_JOB_TIMEOUT,
+                    timeout=DASHBOARD_LOCAL_TIMEOUT,
                 )
             elif provider == "agent":
                 answer = run_agent(prompt, self.settings, repo_root=self.repository)

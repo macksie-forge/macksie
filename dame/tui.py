@@ -172,7 +172,8 @@ class Dashboard:
             self.answer_lines = [
                 f"SHIFT DISPATCHED · {names}",
                 "",
-                "Dame remains local. Worker models are bounded to 45 seconds.",
+                "Dame remains local (up to 120s if she's queued behind another "
+                "local call). Online worker models are bounded to 45 seconds.",
             ]
             self.notice = "Workers active. F3 cancels the entire shift."
         except (ValueError, PermissionError) as error:

@@ -71,7 +71,9 @@ class DashboardStateTests(unittest.TestCase):
         self.assertEqual(job["status"], "complete")
         self.assertEqual(job["answer"], "At thy service.")
         self.assertGreaterEqual(job["elapsed_seconds"], 0)
-        self.assertEqual(job["timeout_seconds"], 45)
+        # 120s, not 45 — local costs no quota, and this desktop's Ollama
+        # queues a second request behind whatever's already running.
+        self.assertEqual(job["timeout_seconds"], 120)
 
     @patch("dame.dashboard.cancel_active_provider_processes")
     @patch("dame.dashboard.ask_local")
