@@ -31,7 +31,7 @@ pub fn load_identity(base_dir: Option<&Path>) -> AppResult<Identity> {
 fn load_or_create_identity(path: &Path, username: &str, node_name: &str) -> AppResult<Identity> {
     if !path.exists() {
         let identity = Identity {
-            identity: format!("{username}.macksie.local"),
+            identity: format!("{username}.macksie.com"),
             node_name: node_name.to_string(),
             display_name: username.to_string(),
         };
@@ -75,7 +75,7 @@ mod tests {
 
         let loaded = load_or_create_identity(&path, "ignored", "ignored").expect("load identity");
 
-        assert_eq!(created.identity, "maxwell.macksie.local");
+        assert_eq!(created.identity, "maxwell.macksie.com");
         assert_eq!(created.node_name, "megadesk");
         assert_eq!(created.display_name, "maxwell");
         assert_eq!(loaded, created);

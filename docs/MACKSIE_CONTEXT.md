@@ -589,6 +589,33 @@ documentation. The useful
 consenting nodes, never unauthorized installation, access, storage, execution,
 or resource use.
 
+## Vouch: web-of-trust admission and constrained nodes
+
+Macksie has no central account authority. Trust has to come from people who
+already trust each other:
+
+> No cloud storage. Macksie users are the cloud storage. You only need a
+> couple of trusted people, and the network stays alive through them.
+
+**Vouch** is the signed, revocable attestation that lets one Macksie identity
+extend trust to another, gating Kinship guardian eligibility, Commons donor
+admission (its missing Sybil-resistance mechanism), and Troll Room graduated
+trust without ever breaking Troll anonymity. It is distinct from Pairing:
+Pairing joins a new device to one's own existing identity; Vouch connects two
+different identities. The full doctrine is in `docs/VOUCH_PROTOCOL_V1.md`.
+
+Node participation must account for constrained hardware, not assume every
+node is a phone or desktop with ample storage and bandwidth. Every node
+publishes a signed capacity manifest (storage quota, bandwidth budget, role
+class) extending The Commons' donor limits to all sync behavior. The
+**Relay/Backup node** role class is a minimal-mode Core for exactly this: an
+Android TV box with an external USB drive is the first concrete target,
+serving Beacon/discovery and bounded encrypted-fragment storage without
+running the full social/profile experience. Family members share storage this
+way by default once vouched into each other's trust graph; close friends get
+the same mechanism at a smaller, explicitly bounded quota — there is no
+separate product tier, only a smaller declared quota and narrower vouch scope.
+
 ## Funding
 
 Do not fund Macksie by selling personal data or manipulating attention.
