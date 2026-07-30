@@ -5,6 +5,7 @@ pub mod device;
 pub mod error;
 pub mod federation;
 pub mod files;
+pub mod governance;
 pub mod identity;
 pub mod iptv;
 pub mod message;
@@ -13,6 +14,7 @@ mod paths;
 pub mod security_log;
 pub mod server;
 pub mod sync;
+pub mod value;
 
 use error::AppResult;
 use federation::FederationClient;
@@ -57,6 +59,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
     let files = files::load_file_store(base_dir_ref)?;
+    let governance = governance::load_governance_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
@@ -92,6 +95,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         pairing,
         messages,
         files,
+        governance,
         config,
         federation,
         sibling_cache,
