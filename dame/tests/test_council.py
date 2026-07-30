@@ -1,9 +1,12 @@
+import io
 import threading
 import time
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from dame.council import _failed, _parallel_turn, _progress_lines
+from dame.council import _failed, _parallel_turn, _progress_lines, excuse_unreachable_agents
+from dame.health import HealthResult
 
 
 class ParallelCouncilTests(unittest.TestCase):
@@ -55,6 +58,35 @@ class ParallelCouncilTests(unittest.TestCase):
         self.assertIn("GROQ", display)
         self.assertIn("DONE", display)
         self.assertIn("Ctrl+C", display)
+
+
+class ExcuseUnreachableAgentsTests(unittest.TestCase):
+    def test_dame_is_never_probed_and_always_kept(self):
+        with patch("dame.council.check_all", return_value=[]) as check_all:
+            survivors = excuse_unreachable_agents(["dame"])
+        check_all.assert_not_called()
+        self.assertEqual(survivors, ["dame"])
+
+    @patch("dame.council.check_all")
+    def test_excuses_a_rate_limited_member_and_keeps_the_rest(self, check_all):
+        check_all.return_value = [
+            HealthResult("claude", "rate_limited", "Claude CLI request failed: quota exceeded", "claude -p"),
+            HealthResult("groq", "ok", "OK", "groq/llama-3.3-70b-versatile"),
+        ]
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            survivors = excuse_unreachable_agents(["dame", "claude", "groq"])
+        self.assertEqual(survivors, ["dame", "groq"])
+        self.assertIn("excusing CLAUDE", buffer.getvalue())
+
+    @patch("dame.council.check_all")
+    def test_healthy_agents_are_all_kept(self, check_all):
+        check_all.return_value = [
+            HealthResult("claude", "ok", "OK", "claude -p"),
+            HealthResult("groq", "ok", "OK", "groq/x"),
+        ]
+        survivors = excuse_unreachable_agents(["claude", "groq"])
+        self.assertEqual(survivors, ["claude", "groq"])
 
 
 if __name__ == "__main__":

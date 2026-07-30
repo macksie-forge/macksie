@@ -357,7 +357,13 @@ def _run_cli(
                 _ACTIVE_CLI_PROCESSES.discard(process)
 
     if process.returncode != 0:
-        detail = stderr.strip() or stdout.strip() or "no output"
+        # Some CLIs (claude included) split a single failure across both
+        # streams — e.g. an unrelated warning on stderr and the actual
+        # reason ("Credit balance is too low") on stdout. Picking only one
+        # stream silently drops whichever half didn't get chosen, which is
+        # exactly the detail Dame's health check needs to classify a real
+        # quota failure correctly. Join both non-empty parts instead.
+        detail = "\n".join(part for part in (stderr.strip(), stdout.strip()) if part) or "no output"
         return "", f"{binary} exited {process.returncode}: {detail}"
 
     output = stdout.strip()

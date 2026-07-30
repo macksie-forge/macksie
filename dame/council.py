@@ -33,6 +33,12 @@ from .providers import (
     ask_kiro_cli,
     ask_local,
 )
+from .health import STATUS_LABELS, check_all
+
+# Short deadline for the pre-flight ping — this only needs to catch a
+# provider that's flatly out of quota or missing, not stand in for the
+# full council round's own (longer) per-turn timeout.
+PREFLIGHT_TIMEOUT_SECONDS = 15
 from .evidence import inspect_repository
 from .config import Settings, data_home
 
@@ -352,6 +358,34 @@ def _ground(topic: str) -> str:
     )
 
 
+def excuse_unreachable_agents(agents: list[str]) -> list[str]:
+    """Ping every online agent before convening so a round isn't wasted
+    waiting out a full turn timeout on a member who's out of quota or
+    missing this session. "dame" is the local model and isn't probed —
+    it has no quota to run out of.
+    """
+    probeable = tuple(agent for agent in agents if agent != "dame" and agent in {
+        "claude", "codex", "groq", "gemini", "kiro",
+    })
+    if not probeable:
+        return agents
+
+    print(f"Dame is pinging {len(probeable)} councillor(s) before convening...")
+    results = {
+        result.name: result
+        for result in check_all(probeable, timeout=PREFLIGHT_TIMEOUT_SECONDS)
+    }
+    survivors: list[str] = []
+    for agent in agents:
+        result = results.get(agent)
+        if result is None or result.status == "ok":
+            survivors.append(agent)
+        else:
+            label = STATUS_LABELS.get(result.status, result.status.upper())
+            print(f"  excusing {agent.upper()} from this council — {label}")
+    return survivors
+
+
 def run_council(
     agents: list[str],
     topic: str,
@@ -363,6 +397,11 @@ def run_council(
 
     if len(agents) < 2:
         print("A council needs at least two members, my lord.")
+        return
+
+    agents = excuse_unreachable_agents(agents)
+    if len(agents) < 2:
+        print("Too few councillors are answering right now to convene, my lord.")
         return
 
     ground = _ground(topic)
