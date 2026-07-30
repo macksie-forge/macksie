@@ -1,0 +1,47 @@
+:root { --yellow: #ffd400; --ink: #080806; --panel: #11110e; --paper: #fff8d9; --muted: #a8a38d; --line: rgba(255,212,0,0.22); }
+.com-page { min-height:100vh; background:var(--ink); color:var(--paper); font-family:"Arial Narrow","Roboto Condensed",Inter,system-ui,sans-serif; }
+.com-page a { color:inherit; }
+.com-nav,.com-hero,.com-section,.com-footer { width:min(1100px,calc(100%-40px)); margin-inline:auto; }
+.com-nav { min-height:74px; display:flex; align-items:center; gap:30px; border-bottom:1px solid var(--line); }
+.com-brand { display:flex; align-items:center; gap:10px; text-decoration:none; }
+.com-brand span { width:32px; height:32px; display:grid; place-items:center; color:var(--ink); background:var(--yellow); font-weight:1000; }
+.com-brand strong { font-size:.8rem; letter-spacing:.15em; }
+.com-nav-links { display:flex; gap:24px; margin-left:auto; }
+.com-nav-links a { color:var(--muted); font:.7rem/1 monospace; font-weight:700; text-decoration:none; letter-spacing:.05em; }
+.com-nav-links a:hover { color:var(--yellow); }
+.com-hero { padding:100px 0 70px; }
+.com-kicker { margin:0 0 20px; color:var(--yellow); font:800 .65rem/1 monospace; letter-spacing:.12em; }
+.com-hero h1 { margin:0; font-size:clamp(3.2rem,6vw,5.8rem); line-height:.82; letter-spacing:-.06em; text-transform:uppercase; }
+.com-hero h1 span { display:block; margin-top:.18em; color:#6f6b5d; font-size:.4em; letter-spacing:-.04em; }
+.com-intro { max-width:700px; margin:30px 0 35px; color:var(--muted); font-size:1.05rem; line-height:1.7; }
+.com-actions { display:flex; gap:16px; flex-wrap:wrap; }
+.com-primary,.com-secondary { display:inline-flex; padding:13px 17px; font:800 .7rem/1 monospace; text-decoration:none; }
+.com-primary { color:var(--ink); background:var(--yellow); }
+.com-secondary { border:1px solid rgba(255,248,217,.25); color:var(--paper); }
+.com-secondary:hover { border-color:var(--yellow); color:var(--yellow); }
+.com-section { padding:60px 0; border-top:1px solid var(--line); }
+.com-section h2 { margin:0 0 24px; font-size:clamp(1.6rem,3vw,2.6rem); line-height:.9; letter-spacing:-.05em; text-transform:uppercase; }
+.com-muted { color:var(--muted); font-size:.85rem; }
+.com-inline-actions { margin-bottom:20px; }
+.com-btn { border:0; border-radius:8px; padding:10px 18px; background:var(--yellow); color:var(--ink); font:800 .72rem/1 monospace; cursor:pointer; }
+.com-btn:hover { filter:brightness(1.1); }
+.com-btn:disabled { opacity:.4; cursor:default; filter:none; }
+.com-btn-sm { margin-top:8px; padding:6px 12px; font-size:.65rem; }
+.com-key-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
+.com-key-card { padding:16px; border:1px solid var(--line); background:rgba(14,14,11,.6); border-radius:10px; }
+.com-key-card strong { display:block; font-size:.9rem; }
+.com-item-meta { color:var(--muted); font-size:.7rem; margin:4px 0; }
+.com-pubkey { display:block; color:#6f6b5d; font-size:.65rem; margin-top:4px; overflow:hidden; }
+.com-compose { display:flex; flex-direction:column; gap:12px; max-width:600px; }
+.com-input,.com-textarea { padding:12px; background:#181816; border:1px solid var(--line); border-radius:8px; color:var(--paper); font-family:inherit; font-size:.85rem; }
+.com-input:focus,.com-textarea:focus { outline:none; border-color:var(--yellow); }
+.com-textarea { resize:vertical; }
+.com-status { color:var(--yellow); font-size:.78rem; }
+.com-msg-list { display:flex; flex-direction:column; gap:10px; }
+.com-msg-card { padding:16px; border:1px solid var(--line); background:rgba(14,14,11,.6); border-radius:10px; }
+.com-msg-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.com-decrypted { padding:10px 14px; background:#1c1c18; border-left:3px solid var(--yellow); border-radius:6px; font-size:.9rem; line-height:1.5; }
+.com-cipher-preview { color:#6f6b5d; font-size:.72rem; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.com-footer { min-height:120px; display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); }
+.com-footer p { color:#696657; font-size:.72rem; }
+@media(max-width:700px){ .com-nav-links { display:none; } .com-hero { padding:70px 0 50px; } }
