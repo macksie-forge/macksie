@@ -22,6 +22,7 @@ use crate::{
     identity::Identity,
     iptv::{CatalogRequest, Channel, fetch_catalog},
     kin::{Capability, Grant, KIN_PROTOCOL_VERSION, KinStore},
+    melee::{AnnounceSessionRequest, ListSessionsRequest, MeleeSession, MeleeStore},
     mesh::{MeshPeer, MeshPeerTable},
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
@@ -60,6 +61,7 @@ pub(crate) struct AppState {
     pub(crate) governance: GovernanceStore,
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
+    pub(crate) melee: MeleeStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
@@ -120,6 +122,7 @@ pub async fn bind(
     governance: GovernanceStore,
     key_exchange: KeyExchangeStore,
     kin: KinStore,
+    melee: MeleeStore,
     blocks: BlockStore,
     charters: CharterStore,
     moderation: ModerationStore,
@@ -156,6 +159,7 @@ pub async fn bind(
         governance,
         key_exchange,
         kin,
+        melee,
         blocks,
         charters,
         moderation,
@@ -271,6 +275,10 @@ fn build_local_router(state: Arc<AppState>) -> Router {
             "/api/v1/kin/test-album/grant",
             post(grant_test_album_access),
         )
+        .route(
+            "/api/v1/melee/sessions",
+            get(list_melee_sessions_local).post(announce_melee_session_local),
+        )
         .route("/api/v1/pic/albums/test", get(get_test_album_local))
         .route(
             "/api/v1/governance/ballots",
@@ -333,6 +341,14 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/files/upload", post(upload_file_signed))
         .route("/api/v1/files/download", post(download_file_signed))
         .route("/api/v1/pic/albums/read", post(read_album_signed))
+        .route(
+            "/api/v1/melee/sessions/announce",
+            post(announce_melee_session_signed),
+        )
+        .route(
+            "/api/v1/melee/sessions/list",
+            post(list_melee_sessions_signed),
+        )
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
@@ -924,6 +940,14 @@ struct LocalFileUpload {
     content_base64: String,
 }
 
+#[derive(Deserialize)]
+struct LocalMeleeAnnounce {
+    game_title: String,
+    netplay_address: String,
+    #[serde(default)]
+    announced_at_unix: u64,
+}
+
 /// Lists Vault files — local-only. Reaching this at all already proves the
 /// caller is on this machine (the local router is bound to 127.0.0.1), the
 /// same trust basis as the existing unsigned `GET /api/v1/messages`.
@@ -1069,6 +1093,96 @@ async fn download_file_signed(
         size_bytes: metadata.size_bytes,
         content_base64: encode_base64(&bytes),
     }))
+}
+
+/// Announces this Core's own netplay session from the local dashboard — no
+/// signature needed, same local-machine trust basis as `upload_file_local`.
+/// Stored under this Core's own device ID.
+async fn announce_melee_session_local(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<LocalMeleeAnnounce>,
+) -> ApiResult<MeleeSession> {
+    state
+        .melee
+        .announce(
+            state.device.device_id.to_string(),
+            request.game_title,
+            request.netplay_address,
+            unix_now_or(request.announced_at_unix),
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn list_melee_sessions_local(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<MeleeSession>> {
+    state
+        .melee
+        .list_active()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+/// A trusted device of this identity, reached over the LAN, announcing (or
+/// refreshing) the netplay session it's hosting — see `list_files_signed`
+/// for why a signature is required here but not on the local routes.
+async fn announce_melee_session_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<AnnounceSessionRequest>,
+) -> ApiResult<MeleeSession> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    request
+        .verify(&trusted)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    state
+        .melee
+        .accept_signed_request(&request.signature, request.announced_at_unix)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    state
+        .melee
+        .announce(
+            request.device_id,
+            request.game_title,
+            request.netplay_address,
+            request.announced_at_unix,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn list_melee_sessions_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ListSessionsRequest>,
+) -> ApiResult<Vec<MeleeSession>> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    request
+        .verify(&trusted)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    state
+        .melee
+        .accept_signed_request(&request.signature, request.requested_at_unix)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    state
+        .melee
+        .list_active()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+fn unix_now_or(requested: u64) -> u64 {
+    if requested != 0 {
+        return requested;
+    }
+
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
 }
 
 async fn list_kin_grants(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Grant>> {
@@ -1229,6 +1343,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-kin-test-{suffix}.json")),
             )
             .expect("test Kin store"),
+            melee: MeleeStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-melee-test-{suffix}.json")),
+            )
+            .expect("test melee store"),
             blocks: BlockStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-blocks-test-{suffix}.json")),
             )
