@@ -21,7 +21,9 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
+    fs,
     net::SocketAddr,
+    path::PathBuf,
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -35,6 +37,7 @@ pub const MESH_ANNOUNCE_PORT: u16 = 47331;
 const ANNOUNCE_INTERVAL_SECS: u64 = 15;
 const STALE_AFTER_SECS: u64 = 90;
 const MAX_ANNOUNCEMENT_BYTES: usize = 2048;
+const PEER_CACHE_FILENAME: &str = "mesh_peers.json";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct MeshAnnouncement {
@@ -105,7 +108,7 @@ impl MeshAnnouncement {
 /// from the Directory) and [`crate::pairing::TrustedDevice`] (paired by this
 /// identity's own owner). A mesh peer is a *different* identity's device,
 /// found with no Directory involved.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct MeshPeer {
     pub identity: String,
     pub device_id: String,
@@ -120,14 +123,37 @@ pub struct MeshPeer {
 /// of entries that have gone quiet (see [`MeshPeerTable::prune_stale`]).
 pub struct MeshPeerTable {
     own_device_id: String,
+    cache_path: PathBuf,
     peers: Mutex<HashMap<String, MeshPeer>>,
 }
 
 impl MeshPeerTable {
-    pub fn new(own_device_id: String) -> Self {
+    pub fn new(own_device_id: String, base_dir: PathBuf) -> Self {
+        let cache_path = base_dir.join(PEER_CACHE_FILENAME);
+        let peers = if let Ok(data) = fs::read_to_string(&cache_path) {
+            serde_json::from_str(&data).unwrap_or_else(|_| HashMap::new())
+        } else {
+            HashMap::new()
+        };
+
         Self {
             own_device_id,
-            peers: Mutex::new(HashMap::new()),
+            cache_path,
+            peers: Mutex::new(peers),
+        }
+    }
+
+    fn persist(&self) {
+        if let Some(parent) = self.cache_path.parent()
+            && fs::create_dir_all(parent).is_err()
+        {
+            return;
+        }
+
+        if let Ok(peers) = self.peers.lock() {
+            if let Ok(data) = serde_json::to_string(&*peers) {
+                let _ = fs::write(&self.cache_path, data);
+            }
         }
     }
 
@@ -140,6 +166,8 @@ impl MeshPeerTable {
             .lock()
             .expect("mesh peer table lock")
             .insert(peer.identity.clone(), peer);
+
+        self.persist();
     }
 
     /// The address of a specific identity, if it's been heard from
@@ -170,10 +198,15 @@ impl MeshPeerTable {
     /// left the room, or a festival-goer who walked out of range.
     pub fn prune_stale(&self, max_age_secs: u64) {
         let cutoff = now_unix().saturating_sub(max_age_secs);
-        self.peers
-            .lock()
-            .expect("mesh peer table lock")
-            .retain(|_, peer| peer.last_seen_unix >= cutoff);
+        let mut peers = self.peers.lock().expect("mesh peer table lock");
+        let before = peers.len();
+        peers.retain(|_, peer| peer.last_seen_unix >= cutoff);
+        let changed = peers.len() != before;
+        drop(peers);
+
+        if changed {
+            self.persist();
+        }
     }
 }
 
@@ -325,6 +358,7 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
     use getrandom::{SysRng, rand_core::UnwrapErr};
+    use tempfile::tempdir;
 
     fn generate_key() -> SigningKey {
         let mut random = UnwrapErr(SysRng);
@@ -383,7 +417,8 @@ mod tests {
 
     #[test]
     fn table_ignores_own_device() {
-        let table = MeshPeerTable::new("own-device".to_string());
+        let directory = tempdir().expect("temporary directory");
+        let table = MeshPeerTable::new("own-device".to_string(), directory.path().to_path_buf());
         table.upsert(MeshPeer {
             identity: "maxwell.macksie.com".to_string(),
             device_id: "own-device".to_string(),
@@ -399,7 +434,8 @@ mod tests {
 
     #[test]
     fn table_resolves_and_prunes_peers() {
-        let table = MeshPeerTable::new("own-device".to_string());
+        let directory = tempdir().expect("temporary directory");
+        let table = MeshPeerTable::new("own-device".to_string(), directory.path().to_path_buf());
         table.upsert(MeshPeer {
             identity: "scarlett.macksie.com".to_string(),
             device_id: "device-a".to_string(),
@@ -429,7 +465,8 @@ mod tests {
 
     #[test]
     fn handle_datagram_rejects_malformed_payload() {
-        let table = MeshPeerTable::new("own-device".to_string());
+        let directory = tempdir().expect("temporary directory");
+        let table = MeshPeerTable::new("own-device".to_string(), directory.path().to_path_buf());
         let sender: SocketAddr = "192.168.1.99:9999".parse().expect("valid socket address");
 
         let error = handle_datagram(&table, b"not json", sender)
@@ -439,7 +476,8 @@ mod tests {
 
     #[test]
     fn handle_datagram_accepts_valid_announcement_and_derives_address() {
-        let table = MeshPeerTable::new("own-device".to_string());
+        let directory = tempdir().expect("temporary directory");
+        let table = MeshPeerTable::new("own-device".to_string(), directory.path().to_path_buf());
         let key = generate_key();
         let announcement = signed_announcement(&key, "device-a");
         let payload = serde_json::to_vec(&announcement).expect("serialize");

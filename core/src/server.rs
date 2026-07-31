@@ -1253,7 +1253,10 @@ mod tests {
             },
             federation,
             sibling_cache: Arc::new(SiblingCache::new(Uuid::nil().to_string())),
-            mesh_peers: Arc::new(MeshPeerTable::new(Uuid::nil().to_string())),
+            mesh_peers: Arc::new(MeshPeerTable::new(
+                Uuid::nil().to_string(),
+                std::env::temp_dir().join(format!("macksie-mesh-test-{suffix}")),
+            )),
             http: reqwest::Client::new(),
         })
     }

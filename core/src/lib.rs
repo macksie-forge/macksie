@@ -76,7 +76,10 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
 
-    let mesh_peers = std::sync::Arc::new(mesh::MeshPeerTable::new(device.device_id.to_string()));
+    let mesh_peers = std::sync::Arc::new(mesh::MeshPeerTable::new(
+        device.device_id.to_string(),
+        base_dir.clone().unwrap_or_else(|| PathBuf::from(".")),
+    ));
 
     if config.mesh_enabled {
         // Listening for peers is safe with no LAN HTTP server up — it's only
