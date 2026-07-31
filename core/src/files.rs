@@ -16,7 +16,7 @@ use std::{
 };
 use uuid::Uuid;
 
-const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
+const MAX_FILE_BYTES: usize = 50 * 1024 * 1024;
 const REQUEST_FRESHNESS_SECONDS: u64 = 5 * 60;
 
 /// A signed request from one of an identity's own trusted devices, asking
@@ -308,7 +308,7 @@ impl FileStore {
         }
 
         if bytes.len() > MAX_FILE_BYTES {
-            return Err("File exceeds the 10 MiB Vault v1 limit".to_string());
+            return Err("File exceeds the 50 MiB Vault limit".to_string());
         }
 
         // SHA-256, not BLAKE3 (used elsewhere in this crate) — this hash is
