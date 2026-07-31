@@ -1,6 +1,9 @@
 # Kin protocol
 
-Status: v1 authorization candidate; persistence and federation not yet wired
+Status: v1 authorization candidate; persisted and wired into Core's local HTTP
+routes. Cross-identity federation (a grant issued by one identity's Core being
+recognized by another identity's Core) is not yet wired — `federation.rs` has
+no Kin integration today.
 
 Kin is the Macksie protocol: the common trust, authorization, event,
 synchronization, and continuity fabric used by Macksie modules. A relationship
