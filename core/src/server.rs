@@ -467,6 +467,14 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
             "/api/v1/protocol/relay",
             post(post_protocol_relay),
         )
+        .route(
+            "/api/v1/protocol/discover",
+            post(post_protocol_discover),
+        )
+        .route(
+            "/api/v1/protocol/info",
+            get(get_protocol_info),
+        )
         .route("/api/v1/files/list", post(list_files_signed))
         .route("/api/v1/files/upload", post(upload_file_signed))
         .route("/api/v1/files/download", post(download_file_signed))
