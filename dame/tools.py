@@ -94,6 +94,22 @@ TOOL_SCHEMAS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "protocol_status",
+            "description": "Show the Macksie Protocol status: node identity, ward capabilities, mesh peers, Kin relationships, remote AI compute, and unread notifications.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "mesh_peers",
+            "description": "List mesh peers discovered on the local network — other Macksie nodes reachable directly without a central server.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
 ]
 
 
@@ -169,6 +185,22 @@ def system_status(cwd: Path) -> str:
     return status_mod.as_text()
 
 
+def protocol_status(cwd: Path) -> str:
+    from . import protocol as proto
+    return proto.protocol_status_text()
+
+
+def mesh_peers(cwd: Path) -> str:
+    from . import protocol as proto
+    peers = proto.get_mesh_peers()
+    if not peers:
+        return "No mesh peers discovered. This node is local only."
+    lines = [f"{len(peers)} mesh peer(s):"]
+    for p in peers:
+        lines.append(f"  {p.get('identity', '?')} @ {p.get('address', '?')} (device: {p.get('device_id', '?')[:8]}…)")
+    return "\n".join(lines)
+
+
 DISPATCH = {
     "read_file": lambda cwd, a: read_file(cwd, a["path"]),
     "write_file": lambda cwd, a: write_file(cwd, a["path"], a["content"]),
@@ -176,6 +208,8 @@ DISPATCH = {
     "list_dir": lambda cwd, a: list_dir(cwd, a.get("path", ".")),
     "run_bash": lambda cwd, a: run_bash(cwd, a["command"]),
     "system_status": lambda cwd, a: system_status(cwd),
+    "protocol_status": lambda cwd, a: protocol_status(cwd),
+    "mesh_peers": lambda cwd, a: mesh_peers(cwd),
 }
 
 

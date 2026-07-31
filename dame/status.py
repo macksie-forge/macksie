@@ -213,8 +213,8 @@ def _http_status(url: str, timeout: int = TIMEOUT_FAST) -> str:
 
 
 def protocol_section() -> Section:
-    """Macksie-the-protocol's own health, not just this machine's — public site
-    reachability plus whether this node's own Core is actually running."""
+    """Macksie-the-protocol's own health — Core status, protocol info,
+    mesh peers, Kin relationships, remote compute, and public site reachability."""
     s = Section("Macksie protocol")
 
     ok, active = _run(["systemctl", "--user", "is-active", "macksie-core.service"])
@@ -224,10 +224,57 @@ def protocol_section() -> Section:
         s.ok = False
         s.lines.append(f"⚠ this node's macksie-core: {active.strip() or 'not running'}")
 
+    # Rich protocol data from the Core API
+    try:
+        from . import protocol as proto
+        node = proto.get_node_info()
+        if node.online:
+            s.lines.append(
+                f"protocol v{node.protocol_version} — {node.identity} "
+                f"({len(node.message_types)} message types)"
+            )
+            live_wards = [w for w in node.wards if w.get("status") == "live"]
+            progress_wards = [w for w in node.wards if w.get("status") == "progress"]
+            s.lines.append(
+                f"wards: {len(live_wards)} live, {len(progress_wards)} in progress, "
+                f"{len(node.wards) - len(live_wards) - len(progress_wards)} foretold"
+            )
+
+            peers = proto.get_mesh_peers()
+            if peers:
+                s.lines.append(f"mesh peers: {len(peers)}")
+                for p in peers[:3]:
+                    s.lines.append(f"  {p.get('identity', '?')} @ {p.get('address', '?')}")
+            else:
+                s.lines.append("mesh peers: none (local only)")
+
+            relationships = proto.get_relationships()
+            active_rels = [r for r in relationships if r.get("state") == "Active"]
+            if relationships:
+                s.lines.append(
+                    f"kin relationships: {len(active_rels)} active / {len(relationships)} total"
+                )
+
+            remote_compute = proto.find_mesh_ollama()
+            if remote_compute:
+                s.lines.append(f"remote AI compute on mesh: {len(remote_compute)} node(s)")
+                for rc in remote_compute[:3]:
+                    models_str = ", ".join(rc["models"][:2])
+                    s.lines.append(f"  {rc['peer']}: {models_str}")
+
+            unread = proto.get_notifications(unread_only=True)
+            if unread:
+                s.lines.append(f"unread notifications: {len(unread)}")
+        else:
+            s.lines.append("(Core API not responding — limited protocol visibility)")
+    except Exception:  # noqa: BLE001
+        s.lines.append("(protocol introspection unavailable)")
+
+    # Public site reachability
     for site in ("maxwell.macksie.com", "scarlett.macksie.com", "git.macksie.com"):
         code = _http_status(f"https://{site}")
         if code == "200":
-            s.lines.append(f"{site}: up (200) ✓")
+            s.lines.append(f"{site}: up ✓")
         elif code == "unreachable":
             s.ok = False
             s.lines.append(f"⚠ {site}: unreachable")

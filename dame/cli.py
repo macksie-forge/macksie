@@ -18,6 +18,10 @@ from .ui import Spinner, console, print_answer, print_banner, print_error, rende
 HELP_TEXT = """\
 Commands:
   status, refresh    redraw the Macksie protocol dashboard
+  protocol           show Macksie Protocol info for this node
+  peers              show mesh peers discovered on the network
+  compute            find Ollama instances on mesh peers (shared AI compute)
+  kin                show Kin relationships
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
   reset              clear the current conversation and start fresh
   help               this message
@@ -32,6 +36,66 @@ def show_dashboard() -> None:
         spinner.note("reading the Kingdom's vitals...")
         sections = status.gather_all()
     render_dashboard(sections)
+
+
+def _show_protocol() -> None:
+    from . import protocol as proto
+    node = proto.get_node_info()
+    if not node.online:
+        console.print("[red]⚠ Macksie Core not reachable — protocol offline[/red]")
+        return
+    console.print(f"\n[bold yellow]MACKSIE PROTOCOL v{node.protocol_version}[/bold yellow]")
+    console.print(f"  identity: {node.identity}")
+    console.print(f"  device: {node.device_id}")
+    console.print(f"  message types: {', '.join(node.message_types)}")
+    console.print(f"  description: {node.description}\n")
+    live = [w["ward"] for w in node.wards if w.get("status") == "live"]
+    progress = [w["ward"] for w in node.wards if w.get("status") == "progress"]
+    foretold = [w["ward"] for w in node.wards if w.get("status") == "foretold"]
+    console.print(f"  [green]live:[/green] {', '.join(live) or 'none'}")
+    console.print(f"  [yellow]progress:[/yellow] {', '.join(progress) or 'none'}")
+    console.print(f"  [dim]foretold:[/dim] {', '.join(foretold) or 'none'}")
+
+
+def _show_peers() -> None:
+    from . import protocol as proto
+    peers = proto.get_mesh_peers()
+    if not peers:
+        console.print("[dim]No mesh peers discovered. Local only.[/dim]")
+        return
+    console.print(f"\n[bold yellow]MESH PEERS ({len(peers)})[/bold yellow]")
+    for p in peers:
+        console.print(f"  {p.get('identity', '?')} — {p.get('device_id', '?')[:8]}… @ {p.get('address', '?')}")
+
+
+def _show_compute() -> None:
+    from . import protocol as proto
+    with Spinner(label="DAME") as spinner:
+        spinner.note("probing mesh peers for Ollama...")
+        remote = proto.find_mesh_ollama()
+    if not remote:
+        console.print("[dim]No remote Ollama instances found on the mesh.[/dim]")
+        console.print("[dim]Local Ollama is your only AI compute right now.[/dim]")
+        return
+    console.print(f"\n[bold yellow]REMOTE AI COMPUTE ({len(remote)} node(s))[/bold yellow]")
+    for rc in remote:
+        models = ", ".join(rc["models"][:5]) or "unknown models"
+        console.print(f"  {rc['peer']} @ {rc['address']}: {models}")
+
+
+def _show_kin() -> None:
+    from . import protocol as proto
+    rels = proto.get_relationships()
+    if not rels:
+        console.print("[dim]No Kin relationships. This node hasn't connected to any identities yet.[/dim]")
+        return
+    console.print(f"\n[bold yellow]KIN RELATIONSHIPS ({len(rels)})[/bold yellow]")
+    for r in rels:
+        state = r.get("state", "?")
+        color = {"Active": "green", "Proposed": "yellow", "Declined": "red", "Ended": "dim"}.get(state, "white")
+        a = r.get("party_a_identity", "?")
+        b = r.get("party_b_identity", "?")
+        console.print(f"  [{color}]{state}[/{color}] {a} ↔ {b}")
 
 
 class Session:
@@ -104,6 +168,18 @@ def repl(cwd: Path) -> None:
             continue
         if cmd in ("status", "refresh", "dashboard"):
             show_dashboard()
+            continue
+        if cmd == "protocol":
+            _show_protocol()
+            continue
+        if cmd == "peers":
+            _show_peers()
+            continue
+        if cmd == "compute":
+            _show_compute()
+            continue
+        if cmd == "kin":
+            _show_kin()
             continue
         if cmd == "reset":
             for b in session.backends.values():
