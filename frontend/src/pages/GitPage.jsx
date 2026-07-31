@@ -189,6 +189,46 @@ export default function GitPage() {
         </article>
       </section>
 
+      <section className="git-modules" aria-label="Macksie Modules">
+        <div>
+          <p className="git-kicker">BUILD ON THE PROTOCOL</p>
+          <h2>Macksie Modules — apps that speak the protocol.</h2>
+          <p>
+            A Macksie Module is any app that integrates into the Macksie
+            Protocol. Games, tools, music players, marketplaces, AI agents —
+            anything that uses Kin for authorization and the Macksie Protocol
+            for transport. Publish here, distribute through Guild, get paid
+            through Lightning value-for-value or set-price sales.
+          </p>
+        </div>
+        <div className="git-grid" style={{ marginTop: 24 }}>
+          <article>
+            <span>⚡</span>
+            <h3>Value for Value</h3>
+            <p>
+              Developers earn through Lightning streaming sats and tips.
+              Users pay what they think your module is worth, in real time.
+            </p>
+          </article>
+          <article>
+            <span>🏪</span>
+            <h3>Set-Price Sales</h3>
+            <p>
+              Sell modules, content, or services for fixed prices through
+              Faire — the Lightning-first marketplace built into the protocol.
+            </p>
+          </article>
+          <article>
+            <span>🛡️</span>
+            <h3>Protocol-Native</h3>
+            <p>
+              Every module uses Kin grants for authorization, mesh routing for
+              discovery, and signed envelopes for integrity. No platform lock-in.
+            </p>
+          </article>
+        </div>
+      </section>
+
       <section className="git-note">
         <div>
           <p className="git-kicker">BUILT ON OPEN TOOLS</p>

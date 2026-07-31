@@ -4,6 +4,7 @@ import CharterPage from "./pages/CharterPage";
 import DashboardPage from "./pages/DashboardPage";
 import ComPage from "./pages/ComPage";
 import GitPage from "./pages/GitPage";
+import LauncherPage from "./pages/LauncherPage";
 import { WARDS } from "./data/wards";
 
 const MANOR_URL = "https://maxwell.macksie.com";
@@ -148,5 +149,6 @@ export default function App() {
   if (path === "/dashboard") return <DashboardPage />;
   if (path === "/com") return <ComPage />;
   if (path === "/git") return <GitPage />;
+  if (path === "/") return <LauncherPage />;
   return <HomePage />;
 }
