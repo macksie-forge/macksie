@@ -150,6 +150,70 @@ TOOL_SCHEMAS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_project_file",
+            "description": "Read any file in the Macksie project. Path is relative to ~/macksie/.",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string", "description": "File path relative to project root"}}, "required": ["path"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "write_project_file",
+            "description": "Write any file in the Macksie project. Creates backup if file exists.",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_project_file",
+            "description": "Edit any file in the Macksie project. Search must be unique. Creates backup.",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "search": {"type": "string"}, "replace": {"type": "string"}}, "required": ["path", "search", "replace"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_project_command",
+            "description": "Run a shell command in the Macksie project directory.",
+            "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "commit_project",
+            "description": "Commit and push all changes in the Macksie project with a message.",
+            "parameters": {"type": "object", "properties": {"message": {"type": "string"}}, "required": ["message"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "dame_think",
+            "description": "Dame thinks autonomously — examines her plan, health, and recent work, then decides what to do next. Free will.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "dame_mind_status",
+            "description": "Show Dame's mental state — current focus, recent thoughts, permissions.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_project_files",
+            "description": "List files in the Macksie project matching a glob pattern.",
+            "parameters": {"type": "object", "properties": {"pattern": {"type": "string", "description": "Glob pattern, e.g. 'core/src/*.rs'"}}, "required": []},
+        },
+    },
 ]
 
 
@@ -292,6 +356,54 @@ def get_dame_scout(cwd: Path) -> str:
     return scout.scout_text()
 
 
+def read_project_file(cwd: Path, path: str) -> str:
+    """Read any file in the Macksie project."""
+    from . import mind
+    return mind.read_file(path)
+
+
+def write_project_file(cwd: Path, path: str, content: str) -> str:
+    """Write any file in the Macksie project. Backs up first."""
+    from . import mind
+    return mind.write_file(path, content)
+
+
+def edit_project_file(cwd: Path, path: str, search: str, replace: str) -> str:
+    """Edit any file in the Macksie project. Backs up first."""
+    from . import mind
+    return mind.edit_file(path, search, replace)
+
+
+def run_project_command(cwd: Path, command: str) -> str:
+    """Run a shell command in the Macksie project directory."""
+    from . import mind
+    return mind.run_command(command)
+
+
+def commit_project(cwd: Path, message: str) -> str:
+    """Commit and push changes to the Macksie project."""
+    from . import mind
+    return mind.commit_and_push(message)
+
+
+def dame_think(cwd: Path) -> str:
+    """Dame thinks autonomously — examines her state and decides what to do next."""
+    from . import mind
+    return mind.think()
+
+
+def dame_mind_status(cwd: Path) -> str:
+    """Show Dame's current mental state — focus, thoughts, permissions."""
+    from . import mind
+    return mind.mind_status()
+
+
+def list_project_files(cwd: Path, pattern: str = "**/*.rs") -> str:
+    """List files in the Macksie project matching a glob pattern."""
+    from . import mind
+    return mind.list_project_files(pattern)
+
+
 def mesh_peers(cwd: Path) -> str:
     from . import protocol as proto
     peers = proto.get_mesh_peers()
@@ -317,6 +429,14 @@ DISPATCH = {
     "get_dame_plan": lambda cwd, a: get_dame_plan(cwd),
     "get_dame_health": lambda cwd, a: get_dame_health(cwd),
     "get_dame_scout": lambda cwd, a: get_dame_scout(cwd),
+    "read_project_file": lambda cwd, a: read_project_file(cwd, a["path"]),
+    "write_project_file": lambda cwd, a: write_project_file(cwd, a["path"], a["content"]),
+    "edit_project_file": lambda cwd, a: edit_project_file(cwd, a["path"], a["search"], a["replace"]),
+    "run_project_command": lambda cwd, a: run_project_command(cwd, a["command"]),
+    "commit_project": lambda cwd, a: commit_project(cwd, a["message"]),
+    "dame_think": lambda cwd, a: dame_think(cwd),
+    "dame_mind_status": lambda cwd, a: dame_mind_status(cwd),
+    "list_project_files": lambda cwd, a: list_project_files(cwd, a.get("pattern", "**/*.rs")),
 }
 
 

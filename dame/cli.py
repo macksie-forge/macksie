@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, health, learn, memory, plan, scout, status
+from . import backends, family, health, learn, memory, plan, scout, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 from rich.box import HEAVY
 
@@ -31,6 +31,9 @@ Commands:
   do TASK            autonomous execution — Dame figures it out and does it
   plan               show the Macksie completion plan — what's left to build
   mission            show Dame's full mission brief
+  family             show the AI family tree — who's who in the swarm
+  think              Dame thinks autonomously — what should she work on?
+  mind               show Dame's mental state — thoughts, focus, permissions
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
   reset              clear the current conversation and start fresh
   help               this message
@@ -265,6 +268,26 @@ def _show_mission() -> None:
     console.print()
 
 
+def _show_family() -> None:
+    from . import family as fam
+    fam.init_family()
+    console.print(f"\n{fam.family_tree()}\n")
+
+
+def _show_think() -> None:
+    from . import mind
+    with Spinner(label="DAME") as spinner:
+        spinner.note("thinking...")
+        thought = mind.think()
+    console.print(f"\n[bold yellow]⚔ DAME THINKS[/bold yellow]\n")
+    console.print(f"  {thought}\n")
+
+
+def _show_mind() -> None:
+    from . import mind
+    console.print(f"\n{mind.mind_status()}\n")
+
+
 def _show_improve() -> None:
     console.print("\n[bold yellow]⚔ DAME SELF-DIAGNOSTIC[/bold yellow]")
     findings = learn.self_diagnose()
@@ -349,6 +372,7 @@ def repl(cwd: Path) -> None:
     global session_backends
     session = Session(cwd)
     session_backends = session.backends
+    family.init_family()
     print_banner(session.summary_line())
     show_dashboard()
     # Show the plan on boot — Dame always knows what to work on next
@@ -406,6 +430,15 @@ def repl(cwd: Path) -> None:
             continue
         if cmd == "mission":
             _show_mission()
+            continue
+        if cmd == "family":
+            _show_family()
+            continue
+        if cmd == "think":
+            _show_think()
+            continue
+        if cmd == "mind":
+            _show_mind()
             continue
         if cmd == "reset":
             for b in session.backends.values():
