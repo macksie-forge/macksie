@@ -377,6 +377,18 @@ pub async fn send_envelope_via_mesh(peer: &MeshPeer, envelope: &MacksieEnvelope)
     let ip = peer_ip(&peer.address)
         .ok_or_else(|| format!("Could not parse mesh peer address: {}", peer.address))?;
 
+    send_envelope_to(ip, MESH_RELAY_PORT, envelope).await
+}
+
+/// The actual send, parameterized over the destination port so tests can
+/// target an ephemeral port instead of the real, well-known
+/// [`MESH_RELAY_PORT`] — binding that fixed port in a test would collide
+/// with an actually-running Core on the same machine.
+async fn send_envelope_to(
+    ip: std::net::IpAddr,
+    port: u16,
+    envelope: &MacksieEnvelope,
+) -> AppResult<()> {
     let payload = serde_json::to_vec(envelope)
         .map_err(|error| format!("Could not serialize relay envelope: {error}"))?;
 
@@ -393,7 +405,7 @@ pub async fn send_envelope_via_mesh(peer: &MeshPeer, envelope: &MacksieEnvelope)
         .map_err(|error| format!("Could not open a socket to relay on: {error}"))?;
 
     socket
-        .send_to(&payload, (ip, MESH_RELAY_PORT))
+        .send_to(&payload, (ip, port))
         .await
         .map_err(|error| format!("Could not send relay envelope over mesh: {error}"))?;
 
@@ -417,31 +429,38 @@ pub fn spawn_mesh_relay_listener(envelope_tx: UnboundedSender<MacksieEnvelope>) 
             }
         };
 
-        let mut buffer = vec![0u8; MAX_ENVELOPE_DATAGRAM_BYTES];
+        run_relay_listener(socket, envelope_tx).await;
+    });
+}
 
-        loop {
-            let (length, sender) = match socket.recv_from(&mut buffer).await {
-                Ok(received) => received,
-                Err(error) => {
-                    eprintln!("Mesh relay listener read failed: {error}");
-                    continue;
-                }
-            };
+/// The listener's actual receive loop, split out from [`spawn_mesh_relay_listener`]
+/// so tests can drive it against a socket bound to an ephemeral port rather
+/// than the real [`MESH_RELAY_PORT`].
+async fn run_relay_listener(socket: UdpSocket, envelope_tx: UnboundedSender<MacksieEnvelope>) {
+    let mut buffer = vec![0u8; MAX_ENVELOPE_DATAGRAM_BYTES];
 
-            match serde_json::from_slice::<MacksieEnvelope>(&buffer[..length]) {
-                Ok(envelope) => {
-                    if envelope_tx.send(envelope).is_err() {
-                        // Receiver dropped (Core shutting down) — nothing
-                        // left to hand envelopes to.
-                        return;
-                    }
-                }
-                Err(error) => {
-                    eprintln!("Ignored malformed relay envelope from {sender}: {error}");
+    loop {
+        let (length, sender) = match socket.recv_from(&mut buffer).await {
+            Ok(received) => received,
+            Err(error) => {
+                eprintln!("Mesh relay listener read failed: {error}");
+                continue;
+            }
+        };
+
+        match serde_json::from_slice::<MacksieEnvelope>(&buffer[..length]) {
+            Ok(envelope) => {
+                if envelope_tx.send(envelope).is_err() {
+                    // Receiver dropped (Core shutting down) — nothing
+                    // left to hand envelopes to.
+                    return;
                 }
             }
+            Err(error) => {
+                eprintln!("Ignored malformed relay envelope from {sender}: {error}");
+            }
         }
-    });
+    }
 }
 
 /// Periodically drops mesh peers that have gone quiet, so a peer table
@@ -674,22 +693,22 @@ mod tests {
         let keys = test_device_keys();
         let envelope = test_envelope(&keys);
 
+        // Bind an ephemeral port directly rather than going through
+        // spawn_mesh_relay_listener/send_envelope_via_mesh, which both
+        // hard-code the real MESH_RELAY_PORT — binding that fixed port in
+        // a test would collide with an actually-running Core on this
+        // machine (this is a real, not hypothetical, failure mode: it
+        // broke this test the first time a Core was redeployed with this
+        // feature while the test suite ran).
+        let socket = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("bind ephemeral test socket");
+        let port = socket.local_addr().expect("local addr").port();
+
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        spawn_mesh_relay_listener(tx);
+        tokio::spawn(run_relay_listener(socket, tx));
 
-        // Give the listener a moment to bind before sending.
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-
-        let peer = MeshPeer {
-            identity: "scarlett.macksie.com".to_string(),
-            device_id: "device-s".to_string(),
-            address: "http://127.0.0.1:7332".to_string(),
-            public_key: "k".to_string(),
-            exchange_public_key: "x".to_string(),
-            last_seen_unix: now_unix(),
-        };
-
-        send_envelope_via_mesh(&peer, &envelope)
+        send_envelope_to("127.0.0.1".parse().unwrap(), port, &envelope)
             .await
             .expect("send must succeed");
 

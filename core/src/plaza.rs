@@ -485,6 +485,17 @@ impl PlazaStore {
             .collect())
     }
 
+    /// Every post across every topic, unfiltered by `topic_id` — for
+    /// protocol reconcile, which needs "everything that changed" rather
+    /// than one topic's posts at a time.
+    pub fn list_all_posts(&self) -> AppResult<Vec<SignedPost>> {
+        Ok(self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?
+            .clone())
+    }
+
     pub fn create_comment(
         &self,
         post_id: String,
@@ -551,6 +562,16 @@ impl PlazaStore {
             .filter(|c| c.post_id == post_id)
             .cloned()
             .collect())
+    }
+
+    /// Every comment across every post, unfiltered by `post_id` — for
+    /// protocol reconcile, same rationale as `list_all_posts`.
+    pub fn list_all_comments(&self) -> AppResult<Vec<SignedComment>> {
+        Ok(self
+            .comments
+            .lock()
+            .map_err(|_| "Comments lock failed".to_string())?
+            .clone())
     }
 
     pub fn troll_flag_post(
@@ -741,6 +762,112 @@ mod tests {
             1
         );
         post.verify(&keys.public_key_base64()).expect("verifies");
+    }
+
+    #[test]
+    fn list_all_posts_spans_every_topic() {
+        let (_dir, store) = test_store();
+        let keys = keys("maxwell");
+
+        let tech = store
+            .create_topic(
+                "Tech".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1,
+                &keys,
+            )
+            .expect("create tech topic");
+        let sports = store
+            .create_topic(
+                "Sports".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1,
+                &keys,
+            )
+            .expect("create sports topic");
+
+        store
+            .create_post(
+                tech.topic_id.clone(),
+                "maxwell.macksie.com",
+                "hello".to_string(),
+                2,
+                &keys,
+            )
+            .expect("create tech post");
+        store
+            .create_post(
+                sports.topic_id.clone(),
+                "maxwell.macksie.com",
+                "go team".to_string(),
+                3,
+                &keys,
+            )
+            .expect("create sports post");
+
+        // list_posts stays scoped to one topic...
+        assert_eq!(store.list_posts(&tech.topic_id).expect("list").len(), 1);
+        // ...while list_all_posts sees both, which is what reconcile needs.
+        assert_eq!(store.list_all_posts().expect("list all").len(), 2);
+    }
+
+    #[test]
+    fn list_all_comments_spans_every_post() {
+        let (_dir, store) = test_store();
+        let keys = keys("maxwell");
+
+        let topic = store
+            .create_topic(
+                "Tech".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1,
+                &keys,
+            )
+            .expect("create topic");
+        let post_a = store
+            .create_post(
+                topic.topic_id.clone(),
+                "maxwell.macksie.com",
+                "first".to_string(),
+                2,
+                &keys,
+            )
+            .expect("create post a");
+        let post_b = store
+            .create_post(
+                topic.topic_id,
+                "maxwell.macksie.com",
+                "second".to_string(),
+                3,
+                &keys,
+            )
+            .expect("create post b");
+
+        store
+            .create_comment(
+                post_a.post_id,
+                None,
+                "maxwell.macksie.com",
+                "nice".to_string(),
+                4,
+                &keys,
+            )
+            .expect("comment on post a");
+        store
+            .create_comment(
+                post_b.post_id,
+                None,
+                "maxwell.macksie.com",
+                "cool".to_string(),
+                5,
+                &keys,
+            )
+            .expect("comment on post b");
+
+        assert_eq!(store.list_all_comments().expect("list all").len(), 2);
     }
 
     #[test]

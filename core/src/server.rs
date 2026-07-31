@@ -2090,6 +2090,24 @@ async fn post_protocol_reconcile(
         .map(|t| serde_json::to_value(&t).unwrap_or_default())
         .collect();
 
+    let plaza_posts: Vec<Value> = state
+        .plaza
+        .list_all_posts()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|p| p.created_at_unix > since_unix)
+        .map(|p| serde_json::to_value(&p).unwrap_or_default())
+        .collect();
+
+    let plaza_comments: Vec<Value> = state
+        .plaza
+        .list_all_comments()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|c| c.created_at_unix > since_unix)
+        .map(|c| serde_json::to_value(&c).unwrap_or_default())
+        .collect();
+
     let reconcile = ReconcilePayload {
         since_unix,
         messages,
@@ -2097,8 +2115,8 @@ async fn post_protocol_reconcile(
         revocations,
         relationships,
         plaza_topics,
-        plaza_posts: Vec::new(),
-        plaza_comments: Vec::new(),
+        plaza_posts,
+        plaza_comments,
     };
 
     build_reconcile_response(
