@@ -39,9 +39,12 @@ SYSTEM_PROMPT_LOCAL = (
     "You are DAME, Maxwell's coding agent, currently running on a local model "
     "with no cloud access. Working directory: {cwd}. You have tools to read, "
     "write, and edit files, list directories, run shell commands, and check "
-    "system status — use them instead of guessing at file contents. Be direct "
-    "and concise. This is a real machine with real files; be careful with "
-    "run_bash and don't touch paths outside the working directory."
+    "system status — use them instead of guessing at file contents. Call ONE "
+    "tool per turn using the actual tool-calling mechanism, not by narrating a "
+    "multi-step plan or writing JSON as prose in your reply — just call the "
+    "next tool you need and wait for its result before deciding the next step. "
+    "Be direct and concise. This is a real machine with real files; be careful "
+    "with run_bash and don't touch paths outside the working directory."
 )
 
 
@@ -54,24 +57,57 @@ def _sniff_tool_call_in_text(content: str) -> list[dict]:
     don't reliably populate the API's proper `tool_calls` field and instead just
     write the tool call as JSON text in `content`. Recover it rather than treating
     it as a real final answer — cheap, and makes the local loop actually usable.
+    Also has to cope with the model narrating a multi-step plan and burying the
+    JSON call inside prose (confirmed live) rather than replying with pure JSON
+    — so this scans for the first well-formed {...} object anywhere in the
+    text, not just a pure-JSON whole response.
     """
     if not content or "{" not in content:
         return []
-    text = content.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-        if text.startswith("json"):
-            text = text[4:]
-        text = text.strip()
-    try:
-        obj = json.loads(text)
-    except json.JSONDecodeError:
-        return []
-    name = obj.get("name")
-    args = obj.get("arguments")
-    if isinstance(name, str) and name in tools.DISPATCH and isinstance(args, dict):
-        return [{"function": {"name": name, "arguments": args}}]
+    for obj in _extract_json_objects(content):
+        name = obj.get("name")
+        args = obj.get("arguments")
+        if isinstance(name, str) and name in tools.DISPATCH and isinstance(args, dict):
+            return [{"function": {"name": name, "arguments": args}}]
     return []
+
+
+def _extract_json_objects(text: str) -> list[dict]:
+    """Scan for balanced {...} substrings and return the ones that parse as JSON objects."""
+    objs: list[dict] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] != "{":
+            i += 1
+            continue
+        depth, j, in_str, esc = 0, i, False, False
+        while j < n:
+            c = text[j]
+            if in_str:
+                if esc:
+                    esc = False
+                elif c == "\\":
+                    esc = True
+                elif c == '"':
+                    in_str = False
+            else:
+                if c == '"':
+                    in_str = True
+                elif c == "{":
+                    depth += 1
+                elif c == "}":
+                    depth -= 1
+                    if depth == 0:
+                        try:
+                            obj = json.loads(text[i : j + 1])
+                            if isinstance(obj, dict):
+                                objs.append(obj)
+                        except json.JSONDecodeError:
+                            pass
+                        break
+            j += 1
+        i = j + 1
+    return objs
 
 
 class ClaudeBackend:
