@@ -66,6 +66,15 @@ the Macksie protocol for advanced users" is a stated future direction,
 not built — needs its own design pass before anything like that gets
 implemented.
 
+Maxwell's stated mission for her, same day: **DAME's job is to help
+implement the Macksie protocol and help maintain the network** — she's
+not a generic assistant that happens to live here, building and
+tending Macksie is the actual point of her existing. Concretely today
+that mostly means the coding-agent + status-dashboard capabilities
+above; the fuller "maintain the network" scope (proactively watching
+node/backup health across devices, not just reporting when asked) is
+further out and isn't built yet.
+
 ## Layout
 
 - `cli.py` — entry point (`python3 -m dame`), REPL, one-shot mode, slash commands
