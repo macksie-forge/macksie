@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, learn, memory, status
+from . import backends, learn, memory, scout, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 
 HELP_TEXT = """\
@@ -23,6 +23,7 @@ Commands:
   compute            find Ollama instances on mesh peers (shared AI compute)
   kin                show Kin relationships
   improve            self-diagnose — Dame identifies her own gaps
+  scout              research new AI models and tools to experiment with
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
   reset              clear the current conversation and start fresh
   help               this message
@@ -97,6 +98,45 @@ def _show_kin() -> None:
         a = r.get("party_a_identity", "?")
         b = r.get("party_b_identity", "?")
         console.print(f"  [{color}]{state}[/{color}] {a} ↔ {b}")
+
+
+def _show_scout() -> None:
+    with Spinner(label="DAME") as spinner:
+        spinner.note("scouting for new AI models and tools...")
+        report = scout.scout()
+
+    console.print(f"\n[bold yellow]⚔ DAME SCOUT — {report.timestamp[:16]}[/bold yellow]")
+
+    console.print(f"\n[bold]Local models ({len(report.local_models)}):[/bold]")
+    for m in report.local_models:
+        console.print(f"  [green]●[/green] {m['name']} [dim]({m['size']})[/dim]")
+
+    if report.mesh_models:
+        console.print(f"\n[bold]Mesh AI compute ({len(report.mesh_models)}):[/bold]")
+        for rc in report.mesh_models:
+            models = ", ".join(rc.get("models", [])[:3])
+            console.print(f"  [cyan]●[/cyan] {rc.get('peer', '?')}: {models}")
+
+    console.print(f"\n[bold]AI tools installed ({len(report.installed_tools)}):[/bold]")
+    for t in report.installed_tools:
+        console.print(f"  [green]✓[/green] {t}")
+
+    if report.missing_tools:
+        console.print(f"\n[bold]Missing tools:[/bold]")
+        for t in report.missing_tools:
+            console.print(f"  [yellow]○[/yellow] {t}")
+
+    if report.recommendations:
+        console.print(f"\n[bold]Models to experiment with:[/bold]")
+        for r in report.recommendations:
+            console.print(f"  [cyan]→[/cyan] {r}")
+
+    if report.new_since_last:
+        console.print(f"\n[bold green]New since last scout:[/bold green]")
+        for n in report.new_since_last:
+            console.print(f"  [bold]★[/bold] {n}")
+
+    console.print(f"\n[dim]Scouting is read-only. Pull a model: ollama pull <name>[/dim]\n")
 
 
 def _show_improve() -> None:
@@ -180,10 +220,10 @@ def repl(cwd: Path) -> None:
     session = Session(cwd)
     print_banner(session.summary_line())
     show_dashboard()
-    console.print("[dim]Type a coding/ops request, 'status' to refresh the board, 'help' for commands.[/dim]\n")
+    console.print("[dim]Type a request, /status for the board, /help for commands, /scout for AI research.[/dim]\n")
     while True:
         try:
-            line = console.input("[bold green]you>[/bold green] ")
+            line = console.input("[bold yellow]⚔[/bold yellow] [bold]dame>[/bold] ")
         except (EOFError, KeyboardInterrupt):
             console.print()
             break
@@ -213,6 +253,9 @@ def repl(cwd: Path) -> None:
             continue
         if cmd == "improve":
             _show_improve()
+            continue
+        if cmd == "scout":
+            _show_scout()
             continue
         if cmd == "reset":
             for b in session.backends.values():

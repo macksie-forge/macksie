@@ -1,16 +1,20 @@
-"""DAME's terminal presence: banner, animated spinner, dashboard, answers.
+"""DAME's terminal interface — gold, black, beautiful.
 
-The dashboard is a visual protocol dashboard — not just status text,
-but a gold-and-black Macksie OS home screen showing identity, wards,
-mesh, kin, and protocol version at a glance.
+Every screen Dame touches should feel like a real terminal OS.
+Not a chatbot. Not a REPL. A *Macksie*.
 
-Built on `rich`. The spinner cycles a funny status line every couple of
-seconds while a backend is working, and any real progress event gets
-printed as its own line above the spinner.
+Design language:
+- Gold (#f5c518) on black — the Macksie brand
+- Heavy borders for protocol panels, rounded for everything else
+- Tables for structured data, panels for answers
+- Status bar with identity, protocol version, model count
+- Styled prompts with context
+- Error panels that actually help
 """
 
 from __future__ import annotations
 
+import shutil
 import threading
 
 from rich.columns import Columns
@@ -19,21 +23,31 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-from rich.box import HEAVY, ROUNDED, DOUBLE
+from rich.box import HEAVY, ROUNDED, DOUBLE, MINIMAL
+from rich.rule import Rule
+from rich.align import Align
+from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 
 from .quips import random_quip
 
 console = Console()
 
-BANNER = r"""
- ____    _    __  __ _____
-|  _ \  / \  |  \/  | ____|
-| | | |/ _ \ | |\/| |  _|
-| |_| / ___ \| |  | | |___
-|____/_/   \_\_|  |_|_____|
+GOLD = "yellow"
+DIM_GOLD = "bright_black"
+BG = "black"
+
+BANNER_ART = r"""
+  ██████╗  █████╗ ███╗   ███╗███████╗
+  ██╔══██╗██╔══██╗████╗ ████║██╔════╝
+  ██║  ██║███████║██╔████╔██║█████╗
+  ██║  ██║██╔══██║██║╚██╔╝██║██╔══╝
+  ██████╔╝██║  ██║██║ ╚═╝ ██║███████╗
+  ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝
 """
 
-WARD_STATUS_STYLE = {
+BANNER_TAGLINE = "the white blood cell of the digital world"
+
+WARD_DOTS = {
     "live": ("bold green", "●"),
     "progress": ("bold yellow", "◐"),
     "foretold": ("dim", "○"),
@@ -41,23 +55,48 @@ WARD_STATUS_STYLE = {
 
 
 def print_banner(backend_summary: str) -> None:
-    console.print(f"[bold yellow]{BANNER}[/bold yellow]")
-    console.print("[dim]terminal home for the Macksie protocol[/dim]")
-    console.print(f"[dim]{backend_summary}[/dim]\n")
+    """The Dame boot screen — big, bold, gold."""
+    console.print()
+    console.print(Text(BANNER_ART, style=f"bold {GOLD}"))
+    console.print(Align.center(Text(BANNER_TAGLINE, style=f"italic {DIM_GOLD}")), highlight=False)
+    console.print()
+
+    # Status line
+    console.print(Rule(style=GOLD))
+    console.print(f"  [dim]terminal home for the[/dim] [bold {GOLD}]Macksie Protocol[/bold {GOLD}]")
+    console.print(f"  [dim]{backend_summary}[/dim]")
+    console.print(Rule(style=GOLD))
+    console.print()
 
 
 def print_answer(text: str) -> None:
+    """Render Dame's response — beautiful panel with markdown."""
+    console.print()
     console.print(Panel(
         Markdown(text),
-        border_style="yellow",
-        title="[bold]DAME[/bold]",
+        border_style=GOLD,
+        title=f"[bold {GOLD}]⚔ DAME[/bold {GOLD}]",
+        subtitle=f"[dim]{len(text)} chars[/dim]",
         title_align="left",
+        subtitle_align="right",
         box=ROUNDED,
+        padding=(1, 2),
     ))
+    console.print()
 
 
 def print_error(text: str) -> None:
-    console.print(f"[bold red]DAME:[/bold red] {text}")
+    """Error panel — red, helpful."""
+    console.print()
+    console.print(Panel(
+        Text(text, style="red"),
+        border_style="red",
+        title="[bold red]✗ ERROR[/bold red]",
+        title_align="left",
+        box=HEAVY,
+        padding=(1, 2),
+    ))
+    console.print()
 
 
 def print_status_report(text: str) -> None:
@@ -71,14 +110,8 @@ def print_status_report(text: str) -> None:
 
 
 def _ward_grid(wards: list[dict]) -> Table:
-    """Render wards as a color-coded grid."""
-    table = Table(
-        show_header=False,
-        box=None,
-        padding=(0, 1),
-        collapse_padding=True,
-    )
-    # 3 columns of wards
+    """Color-coded ward grid table."""
+    table = Table(show_header=False, box=None, padding=(0, 1), collapse_padding=True)
     for _ in range(3):
         table.add_column(width=22)
 
@@ -90,26 +123,27 @@ def _ward_grid(wards: list[dict]) -> Table:
     rows = []
     for w in sorted_wards:
         status = w.get("status", "foretold")
-        style, dot = WARD_STATUS_STYLE.get(status, ("dim", "○"))
+        style, dot = WARD_DOTS.get(status, ("dim", "○"))
         name = w.get("ward", "?").capitalize()
         rows.append(f"[{style}]{dot} {name}[/{style}]")
 
-    # Pad to fill grid
     while len(rows) % 3 != 0:
         rows.append("")
 
     for i in range(0, len(rows), 3):
-        table.add_row(rows[i], rows[i + 1] if i + 1 < len(rows) else "", rows[i + 2] if i + 2 < len(rows) else "")
-
+        table.add_row(
+            rows[i],
+            rows[i + 1] if i + 1 < len(rows) else "",
+            rows[i + 2] if i + 2 < len(rows) else "",
+        )
     return table
 
 
 def render_dashboard(sections) -> None:
-    """The Macksie OS home screen — gold and black, protocol-native.
+    """The full Dame home screen — protocol, wards, system health."""
+    console.print()
 
-    Shows: identity card, protocol banner, ward grid, and status panels.
-    """
-    # Extract protocol section for special rendering
+    # Separate protocol section for special rendering
     protocol_sec = None
     other_sections = []
     for sec in sections:
@@ -118,99 +152,86 @@ def render_dashboard(sections) -> None:
         else:
             other_sections.append(sec)
 
-    # ─── Identity + Protocol header ───
-    header_lines = []
-    wards = []
-
+    # ─── Protocol banner ───
     if protocol_sec:
+        header_lines = []
         for line in protocol_sec.lines:
-            if line.startswith("protocol v"):
-                header_lines.append(f"[bold yellow]{line}[/bold yellow]")
-            elif line.startswith("wards:"):
-                header_lines.append(f"  {line}")
-            elif line.startswith("mesh peers:"):
-                header_lines.append(f"  {line}")
-            elif line.startswith("kin relationships:"):
-                header_lines.append(f"  {line}")
-            elif line.startswith("remote AI compute"):
+            if "protocol v" in line.lower():
+                header_lines.append(f"[bold {GOLD}]{line}[/bold {GOLD}]")
+            elif "active" in line and "✓" in line:
+                header_lines.append(f"  [green]{line}[/green]")
+            elif "up" in line and "✓" in line:
+                header_lines.append(f"  [green]{line}[/green]")
+            elif "unreachable" in line or ("⚠" in line):
+                header_lines.append(f"  [red]{line}[/red]")
+            elif "mesh" in line.lower() or "kin" in line.lower() or "remote" in line.lower():
                 header_lines.append(f"  [cyan]{line}[/cyan]")
-            elif line.startswith("unread notifications"):
+            elif "unread" in line.lower():
                 header_lines.append(f"  [yellow]{line}[/yellow]")
-            elif line.startswith("  ") and "@" in line:
-                header_lines.append(f"  [dim]{line}[/dim]")
-            elif "up" in line or "unreachable" in line or "HTTP" in line:
-                if "up" in line and "✓" in line:
-                    header_lines.append(f"  [green]{line}[/green]")
-                else:
-                    header_lines.append(f"  [red]{line}[/red]")
             else:
                 header_lines.append(f"  {line}")
 
-        # Try to extract ward data from protocol module
-        try:
-            from . import protocol as proto
-            node = proto.get_node_info()
-            if node.online:
-                wards = node.wards
-        except Exception:
-            pass
-
-    # ─── Protocol banner ───
-    if header_lines:
-        protocol_panel = Panel(
-            Group(Text.from_markup("\n".join(header_lines))),
-            title="[bold yellow]⚔ MACKSIE PROTOCOL[/bold yellow]",
-            border_style="yellow",
+        console.print(Panel(
+            Text.from_markup("\n".join(header_lines)),
+            title=f"[bold {GOLD}]⚔ MACKSIE PROTOCOL[/bold {GOLD}]",
+            border_style=GOLD,
             box=HEAVY,
             padding=(1, 2),
-        )
-        console.print(protocol_panel)
+        ))
 
     # ─── Ward grid ───
-    if wards:
-        live_count = len([w for w in wards if w.get("status") == "live"])
-        progress_count = len([w for w in wards if w.get("status") == "progress"])
-        foretold_count = len(wards) - live_count - progress_count
+    wards = []
+    try:
+        from . import protocol as proto
+        node = proto.get_node_info()
+        if node.online:
+            wards = node.wards
+    except Exception:
+        pass
 
-        ward_table = _ward_grid(wards)
-        ward_panel = Panel(
-            ward_table,
-            title=f"[bold]WARDS[/bold] [green]{live_count} live[/green] [yellow]{progress_count} in dev[/yellow] [dim]{foretold_count} coming[/dim]",
-            border_style="bright_black",
+    if wards:
+        live = len([w for w in wards if w.get("status") == "live"])
+        prog = len([w for w in wards if w.get("status") == "progress"])
+        fore = len(wards) - live - prog
+
+        console.print(Panel(
+            _ward_grid(wards),
+            title=f"[bold]WARDS[/bold]  [green]{live} live[/green]  [yellow]{prog} in dev[/yellow]  [dim]{fore} coming[/dim]",
+            border_style=DIM_GOLD,
             box=ROUNDED,
             padding=(1, 2),
-        )
-        console.print(ward_panel)
+        ))
 
-    # ─── System panels ───
-    panels = []
-    for sec in other_sections:
-        style = "green" if sec.ok else "yellow"
-        mark = "✓" if sec.ok else "⚠"
-        body = Text("\n".join(sec.lines) or "(nothing to report)")
-        panels.append(
-            Panel(
+    # ─── System panels in columns ───
+    if other_sections:
+        panels = []
+        for sec in other_sections:
+            style = "green" if sec.ok else "yellow"
+            mark = "✓" if sec.ok else "⚠"
+            body = Text("\n".join(sec.lines) or "(nothing to report)")
+            panels.append(Panel(
                 body,
                 title=f"[bold]{mark} {sec.title}[/bold]",
                 border_style=style,
                 box=ROUNDED,
                 width=50,
-            )
-        )
+            ))
 
-    if panels:
         console.print(Columns(panels, equal=False, expand=False))
 
     # ─── Footer ───
-    console.print(
-        "[dim italic]The white blood cell of the digital world. "
-        "Always looking for another Macksie server.[/dim italic]"
-    )
+    console.print()
+    console.print(Rule(style=DIM_GOLD))
+    console.print(Align.center(Text(
+        "The white blood cell of the digital world. Always looking for another Macksie server.",
+        style=f"italic {DIM_GOLD}",
+    )))
+    console.print(Rule(style=DIM_GOLD))
     console.print()
 
 
 class Spinner:
-    """Animated 'DAME is thinking' line with funny rotating text."""
+    """Animated thinking indicator with quips."""
 
     def __init__(self, label: str = "DAME"):
         self.label = label
@@ -219,7 +240,7 @@ class Spinner:
         self._thread: threading.Thread | None = None
 
     def _render(self, text: str) -> str:
-        return f"[bold yellow]{self.label}[/bold yellow] [dim]{text}[/dim]"
+        return f"[bold {GOLD}]{self.label}[/bold {GOLD}] [dim]{text}[/dim]"
 
     def __enter__(self) -> "Spinner":
         self._status = console.status(self._render(random_quip()), spinner="dots")
@@ -245,4 +266,4 @@ class Spinner:
             self._status.update(self._render(text))
 
     def log(self, line: str, style: str = "cyan") -> None:
-        console.print(f"[{style}]{line}[/{style}]")
+        console.print(f"  [{style}]→ {line}[/{style}]")
