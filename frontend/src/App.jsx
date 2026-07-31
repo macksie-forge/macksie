@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import CharterPage from "./pages/CharterPage";
+import DashboardPage from "./pages/DashboardPage";
+import ComPage from "./pages/ComPage";
+import GitPage from "./pages/GitPage";
 import { WARDS } from "./data/wards";
 
 const MANOR_URL = "https://maxwell.macksie.com";
@@ -87,7 +90,11 @@ function HomePage() {
         <nav aria-label="Primary navigation">
           <a href={MANOR_URL}>Manor</a>
           <a href={`${MANOR_URL}/plaza/`}>Plaza</a>
+          <a href="/dashboard">Dashboard</a>
+          <a href="/com">Com</a>
+          <a href="/git">Git</a>
           <a href="/charter">Charter</a>
+          <a href={`${MANOR_URL}/maxi/`}>Protocol</a>
         </nav>
         <a className="header-action" href={MANOR_URL}>
           Enter the Keep <span>↗</span>
@@ -138,5 +145,8 @@ function HomePage() {
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   if (path === "/charter") return <CharterPage />;
+  if (path === "/dashboard") return <DashboardPage />;
+  if (path === "/com") return <ComPage />;
+  if (path === "/git") return <GitPage />;
   return <HomePage />;
 }

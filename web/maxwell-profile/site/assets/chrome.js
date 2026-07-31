@@ -45,6 +45,14 @@ function buildHeader(activeSlug) {
         nav.append(link);
     });
 
+    const protocolLink = document.createElement("a");
+    protocolLink.href = "/maxi/";
+    protocolLink.textContent = "Protocol";
+    if (activeSlug === "maxi") {
+        protocolLink.setAttribute("aria-current", "page");
+    }
+    nav.append(protocolLink);
+
     const status = document.createElement("span");
     status.className = "tiny-status";
 
