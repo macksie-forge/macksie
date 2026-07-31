@@ -1,3 +1,7 @@
-"""Dame — Macksie's scalable local-first AI coordinator."""
+"""DAME — Maxwell's coding agent.
 
-__version__ = "0.8.0"
+Rebuilt from scratch 2026-07-31. See README.md in this directory for
+architecture and usage.
+"""
+
+__version__ = "1.0.0"

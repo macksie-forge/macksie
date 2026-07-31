@@ -1,0 +1,146 @@
+"""DAME's entry point: `dame` on its own opens a REPL, `dame "prompt"` runs one shot.
+
+Backend selection is automatic — try Claude, then Codex, then local Ollama,
+falling through on real failures (not just missing binaries) so a rate
+limit or a dead API key doesn't strand the user. `/status` runs the real
+system dashboard. `/model <name>` pins a specific backend.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import backends, memory, status
+from .ui import Spinner, console, print_answer, print_banner, print_error, print_status_report
+
+HELP_TEXT = """\
+Commands:
+  /status         real system check: disk, backups, git, server, secrets
+  /model NAME     pin a backend: claude, codex, ollama, or auto (default)
+  /reset          clear the current conversation and start fresh
+  /help           this message
+  /exit, /quit    leave DAME
+Anything else is sent to the agent as a coding/ops request.\
+"""
+
+
+class Session:
+    def __init__(self, cwd: Path):
+        self.cwd = cwd
+        self.backends = backends.build_backends()
+        self.pinned: str | None = None
+        self.last_used: str | None = None
+
+    def summary_line(self) -> str:
+        order = backends.availability_order(self.backends)
+        if not order:
+            return "No backend looks available right now (no claude/codex CLI found, no ollama service) — I'll still try."
+        labels = [self.backends[n].label if hasattr(self.backends[n], "label") else n for n in order]
+        pin = f" (pinned: {self.pinned})" if self.pinned else ""
+        return f"Working directory: {self.cwd}\nBackends available, in try-order: {', '.join(labels)}{pin}"
+
+    def order(self) -> list[str]:
+        if self.pinned:
+            return [self.pinned]
+        avail = backends.availability_order(self.backends)
+        return avail or ["claude", "codex", "ollama"]  # try everything anyway if nothing looked reachable
+
+    def ask(self, prompt: str) -> None:
+        tried = []
+        for name in self.order():
+            backend = self.backends[name]
+            continuing = self.last_used == name
+            with Spinner(label="DAME") as spinner:
+                spinner.note(f"asking {getattr(backend, 'label', name)}...")
+                try:
+                    text = backend.run(prompt, self.cwd, spinner, continuing)
+                except backends.BackendError as e:
+                    tried.append(name)
+                    spinner.log(f"⚠ {name} failed: {e}", style="yellow")
+                    continue
+                except Exception as e:  # noqa: BLE001 - never let an unexpected backend bug kill the REPL
+                    tried.append(name)
+                    spinner.log(f"⚠ {name} crashed unexpectedly: {e}", style="red")
+                    continue
+            self.last_used = name
+            memory.log_turn(name, str(self.cwd), prompt)
+            print_answer(text)
+            return
+        print_error(
+            f"every backend failed or was unavailable (tried: {', '.join(tried) or 'none'}). "
+            "Check `dame /status`, or that claude/codex are logged in and ollama is running."
+        )
+
+
+def repl(cwd: Path) -> None:
+    session = Session(cwd)
+    print_banner(session.summary_line())
+    while True:
+        try:
+            line = console.input("[bold green]you>[/bold green] ")
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            break
+        line = line.strip()
+        if not line:
+            continue
+        if line in ("/exit", "/quit"):
+            break
+        if line == "/help":
+            console.print(HELP_TEXT)
+            continue
+        if line == "/status":
+            with Spinner(label="DAME") as spinner:
+                spinner.note("checking your system...")
+                text = status.as_text()
+            print_status_report(text)
+            continue
+        if line == "/reset":
+            for b in session.backends.values():
+                b.reset()
+            session.last_used = None
+            console.print("[dim]conversation reset.[/dim]")
+            continue
+        if line.startswith("/model"):
+            parts = line.split(maxsplit=1)
+            choice = parts[1].strip() if len(parts) > 1 else ""
+            if choice in ("auto", ""):
+                session.pinned = None
+                console.print("[dim]backend selection set back to auto.[/dim]")
+            elif choice in session.backends:
+                session.pinned = choice
+                console.print(f"[dim]pinned to {choice}.[/dim]")
+            else:
+                console.print(f"[dim]unknown backend '{choice}'. options: claude, codex, ollama, auto[/dim]")
+            continue
+        session.ask(line)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="dame", description="DAME — Maxwell's coding agent")
+    parser.add_argument("prompt", nargs="*", help="one-shot prompt; omit for interactive mode")
+    parser.add_argument("--backend", choices=["claude", "codex", "ollama"], help="pin a backend for this run")
+    parser.add_argument("--status", action="store_true", help="print the system status report and exit")
+    args = parser.parse_args(argv)
+
+    cwd = Path.cwd()
+
+    if args.status:
+        console.print(status.as_text())
+        return 0
+
+    if args.prompt:
+        session = Session(cwd)
+        if args.backend:
+            session.pinned = args.backend
+        session.ask(" ".join(args.prompt))
+        return 0
+
+    repl(cwd)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
