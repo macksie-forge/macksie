@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, memory, status
+from . import backends, learn, memory, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 
 HELP_TEXT = """\
@@ -22,6 +22,7 @@ Commands:
   peers              show mesh peers discovered on the network
   compute            find Ollama instances on mesh peers (shared AI compute)
   kin                show Kin relationships
+  improve            self-diagnose — Dame identifies her own gaps
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
   reset              clear the current conversation and start fresh
   help               this message
@@ -98,6 +99,21 @@ def _show_kin() -> None:
         console.print(f"  [{color}]{state}[/{color}] {a} ↔ {b}")
 
 
+def _show_improve() -> None:
+    console.print("\n[bold yellow]⚔ DAME SELF-DIAGNOSTIC[/bold yellow]")
+    findings = learn.self_diagnose()
+    for f in findings:
+        if f.startswith("⚠") or f.startswith("  ⚠"):
+            console.print(f"[red]{f}[/red]")
+        elif f.startswith("→") or f.startswith("  →"):
+            console.print(f"[cyan]{f}[/cyan]")
+        elif f.startswith("  "):
+            console.print(f"[dim]{f}[/dim]")
+        else:
+            console.print(f"  {f}")
+    console.print()
+
+
 class Session:
     def __init__(self, cwd: Path):
         self.cwd = cwd
@@ -113,15 +129,26 @@ class Session:
         pin = f" (pinned: {self.pinned})" if self.pinned else ""
         return f"Working directory: {self.cwd}\nBackends available, in try-order: {', '.join(labels)}{pin}"
 
-    def order(self) -> list[str]:
+    def order(self, prompt: str = "") -> list[str]:
         if self.pinned:
             return [self.pinned]
         avail = backends.availability_order(self.backends)
-        return avail or ["claude", "codex", "ollama"]  # try everything anyway if nothing looked reachable
+        base = avail or ["claude", "codex", "ollama"]
+
+        # Smart routing: if we have performance data, prefer the backend
+        # that has historically worked best for this task type
+        if prompt and len(base) > 1:
+            task_type = learn._classify_task(prompt)
+            preferred = learn.best_backend_for(task_type)
+            if preferred and preferred in base:
+                # Move preferred to front
+                base = [preferred] + [b for b in base if b != preferred]
+
+        return base
 
     def ask(self, prompt: str) -> None:
         tried = []
-        for name in self.order():
+        for name in self.order(prompt):
             backend = self.backends[name]
             continuing = self.last_used == name
             with Spinner(label="DAME") as spinner:
@@ -138,8 +165,11 @@ class Session:
                     continue
             self.last_used = name
             memory.log_turn(name, str(self.cwd), prompt)
+            learn.reflect(prompt, name, success=True)
             print_answer(text)
             return
+        last_error = tried[-1] if tried else "none"
+        learn.reflect(prompt, last_error, success=False, error=f"all backends failed")
         print_error(
             f"every backend failed or was unavailable (tried: {', '.join(tried) or 'none'}). "
             "Check `dame /status`, or that claude/codex are logged in and ollama is running."
@@ -180,6 +210,9 @@ def repl(cwd: Path) -> None:
             continue
         if cmd == "kin":
             _show_kin()
+            continue
+        if cmd == "improve":
+            _show_improve()
             continue
         if cmd == "reset":
             for b in session.backends.values():
