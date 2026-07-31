@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, learn, memory, scout, status
+from . import backends, health, learn, memory, scout, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 
 HELP_TEXT = """\
@@ -24,6 +24,8 @@ Commands:
   kin                show Kin relationships
   improve            self-diagnose — Dame identifies her own gaps
   scout              research new AI models and tools to experiment with
+  health             show backend health — which models are working
+  do TASK            autonomous execution — Dame figures it out and does it
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
   reset              clear the current conversation and start fresh
   help               this message
@@ -139,6 +141,76 @@ def _show_scout() -> None:
     console.print(f"\n[dim]Scouting is read-only. Pull a model: ollama pull <name>[/dim]\n")
 
 
+def _show_health() -> None:
+    with Spinner(label="DAME") as spinner:
+        spinner.note("probing backend health...")
+        results = health.probe_backends(session_backends)
+
+    console.print(f"\n[bold yellow]⚔ BACKEND HEALTH[/bold yellow]\n")
+    for h in results:
+        console.print(f"  {h.icon} [bold]{h.name}[/bold] — {h.status}")
+        if h.reason:
+            console.print(f"      [dim]{h.reason}[/dim]")
+        if h.last_success:
+            console.print(f"      [green]last success:[/green] {h.last_success[:16]}")
+        if h.last_failure:
+            console.print(f"      [red]last failure:[/red] {h.last_failure[:16]}")
+        console.print(f"      success: {h.success_count}  fail: {h.failure_count}")
+        if not h.is_healthy:
+            alts = health.find_alternatives(h.name, session_backends)
+            if alts:
+                console.print(f"      [cyan]alternatives:[/cyan] {', '.join(alts)}")
+            model = health.suggest_local_model()
+            if model:
+                console.print(f"      [cyan]local fallback:[/cyan] {model}")
+    console.print()
+
+
+def _run_do(session, task: str) -> None:
+    """Autonomous task execution — Dame just does it."""
+    from . import swarm
+
+    console.print(f"\n[bold yellow]⚔ DAME — AUTONOMOUS EXECUTION[/bold yellow]")
+    console.print(f"  [dim]Task: {task}[/dim]\n")
+
+    # Check backend health first
+    results = health.probe_backends(session.backends)
+    healthy = [r for r in results if r.is_healthy]
+    unhealthy = [r for r in results if not r.is_healthy]
+
+    if unhealthy:
+        for h in unhealthy:
+            console.print(f"  {h.icon} [dim]{h.name}: {h.status} — {h.reason}[/dim]")
+
+    if not healthy:
+        console.print("  [red]No healthy backends available.[/red]")
+        model = health.suggest_local_model()
+        if model:
+            console.print(f"  [cyan]Try: ollama pull {model}[/cyan]")
+        return
+
+    console.print(f"  [green]{len(healthy)} healthy backend(s): {', '.join(h.name for h in healthy)}[/green]\n")
+
+    # Build working backends dict
+    working = {name: session.backends[name] for name in session.backends if any(h.name == name and h.is_healthy for h in results)}
+
+    # Run the swarm
+    result = swarm.run_swarm(task, working, session.cwd)
+
+    # Record health for each backend used
+    for c in result.commissions:
+        if c.status == "done":
+            health.record_success(c.backend)
+            learn.reflect(c.description, c.backend, success=True)
+        elif c.status == "failed":
+            health.record_failure(c.backend, c.error)
+            learn.reflect(c.description, c.backend, success=False, error=c.error)
+
+
+# Global reference for health probing (set during repl)
+session_backends = {}
+
+
 def _show_improve() -> None:
     console.print("\n[bold yellow]⚔ DAME SELF-DIAGNOSTIC[/bold yellow]")
     findings = learn.self_diagnose()
@@ -206,10 +278,13 @@ class Session:
             self.last_used = name
             memory.log_turn(name, str(self.cwd), prompt)
             learn.reflect(prompt, name, success=True)
+            health.record_success(name)
             print_answer(text)
             return
         last_error = tried[-1] if tried else "none"
         learn.reflect(prompt, last_error, success=False, error=f"all backends failed")
+        for name in tried:
+            health.record_failure(name, "backend call failed")
         print_error(
             f"every backend failed or was unavailable (tried: {', '.join(tried) or 'none'}). "
             "Check `dame /status`, or that claude/codex are logged in and ollama is running."
@@ -217,7 +292,9 @@ class Session:
 
 
 def repl(cwd: Path) -> None:
+    global session_backends
     session = Session(cwd)
+    session_backends = session.backends
     print_banner(session.summary_line())
     show_dashboard()
     console.print("[dim]Type a request, /status for the board, /help for commands, /scout for AI research.[/dim]\n")
@@ -256,6 +333,16 @@ def repl(cwd: Path) -> None:
             continue
         if cmd == "scout":
             _show_scout()
+            continue
+        if cmd == "health":
+            _show_health()
+            continue
+        if cmd.startswith("do "):
+            task_text = cmd[3:].strip()
+            if task_text:
+                _run_do(session, task_text)
+            else:
+                console.print("[dim]Usage: /do <task description>[/dim]")
             continue
         if cmd == "reset":
             for b in session.backends.values():
