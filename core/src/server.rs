@@ -81,6 +81,23 @@ struct NetworkInfo {
     lan_port: u16,
 }
 
+/// Answers the vision's "how well-backed-up am I" question directly: how
+/// many of this identity's other Cores are currently known and reachable
+/// via the sibling-sync mechanism (see `sync.rs`). Redundancy is meant to
+/// be visible to the person, not hidden infrastructure — this is Sanctuary
+/// surfacing that.
+#[derive(Debug, Serialize)]
+struct SanctuaryStatus {
+    sibling_count: usize,
+    siblings: Vec<SanctuarySibling>,
+}
+
+#[derive(Debug, Serialize)]
+struct SanctuarySibling {
+    device_id: String,
+    address: String,
+}
+
 #[derive(Debug, Serialize)]
 struct PairingInfo {
     protocol_version: u8,
@@ -253,6 +270,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/device", get(get_device))
         .route("/api/v1/network", get(get_network))
         .route("/api/v1/mesh/peers", get(get_mesh_peers))
+        .route("/api/v1/sanctuary/status", get(get_sanctuary_status))
         .route("/api/v1/pairing/info", get(get_pairing_info))
         .route("/api/v1/pairing/start", post(start_pairing))
         .route(
@@ -415,6 +433,23 @@ async fn get_network(State(state): State<Arc<AppState>>) -> Json<NetworkInfo> {
 /// Directory involved at all (see `mesh.rs`). Read-only, same sensitivity
 /// tier as `/api/v1/network` — anyone who can already reach this Core's LAN
 /// port can see this.
+async fn get_sanctuary_status(State(state): State<Arc<AppState>>) -> Json<SanctuaryStatus> {
+    let siblings: Vec<SanctuarySibling> = state
+        .sibling_cache
+        .snapshot()
+        .into_iter()
+        .map(|sibling| SanctuarySibling {
+            device_id: sibling.device_id,
+            address: sibling.address,
+        })
+        .collect();
+
+    Json(SanctuaryStatus {
+        sibling_count: siblings.len(),
+        siblings,
+    })
+}
+
 async fn get_mesh_peers(State(state): State<Arc<AppState>>) -> Json<Vec<MeshPeer>> {
     Json(state.mesh_peers.snapshot())
 }
