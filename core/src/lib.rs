@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod com;
 pub mod compute;
 pub mod config;
