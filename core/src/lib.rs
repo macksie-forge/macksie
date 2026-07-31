@@ -106,6 +106,8 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         mesh::spawn_mesh_pruner(mesh_peers.clone());
     }
 
+    let mesh_enabled = config.mesh_enabled;
+
     let federation = match (&config.directory_url, &config.public_address) {
         (Some(directory_url), Some(public_address)) => {
             let client = FederationClient::new(directory_url.clone());
@@ -156,6 +158,10 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
 
     if bound.state().federation.is_some() {
         sync::spawn_periodic_sync(bound.state());
+    }
+
+    if mesh_enabled {
+        server::spawn_mesh_relay(bound.state());
     }
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);

@@ -15,7 +15,7 @@
 //! Message delivery to a known mesh peer reuses `federation::deliver_to_address`
 //! directly against the peer's LAN address — no Directory lookup needed.
 
-use crate::{crypto::DeviceKeys, error::AppResult};
+use crate::{crypto::DeviceKeys, error::AppResult, protocol::MacksieEnvelope};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -27,16 +27,29 @@ use std::{
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
-use tokio::net::UdpSocket;
+use tokio::{net::UdpSocket, sync::mpsc::UnboundedSender};
 
-/// UDP port used for mesh announcements. Distinct from the HTTP
+/// UDP port used for mesh presence announcements. Distinct from the HTTP
 /// `listen_port`/`lan_port` in `config.rs` — this is datagram broadcast
 /// traffic, not a request/response HTTP port.
 pub const MESH_ANNOUNCE_PORT: u16 = 47331;
 
+/// UDP port used for actual `MacksieEnvelope` relay traffic — kept
+/// separate from [`MESH_ANNOUNCE_PORT`] so presence broadcast (one small,
+/// fixed-shape struct) and envelope relay (arbitrary, protocol-versioned
+/// payloads) can evolve independently without a tagged wire format on the
+/// hot broadcast path.
+pub const MESH_RELAY_PORT: u16 = 47332;
+
 const ANNOUNCE_INTERVAL_SECS: u64 = 15;
 const STALE_AFTER_SECS: u64 = 90;
 const MAX_ANNOUNCEMENT_BYTES: usize = 2048;
+/// Generous enough for a relay-wrapped Message/Plaza/Kin envelope, not
+/// meant for Vault file bytes — those stay on the HTTP path. A datagram
+/// over this size is dropped rather than attempted, since UDP delivery
+/// gets unreliable well before this (fragmentation, NAT/firewall MTU
+/// quirks) — the caller falls back to HTTP relay in that case instead.
+const MAX_ENVELOPE_DATAGRAM_BYTES: usize = 16 * 1024;
 const PEER_CACHE_FILENAME: &str = "mesh_peers.json";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -342,6 +355,95 @@ fn handle_datagram(table: &MeshPeerTable, datagram: &[u8], sender: SocketAddr) -
     Ok(())
 }
 
+/// Extracts the bare IP from a [`MeshPeer::address`] (always stored as
+/// `http://{ip}:{port}` by [`handle_datagram`]) — the envelope relay path
+/// talks to the peer's [`MESH_RELAY_PORT`], not its HTTP port, so the
+/// scheme/port half of the stored address isn't what we want here.
+fn peer_ip(address: &str) -> Option<std::net::IpAddr> {
+    address
+        .strip_prefix("http://")?
+        .rsplit_once(':')
+        .and_then(|(host, _port)| host.parse().ok())
+}
+
+/// Sends a `MacksieEnvelope` (already wrapped for relay via
+/// `protocol::build_relay`) directly over UDP to a known mesh peer's
+/// [`MESH_RELAY_PORT`] — this is what makes relay actually flow over the
+/// mesh instead of only ever falling back to HTTP. Best-effort and
+/// fire-and-forget, matching the rest of mesh transport: a successful
+/// return means the datagram was handed to the local socket, not that the
+/// peer received or acted on it.
+pub async fn send_envelope_via_mesh(peer: &MeshPeer, envelope: &MacksieEnvelope) -> AppResult<()> {
+    let ip = peer_ip(&peer.address)
+        .ok_or_else(|| format!("Could not parse mesh peer address: {}", peer.address))?;
+
+    let payload = serde_json::to_vec(envelope)
+        .map_err(|error| format!("Could not serialize relay envelope: {error}"))?;
+
+    if payload.len() > MAX_ENVELOPE_DATAGRAM_BYTES {
+        return Err(format!(
+            "Relay envelope ({} bytes) exceeds the {MAX_ENVELOPE_DATAGRAM_BYTES} byte mesh \
+             datagram limit — falls back to HTTP relay instead",
+            payload.len()
+        ));
+    }
+
+    let socket = UdpSocket::bind("0.0.0.0:0")
+        .await
+        .map_err(|error| format!("Could not open a socket to relay on: {error}"))?;
+
+    socket
+        .send_to(&payload, (ip, MESH_RELAY_PORT))
+        .await
+        .map_err(|error| format!("Could not send relay envelope over mesh: {error}"))?;
+
+    Ok(())
+}
+
+/// Listens for `MacksieEnvelope`s relayed by other Cores over the mesh and
+/// forwards each successfully-decoded one to `envelope_tx` for processing
+/// (real processing — continuing the relay, or recognizing delivery —
+/// lives with `AppState` in `server.rs`, which this lower-level transport
+/// module deliberately doesn't depend on). Mirrors `spawn_mesh_listener`'s
+/// posture: a malformed or oversized datagram is dropped and logged, never
+/// allowed to take the listener down.
+pub fn spawn_mesh_relay_listener(envelope_tx: UnboundedSender<MacksieEnvelope>) {
+    tokio::spawn(async move {
+        let socket = match UdpSocket::bind(("0.0.0.0", MESH_RELAY_PORT)).await {
+            Ok(socket) => socket,
+            Err(error) => {
+                eprintln!("Mesh relay listener could not bind: {error}");
+                return;
+            }
+        };
+
+        let mut buffer = vec![0u8; MAX_ENVELOPE_DATAGRAM_BYTES];
+
+        loop {
+            let (length, sender) = match socket.recv_from(&mut buffer).await {
+                Ok(received) => received,
+                Err(error) => {
+                    eprintln!("Mesh relay listener read failed: {error}");
+                    continue;
+                }
+            };
+
+            match serde_json::from_slice::<MacksieEnvelope>(&buffer[..length]) {
+                Ok(envelope) => {
+                    if envelope_tx.send(envelope).is_err() {
+                        // Receiver dropped (Core shutting down) — nothing
+                        // left to hand envelopes to.
+                        return;
+                    }
+                }
+                Err(error) => {
+                    eprintln!("Ignored malformed relay envelope from {sender}: {error}");
+                }
+            }
+        }
+    });
+}
+
 /// Periodically drops mesh peers that have gone quiet, so a peer table
 /// never grows to reflect devices that left hours ago.
 pub fn spawn_mesh_pruner(table: std::sync::Arc<MeshPeerTable>) {
@@ -489,5 +591,112 @@ mod tests {
             .resolve("scarlett.macksie.com")
             .expect("peer must be resolvable");
         assert_eq!(peer.address, "http://192.168.1.50:7332");
+    }
+
+    fn test_envelope(keys: &DeviceKeys) -> MacksieEnvelope {
+        MacksieEnvelope::signed(
+            crate::protocol::MessageType::Heartbeat,
+            "maxwell.macksie.com".to_string(),
+            "device-m".to_string(),
+            None,
+            serde_json::json!({"alive": true}),
+            keys,
+        )
+        .expect("sign test envelope")
+    }
+
+    fn test_device_keys() -> DeviceKeys {
+        let dir = tempdir().expect("temp dir");
+        crate::crypto::load_or_create_device_keys(&dir.path().join("keys.json")).expect("keys")
+    }
+
+    #[test]
+    fn peer_ip_parses_stored_http_address() {
+        assert_eq!(
+            peer_ip("http://192.168.1.50:7332"),
+            Some("192.168.1.50".parse().unwrap())
+        );
+    }
+
+    #[test]
+    fn peer_ip_rejects_addresses_without_the_expected_scheme() {
+        assert!(peer_ip("192.168.1.50:7332").is_none());
+        assert!(peer_ip("not an address").is_none());
+    }
+
+    #[tokio::test]
+    async fn send_envelope_via_mesh_rejects_unparseable_peer_address() {
+        let keys = test_device_keys();
+        let envelope = test_envelope(&keys);
+
+        let peer = MeshPeer {
+            identity: "scarlett.macksie.com".to_string(),
+            device_id: "device-s".to_string(),
+            address: "not-a-real-address".to_string(),
+            public_key: "k".to_string(),
+            exchange_public_key: "x".to_string(),
+            last_seen_unix: now_unix(),
+        };
+
+        let error = send_envelope_via_mesh(&peer, &envelope)
+            .await
+            .expect_err("unparseable address must fail");
+        assert!(error.contains("Could not parse mesh peer address"));
+    }
+
+    #[tokio::test]
+    async fn send_envelope_via_mesh_rejects_oversized_envelope() {
+        let keys = test_device_keys();
+        let mut envelope = test_envelope(&keys);
+        // Not a validly-signed oversized envelope (that would need
+        // MAX_PAYLOAD_BYTES-sized signing, far larger than needed here) —
+        // just large enough post-serialization to trip the datagram-size
+        // guard, which runs before any signature is checked on send.
+        envelope.payload = serde_json::json!({"padding": "x".repeat(MAX_ENVELOPE_DATAGRAM_BYTES)});
+
+        let peer = MeshPeer {
+            identity: "scarlett.macksie.com".to_string(),
+            device_id: "device-s".to_string(),
+            address: "http://127.0.0.1:7332".to_string(),
+            public_key: "k".to_string(),
+            exchange_public_key: "x".to_string(),
+            last_seen_unix: now_unix(),
+        };
+
+        let error = send_envelope_via_mesh(&peer, &envelope)
+            .await
+            .expect_err("oversized envelope must be rejected");
+        assert!(error.contains("exceeds"));
+    }
+
+    #[tokio::test]
+    async fn spawn_mesh_relay_listener_forwards_decoded_envelopes() {
+        let keys = test_device_keys();
+        let envelope = test_envelope(&keys);
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        spawn_mesh_relay_listener(tx);
+
+        // Give the listener a moment to bind before sending.
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+        let peer = MeshPeer {
+            identity: "scarlett.macksie.com".to_string(),
+            device_id: "device-s".to_string(),
+            address: "http://127.0.0.1:7332".to_string(),
+            public_key: "k".to_string(),
+            exchange_public_key: "x".to_string(),
+            last_seen_unix: now_unix(),
+        };
+
+        send_envelope_via_mesh(&peer, &envelope)
+            .await
+            .expect("send must succeed");
+
+        let received = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+            .await
+            .expect("must receive before timeout")
+            .expect("channel must yield an envelope");
+        assert_eq!(received.envelope_id, envelope.envelope_id);
     }
 }

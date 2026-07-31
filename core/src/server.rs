@@ -2112,7 +2112,15 @@ async fn post_protocol_reconcile(
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
-/// POST /api/v1/protocol/relay — accepts an envelope for forwarding.
+/// Outcome of processing a Relay envelope, shared by the HTTP endpoint and
+/// the real UDP mesh relay path (see [`spawn_mesh_relay`]) — both transports
+/// funnel into [`process_relay_envelope`] so relay/loop/TTL logic lives in
+/// exactly one place regardless of which wire it arrived on.
+pub(crate) enum RelayOutcome {
+    Delivered,
+    Forwarded(Vec<String>),
+}
+
 /// Verifies the relay, checks for loops, decrements TTL, and floods to
 /// every currently known mesh peer — not just the first one seen.
 ///
@@ -2128,25 +2136,30 @@ async fn post_protocol_reconcile(
 /// "relay if we happen to be lucky" — the envelope's own TTL and
 /// loop-detection (`trace`) already exist specifically to make flooding
 /// safe, they just weren't being used for anything before this.
-async fn post_protocol_relay(
-    State(state): State<Arc<AppState>>,
-    Json(envelope): Json<MacksieEnvelope>,
-) -> ApiResult<Value> {
+///
+/// Real gap closed here (2026-07-31): forwarding used to always go over
+/// HTTP even though every candidate in `peers` came from `mesh_peers`, the
+/// UDP-discovered peer table — so "mesh relay" never actually touched the
+/// mesh. Each peer is now tried over real UDP first
+/// (`mesh::send_envelope_via_mesh`, straight to their `MESH_RELAY_PORT`),
+/// falling back to HTTP only if the mesh send itself errors (peer address
+/// didn't parse, or the envelope was too large for a datagram).
+pub(crate) async fn process_relay_envelope(
+    state: &Arc<AppState>,
+    envelope: MacksieEnvelope,
+) -> Result<RelayOutcome, String> {
     if envelope.message_type != MessageType::Relay {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Expected Relay message type"));
+        return Err("Expected Relay message type".to_string());
     }
 
     // Check if the inner message is for us
     if envelope.is_delivered_to(&state.identity.identity) {
-        return Ok(Json(serde_json::json!({
-            "status": "delivered",
-            "envelope_id": envelope.envelope_id
-        })));
+        return Ok(RelayOutcome::Delivered);
     }
 
     let peers = state.mesh_peers.snapshot();
     if peers.is_empty() {
-        return Err(api_error(StatusCode::NOT_FOUND, "No route to recipient"));
+        return Err("No route to recipient".to_string());
     }
 
     let next_hops: Vec<String> = peers.iter().map(|p| p.device_id.clone()).collect();
@@ -2172,31 +2185,76 @@ async fn post_protocol_relay(
             Err(_) => break,
         };
 
-        let sent = state
-            .http
-            .post(format!("{}/api/v1/protocol/relay", peer.address))
-            .timeout(std::time::Duration::from_secs(3))
-            .json(&relayed)
-            .send()
-            .await;
+        let sent_over_mesh = crate::mesh::send_envelope_via_mesh(peer, &relayed)
+            .await
+            .is_ok();
 
-        if sent.is_ok() {
+        let sent = sent_over_mesh
+            || state
+                .http
+                .post(format!("{}/api/v1/protocol/relay", peer.address))
+                .timeout(std::time::Duration::from_secs(3))
+                .json(&relayed)
+                .send()
+                .await
+                .is_ok();
+
+        if sent {
             forwarded_to.push(peer.device_id.clone());
         }
     }
 
     if forwarded_to.is_empty() {
-        return Err(api_error(
-            StatusCode::BAD_GATEWAY,
-            "Could not reach any mesh peer to relay through",
-        ));
+        return Err("Could not reach any mesh peer to relay through".to_string());
     }
 
-    Ok(Json(serde_json::json!({
-        "status": "forwarded",
-        "envelope_id": envelope.envelope_id,
-        "forwarded_to": forwarded_to
-    })))
+    Ok(RelayOutcome::Forwarded(forwarded_to))
+}
+
+/// POST /api/v1/protocol/relay — HTTP entry point for [`process_relay_envelope`].
+async fn post_protocol_relay(
+    State(state): State<Arc<AppState>>,
+    Json(envelope): Json<MacksieEnvelope>,
+) -> ApiResult<Value> {
+    let envelope_id = envelope.envelope_id.clone();
+
+    match process_relay_envelope(&state, envelope).await {
+        Ok(RelayOutcome::Delivered) => Ok(Json(serde_json::json!({
+            "status": "delivered",
+            "envelope_id": envelope_id
+        }))),
+        Ok(RelayOutcome::Forwarded(forwarded_to)) => Ok(Json(serde_json::json!({
+            "status": "forwarded",
+            "envelope_id": envelope_id,
+            "forwarded_to": forwarded_to
+        }))),
+        Err(error) if error == "Expected Relay message type" => {
+            Err(api_error(StatusCode::BAD_REQUEST, error))
+        }
+        Err(error) if error == "No route to recipient" => {
+            Err(api_error(StatusCode::NOT_FOUND, error))
+        }
+        Err(error) => Err(api_error(StatusCode::BAD_GATEWAY, error)),
+    }
+}
+
+/// Spawns the real UDP mesh relay path: binds `MESH_RELAY_PORT` via
+/// `mesh::spawn_mesh_relay_listener` and, for every envelope it decodes,
+/// runs the exact same [`process_relay_envelope`] logic the HTTP endpoint
+/// uses — envelopes addressed to us are simply consumed (there's no HTTP
+/// caller to answer with a "delivered" status here), and everything else
+/// continues its journey through the mesh/HTTP fallback chain.
+pub(crate) fn spawn_mesh_relay(state: Arc<AppState>) {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    crate::mesh::spawn_mesh_relay_listener(tx);
+
+    tokio::spawn(async move {
+        while let Some(envelope) = rx.recv().await {
+            if let Err(error) = process_relay_envelope(&state, envelope).await {
+                eprintln!("Mesh relay processing failed: {error}");
+            }
+        }
+    });
 }
 
 /// POST /api/v1/protocol/discover — capability-based node discovery.
