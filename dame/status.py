@@ -205,8 +205,41 @@ def ollama_section() -> Section:
     return s
 
 
+def _http_status(url: str, timeout: int = TIMEOUT_FAST) -> str:
+    ok, out = _run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", str(timeout), url])
+    if not ok or not out.strip().isdigit():
+        return "unreachable"
+    return out.strip()
+
+
+def protocol_section() -> Section:
+    """Macksie-the-protocol's own health, not just this machine's — public site
+    reachability plus whether this node's own Core is actually running."""
+    s = Section("Macksie protocol")
+
+    ok, active = _run(["systemctl", "--user", "is-active", "macksie-core.service"])
+    if ok and active.strip() == "active":
+        s.lines.append("this node's macksie-core: active ✓")
+    else:
+        s.ok = False
+        s.lines.append(f"⚠ this node's macksie-core: {active.strip() or 'not running'}")
+
+    for site in ("maxwell.macksie.com", "scarlett.macksie.com", "git.macksie.com"):
+        code = _http_status(f"https://{site}")
+        if code == "200":
+            s.lines.append(f"{site}: up (200) ✓")
+        elif code == "unreachable":
+            s.ok = False
+            s.lines.append(f"⚠ {site}: unreachable")
+        else:
+            s.ok = False
+            s.lines.append(f"⚠ {site}: HTTP {code}")
+    return s
+
+
 def gather_all() -> list[Section]:
     checks = [
+        protocol_section,  # first — the whole point of the dashboard
         disk_section,
         git_section,
         backup_section,

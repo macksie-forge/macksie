@@ -13,17 +13,25 @@ import sys
 from pathlib import Path
 
 from . import backends, memory, status
-from .ui import Spinner, console, print_answer, print_banner, print_error, print_status_report
+from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 
 HELP_TEXT = """\
 Commands:
-  /status         real system check: disk, backups, git, server, secrets
-  /model NAME     pin a backend: claude, codex, ollama, or auto (default)
-  /reset          clear the current conversation and start fresh
-  /help           this message
-  /exit, /quit    leave DAME
+  status, refresh    redraw the Macksie protocol dashboard
+  model NAME         pin a backend: claude, codex, ollama, or auto (default)
+  reset              clear the current conversation and start fresh
+  help               this message
+  exit, quit         leave DAME
+(the /-prefixed spellings still work too)
 Anything else is sent to the agent as a coding/ops request.\
 """
+
+
+def show_dashboard() -> None:
+    with Spinner(label="DAME") as spinner:
+        spinner.note("reading the Kingdom's vitals...")
+        sections = status.gather_all()
+    render_dashboard(sections)
 
 
 class Session:
@@ -77,6 +85,8 @@ class Session:
 def repl(cwd: Path) -> None:
     session = Session(cwd)
     print_banner(session.summary_line())
+    show_dashboard()
+    console.print("[dim]Type a coding/ops request, 'status' to refresh the board, 'help' for commands.[/dim]\n")
     while True:
         try:
             line = console.input("[bold green]you>[/bold green] ")
@@ -84,27 +94,25 @@ def repl(cwd: Path) -> None:
             console.print()
             break
         line = line.strip()
+        cmd = line.lstrip("/")
         if not line:
             continue
-        if line in ("/exit", "/quit"):
+        if cmd in ("exit", "quit"):
             break
-        if line == "/help":
+        if cmd == "help":
             console.print(HELP_TEXT)
             continue
-        if line == "/status":
-            with Spinner(label="DAME") as spinner:
-                spinner.note("checking your system...")
-                text = status.as_text()
-            print_status_report(text)
+        if cmd in ("status", "refresh", "dashboard"):
+            show_dashboard()
             continue
-        if line == "/reset":
+        if cmd == "reset":
             for b in session.backends.values():
                 b.reset()
             session.last_used = None
             console.print("[dim]conversation reset.[/dim]")
             continue
-        if line.startswith("/model"):
-            parts = line.split(maxsplit=1)
+        if cmd.startswith("model"):
+            parts = cmd.split(maxsplit=1)
             choice = parts[1].strip() if len(parts) > 1 else ""
             if choice in ("auto", ""):
                 session.pinned = None

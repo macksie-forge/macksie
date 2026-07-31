@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import threading
 
+from rich.columns import Columns
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
@@ -31,8 +32,8 @@ BANNER = r"""
 
 def print_banner(backend_summary: str) -> None:
     console.print(f"[bold yellow]{BANNER}[/bold yellow]")
-    console.print(f"[dim]{backend_summary}[/dim]")
-    console.print("[dim]Type a request, /status for a system check, /help for commands, /exit to quit.[/dim]\n")
+    console.print("[dim]terminal home for the Macksie protocol[/dim]")
+    console.print(f"[dim]{backend_summary}[/dim]\n")
 
 
 def print_answer(text: str) -> None:
@@ -45,6 +46,21 @@ def print_error(text: str) -> None:
 
 def print_status_report(text: str) -> None:
     console.print(Panel(Text(text), border_style="cyan", title="[bold]System status[/bold]", title_align="left"))
+
+
+def render_dashboard(sections) -> None:
+    """The 'terminal OS' home screen: one bordered panel per status section,
+    laid out in a grid, colored by whether that section is clean or flagged."""
+    panels = []
+    for sec in sections:
+        style = "green" if sec.ok else "yellow"
+        mark = "OK" if sec.ok else "!!"
+        body = Text("\n".join(sec.lines) or "(nothing to report)")
+        panels.append(
+            Panel(body, title=f"[bold]{mark} {sec.title}[/bold]", border_style=style, width=76)
+        )
+    console.print(Columns(panels, equal=False, expand=False))
+    console.print()
 
 
 class Spinner:
