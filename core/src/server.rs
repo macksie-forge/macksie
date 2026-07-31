@@ -2113,8 +2113,21 @@ async fn post_protocol_reconcile(
 }
 
 /// POST /api/v1/protocol/relay — accepts an envelope for forwarding.
-/// Verifies the relay, checks for loops, decrements TTL, and either
-/// delivers locally or forwards to the next hop.
+/// Verifies the relay, checks for loops, decrements TTL, and floods to
+/// every currently known mesh peer — not just the first one seen.
+///
+/// Real bug fixed here (2026-07-31): this previously only ever tried
+/// `peers.first()`, so relay silently died any time that one arbitrary
+/// peer wasn't actually on the path to the recipient — with no retry
+/// against any other known peer. It also built the forwarding URL as
+/// `format!("http://{}/...", peer.address)`, but `peer.address` already
+/// includes its own `http://` scheme (see `mesh.rs`'s own test), so the
+/// request always went to a malformed double-scheme URL and never had a
+/// chance of succeeding even against that first peer. Flooding to every
+/// known peer is also what actually makes this "mesh relay" rather than
+/// "relay if we happen to be lucky" — the envelope's own TTL and
+/// loop-detection (`trace`) already exist specifically to make flooding
+/// safe, they just weren't being used for anything before this.
 async fn post_protocol_relay(
     State(state): State<Arc<AppState>>,
     Json(envelope): Json<MacksieEnvelope>,
@@ -2131,31 +2144,59 @@ async fn post_protocol_relay(
         })));
     }
 
-    // Forward to mesh peers if we can't deliver locally
     let peers = state.mesh_peers.snapshot();
-    if let Some(peer) = peers.first() {
-        let relayed = envelope
-            .prepare_relay(
-                &state.device.device_id.to_string(),
-                peers.iter().map(|p| p.device_id.clone()).collect(),
-            )
-            .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Relay loop or TTL exhausted"))?;
+    if peers.is_empty() {
+        return Err(api_error(StatusCode::NOT_FOUND, "No route to recipient"));
+    }
 
-        let _ = state
+    let next_hops: Vec<String> = peers.iter().map(|p| p.device_id.clone()).collect();
+    let my_identity = state.identity.identity.clone();
+    let my_device_id = state.device.device_id.to_string();
+    let mut forwarded_to = Vec::new();
+
+    for peer in &peers {
+        // build_relay wraps `envelope` in a new outer envelope signed by
+        // this node, rather than mutating and re-sending it under the
+        // original signature — see build_relay's own doc comment for why
+        // that's the only sound option once we're not the original signer.
+        let relayed = match crate::protocol::build_relay(
+            &my_identity,
+            &my_device_id,
+            &envelope,
+            next_hops.clone(),
+            &state.device_keys,
+        ) {
+            Ok(relayed) => relayed,
+            // TTL exhausted or we're already in the trace — true for every
+            // peer this round, no point trying the rest.
+            Err(_) => break,
+        };
+
+        let sent = state
             .http
-            .post(format!("http://{}/api/v1/protocol/relay", peer.address))
+            .post(format!("{}/api/v1/protocol/relay", peer.address))
+            .timeout(std::time::Duration::from_secs(3))
             .json(&relayed)
             .send()
             .await;
 
-        Ok(Json(serde_json::json!({
-            "status": "forwarded",
-            "envelope_id": envelope.envelope_id,
-            "next_hop": peer.device_id
-        })))
-    } else {
-        Err(api_error(StatusCode::NOT_FOUND, "No route to recipient"))
+        if sent.is_ok() {
+            forwarded_to.push(peer.device_id.clone());
+        }
     }
+
+    if forwarded_to.is_empty() {
+        return Err(api_error(
+            StatusCode::BAD_GATEWAY,
+            "Could not reach any mesh peer to relay through",
+        ));
+    }
+
+    Ok(Json(serde_json::json!({
+        "status": "forwarded",
+        "envelope_id": envelope.envelope_id,
+        "forwarded_to": forwarded_to
+    })))
 }
 
 /// POST /api/v1/protocol/discover — capability-based node discovery.

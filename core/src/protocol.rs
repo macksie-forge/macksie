@@ -208,8 +208,6 @@ impl MacksieEnvelope {
             ));
         }
 
-        let payload_hash = blake3::hash(&payload_bytes).to_hex().to_string();
-
         let mut envelope = Self {
             protocol: MACKSIE_PROTOCOL_VERSION,
             envelope_id: Uuid::new_v4().to_string(),
@@ -225,10 +223,24 @@ impl MacksieEnvelope {
             signature: "pending".to_string(),
         };
 
-        let proof = envelope.proof_bytes(&payload_hash)?;
-        envelope.signature = keys.sign_base64(&proof);
+        envelope.resign(keys)?;
 
         Ok(envelope)
+    }
+
+    /// Recomputes and applies the signature for the envelope's current
+    /// field values. Route/trace/ttl/payload are all part of the signed
+    /// proof (see `proof_bytes`), so this must run *after* every field is
+    /// in its final state — call it again any time you mutate an envelope
+    /// post-construction (as `build_relay` does) rather than assuming the
+    /// signature from `signed()` still applies.
+    fn resign(&mut self, keys: &DeviceKeys) -> AppResult<()> {
+        let payload_bytes = serde_json::to_vec(&self.payload)
+            .map_err(|e| format!("Could not serialize payload: {e}"))?;
+        let payload_hash = blake3::hash(&payload_bytes).to_hex().to_string();
+        let proof = self.proof_bytes(&payload_hash)?;
+        self.signature = keys.sign_base64(&proof);
+        Ok(())
     }
 
     /// Verifies the envelope's signature against a trusted public key.
@@ -428,7 +440,17 @@ pub fn build_reconcile_response(
 
 /// Wraps an inner envelope for relay through the mesh. The outer
 /// envelope is signed by the relay node; the inner envelope retains
-/// the original sender's signature.
+/// the original sender's signature untouched (it's carried as opaque
+/// payload, never mutated) — this is *why* wrapping rather than
+/// in-place mutation is the only sound way to relay a signed envelope
+/// without the original signer's private key: route/trace/ttl are part
+/// of what gets signed (see `proof_bytes`), so any node that isn't the
+/// original signer can only add its own new, honestly-labeled layer on
+/// top, never edit the original's signed fields and keep them valid.
+///
+/// TTL-exhaustion and loop-detection reuse `prepare_relay`'s existing
+/// checks against the *inner* envelope's own route/trace/ttl, rather
+/// than duplicating that logic here.
 pub fn build_relay(
     relay_identity: &str,
     relay_device_id: &str,
@@ -436,6 +458,10 @@ pub fn build_relay(
     next_hops: Vec<String>,
     keys: &DeviceKeys,
 ) -> AppResult<MacksieEnvelope> {
+    let prepped = inner
+        .prepare_relay(relay_device_id, next_hops)
+        .ok_or_else(|| "Relay loop detected or TTL exhausted".to_string())?;
+
     let inner_json = serde_json::to_value(inner)
         .map_err(|e| format!("Could not serialize inner envelope: {e}"))?;
 
@@ -448,10 +474,16 @@ pub fn build_relay(
         keys,
     )?;
 
-    relay.route = next_hops;
-    relay.ttl = inner.ttl.saturating_sub(1);
-    relay.trace = inner.trace.clone();
-    relay.trace.push(relay_device_id.to_string());
+    relay.route = prepped.route;
+    relay.ttl = prepped.ttl;
+    relay.trace = prepped.trace;
+
+    // route/trace/ttl just changed after `signed()` already computed a
+    // signature over their old values — re-sign so the outer envelope's
+    // own signature actually matches what it's carrying now (real bug,
+    // 2026-07-31: the old code returned an envelope whose self-signature
+    // could never verify).
+    relay.resign(keys)?;
 
     Ok(relay)
 }
