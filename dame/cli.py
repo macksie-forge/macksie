@@ -351,7 +351,10 @@ def repl(cwd: Path) -> None:
     session_backends = session.backends
     print_banner(session.summary_line())
     show_dashboard()
-    console.print("[dim]Type a request, /status for the board, /help for commands, /scout for AI research.[/dim]\n")
+    # Show the plan on boot — Dame always knows what to work on next
+    _show_plan()
+    console.print("[dim]Type a request, /status for the board, /help for commands.[/dim]")
+    console.print("[dim]Say 'implement the protocol' or 'make yourself smarter' and she gets to work.[/dim]\n")
     while True:
         try:
             line = console.input("[bold yellow]⚔[/bold yellow] [bold]dame>[/bold] ")

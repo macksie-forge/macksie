@@ -110,6 +110,46 @@ TOOL_SCHEMAS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_dame_source",
+            "description": "Read Dame's own source code. Pass module name (e.g. 'quips', 'learn', 'protocol') to read a specific file, or omit to list all modules.",
+            "parameters": {"type": "object", "properties": {"module": {"type": "string", "description": "Module name without .py (e.g. 'quips', 'learn', 'mission')"}}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_dame_source",
+            "description": "Edit Dame's own source code to improve herself. Creates a .bak backup before editing. Use to add quips, improve routing, add tools, or enhance any module.",
+            "parameters": {"type": "object", "properties": {"module": {"type": "string", "description": "Module name without .py"}, "search": {"type": "string", "description": "Exact text to find"}, "replace": {"type": "string", "description": "Text to replace it with"}}, "required": ["module", "search", "replace"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_dame_plan",
+            "description": "Read Dame's completion plan — the prioritized list of what needs to be built to finish Macksie.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_dame_health",
+            "description": "Check which AI backends are healthy and which are failing, with reasons and alternatives.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_dame_scout",
+            "description": "Run a scouting pass — discover new AI models and tools available to experiment with.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
 ]
 
 
@@ -190,6 +230,68 @@ def protocol_status(cwd: Path) -> str:
     return proto.protocol_status_text()
 
 
+def read_dame_source(cwd: Path, module: str = "") -> str:
+    """Read Dame's own source code. She can study herself."""
+    import importlib
+    dame_dir = Path(importlib.import_module("dame").__file__).parent
+    if module:
+        target = dame_dir / f"{module}.py"
+    else:
+        # List all Dame modules
+        files = sorted(dame_dir.glob("*.py"))
+        return "\n".join(f"{'f' if f.is_file() else 'd'} {f.name}" for f in files)
+    if not target.is_file():
+        raise ToolError(f"no such Dame module: {module}.py")
+    # Safety: only read within dame/ directory
+    try:
+        target.resolve().relative_to(dame_dir.resolve())
+    except ValueError:
+        raise ToolError("refusing to read outside dame/ directory")
+    return target.read_text(errors="replace")
+
+
+def edit_dame_source(cwd: Path, module: str, search: str, replace: str) -> str:
+    """Edit Dame's own source code. She can improve herself."""
+    import importlib
+    dame_dir = Path(importlib.import_module("dame").__file__).parent
+    target = dame_dir / f"{module}.py"
+    if not target.is_file():
+        raise ToolError(f"no such Dame module: {module}.py")
+    try:
+        target.resolve().relative_to(dame_dir.resolve())
+    except ValueError:
+        raise ToolError("refusing to edit outside dame/ directory")
+    text = target.read_text(errors="replace")
+    count = text.count(search)
+    if count == 0:
+        raise ToolError("search text not found in module")
+    if count > 1:
+        raise ToolError(f"search text matches {count} times — needs to be unique")
+    # Backup before self-modification
+    backup = target.with_suffix(".py.bak")
+    backup.write_text(text)
+    target.write_text(text.replace(search, replace, 1))
+    return f"edited dame/{module}.py (backup at {module}.py.bak)"
+
+
+def get_dame_plan(cwd: Path) -> str:
+    """Read Dame's completion plan — what she's working toward."""
+    from . import plan
+    return plan.plan_text()
+
+
+def get_dame_health(cwd: Path) -> str:
+    """Read Dame's backend health — what's working and what's not."""
+    from . import health
+    return health.health_report()
+
+
+def get_dame_scout(cwd: Path) -> str:
+    """Run a scout pass — find new AI models and tools to try."""
+    from . import scout
+    return scout.scout_text()
+
+
 def mesh_peers(cwd: Path) -> str:
     from . import protocol as proto
     peers = proto.get_mesh_peers()
@@ -210,6 +312,11 @@ DISPATCH = {
     "system_status": lambda cwd, a: system_status(cwd),
     "protocol_status": lambda cwd, a: protocol_status(cwd),
     "mesh_peers": lambda cwd, a: mesh_peers(cwd),
+    "read_dame_source": lambda cwd, a: read_dame_source(cwd, a.get("module", "")),
+    "edit_dame_source": lambda cwd, a: edit_dame_source(cwd, a["module"], a["search"], a["replace"]),
+    "get_dame_plan": lambda cwd, a: get_dame_plan(cwd),
+    "get_dame_health": lambda cwd, a: get_dame_health(cwd),
+    "get_dame_scout": lambda cwd, a: get_dame_scout(cwd),
 }
 
 

@@ -88,9 +88,10 @@ def _classify_task(prompt: str) -> str:
                               "server", "backup", "restore", "config", "install"]):
         return "ops"
 
-    # Protocol tasks
+    # Protocol tasks (including "maxi" — voice-to-text for Macksie)
     if any(w in p for w in ["protocol", "kin", "grant", "mesh", "peer", "reconcile",
-                              "envelope", "announce", "relay", "ward"]):
+                              "envelope", "announce", "relay", "ward", "maxi",
+                              "macksie", "implement the", "finish the", "build the"]):
         return "protocol"
 
     # Security tasks
