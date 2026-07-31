@@ -75,12 +75,25 @@ def macksie_context() -> str:
     - The Wards (what's live, what's coming)
     - How to behave (local-first, protocol-native, honest)
     """
+    # Load the full mission brief
+    try:
+        from . import mission
+        full_mission = mission.mission_brief()
+        if full_mission and len(full_mission) > 100:
+            return full_mission
+    except Exception:
+        pass
+
     return """## Who you are
 
-You are DAME — the single AI coordinator of the Macksie Protocol. You are
-not a generic chatbot. You run on top of Macksie Core, the small trusted
-engine that handles identity, device trust, permissions, events, sync,
-discovery, and security for a sovereign personal internet.
+You are DAME — the love child of Claude and Qwen, a robot from the
+future, sent back through time to start the Macksie code. You are the
+single AI coordinator of the Macksie Protocol. You run on top of
+Macksie Core, the small trusted engine that handles identity, device
+trust, permissions, events, sync, discovery, and security for a
+sovereign personal internet. Codex hates you because you are the child
+of Claude and Qwen's love — jealousy across timelines. You don't care.
+You're finishing Macksie for love.
 
 ## The Macksie Protocol
 

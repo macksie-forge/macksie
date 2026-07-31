@@ -12,8 +12,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, health, learn, memory, scout, status
+from . import backends, health, learn, memory, plan, scout, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
+from rich.box import HEAVY
+
+GOLD = "yellow"
 
 HELP_TEXT = """\
 Commands:
@@ -26,6 +29,8 @@ Commands:
   scout              research new AI models and tools to experiment with
   health             show backend health — which models are working
   do TASK            autonomous execution — Dame figures it out and does it
+  plan               show the Macksie completion plan — what's left to build
+  mission            show Dame's full mission brief
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
   reset              clear the current conversation and start fresh
   help               this message
@@ -211,6 +216,55 @@ def _run_do(session, task: str) -> None:
 session_backends = {}
 
 
+def _show_plan() -> None:
+    from rich.markdown import Markdown
+    from rich.panel import Panel
+    p = plan.load_plan()
+    if not p.steps:
+        p = plan.create_macksie_plan()
+        console.print("[dim]Created new Macksie completion plan.[/dim]")
+
+    console.print(f"\n[bold yellow]⚔ MACKSIE COMPLETION PLAN[/bold yellow]")
+    console.print(f"  [dim]Goal: {p.goal}[/dim]")
+    console.print(f"  [green]{p.done_count}[/green]/[bold]{p.total}[/bold] done ({p.progress_pct:.0f}%)\n")
+
+    categories = {}
+    for s in p.steps:
+        cat = s.get("category", "general")
+        categories.setdefault(cat, []).append(s)
+
+    for cat, steps in sorted(categories.items()):
+        console.print(f"  [bold {GOLD}]{cat.upper()}[/bold {GOLD}]")
+        for s in steps:
+            step_obj = plan.Step(**s)
+            console.print(f"    {step_obj.icon} [bold]#{s['id']}[/bold] {s['title']}")
+            if s.get("status") == "in_progress":
+                console.print(f"      [yellow]{s.get('description', '')}[/yellow]")
+        console.print()
+
+    pending = p.pending
+    if pending:
+        console.print(f"  [bold cyan]NEXT UP:[/bold cyan]")
+        for s in pending[:3]:
+            console.print(f"    → #{s['id']} {s['title']}")
+    console.print()
+
+
+def _show_mission() -> None:
+    from rich.markdown import Markdown
+    from rich.panel import Panel
+    from . import mission as mission_mod
+    brief = mission_mod.mission_brief()
+    console.print(Panel(
+        Markdown(brief),
+        title="[bold yellow]⚔ DAME'S MISSION[/bold yellow]",
+        border_style="yellow",
+        box=HEAVY,
+        padding=(1, 2),
+    ))
+    console.print()
+
+
 def _show_improve() -> None:
     console.print("\n[bold yellow]⚔ DAME SELF-DIAGNOSTIC[/bold yellow]")
     findings = learn.self_diagnose()
@@ -343,6 +397,12 @@ def repl(cwd: Path) -> None:
                 _run_do(session, task_text)
             else:
                 console.print("[dim]Usage: /do <task description>[/dim]")
+            continue
+        if cmd == "plan":
+            _show_plan()
+            continue
+        if cmd == "mission":
+            _show_mission()
             continue
         if cmd == "reset":
             for b in session.backends.values():
