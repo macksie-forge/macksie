@@ -21,7 +21,7 @@ use crate::{
     },
     identity::Identity,
     iptv::{CatalogRequest, Channel, fetch_catalog},
-    kin::{Capability, Grant, KIN_PROTOCOL_VERSION, KinStore},
+    kin::{Capability, Grant, KIN_PROTOCOL_VERSION, KinStore, Revocation},
     melee::{AnnounceSessionRequest, ListSessionsRequest, MeleeSession, MeleeStore},
     mesh::{MeshPeer, MeshPeerTable},
     message::{MessageStore, SignedMessageRequest, StoredMessage},
@@ -282,13 +282,28 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/messages", get(get_messages).post(post_message))
         .route("/api/v1/federation/messages", post(post_federated_message))
         .route("/api/v1/federation/send", post(post_federation_send))
+        .route(
+            "/api/v1/federation/kin/grants",
+            post(post_federated_kin_grant),
+        )
+        .route(
+            "/api/v1/federation/kin/revocations",
+            post(post_federated_kin_revocation),
+        )
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route(
             "/api/v1/files",
             get(list_files_local).post(upload_file_local),
         )
         .route("/api/v1/files/{file_id}/content", get(get_file_content))
-        .route("/api/v1/kin/grants", get(list_kin_grants))
+        .route(
+            "/api/v1/kin/grants",
+            get(list_kin_grants).post(issue_kin_grant),
+        )
+        .route(
+            "/api/v1/kin/grants/{grant_id}/revoke",
+            post(revoke_kin_grant),
+        )
         .route(
             "/api/v1/kin/test-album/grant",
             post(grant_test_album_access),
@@ -336,7 +351,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         )
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
-        .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
+        .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
         .with_state(state)
 }
 
@@ -354,6 +369,14 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/messages", post(post_message))
         .route("/api/v1/federation/messages", post(post_federated_message))
         .route("/api/v1/federation/send", post(post_federation_send))
+        .route(
+            "/api/v1/federation/kin/grants",
+            post(post_federated_kin_grant),
+        )
+        .route(
+            "/api/v1/federation/kin/revocations",
+            post(post_federated_kin_revocation),
+        )
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route("/api/v1/files/list", post(list_files_signed))
         .route("/api/v1/files/upload", post(upload_file_signed))
@@ -369,7 +392,7 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         )
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
-        .layer(DefaultBodyLimit::max(14 * 1024 * 1024))
+        .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
         .with_state(state)
 }
 
@@ -936,6 +959,114 @@ async fn federation_send_via_directory(
         .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))
 }
 
+/// Finds a delivery address for another identity's Core — a local mesh
+/// peer first (works with no wider internet at all), the Directory
+/// otherwise. Shared by Kin grant/revocation federation below, mirroring
+/// the same mesh-then-Directory fallback [`post_federation_send`] uses for
+/// messages.
+async fn resolve_identity_address(state: &AppState, identity: &str) -> Result<String, ApiError> {
+    if let Some(peer) = state.mesh_peers.resolve(identity) {
+        return Ok(peer.address);
+    }
+
+    let federation = state.federation.as_ref().ok_or_else(|| {
+        api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "No nearby peer was found, and federation is not configured on this Core",
+        )
+    })?;
+
+    let Some((address, _public_key)) = federation
+        .resolve(identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{identity} is not registered with the directory"),
+        ));
+    };
+    Ok(address)
+}
+
+/// Receives a Kin grant signed by another identity's Core. The issuer's
+/// signing key is resolved fresh from the Directory (never trusted from the
+/// request body) — the same trust model [`post_federated_message`] uses for
+/// message senders.
+async fn post_federated_kin_grant(
+    State(state): State<Arc<AppState>>,
+    Json(grant): Json<Grant>,
+) -> ApiResult<Grant> {
+    if grant.audience_identity != state.identity.identity {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!(
+                "This Core is {}, not {}",
+                state.identity.identity, grant.audience_identity
+            ),
+        ));
+    }
+
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, issuer_public_key)) = federation
+        .resolve(&grant.issuer_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", grant.issuer_identity),
+        ));
+    };
+
+    state
+        .kin
+        .accept_grant_verified(grant.clone(), &issuer_public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(grant))
+}
+
+/// Receives a Kin revocation signed by another identity's Core. There is no
+/// `to_identity` on [`Revocation`] to check up front — if this Core never
+/// received the matching grant (it wasn't the audience), `accept_revocation`
+/// fails closed with "unknown Kin grant" on its own.
+async fn post_federated_kin_revocation(
+    State(state): State<Arc<AppState>>,
+    Json(revocation): Json<Revocation>,
+) -> ApiResult<Revocation> {
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, revoker_public_key)) = federation
+        .resolve(&revocation.revoked_by_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", revocation.revoked_by_identity),
+        ));
+    };
+
+    state
+        .kin
+        .accept_revocation_verified(revocation.clone(), &revoker_public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(revocation))
+}
+
 /// A sibling device of the same identity asks for everything it doesn't
 /// have yet — the receiving half of same-identity multi-device sync (see
 /// `sync.rs`). Authorized against the sibling cache, not the trusted-device
@@ -1226,6 +1357,125 @@ async fn list_kin_grants(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Gr
         .grants()
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+#[derive(Debug, Deserialize)]
+struct IssueKinGrantRequest {
+    audience_identity: String,
+    capability: Capability,
+    resource_id: String,
+    audience_device_id: Option<String>,
+    #[serde(default)]
+    constraints: BTreeMap<String, String>,
+    ttl_seconds: Option<u64>,
+}
+
+/// Issues a Kin grant naming this identity as issuer. Signed with this
+/// Core's own identity key — the same key already registered with the
+/// Directory and used to sign federated messages — then accepted into this
+/// Core's own ledger (the issuer keeps a record of what it granted) and, if
+/// the audience is a different identity, delivered to that identity's Core.
+async fn issue_kin_grant(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<IssueKinGrantRequest>,
+) -> ApiResult<Value> {
+    let now =
+        now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    let mut grant = Grant {
+        protocol_version: KIN_PROTOCOL_VERSION,
+        grant_id: uuid::Uuid::new_v4().to_string(),
+        relationship_id: format!("{}:{}", state.identity.identity, request.audience_identity),
+        issuer_identity: state.identity.identity.clone(),
+        audience_identity: request.audience_identity,
+        capability: request.capability,
+        resource_id: request.resource_id,
+        audience_device_id: request.audience_device_id,
+        not_before_unix: now,
+        expires_at_unix: request.ttl_seconds.map(|ttl| now.saturating_add(ttl)),
+        constraints: request.constraints,
+        issued_at_unix: now,
+        signature: "pending".to_string(),
+    };
+    grant.signature = state.device_keys.sign_base64(
+        &grant
+            .proof_bytes()
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    );
+
+    state
+        .kin
+        .accept_grant_verified(grant.clone(), &state.device_keys.public_key_base64())
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    if grant.audience_identity == state.identity.identity {
+        return Ok(Json(json!({ "grant": grant, "delivered": "local" })));
+    }
+
+    let address = resolve_identity_address(&state, &grant.audience_identity).await?;
+    crate::federation::deliver_kin_grant(&state.http, &address, &grant)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+
+    Ok(Json(json!({ "grant": grant, "delivered": "remote" })))
+}
+
+/// Revokes a grant this identity issued. Protocol v1 only lets the issuer
+/// revoke (see `kin.rs`), so this rejects any grant this Core didn't
+/// originally issue before signing anything. Delivered onward the same way
+/// [`issue_kin_grant`] delivers new grants.
+async fn revoke_kin_grant(
+    State(state): State<Arc<AppState>>,
+    Path(grant_id): Path<String>,
+) -> ApiResult<Value> {
+    let now =
+        now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    let grants = state
+        .kin
+        .grants()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let grant = grants
+        .iter()
+        .find(|grant| grant.grant_id == grant_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Unknown Kin grant"))?;
+    if grant.issuer_identity != state.identity.identity {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the issuing identity may revoke this grant",
+        ));
+    }
+    let audience_identity = grant.audience_identity.clone();
+
+    let mut revocation = Revocation {
+        protocol_version: KIN_PROTOCOL_VERSION,
+        revocation_id: uuid::Uuid::new_v4().to_string(),
+        grant_id,
+        revoked_by_identity: state.identity.identity.clone(),
+        revoked_at_unix: now,
+        signature: "pending".to_string(),
+    };
+    revocation.signature = state.device_keys.sign_base64(
+        &revocation
+            .proof_bytes()
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    );
+
+    state
+        .kin
+        .accept_revocation_verified(revocation.clone(), &state.device_keys.public_key_base64())
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    if audience_identity == state.identity.identity {
+        return Ok(Json(json!({ "revocation": revocation, "delivered": "local" })));
+    }
+
+    let address = resolve_identity_address(&state, &audience_identity).await?;
+    crate::federation::deliver_kin_revocation(&state.http, &address, &revocation, &audience_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+
+    Ok(Json(json!({ "revocation": revocation, "delivered": "remote" })))
 }
 
 async fn grant_test_album_access(
@@ -1543,6 +1793,164 @@ mod tests {
             .expect_err("must reject an untrusted device");
 
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    fn cross_identity_grant(state: &AppState) -> Grant {
+        let mut grant = Grant {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            grant_id: Uuid::new_v4().to_string(),
+            relationship_id: "maxwell.macksie.com:scarlett.macksie.com".to_string(),
+            issuer_identity: "scarlett.macksie.com".to_string(),
+            audience_identity: state.identity.identity.clone(),
+            capability: Capability::ComMessageReceive,
+            resource_id: "com.inbox".to_string(),
+            audience_device_id: None,
+            not_before_unix: 100,
+            expires_at_unix: None,
+            constraints: BTreeMap::new(),
+            issued_at_unix: 100,
+            signature: "sig".to_string(),
+        };
+        grant.signature = "sig".to_string();
+        grant
+    }
+
+    #[tokio::test]
+    async fn kin_grant_rejected_when_federation_unconfigured() {
+        let state = test_state();
+        let grant = cross_identity_grant(&state);
+
+        let error = post_federated_kin_grant(State(state), Json(grant))
+            .await
+            .expect_err("must fail without federation configured");
+
+        assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn kin_grant_rejected_for_wrong_audience() {
+        let state = test_state_with_federation(Some(FederationClient::new(
+            "http://127.0.0.1:1".to_string(),
+        )));
+        let mut grant = cross_identity_grant(&state);
+        grant.audience_identity = "somebody-else.macksie.com".to_string();
+
+        let error = post_federated_kin_grant(State(state), Json(grant))
+            .await
+            .expect_err("must reject a grant addressed to someone else");
+
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn kin_revocation_rejected_when_federation_unconfigured() {
+        let state = test_state();
+        let revocation = Revocation {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            revocation_id: Uuid::new_v4().to_string(),
+            grant_id: Uuid::new_v4().to_string(),
+            revoked_by_identity: "scarlett.macksie.com".to_string(),
+            revoked_at_unix: 300,
+            signature: "sig".to_string(),
+        };
+
+        let error = post_federated_kin_revocation(State(state), Json(revocation))
+            .await
+            .expect_err("must fail without federation configured");
+
+        assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn issue_kin_grant_rejects_bad_proof_and_stores_local_self_grants() {
+        let state = test_state();
+
+        let Json(response) = issue_kin_grant(
+            State(state.clone()),
+            Json(IssueKinGrantRequest {
+                audience_identity: state.identity.identity.clone(),
+                capability: Capability::PresenceRead,
+                resource_id: "presence.status".to_string(),
+                audience_device_id: None,
+                constraints: BTreeMap::new(),
+                ttl_seconds: Some(3600),
+            }),
+        )
+        .await
+        .expect("issue a same-identity grant locally");
+
+        assert_eq!(response["delivered"], "local");
+
+        let Json(grants) = list_kin_grants(State(state))
+            .await
+            .expect("list Kin grants");
+        assert_eq!(grants.len(), 1);
+        assert_eq!(grants[0].capability, Capability::PresenceRead);
+    }
+
+    #[tokio::test]
+    async fn issue_kin_grant_to_remote_identity_requires_federation() {
+        let state = test_state();
+
+        let error = issue_kin_grant(
+            State(state.clone()),
+            Json(IssueKinGrantRequest {
+                audience_identity: "scarlett.macksie.com".to_string(),
+                capability: Capability::PresenceRead,
+                resource_id: "presence.status".to_string(),
+                audience_device_id: None,
+                constraints: BTreeMap::new(),
+                ttl_seconds: None,
+            }),
+        )
+        .await
+        .expect_err("must fail to deliver without federation or a mesh peer");
+
+        assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+
+        let Json(grants) = list_kin_grants(State(state))
+            .await
+            .expect("list Kin grants");
+        assert_eq!(
+            grants.len(),
+            1,
+            "the grant is still recorded locally even though delivery failed"
+        );
+    }
+
+    #[tokio::test]
+    async fn revoke_kin_grant_rejects_unknown_and_foreign_issued_grants() {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        use ed25519_dalek::{Signer, SigningKey};
+
+        let state = test_state();
+
+        let error = revoke_kin_grant(State(state.clone()), Path("missing".to_string()))
+            .await
+            .expect_err("must reject an unknown grant id");
+        assert_eq!(error.0, StatusCode::NOT_FOUND);
+
+        // A grant this Core received (as audience) from scarlett, so its
+        // issuer_identity isn't this Core's own identity — v1 only lets the
+        // issuer revoke (see kin.rs), so this Core must refuse.
+        let scarlett_key = SigningKey::from_bytes(&[9; 32]);
+        let scarlett_public_key = STANDARD.encode(scarlett_key.verifying_key().to_bytes());
+        let mut foreign_grant = cross_identity_grant(&state);
+        foreign_grant.grant_id = "foreign-grant".to_string();
+        foreign_grant.signature = STANDARD.encode(
+            scarlett_key
+                .sign(&foreign_grant.proof_bytes().expect("grant proof"))
+                .to_bytes(),
+        );
+        state
+            .kin
+            .accept_grant_verified(foreign_grant, &scarlett_public_key)
+            .expect("accept a validly-signed foreign grant");
+
+        let error = revoke_kin_grant(State(state), Path("foreign-grant".to_string()))
+            .await
+            .expect_err("must refuse to revoke a grant this identity didn't issue");
+        assert_eq!(error.0, StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

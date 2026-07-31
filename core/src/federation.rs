@@ -1,4 +1,8 @@
-use crate::{crypto::DeviceKeys, error::AppResult};
+use crate::{
+    crypto::DeviceKeys,
+    error::AppResult,
+    kin::{Grant, Revocation},
+};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -309,6 +313,66 @@ pub async fn deliver_to_address(
     if !response.status().is_success() {
         let text = response.text().await.unwrap_or_default();
         return Err(format!("{to_identity}'s Core rejected the message: {text}"));
+    }
+
+    Ok(())
+}
+
+/// Delivers an already-signed Kin grant to the audience identity's Core.
+/// Unlike [`deliver_to_address`], a Kin [`Grant`] is self-authenticating
+/// (see `kin.rs`'s `proof_bytes`/`signature`), so there is no extra signing
+/// step here — this is a plain authenticated delivery.
+pub async fn deliver_kin_grant(http: &reqwest::Client, address: &str, grant: &Grant) -> AppResult<()> {
+    let url = format!(
+        "{}/api/v1/federation/kin/grants",
+        address.trim_end_matches('/')
+    );
+
+    let response = http
+        .post(&url)
+        .json(grant)
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach {}'s Core: {error}", grant.audience_identity))?;
+
+    if !response.status().is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!(
+            "{}'s Core rejected the grant: {text}",
+            grant.audience_identity
+        ));
+    }
+
+    Ok(())
+}
+
+/// Delivers an already-signed Kin revocation to the audience identity's
+/// Core. `audience_identity` isn't carried on [`Revocation`] itself (only
+/// the revoker is), so the caller — which already looked up the original
+/// grant to find where to deliver — passes it through for error messages.
+pub async fn deliver_kin_revocation(
+    http: &reqwest::Client,
+    address: &str,
+    revocation: &Revocation,
+    audience_identity: &str,
+) -> AppResult<()> {
+    let url = format!(
+        "{}/api/v1/federation/kin/revocations",
+        address.trim_end_matches('/')
+    );
+
+    let response = http
+        .post(&url)
+        .json(revocation)
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach {audience_identity}'s Core: {error}"))?;
+
+    if !response.status().is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!(
+            "{audience_identity}'s Core rejected the revocation: {text}"
+        ));
     }
 
     Ok(())
