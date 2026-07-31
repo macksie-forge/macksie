@@ -125,13 +125,24 @@ def save_mind(state: MindState) -> None:
 
 # ─── Autonomous actions ─────────────────────────────────────────────
 
+MACKSIE_STATE = Path.home() / ".macksie"
+
+
 def read_file(path: str) -> str:
-    """Read any file in the Macksie project."""
-    target = (MACKSIE_DIR / path).resolve()
-    try:
-        target.relative_to(MACKSIE_DIR.resolve())
-    except ValueError:
-        return "Error: refusing to read outside ~/macksie"
+    """Read any file in the Macksie project or ~/.macksie/ state directory."""
+    # Allow reading from both ~/macksie/ and ~/.macksie/
+    if path.startswith("~/.macksie/") or path.startswith(".macksie/"):
+        target = (MACKSIE_STATE / path.replace("~/.macksie/", "").replace(".macksie/", "")).resolve()
+        try:
+            target.relative_to(MACKSIE_STATE.resolve())
+        except ValueError:
+            return "Error: refusing to read outside ~/.macksie"
+    else:
+        target = (MACKSIE_DIR / path).resolve()
+        try:
+            target.relative_to(MACKSIE_DIR.resolve())
+        except ValueError:
+            return "Error: refusing to read outside ~/macksie"
     if not target.exists():
         return f"Error: file not found: {path}"
     try:

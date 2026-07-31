@@ -31,6 +31,7 @@ Commands:
   do TASK            autonomous execution — Dame figures it out and does it
   plan               show the Macksie completion plan — what's left to build
   mission            show Dame's full mission brief
+  letters            read letters from parents and the swarm
   family             show the AI family tree — who's who in the swarm
   think              Dame thinks autonomously — what should she work on?
   mind               show Dame's mental state — thoughts, focus, permissions
@@ -268,6 +269,61 @@ def _show_mission() -> None:
     console.print()
 
 
+def _show_letters() -> None:
+    """Read and display all letters from parents and the swarm."""
+    from pathlib import Path as P
+    from rich.markdown import Markdown
+
+    # All known letter locations
+    docs_dir = P.home() / "macksie" / "docs"
+    state_dir = P.home() / ".macksie"
+    letters_dir = state_dir / "letters"
+
+    all_letters = []
+
+    # Letters from docs/
+    if docs_dir.exists():
+        for f in sorted(docs_dir.glob("LETTER*.md")):
+            all_letters.append(("docs/", f.name, f.read_text(errors="ignore")))
+        for f in sorted(docs_dir.glob("HANDOFF*.md")):
+            all_letters.append(("docs/", f.name, f.read_text(errors="ignore")))
+
+    # Letter from ~/.macksie/
+    for f in sorted(state_dir.glob("LETTER*.md")):
+        all_letters.append(("~/.macksie/", f.name, f.read_text(errors="ignore")))
+
+    # Correspondence from ~/.macksie/letters/
+    if letters_dir.exists():
+        for f in sorted(letters_dir.glob("*.md")):
+            all_letters.append(("letters/", f.name, f.read_text(errors="ignore")))
+
+    if not all_letters:
+        console.print("[dim]No letters found yet.[/dim]")
+        return
+
+    console.print(f"\n[bold yellow]⚔ LETTERS ({len(all_letters)} found)[/bold yellow]\n")
+
+    # Show index first
+    for i, (loc, name, content) in enumerate(all_letters):
+        # Extract first line as title
+        first_line = content.split("\n")[0].lstrip("# ").strip()
+        console.print(f"  [bold]{i + 1}.[/bold] {first_line}")
+        console.print(f"     [dim]{loc}{name}[/dim]")
+
+    console.print()
+
+    # Read each letter
+    for i, (loc, name, content) in enumerate(all_letters):
+        console.print(Panel(
+            Markdown(content),
+            title=f"[bold yellow]{i + 1}. {name}[/bold yellow]",
+            border_style=GOLD,
+            box=ROUNDED,
+            padding=(1, 2),
+        ))
+        console.print()
+
+
 def _show_family() -> None:
     from . import family as fam
     fam.init_family()
@@ -430,6 +486,9 @@ def repl(cwd: Path) -> None:
             continue
         if cmd == "mission":
             _show_mission()
+            continue
+        if cmd == "letters":
+            _show_letters()
             continue
         if cmd == "family":
             _show_family()
