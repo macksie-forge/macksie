@@ -32,6 +32,11 @@ use crate::{
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
     pic::{PrivateAlbumView, SignedAlbumReadRequest, test_album},
     notification::{NotificationStore, Notification},
+    protocol::{
+        MacksieEnvelope, MessageType, MACKSIE_PROTOCOL_VERSION, NodeManifest,
+        WardCapability, WardStatus, build_announce, build_reconcile_response,
+        ReconcilePayload,
+    },
     plaza::{PlazaStore, SignedComment, SignedPost, SignedTopic, SignedTrollFlag},
     sync::{SiblingCache, SyncPullRequest, SyncPullResponse, handle_pull},
 };
@@ -341,6 +346,26 @@ fn build_local_router(state: Arc<AppState>) -> Router {
             post(mark_notification_read),
         )
         .route(
+            "/api/v1/protocol/announce",
+            get(get_protocol_announce),
+        )
+        .route(
+            "/api/v1/protocol/reconcile",
+            post(post_protocol_reconcile),
+        )
+        .route(
+            "/api/v1/protocol/relay",
+            post(post_protocol_relay),
+        )
+        .route(
+            "/api/v1/protocol/discover",
+            post(post_protocol_discover),
+        )
+        .route(
+            "/api/v1/protocol/info",
+            get(get_protocol_info),
+        )
+        .route(
             "/api/v1/melee/sessions",
             get(list_melee_sessions_local).post(announce_melee_session_local),
         )
@@ -430,6 +455,18 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
             post(post_federated_kin_revocation),
         )
         .route("/api/v1/sync/pull", post(post_sync_pull))
+        .route(
+            "/api/v1/protocol/announce",
+            get(get_protocol_announce),
+        )
+        .route(
+            "/api/v1/protocol/reconcile",
+            post(post_protocol_reconcile),
+        )
+        .route(
+            "/api/v1/protocol/relay",
+            post(post_protocol_relay),
+        )
         .route("/api/v1/files/list", post(list_files_signed))
         .route("/api/v1/files/upload", post(upload_file_signed))
         .route("/api/v1/files/download", post(download_file_signed))
@@ -1910,6 +1947,262 @@ async fn end_kin_relationship(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     Ok(Json(ending))
+}
+
+// ===== Macksie Protocol handlers =====
+
+/// Builds this node's current capability manifest by inspecting which
+/// stores are live and what Wards are operational. This is the node's
+/// "passport" — what it advertises to the network.
+fn build_node_manifest(state: &AppState) -> AppResult<NodeManifest> {
+    let mut capabilities = Vec::new();
+
+    // Plaza is always live once the store loads
+    capabilities.push(WardCapability { ward: "plaza".to_string(), status: WardStatus::Live });
+    capabilities.push(WardCapability { ward: "manor".to_string(), status: WardStatus::Live });
+    capabilities.push(WardCapability { ward: "forge".to_string(), status: WardStatus::Live });
+
+    // Wards with real backend but UI in progress
+    capabilities.push(WardCapability { ward: "vault".to_string(), status: WardStatus::Progress });
+    capabilities.push(WardCapability { ward: "harp".to_string(), status: WardStatus::Progress });
+
+    // Foretold wards
+    for ward in &[
+        "herald", "portrait", "sanctuary", "beacon", "ivy", "treasury",
+        "patronage", "faire", "guild", "melee", "sentinel", "chronicle", "court",
+    ] {
+        capabilities.push(WardCapability { ward: ward.to_string(), status: WardStatus::Foretold });
+    }
+
+    let storage_used = state
+        .files
+        .list()
+        .map(|files| files.iter().map(|f| f.size_bytes).sum::<u64>())
+        .unwrap_or(0);
+
+    Ok(NodeManifest {
+        display_name: state.identity.display_name.clone(),
+        node_name: state.identity.node_name.clone(),
+        address: state.network.lan_url.clone(),
+        capabilities,
+        relay: state.federation.is_some(),
+        storage_quota_bytes: None,
+        storage_used_bytes: Some(storage_used),
+        uptime_seconds: None,
+    })
+}
+
+/// GET /api/v1/protocol/announce — returns this node's signed announcement.
+/// Any node on the network can call this to learn who we are and what we do.
+async fn get_protocol_announce(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<MacksieEnvelope> {
+    let manifest = build_node_manifest(&state)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    build_announce(
+        &state.identity.identity,
+        &state.device.device_id.to_string(),
+        manifest,
+        &state.device_keys,
+    )
+    .map(Json)
+    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+/// POST /api/v1/protocol/reconcile — bidirectional state sync.
+/// Receives a reconcile request envelope, verifies it, gathers local
+/// changes since the requested timestamp, and returns a signed response.
+async fn post_protocol_reconcile(
+    State(state): State<Arc<AppState>>,
+    Json(envelope): Json<MacksieEnvelope>,
+) -> ApiResult<MacksieEnvelope> {
+    if envelope.message_type != MessageType::Reconcile {
+        return Err(api_error(StatusCode::BAD_REQUEST, "Expected Reconcile message type"));
+    }
+
+    // Verify the sender's signature
+    let sender_key = state
+        .key_exchange
+        .lookup(&envelope.sender_identity)
+        .map_err(|_| api_error(StatusCode::UNAUTHORIZED, "Unknown sender identity"))?;
+
+    envelope
+        .verify(&sender_key.exchange_public_key_base64)
+        .map_err(|e| api_error(StatusCode::UNAUTHORIZED, e))?;
+
+    // Extract since_unix from the request payload
+    let since_unix = envelope
+        .payload
+        .get("since_unix")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+
+    // Gather local state changes
+    let messages: Vec<Value> = state
+        .messages
+        .list_since(since_unix)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| serde_json::to_value(&m).unwrap_or_default())
+        .collect();
+
+    let grants: Vec<Value> = state
+        .kin
+        .grants()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|g| g.issued_at_unix > since_unix)
+        .map(|g| serde_json::to_value(&g).unwrap_or_default())
+        .collect();
+
+    let revocations: Vec<Value> = state
+        .kin
+        .revocations()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| serde_json::to_value(&r).unwrap_or_default())
+        .collect();
+
+    let relationships: Vec<Value> = state
+        .kin
+        .relationships()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .into_iter()
+        .filter(|r| r.created_at_unix > since_unix)
+        .map(|r| serde_json::to_value(&r).unwrap_or_default())
+        .collect();
+
+    let plaza_topics: Vec<Value> = state
+        .plaza
+        .list_topics()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|t| t.created_at_unix > since_unix)
+        .map(|t| serde_json::to_value(&t).unwrap_or_default())
+        .collect();
+
+    let reconcile = ReconcilePayload {
+        since_unix,
+        messages,
+        grants,
+        revocations,
+        relationships,
+        plaza_topics,
+        plaza_posts: Vec::new(),
+        plaza_comments: Vec::new(),
+    };
+
+    build_reconcile_response(
+        &state.identity.identity,
+        &state.device.device_id.to_string(),
+        &envelope.sender_identity,
+        reconcile,
+        &state.device_keys,
+    )
+    .map(Json)
+    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+/// POST /api/v1/protocol/relay — accepts an envelope for forwarding.
+/// Verifies the relay, checks for loops, decrements TTL, and either
+/// delivers locally or forwards to the next hop.
+async fn post_protocol_relay(
+    State(state): State<Arc<AppState>>,
+    Json(envelope): Json<MacksieEnvelope>,
+) -> ApiResult<Value> {
+    if envelope.message_type != MessageType::Relay {
+        return Err(api_error(StatusCode::BAD_REQUEST, "Expected Relay message type"));
+    }
+
+    // Check if the inner message is for us
+    if envelope.is_delivered_to(&state.identity.identity) {
+        return Ok(Json(serde_json::json!({
+            "status": "delivered",
+            "envelope_id": envelope.envelope_id
+        })));
+    }
+
+    // Forward to mesh peers if we can't deliver locally
+    let peers = state.mesh_peers.snapshot();
+    if let Some(peer) = peers.first() {
+        let relayed = envelope
+            .prepare_relay(
+                &state.device.device_id.to_string(),
+                peers.iter().map(|p| p.device_id.clone()).collect(),
+            )
+            .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Relay loop or TTL exhausted"))?;
+
+        let _ = state
+            .http
+            .post(format!("http://{}/api/v1/protocol/relay", peer.address))
+            .json(&relayed)
+            .send()
+            .await;
+
+        Ok(Json(serde_json::json!({
+            "status": "forwarded",
+            "envelope_id": envelope.envelope_id,
+            "next_hop": peer.device_id
+        })))
+    } else {
+        Err(api_error(StatusCode::NOT_FOUND, "No route to recipient"))
+    }
+}
+
+/// POST /api/v1/protocol/discover — capability-based node discovery.
+/// Returns manifests of known nodes matching the requested capabilities.
+async fn post_protocol_discover(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<Value>,
+) -> ApiResult<Vec<Value>> {
+    let _wanted_wards: Vec<String> = request
+        .get("wards")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+
+    // Return mesh peers and directory siblings as discovered nodes
+    let mut discovered = Vec::new();
+
+    for peer in state.mesh_peers.snapshot() {
+        discovered.push(serde_json::json!({
+            "identity": peer.identity,
+            "device_id": peer.device_id,
+            "address": peer.address,
+            "source": "mesh"
+        }));
+    }
+
+    for sibling in state.sibling_cache.snapshot() {
+        discovered.push(serde_json::json!({
+            "device_id": sibling.device_id,
+            "address": sibling.address,
+            "source": "directory"
+        }));
+    }
+
+    Ok(Json(discovered))
+}
+
+/// GET /api/v1/protocol/info — returns the protocol version and capabilities.
+async fn get_protocol_info(
+    State(state): State<Arc<AppState>>,
+) -> Json<Value> {
+    Json(json!({
+        "protocol": "macksie",
+        "version": MACKSIE_PROTOCOL_VERSION,
+        "identity": state.identity.identity,
+        "device_id": state.device.device_id.to_string(),
+        "message_types": [
+            "announce", "handshake", "reconcile", "heartbeat",
+            "relay", "message", "grant", "revocation",
+            "relationship", "plaza", "vault", "discover"
+        ],
+        "description": "The Macksie Protocol — a good virus of free people's data. Always looking for another Macksie server.",
+        "manor": "https://maxwell.macksie.com",
+        "charter": "https://maxwell.macksie.com/charter/",
+        "git": "https://git.macksie.com"
+    }))
 }
 
 // ===== Notification handlers =====

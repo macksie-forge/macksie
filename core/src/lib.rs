@@ -20,6 +20,7 @@ pub mod pairing;
 mod paths;
 pub mod pic;
 pub mod plaza;
+pub mod protocol;
 pub mod security_log;
 pub mod server;
 pub mod sync;
