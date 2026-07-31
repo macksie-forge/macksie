@@ -21,12 +21,18 @@ use crate::{
     },
     identity::Identity,
     iptv::{CatalogRequest, Channel, fetch_catalog},
-    kin::{Capability, Grant, KIN_PROTOCOL_VERSION, KinStore, Revocation},
+    kin::{
+        Capability, Grant, KIN_PROTOCOL_VERSION, KinStore, RelationshipDecision,
+        RelationshipEnding, RelationshipProposal, RelationshipRecord, RelationshipResponse,
+        RelationshipState, Revocation,
+    },
     melee::{AnnounceSessionRequest, ListSessionsRequest, MeleeSession, MeleeStore},
     mesh::{MeshPeer, MeshPeerTable},
     message::{MessageStore, SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
     pic::{PrivateAlbumView, SignedAlbumReadRequest, test_album},
+    notification::{NotificationStore, Notification},
+    plaza::{PlazaStore, SignedComment, SignedPost, SignedTopic, SignedTrollFlag},
     sync::{SiblingCache, SyncPullRequest, SyncPullResponse, handle_pull},
 };
 use axum::{
@@ -62,6 +68,8 @@ pub(crate) struct AppState {
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
     pub(crate) melee: MeleeStore,
+    pub(crate) plaza: PlazaStore,
+    pub(crate) notifications: NotificationStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
@@ -140,6 +148,8 @@ pub async fn bind(
     key_exchange: KeyExchangeStore,
     kin: KinStore,
     melee: MeleeStore,
+    plaza: PlazaStore,
+    notifications: NotificationStore,
     blocks: BlockStore,
     charters: CharterStore,
     moderation: ModerationStore,
@@ -177,6 +187,8 @@ pub async fn bind(
         key_exchange,
         kin,
         melee,
+        plaza,
+        notifications,
         blocks,
         charters,
         moderation,
@@ -309,8 +321,48 @@ fn build_local_router(state: Arc<AppState>) -> Router {
             post(grant_test_album_access),
         )
         .route(
+            "/api/v1/kin/relationships",
+            get(list_kin_relationships).post(propose_kin_relationship),
+        )
+        .route(
+            "/api/v1/kin/relationships/respond",
+            post(respond_kin_relationship),
+        )
+        .route(
+            "/api/v1/kin/relationships/end",
+            post(end_kin_relationship),
+        )
+        .route(
+            "/api/v1/notifications",
+            get(list_notifications),
+        )
+        .route(
+            "/api/v1/notifications/{notification_id}/read",
+            post(mark_notification_read),
+        )
+        .route(
             "/api/v1/melee/sessions",
             get(list_melee_sessions_local).post(announce_melee_session_local),
+        )
+        .route(
+            "/api/v1/plaza/topics",
+            get(list_plaza_topics).post(create_plaza_topic),
+        )
+        .route(
+            "/api/v1/plaza/topics/{topic_id}/posts",
+            get(list_plaza_posts).post(create_plaza_post),
+        )
+        .route(
+            "/api/v1/plaza/posts/{post_id}/comments",
+            get(list_plaza_comments).post(create_plaza_comment),
+        )
+        .route(
+            "/api/v1/plaza/posts/{post_id}/troll-flag",
+            post(troll_flag_plaza_post),
+        )
+        .route(
+            "/api/v1/plaza/troll-score/{identity}",
+            get(get_plaza_troll_score),
         )
         .route("/api/v1/pic/albums/test", get(get_test_album_local))
         .route(
@@ -389,6 +441,26 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/v1/melee/sessions/list",
             post(list_melee_sessions_signed),
+        )
+        .route(
+            "/api/v1/plaza/topics",
+            get(list_plaza_topics).post(create_plaza_topic),
+        )
+        .route(
+            "/api/v1/plaza/topics/{topic_id}/posts",
+            get(list_plaza_posts).post(create_plaza_post),
+        )
+        .route(
+            "/api/v1/plaza/posts/{post_id}/comments",
+            get(list_plaza_comments).post(create_plaza_comment),
+        )
+        .route(
+            "/api/v1/plaza/posts/{post_id}/troll-flag",
+            post(troll_flag_plaza_post),
+        )
+        .route(
+            "/api/v1/plaza/troll-score/{identity}",
+            get(get_plaza_troll_score),
         )
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
@@ -1382,10 +1454,35 @@ async fn issue_kin_grant(
     let now =
         now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
 
+    let relationship_id = if request.audience_identity == state.identity.identity {
+        format!("same-identity:{}", state.identity.identity)
+    } else {
+        let relationships = state
+            .kin
+            .relationships()
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        relationships
+            .into_iter()
+            .find(|relationship| {
+                relationship.state == RelationshipState::Active
+                    && relationship.parties_match(&state.identity.identity, &request.audience_identity)
+            })
+            .map(|relationship| relationship.relationship_id)
+            .ok_or_else(|| {
+                api_error(
+                    StatusCode::CONFLICT,
+                    format!(
+                        "No active Kin relationship with {} yet — propose and have them accept one before issuing a grant",
+                        request.audience_identity
+                    ),
+                )
+            })?
+    };
+
     let mut grant = Grant {
         protocol_version: KIN_PROTOCOL_VERSION,
         grant_id: uuid::Uuid::new_v4().to_string(),
-        relationship_id: format!("{}:{}", state.identity.identity, request.audience_identity),
+        relationship_id,
         issuer_identity: state.identity.identity.clone(),
         audience_identity: request.audience_identity,
         capability: request.capability,
@@ -1559,6 +1656,285 @@ fn now_unix_server() -> AppResult<u64> {
         .map_err(|error| format!("System clock is before Unix epoch: {error}"))
 }
 
+// ===== Plaza (The Wall) handlers =====
+
+#[derive(Deserialize)]
+struct CreateTopicRequest {
+    name: String,
+    rules: String,
+}
+
+#[derive(Deserialize)]
+struct CreatePostRequest {
+    body: String,
+}
+
+#[derive(Deserialize)]
+struct CreateCommentRequest {
+    body: String,
+    parent_comment_id: Option<String>,
+}
+
+async fn list_plaza_topics(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<SignedTopic>> {
+    state
+        .plaza
+        .list_topics()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn create_plaza_topic(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateTopicRequest>,
+) -> ApiResult<SignedTopic> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .plaza
+        .create_topic(
+            request.name,
+            &state.identity.identity,
+            request.rules,
+            now,
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn list_plaza_posts(
+    State(state): State<Arc<AppState>>,
+    Path(topic_id): Path<String>,
+) -> ApiResult<Vec<SignedPost>> {
+    state
+        .plaza
+        .list_posts(&topic_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn create_plaza_post(
+    State(state): State<Arc<AppState>>,
+    Path(topic_id): Path<String>,
+    Json(request): Json<CreatePostRequest>,
+) -> ApiResult<SignedPost> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .plaza
+        .create_post(
+            topic_id,
+            &state.identity.identity,
+            request.body,
+            now,
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn list_plaza_comments(
+    State(state): State<Arc<AppState>>,
+    Path(post_id): Path<String>,
+) -> ApiResult<Vec<SignedComment>> {
+    state
+        .plaza
+        .list_comments(&post_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn create_plaza_comment(
+    State(state): State<Arc<AppState>>,
+    Path(post_id): Path<String>,
+    Json(request): Json<CreateCommentRequest>,
+) -> ApiResult<SignedComment> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .plaza
+        .create_comment(
+            post_id,
+            request.parent_comment_id,
+            &state.identity.identity,
+            request.body,
+            now,
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn troll_flag_plaza_post(
+    State(state): State<Arc<AppState>>,
+    Path(post_id): Path<String>,
+) -> ApiResult<SignedTrollFlag> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .plaza
+        .troll_flag_post(&post_id, &state.identity.identity, now, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn get_plaza_troll_score(
+    State(state): State<Arc<AppState>>,
+    Path(identity): Path<String>,
+) -> ApiResult<Value> {
+    let score = state
+        .plaza
+        .troll_score(&identity)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(json!({ "identity": identity, "troll_score": score })))
+}
+
+// ===== Kin relationship handlers =====
+
+#[derive(Deserialize)]
+struct ProposeRelationshipRequest {
+    recipient_identity: String,
+    proposer_label: String,
+}
+
+#[derive(Deserialize)]
+struct RespondRelationshipRequest {
+    relationship_id: String,
+    responder_label: String,
+    accepted: bool,
+}
+
+#[derive(Deserialize)]
+struct EndRelationshipRequest {
+    relationship_id: String,
+}
+
+async fn list_kin_relationships(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<RelationshipRecord>> {
+    state
+        .kin
+        .relationships()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn propose_kin_relationship(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ProposeRelationshipRequest>,
+) -> ApiResult<RelationshipProposal> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let mut proposal = RelationshipProposal {
+        protocol_version: KIN_PROTOCOL_VERSION,
+        relationship_id: uuid::Uuid::new_v4().to_string(),
+        proposer_identity: state.identity.identity.clone(),
+        recipient_identity: request.recipient_identity,
+        proposer_label: request.proposer_label,
+        proposed_at_unix: now,
+        signature: "pending".to_string(),
+    };
+    proposal.signature = state.device_keys.sign_base64(
+        &proposal
+            .proof_bytes()
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    );
+
+    state
+        .kin
+        .accept_relationship_proposal_verified(
+            proposal.clone(),
+            &state.device_keys.public_key_base64(),
+        )
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(proposal))
+}
+
+async fn respond_kin_relationship(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<RespondRelationshipRequest>,
+) -> ApiResult<RelationshipResponse> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let mut response = RelationshipResponse {
+        protocol_version: KIN_PROTOCOL_VERSION,
+        relationship_id: request.relationship_id,
+        responder_identity: state.identity.identity.clone(),
+        responder_label: request.responder_label,
+        decision: if request.accepted {
+            RelationshipDecision::Accepted
+        } else {
+            RelationshipDecision::Declined
+        },
+        responded_at_unix: now,
+        signature: "pending".to_string(),
+    };
+    response.signature = state.device_keys.sign_base64(
+        &response
+            .proof_bytes()
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    );
+
+    state
+        .kin
+        .accept_relationship_response_verified(
+            response.clone(),
+            &state.device_keys.public_key_base64(),
+        )
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(response))
+}
+
+async fn end_kin_relationship(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<EndRelationshipRequest>,
+) -> ApiResult<RelationshipEnding> {
+    let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let mut ending = RelationshipEnding {
+        protocol_version: KIN_PROTOCOL_VERSION,
+        relationship_id: request.relationship_id,
+        ended_by_identity: state.identity.identity.clone(),
+        ended_at_unix: now,
+        signature: "pending".to_string(),
+    };
+    ending.signature = state.device_keys.sign_base64(
+        &ending
+            .proof_bytes()
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    );
+
+    state
+        .kin
+        .accept_relationship_ending_verified(
+            ending.clone(),
+            &state.device_keys.public_key_base64(),
+        )
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(ending))
+}
+
+// ===== Notification handlers =====
+
+async fn list_notifications(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<Notification>> {
+    state
+        .notifications
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn mark_notification_read(
+    State(state): State<Arc<AppState>>,
+    Path(notification_id): Path<String>,
+) -> ApiResult<Notification> {
+    state
+        .notifications
+        .mark_read(&notification_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
 fn trusted_device_public_key(state: &AppState, device_id: &str) -> Result<String, ApiError> {
     let trusted = state
         .pairing
@@ -1632,6 +2008,17 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-melee-test-{suffix}.json")),
             )
             .expect("test melee store"),
+            plaza: PlazaStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-topics-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-posts-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-troll-flags-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-comments-test-{suffix}.json")),
+            )
+            .expect("test plaza store"),
+            notifications: NotificationStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-notifications-test-{suffix}.json")),
+            )
+            .expect("test notification store"),
             blocks: BlockStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-blocks-test-{suffix}.json")),
             )
@@ -1795,6 +2182,60 @@ mod tests {
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
+    /// Establishes an Active Kin relationship between `state`'s own identity
+    /// and `other_identity` under the fixed ID `cross_identity_grant` and
+    /// friends already hardcode, using throwaway signing keys — this is test
+    /// setup, not a signature-verification test, so the keys' provenance
+    /// doesn't matter as long as both events verify against themselves.
+    fn establish_active_relationship(state: &AppState, other_identity: &str) {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        use ed25519_dalek::{Signer, SigningKey};
+        use crate::kin::{RelationshipDecision, RelationshipProposal, RelationshipResponse};
+
+        let proposer_key = SigningKey::from_bytes(&[3; 32]);
+        let proposer_public_key = STANDARD.encode(proposer_key.verifying_key().to_bytes());
+        let responder_key = SigningKey::from_bytes(&[4; 32]);
+        let responder_public_key = STANDARD.encode(responder_key.verifying_key().to_bytes());
+
+        let mut proposal = RelationshipProposal {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: format!("{}:{other_identity}", state.identity.identity),
+            proposer_identity: state.identity.identity.clone(),
+            recipient_identity: other_identity.to_string(),
+            proposer_label: "parent".to_string(),
+            proposed_at_unix: 10,
+            signature: "placeholder".to_string(),
+        };
+        proposal.signature = STANDARD.encode(
+            proposer_key
+                .sign(&proposal.proof_bytes().expect("proposal proof"))
+                .to_bytes(),
+        );
+        state
+            .kin
+            .accept_relationship_proposal_verified(proposal, &proposer_public_key)
+            .expect("propose relationship");
+
+        let mut response = RelationshipResponse {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: format!("{}:{other_identity}", state.identity.identity),
+            responder_identity: other_identity.to_string(),
+            responder_label: "child".to_string(),
+            decision: RelationshipDecision::Accepted,
+            responded_at_unix: 20,
+            signature: "placeholder".to_string(),
+        };
+        response.signature = STANDARD.encode(
+            responder_key
+                .sign(&response.proof_bytes().expect("response proof"))
+                .to_bytes(),
+        );
+        state
+            .kin
+            .accept_relationship_response_verified(response, &responder_public_key)
+            .expect("accept relationship");
+    }
+
     fn cross_identity_grant(state: &AppState) -> Grant {
         let mut grant = Grant {
             protocol_version: KIN_PROTOCOL_VERSION,
@@ -1891,6 +2332,7 @@ mod tests {
     #[tokio::test]
     async fn issue_kin_grant_to_remote_identity_requires_federation() {
         let state = test_state();
+        establish_active_relationship(&state, "scarlett.macksie.com");
 
         let error = issue_kin_grant(
             State(state.clone()),
@@ -1933,6 +2375,7 @@ mod tests {
         // A grant this Core received (as audience) from scarlett, so its
         // issuer_identity isn't this Core's own identity — v1 only lets the
         // issuer revoke (see kin.rs), so this Core must refuse.
+        establish_active_relationship(&state, "scarlett.macksie.com");
         let scarlett_key = SigningKey::from_bytes(&[9; 32]);
         let scarlett_public_key = STANDARD.encode(scarlett_key.verifying_key().to_bytes());
         let mut foreign_grant = cross_identity_grant(&state);

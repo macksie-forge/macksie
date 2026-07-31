@@ -226,6 +226,87 @@ impl SignedTrollFlag {
     }
 }
 
+const MAX_COMMENT_BODY_BYTES: usize = 8 * 1024;
+
+/// A signed reply to a post or another comment. `parent_comment_id` is
+/// `None` for top-level replies to the post itself, forming a two-level
+/// thread (post → comments → replies) that mirrors the milestone's
+/// "posts, comments, replies" requirement without unbounded nesting.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct SignedComment {
+    pub protocol_version: u8,
+    pub comment_id: String,
+    pub post_id: String,
+    pub parent_comment_id: Option<String>,
+    pub author_identity: String,
+    pub body: String,
+    pub created_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct CommentProof<'a> {
+    protocol_version: u8,
+    comment_id: &'a str,
+    post_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent_comment_id: Option<&'a str>,
+    author_identity: &'a str,
+    body: &'a str,
+    created_at_unix: u64,
+}
+
+impl SignedComment {
+    pub fn signed(
+        post_id: String,
+        parent_comment_id: Option<String>,
+        author_identity: String,
+        body: String,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<Self> {
+        if body.trim().is_empty() || body.len() > MAX_COMMENT_BODY_BYTES {
+            return Err(format!(
+                "Comment body must be between 1 and {MAX_COMMENT_BODY_BYTES} bytes"
+            ));
+        }
+        let mut comment = Self {
+            protocol_version: PLAZA_PROTOCOL_VERSION,
+            comment_id: Uuid::new_v4().to_string(),
+            post_id,
+            parent_comment_id,
+            author_identity,
+            body,
+            created_at_unix,
+            signature: String::new(),
+        };
+        comment.signature = keys.sign_base64(&comment.proof_bytes()?);
+        Ok(comment)
+    }
+
+    pub fn verify(&self, author_public_key_base64: &str) -> AppResult<()> {
+        verify_signature(
+            author_public_key_base64,
+            &self.signature,
+            &self.proof_bytes()?,
+            "Comment",
+        )
+    }
+
+    fn proof_bytes(&self) -> AppResult<Vec<u8>> {
+        serde_json::to_vec(&CommentProof {
+            protocol_version: self.protocol_version,
+            comment_id: &self.comment_id,
+            post_id: &self.post_id,
+            parent_comment_id: self.parent_comment_id.as_deref(),
+            author_identity: &self.author_identity,
+            body: &self.body,
+            created_at_unix: self.created_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize comment proof: {error}"))
+    }
+}
+
 fn require_label(value: &str, label: &str, max_bytes: usize) -> AppResult<()> {
     if value.trim().is_empty() || value.len() > max_bytes {
         return Err(format!(
@@ -275,16 +356,23 @@ struct TrollFlagFile {
     items: Vec<SignedTrollFlag>,
 }
 
-/// File-backed store for topics, posts, and troll flags. Mirrors
+#[derive(Default, Deserialize, Serialize)]
+struct CommentFile {
+    items: Vec<SignedComment>,
+}
+
+/// File-backed store for topics, posts, comments, and troll flags. Mirrors
 /// `GovernanceStore`'s persistence pattern (JSON file per collection,
 /// `Mutex`-guarded in-memory copy, 0600 permissions).
 pub struct PlazaStore {
     topics_path: PathBuf,
     posts_path: PathBuf,
     troll_flags_path: PathBuf,
+    comments_path: PathBuf,
     topics: Mutex<Vec<SignedTopic>>,
     posts: Mutex<Vec<SignedPost>>,
     troll_flags: Mutex<Vec<SignedTrollFlag>>,
+    comments: Mutex<Vec<SignedComment>>,
 }
 
 impl PlazaStore {
@@ -292,17 +380,21 @@ impl PlazaStore {
         topics_path: PathBuf,
         posts_path: PathBuf,
         troll_flags_path: PathBuf,
+        comments_path: PathBuf,
     ) -> AppResult<Self> {
         let topics = load_json::<TopicFile>(&topics_path)?.items;
         let posts = load_json::<PostFile>(&posts_path)?.items;
         let troll_flags = load_json::<TrollFlagFile>(&troll_flags_path)?.items;
+        let comments = load_json::<CommentFile>(&comments_path)?.items;
         Ok(Self {
             topics_path,
             posts_path,
             troll_flags_path,
+            comments_path,
             topics: Mutex::new(topics),
             posts: Mutex::new(posts),
             troll_flags: Mutex::new(troll_flags),
+            comments: Mutex::new(comments),
         })
     }
 
@@ -393,6 +485,74 @@ impl PlazaStore {
             .collect())
     }
 
+    pub fn create_comment(
+        &self,
+        post_id: String,
+        parent_comment_id: Option<String>,
+        author_identity: &str,
+        body: String,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<SignedComment> {
+        {
+            let posts = self
+                .posts
+                .lock()
+                .map_err(|_| "Posts lock failed".to_string())?;
+            if !posts.iter().any(|p| p.post_id == post_id) {
+                return Err("Post not found".to_string());
+            }
+        }
+        if let Some(ref parent_id) = parent_comment_id {
+            let comments = self
+                .comments
+                .lock()
+                .map_err(|_| "Comments lock failed".to_string())?;
+            let parent = comments
+                .iter()
+                .find(|c| c.comment_id == *parent_id)
+                .ok_or_else(|| "Parent comment not found".to_string())?;
+            if parent.post_id != post_id {
+                return Err("Parent comment belongs to a different post".to_string());
+            }
+            if parent.parent_comment_id.is_some() {
+                return Err("Cannot nest replies deeper than two levels".to_string());
+            }
+        }
+        let comment = SignedComment::signed(
+            post_id,
+            parent_comment_id,
+            author_identity.to_string(),
+            body,
+            created_at_unix,
+            keys,
+        )?;
+        let mut comments = self
+            .comments
+            .lock()
+            .map_err(|_| "Comments lock failed".to_string())?;
+        comments.push(comment.clone());
+        save_json(
+            &self.comments_path,
+            &CommentFile {
+                items: comments.clone(),
+            },
+        )?;
+        Ok(comment)
+    }
+
+    pub fn list_comments(&self, post_id: &str) -> AppResult<Vec<SignedComment>> {
+        let comments = self
+            .comments
+            .lock()
+            .map_err(|_| "Comments lock failed".to_string())?;
+        Ok(comments
+            .iter()
+            .filter(|c| c.post_id == post_id)
+            .cloned()
+            .collect())
+    }
+
     pub fn troll_flag_post(
         &self,
         post_id: &str,
@@ -452,6 +612,16 @@ impl PlazaStore {
     }
 }
 
+pub fn load_plaza_store(base_dir: Option<&Path>) -> AppResult<PlazaStore> {
+    let dir = crate::paths::state_dir(base_dir)?;
+    PlazaStore::load_from_paths(
+        dir.join("topics.json"),
+        dir.join("posts.json"),
+        dir.join("troll_flags.json"),
+        dir.join("comments.json"),
+    )
+}
+
 fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T> {
     if !path.exists() {
         return Ok(T::default());
@@ -504,6 +674,7 @@ mod tests {
             directory.path().join("topics.json"),
             directory.path().join("posts.json"),
             directory.path().join("troll_flags.json"),
+            directory.path().join("comments.json"),
         )
         .expect("plaza store");
         (directory, store)
@@ -630,11 +801,91 @@ mod tests {
     }
 
     #[test]
+    fn comments_thread_two_levels() {
+        let (_dir, store) = test_store();
+        let author_keys = keys("maxwell");
+        let replier_keys = keys("scarlett");
+
+        let topic = store
+            .create_topic(
+                "Discussion".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1_800_000_000,
+                &author_keys,
+            )
+            .expect("create topic");
+        let post = store
+            .create_post(
+                topic.topic_id,
+                "maxwell.macksie.com",
+                "What do you think?".to_string(),
+                1_800_000_001,
+                &author_keys,
+            )
+            .expect("create post");
+
+        let comment = store
+            .create_comment(
+                post.post_id.clone(),
+                None,
+                "scarlett.macksie.com",
+                "Love it!".to_string(),
+                1_800_000_002,
+                &replier_keys,
+            )
+            .expect("create comment");
+        comment
+            .verify(&replier_keys.public_key_base64())
+            .expect("verifies");
+
+        let reply = store
+            .create_comment(
+                post.post_id.clone(),
+                Some(comment.comment_id.clone()),
+                "maxwell.macksie.com",
+                "Thanks!".to_string(),
+                1_800_000_003,
+                &author_keys,
+            )
+            .expect("create reply");
+        reply.verify(&author_keys.public_key_base64()).expect("verifies");
+
+        let deep_error = store
+            .create_comment(
+                post.post_id.clone(),
+                Some(reply.comment_id),
+                "scarlett.macksie.com",
+                "Too deep".to_string(),
+                1_800_000_004,
+                &replier_keys,
+            )
+            .expect_err("must reject third-level nesting");
+        assert!(deep_error.contains("two levels"));
+
+        let all = store.list_comments(&post.post_id).expect("list");
+        assert_eq!(all.len(), 2);
+
+        let bad_post = store
+            .create_comment(
+                "nonexistent".to_string(),
+                None,
+                "maxwell.macksie.com",
+                "orphan".to_string(),
+                1_800_000_005,
+                &author_keys,
+            )
+            .expect_err("must reject unknown post");
+        assert_eq!(bad_post, "Post not found");
+    }
+
+    #[test]
     fn persists_across_reload() {
         let directory = tempdir().expect("temporary directory");
         let topics_path = directory.path().join("topics.json");
         let posts_path = directory.path().join("posts.json");
         let flags_path = directory.path().join("flags.json");
+        let comments_path = directory.path().join("comments.json");
         let keys = keys("maxwell");
 
         {
@@ -642,6 +893,7 @@ mod tests {
                 topics_path.clone(),
                 posts_path.clone(),
                 flags_path.clone(),
+                comments_path.clone(),
             )
             .expect("plaza store");
             store
@@ -655,8 +907,13 @@ mod tests {
                 .expect("create topic");
         }
 
-        let reloaded =
-            PlazaStore::load_from_paths(topics_path, posts_path, flags_path).expect("reload store");
+        let reloaded = PlazaStore::load_from_paths(
+            topics_path,
+            posts_path,
+            flags_path,
+            comments_path,
+        )
+        .expect("reload store");
         assert_eq!(reloaded.list_topics().expect("list").len(), 1);
     }
 }
