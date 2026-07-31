@@ -28,6 +28,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Makes Macksie selectable as an Android Home app (Settings ->
+                 Apps -> Default apps -> Home app), per the vision's
+                 "Manor becomes the launcher, eventually a full desktop
+                 shell" framing. This alone doesn't make MainActivity behave
+                 like a real home screen (app drawer, widget hosting,
+                 wallpaper) — see [[project-macksie-vision]] "Launcher-to-OS
+                 strategic framing" — it only makes the OS offer Macksie as
+                 a Home option; the person still has to pick it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
         </activity>
 
         <activity
