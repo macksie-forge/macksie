@@ -1,5 +1,7 @@
 pub mod backup;
+pub mod calendar;
 pub mod com;
+pub mod compress;
 pub mod compute;
 pub mod config;
 pub mod crypto;
@@ -75,6 +77,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let melee = melee::load_melee_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
+    let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
     let charters = governance::load_charter_store(base_dir_ref)?;
     let moderation = governance::load_moderation_store(base_dir_ref)?;
@@ -145,6 +148,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         melee,
         plaza,
         notifications,
+        calendar_store,
         blocks,
         charters,
         moderation,

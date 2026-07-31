@@ -1,4 +1,5 @@
 use crate::{
+    calendar::{CalendarStore, EventKind, SignedCalendarEvent},
     com::{
         ComSendRequest, ComSendResponse, DecryptRequest, DecryptResponse, EncryptRequest,
         KeyExchangeStore, KeyLookupResponse, PublishKeyRequest, SignedKeyPublication,
@@ -75,6 +76,7 @@ pub(crate) struct AppState {
     pub(crate) melee: MeleeStore,
     pub(crate) plaza: PlazaStore,
     pub(crate) notifications: NotificationStore,
+    pub(crate) calendar_store: CalendarStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
@@ -155,6 +157,7 @@ pub async fn bind(
     melee: MeleeStore,
     plaza: PlazaStore,
     notifications: NotificationStore,
+    calendar_store: CalendarStore,
     blocks: BlockStore,
     charters: CharterStore,
     moderation: ModerationStore,
@@ -194,6 +197,7 @@ pub async fn bind(
         melee,
         plaza,
         notifications,
+        calendar_store,
         blocks,
         charters,
         moderation,
@@ -344,6 +348,26 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/v1/notifications/{notification_id}/read",
             post(mark_notification_read),
+        )
+        .route(
+            "/api/v1/calendar/events",
+            get(list_calendar_events).post(add_calendar_event),
+        )
+        .route(
+            "/api/v1/calendar/events/{event_id}/complete",
+            post(complete_calendar_event),
+        )
+        .route(
+            "/api/v1/calendar/events/{event_id}",
+            axum::routing::delete(remove_calendar_event),
+        )
+        .route(
+            "/api/v1/calendar/pending",
+            get(list_calendar_pending),
+        )
+        .route(
+            "/api/v1/calendar/bills",
+            get(list_calendar_bills),
         )
         .route(
             "/api/v1/protocol/announce",
@@ -2108,6 +2132,14 @@ async fn post_protocol_reconcile(
         .map(|c| serde_json::to_value(&c).unwrap_or_default())
         .collect();
 
+    let calendar_events: Vec<Value> = state
+        .calendar_store
+        .since(since_unix)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| serde_json::to_value(&e).unwrap_or_default())
+        .collect();
+
     let reconcile = ReconcilePayload {
         since_unix,
         messages,
@@ -2117,6 +2149,7 @@ async fn post_protocol_reconcile(
         plaza_topics,
         plaza_posts,
         plaza_comments,
+        calendar_events,
     };
 
     build_reconcile_response(
@@ -2845,4 +2878,110 @@ mod tests {
         .expect_err("untrusted device must not receive a grant");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
+}
+
+// ===== Calendar handlers =====
+
+#[derive(Deserialize)]
+struct AddCalendarEventRequest {
+    title: String,
+    date: String,
+    #[serde(default)]
+    time: String,
+    #[serde(default = "default_event_kind")]
+    kind: String,
+    #[serde(default)]
+    amount_cents: i64,
+    #[serde(default)]
+    recurring: String,
+    #[serde(default)]
+    notes: String,
+}
+
+fn default_event_kind() -> String {
+    "event".to_string()
+}
+
+fn parse_event_kind(s: &str) -> EventKind {
+    match s {
+        "task" => EventKind::Task,
+        "bill" => EventKind::Bill,
+        "reminder" => EventKind::Reminder,
+        "deadline" => EventKind::Deadline,
+        _ => EventKind::Event,
+    }
+}
+
+async fn list_calendar_events(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<SignedCalendarEvent>> {
+    state
+        .calendar_store
+        .list()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn add_calendar_event(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<AddCalendarEventRequest>,
+) -> ApiResult<SignedCalendarEvent> {
+    state
+        .calendar_store
+        .add(
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            request.title,
+            request.date,
+            request.time,
+            parse_event_kind(&request.kind),
+            request.amount_cents,
+            request.recurring,
+            request.notes,
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn complete_calendar_event(
+    State(state): State<Arc<AppState>>,
+    Path(event_id): Path<String>,
+) -> ApiResult<SignedCalendarEvent> {
+    state
+        .calendar_store
+        .complete(&event_id, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+async fn remove_calendar_event(
+    State(state): State<Arc<AppState>>,
+    Path(event_id): Path<String>,
+) -> ApiResult<Value> {
+    state
+        .calendar_store
+        .remove(&event_id)
+        .map(|_| Json(json!({ "status": "removed", "event_id": event_id })))
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+async fn list_calendar_pending(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<SignedCalendarEvent>> {
+    state
+        .calendar_store
+        .pending()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn list_calendar_bills(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<SignedCalendarEvent>> {
+    state
+        .calendar_store
+        .bills()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }

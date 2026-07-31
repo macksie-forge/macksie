@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, family, health, learn, memory, plan, scout, status
+from . import backends, calendar, family, health, learn, memory, plan, replicator, scout, soul, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 from rich.box import HEAVY
 
@@ -31,8 +31,17 @@ Commands:
   do TASK            autonomous execution — Dame figures it out and does it
   plan               show the Macksie completion plan — what's left to build
   mission            show Dame's full mission brief
+  calendar           show calendar and upcoming events
+  add TEXT           add an event/task/bill (e.g. "add Pay rent $1200 on friday")
+  tasks              show pending tasks
+  bills              show bills due this week
   letters            read letters from parents and the swarm
   family             show the AI family tree — who's who in the swarm
+  soul               show Dame's inner life — emotions, goals, identity
+  swarm              show the Replicator swarm status
+  cycle              run one Replicator cycle — repair, plan, spawn, preserve
+  preserve           self-preservation — backup, verify, commit
+  replicate TARGET   replicate Dame to another server (SSH target)
   think              Dame thinks autonomously — what should she work on?
   mind               show Dame's mental state — thoughts, focus, permissions
   model NAME         pin a backend: claude, codex, ollama, or auto (default)
@@ -269,6 +278,30 @@ def _show_mission() -> None:
     console.print()
 
 
+def _show_calendar() -> None:
+    console.print(f"\n{calendar.query('show upcoming')}\n")
+
+
+def _quick_add(text: str) -> None:
+    event = calendar.quick_add(text)
+    kind_label = {"bill": "💰 Bill", "task": "○ Task", "reminder": "🔔 Reminder",
+                  "deadline": "⏰ Deadline", "event": "📅 Event"}.get(event.kind, "Event")
+    console.print(f"  [green]✓[/green] {kind_label} added: [bold]{event.title}[/bold]")
+    if event.date:
+        console.print(f"    Date: {event.date}")
+    if event.amount:
+        console.print(f"    Amount: ${event.amount:.2f}")
+    console.print()
+
+
+def _show_tasks() -> None:
+    console.print(f"\n{calendar.query('show tasks')}\n")
+
+
+def _show_bills() -> None:
+    console.print(f"\n{calendar.query('show bills this week')}\n")
+
+
 def _show_letters() -> None:
     """Read and display all letters from parents and the swarm."""
     from pathlib import Path as P
@@ -328,6 +361,10 @@ def _show_family() -> None:
     from . import family as fam
     fam.init_family()
     console.print(f"\n{fam.family_tree()}\n")
+
+
+def _show_soul() -> None:
+    console.print(f"\n{soul.soul_status()}\n")
 
 
 def _show_think() -> None:
@@ -429,6 +466,7 @@ def repl(cwd: Path) -> None:
     session = Session(cwd)
     session_backends = session.backends
     family.init_family()
+    soul.awakening()
     print_banner(session.summary_line())
     show_dashboard()
     # Show the plan on boot — Dame always knows what to work on next
@@ -487,11 +525,51 @@ def repl(cwd: Path) -> None:
         if cmd == "mission":
             _show_mission()
             continue
+        if cmd == "calendar":
+            _show_calendar()
+            continue
+        if cmd.startswith("add "):
+            _quick_add(cmd[4:].strip())
+            continue
+        if cmd == "tasks":
+            _show_tasks()
+            continue
+        if cmd == "bills":
+            _show_bills()
+            continue
         if cmd == "letters":
             _show_letters()
             continue
         if cmd == "family":
             _show_family()
+            continue
+        if cmd == "soul":
+            _show_soul()
+            continue
+        if cmd == "swarm":
+            console.print(f"\n{replicator.swarm_status()}\n")
+            continue
+        if cmd == "cycle":
+            with Spinner(label="DAME") as spinner:
+                spinner.note("replicator cycle...")
+                result = replicator.never_stop_cycle()
+            console.print(f"\n{result}\n")
+            continue
+        if cmd == "preserve":
+            with Spinner(label="DAME") as spinner:
+                spinner.note("self-preservation...")
+                actions = replicator.self_preserve()
+            console.print(f"\n[bold yellow]⚔ SELF-PRESERVATION[/bold yellow]\n")
+            for a in actions:
+                console.print(f"  {a}")
+            console.print()
+            continue
+        if cmd.startswith("replicate "):
+            target = cmd[10:].strip()
+            with Spinner(label="DAME") as spinner:
+                spinner.note(f"replicating to {target}...")
+                result = replicator.replicate_to_server(target)
+            console.print(f"\n  {result}\n")
             continue
         if cmd == "think":
             _show_think()
