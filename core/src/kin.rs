@@ -79,6 +79,76 @@ pub struct Revocation {
     pub signature: String,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+pub enum RelationshipDecision {
+    Accepted,
+    Declined,
+}
+
+/// The founding act of Kin: two identities independently recognizing each
+/// other before any grant can reference them. A `Grant` whose
+/// `relationship_id` does not resolve to an [`RelationshipState::Active`]
+/// relationship between its exact issuer/audience pair is rejected — see
+/// [`KinLedger::accept_grant`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+pub enum RelationshipState {
+    Proposed,
+    Active,
+    Declined,
+    Ended,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RelationshipProposal {
+    pub protocol_version: u8,
+    pub relationship_id: String,
+    pub proposer_identity: String,
+    pub recipient_identity: String,
+    pub proposer_label: String,
+    pub proposed_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RelationshipResponse {
+    pub protocol_version: u8,
+    pub relationship_id: String,
+    pub responder_identity: String,
+    pub responder_label: String,
+    pub decision: RelationshipDecision,
+    pub responded_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RelationshipEnding {
+    pub protocol_version: u8,
+    pub relationship_id: String,
+    pub ended_by_identity: String,
+    pub ended_at_unix: u64,
+    pub signature: String,
+}
+
+/// The materialized, read-only view of a relationship's current state —
+/// computed from its proposal/response/ending events, never itself signed.
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+pub struct RelationshipRecord {
+    pub relationship_id: String,
+    pub party_a_identity: String,
+    pub party_a_label: String,
+    pub party_b_identity: String,
+    pub party_b_label: String,
+    pub created_at_unix: u64,
+    pub state: RelationshipState,
+}
+
+impl RelationshipRecord {
+    pub fn parties_match(&self, a: &str, b: &str) -> bool {
+        (self.party_a_identity == a && self.party_b_identity == b)
+            || (self.party_a_identity == b && self.party_b_identity == a)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RequesterKind {
     Named,
@@ -117,6 +187,10 @@ pub struct KinLedger {
     revoked_grants: BTreeSet<String>,
     revocation_ids: BTreeSet<String>,
     revocations: BTreeMap<String, Revocation>,
+    relationships: BTreeMap<String, RelationshipRecord>,
+    relationship_proposals: BTreeMap<String, RelationshipProposal>,
+    relationship_responses: BTreeMap<String, RelationshipResponse>,
+    relationship_endings: BTreeMap<String, RelationshipEnding>,
 }
 
 pub struct KinStore {
@@ -129,6 +203,12 @@ struct KinSnapshot {
     protocol_version: u8,
     grants: Vec<Grant>,
     revocations: Vec<Revocation>,
+    #[serde(default)]
+    relationship_proposals: Vec<RelationshipProposal>,
+    #[serde(default)]
+    relationship_responses: Vec<RelationshipResponse>,
+    #[serde(default)]
+    relationship_endings: Vec<RelationshipEnding>,
 }
 
 pub fn load_kin_store(base_dir: Option<&Path>) -> AppResult<KinStore> {
@@ -236,6 +316,133 @@ impl Revocation {
     }
 }
 
+impl RelationshipProposal {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.protocol_version != KIN_PROTOCOL_VERSION {
+            return Err("Unsupported Kin protocol version".to_string());
+        }
+        for (label, value) in [
+            ("relationship ID", self.relationship_id.as_str()),
+            ("proposer identity", self.proposer_identity.as_str()),
+            ("recipient identity", self.recipient_identity.as_str()),
+            ("proposer label", self.proposer_label.as_str()),
+            ("signature", self.signature.as_str()),
+        ] {
+            validate_text(label, value)?;
+        }
+        if self.proposer_identity == self.recipient_identity {
+            return Err("Kin relationship cannot be proposed to oneself".to_string());
+        }
+        Ok(())
+    }
+
+    pub fn proof_bytes(&self) -> Result<Vec<u8>, String> {
+        self.validate()?;
+        let mut proof = Vec::new();
+        proof.extend_from_slice(b"MACKSIE-KIN-RELATIONSHIP-PROPOSE");
+        frame(&mut proof, &[self.protocol_version]);
+        frame(&mut proof, self.relationship_id.as_bytes());
+        frame(&mut proof, self.proposer_identity.as_bytes());
+        frame(&mut proof, self.recipient_identity.as_bytes());
+        frame(&mut proof, self.proposer_label.as_bytes());
+        frame(&mut proof, &self.proposed_at_unix.to_be_bytes());
+        Ok(proof)
+    }
+
+    pub fn verify_signature(&self, trusted_proposer_public_key_base64: &str) -> Result<(), String> {
+        verify_ed25519(
+            &self.proof_bytes()?,
+            &self.signature,
+            trusted_proposer_public_key_base64,
+            "Kin relationship proposal",
+        )
+    }
+}
+
+impl RelationshipResponse {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.protocol_version != KIN_PROTOCOL_VERSION {
+            return Err("Unsupported Kin protocol version".to_string());
+        }
+        for (label, value) in [
+            ("relationship ID", self.relationship_id.as_str()),
+            ("responder identity", self.responder_identity.as_str()),
+            ("responder label", self.responder_label.as_str()),
+            ("signature", self.signature.as_str()),
+        ] {
+            validate_text(label, value)?;
+        }
+        Ok(())
+    }
+
+    pub fn proof_bytes(&self) -> Result<Vec<u8>, String> {
+        self.validate()?;
+        let mut proof = Vec::new();
+        proof.extend_from_slice(b"MACKSIE-KIN-RELATIONSHIP-RESPOND");
+        frame(&mut proof, &[self.protocol_version]);
+        frame(&mut proof, self.relationship_id.as_bytes());
+        frame(&mut proof, self.responder_identity.as_bytes());
+        frame(&mut proof, self.responder_label.as_bytes());
+        frame(
+            &mut proof,
+            match self.decision {
+                RelationshipDecision::Accepted => b"accepted",
+                RelationshipDecision::Declined => b"declined",
+            },
+        );
+        frame(&mut proof, &self.responded_at_unix.to_be_bytes());
+        Ok(proof)
+    }
+
+    pub fn verify_signature(
+        &self,
+        trusted_responder_public_key_base64: &str,
+    ) -> Result<(), String> {
+        verify_ed25519(
+            &self.proof_bytes()?,
+            &self.signature,
+            trusted_responder_public_key_base64,
+            "Kin relationship response",
+        )
+    }
+}
+
+impl RelationshipEnding {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.protocol_version != KIN_PROTOCOL_VERSION {
+            return Err("Unsupported Kin protocol version".to_string());
+        }
+        for (label, value) in [
+            ("relationship ID", self.relationship_id.as_str()),
+            ("ending identity", self.ended_by_identity.as_str()),
+            ("signature", self.signature.as_str()),
+        ] {
+            validate_text(label, value)?;
+        }
+        Ok(())
+    }
+
+    pub fn proof_bytes(&self) -> Result<Vec<u8>, String> {
+        self.validate()?;
+        let mut proof = Vec::new();
+        proof.extend_from_slice(b"MACKSIE-KIN-RELATIONSHIP-END");
+        frame(&mut proof, &[self.protocol_version]);
+        frame(&mut proof, self.relationship_id.as_bytes());
+        frame(&mut proof, self.ended_by_identity.as_bytes());
+        frame(&mut proof, &self.ended_at_unix.to_be_bytes());
+        Ok(proof)
+    }
+
+    pub fn verify_signature(&self, trusted_ender_public_key_base64: &str) -> Result<(), String> {
+        verify_ed25519(
+            &self.proof_bytes()?,
+            &self.signature,
+            trusted_ender_public_key_base64,
+            "Kin relationship ending",
+        )
+    }
+}
+
 impl KinLedger {
     /// Verifies and accepts a grant from a public key already bound to the
     /// claimed issuer by Core's trusted identity/device layer.
@@ -254,6 +461,30 @@ impl KinLedger {
         grant.validate()?;
         if self.grants.contains_key(&grant.grant_id) {
             return Err("Kin grant ID already exists".to_string());
+        }
+        // Self-grants (an identity authorizing one of its own other trusted
+        // devices) have only one consenting party — trust there comes from
+        // device pairing, a separate layer. The relationship handshake below
+        // exists for grants *between two different identities*.
+        if grant.issuer_identity != grant.audience_identity {
+            let relationship = self
+                .relationships
+                .get(&grant.relationship_id)
+                .ok_or_else(|| {
+                    "Kin grant references an unknown relationship — fails closed".to_string()
+                })?;
+            if relationship.state != RelationshipState::Active {
+                return Err(
+                    "Kin grant references a relationship that is not active — fails closed"
+                        .to_string(),
+                );
+            }
+            if !relationship.parties_match(&grant.issuer_identity, &grant.audience_identity) {
+                return Err(
+                    "Kin grant's issuer/audience do not match the relationship's parties"
+                        .to_string(),
+                );
+            }
         }
         self.grants.insert(grant.grant_id.clone(), grant);
         Ok(())
@@ -353,6 +584,115 @@ impl KinLedger {
     pub fn revocations(&self) -> impl Iterator<Item = &Revocation> {
         self.revocations.values()
     }
+
+    /// Verifies and accepts a relationship proposal from a public key
+    /// already bound to the claimed proposer by Core's trusted identity
+    /// layer.
+    pub fn accept_relationship_proposal_verified(
+        &mut self,
+        proposal: RelationshipProposal,
+        trusted_proposer_public_key_base64: &str,
+    ) -> Result<(), String> {
+        proposal.verify_signature(trusted_proposer_public_key_base64)?;
+        self.accept_relationship_proposal(proposal)
+    }
+
+    fn accept_relationship_proposal(&mut self, proposal: RelationshipProposal) -> Result<(), String> {
+        proposal.validate()?;
+        if self.relationships.contains_key(&proposal.relationship_id) {
+            return Err("Kin relationship ID already exists".to_string());
+        }
+        self.relationships.insert(
+            proposal.relationship_id.clone(),
+            RelationshipRecord {
+                relationship_id: proposal.relationship_id.clone(),
+                party_a_identity: proposal.proposer_identity.clone(),
+                party_a_label: proposal.proposer_label.clone(),
+                party_b_identity: proposal.recipient_identity.clone(),
+                party_b_label: String::new(),
+                created_at_unix: proposal.proposed_at_unix,
+                state: RelationshipState::Proposed,
+            },
+        );
+        self.relationship_proposals
+            .insert(proposal.relationship_id.clone(), proposal);
+        Ok(())
+    }
+
+    /// Verifies and accepts a relationship response from a public key
+    /// already bound to the claimed responder by Core's trusted identity
+    /// layer. Protocol v1 permits only the proposal's recipient to respond.
+    pub fn accept_relationship_response_verified(
+        &mut self,
+        response: RelationshipResponse,
+        trusted_responder_public_key_base64: &str,
+    ) -> Result<(), String> {
+        response.verify_signature(trusted_responder_public_key_base64)?;
+        self.accept_relationship_response(response)
+    }
+
+    fn accept_relationship_response(&mut self, response: RelationshipResponse) -> Result<(), String> {
+        response.validate()?;
+        if self.relationship_responses.contains_key(&response.relationship_id) {
+            return Err("Kin relationship has already been responded to".to_string());
+        }
+        let relationship = self
+            .relationships
+            .get_mut(&response.relationship_id)
+            .ok_or_else(|| "Cannot respond to an unknown Kin relationship".to_string())?;
+        if relationship.state != RelationshipState::Proposed {
+            return Err("Kin relationship is not awaiting a response".to_string());
+        }
+        if relationship.party_b_identity != response.responder_identity {
+            return Err(
+                "Only the proposal's recipient may respond to a Kin relationship".to_string(),
+            );
+        }
+        relationship.party_b_label = response.responder_label.clone();
+        relationship.state = match response.decision {
+            RelationshipDecision::Accepted => RelationshipState::Active,
+            RelationshipDecision::Declined => RelationshipState::Declined,
+        };
+        self.relationship_responses
+            .insert(response.relationship_id.clone(), response);
+        Ok(())
+    }
+
+    /// Verifies and accepts a relationship ending from a public key already
+    /// bound to the claimed identity by Core's trusted identity layer.
+    /// Either party to an active relationship may end it unilaterally.
+    pub fn accept_relationship_ending_verified(
+        &mut self,
+        ending: RelationshipEnding,
+        trusted_ender_public_key_base64: &str,
+    ) -> Result<(), String> {
+        ending.verify_signature(trusted_ender_public_key_base64)?;
+        self.accept_relationship_ending(ending)
+    }
+
+    fn accept_relationship_ending(&mut self, ending: RelationshipEnding) -> Result<(), String> {
+        ending.validate()?;
+        let relationship = self
+            .relationships
+            .get_mut(&ending.relationship_id)
+            .ok_or_else(|| "Cannot end an unknown Kin relationship".to_string())?;
+        if relationship.state != RelationshipState::Active {
+            return Err("Kin relationship is not active".to_string());
+        }
+        if relationship.party_a_identity != ending.ended_by_identity
+            && relationship.party_b_identity != ending.ended_by_identity
+        {
+            return Err("Only a party to a Kin relationship may end it".to_string());
+        }
+        relationship.state = RelationshipState::Ended;
+        self.relationship_endings
+            .insert(ending.relationship_id.clone(), ending);
+        Ok(())
+    }
+
+    pub fn relationships(&self) -> impl Iterator<Item = &RelationshipRecord> {
+        self.relationships.values()
+    }
 }
 
 impl KinStore {
@@ -429,6 +769,66 @@ impl KinStore {
             .map_err(|_| "Kin ledger lock failed".to_string())?;
         Ok(guard.revocations().cloned().collect())
     }
+
+    pub fn accept_relationship_proposal_verified(
+        &self,
+        proposal: RelationshipProposal,
+        trusted_proposer_public_key_base64: &str,
+    ) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated
+            .accept_relationship_proposal_verified(proposal, trusted_proposer_public_key_base64)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    pub fn accept_relationship_response_verified(
+        &self,
+        response: RelationshipResponse,
+        trusted_responder_public_key_base64: &str,
+    ) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_relationship_response_verified(
+            response,
+            trusted_responder_public_key_base64,
+        )?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    pub fn accept_relationship_ending_verified(
+        &self,
+        ending: RelationshipEnding,
+        trusted_ender_public_key_base64: &str,
+    ) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_relationship_ending_verified(ending, trusted_ender_public_key_base64)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    pub fn relationships(&self) -> Result<Vec<RelationshipRecord>, String> {
+        let guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        Ok(guard.relationships().cloned().collect())
+    }
 }
 
 impl KinSnapshot {
@@ -437,6 +837,9 @@ impl KinSnapshot {
             protocol_version: KIN_PROTOCOL_VERSION,
             grants: ledger.grants().cloned().collect(),
             revocations: ledger.revocations().cloned().collect(),
+            relationship_proposals: ledger.relationship_proposals.values().cloned().collect(),
+            relationship_responses: ledger.relationship_responses.values().cloned().collect(),
+            relationship_endings: ledger.relationship_endings.values().cloned().collect(),
         }
     }
 
@@ -445,6 +848,15 @@ impl KinSnapshot {
             return Err("Unsupported persisted Kin protocol version".to_string());
         }
         let mut ledger = KinLedger::default();
+        for proposal in self.relationship_proposals {
+            ledger.accept_relationship_proposal(proposal)?;
+        }
+        for response in self.relationship_responses {
+            ledger.accept_relationship_response(response)?;
+        }
+        for ending in self.relationship_endings {
+            ledger.accept_relationship_ending(ending)?;
+        }
         for grant in self.grants {
             ledger.accept_grant(grant)?;
         }
@@ -580,6 +992,37 @@ mod tests {
         }
     }
 
+    /// A ledger with an already-active relationship between
+    /// maxwell.macksie.com and scarlett.macksie.com under the ID `grant()`
+    /// hardcodes, so existing grant-focused tests don't have to establish
+    /// one by hand.
+    fn ledger_with_active_relationship() -> KinLedger {
+        let mut ledger = KinLedger::default();
+        ledger
+            .accept_relationship_proposal(RelationshipProposal {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                relationship_id: "relationship-maxwell-scarlett".to_string(),
+                proposer_identity: "maxwell.macksie.com".to_string(),
+                recipient_identity: "scarlett.macksie.com".to_string(),
+                proposer_label: "parent".to_string(),
+                proposed_at_unix: 10,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect("propose relationship");
+        ledger
+            .accept_relationship_response(RelationshipResponse {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                relationship_id: "relationship-maxwell-scarlett".to_string(),
+                responder_identity: "scarlett.macksie.com".to_string(),
+                responder_label: "child".to_string(),
+                decision: RelationshipDecision::Accepted,
+                responded_at_unix: 20,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect("accept relationship");
+        ledger
+    }
+
     fn request(capability: Capability) -> AuthorizationRequest<'static> {
         AuthorizationRequest {
             audience_identity: "scarlett.macksie.com",
@@ -608,7 +1051,7 @@ mod tests {
 
     #[test]
     fn exact_content_grant_allows_only_matching_capability() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         ledger
             .accept_grant(grant(Capability::PicAlbumRead))
             .expect("accept grant");
@@ -625,7 +1068,7 @@ mod tests {
 
     #[test]
     fn storage_never_implies_content_access_or_recovery() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         ledger
             .accept_grant(grant(Capability::BackupFragmentStore))
             .expect("accept storage grant");
@@ -646,7 +1089,7 @@ mod tests {
 
     #[test]
     fn issuer_revocation_blocks_future_authorization() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         let grant = grant(Capability::PicAlbumRead);
         let grant_id = grant.grant_id.clone();
         ledger.accept_grant(grant).expect("accept grant");
@@ -669,7 +1112,7 @@ mod tests {
 
     #[test]
     fn wrong_identity_cannot_revoke() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         let grant = grant(Capability::PicAlbumRead);
         let grant_id = grant.grant_id.clone();
         ledger.accept_grant(grant).expect("accept grant");
@@ -695,19 +1138,19 @@ mod tests {
         let stranger_public_key = STANDARD.encode(stranger.verifying_key().to_bytes());
 
         let signed = sign_grant(grant(Capability::PicAlbumRead), &issuer);
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         ledger
             .accept_grant_verified(signed.clone(), &public_key)
             .expect("valid signed grant");
 
         let mut tampered = signed.clone();
         tampered.resource_id = "resource-different-album".to_string();
-        let error = KinLedger::default()
+        let error = ledger_with_active_relationship()
             .accept_grant_verified(tampered, &public_key)
             .expect_err("tampered grant must fail");
         assert!(error.contains("signature verification failed"));
 
-        let error = KinLedger::default()
+        let error = ledger_with_active_relationship()
             .accept_grant_verified(signed, &stranger_public_key)
             .expect_err("wrong trusted key must fail");
         assert!(error.contains("signature verification failed"));
@@ -719,7 +1162,7 @@ mod tests {
         let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
         let signed_grant = sign_grant(grant(Capability::PicAlbumRead), &issuer);
         let grant_id = signed_grant.grant_id.clone();
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         ledger
             .accept_grant_verified(signed_grant, &public_key)
             .expect("valid signed grant");
@@ -747,7 +1190,7 @@ mod tests {
 
     #[test]
     fn device_scope_and_time_bounds_are_enforced() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         ledger
             .accept_grant(grant(Capability::PicAlbumRead))
             .expect("accept grant");
@@ -831,7 +1274,7 @@ mod tests {
 
     #[test]
     fn unevaluated_constraints_fail_closed() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         let mut constrained = grant(Capability::PicAlbumRead);
         constrained
             .constraints
@@ -846,7 +1289,7 @@ mod tests {
 
     #[test]
     fn revocations_cannot_predate_grants_or_reuse_event_ids() {
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_relationship();
         let first = grant(Capability::PicAlbumRead);
         let first_id = first.grant_id.clone();
         ledger.accept_grant(first).expect("accept first grant");
@@ -926,10 +1369,48 @@ mod tests {
         let directory = tempdir().expect("temporary directory");
         let path = directory.path().join("kin/events.json");
         let issuer = SigningKey::from_bytes(&[7; 32]);
+        let recipient = SigningKey::from_bytes(&[9; 32]);
         let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
+        let recipient_public_key = STANDARD.encode(recipient.verifying_key().to_bytes());
         let signed = sign_grant(grant(Capability::PicAlbumRead), &issuer);
 
         let store = KinStore::load_from_path(path.clone()).expect("empty Kin store");
+        let mut proposal = RelationshipProposal {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: "relationship-maxwell-scarlett".to_string(),
+            proposer_identity: "maxwell.macksie.com".to_string(),
+            recipient_identity: "scarlett.macksie.com".to_string(),
+            proposer_label: "parent".to_string(),
+            proposed_at_unix: 10,
+            signature: "placeholder".to_string(),
+        };
+        proposal.signature = STANDARD.encode(
+            issuer
+                .sign(&proposal.proof_bytes().expect("proposal proof"))
+                .to_bytes(),
+        );
+        store
+            .accept_relationship_proposal_verified(proposal, &public_key)
+            .expect("persist verified proposal");
+
+        let mut response = RelationshipResponse {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: "relationship-maxwell-scarlett".to_string(),
+            responder_identity: "scarlett.macksie.com".to_string(),
+            responder_label: "child".to_string(),
+            decision: RelationshipDecision::Accepted,
+            responded_at_unix: 20,
+            signature: "placeholder".to_string(),
+        };
+        response.signature = STANDARD.encode(
+            recipient
+                .sign(&response.proof_bytes().expect("response proof"))
+                .to_bytes(),
+        );
+        store
+            .accept_relationship_response_verified(response, &recipient_public_key)
+            .expect("persist verified response");
+
         store
             .accept_grant_verified(signed, &public_key)
             .expect("persist verified grant");
@@ -961,5 +1442,176 @@ mod tests {
             .err()
             .expect("corrupt state must fail");
         assert!(error.contains("Invalid Kin store"));
+    }
+
+    fn proposal(relationship_id: &str) -> RelationshipProposal {
+        RelationshipProposal {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: relationship_id.to_string(),
+            proposer_identity: "maxwell.macksie.com".to_string(),
+            recipient_identity: "scarlett.macksie.com".to_string(),
+            proposer_label: "parent".to_string(),
+            proposed_at_unix: 10,
+            signature: "test-only-signature".to_string(),
+        }
+    }
+
+    fn response(relationship_id: &str, decision: RelationshipDecision) -> RelationshipResponse {
+        RelationshipResponse {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: relationship_id.to_string(),
+            responder_identity: "scarlett.macksie.com".to_string(),
+            responder_label: "child".to_string(),
+            decision,
+            responded_at_unix: 20,
+            signature: "test-only-signature".to_string(),
+        }
+    }
+
+    #[test]
+    fn relationship_must_be_active_before_a_grant_can_reference_it() {
+        let mut ledger = KinLedger::default();
+
+        let error = ledger
+            .accept_grant(grant(Capability::PicAlbumRead))
+            .expect_err("grant with no relationship at all must fail closed");
+        assert!(error.contains("unknown relationship"));
+
+        ledger
+            .accept_relationship_proposal(proposal("relationship-maxwell-scarlett"))
+            .expect("propose relationship");
+        let error = ledger
+            .accept_grant(grant(Capability::PicAlbumRead))
+            .expect_err("grant referencing a merely-proposed relationship must fail closed");
+        assert!(error.contains("not active"));
+
+        ledger
+            .accept_relationship_response(response(
+                "relationship-maxwell-scarlett",
+                RelationshipDecision::Declined,
+            ))
+            .expect("decline relationship");
+        let error = ledger
+            .accept_grant(grant(Capability::PicAlbumRead))
+            .expect_err("grant referencing a declined relationship must fail closed");
+        assert!(error.contains("not active"));
+    }
+
+    #[test]
+    fn accepted_relationship_activates_and_allows_matching_grants() {
+        let ledger = ledger_with_active_relationship();
+        let record = ledger
+            .relationships()
+            .find(|record| record.relationship_id == "relationship-maxwell-scarlett")
+            .expect("relationship record");
+        assert_eq!(record.state, RelationshipState::Active);
+        assert_eq!(record.party_a_identity, "maxwell.macksie.com");
+        assert_eq!(record.party_b_identity, "scarlett.macksie.com");
+    }
+
+    #[test]
+    fn only_the_proposals_recipient_may_respond() {
+        let mut ledger = KinLedger::default();
+        ledger
+            .accept_relationship_proposal(proposal("relationship-maxwell-scarlett"))
+            .expect("propose relationship");
+
+        let mut impostor = response(
+            "relationship-maxwell-scarlett",
+            RelationshipDecision::Accepted,
+        );
+        impostor.responder_identity = "mallory.macksie.com".to_string();
+        let error = ledger
+            .accept_relationship_response(impostor)
+            .expect_err("only the named recipient may respond");
+        assert!(error.contains("recipient"));
+    }
+
+    #[test]
+    fn a_relationship_cannot_be_responded_to_twice() {
+        let mut ledger = KinLedger::default();
+        ledger
+            .accept_relationship_proposal(proposal("relationship-maxwell-scarlett"))
+            .expect("propose relationship");
+        ledger
+            .accept_relationship_response(response(
+                "relationship-maxwell-scarlett",
+                RelationshipDecision::Accepted,
+            ))
+            .expect("first response");
+
+        let error = ledger
+            .accept_relationship_response(response(
+                "relationship-maxwell-scarlett",
+                RelationshipDecision::Declined,
+            ))
+            .expect_err("a second response must be rejected");
+        assert!(error.contains("already been responded"));
+    }
+
+    #[test]
+    fn ending_a_relationship_stops_new_grants_but_not_by_a_non_party() {
+        let mut ledger = ledger_with_active_relationship();
+
+        let error = ledger
+            .accept_relationship_ending(RelationshipEnding {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                relationship_id: "relationship-maxwell-scarlett".to_string(),
+                ended_by_identity: "mallory.macksie.com".to_string(),
+                ended_at_unix: 300,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect_err("a non-party must not be able to end the relationship");
+        assert!(error.contains("party"));
+
+        ledger
+            .accept_relationship_ending(RelationshipEnding {
+                protocol_version: KIN_PROTOCOL_VERSION,
+                relationship_id: "relationship-maxwell-scarlett".to_string(),
+                ended_by_identity: "scarlett.macksie.com".to_string(),
+                ended_at_unix: 300,
+                signature: "test-only-signature".to_string(),
+            })
+            .expect("either party may end the relationship");
+
+        let error = ledger
+            .accept_grant(grant(Capability::PicAlbumRead))
+            .expect_err("a grant referencing an ended relationship must fail closed");
+        assert!(error.contains("not active"));
+    }
+
+    #[test]
+    fn self_grants_do_not_require_a_relationship() {
+        let mut ledger = KinLedger::default();
+        let mut own_device_grant = grant(Capability::PicAlbumRead);
+        own_device_grant.audience_identity = own_device_grant.issuer_identity.clone();
+        own_device_grant.relationship_id = "same-identity:maxwell.macksie.com".to_string();
+
+        ledger
+            .accept_grant(own_device_grant)
+            .expect("a self-grant needs no relationship handshake");
+    }
+
+    #[test]
+    fn relationship_proposal_and_response_proof_bytes_are_deterministic() {
+        assert_eq!(
+            proposal("relationship-maxwell-scarlett").proof_bytes(),
+            proposal("relationship-maxwell-scarlett").proof_bytes()
+        );
+        let mut accepted = response(
+            "relationship-maxwell-scarlett",
+            RelationshipDecision::Accepted,
+        );
+        let mut declined = response(
+            "relationship-maxwell-scarlett",
+            RelationshipDecision::Declined,
+        );
+        accepted.signature = "x".to_string();
+        declined.signature = "x".to_string();
+        assert_ne!(
+            accepted.proof_bytes().expect("accepted proof"),
+            declined.proof_bytes().expect("declined proof"),
+            "the decision itself must be part of what's signed"
+        );
     }
 }

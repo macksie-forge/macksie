@@ -181,7 +181,7 @@ fn validate_album_id(album_id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kin::{Grant, KIN_PROTOCOL_VERSION};
+    use crate::kin::{Grant, KIN_PROTOCOL_VERSION, RelationshipDecision, RelationshipProposal, RelationshipResponse};
     use base64::engine::general_purpose::STANDARD;
     use ed25519_dalek::{Signer, SigningKey};
     use std::collections::BTreeMap;
@@ -193,6 +193,54 @@ mod tests {
             "Maxwell and Scarlett".to_string(),
         )
         .expect("private album")
+    }
+
+    /// Establishes the Active relationship `signed_read_grant`'s fixed
+    /// `relationship_id` requires, so tests can focus on album-grant
+    /// behavior rather than re-deriving relationship setup each time.
+    fn ledger_with_active_maxwell_scarlett_relationship() -> KinLedger {
+        let proposer_key = SigningKey::from_bytes(&[3; 32]);
+        let proposer_public_key = STANDARD.encode(proposer_key.verifying_key().to_bytes());
+        let responder_key = SigningKey::from_bytes(&[4; 32]);
+        let responder_public_key = STANDARD.encode(responder_key.verifying_key().to_bytes());
+
+        let mut ledger = KinLedger::default();
+        let mut proposal = RelationshipProposal {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: "relationship-maxwell-scarlett".to_string(),
+            proposer_identity: "maxwell.macksie.com".to_string(),
+            recipient_identity: "scarlett.macksie.com".to_string(),
+            proposer_label: "parent".to_string(),
+            proposed_at_unix: 10,
+            signature: "placeholder".to_string(),
+        };
+        proposal.signature = STANDARD.encode(
+            proposer_key
+                .sign(&proposal.proof_bytes().expect("proposal proof"))
+                .to_bytes(),
+        );
+        ledger
+            .accept_relationship_proposal_verified(proposal, &proposer_public_key)
+            .expect("propose relationship");
+
+        let mut response = RelationshipResponse {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            relationship_id: "relationship-maxwell-scarlett".to_string(),
+            responder_identity: "scarlett.macksie.com".to_string(),
+            responder_label: "child".to_string(),
+            decision: RelationshipDecision::Accepted,
+            responded_at_unix: 20,
+            signature: "placeholder".to_string(),
+        };
+        response.signature = STANDARD.encode(
+            responder_key
+                .sign(&response.proof_bytes().expect("response proof"))
+                .to_bytes(),
+        );
+        ledger
+            .accept_relationship_response_verified(response, &responder_public_key)
+            .expect("accept relationship");
+        ledger
     }
 
     fn signed_read_grant(album: &PrivateAlbum, key: &SigningKey) -> Grant {
@@ -223,7 +271,7 @@ mod tests {
         let album = private_album();
         let issuer = SigningKey::from_bytes(&[7; 32]);
         let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_maxwell_scarlett_relationship();
 
         assert_eq!(
             album
@@ -252,7 +300,7 @@ mod tests {
         .expect("other private album");
         let issuer = SigningKey::from_bytes(&[7; 32]);
         let public_key = STANDARD.encode(issuer.verifying_key().to_bytes());
-        let mut ledger = KinLedger::default();
+        let mut ledger = ledger_with_active_maxwell_scarlett_relationship();
         ledger
             .accept_grant_verified(signed_read_grant(&album, &issuer), &public_key)
             .expect("verified read grant");
