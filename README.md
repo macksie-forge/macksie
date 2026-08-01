@@ -37,17 +37,17 @@ Kin is the Macksie protocol.
 | Court | Signed proposals, voting, results, and appeals. | IN DEVELOPMENT |
 | Vault | Your own cloud, synced across your own devices. | IN DEVELOPMENT |
 | Sanctuary | Backup and continuity, so nothing is ever truly lost. | IN DEVELOPMENT |
-| Beacon | Emergency and offline communication for resilience. | IN DEVELOPMENT |
-| Harp | Your music, podcasts, and audio library. | IN DEVELOPMENT |
-| Ivy | Short-form video. | IN DEVELOPMENT |
-| Treasury | Payments and value transfer. | IN DEVELOPMENT |
-| Patronage | Bounties and community funding. | IN DEVELOPMENT |
-| Faire | Marketplace and commerce. | IN DEVELOPMENT |
-| Guild | Third-party extension and module discovery. | IN DEVELOPMENT |
-| Melee | Games, emulation, and network play. | IN DEVELOPMENT |
-| Sentinel | Home security and camera monitoring. | IN DEVELOPMENT |
-| Chronicle | News aggregation. | IN DEVELOPMENT |
-| Forge | Self-hosted git repository management. | IN DEVELOPMENT |
+| Beacon | Offline and emergency communication, when all else fails. | IN DEVELOPMENT |
+| Harp | Music, podcasts and radio, owned by the makers. | IN DEVELOPMENT |
+| Ivy | Short moving pictures, thirty seconds at a time. | COMING SOON |
+| Treasury | Noncustodial Lightning payments, threaded through all. | COMING SOON |
+| Patronage | Crowdfunding and bounties, person to person. | COMING SOON |
+| Faire | Commerce, marketplace and auctions, Lightning-first. | COMING SOON |
+| Guild | The plugin and extension system for the whole platform. | IN DEVELOPMENT |
+| Melee | Gaming, emulation and the arcade of old. | IN DEVELOPMENT |
+| Sentinel | Home cameras, watching over your place. | IN DEVELOPMENT |
+| Chronicle | News, aggregated and ranked by the community. | IN DEVELOPMENT |
+| Forge | Self-hosted git, one repo per identity. | INTEGRATION IN DEVELOPMENT |
 
 ## Architecture
 
@@ -55,6 +55,7 @@ Macksie runs as a lightweight Rust binary. State is stored in `~/.config/macksie
 
 - **Rust Core:** Handles protocol logic, Kin authorization, and storage management.
 - **Surfaces:** Macksie provides several interfaces including a web frontend, an Android app, a Linux desktop client (Tauri), and an OS image for dedicated hardware. Maturity varies; consult the repository for the latest status.
+
 
 ## Getting Started
 
