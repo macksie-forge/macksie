@@ -31,6 +31,8 @@ jobs:
         run: npm run lint
       - name: Verify canonical Ward parity
         run: node scripts/check-ward-parity.mjs
+      - name: Guard Ward data against drift
+        run: ./scripts/check-ward-data.sh
 
   rust-core:
     name: Core (fmt, clippy, test, build)

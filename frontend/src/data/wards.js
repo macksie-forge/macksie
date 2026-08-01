@@ -11,15 +11,15 @@ export const WARDS = [
   { slug: "sanctuary", name: "Sanctuary", tagline: "Backup and continuity, so nothing is ever truly lost.", status: "progress" },
   { slug: "beacon", name: "Beacon", tagline: "Offline and emergency communication, when all else fails.", status: "progress" },
   { slug: "harp", name: "Harp", tagline: "Music, podcasts and radio, owned by the makers.", status: "progress" },
-  { slug: "ivy", name: "Ivy", tagline: "Short moving pictures, thirty seconds at a time.", status: "foretold" },
-  { slug: "treasury", name: "Treasury", tagline: "Noncustodial Lightning payments, threaded through all.", status: "foretold" },
-  { slug: "patronage", name: "Patronage", tagline: "Crowdfunding and bounties, person to person.", status: "foretold" },
-  { slug: "faire", name: "Faire", tagline: "Commerce, marketplace and auctions, Lightning-first.", status: "foretold" },
+  { slug: "ivy", name: "Ivy", tagline: "Short moving pictures, thirty seconds at a time.", status: "coming_soon" },
+  { slug: "treasury", name: "Treasury", tagline: "Noncustodial Lightning payments, threaded through all.", status: "coming_soon" },
+  { slug: "patronage", name: "Patronage", tagline: "Crowdfunding and bounties, person to person.", status: "coming_soon" },
+  { slug: "faire", name: "Faire", tagline: "Commerce, marketplace and auctions, Lightning-first.", status: "coming_soon" },
   { slug: "guild", name: "Guild", tagline: "The plugin and extension system for the whole platform.", status: "progress" },
   { slug: "melee", name: "Melee", tagline: "Gaming, emulation and the arcade of old.", status: "progress" },
   { slug: "sentinel", name: "Sentinel", tagline: "Home cameras, watching over your place.", status: "progress" },
   { slug: "chronicle", name: "Chronicle", tagline: "News, aggregated and ranked by the community.", status: "progress" },
-  { slug: "forge", name: "Forge", tagline: "Self-hosted git, one repo per identity.", status: "progress" },
+  { slug: "forge", name: "Forge", tagline: "Self-hosted git, one repo per identity.", status: "integration_in_progress" },
 ];
 
 export const ATTACHED_MODULES = [];
@@ -28,4 +28,6 @@ export const STATUS_LABEL = {
   live: "LIVE",
   progress: "IN DEVELOPMENT",
   foretold: "FORETOLD",
+  coming_soon: "COMING SOON",
+  integration_in_progress: "INTEGRATION IN DEVELOPMENT",
 };
