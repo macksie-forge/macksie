@@ -451,7 +451,7 @@ mod tests {
         let mut remote = ContentStore::new();
 
         local.store(b"have this".to_vec());
-        let remote_hash = remote.store(b"have this".to_vec());
+        remote.store(b"have this".to_vec());
         let missing_hash = remote.store(b"don't have this".to_vec());
 
         let missing = local.missing_from(&remote.hashes());

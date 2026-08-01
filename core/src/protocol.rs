@@ -181,6 +181,7 @@ pub struct ReconcilePayload {
     pub plaza_topics: Vec<Value>,
     pub plaza_posts: Vec<Value>,
     pub plaza_comments: Vec<Value>,
+    pub calendar_events: Vec<Value>,
 }
 
 // ─── Envelope construction ──────────────────────────────────────────
@@ -622,6 +623,7 @@ mod tests {
                 plaza_topics: vec![],
                 plaza_posts: vec![],
                 plaza_comments: vec![],
+                calendar_events: vec![],
             },
             &keys_b,
         )

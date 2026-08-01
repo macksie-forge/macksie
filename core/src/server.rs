@@ -2486,6 +2486,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-appeals-test-{suffix}.json")),
             )
             .expect("test appeal store"),
+            calendar_store: CalendarStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
+            )
+            .expect("test calendar store"),
             network: NetworkInfo {
                 local_url: "http://127.0.0.1:7331".to_string(),
                 lan_enabled: true,
