@@ -95,7 +95,9 @@ fn run_backup_command(arguments: &[String]) -> AppResult<()> {
 
             println!("Backup exported for identity: {}", backup.identity);
             println!("Written to: {}", output_path.display());
-            println!("Store this file somewhere safe — it contains your encrypted device signing key.");
+            println!(
+                "Store this file somewhere safe — it contains your encrypted device signing key."
+            );
             Ok(())
         }
         Some("import") => {
@@ -136,16 +138,16 @@ fn run_backup_command(arguments: &[String]) -> AppResult<()> {
             backup::restore_from_backup(None, &bundle, force)?;
 
             println!("Identity restored: {}", backup_info.identity);
-            println!("All three state files (identity, keys, device) written to ~/.config/macksie/");
+            println!(
+                "All three state files (identity, keys, device) written to ~/.config/macksie/"
+            );
             Ok(())
         }
-        _ => Err(
-            "Usage: macksie-core backup <export|import>\n\
+        _ => Err("Usage: macksie-core backup <export|import>\n\
              \n\
              Commands:\n\
              \x20 export <password> [output-path]  Create an encrypted backup of your identity\n\
              \x20 import <file> <password> [--force] Restore identity from an encrypted backup"
-                .to_string(),
-        ),
+            .to_string()),
     }
 }
