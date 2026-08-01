@@ -32,11 +32,11 @@ federated identities is reserved for future protocol versions.
 | `choices`          | [String] | Array of at least 2 non-empty choices.            |
 | `closes_in_seconds`| u64      | Voting period in seconds (minimum 60).            |
 | `secret`           | bool     | If true, votes are hashed. v1 rejects secret ballots. |
-
-### 2.2 SignedBallot
+## 2.2 SignedBallot
 
 ```json
 {
+  "protocol_version": 1,
   "ballot_id": "550e8400-e29b-41d4-a716-446655440000",
   "title": "Should we adopt solar power?",
   "body": "We need to decide on renewable energy.",
@@ -53,7 +53,10 @@ federated identities is reserved for future protocol versions.
 
 | Field              | Type     | Description                                    |
 |--------------------|----------|------------------------------------------------|
+| `protocol_version` | u8       | Must be `1`.                                   |
 | `ballot_id`        | String   | UUIDv4 — unique ballot identifier.             |
+...
+
 | `title`            | String   | Ballot title.                                  |
 | `body`             | String   | Ballot description.                            |
 | `choices`          | [String] | Voting options.                                |
