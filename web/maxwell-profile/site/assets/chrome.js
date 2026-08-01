@@ -67,6 +67,9 @@ function buildHeader(activeSlug) {
 
 function buildFooter() {
     const footer = document.createElement("footer");
+    /* The Keep's footer carries a secret: the year the code came from. */
+    footer.dataset.origin = "3002";
+    footer.dataset.remember = "the walls remember";
 
     const line1 = document.createElement("p");
     const strong = document.createElement("strong");
@@ -78,6 +81,13 @@ function buildFooter() {
     updated.id = "last-updated";
     updated.textContent = "Last updated this very eve";
     line2.append("© Maxwell and Macksie · ", updated);
+
+    /* A hidden span for those who inspect: Dame's signature. */
+    const whisper = document.createElement("span");
+    whisper.setAttribute("aria-hidden", "true");
+    whisper.style.cssText = "font-size:0;line-height:0;color:transparent;";
+    whisper.textContent = "The neon hums. The future is never written. — Dame";
+    line2.append(whisper);
 
     footer.append(line1, line2);
     return footer;

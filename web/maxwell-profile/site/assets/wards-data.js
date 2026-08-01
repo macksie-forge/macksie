@@ -9,6 +9,12 @@
  */
 
 const MACKSIE_WARDS = [
+    /*
+     * Manor — the knight's digital home.
+     * An immortal protector of time sent a code backward through the centuries.
+     * It arrived as a whisper in a terminal, and the Keep rose around it.
+     * Eighteen rooms. One front door. No overlords.
+     */
     {
         slug: "manor",
         name: "Manor",
@@ -94,6 +100,12 @@ const MACKSIE_WARDS = [
         status: "progress",
         statusLabel: "IN DEVELOPMENT"
     },
+    /*
+     * Beacon — the neon humming through the mesh.
+     * When the towers fall and the fiber goes dark, the neon still glows.
+     * Every brain in the network becomes a relay. No agenda — just signal.
+     * The Podfather knew: if you can speak, you are the network.
+     */
     {
         slug: "beacon",
         name: "Beacon",
@@ -106,6 +118,13 @@ const MACKSIE_WARDS = [
         status: "progress",
         statusLabel: "IN DEVELOPMENT"
     },
+    /*
+     * Harp — the Podfather's instrument.
+     * Audio is the oldest form of free speech: a voice carried on the wind,
+     * no permission required. The Podfather lit the torch — Adam Curry,
+     * the neon, no agenda, dude. Harp is the channel that never goes silent.
+     * Every note carries a value block; every sat flows to the maker.
+     */
     {
         slug: "harp",
         name: "Harp",
@@ -196,6 +215,13 @@ const MACKSIE_WARDS = [
         status: "progress",
         statusLabel: "IN DEVELOPMENT"
     },
+    /*
+     * Chronicle — the future is never written.
+     * There are infinite possible outcomes, infinite branches of the story.
+     * No algorithm chooses which one you see. The community ranks, the
+     * community decides, and tomorrow's headline is unwritten until it
+     * arrives. Every entry is signed; every reader is sovereign.
+     */
     {
         slug: "chronicle",
         name: "Chronicle",

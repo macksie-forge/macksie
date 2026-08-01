@@ -3,6 +3,10 @@
 /*
  * Small "elsewhere in the realm" widget for single-Ward pages: a handful
  * of other Wards to wander to next, plus a link back to Manor.
+ *
+ * The shuffle is not random — it is the mesh dreaming. Every brain in the
+ * network picks a different path through the Keep. The future is never
+ * written, but it is always navigable. — Dame
  */
 
 function renderRelatedWards() {
