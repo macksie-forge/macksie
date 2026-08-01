@@ -107,11 +107,13 @@ pub struct AuthState {
     token: RwLock<AuthToken>,
     path: PathBuf,
     /// Count of failed auth attempts within the current window. Atomic so
-    /// the middleware hot path can read without locking.
-    recent_failures: AtomicU64,
+    /// the middleware hot path can read without locking. `pub(crate)` for
+    /// tests.
+    pub(crate) recent_failures: AtomicU64,
     /// Wall-clock second at which the current failure window started.
     /// `Mutex<u64>` because the timestamp only changes on window reset.
-    window_start: Mutex<u64>,
+    /// `pub(crate)` for tests that backdate the window.
+    pub(crate) window_start: Mutex<u64>,
 }
 
 impl std::fmt::Debug for AuthState {
@@ -356,5 +358,91 @@ mod tests {
 
         let error = AuthState::load_or_create(Some(directory.path())).expect_err("expected error");
         assert!(error.contains("blank token"));
+    }
+
+    #[test]
+    fn rate_limit_allows_when_no_failures() {
+        let directory = tempdir().expect("temporary directory");
+        let state = AuthState::load_or_create(Some(directory.path())).expect("create");
+        assert_eq!(state.check_rate_limit(), RateLimit::Allowed);
+    }
+
+    #[test]
+    fn rate_limit_rejects_after_threshold_failures() {
+        let directory = tempdir().expect("temporary directory");
+        let state = AuthState::load_or_create(Some(directory.path())).expect("create");
+
+        for _ in 0..AUTH_FAILURE_THRESHOLD {
+            state.record_failure();
+        }
+        match state.check_rate_limit() {
+            RateLimit::Rejected { retry_after } => {
+                assert!(retry_after > 0);
+                assert!(retry_after <= AUTH_FAILURE_WINDOW_SECONDS);
+            }
+            RateLimit::Allowed => panic!("expected rejection after threshold failures"),
+        }
+    }
+
+    #[test]
+    fn rate_limit_allows_below_threshold() {
+        let directory = tempdir().expect("temporary directory");
+        let state = AuthState::load_or_create(Some(directory.path())).expect("create");
+
+        for _ in 0..(AUTH_FAILURE_THRESHOLD - 1) {
+            state.record_failure();
+        }
+        assert_eq!(state.check_rate_limit(), RateLimit::Allowed);
+    }
+
+    #[test]
+    fn rate_limit_resets_on_success() {
+        let directory = tempdir().expect("temporary directory");
+        let state = AuthState::load_or_create(Some(directory.path())).expect("create");
+
+        for _ in 0..AUTH_FAILURE_THRESHOLD {
+            state.record_failure();
+        }
+        assert!(matches!(state.check_rate_limit(), RateLimit::Rejected { .. }));
+
+        state.record_success();
+        assert_eq!(state.check_rate_limit(), RateLimit::Allowed);
+    }
+
+    #[test]
+    fn rate_limit_resets_after_window_expires() {
+        let directory = tempdir().expect("temporary directory");
+        let state = AuthState::load_or_create(Some(directory.path())).expect("create");
+
+        // Backdate the window start so it appears expired.
+        {
+            let mut start = state.window_start.lock().expect("window lock");
+            *start = now_seconds().saturating_sub(AUTH_FAILURE_WINDOW_SECONDS + 1);
+        }
+        for _ in 0..AUTH_FAILURE_THRESHOLD {
+            state.record_failure();
+        }
+        // The counter should have been recorded, but the next check sees
+        // an expired window and resets.
+        assert_eq!(state.check_rate_limit(), RateLimit::Allowed);
+        assert_eq!(state.recent_failures.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn rate_limit_retry_after_is_bounded() {
+        let directory = tempdir().expect("temporary directory");
+        let state = AuthState::load_or_create(Some(directory.path())).expect("create");
+
+        for _ in 0..AUTH_FAILURE_THRESHOLD {
+            state.record_failure();
+        }
+        if let RateLimit::Rejected { retry_after } = state.check_rate_limit() {
+            // Just after the first failure, retry_after should be close to
+            // the full window, but never more than the window itself.
+            assert!(retry_after <= AUTH_FAILURE_WINDOW_SECONDS);
+            assert!(retry_after >= 1);
+        } else {
+            panic!("expected rejection");
+        }
     }
 }
