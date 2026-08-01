@@ -226,3 +226,38 @@ val MDockHeightDp: Dp = 66.dp
 
 /** Top app bar height */
 val MTopBarHeightDp: Dp = 64.dp
+
+// ---------------------------------------------------------------------------
+// Legacy token aliases
+//
+// Seven screens (Manor, Kin, Com, More, Portrait, Modules, WardDetail) were
+// written against an older `Macksie*` naming scheme before this file
+// introduced the `M*` names. Nothing ever defined the old names, so the whole
+// Android app failed to compile: "Unresolved reference 'MacksieYellow'".
+//
+// These aliases unblock the build without a risky mass-rename across seven
+// files. They are a bridge, not a second source of truth — every value below
+// points at the canonical token above it. New code should use the `M*` names,
+// and the screens should be migrated so this block can be deleted.
+// ---------------------------------------------------------------------------
+
+/** @see MGold */
+val MacksieYellow = MGold
+
+/** @see MGreen — verified / healthy / online */
+val MacksieGood = MGreen
+
+/** @see MAmber — pending / degraded / queued */
+val MacksieWarn = MAmber
+
+/** @see MMuted — secondary labels and timestamps */
+val MacksieMuted = MMuted
+
+/** @see MPanel — raised card and bar surface */
+val MacksiePanel = MPanel
+
+/** @see MGoldDim — the 1 px gold hairline on every panel edge */
+val MacksieBorder = MGoldDim
+
+/** @see MRed — failed / revoked / error */
+val MacksieDanger = MRed

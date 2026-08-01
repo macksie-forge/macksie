@@ -56,6 +56,11 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    // Seven screens import androidx.compose.material.icons.filled.* (Home,
+    // Person, Search, Notifications, Message, Apps, Dashboard, Refresh).
+    // material3 does not bring the icon set in, so every one of those imports
+    // failed to resolve and the app would not compile at all.
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("net.java.dev.jna:jna:5.19.1@aar")

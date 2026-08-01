@@ -43,3 +43,6 @@ linux-app/gen/
 # Written by a Core launched from the repo root before the peer cache moved
 # into the state dir. Never belongs in version control.
 mesh_peers.json
+
+# Kotlin incremental build cache
+android/.kotlin/
