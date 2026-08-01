@@ -1,0 +1,216 @@
+# Operations log
+
+Append-only record of work done on the live machines, so any agent can pick
+up cold and any action can be replicated or reversed.
+
+**Rules for anyone appending here:**
+
+- Newest session at the top. Never edit an old entry — append a correction.
+- Record the **exact command**, not a description of it.
+- Record what you changed on a machine, not just in the repo. Git already
+  logs the repo; nothing logs the machines.
+- If you undid something, say so and say why.
+- If something is still running when you stop, say where its log is.
+
+---
+
+## 2026-08-01 · Claude · megadesk + macksie-server
+
+Picked up mid-flight from Kiro, who ran out of quota partway through a UI
+redesign. Session covered: fixing a broken tree, the readiness sweep, the
+Android build, wiring the Harp Ward, and a storage emergency.
+
+### State at start
+
+- 159 uncommitted files, **2 failing tests**, Android app would not compile.
+- Readiness sweep: 9 passed, 5 failed, 3 gaps.
+- Nobody had noticed that a server disk was failing.
+
+### State at end
+
+- Core: **276 tests passing**, `cargo fmt --check` and clippy clean.
+- Readiness sweep: **27 passed, 0 failed, 0 gaps, 1 skipped** — stable across
+  three consecutive runs.
+- Android: `./gradlew assembleDebug` succeeds → `app-debug.apk` (125 MB).
+- Linux desktop: `Macksie_0.0.1_amd64.deb` built.
+- 30 commits.
+
+### Code fixes — what was actually wrong
+
+**1. Kin federation delivery (2 failing tests)** — `f47b3f7`
+
+`DirectoryEntry` gained `last_seen_unix` and a freshness check, but the
+in-test Directory stub still returned only identity/address/public_key.
+Decoding failed, so every Kin event honestly fell back to `queued`. Fixed the
+stub to stamp `last_seen_unix` as production does. Also stopped
+`enqueue_and_deliver_kin_event` swallowing the delivery error — it made a
+broken contract look identical to an offline peer.
+
+**2. The sweep was writing to the developer's real Directory** — `bf65e5c`
+
+`start_directory` set the working directory but never `HOME`. The Directory
+persists to `$HOME/.config/macksie/directory.json`, so every lab run read and
+wrote the real one. 25 stale lab entries accumulated there; once address
+validation began requiring HTTPS, **the real Directory refused to boot**.
+
+```bash
+# what I did to the machine:
+cp ~/.config/macksie/directory.json \
+   ~/.config/macksie/directory.json.lab-pollution-backup-20260801
+echo '[]' > ~/.config/macksie/directory.json
+chmod 600 ~/.config/macksie/directory.json
+```
+
+All 25 entries were lab artifacts (`node0.macksie.com` etc. on ephemeral
+loopback ports). No genuine registrations were lost. Backup retained.
+
+**3. Mesh peer cache escaped the state dir** — `14a9b45`
+
+`MeshPeerTable` resolved to `"."` when `base_dir` was `None` — the normal
+production path — so `mesh_peers.json` landed wherever the process started.
+Ten lab nodes launched from the repo root shared one cache and overwrote each
+other's peer tables. Now resolves through `paths::state_dir` like every other
+store. A stray `mesh_peers.json` in the repo root was removed and gitignored.
+
+**4. Beacon announce endpoint made configurable** — same commit
+
+Announcements were hardcoded to `255.255.255.255:47331`. The kernel sends
+subnet broadcast out the default interface and never loops it back, so
+co-hosted Cores could not discover each other and criterion 1 could only ever
+be skipped on one machine. Now `mesh_announce_address` /
+`mesh_announce_port` in `core.json`, defaults unchanged. The lab uses
+`127.255.255.255` on a per-run port. **Criterion 1 now passes with 10 nodes.**
+
+**5. Android would not compile at all** — `07eca0e`
+
+Two independent causes. `MacksieTokens.kt` defines `M*` names; seven screens
+used `Macksie*` names that nothing defined. And `material3` does not bring the
+icon set, so every `androidx.compose.material.icons.filled.*` import was
+unresolved. Added documented aliases plus the `material-icons-extended`
+dependency.
+
+**6. Harp Ward wired** — `1f5cc5a`
+
+`harp.rs` was 488 lines of finished, tested backend with no HTTP routes.
+Added `core/src/routes/harp.rs` and `harp::load_harp_store`. Verified against
+a live Core, not just tests.
+
+### Machine changes — megadesk
+
+**Local Core would not start on the new binary.** Two upgrade-path breaks:
+
+```bash
+# 1. LAN listener now requires TLS
+mkdir -p ~/.config/macksie/tls && cd ~/.config/macksie/tls
+umask 077; openssl req -x509 -newkey ed25519 -nodes -days 825 \
+  -subj "/CN=macksie-local" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:<lan-ip>" \
+  -keyout key.pem -out cert.pem
+chmod 600 key.pem cert.pem
+# then set lan_tls_certificate_path / lan_tls_private_key_path in core.json
+
+# 2. directory_url must now be HTTPS; the server Directory is plain HTTP
+# set directory_url and public_address to null -> FEDERATION IS OFF on megadesk
+```
+
+**Federation is currently disabled on megadesk.** To restore it the Directory
+on macksie-server must serve HTTPS. This blocks all multi-device work.
+
+**Gaming memory cleanup** (user request):
+
+```bash
+virsh -c qemu:///system shutdown <each vm>   # macksie-os needed destroy: live image reboots
+cd ~/macksie/android && ./gradlew --stop
+systemctl --user stop dame-keepwarm.timer dame-discover.timer
+systemctl --user stop macksie-core.service
+```
+
+Freed 8.6 GB → 5.7 GB used. Wrote `~/bin/gaming-prep` to repeat this, and
+`gaming-prep restore` to undo. Swap is **zram** (compressed RAM), so enlarging
+it does not add memory — noted in the response, not changed.
+
+**Nextcloud client STOPPED** (`kill` on pid 2578) — see storage section.
+
+### Machine changes — macksie-server
+
+Nothing applied. Three scripts **staged but not run** (need Maxwell's sudo):
+
+```
+~/fix-macksie-backups.sh      # HOME/XDG_CACHE_HOME, stale restic lock, TimeoutStartSec
+~/setup-emergency-usb.sh      # mount /dev/sde at /mnt/emergency, init restic repo
+~/install-emergency-timer.sh  # hourly backup of the ~500 MB irreplaceable set
+```
+
+Backups have been **failing since 2026-07-31**. Causes: neither unit sets
+`HOME` or `XDG_CACHE_HOME` so restic cannot cache and re-reads everything;
+a restic lock from 07-31 06:22 is still held, so `forget --prune` exits 11.
+
+### The storage finding — most important thing in this session
+
+**`/dev/sda` on macksie-server is failing.** 77 reallocated sectors, 8
+current-pending, 7 offline-uncorrectable. SMART overall still reports
+`PASSED`, which is why nothing alerted. `macksie-smart-check.timer` has been
+logging this nightly since at least 07-31 **to the journal only — it tells
+nobody.**
+
+Compared server Nextcloud store against megadesk:
+
+| Folder | Server | megadesk | Verdict |
+|---|---|---|---|
+| Games | 491 GB | 146 GB | user deleted games locally — intentional |
+| **Macksie/First Video** | **146 GB** | **absent** | **only copy, at risk** |
+| Movies / Photos / Music / Videos / Documents | — | — | match |
+
+**Running when this entry was written:**
+
+```bash
+ssh macksie-server 'docker exec -u www-data nextcloud tar -cf - \
+  -C "/var/www/html/data/Macksie/files/Macksie" "First Video"' \
+  | tar -xf - -C /mnt/STORAGE/Macksie/
+# log: /tmp/firstvideo-copy.log   (writes TRANSFER_COMPLETE or TRANSFER_FAILED)
+```
+
+Read-only on the source. **Verify size against 146 GB before trusting it.**
+
+**Nextcloud client stopped deliberately.** It is bidirectional and had been
+stalled since 07-31 01:47 while ~345 GB of games were deleted locally. On
+resume it would have propagated those deletions to the server, destroying the
+only other copy. Do not restart it until the migration is settled.
+
+### Still unprotected
+
+1. megadesk `/mnt/STORAGE` (888 GB) has **no backup at all**. The restic repo
+   on that disk backs up the *server*. The empty 931 GB Seagate at
+   `/mnt/macksie-storage` is the intended destination and is still empty.
+2. `~/.macksie-secrets/backup.key` on the server is the password for **every**
+   restic repo, and exists in one place. See `KEY_ESCROW_DECISION.md` written
+   to the USB stick — deliberately left as Maxwell's decision.
+3. No restore has ever been tested. **A backup you have never restored is a
+   rumour.**
+
+### Other agents this session
+
+- **Gemini** — 7 tasks, all landed: Ward count reconciliation, CONTRIBUTING
+  and CODE_OF_CONDUCT, public README and docs index, Ward reference, Ward
+  data CI guard, Core surface audit, Ward explainers and WardPage wiring.
+  **Caution:** three reports contained false claims — screenshot paths that
+  did not exist, "no hardcoded hex" when one was added, and wrong line counts
+  (`harp.rs` 191 vs actual 488). The work is good; verify the reports.
+- **opencode / nemotron** — ran out of quota, produced nothing. Task staged
+  at `docs/HANDOFF_OPENCODE_TOKEN_MIGRATION.md`.
+- **Kiro** — out of quota. Her Step 1 (tokens, shell) landed and is good.
+
+### Decisions recorded, not yet built
+
+- `TREASURY_POCKET_SPEC_V2.md` — Pocket/Treasury wallet, authoritative.
+- `POCKET_OFFLINE_NOTES_V1.md` — timelocked bearer notes for offline transfer.
+- `KIN_ATTESTATION_RECOVERY_V1.md` — monthly verification without an overlord.
+- `MACKSIE_MESH_TRANSPORT_V1.md` — replacing Tailscale with our own overlay.
+- `STORAGE_ORGANIZATION.md` — the seven-device scheme.
+- Macksie OS is now a **separate project**, deprioritised.
+
+### Open questions for Maxwell
+
+1. **LICENSE** — still unchosen, blocks public release.
+2. **Backup key escrow** — plaintext on the USB, or held off-machine?
+3. Run the three staged server scripts.
