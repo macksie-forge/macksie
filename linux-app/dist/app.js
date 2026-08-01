@@ -8,25 +8,28 @@
 
 const CORE_BASE = "http://127.0.0.1:7331";
 const API = `${CORE_BASE}/api/v1`;
+/* [slug, name, one-line purpose, sigil]. Sigils are deliberately drawn from
+ * the well-covered symbol blocks — a ward that renders as a tofu box on
+ * someone else's machine is not a ward, it is a bug. */
 const WARDS = [
-  ["manor", "Manor", "Your digital home and front door."],
-  ["plaza", "Plaza", "The public forum — no platform, no algorithm."],
-  ["herald", "Herald", "Calls, messages, video and meetings, unified."],
-  ["portrait", "Portrait", "Photos, albums, and a gallery worth keeping."],
-  ["court", "Court", "Signed proposals, voting, results, and appeals."],
-  ["vault", "Vault", "Your own cloud, synced across your own devices."],
-  ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost."],
-  ["beacon", "Beacon", "Offline and emergency communication, when all else fails."], // no agenda, just protocol
-  ["harp", "Harp", "Music, podcasts and radio, owned by the makers."],
-  ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time."],
-  ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all."],
-  ["patronage", "Patronage", "Crowdfunding and bounties, person to person."],
-  ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first."],
-  ["guild", "Guild", "The plugin and extension system for the whole platform."],
-  ["melee", "Melee", "Gaming, emulation and the arcade of old."],
-  ["sentinel", "Sentinel", "Home cameras, watching over your place."],
-  ["chronicle", "Chronicle", "News, aggregated and ranked by the community."],
-  ["forge", "Forge", "Self-hosted git, one repo per identity."],
+  ["manor", "Manor", "Your digital home and front door.", "⌂"],
+  ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰"],
+  ["herald", "Herald", "Calls, messages, video and meetings, unified.", "☎"],
+  ["portrait", "Portrait", "Photos, albums, and a gallery worth keeping.", "☺"],
+  ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖"],
+  ["vault", "Vault", "Your own cloud, synced across your own devices.", "♜"],
+  ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost.", "⚓"],
+  ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀"], // no agenda, just protocol
+  ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫"],
+  ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time.", "▶"],
+  ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all.", "⚡"],
+  ["patronage", "Patronage", "Crowdfunding and bounties, person to person.", "♥"],
+  ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑"],
+  ["guild", "Guild", "The plugin and extension system for the whole platform.", "⚙"],
+  ["melee", "Melee", "Gaming, emulation and the arcade of old.", "⚔"],
+  ["sentinel", "Sentinel", "Home cameras, watching over your place.", "◉"],
+  ["chronicle", "Chronicle", "News, aggregated and ranked by the community.", "▤"],
+  ["forge", "Forge", "Self-hosted git, one repo per identity.", "⚒"],
 ];
 
 /* ------------------------------------------------------------------ *
@@ -343,13 +346,11 @@ function render() {
   const destination = route === "modules" || route.startsWith("ward/") || route === "kin"
     ? "modules"
     : route === "messages" ? "messages" : route === "profile" ? "profile" : "home";
-  document.querySelectorAll(".nav a").forEach((a) => {
-    a.classList.toggle("active", a.dataset.nav === destination);
-  });
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
     a.classList.toggle("active", a.dataset.dock === destination);
   });
   renderWardRail(route);
+  setSystemWard(route);
   const el = document.getElementById("page");
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
@@ -365,6 +366,105 @@ function render() {
     : route === "messages" ? "com"
     : route;
   if (["manor", "modules", "kin", "portrait", "vault", "com"].includes(binding)) bindPage(binding);
+  el.scrollTop = 0;
+  playWardEnter(el);
+}
+
+/* ------------------------------------------------------------------ *
+ *  the shell — system bar, drawer, dock, and the way out
+ * ------------------------------------------------------------------ */
+
+function wardEntry(slug) {
+  return WARDS.find(([candidate]) => candidate === slug);
+}
+
+/** The ward a route is standing in, for the system bar and the rail. */
+function activeWardSlug(route) {
+  if (route === "home") return "manor";
+  if (route === "profile") return "portrait";
+  if (route.startsWith("ward/")) return route.slice(5);
+  return null;
+}
+
+function setSystemWard(route) {
+  const label = route === "modules" ? "All Modules"
+    : route === "kin" ? "Kin Access"
+    : route === "messages" ? "Messages"
+    : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
+  const el = document.getElementById("system-ward-name");
+  if (el) el.textContent = label;
+  document.title = `Macksie — ${label}`;
+}
+
+/** Wards are rooms you walk into, not pages that reload. */
+function playWardEnter(el) {
+  el.classList.remove("ward-enter");
+  void el.offsetWidth; // force the animation to restart on every route
+  el.classList.add("ward-enter");
+}
+
+function wardDrawerOpen() {
+  return !document.getElementById("ward-drawer")?.hidden;
+}
+
+function setWardDrawer(open) {
+  const drawer = document.getElementById("ward-drawer");
+  if (!drawer) return;
+  drawer.hidden = !open;
+  document.querySelector('[data-dock="modules"]')?.classList.toggle("active", open);
+  if (open) drawer.querySelector(".rail-ward")?.focus();
+}
+
+/** Desktop-shell commands. Returns null in a plain browser tab. */
+function shellInvoke(command, args) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  return invoke ? invoke(command, args || {}) : null;
+}
+
+function tickClock() {
+  const el = document.getElementById("sys-clock");
+  if (!el) return;
+  el.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function bindShell() {
+  tickClock();
+  setInterval(tickClock, 15000);
+
+  document.getElementById("sys-quit")?.addEventListener("click", () => {
+    if (!shellInvoke("quit_app")) toast("Macksie", "Exit is only available in the desktop shell.", "");
+  });
+  document.getElementById("sys-fullscreen")?.addEventListener("click", () => {
+    if (!shellInvoke("toggle_fullscreen")) toast("Macksie", "Fullscreen is controlled by the browser here.", "");
+  });
+
+  // The Modules key opens the launcher over whatever ward you are in; the
+  // drawer's own header is the way through to the full Modules page.
+  document.querySelector('[data-dock="modules"]')?.addEventListener("click", (event) => {
+    event.preventDefault();
+    setWardDrawer(!wardDrawerOpen());
+  });
+
+  const drawer = document.getElementById("ward-drawer");
+  drawer?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-drawer-close]") || event.target.closest("a")) setWardDrawer(false);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && wardDrawerOpen()) {
+      setWardDrawer(false);
+      return;
+    }
+    if (event.key === "F11") {
+      event.preventDefault();
+      shellInvoke("toggle_fullscreen");
+      return;
+    }
+    if (event.ctrlKey && (event.key === "q" || event.key === "Q")) {
+      event.preventDefault();
+      shellInvoke("quit_app");
+    }
+  });
 }
 
 function wardManifest(slug) {
@@ -384,30 +484,32 @@ function wardState(slug) {
 
 function renderWardRail(route) {
   const rail = document.getElementById("ward-rail");
-  rail.innerHTML = `<div class="rail-label">18 WARDS</div>${WARDS.map(([slug, name]) => {
-    const active = route === `ward/${slug}` || (route === "home" && slug === "manor");
-    return `<a class="rail-ward${active ? " active" : ""}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}" title="${escapeHtml(name)}"><span>${escapeHtml(name.slice(0, 2).toUpperCase())}</span><b>${escapeHtml(name)}</b></a>`;
-  }).join("")}<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS</a>`;
+  if (!rail) return;
+  const here = activeWardSlug(route);
+  rail.innerHTML = `${WARDS.map(([slug, name, subtitle, sigil]) => {
+    const active = slug === here;
+    return `<a class="rail-ward${active ? " active" : ""}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}" title="${escapeHtml(subtitle)}"><span aria-hidden="true">${sigil}</span><b>${escapeHtml(name)}</b></a>`;
+  }).join("")}<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS &mdash; GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
 }
 
 function renderModules() {
   return `<header class="module-head"><div><span class="eyebrow">SOVEREIGN WORKSPACE</span><h1 class="page-title">Modules</h1><p class="page-sub">One identity. Eighteen independently useful Wards. Heavy tools attach; your Core stays small.</p></div><span class="badge neutral">18 CANONICAL</span></header>
     ${renderCoreBanner()}
     <label class="module-search"><span>SEARCH WARDS</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">18 shown</small></label>
-    <div class="module-grid">${WARDS.map(([slug, name, subtitle], index) => {
+    <div class="module-grid">${WARDS.map(([slug, name, subtitle, sigil], index) => {
       const [label, tone] = wardState(slug);
-      return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
+      return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-sigil" aria-hidden="true">${sigil}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
     }).join("")}</div>`;
 }
 
 function renderWard(slug) {
   const ward = WARDS.find(([candidate]) => candidate === slug);
   if (!ward) return `<h1 class="page-title">Unknown module</h1><p class="page-sub">No canonical Ward uses that address.</p><a class="btn" href="#/modules">Return to Modules</a>`;
-  const [, name, subtitle] = ward;
+  const [, name, subtitle, sigil] = ward;
   const [label, tone, evidence] = wardState(slug);
   return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
     ${renderCoreBanner()}
-    <section class="ward-stage"><div class="ward-sigil">${escapeHtml(name.slice(0, 1))}</div><div><h2>${escapeHtml(label)}</h2><p>${escapeHtml(evidence)}</p><p class="honest-note">No concept portraits, balances, rankings, media, or activity are being presented as real. This surface will fill only from signed local state and attached modules.</p></div></section>
+    <section class="ward-stage"><div class="ward-sigil" aria-hidden="true">${sigil}</div><div><h2>${escapeHtml(label)}</h2><p>${escapeHtml(evidence)}</p><p class="honest-note">No concept portraits, balances, rankings, media, or activity are being presented as real. This surface will fill only from signed local state and attached modules.</p></div></section>
     <div class="grid"><article class="card"><h3>Authority boundary</h3><p>Every durable cross-module action uses a typed resource reference plus an explicit Kin grant. This Ward cannot silently read another Ward’s data.</p></article><article class="card"><h3>Local state</h3><p>${state.errors.health ? "Core is unavailable; cached presentation remains reachable." : "Core evidence was checked on this device."}</p></article><article class="card"><h3>Implementation</h3><p>${escapeHtml(evidence)}</p></article></div>
     <div class="item-actions"><a class="btn" href="#/modules">All modules</a>${slug === "beacon" ? `<a class="btn secondary" href="#/kin">Pair and trust</a>` : ""}</div>`;
 }
@@ -1299,6 +1401,7 @@ window.addEventListener("hashchange", () => {
 });
 document.getElementById("global-search")?.addEventListener("click", openModuleSearch);
 
+bindShell();
 refreshAll();
 setInterval(refreshAll, 10000);
 
