@@ -3,6 +3,7 @@ import { FiAlertTriangle, FiCheckCircle, FiClock, FiDatabase, FiHardDrive, FiRad
 import MacksieShell, { WardIcon } from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import { STATUS_LABEL } from "../data/wards";
+import { WARD_EXPLAINERS } from "../data/wardExplainers";
 import "../styles/WardPage.css";
 
 const CONTRACTS = {
@@ -117,8 +118,9 @@ function EvidenceIcon({ ward }) {
 export default function WardPage({ ward }) {
   const { data, errors, refresh } = useManorState();
   const contract = CONTRACTS[ward.slug];
+  const explainer = WARD_EXPLAINERS[ward.slug];
   const online = data.health?.status === "ok";
-  const facts = contract.facts(data, errors);
+  const facts = contract ? contract.facts(data, errors) : [];
 
   useEffect(() => { document.title = `${ward.name} — Macksie`; }, [ward.name]);
 
@@ -126,26 +128,41 @@ export default function WardPage({ ward }) {
     <MacksieShell activeWard={ward.slug} className={`ward-page ward-${ward.slug}`} identity={data.identity} nodeName={data.identity?.node_name || data.device?.device_name} online={online} peerCount={Array.isArray(data.mesh) ? data.mesh.length : 0} onRefresh={refresh} title={ward.name}>
       <header className="ward-heading">
         <div className="ward-heading-mark"><WardIcon ward={ward.slug} /></div>
-        <div><span>{contract.eyebrow}</span><h1>{ward.name}</h1><p>{contract.summary}</p></div>
+        <div><span>{contract ? contract.eyebrow : "PRODUCT · ARCHITECTURE"}</span><h1>{ward.name}</h1><p>{ward.tagline}</p></div>
         <small className={`ward-state state-${ward.status}`}>{ward.status === "live" ? <FiCheckCircle /> : <FiClock />}{STATUS_LABEL[ward.status]}</small>
       </header>
 
-      {!online && <div className="ward-offline"><FiAlertTriangle />Local Core unavailable. Cached product boundaries remain visible; live counts are unknown.</div>}
+      {!online && !explainer && <div className="ward-offline"><FiAlertTriangle />Local Core unavailable. Cached product boundaries remain visible; live counts are unknown.</div>}
 
-      <section className="ward-evidence" aria-label={`${ward.name} evidence`}>
-        <header><EvidenceIcon ward={ward.slug} /><div><small>VERIFIED LOCAL VIEW</small><h2>What exists now</h2></div></header>
-        <div className="ward-facts">{facts.map(([label, value]) => <dl key={label}><dt>{label}</dt><dd>{value}</dd></dl>)}</div>
-      </section>
+      {explainer ? (
+        <section className="ward-explainer">
+          <h2>What it will be</h2>
+          <p>{explainer.whatItWillBe}</p>
+          <h2>Why it exists</h2>
+          <p>{explainer.whyItExists}</p>
+          <h2>What you can do now</h2>
+          <p>{explainer.whatYouCanDoNow}</p>
+        </section>
+      ) : (
+        <section className="ward-evidence" aria-label={`${ward.name} evidence`}>
+          <header><EvidenceIcon ward={ward.slug} /><div><small>VERIFIED LOCAL VIEW</small><h2>What exists now</h2></div></header>
+          <div className="ward-facts">{facts.map(([label, value]) => <dl key={label}><dt>{label}</dt><dd>{value}</dd></dl>)}</div>
+        </section>
+      )}
 
-      <div className="ward-columns">
-        <section><header><FiCheckCircle />Available foundation</header><ul>{contract.available.map((item) => <li key={item}>{item}</li>)}</ul></section>
-        <section className="ward-missing"><header><FiClock />Not complete yet</header><ul>{contract.missing.map((item) => <li key={item}>{item}</li>)}</ul></section>
-      </div>
+      {contract && (
+        <>
+          <div className="ward-columns">
+            <section><header><FiCheckCircle />Available foundation</header><ul>{contract.available.map((item) => <li key={item}>{item}</li>)}</ul></section>
+            <section className="ward-missing"><header><FiClock />Not complete yet</header><ul>{contract.missing.map((item) => <li key={item}>{item}</li>)}</ul></section>
+          </div>
 
-      <footer className="ward-boundary">
-        <div><strong>Truth boundary</strong><p>This surface reports implemented primitives separately from the unfinished product workflow. “In development” and “foretold” never mean live.</p></div>
-        {contract.action && <a href={contract.action[1]}>{contract.action[0]} →</a>}
-      </footer>
+          <footer className="ward-boundary">
+            <div><strong>Truth boundary</strong><p>This surface reports implemented primitives separately from the unfinished product workflow. “In development” and “foretold” never mean live.</p></div>
+            {contract.action && <a href={contract.action[1]}>{contract.action[0]} →</a>}
+          </footer>
+        </>
+      )}
     </MacksieShell>
   );
 }

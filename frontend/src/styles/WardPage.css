@@ -165,6 +165,31 @@
 
 .ward-boundary strong { color: var(--ward-accent); font: 700 0.58rem var(--m-mono); text-transform: uppercase; }
 .ward-boundary p { max-width: 760px; margin: 7px 0 0; color: var(--m-muted); font: 0.55rem/1.55 var(--m-sans); }
+
+.ward-explainer {
+  margin: 16px;
+  padding: 32px;
+  border: 1px solid var(--ward-accent);
+  background: #090a0a;
+}
+
+.ward-explainer h2 {
+  margin: 0 0 12px;
+  color: var(--m-cream);
+  font: 700 0.8rem var(--m-mono);
+  text-transform: uppercase;
+}
+
+.ward-explainer p {
+  max-width: 720px;
+  margin: 0 0 24px;
+  color: var(--m-muted);
+  font: 0.75rem/1.6 var(--m-sans);
+}
+
+.ward-explainer h2:not(:first-child) {
+  margin-top: 32px;
+}
 .ward-boundary a { margin-left: auto; color: #171100; background: var(--m-gold); padding: 12px 15px; font: 800 0.5rem var(--m-mono); text-transform: uppercase; text-decoration: none; }
 
 @media (max-width: 760px) {
