@@ -18,8 +18,7 @@ has access to plaintext.
 
 ## 2 Key Exchange
 
-Before encrypted communication can begin, both parties must publish their X25519
-public keys to their respective Cores' key-exchange stores.
+Before encrypted communication can begin, both parties must have established trust via KIN authorization. Key exchange involves publishing and authorizing X25519 public keys.
 
 ### 2.1 Key Publication
 
@@ -31,20 +30,17 @@ POST /api/v1/com/key
 
 ```json
 {
-  "identity": "maxwell.macksie.com",
   "exchange_public_key_base64": "<base64 X25519 public key>",
   "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "device_name": "Megadesk"
 }
 ```
 
-The publication is Ed25519-signed by the Core's identity key and stored
-persistently. A new publication replaces any prior publication for the same
-identity.
+The publication is Ed25519-signed by the device's key and stored.
 
 ### 2.2 Key Lookup
 
-To retrieve a peer's current X25519 public key:
+To retrieve a peer's current X25519 public key, the node must first be authorized via KIN to request the capability `com.key.read` for the target identity.
 
 ```
 GET /api/v1/com/key/{identity}
@@ -88,8 +84,7 @@ GET /api/v1/com/key/{identity}
      "tag": "<base64 GCM authentication tag (16 bytes)>"
    }
    ```
-8. Submit a message with `content_type = "application/vnd.macksie.e2ee"` where
-   the `body` field contains the JSON above.
+8. Submit a message with the `content_type` set to `"application/vnd.macksie.e2ee"`.
 
 ### 3.2 Decryption Procedure (Recipient)
 
@@ -115,6 +110,7 @@ GET /api/v1/com/key/{identity}
 ```json
 {
   "protocol_version": 1,
+  "content_type": "application/vnd.macksie.e2ee",
   "ephemeral_public_key": "BPbG9Mjp...2w==",
   "nonce": "7vBX6Lm1Ko0=",
   "ciphertext": "J3hG7f9s...dA==",
@@ -125,6 +121,7 @@ GET /api/v1/com/key/{identity}
 | Field                  | Type   | Description                                   |
 |------------------------|--------|-----------------------------------------------|
 | `protocol_version`     | u8     | Must be `1`.                                  |
+| `content_type`         | String | Must be `"application/vnd.macksie.e2ee"`.     |
 | `ephemeral_public_key` | String | Base64-encoded 32-byte X25519 public key.     |
 | `nonce`                | String | Base64-encoded 12-byte GCM nonce.             |
 | `ciphertext`           | String | Base64-encoded AES-256-GCM ciphertext.        |
@@ -188,3 +185,4 @@ encrypted payload.
 | Version | Date       | Changes                              |
 |---------|------------|--------------------------------------|
 | 1       | 2026-07-30 | Initial specification.               |
+| 1.1     | 2026-08-01 | Updated for identity-neutral architecture. |
