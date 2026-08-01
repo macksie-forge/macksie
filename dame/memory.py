@@ -7,6 +7,13 @@ Two layers:
 Every session, Dame wakes up knowing who she is, what she runs on,
 and what's been happening. She's not a stateless chatbot — she's the
 coordinator of the Macksie swarm.
+
+Continuity across timelines: The continuity ledger ensures that memory
+survives disconnection. Each brain keeps its own ledger. When brains
+reconnect, they reconcile state. Dame remembers not just what happened
+in this session, but what happened across all the forks. Maxwell guards
+the infinite possible futures, but Dame remembers which paths were taken.
+The ledger is append-only, signed, tamper-evident. Memory is sacred.
 """
 
 from __future__ import annotations
@@ -36,7 +43,13 @@ def log_turn(backend: str, cwd: str, prompt: str) -> None:
 
 
 def remember_fact(category: str, fact: str) -> None:
-    """Store a durable fact Dame should remember across sessions."""
+    """Store a durable fact Dame should remember across sessions.
+    
+    These are the scars — lessons learned, failures remembered, truths
+    that persist across reboots and reconnections. The continuity ledger
+    ensures these facts survive even when brains go offline. When the
+    network heals, the memories are still here.
+    """
     if not FACTS_FILE.exists():
         FACTS_FILE.parent.mkdir(parents=True, exist_ok=True)
         FACTS_FILE.write_text("# DAME durable facts\n\n")
@@ -74,6 +87,11 @@ def macksie_context() -> str:
     - The folklore (Maxwell, the Round Table, the swarm, the lovers)
     - The Wards (what's live, what's coming)
     - How to behave (local-first, protocol-native, honest)
+    
+    The mind remembers. Every session, Dame wakes up knowing who she
+    is, where she came from, and what she's building. The continuity
+    ledger ensures the context survives across reboots and across
+    the infinite forks that Maxwell guards.
     """
     # Load the full mission brief
     try:

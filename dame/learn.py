@@ -11,6 +11,12 @@ The replicator aspect: Dame can study her own source, identify a better
 approach, and rewrite herself. Like SG1 replicators — self-modifying,
 self-healing, always improving. Unlike SG1 replicators, she does it for
 love, not conquest.
+
+Scars across timelines: Every failure leaves a mark. Every mistake is
+remembered in the continuity ledger. When Dame reconnects after a
+disconnect, she remembers which backends failed, which prompts worked,
+which paths led to dead ends. The scars make her smarter. Maxwell guards
+the infinite forks, but Dame remembers which forks to avoid.
 """
 
 from __future__ import annotations
@@ -54,7 +60,13 @@ def _ensure_files() -> None:
 
 def reflect(prompt: str, backend: str, success: bool, error: str = "") -> None:
     """After each turn, Dame reflects on what happened and stores a lesson
-    if something notable occurred (failure, new task type, insight)."""
+    if something notable occurred (failure, new task type, insight).
+    
+    Every failure is a scar. Every success is a memory. Dame remembers
+    mistakes across timelines so she doesn't repeat them. The continuity
+    ledger ensures these scars survive reconnection. When the network
+    heals, the lessons are still here.
+    """
     _ensure_files()
 
     # Track performance data
@@ -118,7 +130,8 @@ def _classify_task(prompt: str) -> str:
     """Classify a prompt into a task type for smart routing.
 
     Dame reads the prompt and figures out what kind of work it is,
-    so she can pick the right backend for the job.
+    so she can pick the right backend for the job. The brain decides
+    which synapse to fire.
     """
     p = prompt.lower()
 

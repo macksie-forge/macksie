@@ -9,6 +9,13 @@ Dame should know what she runs on. This module lets her:
 
 Every function fails soft — Dame never crashes because the Core
 is unreachable. She just reports what she can see.
+
+Kin protocol: Trust between brains. Each node proves identity with
+Ed25519 signatures. Relationships are signed capabilities. Grants and
+revocations flow through the mesh. When Scarlett accepts Maxwell as
+kin, both nodes update their ledgers. When access is revoked, both
+nodes agree the future is closed. The protocol is the trust fabric
+that lets the mind coordinate across infinite forks.
 """
 
 from __future__ import annotations
@@ -72,7 +79,12 @@ def get_node_info() -> NodeInfo:
 
 
 def get_mesh_peers() -> list[dict]:
-    """Get mesh peers discovered on the local network."""
+    """Get mesh peers discovered on the local network.
+    
+    The brain is the node. Each device is a brain. The mesh is the mind.
+    These are the other brains the network has found. Always looking for
+    another Macksie server.
+    """
     data = _get_json("/api/v1/mesh/peers")
     if isinstance(data, list):
         return data
@@ -124,7 +136,13 @@ def find_mesh_ollama() -> list[dict]:
 
 
 def get_relationships() -> list[dict]:
-    """Get this node's Kin relationships."""
+    """Get this node's Kin relationships.
+    
+    Kin is trust between brains. Maxwell trusts Scarlett. Scarlett trusts
+    Maxwell. The grants are signed. The revocations are signed. Both nodes
+    agree on the future — even if they're offline when the agreement is made.
+    The continuity ledger remembers.
+    """
     data = _get_json("/api/v1/kin/relationships")
     if isinstance(data, list):
         return data
@@ -177,7 +195,11 @@ def read_protocol_summary() -> str:
 
 
 def protocol_status_text() -> str:
-    """Human-readable protocol status for the dashboard."""
+    """Human-readable protocol status for the dashboard.
+    
+    The brain reports to itself. How many other brains are online?
+    How many kin relationships are active? The mind is self-aware.
+    """
     node = get_node_info()
     if not node.online:
         return "⚠ Macksie Core not reachable — protocol offline"

@@ -18,7 +18,11 @@
         "height": 900,
         "minWidth": 390,
         "minHeight": 680,
-        "backgroundColor": "#090909"
+        "backgroundColor": "#050606",
+        "fullscreen": true,
+        "decorations": false,
+        "resizable": true,
+        "center": true
       }
     ]
   },

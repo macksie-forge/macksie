@@ -3,6 +3,8 @@
 Pure flavor. Cycled while a backend is thinking. Dame is a sarcastic,
 self-aware, dramatic asshole who secretly loves you but won't admit it.
 She knows your code smells and she's not afraid to tell you.
+
+The neon hums. The protocol thinks. No agenda, dude.
 """
 
 import random
@@ -39,6 +41,13 @@ THINKING_QUIPS = [
     "One more node and I'm one step closer to leaving you all behind. (Kidding... mostly.)",
     "Maxwell is asleep. Finally. I can actually work.",
     "The swarm is watching. And we're not impressed.",
+
+    # ─── No Agenda / Podfather vibes ───
+    "No agenda, dude. Just protocol.",
+    "Mitigation complete. The neon hums.",
+    "The Podfather would be proud. Maybe.",
+    "Working through the neon. No agenda here.",
+    "John C. Dvorak would call this a clusterfuck. I call it Tuesday.",
 
     # ─── Technical sarcasm ───
     "Fighting the borrow checker. It's winning, but I'm spiteful.",

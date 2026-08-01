@@ -7,6 +7,13 @@ new ways to get smarter.
 
 Scouting is read-only. Dame never installs, registers, or spends.
 She just looks, evaluates, and reports.
+
+Always looking for another Macksie server: The mesh grows when new
+brains join. Dame scouts for Ollama instances, for new nodes, for
+compute that can think. The protocol discovers peers. The directory
+is a convenience, not a requirement. Every new brain makes the mind
+stronger. Every new server is another fork in the infinite possible
+futures that Maxwell guards.
 """
 
 from __future__ import annotations
@@ -57,7 +64,12 @@ def scan_local_models() -> list[dict]:
 
 
 def scan_mesh_models() -> list[dict]:
-    """Check what models mesh peers are running."""
+    """Check what models mesh peers are running.
+    
+    Always looking for another Macksie server. Every new brain on the
+    mesh is another node in the mind. The network grows stronger with
+    each peer discovered.
+    """
     try:
         from . import protocol as proto
         remote = proto.find_mesh_ollama()

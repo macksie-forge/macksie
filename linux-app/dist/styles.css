@@ -38,6 +38,10 @@
 
   /* geometry */
   --radius: 4px;
+
+  /* shell — the frameless chrome Macksie draws for itself */
+  --systembar-h: 46px;
+  --dock-h: 72px;
 }
 
 * {
@@ -57,10 +61,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The shell fills the screen and never scrolls itself — only the page area
+   inside it does. Nothing here is a document; it is a surface. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
 }
 
 a {
@@ -72,18 +84,99 @@ a:hover {
   text-decoration: underline;
 }
 
-/* ---------- top bar ---------- */
+/* ---------- system bar ---------- */
 
-.topbar {
-  display: flex;
+.systembar {
+  flex: 0 0 var(--systembar-h);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border);
-  background: #0c0c0c;
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--gold-dim);
+  background: linear-gradient(180deg, #0d0e0c, #070807);
+  z-index: 20;
+  /* the whole bar is the window handle — child controls opt back out */
+  -webkit-app-region: drag;
+}
+
+.systembar a,
+.systembar button,
+.systembar .core-pill {
+  -webkit-app-region: no-drag;
+}
+
+.sigil-smiley {
+  color: var(--gold);
+  /* the neon hums */
+  animation: neon-hum 4.5s ease-in-out infinite;
+}
+
+@keyframes neon-hum {
+  0%, 100% { opacity: 0.82; filter: drop-shadow(0 0 1px rgba(245, 185, 22, 0.3)); }
+  50%      { opacity: 1;    filter: drop-shadow(0 0 5px rgba(245, 185, 22, 0.55)); }
+}
+
+.system-ward {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.system-ward-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--gold-mid);
+  border-radius: 50%;
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.system-indicators {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.sys-clock {
+  color: var(--text-dim);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sys-btn {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sys-btn:hover,
+.sys-btn:focus-visible {
+  color: var(--gold);
+  border-color: var(--gold-dim);
+}
+
+.sys-quit:hover,
+.sys-quit:focus-visible {
+  color: var(--red);
+  border-color: rgba(183, 89, 75, 0.5);
 }
 
 .brand {
@@ -113,31 +206,6 @@ a:hover {
   color: var(--text-faint);
   letter-spacing: 1.5px;
   font-size: 9px;
-}
-
-.nav {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.nav a {
-  color: var(--text-dim);
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 13px;
-}
-
-.nav a:hover {
-  color: var(--text);
-  text-decoration: none;
-  background: var(--panel-2);
-}
-
-.nav a.active {
-  color: var(--gold);
-  background: var(--panel-2);
 }
 
 .core-pill {
@@ -176,13 +244,6 @@ a:hover {
   margin: 0 auto;
 }
 
-.footer {
-  padding: 12px 16px;
-  text-align: center;
-  color: var(--text-faint);
-  font-size: 11px;
-  border-top: 1px solid var(--border);
-}
 
 h1.page-title {
   font-size: 22px;
@@ -694,17 +755,63 @@ body::before {
   color: var(--gold);
 }
 
-.ward-rail {
+/* ---------- ward drawer (the app launcher that rises from the dock) ---------- */
+
+.ward-drawer {
   position: fixed;
-  z-index: 8;
-  top: 55px;
-  bottom: 45px;
-  left: 0;
-  width: 136px;
-  overflow-y: auto;
-  background: #070807;
-  border-right: 1px solid #3a321d;
-  padding: 10px 7px;
+  inset: 0;
+  z-index: 40;
+}
+
+.ward-drawer[hidden] {
+  display: none;
+}
+
+.drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 4, 3, 0.74);
+  backdrop-filter: blur(3px);
+  animation: drawer-fade 160ms ease-out;
+}
+
+.drawer-panel {
+  position: absolute;
+  inset: auto 0 var(--dock-h) 0;
+  max-height: 64vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  background: linear-gradient(180deg, #0a0b0a, #060706);
+  border-top: 1px solid var(--gold-mid);
+  box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.66);
+  animation: drawer-rise 190ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@keyframes drawer-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes drawer-rise {
+  from { transform: translateY(14px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #2f2918;
+}
+
+.drawer-all {
+  color: var(--gold);
+  font: 10px var(--font-mono);
+  letter-spacing: 0.16em;
 }
 
 .rail-label,
@@ -714,24 +821,37 @@ body::before {
   letter-spacing: 0.16em;
 }
 
-.rail-label {
-  padding: 4px 7px 9px;
+.ward-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  padding-bottom: 4px;
 }
 
 .rail-ward {
-  min-height: 31px;
-  display: grid;
-  grid-template-columns: 27px 1fr;
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  color: #8e8b80;
-  border-left: 2px solid transparent;
-  padding: 3px 5px;
-  font-size: 11px;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border: 1px solid #2c2718;
+  border-radius: 2px;
+  background: linear-gradient(160deg, #101110, #080908);
+  color: #b6ad97;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
 .rail-ward span {
-  color: #75652f;
-  font: 8px var(--font-mono);
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0.72;
 }
 
 .rail-ward b {
@@ -739,35 +859,56 @@ body::before {
 }
 
 .rail-ward:hover,
-.rail-ward.active,
-.rail-kin.active {
+.rail-ward:focus-visible,
+.rail-ward.active {
   color: var(--gold);
   text-decoration: none;
-  border-left-color: var(--gold);
-  background: linear-gradient(90deg, rgba(245, 185, 22, 0.12), transparent);
+  border-color: var(--gold-mid);
+  box-shadow: 0 0 0 1px var(--gold-dim), 0 0 16px rgba(245, 185, 22, 0.13);
+}
+
+.rail-ward.active span,
+.rail-ward:hover span {
+  opacity: 1;
 }
 
 .rail-kin {
+  grid-column: 1 / -1;
   display: block;
-  margin-top: 8px;
-  padding: 9px 7px;
+  margin-top: 4px;
+  padding: 10px 8px;
   border-top: 1px solid #2f2918;
   color: #8e8b80;
   font: 9px var(--font-mono);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
 }
+
+.rail-kin.active,
+.rail-kin:hover {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+/* ---------- page surface ---------- */
 
 .page {
+  flex: 1;
+  width: 100%;
   max-width: 1320px;
-  padding: 26px 28px 82px;
-  margin-left: 136px;
-  width: calc(100% - 136px);
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 26px 28px calc(var(--dock-h) + 28px);
 }
 
-.footer {
-  margin-left: 136px;
-  font-family: var(--font-mono);
-  letter-spacing: 0.06em;
+/* Wards are rooms you walk into, not documents that reload. */
+.page.ward-enter {
+  animation: ward-enter 210ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@keyframes ward-enter {
+  from { opacity: 0; transform: translateY(9px) scale(0.995); }
+  to   { opacity: 1; transform: none; }
 }
 
 .module-head {

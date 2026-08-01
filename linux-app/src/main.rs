@@ -123,6 +123,33 @@ async fn core_request(
     core_json_request(api.inner(), &method, &path, body.as_ref()).await
 }
 
+/// The shell is frameless, so there is no window button to close it — the UI
+/// asks for the exit itself (Ctrl+Q or the power glyph in the system bar).
+#[tauri::command]
+async fn quit_app(app: tauri::AppHandle) {
+    let core = {
+        CORE_HANDLE
+            .lock()
+            .expect("Core handle lock poisoned")
+            .take()
+    };
+    if let Some(core) = core {
+        let _ = core.stop().await;
+    }
+    app.exit(0);
+}
+
+/// Escape hatch out of fullscreen — Macksie fills the screen, but it is still
+/// a desktop app and the window has to be able to give the screen back.
+#[tauri::command]
+fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
+    let fullscreen = window.is_fullscreen().map_err(|error| error.to_string())?;
+    window
+        .set_fullscreen(!fullscreen)
+        .map_err(|error| error.to_string())?;
+    Ok(!fullscreen)
+}
+
 /// Shows a desktop notification when the platform supports it. The build
 /// without the optional plugin still compiles and the window + tray remain
 /// the notification surface (the UI also polls the same endpoint).
@@ -199,7 +226,11 @@ async fn poll_notifications(
 
 #[tokio::main]
 async fn main() {
-    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![core_request]);
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
+        core_request,
+        quit_app,
+        toggle_fullscreen
+    ]);
     #[cfg(feature = "notifications")]
     let builder = builder.plugin(tauri_plugin_notification::init());
 
