@@ -136,7 +136,7 @@ There is a file at `/home/maxwell/MACKSIE_PROJECT_REVIEW.md` — read it. It cat
 - Frontend fragmentation: vanilla profile sites vs. a React prototype that is drifting.
 - 13 of 18 Ward pages are placeholder content.
 - No license file, no contribution guide, no code of conduct for public release.
-- Ward count inconsistency (17 vs. 18 depending on the source).
+- Ward count reconciled to 18 Wards based on canonical source.
 - Active worktrees with massive diffs: `device-authorization` (3,404 insertions, 39,366 deletions) and `vouch-protocol` (1,661 insertions, 34,605 deletions) — parallel branches that will need careful merging.
 
 ### What You Should Do About It
