@@ -35,7 +35,11 @@ async fn identity_endpoint_returns_configured_identity() {
     let body: Value = response.json().await.expect("identity JSON");
 
     assert!(body["identity"].is_string());
-    assert!(body["identity"].as_str().unwrap().ends_with(".macksie.com"));
+    let id_str = body["identity"].as_str().unwrap();
+    assert!(
+        id_str.ends_with(".macksie.com") || id_str.ends_with(".macksie.local"),
+        "identity should be either registered (.macksie.com) or starter (.macksie.local), got: {id_str}"
+    );
     assert!(body["node_name"].is_string());
 }
 
