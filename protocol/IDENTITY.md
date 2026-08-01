@@ -48,13 +48,17 @@ Fields:
 
 ### 2.3 Bootstrapping
 
-On first run, if `identity.json` does not exist, it is created automatically:
+On first run, the node creates `identity.json` automatically if it does not exist:
 
 ```
 identity = format!("{username}.macksie.local")
 node_name = read("/etc/hostname") or "macksie-device"
 display_name = username
 ```
+
+Identity creation is a **node-level** operation — it happens in the device's
+own state directory, not in Core. Core is an identity-neutral protocol engine
+that serves whichever identity the node configures.
 
 The `local` TLD signals that this identity has not yet been registered with a
 Directory. When federation is configured, the identity is expected to be
@@ -160,8 +164,8 @@ UNINITIALIZED → STARTER → REGISTERED
 
 ### 5.2 Directory Registration
 
-When a `directory_url` and `public_address` are configured in `core.json`, the
-device registers with the Directory every 60 seconds:
+When a `directory_url` and `public_address` are configured in the node's
+`core.json`, the device registers with the Directory every 60 seconds:
 
 ```
 PUT /api/v1/directory/{identity}
@@ -183,10 +187,14 @@ Request body (see `protocol/FEDERATION.md` for schema):
 
 ### 5.3 Periodic Refresh
 
-The registration loop (in `lib.rs::spawn_directory_registration`) runs
+The registration loop (`lib.rs::spawn_directory_registration`) runs
 indefinitely every 60 seconds. Each iteration:
-1. Re-registers this device's address with the Directory.
+1. Re-registers this node's identity and address with the Directory.
 2. Refreshes the sibling cache by calling `GET /api/v1/directory/{identity}/devices`.
+
+Registration is a **node-level** activity — the node registers its own
+identity with the Directory. Core exposes the Directory endpoints and serves
+the registration data, but does not own the identity.
 
 ### 5.4 Identity Directory API
 
@@ -201,7 +209,8 @@ indefinitely every 60 seconds. Each iteration:
 1. **Key Compromise**: The Ed25519 seed is the root of trust for an identity. It
    is stored with `0o600` permissions on UNIX and should never be transmitted.
 2. **Local TLD**: Starter identities using `.macksie.local` are not
-   globally resolvable and cannot participate in federation.
+   globally resolvable and cannot participate in federation. They live on the
+   node until the owner registers them with a Directory.
 3. **Device ID Uniqueness**: Device IDs are UUIDv4 — collision-resistant by
    design.
 4. **Pairing Trust**: Pairing is trust-on-first-use (TOFU). The short code
@@ -212,6 +221,7 @@ indefinitely every 60 seconds. Each iteration:
 
 ## 7 Version History
 
-| Version | Date       | Changes                             |
-|---------|------------|-------------------------------------|
-| 1       | 2026-07-29 | Initial specification.              |
+| Version | Date       | Changes                                             |
+|---------|------------|-----------------------------------------------------|
+| 1       | 2026-07-29 | Initial specification.                              |
+| 1.1     | 2026-08-01 | Clarified `.local` starter bootstrap, node/Core split. |
