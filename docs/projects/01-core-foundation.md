@@ -1,7 +1,7 @@
 # Project 1 — Codebase Recovery, CI & Shared Plumbing
 
 **Window:** coder-1 · **Wave:** 1 · **Depends on:** nothing
-**Status:** IN PROGRESS (substeps 1–3 committed; 4–5 open)
+**Status:** COMPLETE (all substeps committed; CI green)
 
 ## Mission
 
@@ -57,3 +57,24 @@ command; `docs/DEVELOPER.md` explains the route-module contract that Projects
 
 Leave `docs/DEVELOPER.md` as the canonical merge contract. Tell coder-2 (Kin)
 and coder-3 (security) which route module file they own so they never collide.
+
+## Log
+
+- **2026-07-31** — substep 4 done: `server.rs` (~3,800 lines) split into
+  `core/src/routes/` (`kin`, `com`, `pic`, `plaza`, `governance`, `sanctuary`,
+  `mesh`, `protocol`, `system`); `server.rs` is now a pure routing shell
+  (~330 lines) owning `AppState` + router composition. Behavior identical;
+  all 197 unit tests green. `core/src/util.rs` gained the shared
+  `ApiError`/`ApiResult`/`api_error`/`now_unix`/`unix_now_or`/
+  `trusted_device_public_key`/`VERSION` helpers (substep 3 finalized).
+- **2026-07-31** — substep 4 HTTP integration tests added: `core/tests/http_health.rs`
+  and `core/tests/http_com.rs` boot Core via `macksie_core::start` on a
+  `tempfile` state dir + ephemeral loopback port (10 tests, no real state
+  touched).
+- **2026-07-31** — substep 5 done: `docs/DEVELOPER.md` written; `VERSION`
+  constant published from Cargo and reported by `/api/v1/health` and the
+  startup banner. CI toolchain hygiene: rustfmt reflow across `core/src` and
+  clippy lint fixes (behavior-identical) so `fmt --check` and
+  `clippy -- -D warnings` pass under current stable.
+- **2026-07-31** — final verification: `cargo test --all-targets` = 207
+  passing (197 unit + 10 HTTP integration), fmt clean, clippy clean.
