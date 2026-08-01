@@ -4,6 +4,9 @@
  * Applies one all-settled Core refresh without mixing endpoint positions or
  * retaining stale data after a failed request. Kept pure so offline behavior
  * can be proven without a browser or a running Core.
+ *
+ * The brain remembers. Even when the mesh goes dark, the node holds its
+ * signed state — nothing is lost, only waiting.
  */
 function applyCoreResults(target, requests, results) {
   if (requests.length !== results.length) {

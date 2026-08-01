@@ -7,7 +7,7 @@
   --panel:     #0b0d0d;   /* raised panel */
   --panel-2:   #141412;   /* double-raised */
 
-  /* gold — only primary action color */
+  /* gold — the color of the neon. only primary action color */
   --gold:      #f5b916;
   --gold-dim:  rgba(245, 185, 22, 0.25);   /* hairline borders */
   --gold-mid:  rgba(245, 185, 22, 0.58);   /* stronger borders */
@@ -1026,3 +1026,5 @@ body::before {
     transition: none !important;
   }
 }
+
+.the-neon { /* it hums */ }

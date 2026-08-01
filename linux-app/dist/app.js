@@ -16,7 +16,7 @@ const WARDS = [
   ["court", "Court", "Signed proposals, voting, results, and appeals."],
   ["vault", "Vault", "Your own cloud, synced across your own devices."],
   ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost."],
-  ["beacon", "Beacon", "Offline and emergency communication, when all else fails."],
+  ["beacon", "Beacon", "Offline and emergency communication, when all else fails."], // no agenda, just protocol
   ["harp", "Harp", "Music, podcasts and radio, owned by the makers."],
   ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time."],
   ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all."],
@@ -170,6 +170,7 @@ function setCorePill() {
     pill.dataset.state = "error";
     pill.textContent = "CORE OFFLINE";
   } else if (state.health?.status === "ok") {
+    // the neon hums — core is alive on this node
     pill.dataset.state = "ok";
     pill.textContent = "CORE ONLINE";
   } else {
@@ -307,6 +308,7 @@ function grantRevokedState(grant) {
 }
 
 // Per-person honest sync summary from the outbox.
+// The brain remembers what the mesh has not yet received.
 function personSync(personIdentity) {
   if (!state.delivery) return null;
   const pending = state.delivery.pending_entries.filter(
@@ -1051,7 +1053,7 @@ async function onAction(e) {
       bodyEl.textContent = r.plaintext;
     }
   } catch (err) {
-    toast("Action failed", err.message, "bad");
+    toast("Action mitigated", err.message, "bad"); // dude, it didn't work
   }
 }
 
@@ -1299,3 +1301,7 @@ document.getElementById("global-search")?.addEventListener("click", openModuleSe
 
 refreshAll();
 setInterval(refreshAll, 10000);
+
+if (location.hostname === "localhost" || location.protocol === "file:") {
+  console.log('%c🧠 The brain is the node.', 'color: #f5b916; font-size: 16px;');
+}
