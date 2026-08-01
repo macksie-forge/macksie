@@ -84,7 +84,11 @@ GET /api/v1/com/key/{identity}
      "tag": "<base64 GCM authentication tag (16 bytes)>"
    }
    ```
-8. Submit a message with the `content_type` set to `"application/vnd.macksie.e2ee"`.
+8. Submit a message whose `content_type` is `"application/vnd.macksie.e2ee"`
+   and whose `body` contains the JSON-encoded `EncryptedPayload` below.
+   The `content_type` lives on the **message envelope** (see
+   `protocol/MESSAGING.md`), not inside the encrypted payload — this lets
+   routers triage E2EE messages without decrypting them.
 
 ### 3.2 Decryption Procedure (Recipient)
 
@@ -107,10 +111,13 @@ GET /api/v1/com/key/{identity}
 
 ### 3.3 EncryptedPayload Wire Format
 
+The encrypted payload is the `body` of a message whose envelope
+`content_type` is `"application/vnd.macksie.e2ee"`. The payload itself
+carries no `content_type` — that lives one level up on the envelope.
+
 ```json
 {
   "protocol_version": 1,
-  "content_type": "application/vnd.macksie.e2ee",
   "ephemeral_public_key": "BPbG9Mjp...2w==",
   "nonce": "7vBX6Lm1Ko0=",
   "ciphertext": "J3hG7f9s...dA==",
@@ -121,7 +128,6 @@ GET /api/v1/com/key/{identity}
 | Field                  | Type   | Description                                   |
 |------------------------|--------|-----------------------------------------------|
 | `protocol_version`     | u8     | Must be `1`.                                  |
-| `content_type`         | String | Must be `"application/vnd.macksie.e2ee"`.     |
 | `ephemeral_public_key` | String | Base64-encoded 32-byte X25519 public key.     |
 | `nonce`                | String | Base64-encoded 12-byte GCM nonce.             |
 | `ciphertext`           | String | Base64-encoded AES-256-GCM ciphertext.        |
@@ -186,3 +192,4 @@ encrypted payload.
 |---------|------------|--------------------------------------|
 | 1       | 2026-07-30 | Initial specification.               |
 | 1.1     | 2026-08-01 | Updated for identity-neutral architecture. |
+| 1.2     | 2026-08-01 | Corrected E2EE wire format: `content_type` lives on the message envelope, not inside `EncryptedPayload` (matches `core/src/crypto.rs`). |
