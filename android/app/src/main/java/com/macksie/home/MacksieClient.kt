@@ -53,6 +53,8 @@ data class TrustedDevice(
     val deviceId: String,
     val deviceName: String,
     val deviceType: String,
+    val publicKey: String = "",
+    val pairedAtUnix: Long = 0L,
 )
 
 data class StoredMessage(
@@ -74,6 +76,13 @@ data class PrivateAlbum(
     val albumId: String,
     val ownerIdentity: String,
     val title: String,
+)
+
+/** Response of `POST /api/v1/pairing/start` on the phone's own embedded Core. */
+data class PairingCode(
+    val code: String,
+    val expiresAtUnix: Long,
+    val oneTime: Boolean,
 )
 
 class DeviceIdentity(context: Context) {
@@ -604,6 +613,211 @@ class MacksieClient(
                 ownerIdentity = response.getString("owner_identity"),
                 title = response.getString("title"),
             )
+        }
+
+    // ===== Kin: relationships, grants, delivery status, notifications =====
+    // These routes exist on the local router (127.0.0.1:7331) — the phone's
+    // own embedded Core. The app manages its own Core's Kin state locally
+    // and relies on Core's federation outbox to reach other identities.
+
+    /** Lists devices this Core's owner has paired (`GET /api/v1/trusted-devices`). */
+    suspend fun listTrustedDevices(): List<TrustedDevice> =
+        withContext(Dispatchers.IO) {
+            val response = requestArray(
+                method = "GET",
+                path = "/api/v1/trusted-devices",
+            )
+
+            (0 until response.length()).map { index ->
+                val device = response.getJSONObject(index)
+
+                TrustedDevice(
+                    identity = device.getString("identity"),
+                    deviceId = device.getString("device_id"),
+                    deviceName = device.getString("device_name"),
+                    deviceType = device.getString("device_type"),
+                    publicKey = device.optString("public_key"),
+                    pairedAtUnix = device.optLong("paired_at_unix", 0L),
+                )
+            }
+        }
+
+    /** Starts a new pairing window on this Core (`POST /api/v1/pairing/start`). */
+    suspend fun startPairing(): PairingCode =
+        withContext(Dispatchers.IO) {
+            val response = request(
+                method = "POST",
+                path = "/api/v1/pairing/start",
+            )
+
+            PairingCode(
+                code = response.getString("code"),
+                expiresAtUnix = response.optLong("expires_at_unix", 0L),
+                oneTime = response.optBoolean("one_time", true),
+            )
+        }
+
+    /** Lists this Core's Kin relationships (`GET /api/v1/kin/relationships`). */
+    suspend fun listRelationships(): List<KinRelationship> =
+        withContext(Dispatchers.IO) {
+            val response = requestArray(
+                method = "GET",
+                path = "/api/v1/kin/relationships",
+            )
+
+            (0 until response.length()).map { index ->
+                parseRelationship(response.getJSONObject(index))
+            }
+        }
+
+    /** Proposes a relationship to another identity (`POST /api/v1/kin/relationships`). */
+    suspend fun proposeRelationship(
+        recipientIdentity: String,
+        proposerLabel: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                method = "POST",
+                path = "/api/v1/kin/relationships",
+                body = JSONObject()
+                    .put("recipient_identity", recipientIdentity.trim())
+                    .put("proposer_label", proposerLabel.trim()),
+            )
+        }
+
+    /** Accepts or declines a pending relationship (`POST /api/v1/kin/relationships/respond`). */
+    suspend fun respondRelationship(
+        relationshipId: String,
+        responderLabel: String,
+        accepted: Boolean,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                method = "POST",
+                path = "/api/v1/kin/relationships/respond",
+                body = JSONObject()
+                    .put("relationship_id", relationshipId)
+                    .put("responder_label", responderLabel.trim())
+                    .put("accepted", accepted),
+            )
+        }
+
+    /** Ends a relationship (`POST /api/v1/kin/relationships/end`). */
+    suspend fun endRelationship(relationshipId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                method = "POST",
+                path = "/api/v1/kin/relationships/end",
+                body = JSONObject()
+                    .put("relationship_id", relationshipId),
+            )
+        }
+
+    /** Lists every Kin grant in this Core's ledger (`GET /api/v1/kin/grants`). */
+    suspend fun listGrants(): List<KinGrant> =
+        withContext(Dispatchers.IO) {
+            val response = requestArray(
+                method = "GET",
+                path = "/api/v1/kin/grants",
+            )
+
+            (0 until response.length()).map { index ->
+                parseGrant(response.getJSONObject(index))
+            }
+        }
+
+    /** Issues a signed grant from this Core to `audienceIdentity`. */
+    suspend fun issueGrant(
+        audienceIdentity: String,
+        capability: String,
+        resourceId: String,
+        ttlSeconds: Long? = null,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                method = "POST",
+                path = "/api/v1/kin/grants",
+                body = JSONObject()
+                    .put("audience_identity", audienceIdentity.trim())
+                    .put("capability", capability)
+                    .put("resource_id", resourceId.trim())
+                    .put("ttl_seconds", ttlSeconds),
+            )
+        }
+
+    /** Revokes one of this Core's grants (`POST /api/v1/kin/grants/{id}/revoke`). */
+    suspend fun revokeGrant(grantId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                method = "POST",
+                path = "/api/v1/kin/grants/$grantId/revoke",
+            )
+        }
+
+    /** Honest outbox state (`GET /api/v1/kin/delivery-status`). */
+    suspend fun deliveryStatus(): KinDeliveryStatus =
+        withContext(Dispatchers.IO) {
+            parseDeliveryStatus(
+                request(
+                    method = "GET",
+                    path = "/api/v1/kin/delivery-status",
+                ),
+            )
+        }
+
+    /** Lists this Core's notifications (`GET /api/v1/notifications`). */
+    suspend fun listNotifications(): List<MacksieNotification> =
+        withContext(Dispatchers.IO) {
+            val response = requestArray(
+                method = "GET",
+                path = "/api/v1/notifications",
+            )
+
+            (0 until response.length()).map { index ->
+                parseNotification(response.getJSONObject(index))
+            }
+        }
+
+    /** Marks one notification read (`POST /api/v1/notifications/{id}/read`). */
+    suspend fun markNotificationRead(notificationId: String): MacksieNotification =
+        withContext(Dispatchers.IO) {
+            parseNotification(
+                request(
+                    method = "POST",
+                    path = "/api/v1/notifications/$notificationId/read",
+                ),
+            )
+        }
+
+    /**
+     * Grants this phone's own identity access to the Kin-gated test album on
+     * the same Core (`POST /api/v1/kin/test-album/grant`), signing the
+     * device proof the LAN route requires. Returns the granted [KinGrant].
+     */
+    suspend fun grantTestAlbumAccess(): KinGrant =
+        withContext(Dispatchers.IO) {
+            val requestedAtUnix = System.currentTimeMillis() / 1000L
+
+            val proof = buildString {
+                append("""{"protocol_version":1""")
+                append(""","device_id":${quote(device.deviceId)}""")
+                append(""","requested_at_unix":$requestedAtUnix}""")
+            }
+
+            val response = request(
+                method = "POST",
+                path = "/api/v1/kin/test-album/grant",
+                body = JSONObject()
+                    .put("protocol_version", 1)
+                    .put("device_id", device.deviceId)
+                    .put("requested_at_unix", requestedAtUnix)
+                    .put(
+                        "signature",
+                        device.sign(proof.toByteArray(StandardCharsets.UTF_8)),
+                    ),
+            )
+
+            parseGrant(response)
         }
 
     private fun request(
