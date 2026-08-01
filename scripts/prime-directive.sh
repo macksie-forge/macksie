@@ -74,6 +74,9 @@ build() {
     echo "core failed to build — cannot run the sweep." >&2
     exit 1
   }
+  ( cd "$REPO_ROOT/core" && cargo build --release --quiet --bin macksie-continuity-demo ) || {
+    echo "continuity drill binary failed to build — criterion 5 will report a gap." >&2
+  }
   if [ -d "$REPO_ROOT/directory" ]; then
     ( cd "$REPO_ROOT/directory" && cargo build --release --quiet ) || {
       echo "directory failed to build; continuing without it." >&2
@@ -558,14 +561,34 @@ criterion_4_revocation() {
 
 criterion_5_continuity() {
   bold "5. Continuity drill across three nodes (fragment, replicate, repair)"
-  if [ ! -f "$REPO_ROOT/core/src/ledger.rs" ] && ! grep -rqs 'merkle' "$REPO_ROOT/core/src" 2>/dev/null; then
+  if [ ! -f "$REPO_ROOT/core/src/continuity.rs" ] || ! grep -rqs 'merkle' "$REPO_ROOT/core/src" 2>/dev/null; then
     gap "continuity ledger not implemented (owner: P7)"
     note "Spec exists at docs/KIN_CONTINUITY_LEDGER_V1.md; no ledger module yet."
     note "Needs: fragment -> replicate -> take one node offline -> mutate ->"
     note "restore -> prove repair, no resurrection, identical Merkle roots."
     return
   fi
-  gap "ledger module present but the three-peer drill is not wired here (owner: P7)"
+
+  # The drill is a deterministic three-peer simulator that runs the same
+  # ledger + replicator code the Cores will use, driven here as a real
+  # process (not just unit tests) so the sweep proves it end to end.
+  local drill_bin="$REPO_ROOT/core/target/release/macksie-continuity-demo"
+  if [ ! -x "$drill_bin" ]; then
+    gap "continuity drill binary not built (owner: P7)"
+    note "run: cargo build --release --bin macksie-continuity-demo in core/"
+    return
+  fi
+
+  local drill_output drill_status
+  drill_output="$("$drill_bin" 2>&1)"
+  drill_status=$?
+  if [ "$drill_status" -eq 0 ] && echo "$drill_output" | grep -q "CONTINUITY DRILL PASS"; then
+    pass "three-peer drill passed: fragment, replicate, offline, mutate, repair, no resurrection, revoked device, identical Merkle roots"
+    echo "$drill_output" | sed 's/^/        /'
+  else
+    fail "continuity drill failed (exit $drill_status):"
+    echo "$drill_output" | sed 's/^/        /'
+  fi
 }
 
 criterion_6_surfaces() {

@@ -314,3 +314,34 @@ Build a three-peer deterministic simulator:
 Use generated test-only identities and synthetic content. Production
 cryptography, erasure coding, and compression libraries require separate
 review before integration.
+
+## Implementation notes (v1 prototype, P7)
+
+Status: first-prototype deterministic simulator implemented in Rust.
+
+- Ledger core: `core/src/continuity.rs`. Signed `Event`, `ResourceManifest`,
+  `Tombstone`, and `Checkpoint` records; each record derives its ID from its
+  own canonical proof bytes, then signs proof-bytes-bound-to-ID, so
+  verification recomputes the ID, compares, then verifies the signature.
+- Deterministic conflict rules: accepted events form a set, not a chain;
+  resource heads are chosen by (logical sequence desc, event ID desc), never
+  by arrival order; tombstones beat any newer event at or inside the deleted
+  boundary (no resurrection); re-applying already-accepted events is
+  idempotent, so reconciliation can replay full history after a deletion;
+  device revocation is itself a signed `Revoke` event that propagates.
+- Merkle roots: `merkle_root()` over sorted items (BLAKE3 leaves, pairwise
+  combining) so two peers that applied the same set in any order compute the
+  same root. Checkpoints carry accepted-event, resource-head, tombstone, and
+  revoked-device roots.
+- Replication: `core/src/replicator.rs`. Pipeline is compress (`rle-v1`,
+  bounded) -> AES-256-GCM with a fresh per-object key -> XOR 2-of-3 erasure
+  code -> opaque fragments. Storage peers receive manifests and fragments
+  only; the per-object key never leaves the owner. Possession is provable via
+  BLAKE3 commitments that match the manifest.
+- Drill: `core/src/continuity.rs::three_peer_drill()` (10 steps), run as
+  `cargo test continuity` and by `core/src/bin/macksie-continuity-demo.rs`,
+  which `scripts/prime-directive.sh` criterion 5 executes.
+- Deliberately deferred (need reviewed production libraries): real erasure
+  coding beyond 2-of-3 XOR, real compression codecs, key wrapping to
+  content-access grants, disk persistence of the ledger, and the HTTP surface
+  for 3 real Core processes to exchange records.
