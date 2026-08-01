@@ -16,6 +16,53 @@ up cold and any action can be replicated or reversed.
 
 ## 2026-08-01 · Claude · megadesk + macksie-server
 
+### Later in the session — findings and staged work
+
+**Directory HTTPS blocker diagnosed — it is one missing proxy host.**
+
+```bash
+curl https://directory.macksie.com/api/v1/health   # -> HTTP 404 from nginx
+ssh macksie-server 'curl http://127.0.0.1:7400/api/v1/health'
+# -> {"service":"macksie-directory","status":"ok","version":"0.0.1"}
+```
+
+DNS resolves (Cloudflare), the wildcard cert already covers `*.macksie.com`,
+TLS verifies. nginx-proxy-manager simply has no proxy host for it. Add one in
+the UI at `:81` — `directory.macksie.com` -> `macksie-directory:7400`, http
+scheme, wildcard cert, force SSL. **This single entry unblocks the phone, the
+laptop, Kin between people, and federation on megadesk.**
+
+**`nodes/` is already deployed and healthy.** `macksie-core-maxwell` and
+`macksie-core-scarlett` have 39h uptime on the server. Found by:
+
+```bash
+ssh macksie-server 'docker ps --format "{{.Names}}\t{{.Status}}"'
+```
+
+**LANDMINE:** `nodes/compose.yaml` sets `MACKSIE_DIRECTORY_URL` and
+`MACKSIE_PUBLIC_ADDRESS` to `http://`. Today's Core refuses both. Those
+containers only work because they run a pre-2026-08-01 binary. **The next
+rebuild breaks them exactly as it broke megadesk.** Fix the compose file
+first.
+
+**Server VM capacity measured** — 6.7 GB RAM (5.0 available), 4 cores, VT-x
+present in `/proc/cpuinfo`, but `/dev/kvm` absent and libvirt not installed.
+Staged `~/setup-vm-host.sh` (needs sudo) to install KVM/libvirt and report
+honestly whether acceleration comes up. Stage 2 deliberately not written
+until stage 1 succeeds.
+
+Note: the VMs shut down earlier were on **megadesk**, not the server. The
+server has never run a VM.
+
+**Second Dame found** at `tools/dame/` — a Rust "development companion"
+producing project reports, unfinished, separate from the Python `dame/`.
+Needs a decision.
+
+**Archived experiments** at `experiments/.archive/overnight/`:
+event-envelope, interop-fixture, module-manifest, offline-sync. The last
+overlaps the Macksie Notes design and is worth mining.
+
+
 Picked up mid-flight from Kiro, who ran out of quota partway through a UI
 redesign. Session covered: fixing a broken tree, the readiness sweep, the
 Android build, wiring the Harp Ward, and a storage emergency.
