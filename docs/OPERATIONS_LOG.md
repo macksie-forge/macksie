@@ -215,6 +215,43 @@ only other copy. Do not restart it until the migration is settled.
 2. **Backup key escrow** — plaintext on the USB, or held off-machine?
 3. Run the three staged server scripts.
 
+### MILESTONE A — restore PROVEN
+
+A backup is not complete when a snapshot succeeds; it is complete when a
+documented restore succeeds. Done, 2026-08-01.
+
+```bash
+export RESTIC_PASSWORD_FILE=~/.macksie-secrets/backup.key
+export RESTIC_REPOSITORY=/mnt/macksie-storage/megadesk-restic
+~/bin/restic check --read-data-subset=2%     # no errors were found
+~/bin/restic restore b23dd3ea --target /mnt/STORAGE/restore-test-20260801-1438 \
+  --include ... (representative set)
+```
+
+Verified byte-for-byte with sha256, **and permissions compared**:
+
+| File | Result | Mode |
+|---|---|---|
+| `.bashrc` | PASS | 644 |
+| `.config/macksie/identity.json` | PASS | 600 |
+| `.config/macksie/keys.json` | PASS | 600 |
+| `core/src/kin.rs` | PASS | 644 |
+| `2026-07-24 15-13-14.mp4` (1.6 GB) | PASS | 644 |
+
+**5 passed, 0 failed.** Secrets restored at 0600, not widened.
+
+**The unreadable file is identified and benign:**
+`macksie/os/images/macksie-os-0.1.0.qcow2` — permission denied, owned by
+root via libvirt. A VM image from the now-separate OS project, regenerable.
+It should be added to the exclude list rather than chased.
+
+Restore test directory left at `/mnt/STORAGE/restore-test-20260801-1438` for
+inspection; safe to delete.
+
+**Still outstanding for Milestone A:** restore test from the *server*
+repository, an encrypted offsite copy, and backup alerting that reaches a
+human.
+
 ### First Video secured — VERIFIED
 
 The 146 GB video project existed only on the failing server disk. Copy
