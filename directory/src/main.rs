@@ -1,4 +1,5 @@
 mod error;
+mod ratelimit;
 mod registry;
 mod server;
 

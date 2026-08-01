@@ -14,6 +14,10 @@ use std::{
 };
 
 const REGISTRATION_FRESHNESS_SECONDS: u64 = 300;
+const MAX_IDENTITY_BYTES: usize = 253;
+const MAX_DEVICE_ID_BYTES: usize = 128;
+const MAX_ADDRESS_BYTES: usize = 2048;
+const MAX_ENTRIES_DEFAULT: usize = 100_000;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct DirectoryRegistration {
@@ -101,12 +105,32 @@ impl Directory {
             return Err("identity must not be empty".to_string());
         }
 
+        if request.identity.len() > MAX_IDENTITY_BYTES {
+            return Err(format!(
+                "identity must be at most {MAX_IDENTITY_BYTES} bytes"
+            ));
+        }
+
         if request.device_id.trim().is_empty() {
             return Err("device_id must not be empty".to_string());
         }
 
+        if request.device_id.len() > MAX_DEVICE_ID_BYTES {
+            return Err(format!(
+                "device_id must be at most {MAX_DEVICE_ID_BYTES} bytes"
+            ));
+        }
+
         if request.address.trim().is_empty() {
             return Err("address must not be empty".to_string());
+        }
+
+        if request.address.len() > MAX_ADDRESS_BYTES {
+            return Err(format!("address must be at most {MAX_ADDRESS_BYTES} bytes"));
+        }
+
+        if !(request.address.starts_with("http://") || request.address.starts_with("https://")) {
+            return Err("address must be an http(s) URL".to_string());
         }
 
         let now = now_unix()?;
@@ -122,6 +146,15 @@ impl Directory {
             .map_err(|_| "Directory state lock failed".to_string())?;
 
         let key = (request.identity.clone(), request.device_id.clone());
+
+        let max_entries: usize = env::var("DIRECTORY_MAX_ENTRIES")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(MAX_ENTRIES_DEFAULT);
+
+        if !entries.contains_key(&key) && entries.len() >= max_entries {
+            return Err(format!("directory is full (max {max_entries} devices)"));
+        }
 
         let signing_public_key = match entries.get(&key) {
             Some(existing) if existing.public_key != request.public_key => {
@@ -456,8 +489,13 @@ mod tests {
             .expect("load directory");
 
         let key = generate_key();
-        let request =
-            signed_registration(&key, "maxwell.macksie.com", "phone", "http://1.2.3.4:7331", 1);
+        let request = signed_registration(
+            &key,
+            "maxwell.macksie.com",
+            "phone",
+            "http://1.2.3.4:7331",
+            1,
+        );
 
         let error = store
             .register(request)

@@ -1,20 +1,40 @@
+use crate::ratelimit::{RateLimitConfig, RateLimiter};
 use crate::registry::{Directory, DirectoryEntry, DirectoryRegistration};
 use axum::{
     Json, Router,
-    extract::{Path, State},
-    http::StatusCode,
+    extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State},
+    http::{Method, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::get,
 };
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{
+    net::SocketAddr,
+    sync::Arc,
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
 use tokio::net::TcpListener;
 
 type ApiError = (StatusCode, Json<Value>);
 type ApiResult<T> = Result<Json<T>, ApiError>;
 
-pub async fn run(directory: Directory, listen_address: String, listen_port: u16) -> Result<(), String> {
+#[derive(Clone)]
+struct AppState {
+    directory: Arc<Directory>,
+    limiter: Arc<RateLimiter>,
+}
+
+pub async fn run(
+    directory: Directory,
+    listen_address: String,
+    listen_port: u16,
+) -> Result<(), String> {
     let address = format!("{listen_address}:{listen_port}");
-    let state = Arc::new(directory);
+    let state = Arc::new(AppState {
+        directory: Arc::new(directory),
+        limiter: Arc::new(RateLimiter::new(RateLimitConfig::from_env())),
+    });
 
     let listener = TcpListener::bind(&address)
         .await
@@ -33,15 +53,88 @@ pub async fn run(directory: Directory, listen_address: String, listen_port: u16)
             "/api/v1/directory/{identity}/devices",
             get(list_identity_devices),
         )
+        .layer(DefaultBodyLimit::max(16 * 1024))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            rate_limit_and_log,
+        ))
         .with_state(state);
 
-    axum::serve(listener, router)
-        .await
-        .map_err(|error| format!("Macksie Directory failed: {error}"))
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .map_err(|error| format!("Macksie Directory failed: {error}"))
 }
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
     (status, Json(json!({ "error": message.into() })))
+}
+
+/// Rate-limits Directory writes/reads per source IP and emits one access-log
+/// line per request so operators can audit who is announcing and resolving.
+async fn rate_limit_and_log(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let started = Instant::now();
+    let ip = addr.ip().to_string();
+    let method = request.method().clone();
+    let path = request.uri().path().to_string();
+
+    let outcome = if is_registration(&method, &path) {
+        state.limiter.check_registration(&ip)
+    } else if is_lookup(&method, &path) {
+        state.limiter.check_lookup(&ip)
+    } else {
+        Ok(())
+    };
+
+    match outcome {
+        Ok(()) => {
+            let response = next.run(request).await;
+            log_access(&ip, &method, &path, response.status(), started);
+            response
+        }
+        Err(retry_after) => {
+            let mut response = (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({ "error": "rate limit exceeded" })),
+            )
+                .into_response();
+            response.headers_mut().insert(
+                "Retry-After",
+                axum::http::HeaderValue::from_str(&retry_after.to_string())
+                    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("60")),
+            );
+            log_access(&ip, &method, &path, StatusCode::TOO_MANY_REQUESTS, started);
+            response
+        }
+    }
+}
+
+fn is_registration(method: &Method, path: &str) -> bool {
+    method == Method::PUT && path.starts_with("/api/v1/directory/")
+}
+
+fn is_lookup(method: &Method, path: &str) -> bool {
+    method == Method::GET && path.starts_with("/api/v1/directory/")
+}
+
+fn log_access(ip: &str, method: &Method, path: &str, status: StatusCode, started: Instant) {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or_default();
+
+    println!(
+        "{now} {ip} {method} {path} {} {}ms",
+        status.as_u16(),
+        started.elapsed().as_millis()
+    );
 }
 
 async fn health() -> Json<Value> {
@@ -53,7 +146,7 @@ async fn health() -> Json<Value> {
 }
 
 async fn register_identity(
-    State(directory): State<Arc<Directory>>,
+    State(state): State<Arc<AppState>>,
     Path(identity): Path<String>,
     Json(mut request): Json<DirectoryRegistration>,
 ) -> ApiResult<DirectoryEntry> {
@@ -66,17 +159,19 @@ async fn register_identity(
 
     request.identity = identity;
 
-    directory
+    state
+        .directory
         .register(request)
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
 async fn lookup_identity(
-    State(directory): State<Arc<Directory>>,
+    State(state): State<Arc<AppState>>,
     Path(identity): Path<String>,
 ) -> ApiResult<DirectoryEntry> {
-    match directory
+    match state
+        .directory
         .lookup(&identity)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
     {
@@ -88,10 +183,11 @@ async fn lookup_identity(
 /// Every currently-registered device for an identity — used by a person's
 /// own devices to find each other for multi-device sync.
 async fn list_identity_devices(
-    State(directory): State<Arc<Directory>>,
+    State(state): State<Arc<AppState>>,
     Path(identity): Path<String>,
 ) -> ApiResult<Vec<DirectoryEntry>> {
-    directory
+    state
+        .directory
         .list_devices(&identity)
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
