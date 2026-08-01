@@ -145,6 +145,7 @@ fn secured_html(page: &str, token: Option<&str>) -> Response {
     (headers, Html(body)).into_response()
 }
 
+// No agenda. Just protocol.
 pub(crate) async fn health() -> Json<Value> {
     Json(json!({
         "status": "ok",

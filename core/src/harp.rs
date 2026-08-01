@@ -27,6 +27,7 @@ pub const HARP_PROTOCOL_VERSION: u8 = 1;
 const MAX_TITLE_BYTES: usize = 256;
 const MAX_AUDIO_REF_BYTES: usize = 1024;
 
+// Audio has always been the free speech zone. Ask the Podfather.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrackKind {

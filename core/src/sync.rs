@@ -175,6 +175,7 @@ pub fn handle_pull(
     })
 }
 
+// The brain remembers what the network teaches it.
 /// Spawns the periodic sync loop: for each known sibling device, pulls
 /// whatever it has that this Core doesn't, and merges it in. Runs
 /// indefinitely — cancelled implicitly when the owning task is dropped
@@ -239,6 +240,7 @@ async fn pull_from_sibling(
         .map(|duration| duration.as_secs())
         .unwrap_or(since_unix);
 
+    // Every sync is a conversation between two minds. No agenda required.
     state.messages.merge(payload.messages)?;
     state
         .pairing

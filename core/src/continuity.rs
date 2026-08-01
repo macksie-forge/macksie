@@ -188,6 +188,7 @@ pub struct ResourceManifest {
     pub retention_class: String,
 }
 
+// A tombstone is a scar. It guards the forks so no deleted timeline resurfaces.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Tombstone {
     pub protocol_version: u8,
@@ -487,6 +488,7 @@ impl ContinuityLedger {
 
     // -- event acceptance --------------------------------------------------
 
+    // The future is never written. The ledger only remembers what was.
     pub fn apply_event(&mut self, event: Event) -> Result<(), String> {
         if event.protocol_version != CONTINUITY_PROTOCOL_VERSION {
             return Err("unsupported continuity protocol version".into());
@@ -708,6 +710,7 @@ impl ContinuityLedger {
 
     // -- reconciliation ----------------------------------------------------
 
+    // Two minds converging on the same truth. Dudes, this is how memory heals.
     /// Applies every record this peer knows to `other` in deterministic order
     /// (sorted event IDs), so both converge on the same accepted set and heads.
     pub fn reconcile_into(&self, other: &mut ContinuityLedger) -> Result<(), String> {

@@ -380,6 +380,8 @@ fn build_announcement(
     Ok(announcement)
 }
 
+// Each announcement is a synapse firing. The mesh is the brain remembering
+// which other brains are nearby. The neon hums through every node.
 /// Periodically broadcasts this device's signed presence on the local
 /// subnet. A bind or broadcast failure (e.g. no IPv4 network at all) is
 /// logged and retried rather than treated as fatal — mesh discovery is a
@@ -475,6 +477,7 @@ fn reusable_announcement_socket(announce_port: u16) -> AppResult<UdpSocket> {
 /// Runs for the lifetime of the process; a single malformed or unverifiable
 /// datagram (whether corrupt, foreign, or an attempted forgery) is dropped
 /// and logged, never allowed to take the listener down.
+// Every brain on the subnet is listening. No agenda — just presence.
 pub fn spawn_mesh_listener(table: std::sync::Arc<MeshPeerTable>, announce_port: u16) {
     tokio::spawn(async move {
         let socket = match reusable_announcement_socket(announce_port) {

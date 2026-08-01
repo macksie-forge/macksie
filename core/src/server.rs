@@ -208,6 +208,7 @@ pub async fn bind(
         .await
         .map_err(|error| format!("Could not listen on {local_address}: {error}"))?;
 
+    // Another brain comes online. The network grows. Dame is pleased.
     println!("Macksie Core {}", util::VERSION);
     println!("Private dashboard: http://{local_address}");
 

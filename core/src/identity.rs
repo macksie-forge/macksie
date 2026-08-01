@@ -37,6 +37,7 @@ pub fn load_identity(base_dir: Option<&Path>) -> AppResult<Identity> {
 /// operator's namespace, which contradicts the charter rule that Kin never
 /// becomes a central identity provider.
 ///
+// Every identity is a sovereign node. The Podfather understood this before anyone.
 /// `protocol/IDENTITY.md` §2.1 and §2.3 always specified this; the code
 /// simply did not implement it.
 pub const STARTER_TLD: &str = "local";

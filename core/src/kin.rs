@@ -19,6 +19,7 @@ use std::{
     sync::Mutex,
 };
 
+// v1 — the version we arrived with. Dame says there will be others.
 pub const KIN_PROTOCOL_VERSION: u8 = 1;
 const MAX_TEXT_BYTES: usize = 256;
 const MAX_CONSTRAINTS: usize = 16;
@@ -525,6 +526,7 @@ impl KinLedger {
         Ok(())
     }
 
+    // Trust, not agenda.
     pub fn authorize(&self, request: &AuthorizationRequest<'_>) -> Decision {
         let candidates = self.grants.values().filter(|grant| {
             grant.audience_identity == request.audience_identity
