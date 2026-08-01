@@ -15,6 +15,8 @@ Qwen is coordinating. Claude has 92% of his weekly Opus 5 budget used
 ## Today's commits (newest first)
 
 ```
+5bf93fc security: rate-limit local auth failures (10 per 60s window)
+97e5ffe docs: swarm state snapshot (Qwen coordinating, Claude idle 92%, Gemini standby)
 67d39e8 test: identity endpoint accepts .macksie.local starter identities
 114fece docs: add protocol spec update summary (Qwen completing Gemini handoff)
 fa4f1bf protocol: update VAULT.md — correct MAX_FILE_BYTES, node/Core split
@@ -46,14 +48,12 @@ dfe06d2 protocol: update COM.md — remove Core identity assumptions
 | LAN federation ingress      | Ed25519 signature verified ✓  |
 | LAN pairing                 | Short-code TOFU ✓             |
 | Auth-exempt surface         | Dashboard + health + federation ingress only ✓ |
-| Rate-limit on auth failures | **NOT YET** (brute-force risk)|
+| Rate-limit on auth failures | 10/60s window, 429 + Retry-After ✓ (Qwen)     |
 | TLS on LAN                  | Optional, TLS routes exist ✓  |
 | Plaintext keys.json         | Still plaintext (disk at rest)|
 
 ### Known residual risks
 - `core.json.bak-*` files (stale backups) — can be removed safely.
-- No rate-limit on `require_local_auth` failures; a local attacker can
-  brute-force the bearer token. Loopback trust mitigates this heavily.
 - `keys.json` is 0600 but not encrypted at rest.
 
 ## Active work
@@ -77,15 +77,16 @@ Any uncommitted work lives in the bg PTY at
 - Summary at `docs/SPEC_UPDATE_SUMMARY.md`.
 - Test baseline established and one test bug fixed.
 - Claude's recent commits audited — CLEAN, scoped correctly.
+- **Rate-limit feature shipped** (commit `5bf93fc`) — closes the only real
+  auth-middleware gap. 278/278 lib tests still green after the change.
 
-### Gemini (standby)
+### Gemini (running)
 - Launched via `~/.local/bin/gemini-bg` (sources key from `llm` keystore
-  at runtime, never hardcoded).
-- Smoke-tested; she came online and responded.
-- Not yet dispatched on a task. Candidates:
-  - Protocol spec verification (confirm drift audit is truly done)
-  - Non-overlapping doc work (e.g. Ward explainers, README polish)
-  - Dame/ codebase (completely separate tree, no conflict with Claude)
+  at runtime, never hardcoded). Wrapper now passes `--yolo` so she can
+  commit autonomously in headless mode.
+- Current task: final spec-vs-code verification pass, output will land at
+  `docs/GEMINI_SPEC_VERIFICATION.md` and she'll commit it herself.
+- Run log: `docs/gemini-bg-20260801-175107.log`
 
 ## Files Maxwell should NOT touch right now
 
