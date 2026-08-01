@@ -96,3 +96,14 @@ systemctl --user restart macksie-core.service
 - **No HTTP rate-limit on the LAN listener**: a hostile LAN peer could
   flood requests. Low priority — Ed25519 verification is fast and a
   hostile LAN peer is already a bigger problem than rate-limiting helps.
+- **`/api/v1/com/key/{identity}` is not Kin-gated** (flagged by
+  verification subagent, see `docs/GEMINI_SPEC_VERIFICATION.md`):
+  Spec (COM.md §2.2) claims `com.key.read` capability is required, but
+  `core/src/routes/com.rs:96` does `key_exchange.lookup(&identity)`
+  with no capability check. Any bearer-token holder can enumerate keys
+  for any identity. Proper fix requires threading caller identity into
+  the handler and checking for an accepted grant from that identity to
+  the target with `com.key.read` capability. Medium-risk gap — keys
+  are intended to be shared (that's the point of key exchange), so the
+  confidentiality impact is bounded; but enumeration lets an attacker
+  learn which identities have published exchange keys.
