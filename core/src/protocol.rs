@@ -273,11 +273,9 @@ impl MacksieEnvelope {
         let verifying_key = ed25519_dalek::VerifyingKey::from_bytes(&key_array)
             .map_err(|e| format!("Invalid Ed25519 key: {e}"))?;
 
-        let sig_bytes = base64::Engine::decode(
-            &base64::engine::general_purpose::STANDARD,
-            &self.signature,
-        )
-        .map_err(|e| format!("Invalid signature encoding: {e}"))?;
+        let sig_bytes =
+            base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &self.signature)
+                .map_err(|e| format!("Invalid signature encoding: {e}"))?;
 
         let signature = ed25519_dalek::Signature::from_slice(&sig_bytes)
             .map_err(|e| format!("Invalid signature: {e}"))?;
@@ -510,9 +508,18 @@ mod tests {
             node_name: "megadesk".to_string(),
             address: Some("100.69.126.85:7332".to_string()),
             capabilities: vec![
-                WardCapability { ward: "plaza".to_string(), status: WardStatus::Live },
-                WardCapability { ward: "vault".to_string(), status: WardStatus::Progress },
-                WardCapability { ward: "court".to_string(), status: WardStatus::Foretold },
+                WardCapability {
+                    ward: "plaza".to_string(),
+                    status: WardStatus::Live,
+                },
+                WardCapability {
+                    ward: "vault".to_string(),
+                    status: WardStatus::Progress,
+                },
+                WardCapability {
+                    ward: "court".to_string(),
+                    status: WardStatus::Foretold,
+                },
             ],
             relay: true,
             storage_quota_bytes: Some(1_073_741_824),
@@ -520,13 +527,8 @@ mod tests {
             uptime_seconds: Some(86_400),
         };
 
-        let envelope = build_announce(
-            "maxwell.macksie.com",
-            "device-001",
-            manifest,
-            &keys,
-        )
-        .expect("build announce");
+        let envelope = build_announce("maxwell.macksie.com", "device-001", manifest, &keys)
+            .expect("build announce");
 
         assert_eq!(envelope.message_type, MessageType::Announce);
         assert_eq!(envelope.protocol, MACKSIE_PROTOCOL_VERSION);
@@ -603,7 +605,9 @@ mod tests {
         )
         .expect("reconcile request");
 
-        request.verify(&keys_a.public_key_base64()).expect("verifies");
+        request
+            .verify(&keys_a.public_key_base64())
+            .expect("verifies");
         assert_eq!(request.message_type, MessageType::Reconcile);
         assert_eq!(
             request.recipient_identity.as_deref(),
@@ -629,7 +633,9 @@ mod tests {
         )
         .expect("reconcile response");
 
-        response.verify(&keys_b.public_key_base64()).expect("verifies");
+        response
+            .verify(&keys_b.public_key_base64())
+            .expect("verifies");
     }
 
     #[test]

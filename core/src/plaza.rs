@@ -976,7 +976,9 @@ mod tests {
                 &author_keys,
             )
             .expect("create reply");
-        reply.verify(&author_keys.public_key_base64()).expect("verifies");
+        reply
+            .verify(&author_keys.public_key_base64())
+            .expect("verifies");
 
         let deep_error = store
             .create_comment(
@@ -1034,13 +1036,9 @@ mod tests {
                 .expect("create topic");
         }
 
-        let reloaded = PlazaStore::load_from_paths(
-            topics_path,
-            posts_path,
-            flags_path,
-            comments_path,
-        )
-        .expect("reload store");
+        let reloaded =
+            PlazaStore::load_from_paths(topics_path, posts_path, flags_path, comments_path)
+                .expect("reload store");
         assert_eq!(reloaded.list_topics().expect("list").len(), 1);
     }
 }

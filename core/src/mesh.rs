@@ -163,10 +163,10 @@ impl MeshPeerTable {
             return;
         }
 
-        if let Ok(peers) = self.peers.lock() {
-            if let Ok(data) = serde_json::to_string(&*peers) {
-                let _ = fs::write(&self.cache_path, data);
-            }
+        if let Ok(peers) = self.peers.lock()
+            && let Ok(data) = serde_json::to_string(&*peers)
+        {
+            let _ = fs::write(&self.cache_path, data);
         }
     }
 

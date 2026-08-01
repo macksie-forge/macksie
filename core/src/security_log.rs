@@ -147,21 +147,21 @@ impl SecurityLedger {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, LedgerError> {
         let path = path.as_ref().to_path_buf();
 
-        if let Ok(metadata) = fs::symlink_metadata(&path) {
-            if metadata.file_type().is_symlink() {
-                return Err(LedgerError::InvalidLedger(
-                    "refusing to open a symbolic-link ledger".to_string(),
-                ));
-            }
+        if let Ok(metadata) = fs::symlink_metadata(&path)
+            && metadata.file_type().is_symlink()
+        {
+            return Err(LedgerError::InvalidLedger(
+                "refusing to open a symbolic-link ledger".to_string(),
+            ));
         }
 
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent)?;
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
 
-                #[cfg(unix)]
-                fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
-            }
+            #[cfg(unix)]
+            fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
         }
 
         let mut options = OpenOptions::new();

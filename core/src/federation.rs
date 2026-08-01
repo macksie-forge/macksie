@@ -322,18 +322,22 @@ pub async fn deliver_to_address(
 /// Unlike [`deliver_to_address`], a Kin [`Grant`] is self-authenticating
 /// (see `kin.rs`'s `proof_bytes`/`signature`), so there is no extra signing
 /// step here — this is a plain authenticated delivery.
-pub async fn deliver_kin_grant(http: &reqwest::Client, address: &str, grant: &Grant) -> AppResult<()> {
+pub async fn deliver_kin_grant(
+    http: &reqwest::Client,
+    address: &str,
+    grant: &Grant,
+) -> AppResult<()> {
     let url = format!(
         "{}/api/v1/federation/kin/grants",
         address.trim_end_matches('/')
     );
 
-    let response = http
-        .post(&url)
-        .json(grant)
-        .send()
-        .await
-        .map_err(|error| format!("Could not reach {}'s Core: {error}", grant.audience_identity))?;
+    let response = http.post(&url).json(grant).send().await.map_err(|error| {
+        format!(
+            "Could not reach {}'s Core: {error}",
+            grant.audience_identity
+        )
+    })?;
 
     if !response.status().is_success() {
         let text = response.text().await.unwrap_or_default();
@@ -424,14 +428,7 @@ pub async fn deliver_relationship_ending(
     address: &str,
     ending: &RelationshipEnding,
 ) -> AppResult<()> {
-    deliver_signed_event(
-        http,
-        address,
-        "endings",
-        ending,
-        &ending.ended_by_identity,
-    )
-    .await
+    deliver_signed_event(http, address, "endings", ending, &ending.ended_by_identity).await
 }
 
 /// Shared body of the relationship-event deliveries: POST the already-signed

@@ -43,7 +43,7 @@ pub struct BloomFilter {
 impl BloomFilter {
     /// Create a new bloom filter with the given bit size.
     pub fn new(bit_size: usize, num_hashes: usize) -> Self {
-        let byte_size = (bit_size + 7) / 8;
+        let byte_size = bit_size.div_ceil(8);
         Self {
             bits: vec![0u8; byte_size],
             num_hashes,
@@ -144,9 +144,9 @@ impl BloomFilter {
             let hash = hasher.finalize();
             let bytes = hash.as_bytes();
             let pos = u64::from_be_bytes([
-                bytes[0], bytes[1], bytes[2], bytes[3],
-                bytes[4], bytes[5], bytes[6], bytes[7],
-            ]) as usize % total_bits;
+                bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            ]) as usize
+                % total_bits;
             positions.push(pos);
         }
 
@@ -196,10 +196,8 @@ impl ContentStore {
 
     /// Build a bloom filter of all stored hashes for quick pre-checks.
     pub fn bloom_filter(&self) -> BloomFilter {
-        let mut filter = BloomFilter::new(
-            (self.objects.len().max(100) * 10).next_power_of_two(),
-            3,
-        );
+        let mut filter =
+            BloomFilter::new((self.objects.len().max(100) * 10).next_power_of_two(), 3);
         for hash in self.objects.keys() {
             filter.insert(hash.as_bytes());
         }
@@ -258,11 +256,7 @@ pub struct DeltaItem {
 impl Delta {
     /// Build a delta from a set of items, comparing against a known
     /// set of IDs the recipient already has.
-    pub fn build(
-        since_unix: u64,
-        items: &[DeltaItem],
-        known_ids: &HashSet<String>,
-    ) -> Self {
+    pub fn build(since_unix: u64, items: &[DeltaItem], known_ids: &HashSet<String>) -> Self {
         let added: Vec<DeltaItem> = items
             .iter()
             .filter(|item| item.created_at_unix > since_unix && !known_ids.contains(&item.id))
@@ -270,10 +264,7 @@ impl Delta {
             .collect();
 
         // Build presence bloom filter
-        let mut bloom = BloomFilter::new(
-            (items.len().max(100) * 10).next_power_of_two(),
-            3,
-        );
+        let mut bloom = BloomFilter::new((items.len().max(100) * 10).next_power_of_two(), 3);
         for item in items {
             bloom.insert(item.id.as_bytes());
         }
@@ -296,14 +287,12 @@ impl Delta {
 
     /// Serialize to compact bytes.
     pub fn to_bytes(&self) -> AppResult<Vec<u8>> {
-        serde_json::to_vec(self)
-            .map_err(|e| format!("Could not serialize delta: {e}"))
+        serde_json::to_vec(self).map_err(|e| format!("Could not serialize delta: {e}"))
     }
 
     /// Deserialize from bytes.
     pub fn from_bytes(data: &[u8]) -> AppResult<Self> {
-        serde_json::from_slice(data)
-            .map_err(|e| format!("Could not deserialize delta: {e}"))
+        serde_json::from_slice(data).map_err(|e| format!("Could not deserialize delta: {e}"))
     }
 }
 
@@ -325,9 +314,9 @@ impl Delta {
 ///
 /// Overhead: 141 bytes fixed + payload. Compare to ~300+ bytes for
 /// equivalent JSON envelope (before payload).
-
 pub const COMPACT_HEADER_SIZE: usize = 141;
 
+#[allow(clippy::too_many_arguments)]
 pub fn encode_compact(
     protocol: u8,
     message_type_idx: u8,
@@ -351,7 +340,10 @@ pub fn encode_compact(
     bytes
 }
 
-pub fn decode_compact(data: &[u8]) -> AppResult<(u8, u8, [u8; 32], [u8; 32], u64, u8, &[u8], [u8; 64])> {
+#[allow(clippy::type_complexity)]
+pub fn decode_compact(
+    data: &[u8],
+) -> AppResult<(u8, u8, [u8; 32], [u8; 32], u64, u8, &[u8], [u8; 64])> {
     if data.len() < COMPACT_HEADER_SIZE {
         return Err("Compact envelope too short".to_string());
     }
@@ -366,8 +358,7 @@ pub fn decode_compact(data: &[u8]) -> AppResult<(u8, u8, [u8; 32], [u8; 32], u64
     sender_hash.copy_from_slice(&data[34..66]);
 
     let sent_at_unix = u64::from_be_bytes([
-        data[66], data[67], data[68], data[69],
-        data[70], data[71], data[72], data[73],
+        data[66], data[67], data[68], data[69], data[70], data[71], data[72], data[73],
     ]);
 
     let ttl = data[74];
@@ -382,7 +373,16 @@ pub fn decode_compact(data: &[u8]) -> AppResult<(u8, u8, [u8; 32], [u8; 32], u64
     let mut signature = [0u8; 64];
     signature.copy_from_slice(&data[77 + payload_len..77 + payload_len + 64]);
 
-    Ok((protocol, message_type_idx, envelope_id_hash, sender_hash, sent_at_unix, ttl, payload, signature))
+    Ok((
+        protocol,
+        message_type_idx,
+        envelope_id_hash,
+        sender_hash,
+        sent_at_unix,
+        ttl,
+        payload,
+        signature,
+    ))
 }
 
 #[cfg(test)]
@@ -466,11 +466,21 @@ mod tests {
         let payload = b"test payload";
         let signature = [3u8; 64];
 
-        let encoded = encode_compact(1, 0, &envelope_id, &sender, 1800000000, 7, payload, &signature);
+        let encoded = encode_compact(
+            1,
+            0,
+            &envelope_id,
+            &sender,
+            1800000000,
+            7,
+            payload,
+            &signature,
+        );
 
         assert_eq!(encoded.len(), COMPACT_HEADER_SIZE + payload.len());
 
-        let (proto, msg_type, eid, snd, ts, ttl, pay, sig) = decode_compact(&encoded).expect("decode");
+        let (proto, msg_type, eid, snd, ts, ttl, pay, sig) =
+            decode_compact(&encoded).expect("decode");
         assert_eq!(proto, 1);
         assert_eq!(msg_type, 0);
         assert_eq!(eid, envelope_id);
@@ -484,9 +494,24 @@ mod tests {
     #[test]
     fn delta_builds_correctly() {
         let items = vec![
-            DeltaItem { id: "a".to_string(), kind: "message".to_string(), content_hash: "h1".to_string(), created_at_unix: 100 },
-            DeltaItem { id: "b".to_string(), kind: "grant".to_string(), content_hash: "h2".to_string(), created_at_unix: 200 },
-            DeltaItem { id: "c".to_string(), kind: "message".to_string(), content_hash: "h3".to_string(), created_at_unix: 300 },
+            DeltaItem {
+                id: "a".to_string(),
+                kind: "message".to_string(),
+                content_hash: "h1".to_string(),
+                created_at_unix: 100,
+            },
+            DeltaItem {
+                id: "b".to_string(),
+                kind: "grant".to_string(),
+                content_hash: "h2".to_string(),
+                created_at_unix: 200,
+            },
+            DeltaItem {
+                id: "c".to_string(),
+                kind: "message".to_string(),
+                content_hash: "h3".to_string(),
+                created_at_unix: 300,
+            },
         ];
 
         let known: HashSet<String> = ["a".to_string()].into_iter().collect();

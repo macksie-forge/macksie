@@ -61,17 +61,12 @@ impl FileListRequest {
 /// public profile and, later, to carry a Treasury value block for tips. This
 /// is a deliberately minimal seed of that split, not the Portrait feature
 /// itself — see [[project-macksie-vision]] for the fuller theory.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Visibility {
+    #[default]
     Private,
     Public,
-}
-
-impl Default for Visibility {
-    fn default() -> Self {
-        Visibility::Private
-    }
 }
 
 impl Visibility {
@@ -317,10 +312,10 @@ impl FileStore {
         // and Android has no built-in BLAKE3.
         let content_hash = hex_encode(&Sha256::digest(bytes));
 
-        if let Some(claimed) = claimed_hash {
-            if claimed != content_hash {
-                return Err("Uploaded content does not match the signed hash".to_string());
-            }
+        if let Some(claimed) = claimed_hash
+            && claimed != content_hash
+        {
+            return Err("Uploaded content does not match the signed hash".to_string());
         }
 
         let file_id = Uuid::new_v4().to_string();

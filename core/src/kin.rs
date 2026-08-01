@@ -597,7 +597,10 @@ impl KinLedger {
         self.accept_relationship_proposal(proposal)
     }
 
-    fn accept_relationship_proposal(&mut self, proposal: RelationshipProposal) -> Result<(), String> {
+    fn accept_relationship_proposal(
+        &mut self,
+        proposal: RelationshipProposal,
+    ) -> Result<(), String> {
         proposal.validate()?;
         if self.relationships.contains_key(&proposal.relationship_id) {
             return Err("Kin relationship ID already exists".to_string());
@@ -631,9 +634,15 @@ impl KinLedger {
         self.accept_relationship_response(response)
     }
 
-    fn accept_relationship_response(&mut self, response: RelationshipResponse) -> Result<(), String> {
+    fn accept_relationship_response(
+        &mut self,
+        response: RelationshipResponse,
+    ) -> Result<(), String> {
         response.validate()?;
-        if self.relationship_responses.contains_key(&response.relationship_id) {
+        if self
+            .relationship_responses
+            .contains_key(&response.relationship_id)
+        {
             return Err("Kin relationship has already been responded to".to_string());
         }
         let relationship = self
@@ -797,10 +806,8 @@ impl KinStore {
             .lock()
             .map_err(|_| "Kin ledger lock failed".to_string())?;
         let mut updated = guard.clone();
-        updated.accept_relationship_response_verified(
-            response,
-            trusted_responder_public_key_base64,
-        )?;
+        updated
+            .accept_relationship_response_verified(response, trusted_responder_public_key_base64)?;
         save_snapshot(&self.path, &updated)?;
         *guard = updated;
         Ok(())

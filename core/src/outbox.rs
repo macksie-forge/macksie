@@ -12,8 +12,8 @@
 use crate::{
     error::AppResult,
     kin::{
-        frame, verify_ed25519, Grant, RelationshipEnding, RelationshipProposal,
-        RelationshipResponse, Revocation, KIN_PROTOCOL_VERSION,
+        Grant, KIN_PROTOCOL_VERSION, RelationshipEnding, RelationshipProposal,
+        RelationshipResponse, Revocation, frame, verify_ed25519,
     },
     paths::state_dir,
     server::AppState,
@@ -283,7 +283,10 @@ impl OutboxStore {
 /// Resolves where a peer's Core currently lives: the local mesh table first,
 /// then the Directory — the same order `issue_kin_grant` already used, and
 /// the basis for every outbox delivery attempt.
-pub(crate) async fn resolve_peer_address(state: &AppState, identity: &str) -> Result<String, String> {
+pub(crate) async fn resolve_peer_address(
+    state: &AppState,
+    identity: &str,
+) -> Result<String, String> {
     if let Some(peer) = state.mesh_peers.resolve(identity) {
         return Ok(peer.address);
     }
@@ -329,14 +332,12 @@ pub(crate) async fn deliver_entry(state: &AppState, entry: &OutboxEntry) -> Resu
         OutboxEventKind::RelationshipProposal => {
             let proposal: RelationshipProposal =
                 deserialize_event("relationship proposal", &entry.payload)?;
-            crate::federation::deliver_relationship_proposal(&state.http, &address, &proposal)
-                .await
+            crate::federation::deliver_relationship_proposal(&state.http, &address, &proposal).await
         }
         OutboxEventKind::RelationshipResponse => {
             let response: RelationshipResponse =
                 deserialize_event("relationship response", &entry.payload)?;
-            crate::federation::deliver_relationship_response(&state.http, &address, &response)
-                .await
+            crate::federation::deliver_relationship_response(&state.http, &address, &response).await
         }
         OutboxEventKind::RelationshipEnding => {
             let ending: RelationshipEnding =
@@ -347,9 +348,7 @@ pub(crate) async fn deliver_entry(state: &AppState, entry: &OutboxEntry) -> Resu
 
     match result {
         Ok(()) => Ok(()),
-        Err(error) if error.contains("already exists") => {
-            Ok(())
-        }
+        Err(error) if error.contains("already exists") => Ok(()),
         Err(error) => Err(error),
     }
 }
@@ -511,7 +510,9 @@ mod tests {
             .expect("enqueue revocation");
 
         assert_eq!(store.pending().expect("pending").len(), 1);
-        store.mark_delivered(&enqueued.entry_id).expect("mark delivered");
+        store
+            .mark_delivered(&enqueued.entry_id)
+            .expect("mark delivered");
         assert!(store.pending().expect("pending").is_empty());
 
         let status = store.delivery_status().expect("delivery status");

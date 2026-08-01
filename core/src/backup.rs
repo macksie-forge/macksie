@@ -40,7 +40,11 @@ pub struct BackupBundle {
 
 /// Creates a password-encrypted backup of identity, device keys, and device
 /// metadata. Returns the parsed backup struct (also written to `output_path`).
-pub fn export_backup(base_dir: Option<&Path>, password: &str, output_path: &Path) -> AppResult<IdentityBackup> {
+pub fn export_backup(
+    base_dir: Option<&Path>,
+    password: &str,
+    output_path: &Path,
+) -> AppResult<IdentityBackup> {
     let state = state_dir(base_dir)?;
 
     let identity_json = read_state_file(&state.join("identity.json"), "identity.json")?;
@@ -86,12 +90,15 @@ pub fn export_backup(base_dir: Option<&Path>, password: &str, output_path: &Path
 }
 
 /// Reads and decrypts a backup file, returning the plaintext bundle.
-pub fn import_backup_file(backup_path: &Path, password: &str) -> AppResult<(IdentityBackup, BackupBundle)> {
+pub fn import_backup_file(
+    backup_path: &Path,
+    password: &str,
+) -> AppResult<(IdentityBackup, BackupBundle)> {
     let text = fs::read_to_string(backup_path)
         .map_err(|e| format!("Could not read {}: {e}", backup_path.display()))?;
 
-    let backup: IdentityBackup = serde_json::from_str(&text)
-        .map_err(|e| format!("Invalid backup file: {e}"))?;
+    let backup: IdentityBackup =
+        serde_json::from_str(&text).map_err(|e| format!("Invalid backup file: {e}"))?;
 
     if backup.version != 1 {
         return Err(format!("Unsupported backup version {}", backup.version));
@@ -119,8 +126,7 @@ pub fn restore_from_backup(
     allow_overwrite: bool,
 ) -> AppResult<()> {
     let state = state_dir(base_dir)?;
-    fs::create_dir_all(&state)
-        .map_err(|e| format!("Could not create {}: {e}", state.display()))?;
+    fs::create_dir_all(&state).map_err(|e| format!("Could not create {}: {e}", state.display()))?;
 
     let keys_path = state.join("keys.json");
     if keys_path.exists() && !allow_overwrite {
@@ -167,7 +173,10 @@ fn derive_key(salt: &[u8], password: &str) -> Vec<u8> {
     key
 }
 
-fn encrypt_with_password(plaintext: &str, password: &str) -> AppResult<(String, String, String, String)> {
+fn encrypt_with_password(
+    plaintext: &str,
+    password: &str,
+) -> AppResult<(String, String, String, String)> {
     let mut rng = UnwrapErr(SysRng);
 
     let mut salt = [0u8; 32];
@@ -234,8 +243,7 @@ fn decrypt_with_password(
         .decrypt(nonce, ciphertext.as_ref())
         .map_err(|_| "Decryption failed — wrong password or corrupted backup".to_string())?;
 
-    String::from_utf8(plaintext)
-        .map_err(|e| format!("Decrypted content is not valid UTF-8: {e}"))
+    String::from_utf8(plaintext).map_err(|e| format!("Decrypted content is not valid UTF-8: {e}"))
 }
 
 #[cfg(test)]
@@ -307,8 +315,7 @@ mod tests {
         assert_eq!(backup.identity, "maxwell.macksie.com");
         assert!(backup_path.exists());
 
-        let (loaded_backup, bundle) =
-            import_backup_file(&backup_path, password).expect("import");
+        let (loaded_backup, bundle) = import_backup_file(&backup_path, password).expect("import");
 
         assert_eq!(loaded_backup.identity, "maxwell.macksie.com");
         assert!(bundle.identity_json.contains("maxwell.macksie.com"));

@@ -81,6 +81,7 @@ struct EventProof<'a> {
 }
 
 impl SignedCalendarEvent {
+    #[allow(clippy::too_many_arguments)]
     pub fn sign(
         identity: String,
         device_id: String,
@@ -143,8 +144,8 @@ impl SignedCalendarEvent {
             .decode(&self.signature)
             .map_err(|e| format!("Invalid signature encoding: {e}"))?;
 
-        let signature = Signature::from_slice(&sig_bytes)
-            .map_err(|e| format!("Invalid signature: {e}"))?;
+        let signature =
+            Signature::from_slice(&sig_bytes).map_err(|e| format!("Invalid signature: {e}"))?;
 
         verifying_key
             .verify_strict(&proof, &signature)
@@ -167,8 +168,7 @@ impl SignedCalendarEvent {
             created_at_unix: self.created_at_unix,
         };
 
-        serde_json::to_vec(&proof)
-            .map_err(|e| format!("Could not serialize event proof: {e}"))
+        serde_json::to_vec(&proof).map_err(|e| format!("Could not serialize event proof: {e}"))
     }
 }
 
@@ -207,6 +207,7 @@ impl CalendarStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn add(
         &self,
         identity: &str,
