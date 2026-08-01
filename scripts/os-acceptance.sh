@@ -171,7 +171,7 @@ virt-install --connect qemu:///system \
     --osinfo name=fedora-unknown \
     --disk path="$IMAGE",format=qcow2,bus=virtio \
     --network network=default,model=virtio \
-    --graphics none --noautoconsole >/dev/null 2>&1
+    --graphics vga --noautoconsole >/dev/null 2>&1
 virsh -c qemu:///system start "$VM_NAME" >/dev/null 2>&1 || die "could not start $VM_NAME"
 
 for _ in $(seq 1 60); do
@@ -204,6 +204,14 @@ check "$([ "$OS_ID" = "$IDENTITY_NAME.macksie.com" ] && echo 0 || echo 1)" \
     "OS node provisioned as $OS_ID"
 BACKUP_OK="$(os "ls /var/lib/macksie/backups/*.json 2>/dev/null | wc -l")"
 check "$([ "$BACKUP_OK" -ge 1 ] && echo 0 || echo 1)" "first-boot key backup exists ($BACKUP_OK file(s))"
+
+# Launcher smoke: the dashboard is served by the local Core and the sway
+# session is installed to boot into it.
+DASHBOARD_HTTP="$(os "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7331/ 2>/dev/null || echo 000")"
+check "$([ "$DASHBOARD_HTTP" = "200" ] && echo 0 || echo 1)" \
+    "local dashboard served by Core on 7331 (HTTP $DASHBOARD_HTTP)"
+SWAY_OK="$(os "command -v sway >/dev/null 2>&1 && test -x /usr/local/sbin/macksie-session && test -f /etc/macksie/sway/config && echo ok || echo missing")"
+check "$([ "$SWAY_OK" = "ok" ] && echo 0 || echo 1)" "launcher session (sway) installed"
 
 # ============================================================ 2. PAIRING
 STEP "2/7 pairing (desktop device -> OS node, signed proof)"

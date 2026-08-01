@@ -1,8 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::Mutex;
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use tauri::{
-    Manager,
+    Emitter, Manager,
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
 };
@@ -25,6 +29,99 @@ async fn core_already_running() -> bool {
     .await
     .map(|result| result.is_ok())
     .unwrap_or(false)
+}
+
+/// Minimal HTTP GET against the local Core, returning the response body.
+/// Small enough to live in-process — no HTTP client dependency for one poll.
+async fn http_get(path: &str) -> Result<String, String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mut stream = tokio::net::TcpStream::connect(CORE_ADDR)
+        .await
+        .map_err(|error| error.to_string())?;
+    let request = format!(
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:7331\r\nConnection: close\r\n\r\n"
+    );
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut response = String::new();
+    stream
+        .read_to_string(&mut response)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(response
+        .split("\r\n\r\n")
+        .nth(1)
+        .unwrap_or_default()
+        .to_string())
+}
+
+/// Shows a desktop notification when the platform supports it. The build
+/// without the optional plugin still compiles and the window + tray remain
+/// the notification surface (the UI also polls the same endpoint).
+fn show_notification(app: &tauri::AppHandle, title: &str, body: &str) {
+    #[cfg(feature = "notifications")]
+    {
+        use tauri_plugin_notification::NotificationExt;
+        let _ = app.notification().builder().title(title).body(body).show();
+    }
+    #[cfg(not(feature = "notifications"))]
+    {
+        let _ = (title, body);
+    }
+}
+
+/// Background poller: watches Core's notifications endpoint for unread Kin
+/// alerts (incoming relationship requests, revocations) and raises a desktop
+/// notification + a webview event so the bundled UI can react even when the
+/// window is hidden to the tray.
+async fn poll_notifications(app: tauri::AppHandle, seen: Arc<Mutex<HashSet<String>>>) {
+    loop {
+        tokio::time::sleep(Duration::from_secs(8)).await;
+
+        let body = match http_get("/api/v1/notifications").await {
+            Ok(body) => body,
+            Err(_) => continue,
+        };
+        let notifications: Result<Vec<serde_json::Value>, _> = serde_json::from_str(&body);
+        let Ok(notifications) = notifications else {
+            continue;
+        };
+
+        for notification in notifications {
+            let id = notification["id"].as_str().unwrap_or("");
+            let read = notification["read"].as_bool().unwrap_or(false);
+            if read || id.is_empty() {
+                continue;
+            }
+            let mut guard = seen.lock().expect("notification seen-set lock poisoned");
+            if guard.contains(id) {
+                continue;
+            }
+            guard.insert(id.to_string());
+            if guard.len() > 500 {
+                guard.clear();
+            }
+            drop(guard);
+
+            let kind = notification["kind"].as_str().unwrap_or("notification");
+            let summary = notification["summary"]
+                .as_str()
+                .unwrap_or("New Macksie notification");
+            let is_kin = kind.to_ascii_lowercase().contains("kin")
+                || kind.to_ascii_lowercase().contains("relationship")
+                || kind.to_ascii_lowercase().contains("revocation");
+
+            let title = if is_kin { "Macksie — Kin alert" } else { "Macksie" };
+            show_notification(&app, title, summary);
+            let _ = app.emit(
+                "macksie-alert",
+                serde_json::json!({ "id": id, "kind": kind, "summary": summary }),
+            );
+        }
+    }
 }
 
 #[tokio::main]
@@ -56,25 +153,36 @@ async fn main() {
                         }
                     }
                 }
-
-                if let Some(window) = app_handle.get_webview_window("main") {
-                    if let Ok(url) = CORE_URL.parse() {
-                        let _ = window.navigate(url);
-                    }
-                }
             });
 
+            // Background alerts even when the window is hidden to the tray.
+            let seen = Arc::new(Mutex::new(HashSet::<String>::new()));
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                poll_notifications(handle, seen).await;
+            });
+
+            #[cfg(feature = "notifications")]
+            app.use_tauri_plugin(tauri_plugin_notification::init());
+
+            let open_item =
+                MenuItem::with_id(app, "open", "Open Macksie", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Macksie", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&quit_item])?;
+            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
 
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().cloned().expect("app icon"))
                 .menu(&menu)
                 .tooltip("Macksie")
-                .on_menu_event(|app, event| {
-                    if event.id() == "quit" {
-                        stop_core_and_exit(app);
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
                     }
+                    "quit" => stop_core_and_exit(app),
+                    _ => {}
                 })
                 .build(app)?;
 

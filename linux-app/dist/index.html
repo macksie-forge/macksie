@@ -1,22 +1,42 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Macksie</title>
-    <style>
-      body {
-        background: #090909;
-        color: #a7a7a7;
-        font-family: sans-serif;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100vh;
-        margin: 0;
-      }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Macksie — Manor</title>
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    Starting Macksie Core…
+    <header class="topbar">
+      <a class="brand" href="#/">
+        <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="#080704" />
+          <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="#f5c518" stroke-width="3" />
+          <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="#f5c518" />
+        </svg>
+        <span class="brand-text">
+          <strong>MACKSIE</strong>
+          <small>MANOR DESKTOP</small>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="#/" data-nav="manor">Manor</a>
+        <a href="#/kin" data-nav="kin">Kin</a>
+        <a href="#/portrait" data-nav="portrait">Portrait</a>
+        <a href="#/vault" data-nav="vault">Vault</a>
+        <a href="#/com" data-nav="com">Com</a>
+      </nav>
+      <div class="core-pill" id="core-pill" data-state="unknown">CORE …</div>
+    </header>
+
+    <main id="page" class="page"></main>
+
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <footer class="footer">
+      Macksie Core on 127.0.0.1:7331 · honest state, always
+    </footer>
+
+    <script src="app.js"></script>
   </body>
 </html>

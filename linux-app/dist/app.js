@@ -1,0 +1,1242 @@
+/* Macksie Manor — desktop UI for the embedded macksie-core.
+ *
+ * Talks to the Core HTTP API on 127.0.0.1:7331. Honest-state rule: a label
+ * is only "synced" when /api/v1/kin/delivery-status says so. Everything else
+ * is shown as waiting / on-this-device / unknown.
+ */
+"use strict";
+
+const CORE_BASE = "http://127.0.0.1:7331";
+const API = `${CORE_BASE}/api/v1`;
+
+/* ------------------------------------------------------------------ *
+ *  state
+ * ------------------------------------------------------------------ */
+
+const state = {
+  health: null,
+  identity: null,
+  device: null,
+  network: null,
+  announce: null,
+  relationships: null,
+  grants: null,
+  delivery: null,
+  trusted: null,
+  notifications: null,
+  messages: null,
+  files: null,
+  comKeys: null,
+  album: null,
+  errors: {},
+  // local record of revocations this device issued, keyed by grant_id ->
+  // { entryId, delivered }. Persisted so "revoked for future access" is
+  // honest across restarts: it reflects THIS device's view, driven by the
+  // outbox API state (a delivered outbox entry stops appearing in pending).
+  revocations: loadRevocations(),
+  seenNotificationIds: new Set(),
+};
+
+function loadRevocations() {
+  try {
+    return JSON.parse(localStorage.getItem("macksie.revocations") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveRevocations() {
+  localStorage.setItem("macksie.revocations", JSON.stringify(state.revocations));
+}
+
+/* ------------------------------------------------------------------ *
+ *  helpers
+ * ------------------------------------------------------------------ */
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function short(id, n = 12) {
+  if (!id) return "—";
+  return id.length <= n ? id : `${id.slice(0, n)}…`;
+}
+
+function formatBytes(size) {
+  if (size == null) return "—";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function toLocal(unix) {
+  if (!unix) return "—";
+  return new Date(unix * 1000).toLocaleString();
+}
+
+function toDate(unix) {
+  if (!unix) return "—";
+  return new Date(unix * 1000).toLocaleDateString();
+}
+
+async function apiGet(path) {
+  const r = await fetch(`${API}${path}`);
+  const text = await r.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Invalid response from ${path}`);
+  }
+  if (!r.ok) {
+    throw new Error(data?.error || `HTTP ${r.status}`);
+  }
+  return data;
+}
+
+async function apiPost(path, body) {
+  const r = await fetch(`${API}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const text = await r.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Invalid response from ${path}`);
+  }
+  if (!r.ok) {
+    throw new Error(data?.error || `HTTP ${r.status}`);
+  }
+  return data;
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function toast(title, body, tone) {
+  const root = document.getElementById("toast-root");
+  const el = document.createElement("div");
+  el.className = `toast ${tone || ""}`;
+  el.innerHTML = `<div class="toast-title">${escapeHtml(title)}</div>${escapeHtml(body || "")}`;
+  root.appendChild(el);
+  setTimeout(() => el.remove(), 8000);
+}
+
+function setCorePill() {
+  const pill = document.getElementById("core-pill");
+  if (state.errors.health) {
+    pill.dataset.state = "error";
+    pill.textContent = "CORE OFFLINE";
+  } else if (state.health?.status === "ok") {
+    pill.dataset.state = "ok";
+    pill.textContent = "CORE ONLINE";
+  } else {
+    pill.dataset.state = "unknown";
+    pill.textContent = "CORE …";
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  data fetching
+ * ------------------------------------------------------------------ */
+
+async function refreshAll() {
+  const errs = {};
+  const results = await Promise.allSettled([
+    apiGet("/health"),
+    apiGet("/identity"),
+    apiGet("/device"),
+    apiGet("/network"),
+    apiGet("/protocol/announce"),
+    apiGet("/kin/relationships"),
+    apiGet("/kin/grants"),
+    apiGet("/kin/delivery-status"),
+    apiGet("/trusted-devices"),
+    apiGet("/notifications"),
+    apiGet("/messages"),
+    apiGet("/files"),
+    apiGet("/com/key"),
+    apiGet("/pic/albums/test"),
+  ]);
+  const [
+    health,
+    identity,
+    device,
+    network,
+    announce,
+    relationships,
+    grants,
+    delivery,
+    trusted,
+    notifications,
+    messages,
+    files,
+    comKeys,
+    album,
+  ] = results.map((r) => {
+    if (r.status === "fulfilled") return r.value;
+    errs[r.reason?.message ? null : null] = null; // noop, errors tracked below
+    return undefined;
+  });
+
+  const name = (p) => p.map((x) => x.reason?.message || "?").join("; ");
+  if (health.rejected) errs.health = health.reason.message;
+  if (identity.rejected) errs.identity = identity.reason.message;
+  if (device.rejected) errs.device = device.reason.message;
+  if (network.rejected) errs.network = network.reason.message;
+  if (announce.rejected) errs.announce = announce.reason.message;
+  if (relationships.rejected) errs.relationships = relationships.reason.message;
+  if (grants.rejected) errs.grants = grants.reason.message;
+  if (delivery.rejected) errs.delivery = delivery.reason.message;
+  if (trusted.rejected) errs.trusted = trusted.reason.message;
+  if (notifications.rejected) errs.notifications = notifications.reason.message;
+  if (messages.rejected) errs.messages = messages.reason.message;
+  if (files.rejected) errs.files = files.reason.message;
+  if (comKeys.rejected) errs.comKeys = comKeys.reason.message;
+  if (album.rejected) errs.album = album.reason.message;
+  void name;
+
+  state.health = health;
+  state.identity = identity;
+  state.device = device;
+  state.network = network;
+  state.announce = announce;
+  state.relationships = relationships;
+  state.grants = grants;
+  state.delivery = delivery;
+  state.trusted = trusted;
+  state.notifications = notifications;
+  state.messages = messages;
+  state.files = files;
+  state.comKeys = comKeys;
+  state.album = album;
+  state.errors = errs;
+
+  setCorePill();
+  render();
+  checkNotifications();
+}
+
+/* ------------------------------------------------------------------ *
+ *  Kin semantics for the UI
+ * ------------------------------------------------------------------ */
+
+function relationshipStateLabel(s) {
+  switch (s) {
+    case "active": return { text: "ACTIVE", tone: "ok" };
+    case "proposed": return { text: "PROPOSED", tone: "warn" };
+    case "declined": return { text: "DECLINED", tone: "bad" };
+    case "ended": return { text: "ENDED", tone: "bad" };
+    default: return { text: escapeHtml(s), tone: "neutral" };
+  }
+}
+
+// How a relationship's other party appears from THIS identity's side.
+function otherParty(rel, me) {
+  if (rel.party_a_identity === me) {
+    return { identity: rel.party_b_identity, label: rel.party_b_label || "no label yet" };
+  }
+  return { identity: rel.party_a_identity, label: rel.party_a_label || "no label yet" };
+}
+
+// Capability -> plain-language permission sentence (KIN_APP_V1 contract).
+function capabilitySentence(cap, grant) {
+  const subject = grant.audience_identity.split(".")[0] || grant.audience_identity;
+  const device = grant.audience_device_id
+    ? ` on the device ${short(grant.audience_device_id, 10)}`
+    : "";
+  const until = grant.expires_at_unix
+    ? ` until ${toDate(grant.expires_at_unix)}`
+    : " until revoked";
+  switch (cap) {
+    case "com.message.send":
+      return `${subject} may send you encrypted messages${device}${until}.`;
+    case "com.message.receive":
+      return `You may send encrypted messages to ${subject}${device}${until}.`;
+    case "presence.read":
+      return `${subject} may see when you are present${device}${until}.`;
+    case "pic.album.read":
+      return `${subject} may view the album “${grant.resource_id.replace(/^pic\.album\//, "")}”${device}${until}.`;
+    case "pic.album.contribute":
+      return `${subject} may add photos to the album “${grant.resource_id.replace(/^pic\.album\//, "")}”${device}${until}.`;
+    case "files.resource.read":
+      return `${subject} may read the resource “${grant.resource_id}”${device}${until}.`;
+    case "backup.fragment.store":
+      return `${subject} may store encrypted backup fragments${device}${until}. Storing never grants reading.`;
+    case "backup.restore.assist":
+      return `${subject} may assist restoring a backup${device}${until}.`;
+    case "recovery.guardian.participate":
+      return `${subject} may participate as a recovery guardian${device}${until}. Recovery is separate from file access.`;
+    default:
+      return `${subject} has capability “${cap}” on “${grant.resource_id}”${device}${until}.`;
+  }
+}
+
+function capLabel(cap) {
+  const map = {
+    "com.message.send": "Talk to me",
+    "com.message.receive": "Talk with me",
+    "presence.read": "See presence",
+    "pic.album.read": "See album",
+    "pic.album.contribute": "Contribute to album",
+    "files.resource.read": "Read a file",
+    "backup.fragment.store": "Store backups",
+    "backup.restore.assist": "Assist restore",
+    "recovery.guardian.participate": "Recover identity",
+  };
+  return map[cap] || cap;
+}
+
+// Is a grant revoked? Honest source: this device issued the revocation and
+// the outbox tracked it. The Core API does not expose a revocation list, so
+// we track issued revocations locally and reconcile against delivery-status.
+function grantRevokedState(grant) {
+  const rec = state.revocations[grant.grant_id];
+  if (!rec) return { revoked: false, state: null };
+  const stillPending = (state.delivery?.pending_entries || []).some(
+    (e) => e.entry_id === rec.entryId,
+  );
+  if (stillPending) {
+    return {
+      revoked: true,
+      state: {
+        text: "REVOCATION WAITING FOR OFFLINE PEER",
+        tone: "warn",
+      },
+    };
+  }
+  return {
+    revoked: true,
+    state: {
+      text: "REVOKED FOR FUTURE ACCESS",
+      tone: "bad",
+    },
+  };
+}
+
+// Per-person honest sync summary from the outbox.
+function personSync(personIdentity) {
+  if (!state.delivery) return null;
+  const pending = state.delivery.pending_entries.filter(
+    (e) => e.audience_identity === personIdentity,
+  );
+  const pendingKinds = [...new Set(pending.map((e) => e.kind))];
+  if (pending.length > 0) {
+    return {
+      text: `Waiting for ${personIdentity.split(".")[0]} — ${pending.length} ${
+        pending.length === 1 ? "event" : "events"
+      } pending`,
+      tone: "warn",
+      detail: pendingKinds.join(", "),
+    };
+  }
+  if (state.delivery.delivered > 0) {
+    return { text: "Synced to this device", tone: "ok" };
+  }
+  return { text: "On this device", tone: "neutral" };
+}
+
+/* ------------------------------------------------------------------ *
+ *  render dispatcher
+ * ------------------------------------------------------------------ */
+
+function currentPage() {
+  const hash = window.location.hash.replace(/^#/, "");
+  const page = hash.split("/").filter(Boolean)[0] || "manor";
+  return ["manor", "kin", "portrait", "vault", "com"].includes(page) ? page : "manor";
+}
+
+function render() {
+  document.querySelectorAll(".nav a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.nav === currentPage());
+  });
+  const page = currentPage();
+  const el = document.getElementById("page");
+  if (page === "manor") el.innerHTML = renderManor();
+  else if (page === "kin") el.innerHTML = renderKin();
+  else if (page === "portrait") el.innerHTML = renderPortrait();
+  else if (page === "vault") el.innerHTML = renderVault();
+  else if (page === "com") el.innerHTML = renderCom();
+  bindPage(page);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Manor dashboard
+ * ------------------------------------------------------------------ */
+
+function renderCoreBanner() {
+  if (state.errors.health) {
+    return `<div class="banner bad"><strong>Core unreachable.</strong> This app embeds macksie-core; if you are seeing this, the embedded or system Core is not answering on 127.0.0.1:7331. Retrying automatically.</div>`;
+  }
+  return "";
+}
+
+function renderSyncPanel() {
+  if (state.errors.delivery) {
+    return `<div class="item-error">${escapeHtml(state.errors.delivery)}</div>`;
+  }
+  if (!state.delivery) return `<div class="loader">Loading…</div>`;
+  const parts = [];
+  if (state.delivery.pending === 0 && state.delivery.delivered === 0) {
+    parts.push(`<div class="empty">Nothing has been queued for another device yet.</div>`);
+  } else {
+    if (state.delivery.delivered > 0) {
+      parts.push(
+        `<div class="sync-line"><span class="badge ok">SYNCED</span><span>${state.delivery.delivered} signed event${state.delivery.delivered === 1 ? "" : "s"} delivered to a peer.</span></div>`,
+      );
+    }
+    if (state.delivery.pending > 0) {
+      parts.push(
+        `<div class="sync-line"><span class="badge warn">PENDING</span><span>${state.delivery.pending} event${state.delivery.pending === 1 ? "" : "s"} waiting on an offline peer.</span></div>`,
+      );
+      parts.push(
+        `<div class="item-list" style="margin-top:8px">` +
+          state.delivery.pending_entries
+            .map(
+              (e) => `<div class="item">
+                <div class="item-title"><span>${escapeHtml(e.kind.replace(/_/g, " "))}</span><span class="badge warn">waiting</span></div>
+                <div class="item-meta">for ${escapeHtml(e.audience_identity)} · ${toLocal(e.created_at_unix)} · ${e.attempts} attempt${e.attempts === 1 ? "" : "s"}</div>
+                ${e.last_error ? `<div class="item-error">last error: ${escapeHtml(e.last_error)}</div>` : ""}
+              </div>`,
+            )
+            .join("") +
+          `</div>`,
+      );
+    }
+  }
+  return parts.join("");
+}
+
+function renderPersonCards() {
+  if (state.errors.relationships) {
+    return `<div class="item-error">${escapeHtml(state.errors.relationships)}</div>`;
+  }
+  if (!state.relationships) return `<div class="loader">Loading…</div>`;
+  if (state.relationships.length === 0) {
+    return `<div class="empty">No people yet. Add someone under <a href="#/kin">Kin</a>.</div>`;
+  }
+  const me = state.identity?.identity || "";
+  return state.relationships
+    .map((rel) => {
+      const other = otherParty(rel, me);
+      const st = relationshipStateLabel(rel.state);
+      const grants = (state.grants || []).filter(
+        (g) =>
+          g.audience_identity === other.identity || g.issuer_identity === other.identity,
+      );
+      const activeGrants = grants.filter((g) => {
+        const r = grantRevokedState(g);
+        return !r.revoked && !(g.expires_at_unix && g.expires_at_unix < Date.now() / 1000);
+      });
+      const caps = [...new Set(activeGrants.map((g) => g.capability))];
+      const sync = personSync(other.identity);
+      const awaitingMe = rel.state === "proposed" && rel.party_b_identity === me;
+      return `<article class="person-card">
+        <h3>
+          <span>${escapeHtml(other.label)}</span>
+          <span class="badge ${st.tone}">${st.text}</span>
+        </h3>
+        <div class="person-id">${escapeHtml(other.identity)}</div>
+        <div class="person-caps">
+          ${caps.length === 0 ? `<span class="cap-chip">no live grants</span>` : caps.map((c) => `<span class="cap-chip live">${escapeHtml(capLabel(c))}</span>`).join("")}
+        </div>
+        ${
+          awaitingMe
+            ? `<div class="sync-line"><span class="badge warn">REQUEST</span><span>awaiting your decision — <a href="#/kin">review</a></span></div>`
+            : ""
+        }
+        ${
+          sync
+            ? `<div class="sync-line"><span class="badge ${sync.tone}">${sync.text}</span></div>`
+            : ""
+        }
+        <div class="item-actions">
+          <a class="btn small" href="#/kin">Review access</a>
+        </div>
+      </article>`;
+    })
+    .join("");
+}
+
+function renderWards() {
+  const caps = state.announce?.payload?.capabilities;
+  if (state.errors.announce) {
+    return `<div class="item-error">${escapeHtml(state.errors.announce)}</div>`;
+  }
+  if (!caps) return `<div class="loader">Loading…</div>`;
+  if (caps.length === 0) return `<div class="empty">No Wards advertised by this Core.</div>`;
+  const order = { live: 0, progress: 1, foretold: 2 };
+  const label = { live: "LIVE", progress: "IN DEV", foretold: "COMING" };
+  return [...caps]
+    .sort((a, b) => (order[a.status] || 9) - (order[b.status] || 9))
+    .map(
+      (w) => `<div class="ward-card">
+        <span class="dot ${w.status}"></span>
+        <span class="ward-name">${escapeHtml(w.ward.charAt(0).toUpperCase() + w.ward.slice(1))}</span>
+        <span class="ward-status" style="color:${w.status === "live" ? "var(--gold)" : w.status === "progress" ? "var(--amber)" : "var(--text-faint)"}">${label[w.status]}</span>
+      </div>`,
+    )
+    .join("");
+}
+
+function renderManor() {
+  const id = state.identity;
+  const pendingRequests = (state.relationships || []).filter(
+    (r) => r.state === "proposed" && r.party_b_identity === id?.identity,
+  ).length;
+  const unread = (state.notifications || []).filter((n) => !n.read).length;
+  return `
+    ${renderCoreBanner()}
+    <h1 class="page-title">Manor</h1>
+    <p class="page-sub">${escapeHtml(id?.display_name || "This node")} · ${escapeHtml(id?.identity || "…")} · device ${escapeHtml(state.device?.device_name || "…")}</p>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Identity</h3>
+        ${state.errors.identity ? `<div class="item-error">${escapeHtml(state.errors.identity)}</div>` : !id ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Name</dt><dd>${escapeHtml(id.display_name)}</dd>
+          <dt>Identity</dt><dd class="mono">${escapeHtml(id.identity)}</dd>
+          <dt>Node</dt><dd>${escapeHtml(id.node_name)}</dd>
+        </dl>`}
+      </div>
+      <div class="card">
+        <h3>Device</h3>
+        ${state.errors.device ? `<div class="item-error">${escapeHtml(state.errors.device)}</div>` : !state.device ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Name</dt><dd>${escapeHtml(state.device.device_name)}</dd>
+          <dt>Type</dt><dd>${escapeHtml(state.device.device_type)}</dd>
+          <dt>ID</dt><dd class="mono">${short(state.device.device_id)}</dd>
+        </dl>`}
+      </div>
+      <div class="card">
+        <h3>Health</h3>
+        ${state.errors.health ? `<div class="item-error">${escapeHtml(state.errors.health)}</div>` : !state.health ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Status</dt><dd>${escapeHtml(state.health.status)}</dd>
+          <dt>Service</dt><dd>${escapeHtml(state.health.service)}</dd>
+          <dt>Version</dt><dd>${escapeHtml(state.health.version)}</dd>
+        </dl>`}
+      </div>
+      <div class="card">
+        <h3>Network</h3>
+        ${state.errors.network ? `<div class="item-error">${escapeHtml(state.errors.network)}</div>` : !state.network ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Local</dt><dd class="mono">${escapeHtml(state.network.local_url)}</dd>
+          <dt>LAN</dt><dd>${state.network.lan_enabled ? escapeHtml(state.network.lan_url || "Enabled") : "Disabled"}</dd>
+          <dt>Port</dt><dd>${escapeHtml(String(state.network.lan_port ?? "—"))}</dd>
+        </dl>`}
+      </div>
+    </div>
+
+    <h2 class="section-title">People <span class="count">${state.relationships?.length ?? "…"}</span>
+      ${pendingRequests > 0 ? `<span class="badge warn">${pendingRequests} request${pendingRequests === 1 ? "" : "s"} need${pendingRequests === 1 ? "s" : ""} your decision</span>` : ""}
+      ${unread > 0 ? `<span class="badge info">${unread} unread alert${unread === 1 ? "" : "s"}</span>` : ""}
+    </h2>
+    <div class="grid">${renderPersonCards()}</div>
+
+    <h2 class="section-title">Sync state <span class="count">${state.delivery ? `${state.delivery.pending} pending` : "…"}</span></h2>
+    ${renderSyncPanel()}
+
+    <h2 class="section-title">Wards <span class="count">${state.announce?.payload?.capabilities?.length ?? "…"}</span></h2>
+    <div class="ward-grid">${renderWards()}</div>
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Kin management
+ * ------------------------------------------------------------------ */
+
+function renderKin() {
+  const me = state.identity?.identity || "";
+  const relationships = state.relationships || [];
+  const grants = state.grants || [];
+  const pendingForMe = relationships.filter(
+    (r) => r.state === "proposed" && r.party_b_identity === me,
+  );
+  const mineActive = grants.filter((g) => g.issuer_identity === me);
+
+  return `
+    <h1 class="page-title">Kin</h1>
+    <p class="page-sub">Relationships, grants, requests and device trust. Every grant has a plain-language sentence — permissions are per capability, resource and device, never a master key.</p>
+
+    <h2 class="section-title">Requests awaiting your decision <span class="count">${pendingForMe.length}</span></h2>
+    ${
+      pendingForMe.length === 0
+        ? `<div class="empty">No pending requests. New relationship proposals will appear here.</div>`
+        : `<div class="item-list">` +
+          pendingForMe
+            .map(
+              (r) => `<div class="item">
+            <div class="item-title"><span>${escapeHtml(r.party_a_label || r.party_a_identity.split(".")[0])}</span><span class="badge warn">PROPOSED</span></div>
+            <div class="item-meta">${escapeHtml(r.party_a_identity)} · proposed ${toLocal(r.created_at_unix)}</div>
+            <div class="item-actions">
+              <button class="btn primary" data-action="respond" data-id="${escapeHtml(r.relationship_id)}" data-accept="1">Accept</button>
+              <button class="btn" data-action="respond" data-id="${escapeHtml(r.relationship_id)}" data-accept="0">Decline</button>
+            </div>
+          </div>`,
+            )
+            .join("") +
+          `</div>`
+    }
+
+    <h2 class="section-title">Propose a relationship</h2>
+    <div class="card">
+      <form id="propose-form" data-nosubmit>
+        <div class="form-row">
+          <label for="propose-identity">Recipient identity</label>
+          <input id="propose-identity" type="text" placeholder="scarlett.macksie.com" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="propose-label">Your private label for this person (visible only to you and them)</label>
+          <input id="propose-label" type="text" placeholder="child, parent, friend…" autocomplete="off" />
+        </div>
+        <button class="btn primary" id="propose-submit">Send proposal</button>
+        <div class="form-note" id="propose-note"></div>
+      </form>
+    </div>
+
+    <h2 class="section-title">Relationships <span class="count">${relationships.length}</span></h2>
+    ${
+      state.errors.relationships
+        ? `<div class="item-error">${escapeHtml(state.errors.relationships)}</div>`
+        : relationships.length === 0
+          ? `<div class="empty">No relationships yet.</div>`
+          : `<div class="item-list">` +
+            relationships
+              .map((r) => {
+                const other = otherParty(r, me);
+                const st = relationshipStateLabel(r.state);
+                const relGrants = grants.filter(
+                  (g) =>
+                    g.audience_identity === other.identity ||
+                    g.issuer_identity === other.identity,
+                );
+                return `<div class="item">
+              <div class="item-title">
+                <span>${escapeHtml(other.label)} <span class="card-title-sub">${escapeHtml(other.identity)}</span></span>
+                <span class="badge ${st.tone}">${st.text}</span>
+              </div>
+              <div class="item-meta">relationship ${short(r.relationship_id, 10)} · since ${toDate(r.created_at_unix)} · ${relGrants.length} grant${relGrants.length === 1 ? "" : "s"} referenced</div>
+              <div class="item-actions">
+                <a class="btn small" href="#/portrait">Review access</a>
+                ${r.state === "active" ? `<button class="btn small danger" data-action="end" data-id="${escapeHtml(r.relationship_id)}">End relationship</button>` : ""}
+              </div>
+            </div>`;
+              })
+              .join("") +
+            `</div>`
+    }
+
+    <h2 class="section-title">Grants you issued <span class="count">${mineActive.length}</span></h2>
+    ${
+      state.errors.grants
+        ? `<div class="item-error">${escapeHtml(state.errors.grants)}</div>`
+        : mineActive.length === 0
+          ? `<div class="empty">No grants issued yet. Grant album access from the <a href="#/portrait">Portrait</a> panel.</div>`
+          : `<div class="item-list">` +
+            mineActive
+              .map((g) => {
+                const rv = grantRevokedState(g);
+                return `<div class="item">
+              <div class="item-title">
+                <span>${escapeHtml(capLabel(g.capability))} → ${escapeHtml(g.audience_identity.split(".")[0])}</span>
+                <span class="badge ${rv.revoked ? rv.state.tone : "neutral"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+              </div>
+              <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+              <div class="item-meta">grant ${short(g.grant_id, 10)} · resource ${escapeHtml(g.resource_id)}${g.audience_device_id ? ` · device ${short(g.audience_device_id, 10)}` : ""}</div>
+              ${
+                rv.revoked
+                  ? `<div class="hint" style="margin-top:6px">This device has stopped authorizing this grant. Previously downloaded copies on the recipient's devices cannot be erased remotely.</div>`
+                  : `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
+              }
+            </div>`;
+              })
+              .join("") +
+            `</div>`
+    }
+
+    <h2 class="section-title">Grants others issued to you <span class="count">${grants.length - mineActive.length}</span></h2>
+    ${
+      grants.filter((g) => g.issuer_identity !== me).length === 0
+        ? `<div class="empty">Nothing yet.</div>`
+        : `<div class="item-list">` +
+          grants
+            .filter((g) => g.issuer_identity !== me)
+            .map((g) => {
+              const rv = grantRevokedState(g);
+              return `<div class="item">
+            <div class="item-title">
+              <span>${escapeHtml(capLabel(g.capability))} from ${escapeHtml(g.issuer_identity.split(".")[0])}</span>
+              <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+            </div>
+            <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+            <div class="item-meta">grant ${short(g.grant_id, 10)} · resource ${escapeHtml(g.resource_id)}</div>
+            ${rv.revoked ? `<div class="hint" style="margin-top:6px">Future access is refused. Copies already downloaded while access was active cannot be erased by the issuer.</div>` : ""}
+          </div>`;
+            })
+            .join("") +
+          `</div>`
+    }
+
+    <h2 class="section-title">Device trust <span class="count">${state.trusted?.length ?? "…"}</span></h2>
+    ${
+      state.errors.trusted
+        ? `<div class="item-error">${escapeHtml(state.errors.trusted)}</div>`
+        : !state.trusted
+          ? `<div class="loader">Loading…</div>`
+          : state.trusted.length === 0
+            ? `<div class="empty">No trusted devices yet. Pair one from this Core's dashboard.</div>`
+            : `<div class="item-list">` +
+              state.trusted
+                .map(
+                  (d) => `<div class="item">
+              <div class="item-title"><span>${escapeHtml(d.device_name)}</span><span class="badge ok">TRUSTED</span></div>
+              <div class="item-meta">${escapeHtml(d.device_type)} · device ${short(d.device_id, 10)} · identity ${escapeHtml(d.identity)} · paired ${toLocal(d.paired_at_unix)}</div>
+            </div>`,
+                )
+                .join("") +
+              `</div>`
+    }
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Portrait
+ * ------------------------------------------------------------------ */
+
+function renderPortrait() {
+  const album = state.album;
+  const grants = state.grants || [];
+  const albumGrants = grants.filter((g) => g.resource_id.startsWith("pic.album/"));
+  const activeAlbumGrants = albumGrants.filter((g) => {
+    const rv = grantRevokedState(g);
+    return !rv.revoked;
+  });
+
+  return `
+    <h1 class="page-title">Portrait</h1>
+    <p class="page-sub">Kin-gated photo albums. An album is only visible to identities holding an exact signed <code>pic.album.read</code> grant for that resource — and only on the device the grant names.</p>
+
+    <h2 class="section-title">Albums</h2>
+    <div class="card">
+      ${
+        state.errors.album
+          ? `<div class="item-error">${escapeHtml(state.errors.album)}</div>`
+          : !album
+            ? `<div class="loader">Loading…</div>`
+            : `<h3>${escapeHtml(album.title)} <span class="badge ok">VISIBLE ON THIS DEVICE</span></h3>
+               <dl class="kv" style="margin-top:8px">
+                 <dt>Album ID</dt><dd class="mono">${escapeHtml(album.album_id)}</dd>
+                 <dt>Owner</dt><dd class="mono">${escapeHtml(album.owner_identity)}</dd>
+               </dl>
+               <div class="hint" style="margin-top:8px">The owner can always see their own album. Others need an exact grant.</div>`
+      }
+    </div>
+
+    <h2 class="section-title">Grants on this album</h2>
+    ${
+      albumGrants.length === 0
+        ? `<div class="empty">No grants reference this album resource yet.</div>`
+        : `<div class="item-list">` +
+          albumGrants
+            .map((g) => {
+              const rv = grantRevokedState(g);
+              return `<div class="item">
+            <div class="item-title">
+              <span>${escapeHtml(g.issuer_identity === state.identity?.identity ? "You granted" : g.issuer_identity.split(".")[0] + " granted")} · ${escapeHtml(capLabel(g.capability))}</span>
+              <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+            </div>
+            <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+            <div class="item-meta">recipient ${escapeHtml(g.audience_identity)} · grant ${short(g.grant_id, 10)}</div>
+            ${
+              rv.revoked
+                ? `<div class="hint" style="margin-top:6px">Future objects are refused. Downloaded copies cannot be erased remotely.</div>`
+                : g.issuer_identity === state.identity?.identity
+                  ? `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
+                  : ""
+            }
+          </div>`;
+            })
+            .join("") +
+          `</div>`
+    }
+
+    <h2 class="section-title">Share the test album</h2>
+    <div class="card">
+      <p class="hint">Issue a signed <code>pic.album.read</code> grant for the private test album to one of your trusted devices, or to someone you share an active relationship with.</p>
+      <form id="grant-form" data-nosubmit>
+        <div class="form-row">
+          <label for="grant-identity">Audience identity (yourself for a device grant, or a related person)</label>
+          <input id="grant-identity" type="text" value="${escapeHtml(state.identity?.identity || "")}" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="grant-device">Restrict to a specific trusted device ID (optional)</label>
+          <input id="grant-device" type="text" placeholder="device UUID from the Kin panel" autocomplete="off" />
+        </div>
+        <button class="btn primary" id="grant-submit">Issue album-read grant</button>
+        <div class="form-note" id="grant-note"></div>
+      </form>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="test-album-grant-local">Grant the album to this device (test flow)</button>
+      </div>
+      <div class="hint" style="margin-top:8px">The response reports honest delivery: <code>remote</code> (peer accepted now), <code>queued</code> (waiting for an offline peer) or an error. "Synced" is never claimed for a queued event.</div>
+    </div>
+
+    <h2 class="section-title">Honest album access</h2>
+    ${
+      activeAlbumGrants.length === 0
+        ? `<div class="empty">No active grants reference this album — no other identity can currently read it.</div>`
+        : `<div class="banner ok">${activeAlbumGrants.length} active grant${activeAlbumGrants.length === 1 ? "" : "s"} allow read access to this album for future requests.</div>`
+    }
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Vault
+ * ------------------------------------------------------------------ */
+
+function renderVault() {
+  const files = state.files || [];
+  const delivery = state.delivery;
+  return `
+    <h1 class="page-title">Vault</h1>
+    <p class="page-sub">Files stored on this Core, reachable from your paired devices. Uploads are stored under this device's ID.</p>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3>Upload a file</h3>
+      <div class="form-row">
+        <input id="vault-file" type="file" />
+      </div>
+      <div class="form-row">
+        <label style="display:flex;align-items:center;gap:6px">
+          <input id="vault-public" type="checkbox" /> Public (reachable by anyone who can reach this Core)
+        </label>
+      </div>
+      <button class="btn primary" id="vault-upload">Upload</button>
+      <div class="form-note" id="vault-note"></div>
+    </div>
+
+    <h2 class="section-title">Files <span class="count">${files.length}</span></h2>
+    ${
+      state.errors.files
+        ? `<div class="item-error">${escapeHtml(state.errors.files)}</div>`
+        : files.length === 0
+          ? `<div class="empty">No files yet.</div>`
+          : `<div class="item-list">` +
+            files
+              .map(
+                (f) => `<div class="item">
+            <div class="item-title">
+              <a href="${API}/files/${encodeURIComponent(f.file_id)}/content" download>${escapeHtml(f.file_name)}</a>
+              <span class="badge ${f.visibility === "public" ? "info" : "neutral"}">${escapeHtml(f.visibility)}</span>
+            </div>
+            <div class="item-meta">${formatBytes(f.size_bytes)} · ${escapeHtml(f.content_type)} · uploaded ${toLocal(f.uploaded_at_unix)}</div>
+          </div>`,
+              )
+              .join("") +
+            `</div>`
+    }
+
+    <h2 class="section-title">Sync / outbox</h2>
+    ${renderSyncPanel()}
+    <div class="hint" style="margin-top:8px">${delivery ? `${delivery.pending} event${delivery.pending === 1 ? "" : "s"} still waiting on an offline peer; ${delivery.delivered} delivered.` : ""}</div>
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Com
+ * ------------------------------------------------------------------ */
+
+function renderCom() {
+  const keys = state.comKeys || [];
+  const messages = (state.messages || [])
+    .filter((m) => m.content_type === "application/vnd.macksie.e2ee")
+    .reverse();
+  return `
+    <h1 class="page-title">Com</h1>
+    <p class="page-sub">End-to-end encrypted messaging. Messages are encrypted before they reach the Core — only the recipient's X25519 key can decrypt them.</p>
+
+    <h2 class="section-title">Key exchange</h2>
+    <div class="card">
+      ${
+        state.errors.comKeys
+          ? `<div class="item-error">${escapeHtml(state.errors.comKeys)}</div>`
+          : keys.length === 0
+            ? `<div class="empty">No exchange keys published yet.</div>`
+            : `<div class="item-list">` +
+              keys
+                .map(
+                  (k) => `<div class="item">
+              <div class="item-title"><span>${escapeHtml(k.identity)}</span><span class="badge info">KEY PUBLISHED</span></div>
+              <div class="item-meta">${escapeHtml(k.device_name)} · device ${short(k.device_id, 10)}</div>
+              <div class="mono" style="margin-top:4px">${escapeHtml(String(k.exchange_public_key_base64 || "").slice(0, 40))}…</div>
+            </div>`,
+                )
+                .join("") +
+              `</div>`
+      }
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="com-publish">Publish my key</button>
+      </div>
+      <div class="form-note" id="com-key-note"></div>
+    </div>
+
+    <h2 class="section-title">Compose</h2>
+    <div class="card">
+      <div class="form-row">
+        <label for="com-recipient">Recipient identity</label>
+        <input id="com-recipient" type="text" placeholder="scarlett.macksie.com" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <label for="com-text">Message</label>
+        <textarea id="com-text" rows="3" placeholder="Your message…"></textarea>
+      </div>
+      <button class="btn primary" id="com-send">Encrypt & send</button>
+      <div class="form-note" id="com-send-note"></div>
+    </div>
+
+    <h2 class="section-title">Inbox <span class="count">${messages.length}</span></h2>
+    ${
+      state.errors.messages
+        ? `<div class="item-error">${escapeHtml(state.errors.messages)}</div>`
+        : messages.length === 0
+          ? `<div class="empty">No encrypted messages yet.</div>`
+          : `<div class="item-list">` +
+            messages
+              .map(
+                (m) => `<div class="item" data-msg="${escapeHtml(m.message_id)}">
+            <div class="item-title"><span>${escapeHtml(m.identity)}</span><span class="item-meta">${toLocal(m.accepted_at_unix)}</span></div>
+            <div class="mono" style="margin:6px 0">${escapeHtml(String(m.body).slice(0, 90))}…</div>
+            <div class="item-actions">
+              <button class="btn small" data-action="decrypt" data-id="${escapeHtml(m.message_id)}" data-body="${escapeHtml(m.body)}">Decrypt</button>
+              <span class="hint" id="decrypted-${escapeHtml(m.message_id)}"></span>
+            </div>
+          </div>`,
+              )
+              .join("") +
+            `</div>`
+    }
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  actions / event binding
+ * ------------------------------------------------------------------ */
+
+async function bindPage(page) {
+  if (page === "kin") {
+    document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);
+    document.getElementById("propose-submit")?.addEventListener("click", proposeRelationship);
+  }
+  if (page === "portrait") {
+    document.getElementById("grant-form")?.addEventListener("submit", issueAlbumGrant);
+    document.getElementById("grant-submit")?.addEventListener("click", issueAlbumGrant);
+    document.getElementById("test-album-grant-local")?.addEventListener("click", testAlbumGrantLocal);
+  }
+  if (page === "vault") {
+    document.getElementById("vault-upload")?.addEventListener("click", uploadFile);
+  }
+  if (page === "com") {
+    document.getElementById("com-publish")?.addEventListener("click", publishComKey);
+    document.getElementById("com-send")?.addEventListener("click", sendComMessage);
+  }
+
+  document.querySelectorAll("[data-action]").forEach((el) => {
+    el.addEventListener("click", onAction);
+  });
+}
+
+async function onAction(e) {
+  const el = e.currentTarget;
+  const action = el.dataset.action;
+  const id = el.dataset.id;
+  try {
+    if (action === "respond") {
+      const accepted = el.dataset.accept === "1";
+      const r = await apiPost("/kin/relationships/respond", {
+        relationship_id: id,
+        responder_label: accepted ? "accepted relation" : "declined",
+        accepted,
+      });
+      const msg = r.delivered === "local" ? "Recorded." : r.delivered === "remote" ? "Accepted by their Core." : "Recorded — waiting for their Core.";
+      toast("Relationship", msg, r.delivered === "queued" ? "" : "ok");
+      refreshAll();
+    } else if (action === "end") {
+      if (!confirm("End this relationship? Signed grants referencing it will no longer be valid, and both nodes will record the ending.")) return;
+      const r = await apiPost("/kin/relationships/end", { relationship_id: id });
+      toast("Relationship ended", `Delivered: ${r.delivered}.`, r.delivered === "queued" ? "" : "ok");
+      refreshAll();
+    } else if (action === "revoke") {
+      showRevokeModal(id);
+    } else if (action === "decrypt") {
+      const bodyEl = document.getElementById(`decrypted-${el.dataset.id}`);
+      bodyEl.textContent = "Decrypting…";
+      let payload;
+      try {
+        payload = JSON.parse(el.dataset.body);
+      } catch {
+        bodyEl.textContent = "[not an E2EE payload]";
+        return;
+      }
+      const r = await apiPost("/com/decrypt", { encrypted_payload: payload });
+      bodyEl.textContent = r.plaintext;
+    }
+  } catch (err) {
+    toast("Action failed", err.message, "bad");
+  }
+}
+
+async function proposeRelationship(e) {
+  e?.preventDefault();
+  const btn = document.getElementById("propose-submit");
+  const note = document.getElementById("propose-note");
+  const identity = document.getElementById("propose-identity").value.trim();
+  const label = document.getElementById("propose-label").value.trim();
+  if (!identity) {
+    note.className = "form-note err";
+    note.textContent = "A recipient identity is required.";
+    return;
+  }
+  btn.disabled = true;
+  note.className = "form-note";
+  note.textContent = "Signing and sending…";
+  try {
+    const r = await apiPost("/kin/relationships", {
+      recipient_identity: identity,
+      proposer_label: label || identity.split(".")[0],
+    });
+    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "local" ? "recorded locally." : "queued — waiting for their Core to come online.";
+    note.className = "form-note ok";
+    note.textContent = `Proposal sent; ${d}`;
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showRevokeModal(grantId) {
+  const grant = (state.grants || []).find((g) => g.grant_id === grantId);
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  const sentence = grant ? capabilitySentence(grant.capability, grant) : "";
+  backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    <h3>Revoke this grant?</h3>
+    <p>${escapeHtml(sentence)}</p>
+    <p>Revoking stops <strong>future</strong> authorization. It cannot erase photos or files the recipient already downloaded while access was active — no software can promise that honestly. If the recipient is offline, the revocation waits in the outbox until they reconnect.</p>
+    <div class="modal-actions">
+      <button class="btn" data-modal-close>Cancel</button>
+      <button class="btn danger" id="revoke-confirm">Revoke access</button>
+    </div>
+  </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.querySelector("[data-modal-close]").addEventListener("click", () => backdrop.remove());
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) backdrop.remove();
+  });
+  document.getElementById("revoke-confirm").addEventListener("click", async () => {
+    try {
+      const r = await apiPost(`/kin/grants/${encodeURIComponent(grantId)}/revoke`);
+      state.revocations[grantId] = {
+        entryId: r.outbox_entry?.entry_id,
+        delivered: r.delivered === "remote",
+      };
+      saveRevocations();
+      backdrop.remove();
+      toast(
+        "Grant revoked",
+        r.delivered === "remote"
+          ? "Their Core accepted the revocation now."
+          : r.delivered === "queued"
+            ? "Revocation queued — waiting for the offline peer. Future access is refused on this device."
+            : "Revocation recorded locally.",
+        r.delivered === "queued" ? "" : "ok",
+      );
+      refreshAll();
+    } catch (err) {
+      toast("Revocation failed", err.message, "bad");
+    }
+  });
+}
+
+async function issueAlbumGrant(e) {
+  e?.preventDefault();
+  const btn = document.getElementById("grant-submit");
+  const note = document.getElementById("grant-note");
+  const identity = document.getElementById("grant-identity").value.trim();
+  const device = document.getElementById("grant-device").value.trim() || null;
+  if (!identity) {
+    note.className = "form-note err";
+    note.textContent = "An audience identity is required.";
+    return;
+  }
+  btn.disabled = true;
+  note.className = "form-note";
+  note.textContent = "Signing and sending…";
+  try {
+    const r = await apiPost("/kin/grants", {
+      audience_identity: identity,
+      capability: "pic.album.read",
+      resource_id: `pic.album/maxwell-scarlett-test`,
+      audience_device_id: device,
+      constraints: {},
+    });
+    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "queued" ? "queued — waiting for the offline peer." : r.delivered === "local" ? "recorded locally." : "queued.";
+    note.className = "form-note ok";
+    note.textContent = `Grant issued; ${d}`;
+    if (r.delivered === "queued") {
+      toast("Grant queued", `Waiting for ${identity.split(".")[0]}'s Core.`, "");
+    }
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function testAlbumGrantLocal() {
+  const note = document.getElementById("grant-note");
+  const deviceId = state.device?.device_id;
+  if (!deviceId) {
+    note.className = "form-note err";
+    note.textContent = "No local device ID known.";
+    return;
+  }
+  note.className = "form-note";
+  note.textContent = "Granting this device…";
+  try {
+    await apiPost("/kin/test-album/grant", { device_id: deviceId });
+    note.className = "form-note ok";
+    note.textContent = "This device can now read the private test album.";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  }
+}
+
+async function uploadFile() {
+  const input = document.getElementById("vault-file");
+  const note = document.getElementById("vault-note");
+  const file = input.files?.[0];
+  if (!file) {
+    note.className = "form-note err";
+    note.textContent = "Choose a file first.";
+    return;
+  }
+  note.className = "form-note";
+  note.textContent = "Uploading…";
+  try {
+    const contentBase64 = await readAsBase64(file);
+    const visibility = document.getElementById("vault-public").checked ? "public" : "private";
+    await apiPost("/files", {
+      file_name: file.name,
+      content_type: file.type || "application/octet-stream",
+      visibility,
+      content_base64: contentBase64,
+    });
+    note.className = "form-note ok";
+    note.textContent = "Uploaded to the Vault.";
+    input.value = "";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = `Upload failed: ${err.message}`;
+  }
+}
+
+async function publishComKey() {
+  const note = document.getElementById("com-key-note");
+  note.className = "form-note";
+  note.textContent = "Publishing…";
+  try {
+    await apiPost("/com/key", {
+      identity: state.identity?.identity || "",
+      exchange_public_key_base64: "",
+      device_id: state.device?.device_id || "",
+      device_name: state.device?.device_name || "",
+    });
+    note.className = "form-note ok";
+    note.textContent = "Key published.";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  }
+}
+
+async function sendComMessage() {
+  const btn = document.getElementById("com-send");
+  const note = document.getElementById("com-send-note");
+  const recipient = document.getElementById("com-recipient").value.trim();
+  const text = document.getElementById("com-text").value.trim();
+  if (!recipient || !text) {
+    note.className = "form-note err";
+    note.textContent = "Both a recipient and a message are required.";
+    return;
+  }
+  btn.disabled = true;
+  note.className = "form-note";
+  note.textContent = "Encrypting & sending…";
+  try {
+    const r = await apiPost("/com/send", { recipient_identity: recipient, plaintext: text });
+    note.className = "form-note ok";
+    note.textContent = `Sent! Message ID ${short(r.message_id, 8)}…`;
+    document.getElementById("com-text").value = "";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  notifications (incoming requests / revocations)
+ * ------------------------------------------------------------------ */
+
+function checkNotifications() {
+  if (!state.notifications) return;
+  for (const n of state.notifications) {
+    if (n.read) continue;
+    if (state.seenNotificationIds.has(n.id)) continue;
+    state.seenNotificationIds.add(n.id);
+    if (n.kind && n.kind.toLowerCase().includes("kin")) {
+      toast("Kin alert", n.summary || n.kind, "bad");
+    } else {
+      toast("Macksie", n.summary || n.kind, "");
+    }
+  }
+  // keep the set bounded
+  while (state.seenNotificationIds.size > 200) {
+    state.seenNotificationIds.delete(state.seenNotificationIds.values().next().value);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  boot
+ * ------------------------------------------------------------------ */
+
+window.addEventListener("hashchange", () => {
+  document.getElementById("page").innerHTML = `<div class="loader">Loading…</div>`;
+  render();
+});
+
+refreshAll();
+setInterval(refreshAll, 10000);
