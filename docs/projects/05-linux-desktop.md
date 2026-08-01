@@ -1,0 +1,58 @@
+# Project 5 — Linux Desktop App
+
+**Window:** coder-5 · **Wave:** 1 · **Depends on:** P1
+**Status:** IN PROGRESS (Tauri shell + embedded-core reuse scaffolded; UI open)
+
+## Mission
+
+A Tauri 2 desktop app (`linux-app/`) that embeds `macksie-core` and behaves
+identically to the Android app and Macksie OS. It reuses a running
+`macksie-core.service` when present, else starts its own embedded Core. Ships
+as deb + AppImage.
+
+## Where to look
+
+- `linux-app/` — Cargo.toml (tauri 2.11, tray-icon), `tauri.conf.json` (deb +
+  appimage targets), `src/main.rs` (embedded-Core-or-reuse logic already
+  written: `core_already_running()` + `macksie_core::start` + tray + quit
+  stops Core), `dist/index.html` (currently a bare page).
+- `frontend/` — the React prototype (Vite + MUI) that already has
+  Charter/Dashboard/Com/Git/Launcher pages and a Ward grid. Decide: reuse it
+  as the Tauri `frontendDist` (port it into `linux-app/dist`) or build a
+  fresh thin UI. Either way, the UI must render P2's honest sync states.
+- API surface: Core HTTP on 127.0.0.1:7331.
+- Vision: `docs/MACKSIE_ONE_APP_OS_V1.md` (modern desktop section).
+
+## File ownership
+
+**Yours:** `linux-app/` entirely. Reuse `frontend/` only by copying UI code
+in (never edit `frontend/` if coder-9 owns it — check the brief log).
+**Not yours:** `core/` logic, `android/`, `os/`, `web/` static sites.
+
+## The five steps
+
+1. **Full Tauri UI.** Manor dashboard: identity, devices, Wards grid, honest
+   sync state per person. Replace the bare `dist/index.html` with a real UI
+   (navigate to a bundled SPA, not a redirect-only window).
+2. **Kin management.** Relationships, requests, grants with plain-language
+   permission sentences, device trust list, review/end relationship — same
+   surfaces as P4, same API contract.
+3. **Portrait + Vault + Com panels.** Offline-first; outbox status; album
+   read/contribute; encrypted messaging; file list/download.
+4. **Tray + notifications.** Background Core control, incoming-request and
+   revocation alerts, quit stops the embedded Core cleanly (already wired).
+5. **Packaging + test.** deb + AppImage in CI; auto-update channel; an
+   end-to-end test against a second node (desktop ↔ scarlett VM) proving
+   protocol behavior identical to the Android surface.
+
+## Acceptance
+
+deb + AppImage artifacts build in CI. Desktop and Android produce identical
+Kin behavior on the same acceptance steps. Honest-state labels match P2's
+contract. A second node (VM) syncs with the desktop app with no config
+beyond pairing.
+
+## Hand to the swarm
+
+P10 uses your deb/AppImage against the OS node and Android. Note any desktop-
+specific integration gaps in the brief log.

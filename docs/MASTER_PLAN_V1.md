@@ -8,6 +8,11 @@ Protocol via Macksie Core.
 to the *same* `macksie-core` library. There is exactly one protocol, one
 identity, one honest state. The shells differ; the Core does not.
 
+**Each project also has a self-contained coder-window brief in
+`docs/projects/` (01–10).** A new AI session picks up its numbered brief
+cold, works only in its owned paths, and logs its status at the bottom of the
+brief so the rest of the swarm and Project 10 always know the live state.
+
 ## Ground truth (as of 2026-07-31)
 
 - `core/` — Rust, 30 modules, ~19k lines, **197 tests green**, zero unsafe.
