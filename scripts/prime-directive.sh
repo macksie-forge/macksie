@@ -115,9 +115,17 @@ build() {
 start_directory() {
   [ -x "$DIRECTORY_BIN" ] || return 1
   DIRECTORY_PORT="$(free_port)"
-  mkdir -p "$LAB_DIR/directory"
+  # The Directory persists to $HOME/.config/macksie/directory.json — it does
+  # NOT use its working directory. Without its own HOME it reads and writes
+  # the developer's real Directory state, which is how 25 stale lab entries
+  # (http://127.0.0.1:<ephemeral>, no TLS fingerprint) ended up in
+  # ~/.config/macksie/directory.json and stopped the real Directory from
+  # booting at all once address validation began requiring HTTPS. Give the
+  # lab Directory its own HOME, exactly as each node already gets one.
+  mkdir -p "$LAB_DIR/directory/.config/macksie"
   (
     cd "$LAB_DIR/directory" || exit 1
+    HOME="$LAB_DIR/directory" \
     DIRECTORY_LISTEN_ADDRESS=127.0.0.1 \
     DIRECTORY_LISTEN_PORT="$DIRECTORY_PORT" \
     DIRECTORY_ALLOW_TOFU=1 \
