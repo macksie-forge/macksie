@@ -139,15 +139,80 @@ the attacker.
 
 ---
 
-## Where it lives
+---
 
-Naturally beside the Directory on macksie-server, and it fits the stated
-direction that the server's remaining job is keeping macksie.com alive.
+## Where it lives — one chain per identity, not one chain for everyone
 
-But **the protocol must not require Maxwell's log.** Anyone may run one;
-peers choose which to consult, and may consult several. One log is a
-convenience. A mandatory log is a gatekeeper, and this document exists
-specifically to avoid building one.
+Maxwell's follow-up: *every Macksie node could have a log, like Bitcoin.*
+
+The instinct is right and it supersedes the single-witness design above. One
+witness is still one witness. **But the Bitcoin mechanism specifically would
+be the wrong tool**, and the reason matters.
+
+### Why not a blockchain
+
+Bitcoin's chain solves **double-spend** — a global ordering problem among
+anonymous participants who may lie. Everyone must agree that this coin moved
+before that one, so it needs mining: an objective tiebreak between competing
+histories.
+
+**Identity events have no such conflict.** Nobody needs to agree whether
+Maxwell's key rotation happened before or after Scarlett's. There is no rival
+claim to arbitrate, because **only an identity's own recovery quorum can sign
+that identity's events.** A stranger cannot produce a competing history — it
+would require signatures they do not have.
+
+Global consensus would be paid for and unused. The charter also rules it out
+directly: no blockchain with personal content, no proof-of-work or token
+required to communicate, no storage botnet.
+
+### The structure that fits
+
+**Each identity owns its own hash chain.** Nodes keep copies of the chains
+belonging to identities they actually have relationships with.
+
+```
+maxwell.macksie.com   chain  ──┬──▶ held by Maxwell's own nodes
+                               ├──▶ held by Scarlett's node (they are Kin)
+                               ├──▶ held by Dick's node (they are Kin)
+                               └──▶ mirrored by macksie.com, optionally
+
+scarlett.macksie.com  chain  ──▶  a completely separate chain
+```
+
+Properties this gives, without consensus:
+
+- **No global state.** You carry your friends' chains, not the world's. It
+  scales with your relationships, not with the network.
+- **No mining, no tokens, no ordering problem.** Each chain has exactly one
+  authorised author.
+- **No mandatory operator.** macksie.com becomes just another mirror. If it
+  vanishes, your Kin still hold your history.
+- **Disagreement is proof, not a vote.** Two copies of the same chain that
+  differ mean somebody misbehaved — detectable without deciding who is
+  "right" by majority.
+- **Gossip, not broadcast.** New entries travel along existing Kin
+  relationships, which are exactly the nodes that care.
+
+### Why this is stronger than the server version
+
+Your friends already hold your history because they already know you. To
+erase you, an attacker would have to reach every node that has ever been in
+a relationship with you — and each one holds a signed chain they can verify
+themselves.
+
+That is a better guarantee than any single log, and it needs no new trust of
+anyone.
+
+### It is largely already built
+
+`core/src/continuity.rs` (1,219 lines, tested) already implements signed
+event ledgers, tombstones, checkpoints and Merkle roots, and the three-peer
+drill proves peers converge on identical roots. The continuity log is that
+machinery applied to identity events rather than to file objects.
+
+**Still ordered after Milestones A-C.** The design improves; the sequencing
+does not.
 
 ---
 
@@ -155,13 +220,16 @@ specifically to avoid building one.
 
 Small, and mostly not new:
 
-1. `core/src/continuity_log.rs` — entry type, hash chain, verification.
-   The Merkle work in `continuity.rs` is directly reusable.
-2. Log routes on the Directory — append and read. Append accepts only
-   self-signed entries and validates the chain.
-3. Core publishes on key rotation, device revocation and recovery completion.
-4. Peers check the log when they meet an unexpected key.
-5. Mirroring: any node may pull and re-serve a copy.
+1. `core/src/continuity_log.rs` — per-identity entry type, hash chain,
+   verification. The Merkle work in `continuity.rs` is directly reusable.
+2. Core publishes on key rotation, device revocation and recovery completion,
+   to its **own** chain.
+3. Chains gossip along existing Kin relationships — the nodes that already
+   care. No broadcast, no global state.
+4. Peers check a chain when they meet an unexpected key, verifying the quorum
+   signatures themselves.
+5. Optional mirrors, including macksie.com, hold copies but hold no
+   authority.
 
 Correctly ordered **after** Milestones A–C. It is not needed until two real
 people run real identities, and it must never be built before recovery
