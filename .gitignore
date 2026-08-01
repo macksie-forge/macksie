@@ -46,3 +46,4 @@ mesh_peers.json
 
 # Kotlin incremental build cache
 android/.kotlin/
+nohup.out
