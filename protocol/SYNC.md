@@ -142,7 +142,7 @@ If verification succeeds, the Core returns:
 
 ### 5.1 Scheduling
 
-The sync loop (`sync::spawn_periodic_sync`) runs every 45 seconds
+The sync loop (`sync::spawn_periodic_sync`) runs every 60 seconds
 (`SYNC_INTERVAL`). It is spawned automatically when federation is configured.
 
 ### 5.2 Per-Sibling Sync
