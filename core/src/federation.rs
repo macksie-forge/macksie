@@ -1,7 +1,7 @@
 use crate::{
     crypto::DeviceKeys,
     error::AppResult,
-    kin::{Grant, Revocation},
+    kin::{Grant, RelationshipEnding, RelationshipProposal, RelationshipResponse, Revocation},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -372,6 +372,93 @@ pub async fn deliver_kin_revocation(
         let text = response.text().await.unwrap_or_default();
         return Err(format!(
             "{audience_identity}'s Core rejected the revocation: {text}"
+        ));
+    }
+
+    Ok(())
+}
+
+/// Delivers an already-signed Kin relationship proposal to the recipient's
+/// Core. Self-authenticating like [`deliver_kin_grant`] — the recipient
+/// resolves the proposer's Directory key and verifies the signature there,
+/// never from the request body.
+pub async fn deliver_relationship_proposal(
+    http: &reqwest::Client,
+    address: &str,
+    proposal: &RelationshipProposal,
+) -> AppResult<()> {
+    deliver_signed_event(
+        http,
+        address,
+        "proposals",
+        proposal,
+        &proposal.recipient_identity,
+    )
+    .await
+}
+
+/// Delivers an already-signed Kin relationship response to the proposer's
+/// Core.
+pub async fn deliver_relationship_response(
+    http: &reqwest::Client,
+    address: &str,
+    response: &RelationshipResponse,
+) -> AppResult<()> {
+    // The response itself doesn't carry the proposer; the relationship_id
+    // does, and the receiving Core resolves the relationship before
+    // accepting, so the audience name is only used in error messages here.
+    deliver_signed_event(
+        http,
+        address,
+        "responses",
+        response,
+        &response.responder_identity,
+    )
+    .await
+}
+
+/// Delivers an already-signed Kin relationship ending to the other party's
+/// Core.
+pub async fn deliver_relationship_ending(
+    http: &reqwest::Client,
+    address: &str,
+    ending: &RelationshipEnding,
+) -> AppResult<()> {
+    deliver_signed_event(
+        http,
+        address,
+        "endings",
+        ending,
+        &ending.ended_by_identity,
+    )
+    .await
+}
+
+/// Shared body of the relationship-event deliveries: POST the already-signed
+/// event to the peer's Core and surface any rejection.
+async fn deliver_signed_event<T: serde::Serialize>(
+    http: &reqwest::Client,
+    address: &str,
+    endpoint_path: &str,
+    event: &T,
+    audience_identity: &str,
+) -> AppResult<()> {
+    let url = format!(
+        "{}/api/v1/federation/kin/{endpoint_path}",
+        address.trim_end_matches('/')
+    );
+
+    let response = http
+        .post(&url)
+        .json(event)
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach {audience_identity}'s Core: {error}"))?;
+
+    if !response.status().is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!(
+            "{audience_identity}'s Core rejected the Kin event: {text}"
         ));
     }
 

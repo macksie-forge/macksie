@@ -33,6 +33,10 @@ use crate::{
     pairing::{PairingApproval, PairingChallenge, PairingManager, PairingStart, TrustedDevice},
     pic::{PrivateAlbumView, SignedAlbumReadRequest, test_album},
     notification::{NotificationStore, Notification},
+    outbox::{
+        KinPullRequest, KinPullResponse, OutboxDeliveryStatus, OutboxEventKind, OutboxEntry,
+        OutboxStore, deliver_entry,
+    },
     protocol::{
         MacksieEnvelope, MessageType, MACKSIE_PROTOCOL_VERSION, NodeManifest,
         WardCapability, WardStatus, build_announce, build_reconcile_response,
@@ -76,11 +80,12 @@ pub(crate) struct AppState {
     pub(crate) melee: MeleeStore,
     pub(crate) plaza: PlazaStore,
     pub(crate) notifications: NotificationStore,
-    pub(crate) calendar_store: CalendarStore,
+    pub(crate)     calendar_store: CalendarStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
     pub(crate) appeals: AppealStore,
+    pub(crate) outbox: OutboxStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -162,6 +167,7 @@ pub async fn bind(
     charters: CharterStore,
     moderation: ModerationStore,
     appeals: AppealStore,
+    outbox: OutboxStore,
     config: CoreConfig,
     federation: Option<FederationClient>,
     sibling_cache: Arc<SiblingCache>,
@@ -202,6 +208,7 @@ pub async fn bind(
         charters,
         moderation,
         appeals,
+        outbox,
         network,
         federation,
         sibling_cache,
@@ -311,6 +318,22 @@ fn build_local_router(state: Arc<AppState>) -> Router {
             "/api/v1/federation/kin/revocations",
             post(post_federated_kin_revocation),
         )
+        .route(
+            "/api/v1/federation/kin/proposals",
+            post(post_federated_kin_proposal),
+        )
+        .route(
+            "/api/v1/federation/kin/responses",
+            post(post_federated_kin_response),
+        )
+        .route(
+            "/api/v1/federation/kin/endings",
+            post(post_federated_kin_ending),
+        )
+        .route(
+            "/api/v1/federation/kin/pull",
+            post(post_federated_kin_pull),
+        )
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route(
             "/api/v1/files",
@@ -328,6 +351,10 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/v1/kin/test-album/grant",
             post(grant_test_album_access),
+        )
+        .route(
+            "/api/v1/kin/delivery-status",
+            get(get_kin_delivery_status),
         )
         .route(
             "/api/v1/kin/relationships",
@@ -477,6 +504,22 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/v1/federation/kin/revocations",
             post(post_federated_kin_revocation),
+        )
+        .route(
+            "/api/v1/federation/kin/proposals",
+            post(post_federated_kin_proposal),
+        )
+        .route(
+            "/api/v1/federation/kin/responses",
+            post(post_federated_kin_response),
+        )
+        .route(
+            "/api/v1/federation/kin/endings",
+            post(post_federated_kin_ending),
+        )
+        .route(
+            "/api/v1/federation/kin/pull",
+            post(post_federated_kin_pull),
         )
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route(
@@ -1100,36 +1143,6 @@ async fn federation_send_via_directory(
         .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))
 }
 
-/// Finds a delivery address for another identity's Core — a local mesh
-/// peer first (works with no wider internet at all), the Directory
-/// otherwise. Shared by Kin grant/revocation federation below, mirroring
-/// the same mesh-then-Directory fallback [`post_federation_send`] uses for
-/// messages.
-async fn resolve_identity_address(state: &AppState, identity: &str) -> Result<String, ApiError> {
-    if let Some(peer) = state.mesh_peers.resolve(identity) {
-        return Ok(peer.address);
-    }
-
-    let federation = state.federation.as_ref().ok_or_else(|| {
-        api_error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "No nearby peer was found, and federation is not configured on this Core",
-        )
-    })?;
-
-    let Some((address, _public_key)) = federation
-        .resolve(identity)
-        .await
-        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
-    else {
-        return Err(api_error(
-            StatusCode::BAD_REQUEST,
-            format!("{identity} is not registered with the directory"),
-        ));
-    };
-    Ok(address)
-}
-
 /// Receives a Kin grant signed by another identity's Core. The issuer's
 /// signing key is resolved fresh from the Directory (never trusted from the
 /// request body) — the same trust model [`post_federated_message`] uses for
@@ -1206,6 +1219,172 @@ async fn post_federated_kin_revocation(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     Ok(Json(revocation))
+}
+
+/// Receives a Kin relationship proposal signed by another identity's Core.
+/// The proposer's signing key is resolved fresh from the Directory (never
+/// trusted from the request body) — the same trust model the grant and
+/// revocation inboxes use. The proposal is stored locally as Proposed; only
+/// the recipient may later respond to it.
+async fn post_federated_kin_proposal(
+    State(state): State<Arc<AppState>>,
+    Json(proposal): Json<RelationshipProposal>,
+) -> ApiResult<RelationshipProposal> {
+    if proposal.recipient_identity != state.identity.identity {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!(
+                "This Core is {}, not {}",
+                state.identity.identity, proposal.recipient_identity
+            ),
+        ));
+    }
+
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, proposer_public_key)) = federation
+        .resolve(&proposal.proposer_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", proposal.proposer_identity),
+        ));
+    };
+
+    state
+        .kin
+        .accept_relationship_proposal_verified(proposal.clone(), &proposer_public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(proposal))
+}
+
+/// Receives a Kin relationship response signed by the recipient's Core. The
+/// responder's signing key is resolved from the Directory, and acceptance
+/// fails closed unless this Core already holds the matching proposal — the
+/// response reaches the proposer, and only a proposal's recipient may
+/// respond.
+async fn post_federated_kin_response(
+    State(state): State<Arc<AppState>>,
+    Json(response): Json<RelationshipResponse>,
+) -> ApiResult<RelationshipResponse> {
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, responder_public_key)) = federation
+        .resolve(&response.responder_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", response.responder_identity),
+        ));
+    };
+
+    state
+        .kin
+        .accept_relationship_response_verified(response.clone(), &responder_public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(response))
+}
+
+/// Receives a Kin relationship ending signed by the other party. Fails
+/// closed unless this Core is a party to an active relationship with that
+/// identity.
+async fn post_federated_kin_ending(
+    State(state): State<Arc<AppState>>,
+    Json(ending): Json<RelationshipEnding>,
+) -> ApiResult<RelationshipEnding> {
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, ender_public_key)) = federation
+        .resolve(&ending.ended_by_identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", ending.ended_by_identity),
+        ));
+    };
+
+    state
+        .kin
+        .accept_relationship_ending_verified(ending.clone(), &ender_public_key)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+
+    Ok(Json(ending))
+}
+
+/// A peer asks what signed Kin events are waiting for it — the pull half of
+/// offline delivery. The request is signed by the peer's device key (same
+/// shape as same-identity sync pulls), verified against the identity's
+/// Directory key, and the response is this Core's outbox events for that
+/// identity. Events stay queued until a push succeeds; re-pulls are
+/// idempotent because the events themselves are self-authenticating and
+/// deduplicated on accept.
+async fn post_federated_kin_pull(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<KinPullRequest>,
+) -> ApiResult<KinPullResponse> {
+    let Some(federation) = &state.federation else {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    };
+
+    let Some((_address, public_key)) = federation
+        .resolve(&request.identity)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+    else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("{} is not a known identity", request.identity),
+        ));
+    };
+
+    request
+        .verify(&public_key)
+        .map_err(|error| api_error(StatusCode::UNAUTHORIZED, error))?;
+
+    let entries = state
+        .outbox
+        .pending_for_audience(&request.identity, request.since_unix)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    Ok(Json(KinPullResponse { entries }))
+}
+
+/// Honest delivery state for the UI: how many signed Kin events are still
+/// waiting on an offline peer, how many have reached it, and what the last
+/// delivery error was. This is the "Waiting for Scarlett" vs "Synced to N
+/// devices" label source.
+async fn get_kin_delivery_status(State(state): State<Arc<AppState>>) -> ApiResult<OutboxDeliveryStatus> {
+    state
+        .outbox
+        .delivery_status()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
 /// A sibling device of the same identity asks for everything it doesn't
@@ -1511,11 +1690,55 @@ struct IssueKinGrantRequest {
     ttl_seconds: Option<u64>,
 }
 
+/// Queues an already-signed Kin event for delivery to `audience_identity`,
+/// then tries to reach the peer right now. Honest outcome: `Ok((entry,
+/// true))` means the peer's Core accepted it this instant; `Ok((entry,
+/// false))` means it is queued and the flusher (or the peer's own
+/// reconnection pull) will carry it later. `Err` means no delivery path
+/// exists at all (no federation, no nearby mesh peer) — the event stays
+/// queued, but the caller is told the truth rather than a reassuring lie.
+async fn enqueue_and_deliver_kin_event(
+    state: &AppState,
+    kind: OutboxEventKind,
+    audience_identity: &str,
+    payload: serde_json::Value,
+) -> Result<(OutboxEntry, bool), ApiError> {
+    let entry = state
+        .outbox
+        .enqueue(kind, audience_identity, payload)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    let has_delivery_path =
+        state.federation.is_some() || state.mesh_peers.resolve(audience_identity).is_some();
+    if !has_delivery_path {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!(
+                "No delivery path to {audience_identity}: no federation and no nearby mesh peer"
+            ),
+        ));
+    }
+
+    match deliver_entry(state, &entry).await {
+        Ok(()) => {
+            state
+                .outbox
+                .mark_delivered(&entry.entry_id)
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            Ok((entry, true))
+        }
+        Err(_) => Ok((entry, false)),
+    }
+}
+
 /// Issues a Kin grant naming this identity as issuer. Signed with this
 /// Core's own identity key — the same key already registered with the
 /// Directory and used to sign federated messages — then accepted into this
 /// Core's own ledger (the issuer keeps a record of what it granted) and, if
-/// the audience is a different identity, delivered to that identity's Core.
+/// the audience is a different identity, queued for delivery to that
+/// identity's Core. If the peer is reachable right now it is delivered
+/// immediately; otherwise it stays in the outbox and the response reports
+/// the honest state (`"queued"`, not `"remote"`).
 async fn issue_kin_grant(
     State(state): State<Arc<AppState>>,
     Json(request): Json<IssueKinGrantRequest>,
@@ -1578,18 +1801,29 @@ async fn issue_kin_grant(
         return Ok(Json(json!({ "grant": grant, "delivered": "local" })));
     }
 
-    let address = resolve_identity_address(&state, &grant.audience_identity).await?;
-    crate::federation::deliver_kin_grant(&state.http, &address, &grant)
-        .await
-        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+    let payload = serde_json::to_value(&grant)
+        .map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Could not serialize grant: {error}"))
+        })?;
+    let (entry, delivered_now) = enqueue_and_deliver_kin_event(
+        &state,
+        OutboxEventKind::Grant,
+        &grant.audience_identity,
+        payload,
+    )
+    .await?;
 
-    Ok(Json(json!({ "grant": grant, "delivered": "remote" })))
+    Ok(Json(json!({
+        "grant": grant,
+        "delivered": if delivered_now { "remote" } else { "queued" },
+        "outbox_entry": entry,
+    })))
 }
 
 /// Revokes a grant this identity issued. Protocol v1 only lets the issuer
 /// revoke (see `kin.rs`), so this rejects any grant this Core didn't
-/// originally issue before signing anything. Delivered onward the same way
-/// [`issue_kin_grant`] delivers new grants.
+/// originally issue before signing anything. Queued for delivery the same
+/// way [`issue_kin_grant`] queues new grants.
 async fn revoke_kin_grant(
     State(state): State<Arc<AppState>>,
     Path(grant_id): Path<String>,
@@ -1636,12 +1870,23 @@ async fn revoke_kin_grant(
         return Ok(Json(json!({ "revocation": revocation, "delivered": "local" })));
     }
 
-    let address = resolve_identity_address(&state, &audience_identity).await?;
-    crate::federation::deliver_kin_revocation(&state.http, &address, &revocation, &audience_identity)
-        .await
-        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+    let payload = serde_json::to_value(&revocation)
+        .map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Could not serialize revocation: {error}"))
+        })?;
+    let (entry, delivered_now) = enqueue_and_deliver_kin_event(
+        &state,
+        OutboxEventKind::Revocation,
+        &audience_identity,
+        payload,
+    )
+    .await?;
 
-    Ok(Json(json!({ "revocation": revocation, "delivered": "remote" })))
+    Ok(Json(json!({
+        "revocation": revocation,
+        "delivered": if delivered_now { "remote" } else { "queued" },
+        "outbox_entry": entry,
+    })))
 }
 
 async fn grant_test_album_access(
@@ -1889,7 +2134,7 @@ async fn list_kin_relationships(
 async fn propose_kin_relationship(
     State(state): State<Arc<AppState>>,
     Json(request): Json<ProposeRelationshipRequest>,
-) -> ApiResult<RelationshipProposal> {
+) -> ApiResult<Value> {
     let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let mut proposal = RelationshipProposal {
         protocol_version: KIN_PROTOCOL_VERSION,
@@ -1914,17 +2159,38 @@ async fn propose_kin_relationship(
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
-    Ok(Json(proposal))
+    let recipient_identity = proposal.recipient_identity.clone();
+    if recipient_identity == state.identity.identity {
+        return Ok(Json(json!({ "proposal": proposal, "delivered": "local" })));
+    }
+
+    let payload = serde_json::to_value(&proposal)
+        .map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Could not serialize proposal: {error}"))
+        })?;
+    let (entry, delivered_now) = enqueue_and_deliver_kin_event(
+        &state,
+        OutboxEventKind::RelationshipProposal,
+        &recipient_identity,
+        payload,
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "proposal": proposal,
+        "delivered": if delivered_now { "remote" } else { "queued" },
+        "outbox_entry": entry,
+    })))
 }
 
 async fn respond_kin_relationship(
     State(state): State<Arc<AppState>>,
     Json(request): Json<RespondRelationshipRequest>,
-) -> ApiResult<RelationshipResponse> {
+) -> ApiResult<Value> {
     let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let mut response = RelationshipResponse {
         protocol_version: KIN_PROTOCOL_VERSION,
-        relationship_id: request.relationship_id,
+        relationship_id: request.relationship_id.clone(),
         responder_identity: state.identity.identity.clone(),
         responder_label: request.responder_label,
         decision: if request.accepted {
@@ -1949,17 +2215,50 @@ async fn respond_kin_relationship(
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
-    Ok(Json(response))
+    // Only the proposal's recipient may respond, so this Core is party_b;
+    // the proposer (party_a) is who the response is delivered to. Their
+    // identity is looked up from this Core's own relationship record — the
+    // proposal must already be here for the accept above to have succeeded.
+    let proposer_identity = state
+        .kin
+        .relationships()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .into_iter()
+        .find(|record| record.relationship_id == request.relationship_id)
+        .map(|record| record.party_a_identity)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Unknown relationship"))?;
+
+    if proposer_identity == state.identity.identity {
+        return Ok(Json(json!({ "response": response, "delivered": "local" })));
+    }
+
+    let payload = serde_json::to_value(&response)
+        .map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Could not serialize response: {error}"))
+        })?;
+    let (entry, delivered_now) = enqueue_and_deliver_kin_event(
+        &state,
+        OutboxEventKind::RelationshipResponse,
+        &proposer_identity,
+        payload,
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "response": response,
+        "delivered": if delivered_now { "remote" } else { "queued" },
+        "outbox_entry": entry,
+    })))
 }
 
 async fn end_kin_relationship(
     State(state): State<Arc<AppState>>,
     Json(request): Json<EndRelationshipRequest>,
-) -> ApiResult<RelationshipEnding> {
+) -> ApiResult<Value> {
     let now = now_unix_server().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let mut ending = RelationshipEnding {
         protocol_version: KIN_PROTOCOL_VERSION,
-        relationship_id: request.relationship_id,
+        relationship_id: request.relationship_id.clone(),
         ended_by_identity: state.identity.identity.clone(),
         ended_at_unix: now,
         signature: "pending".to_string(),
@@ -1978,7 +2277,44 @@ async fn end_kin_relationship(
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
-    Ok(Json(ending))
+    // The ending is delivered to the other party: whichever side of the
+    // relationship this Core is not.
+    let other_party = state
+        .kin
+        .relationships()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .into_iter()
+        .find(|record| record.relationship_id == request.relationship_id)
+        .map(|record| {
+            if record.party_a_identity == state.identity.identity {
+                record.party_b_identity
+            } else {
+                record.party_a_identity
+            }
+        })
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Unknown relationship"))?;
+
+    if other_party == state.identity.identity {
+        return Ok(Json(json!({ "ending": ending, "delivered": "local" })));
+    }
+
+    let payload = serde_json::to_value(&ending)
+        .map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Could not serialize ending: {error}"))
+        })?;
+    let (entry, delivered_now) = enqueue_and_deliver_kin_event(
+        &state,
+        OutboxEventKind::RelationshipEnding,
+        &other_party,
+        payload,
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "ending": ending,
+        "delivered": if delivered_now { "remote" } else { "queued" },
+        "outbox_entry": entry,
+    })))
 }
 
 // ===== Macksie Protocol handlers =====
@@ -2403,6 +2739,7 @@ fn trusted_device_public_key(state: &AppState, device_id: &str) -> Result<String
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    use std::sync::Mutex;
     use uuid::Uuid;
 
     fn test_state() -> Arc<AppState> {
@@ -2410,13 +2747,17 @@ mod tests {
     }
 
     fn test_state_with_federation(federation: Option<FederationClient>) -> Arc<AppState> {
+        test_state_for("maxwell.macksie.com", federation)
+    }
+
+    fn test_state_for(identity: &str, federation: Option<FederationClient>) -> Arc<AppState> {
         let suffix = Uuid::new_v4();
 
         Arc::new(AppState {
             identity: Identity {
-                identity: "maxwell.macksie.com".to_string(),
+                identity: identity.to_string(),
                 node_name: "megadesk".to_string(),
-                display_name: "Maxwell".to_string(),
+                display_name: identity.to_string(),
             },
             device: Device {
                 device_id: Uuid::nil(),
@@ -2431,7 +2772,7 @@ mod tests {
                 PathBuf::from(
                     std::env::temp_dir().join(format!("macksie-trusted-test-{suffix}.json")),
                 ),
-                "maxwell.macksie.com",
+                identity,
             )
             .expect("test pairing manager"),
             messages: MessageStore::load_from_path(
@@ -2486,6 +2827,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-appeals-test-{suffix}.json")),
             )
             .expect("test appeal store"),
+            outbox: OutboxStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-outbox-test-{suffix}.json")),
+            )
+            .expect("test outbox store"),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )
@@ -2881,6 +3226,499 @@ mod tests {
         .await
         .expect_err("untrusted device must not receive a grant");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    /// Binds a real loopback listener on an OS-assigned port and returns its
+    /// address, so each test server gets a port no other test holds.
+    async fn free_port() -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind an ephemeral port");
+        let address = listener
+            .local_addr()
+            .expect("listener local address")
+            .to_string();
+        drop(listener);
+        address
+    }
+
+    /// A minimal Directory for tests: resolves known identities to their
+    /// current node address and public key, and returns 404 for everyone
+    /// else — exactly the two behaviors the production directory server has.
+    async fn spawn_directory(
+        entries: Arc<Mutex<BTreeMap<String, (String, String)>>>,
+    ) -> String {
+        use axum::extract::Path;
+        use axum::routing::get;
+
+        let address = free_port().await;
+        let url = format!("http://{address}");
+        let listener = tokio::net::TcpListener::bind(&address)
+            .await
+            .expect("bind the test directory");
+        let app = axum::Router::new().route(
+            "/api/v1/directory/{identity}",
+            get({
+                let entries = entries.clone();
+                move |Path(identity): Path<String>| {
+                    let entries = entries.clone();
+                    async move {
+                        let guard = entries.lock().expect("test directory lock");
+                        match guard.get(&identity) {
+                            Some((node_address, public_key)) => (
+                                axum::http::StatusCode::OK,
+                                axum::Json(serde_json::json!({
+                                    "identity": identity,
+                                    "address": node_address,
+                                    "public_key": public_key,
+                                })),
+                            ),
+                            None => (
+                                axum::http::StatusCode::NOT_FOUND,
+                                axum::Json(serde_json::json!({
+                                    "error": format!("unknown identity {identity}")
+                                })),
+                            ),
+                        }
+                    }
+                }
+            }),
+        );
+        tokio::spawn(axum::serve(listener, app).into_future());
+        url
+    }
+
+    /// Serves a Core's full local router on an ephemeral loopback port and
+    /// returns the node's base URL plus the server task handle, so tests can
+    /// take the node offline by aborting the task.
+    async fn spawn_node(
+        state: Arc<AppState>,
+    ) -> (
+        String,
+        tokio::task::JoinHandle<Result<(), std::io::Error>>,
+    ) {
+        let address = free_port().await;
+        let url = format!("http://{address}");
+        let listener = tokio::net::TcpListener::bind(&address)
+            .await
+            .expect("bind the test node");
+        let handle = tokio::spawn(axum::serve(listener, build_local_router(state)).into_future());
+        (url, handle)
+    }
+
+    /// Waits until nothing is listening on `base_url` anymore — used after
+    /// aborting a node's server task so the next steps see a genuinely
+    /// offline peer.
+    async fn wait_until_port_closed(base_url: &str) {
+        let address = base_url.trim_start_matches("http://");
+        for _ in 0..100 {
+            if tokio::net::TcpStream::connect(address).await.is_err() {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("port {address} never closed");
+    }
+
+    /// The full "Kin Works" milestone over real HTTP: two independent nodes
+    /// propose and accept a relationship, Maxwell grants Scarlett read access
+    /// to one private album, an unrelated identity is rejected, Maxwell
+    /// revokes the grant, and both nodes independently agree the future
+    /// access is gone.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn kin_milestone_two_nodes_propose_respond_grant_revoke() {
+        let http = reqwest::Client::new();
+
+        let directory_entries: Arc<Mutex<BTreeMap<String, (String, String)>>> =
+            Arc::new(Mutex::new(BTreeMap::new()));
+        let directory_address = spawn_directory(directory_entries.clone()).await;
+
+        let maxwell_state = test_state_for(
+            "maxwell.macksie.com",
+            Some(FederationClient::new(directory_address.clone())),
+        );
+        let scarlett_state = test_state_for(
+            "scarlett.macksie.com",
+            Some(FederationClient::new(directory_address)),
+        );
+
+        let (maxwell_address, _maxwell_handle) = spawn_node(maxwell_state.clone()).await;
+        let (scarlett_address, _scarlett_handle) = spawn_node(scarlett_state.clone()).await;
+
+        {
+            let mut entries = directory_entries.lock().expect("test directory lock");
+            entries.insert(
+                "maxwell.macksie.com".to_string(),
+                (
+                    maxwell_address.clone(),
+                    maxwell_state.device_keys.public_key_base64(),
+                ),
+            );
+            entries.insert(
+                "scarlett.macksie.com".to_string(),
+                (
+                    scarlett_address.clone(),
+                    scarlett_state.device_keys.public_key_base64(),
+                ),
+            );
+        }
+
+        let resource_id = format!("pic.album/{}", crate::pic::TEST_ALBUM_ID);
+
+        // Step 1: Maxwell proposes, and Scarlett's node receives it.
+        let propose_response = http
+            .post(format!("{maxwell_address}/api/v1/kin/relationships"))
+            .json(&serde_json::json!({
+                "recipient_identity": "scarlett.macksie.com",
+                "proposer_label": "parent",
+            }))
+            .send()
+            .await
+            .expect("propose request");
+        assert_eq!(
+            propose_response.status(),
+            StatusCode::OK,
+            "proposal: {:?}",
+            propose_response.text().await
+        );
+        let propose_body: serde_json::Value = propose_response.json().await.expect("proposal JSON");
+        assert_eq!(propose_body["delivered"], "remote");
+
+        let scarlett_relationships: serde_json::Value = http
+            .get(format!("{scarlett_address}/api/v1/kin/relationships"))
+            .send()
+            .await
+            .expect("scarlett relationships")
+            .json()
+            .await
+            .expect("relationships JSON");
+        let relationship_id = scarlett_relationships[0]["relationship_id"]
+            .as_str()
+            .expect("scarlett received the proposal")
+            .to_string();
+
+        // Step 2: Scarlett independently accepts. The response goes back to
+        // Maxwell's node over the same outbox path.
+        let respond_response = http
+            .post(format!("{scarlett_address}/api/v1/kin/relationships/respond"))
+            .json(&serde_json::json!({
+                "relationship_id": relationship_id,
+                "responder_label": "child",
+                "accepted": true,
+            }))
+            .send()
+            .await
+            .expect("respond request");
+        assert_eq!(
+            respond_response.status(),
+            StatusCode::OK,
+            "response: {:?}",
+            respond_response.text().await
+        );
+        let respond_body: serde_json::Value = respond_response.json().await.expect("respond JSON");
+        assert_eq!(respond_body["delivered"], "remote");
+
+        let maxwell_relationships: serde_json::Value = http
+            .get(format!("{maxwell_address}/api/v1/kin/relationships"))
+            .send()
+            .await
+            .expect("maxwell relationships")
+            .json()
+            .await
+            .expect("relationships JSON");
+        assert_eq!(
+            maxwell_relationships[0]["state"], "Active",
+            "Maxwell's node must agree the relationship is active"
+        );
+
+        // Step 4: an unrelated identity has no active relationship, so
+        // Maxwell's node refuses to grant it anything.
+        let unrelated_response = http
+            .post(format!("{maxwell_address}/api/v1/kin/grants"))
+            .json(&serde_json::json!({
+                "audience_identity": "mallory.macksie.com",
+                "capability": "PicAlbumRead",
+                "resource_id": resource_id,
+            }))
+            .send()
+            .await
+            .expect("unrelated grant request");
+        assert_eq!(
+            unrelated_response.status(),
+            StatusCode::CONFLICT,
+            "an unrelated identity must be rejected before any grant is signed"
+        );
+
+        // Step 3: Maxwell grants Scarlett read access to one private album,
+        // and her node receives the signed grant.
+        let grant_response = http
+            .post(format!("{maxwell_address}/api/v1/kin/grants"))
+            .json(&serde_json::json!({
+                "audience_identity": "scarlett.macksie.com",
+                "capability": "PicAlbumRead",
+                "resource_id": resource_id,
+            }))
+            .send()
+            .await
+            .expect("grant request");
+        assert_eq!(
+            grant_response.status(),
+            StatusCode::OK,
+            "grant: {:?}",
+            grant_response.text().await
+        );
+        let grant_body: serde_json::Value = grant_response.json().await.expect("grant JSON");
+        assert_eq!(grant_body["delivered"], "remote");
+        let grant_id = grant_body["grant"]["grant_id"]
+            .as_str()
+            .expect("grant id")
+            .to_string();
+
+        let scarlett_grants: serde_json::Value = http
+            .get(format!("{scarlett_address}/api/v1/kin/grants"))
+            .send()
+            .await
+            .expect("scarlett grants")
+            .json()
+            .await
+            .expect("grants JSON");
+        assert_eq!(
+            scarlett_grants[0]["grant_id"], grant_id,
+            "Scarlett's node must hold the signed grant"
+        );
+        assert_eq!(scarlett_grants[0]["capability"], "PicAlbumRead");
+        assert_eq!(scarlett_grants[0]["resource_id"], resource_id);
+
+        // Before revocation, Scarlett's ledger authorizes the read.
+        let now = now_unix_server().expect("test clock");
+        let authorized_before = scarlett_state.kin.authorize(&crate::kin::AuthorizationRequest {
+            audience_identity: "scarlett.macksie.com",
+            audience_device_id: "any-device",
+            capability: Capability::PicAlbumRead,
+            resource_id: &resource_id,
+            at_unix: now,
+        });
+        assert!(matches!(
+            authorized_before,
+            Ok(crate::kin::Decision::Allowed { .. })
+        ));
+
+        // Step 5: Maxwell revokes the grant; her node receives it.
+        let revoke_response = http
+            .post(format!("{maxwell_address}/api/v1/kin/grants/{grant_id}/revoke"))
+            .send()
+            .await
+            .expect("revoke request");
+        assert_eq!(
+            revoke_response.status(),
+            StatusCode::OK,
+            "revoke: {:?}",
+            revoke_response.text().await
+        );
+        let revoke_body: serde_json::Value = revoke_response.json().await.expect("revoke JSON");
+        assert_eq!(revoke_body["delivered"], "remote");
+
+        // Step 6: both nodes agree future access is revoked.
+        let scarlett_authorized_after = scarlett_state.kin.authorize(&crate::kin::AuthorizationRequest {
+            audience_identity: "scarlett.macksie.com",
+            audience_device_id: "any-device",
+            capability: Capability::PicAlbumRead,
+            resource_id: &resource_id,
+            at_unix: now,
+        });
+        assert_eq!(
+            scarlett_authorized_after,
+            Ok(crate::kin::Decision::Denied(crate::kin::Denial::Revoked))
+        );
+
+        let maxwell_authorized_after = maxwell_state.kin.authorize(&crate::kin::AuthorizationRequest {
+            audience_identity: "scarlett.macksie.com",
+            audience_device_id: "any-device",
+            capability: Capability::PicAlbumRead,
+            resource_id: &resource_id,
+            at_unix: now,
+        });
+        assert_eq!(
+            maxwell_authorized_after,
+            Ok(crate::kin::Decision::Denied(crate::kin::Denial::Revoked))
+        );
+
+        let maxwell_status: serde_json::Value = http
+            .get(format!("{maxwell_address}/api/v1/kin/delivery-status"))
+            .send()
+            .await
+            .expect("delivery status")
+            .json()
+            .await
+            .expect("delivery status JSON");
+        assert_eq!(maxwell_status["pending"], 0, "nothing stays queued");
+    }
+
+    /// Milestone step 3 exercised honestly: a grant issued while the peer is
+    /// offline is queued (not faked as delivered), and is delivered once the
+    /// peer's node is reachable again.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn kin_grant_queued_while_offline_then_delivered_on_reconnect() {
+        let http = reqwest::Client::new();
+
+        let directory_entries: Arc<Mutex<BTreeMap<String, (String, String)>>> =
+            Arc::new(Mutex::new(BTreeMap::new()));
+        let directory_address = spawn_directory(directory_entries.clone()).await;
+
+        let maxwell_state = test_state_for(
+            "maxwell.macksie.com",
+            Some(FederationClient::new(directory_address.clone())),
+        );
+        let scarlett_state = test_state_for(
+            "scarlett.macksie.com",
+            Some(FederationClient::new(directory_address)),
+        );
+
+        let (maxwell_address, _maxwell_handle) = spawn_node(maxwell_state.clone()).await;
+        let (scarlett_address, scarlett_handle) = spawn_node(scarlett_state.clone()).await;
+
+        {
+            let mut entries = directory_entries.lock().expect("test directory lock");
+            entries.insert(
+                "maxwell.macksie.com".to_string(),
+                (
+                    maxwell_address.clone(),
+                    maxwell_state.device_keys.public_key_base64(),
+                ),
+            );
+            entries.insert(
+                "scarlett.macksie.com".to_string(),
+                (
+                    scarlett_address.clone(),
+                    scarlett_state.device_keys.public_key_base64(),
+                ),
+            );
+        }
+
+        let resource_id = format!("pic.album/{}", crate::pic::TEST_ALBUM_ID);
+
+        // Establish the relationship while both nodes are up.
+        let propose_response = http
+            .post(format!("{maxwell_address}/api/v1/kin/relationships"))
+            .json(&serde_json::json!({
+                "recipient_identity": "scarlett.macksie.com",
+                "proposer_label": "parent",
+            }))
+            .send()
+            .await
+            .expect("propose request");
+        assert_eq!(propose_response.status(), StatusCode::OK);
+        let scarlett_relationships: serde_json::Value = http
+            .get(format!("{scarlett_address}/api/v1/kin/relationships"))
+            .send()
+            .await
+            .expect("scarlett relationships")
+            .json()
+            .await
+            .expect("relationships JSON");
+        let relationship_id = scarlett_relationships[0]["relationship_id"]
+            .as_str()
+            .expect("scarlett received the proposal")
+            .to_string();
+        let respond_response = http
+            .post(format!("{scarlett_address}/api/v1/kin/relationships/respond"))
+            .json(&serde_json::json!({
+                "relationship_id": relationship_id,
+                "responder_label": "child",
+                "accepted": true,
+            }))
+            .send()
+            .await
+            .expect("respond request");
+        assert_eq!(respond_response.status(), StatusCode::OK);
+
+        // Scarlett's node goes offline: the server task is cancelled and its
+        // listener dropped, so outbound delivery to her is refused.
+        scarlett_handle.abort();
+        wait_until_port_closed(&scarlett_address).await;
+
+        // Grant while offline: the response must say queued, not delivered.
+        let grant_response = http
+            .post(format!("{maxwell_address}/api/v1/kin/grants"))
+            .json(&serde_json::json!({
+                "audience_identity": "scarlett.macksie.com",
+                "capability": "PicAlbumRead",
+                "resource_id": resource_id,
+            }))
+            .send()
+            .await
+            .expect("grant request");
+        assert_eq!(grant_response.status(), StatusCode::OK);
+        let grant_body: serde_json::Value = grant_response.json().await.expect("grant JSON");
+        assert_eq!(
+            grant_body["delivered"], "queued",
+            "offline delivery must be reported as queued, never faked as delivered"
+        );
+        let grant_id = grant_body["grant"]["grant_id"]
+            .as_str()
+            .expect("grant id")
+            .to_string();
+
+        let status_queued: serde_json::Value = http
+            .get(format!("{maxwell_address}/api/v1/kin/delivery-status"))
+            .send()
+            .await
+            .expect("delivery status")
+            .json()
+            .await
+            .expect("delivery status JSON");
+        assert_eq!(status_queued["pending"], 1, "the offline grant is queued");
+
+        // Scarlett reconnects: her node is back, and Maxwell's flusher
+        // (driven directly here, as it runs every 30 seconds in production)
+        // delivers the queued grant.
+        let (scarlett_reborn_address, _reborn_handle) = spawn_node(scarlett_state.clone()).await;
+        {
+            let mut entries = directory_entries.lock().expect("test directory lock");
+            entries.insert(
+                "scarlett.macksie.com".to_string(),
+                (
+                    scarlett_reborn_address.clone(),
+                    scarlett_state.device_keys.public_key_base64(),
+                ),
+            );
+        }
+
+        let pending = maxwell_state
+            .outbox
+            .pending_for_audience("scarlett.macksie.com", 0)
+            .expect("pending grant");
+        assert_eq!(pending.len(), 1);
+        deliver_entry(&maxwell_state, &pending[0])
+            .await
+            .expect("flusher delivers the queued grant");
+        maxwell_state
+            .outbox
+            .mark_delivered(&pending[0].entry_id)
+            .expect("flusher marks the delivered grant");
+
+        let scarlett_grants: serde_json::Value = http
+            .get(format!("{scarlett_reborn_address}/api/v1/kin/grants"))
+            .send()
+            .await
+            .expect("scarlett grants")
+            .json()
+            .await
+            .expect("grants JSON");
+        assert_eq!(
+            scarlett_grants[0]["grant_id"], grant_id,
+            "Scarlett's reconnected node must hold the signed grant"
+        );
+
+        let status_delivered: serde_json::Value = http
+            .get(format!("{maxwell_address}/api/v1/kin/delivery-status"))
+            .send()
+            .await
+            .expect("delivery status")
+            .json()
+            .await
+            .expect("delivery status JSON");
+        assert_eq!(status_delivered["pending"], 0, "the queue drains on reconnect");
     }
 }
 

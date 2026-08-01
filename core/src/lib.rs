@@ -18,6 +18,7 @@ pub mod melee;
 pub mod mesh;
 pub mod message;
 pub mod notification;
+pub mod outbox;
 pub mod pairing;
 mod paths;
 pub mod pic;
@@ -82,6 +83,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let charters = governance::load_charter_store(base_dir_ref)?;
     let moderation = governance::load_moderation_store(base_dir_ref)?;
     let appeals = governance::load_appeal_store(base_dir_ref)?;
+    let outbox = outbox::load_outbox_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
@@ -153,6 +155,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         charters,
         moderation,
         appeals,
+        outbox,
         config,
         federation,
         sibling_cache,
@@ -162,6 +165,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
 
     if bound.state().federation.is_some() {
         sync::spawn_periodic_sync(bound.state());
+        outbox::spawn_outbox_flusher(bound.state());
     }
 
     if mesh_enabled {

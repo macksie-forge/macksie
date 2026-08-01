@@ -937,12 +937,12 @@ fn validate_text(label: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn frame(destination: &mut Vec<u8>, value: &[u8]) {
+pub(crate) fn frame(destination: &mut Vec<u8>, value: &[u8]) {
     destination.extend_from_slice(&(value.len() as u32).to_be_bytes());
     destination.extend_from_slice(value);
 }
 
-fn verify_ed25519(
+pub(crate) fn verify_ed25519(
     proof: &[u8],
     signature_base64: &str,
     public_key_base64: &str,
