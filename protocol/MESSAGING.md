@@ -46,7 +46,7 @@ Submitted by a trusted device to its own Core for local storage:
 ### 2.2 StoredMessage
 
 The canonical storage format — identical to `SignedMessageRequest` plus an
-`accepted_at_unix` field added by the accepting Core:
+`accepted_at_unix` field added by the accepting node:
 
 ```json
 {
@@ -55,6 +55,7 @@ The canonical storage format — identical to `SignedMessageRequest` plus an
   "identity": "maxwell.macksie.com",
   "sender_device_id": "550e8400-e29b-41d4-a716-446655440000",
   "body": "Hello from Macksie.",
+  "content_type": "text/plain",
   "sent_at_unix": 1700000000,
   "accepted_at_unix": 1700000005,
   "signature": "<base64 Ed25519 signature>"
@@ -83,6 +84,7 @@ serialization of the protocol fields:
   "identity": "maxwell.macksie.com",
   "sender_device_id": "550e8400-...",
   "body": "Hello from Macksie.",
+  "content_type": "text/plain",
   "sent_at_unix": 1700000000
 }
 ```
