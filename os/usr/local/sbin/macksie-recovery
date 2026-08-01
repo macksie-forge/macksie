@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+#
+# macksie-recovery — full-screen Macksie OS recovery menu.
+#
+# Runs on /dev/tty1, either:
+#   * at boot (macksie-recovery.target / grub "Macksie OS — System Recovery")
+#   * from the launcher session as an explicit escape: sudo macksie-recovery
+#
+# Actions: return to Macksie, stage/apply a pending update, roll back the last
+# update, encrypted identity backup, identity restore, honest status,
+# sanctuary/redundancy report, rescue shell, factory reset (re-provision).
+# Every statement is honest: nothing here claims to erase remotely-replicated
+# copies or to "restore" state that never synced.
+set -euo pipefail
+
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+STATE_DIR="${STATE_DIR:-/home/macksie/.config/macksie}"
+CORE_URL="${CORE_URL:-http://127.0.0.1:7331}"
+MACKSIE_USER="${MACKSIE_USER:-macksie}"
+
+TTY=/dev/tty1
+BOOT_MODE=0
+[ "${1:-}" = "--boot" ] && BOOT_MODE=1
+
+exec </dev/tty1 >/dev/tty1 2>&1 || exec </dev/tty >/dev/tty 2>&1
+
+tput civis 2>/dev/null || true
+trap 'tput cnorm 2>/dev/null || true' EXIT
+
+CLEAR="$(tput clear 2>/dev/null || echo)"
+BOLD="$(tput bold 2>/dev/null || echo)"
+RED="$(tput setaf 1 2>/dev/null || echo)"
+GREEN="$(tput setaf 2 2>/dev/null || echo)"
+YELLOW="$(tput setaf 3 2>/dev/null || echo)"
+BLUE="$(tput setaf 4 2>/dev/null || echo)"
+NC="$(tput sgr0 2>/dev/null || echo)"
+
+show_status() {
+    "$(command -v macksie-status)" 2>/dev/null || echo "{\"core_service\":\"unknown\"}"
+}
+
+recovery_header() {
+    echo "${CLEAR}${BLUE}${BOLD}"
+    echo "   ███╗   ███╗ █████╗  ██████╗██╗  ██╗███████╗██╗███████╗"
+    echo "   ████╗ ████║██╔══██╗██╔════╝██║ ██╔╝██╔════╝██║██╔════╝"
+    echo "   ██╔████╔██║███████║██║     █████╔╝ ███████╗██║█████╗  "
+    echo "   ██║╚██╔╝██║██╔══██║██║     ██╔═██╗ ╚════██║██║██╔══╝  "
+    echo "   ██║ ╚═╝ ██║██║  ██║╚██████╗██║  ██╗███████║██║███████╗"
+    echo "   ╚═╝     ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝╚══════╝${NC}"
+    echo
+    echo "${BOLD}System recovery${NC} — $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+    echo "${NC}"
+}
+
+menu() {
+    while true; do
+        recovery_header
+        echo "  ${BOLD}1)${NC} Return to Macksie (continue boot)"
+        echo "  ${BOLD}2)${NC} Stage + apply available update (macksie-update)"
+        echo "  ${BOLD}3)${NC} Roll back the last update"
+        echo "  ${BOLD}4)${NC} Backup identity (encrypted export)"
+        echo "  ${BOLD}5)${NC} Restore identity (encrypted import)"
+        echo "  ${BOLD}6)${NC} Status + redundancy (sanctuary/status)"
+        echo "  ${BOLD}7)${NC} Provision this node again (factory reset of identity state)"
+        echo "  ${BOLD}8)${NC} Rescue shell (root)"
+        echo "  ${BOLD}9)${NC} Reboot"
+        echo "  ${BOLD}0)${NC} Power off"
+        echo
+        echo -n "  choice> "
+        read -r choice || choice="1"
+        case "$choice" in
+            1)
+                echo "Exiting recovery to Macksie."
+                if [ "$BOOT_MODE" = "1" ]; then
+                    systemctl start multi-user.target
+                    systemctl isolate multi-user.target 2>/dev/null || true
+                    sleep 3
+                fi
+                exit 0
+                ;;
+            2) sudo_update_menu ;;
+            3) rollback_menu ;;
+            4) backup_menu ;;
+            5) restore_menu ;;
+            6) status_menu ;;
+            7) reprovision_menu ;;
+            8)
+                echo "${YELLOW}Rescue shell. Type exit to return to the recovery menu.${NC}"
+                /bin/bash
+                ;;
+            9) systemctl reboot ;;
+            0) systemctl poweroff ;;
+            *) echo "Invalid choice."; sleep 1 ;;
+        esac
+    done
+}
+
+sudo_update_menu() {
+    echo
+    echo "Checking for signed updates (fail-closed: unsigned/verified-failed updates are refused)..."
+    /usr/local/sbin/macksie-update check --yes 2>&1 || true
+    echo
+    echo "Stage + apply now? [y/N]"
+    read -r answer || answer="n"
+    case "$answer" in
+        y|Y)
+            /usr/local/sbin/macksie-update stage --yes 2>&1 || { echo "Stage failed."; sleep 2; return; }
+            /usr/local/sbin/macksie-update apply --yes 2>&1 || { echo "Apply failed."; sleep 2; return; }
+            echo "Update applied. Rebooting in 3s..."
+            sleep 3
+            systemctl reboot
+            ;;
+        *) return ;;
+    esac
+}
+
+rollback_menu() {
+    echo
+    echo "Rolling back to the previous software slot. Identity and data are untouched."
+    /usr/local/sbin/macksie-update rollback --yes 2>&1 || { echo "Rollback failed."; sleep 2; return; }
+    echo "Rollback applied. Rebooting in 3s..."
+    sleep 3
+    systemctl reboot
+}
+
+backup_menu() {
+    echo
+    echo "Encrypted identity + key backup. This does NOT back up photos or chat;"
+    echo "it exports the identity signing material protected by a passphrase."
+    /usr/local/sbin/macksie-backup export --interactive 2>&1 || { echo "Backup failed."; sleep 2; }
+    echo "Press Enter to continue."
+    read -r _ || true
+}
+
+restore_menu() {
+    echo
+    echo "Restore identity from an encrypted backup. This REPLACES this node's"
+    echo "identity and keys. A restored node cannot erase copies that already"
+    echo "replicated elsewhere."
+    /usr/local/sbin/macksie-backup import --interactive 2>&1 || { echo "Restore failed."; sleep 2; }
+    echo "Press Enter to continue."
+    read -r _ || true
+}
+
+status_menu() {
+    echo
+    echo "Honest status (what Core reports — nothing is embellished):"
+    /usr/local/sbin/macksie-status 2>&1 | jq . 2>/dev/null || /usr/local/sbin/macksie-status 2>&1 || true
+    echo
+    echo "Press Enter to continue."
+    read -r _ || true
+}
+
+reprovision_menu() {
+    echo
+    echo "${RED}${BOLD}WARNING:${NC} This clears this node's Macksie identity state"
+    echo "($STATE_DIR and the first-boot marker) and re-runs the provisioning"
+    echo "wizard on the next boot. Remotely replicated copies are NOT erased."
+    echo "Proceed? [y/N]"
+    read -r answer || answer="n"
+    case "$answer" in
+        y|Y)
+            systemctl stop macksie-core 2>/dev/null || true
+            rm -rf "$STATE_DIR" "$DATA_DIR/firstboot-done"
+            touch "$DATA_DIR/firstboot-pending"
+            echo "State cleared. Rebooting to re-provision..."
+            sleep 2
+            systemctl reboot
+            ;;
+        *) return ;;
+    esac
+}
+
+# ---- entry -------------------------------------------------------------------
+if [ "$BOOT_MODE" = "1" ]; then
+    # Boot-time recovery: nobody else owns the console yet.
+    menu
+fi
+
+# Launcher escape: the session runs this via sudo, so stop the kiosk session
+# first (it owns tty1) and take the console over.
+pkill -f macksie-session 2>/dev/null || true
+pkill -x sway 2>/dev/null || true
+pkill -x firefox 2>/dev/null || true
+sleep 1
+menu

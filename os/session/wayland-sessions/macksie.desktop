@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Macksie OS
+Comment=Macksie launcher session — boots into the local Macksie dashboard
+Exec=/usr/local/sbin/macksie-session
+Type=Application
+DesktopNames=MacksieOS;Wayland
+X-Sway-Arguments=--config /etc/macksie/sway/config

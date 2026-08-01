@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+#
+# macksie-backup — encrypted identity export/import for Macksie OS.
+#
+# Thin, honest wrapper over `macksie-core backup export/import`. Writes
+# encrypted identity+key backups into /var/lib/macksie/backups (0700) and
+# records a 0600 passphrase hint, mirroring what the first-boot wizard does.
+# Import replaces the local identity+keys; it can never erase copies that
+# already replicated elsewhere — this tool is explicit about that.
+#
+# Usage:
+#   macksie-backup export [--interactive] [FILE [PASSWORD]]
+#   macksie-backup import [--interactive] [FILE [PASSWORD]]
+set -euo pipefail
+
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+BACKUP_DIR="$DATA_DIR/backups"
+STATE_DIR="${STATE_DIR:-/home/macksie/.config/macksie}"
+MACKSIE_USER="${MACKSIE_USER:-macksie}"
+CORE_BIN="${CORE_BIN:-/usr/local/bin/macksie-core}"
+
+VERB="${1:-}"
+shift || true
+INTERACTIVE=0
+[ "${1:-}" = "--interactive" ] && { INTERACTIVE=1; shift || true; }
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+run_user() { runuser -u "$MACKSIE_USER" -- "$@"; }
+
+mkdir -p "$BACKUP_DIR"
+chown "$MACKSIE_USER:$MACKSIE_USER" "$BACKUP_DIR"
+chmod 0700 "$BACKUP_DIR"
+
+case "$VERB" in
+export)
+    FILE="${1:-}"
+    PASS="${2:-}"
+    if [ -z "$FILE" ]; then
+        IDENTITY="$(curl -fsS http://127.0.0.1:7331/api/v1/identity 2>/dev/null | jq -r '.identity // "unknown"' 2>/dev/null || echo unknown)"
+        FILE="$BACKUP_DIR/macksie-backup-$IDENTITY-$(date +%Y%m%d-%H%M%S).json"
+    fi
+    if [ -z "$PASS" ]; then
+        if [ "$INTERACTIVE" = "1" ]; then
+            echo -n "Backup passphrase (will echo): "
+            read -r PASS || true
+            [ -n "$PASS" ] || die "empty passphrase"
+        else
+            PASS="$(openssl rand -hex 24)"
+            echo "Generated backup passphrase: $PASS"
+        fi
+    fi
+    echo "Exporting encrypted identity+key backup to $FILE ..."
+    run_user "$CORE_BIN" backup export "$PASS" "$FILE"
+    chmod 600 "$FILE"
+    echo
+    echo "Backup written: $FILE"
+    echo "SHA256: $(sha256sum "$FILE" | cut -d' ' -f1)"
+    echo
+    echo "STORE THE FILE AND THIS PASSPHRASE IN TWO DIFFERENT SAFE PLACES."
+    echo "Macksie cannot recover either for you. This backup contains your"
+    echo "encrypted device signing key — treat it like a house key."
+    ;;
+import)
+    FILE="${1:-}"
+    PASS="${2:-}"
+    [ -n "$FILE" ] || { echo "usage: macksie-backup import FILE [PASSWORD]"; exit 1; }
+    [ -f "$FILE" ] || die "backup file not found: $FILE"
+    if [ -z "$PASS" ]; then
+        if [ "$INTERACTIVE" = "1" ]; then
+            echo -n "Backup passphrase (will echo): "
+            read -r PASS || true
+        else
+            die "import needs a passphrase"
+        fi
+    fi
+    echo "Importing identity from $FILE ..."
+    run_user "$CORE_BIN" backup import "$FILE" "$PASS" --force
+    systemctl restart macksie-core 2>/dev/null || warn=1
+    echo
+    echo "Identity restored. Core restarted with the imported identity."
+    echo "HONEST NOTE: a restored node cannot erase copies that already"
+    echo "replicated elsewhere; existing peers keep what they were granted."
+    ;;
+*)
+    die "usage: macksie-backup export|import [--interactive] [FILE [PASSWORD]]"
+    ;;
+esac

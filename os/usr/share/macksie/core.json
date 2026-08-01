@@ -1,0 +1,10 @@
+{
+  "listen_address": "127.0.0.1",
+  "listen_port": 7331,
+  "lan_enabled": true,
+  "lan_address": "0.0.0.0",
+  "lan_port": 7332,
+  "directory_url": null,
+  "public_address": null,
+  "mesh_enabled": true
+}
