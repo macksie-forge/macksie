@@ -22,6 +22,7 @@ pub mod auth;
 pub mod com;
 pub mod governance;
 pub mod guild;
+pub mod harp;
 pub mod kin;
 pub mod mesh;
 pub mod pic;

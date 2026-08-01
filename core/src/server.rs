@@ -10,6 +10,7 @@ use crate::{
     files::FileStore,
     governance::{AppealStore, BlockStore, CharterStore, GovernanceStore, ModerationStore},
     guild::GuildStore,
+    harp::HarpStore,
     identity::Identity,
     kin::KinStore,
     melee::MeleeStore,
@@ -68,6 +69,7 @@ pub(crate) struct AppState {
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
     pub(crate) melee: MeleeStore,
+    pub(crate) harp: HarpStore,
     pub(crate) plaza: PlazaStore,
     pub(crate) pic_albums: PrivateAlbumStore,
     pub(crate) notifications: NotificationStore,
@@ -123,6 +125,7 @@ pub async fn bind(
     key_exchange: KeyExchangeStore,
     kin: KinStore,
     melee: MeleeStore,
+    harp: HarpStore,
     plaza: PlazaStore,
     pic_albums: PrivateAlbumStore,
     notifications: NotificationStore,
@@ -181,6 +184,7 @@ pub async fn bind(
         key_exchange,
         kin,
         melee,
+        harp,
         plaza,
         pic_albums,
         notifications,
@@ -349,6 +353,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
+        .merge(routes::harp::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::mesh::router(state.clone()))
         .merge(routes::protocol::router(state.clone()))
@@ -593,6 +598,11 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-melee-test-{suffix}.json")),
             )
             .expect("test melee store"),
+            harp: crate::harp::HarpStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-harp-tracks-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-harp-queues-test-{suffix}.json")),
+            )
+            .expect("test harp store"),
             plaza: PlazaStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-topics-test-{suffix}.json")),
                 std::env::temp_dir().join(format!("macksie-posts-test-{suffix}.json")),

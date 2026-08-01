@@ -114,6 +114,7 @@ async fn start_inner(
     let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
     let kin = kin::load_kin_store(base_dir_ref)?;
     let melee = melee::load_melee_store(base_dir_ref)?;
+    let harp = harp::load_harp_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
     let pic_albums = pic::load_private_album_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
@@ -179,6 +180,7 @@ async fn start_inner(
         key_exchange,
         kin,
         melee,
+        harp,
         plaza,
         pic_albums,
         notifications,

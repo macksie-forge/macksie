@@ -187,6 +187,16 @@ pub struct HarpStore {
     queues: Mutex<Vec<Queue>>,
 }
 
+/// Opens Harp's two state files in the Core state directory, mirroring
+/// `melee::load_melee_store`. Tracks and queues are kept in separate files
+/// because a queue is cheap, frequently rewritten ordering data while the
+/// track catalog is the signed content itself.
+pub fn load_harp_store(base_dir: Option<&Path>) -> AppResult<HarpStore> {
+    let dir = crate::paths::state_dir(base_dir)?;
+
+    HarpStore::load_from_paths(dir.join("harp_tracks.json"), dir.join("harp_queues.json"))
+}
+
 impl HarpStore {
     pub fn load_from_paths(tracks_path: PathBuf, queues_path: PathBuf) -> AppResult<Self> {
         let tracks = load_json::<TrackFile>(&tracks_path)?.items;
