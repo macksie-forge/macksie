@@ -1,0 +1,29 @@
+//! Route modules — one file per area of the API, so separate windows can
+//! own separate files and never edit the same route registration.
+//!
+//! ## Contract every route module must follow
+//!
+//! 1. Declare the module here: `pub mod <name>;`.
+//! 2. Own a `pub fn router(state: Arc<AppState>) -> Router` that registers
+//!    this module's *local* (127.0.0.1 dashboard) routes and ends with
+//!    `.with_state(state)`.
+//! 3. If any of those routes are also reachable on the LAN listener, own a
+//!    `pub fn lan_router(state: Arc<AppState>) -> Router` with just that
+//!    safe subset. No LAN route without a deliberate decision.
+//! 4. Use the shared `crate::server::util::{api_error, ApiResult, now_unix}`
+//!    helpers instead of inventing new error/clock shapes.
+//!
+//! `server.rs` composes the two routers by merging every module's `router`
+//! (local) and `lan_router` (LAN); new modules are picked up by adding one
+//! merge line there. Behavior must never change between the pre-split
+//! monolith and this composition — a pure route split.
+
+pub mod com;
+pub mod governance;
+pub mod kin;
+pub mod mesh;
+pub mod pic;
+pub mod plaza;
+pub mod protocol;
+pub mod sanctuary;
+pub mod system;

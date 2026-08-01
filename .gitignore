@@ -36,3 +36,6 @@ deploy/forgejo/secrets/
 
 # Tauri auto-generated capability/schema files (regenerated on build)
 linux-app/gen/
+
+# Aider working files
+.aider*
