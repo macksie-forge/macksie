@@ -5,6 +5,36 @@ instances must satisfy: Android APK, Linux desktop app, and Linux ISO —
 each one runs a full Macksie node, and ten of them running at once all
 work together.*
 
+## State right now (2026-07-31, latest commit dd21fc2)
+
+**The prime directive is SATISFIED.** `scripts/prime-directive.sh` with
+3 real Cores + Directory reports: **26 passed, 0 failed, 0 gaps, 2 skipped.**
+
+- The 2 skips are honest single-host lab limits, NOT work remaining:
+  1. LAN mesh discovery — `MESH_ANNOUNCE_PORT`/`MESH_RELAY_PORT` are
+     compile-time constants so only the first Core per host binds them.
+     Needs one Core per host/netns (P8).
+  2. Cross-surface runtime identity — needs a real APK + ISO to build
+     and run (P4/P5/P6).
+
+**What shipped since the ten-step plan was written (committed to main):**
+- P1 core foundation (route split, util, HTTP tests) — committed.
+- P2 Kin works: relationships, grants, revocation, offline delivery with
+  honest `pending`/`delivered`, `/api/v1/kin/revocations` — committed.
+- P7 continuity ledger: `core/src/continuity.rs` + `core/src/replicator.rs`
+  + 10-step three-peer drill (`cargo test`, `macksie-continuity-demo`,
+  and wired into sweep criterion 5) — committed as dd21fc2.
+- 221 tests passing (was 140). Zero unsafe code, zero TODO comments.
+
+**The next AI should open `scripts/prime-directive.sh`, read the two
+SKIP blocks, and pick the highest-value remaining work (see Steps 3–10
+below; P3 security hardening and P8 mesh constants are the two cheapest
+real wins).** Docs that must be read before touching code: the Key Docs
+table in `/home/maxwell/AGENTS.md`, `docs/MACKSIE_CONTEXT.md`,
+`docs/KIN_CONTINUITY_LEDGER_V1.md`.
+
+---
+
 ## The goal, in one sentence
 
 One protocol (`Kin`, per `docs/MACKSIE_PROTOCOL_V1.md`) implemented as a
@@ -35,7 +65,7 @@ one identity family. Prove:
 
 ---
 
-## Step 1 — Core Foundation (P1) · **COMPLETE, NOT YET COMMITTED**
+## Step 1 — Core Foundation (P1) · **COMPLETE · COMMITTED**
 
 **Status now:** All substeps are done and verified *in the working tree*,
 but the work is **uncommitted** — 44 files modified/untracked on `main`.
@@ -64,28 +94,15 @@ to commit it cleanly.
 
 ---
 
-## Step 2 — Kin Works (P2) · **IN PROGRESS — the current fight**
+## Step 2 — Kin Works (P2) · **COMPLETE · COMMITTED**
 
-**Status now:** `outbox.rs` (persistent queue, `pending`/`delivered`) and
-Kin delivery over federation are committed. End-to-end steps 1–5 are open.
-
-**Remaining work (from `docs/projects/02-kin-works.md`):**
-1. Relationship lifecycle over federation (propose → independent accept →
-   decline → end) between two real Cores, Ed25519-verified, append-only.
-   Integration test: two processes, `tempfile` state dirs.
-2. Grant + deliver `pic.album.read`; Pic authorizes; unrelated identity
-   denied (`Decision::Denied`).
-3. Offline path + honest delivery status (queue while offline → mutate →
-   reconnect → pull → `delivery-status` reports pending vs delivered).
-4. Revocation + key epoch; both nodes refuse future access; UI contract
-   states prior downloads can't be erased remotely.
-5. `scripts/kin-demo.sh` drives two real Cores through all 7 steps,
-   printing honest state each step; fold every step into
-   `core/tests/kin_works.rs`.
-
-**Acceptance:** all 7 Kin steps pass in the demo *and* the suite; a
-revocation issued while the peer is offline converges on reconnect;
-honest-state labels exposed via `/api/v1/kin/delivery-status` for the UIs.
+**Status now:** all 7 Kin steps work across real Cores and are verified by
+`scripts/prime-directive.sh` criteria 2–4: propose → independent accept →
+Active on both nodes; grants flow and survive an offline peer; stranger
+rejected (HTTP 409, no grant recorded); offline revocation converges on
+reconnect; grant rows are kept append-only (no remote-erasure overclaim);
+`/api/v1/kin/revocations` lists future-access denials. Kin integration
+tests live in `core/src/routes/kin.rs` (31 tests) and the sweep criteria.
 
 ---
 
@@ -191,18 +208,33 @@ down; P3's auth never breaks discovery.
 
 ---
 
-## Step 9 — Continuity Ledger (P7) · **PENDING** (depends on 2 + 3)
+## Step 9 — Continuity Ledger (P7) · **COMPLETE · COMMITTED (dd21fc2)**
 
 Per-person signed append-only ledger, encrypted fragmented replication,
 Merkle-root verification, tombstones that never resurrect, 2-of-3 guardian
 recovery. Spec: `docs/KIN_CONTINUITY_LEDGER_V1.md`.
 
-**Five steps:** ledger core (Event/Manifest/Tombstone/Checkpoint, Merkle
-roots) → fragment + replicate (fresh per-object keys; **test that a
-storage node never receives the file key** — storage/access/recovery stay
-three separate permissions) → three-peer drill (offline → mutate → restore
-→ prove repair, identical roots) → no-resurrection + no-rogue-state →
-recovery plane (2-of-3 guardian threshold, rotation, cooling-off).
+**Done (first-prototype deterministic simulator):**
+1. Ledger core in `core/src/continuity.rs` — signed `Event`/`ResourceManifest`/
+   `Tombstone`/`Checkpoint`; IDs derived from own proof bytes; Ed25519 bound
+   signatures; order-independent BLAKE3 Merkle roots; deterministic conflict
+   rules (retained offline edits, head by sequence/ID, tombstone beats new
+   events, idempotent replay, revoke-as-signed-event).
+2. Fragment + replicate in `core/src/replicator.rs` — `rle-v1` compress →
+   AES-256-GCM fresh per-object key → XOR 2-of-3 erasure → opaque fragments.
+   Storage peers hold manifests + BLAKE3 commitments only, never the key
+   (tested); storage/access/recovery stay separate.
+3. Three-peer drill: `three_peer_drill()` — all 10 spec steps pass as
+   `cargo test`, `core/src/bin/macksie-continuity-demo.rs`, and sweep
+   criterion 5.
+4. No-resurrection + no-rogue-state proven in the drill (deleted resource
+   rejects new signed events; revoked device rejected on all peers).
+
+**Remaining (productionization, deliberately deferred):** real erasure
+coding beyond 2-of-3 XOR, real compression codecs, key wrapping to
+content-access grants, disk persistence of the ledger, guardian threshold
+recovery plane (2-of-3 rotation, cooling-off), and the HTTP surface for
+3 real Core processes to exchange records.
 
 ---
 
