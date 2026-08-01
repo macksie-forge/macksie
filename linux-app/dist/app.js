@@ -11,26 +11,39 @@ const API = `${CORE_BASE}/api/v1`;
 /* [slug, name, one-line purpose, sigil]. Sigils are deliberately drawn from
  * the well-covered symbol blocks — a ward that renders as a tofu box on
  * someone else's machine is not a ward, it is a bug. */
+/* [slug, name, one-line purpose, sigil, rail tag].
+ *
+ * Sigils are deliberately drawn from the well-covered symbol blocks — a ward
+ * that renders as a tofu box on someone else's machine is not a ward, it is a
+ * bug. Rail tags are the two-word form from the concept art; where the art's
+ * tag and this Core's actual behaviour disagree, the behaviour wins. */
 const WARDS = [
-  ["manor", "Manor", "Your digital home and front door.", "⌂"],
-  ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰"],
-  ["herald", "Herald", "Calls, messages, video and meetings, unified.", "☎"],
-  ["portrait", "Portrait", "Photos, albums, and a gallery worth keeping.", "☺"],
-  ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖"],
-  ["vault", "Vault", "Your own cloud, synced across your own devices.", "♜"],
-  ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost.", "⚓"],
-  ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀"], // no agenda, just protocol
-  ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫"],
-  ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time.", "▶"],
-  ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all.", "⚡"],
-  ["patronage", "Patronage", "Crowdfunding and bounties, person to person.", "♥"],
-  ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑"],
-  ["guild", "Guild", "The plugin and extension system for the whole platform.", "⚙"],
-  ["melee", "Melee", "Gaming, emulation and the arcade of old.", "⚔"],
-  ["sentinel", "Sentinel", "Home cameras, watching over your place.", "◉"],
-  ["chronicle", "Chronicle", "News, aggregated and ranked by the community.", "▤"],
-  ["forge", "Forge", "Self-hosted git, one repo per identity.", "⚒"],
+  ["manor", "Manor", "Your digital home and front door.", "⌂", "Digital Estate"],
+  ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰", "Social Square"],
+  ["herald", "Herald", "Calls, messages, video and meetings, unified.", "☎", "Calls & Meetings"],
+  ["portrait", "Portrait", "Photos, albums, and a gallery worth keeping.", "☺", "Identity & Gallery"],
+  ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖", "Governance"],
+  ["vault", "Vault", "Your own cloud, synced across your own devices.", "♜", "Assets & Keys"],
+  ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost.", "⚓", "Backup & Continuity"],
+  ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
+  ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫", "Create & Share"],
+  ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time.", "▶", "Clips & Culture"],
+  ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all.", "⚡", "Funds & Balance"],
+  ["patronage", "Patronage", "Crowdfunding and bounties, person to person.", "♥", "Support Creators"],
+  ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑", "Market & Auctions"],
+  ["guild", "Guild", "The plugin and extension system for the whole platform.", "⚙", "Plugins & Extensions"],
+  ["melee", "Melee", "Gaming, emulation and the arcade of old.", "⚔", "Games & Arcade"],
+  ["sentinel", "Sentinel", "Home cameras, watching over your place.", "◉", "Security & Trust"],
+  ["chronicle", "Chronicle", "News, aggregated and ranked by the community.", "▤", "News & Ranking"],
+  ["forge", "Forge", "Self-hosted git, one repo per identity.", "⚒", "Code & Repos"],
 ];
+
+/* U+FE0E asks for the text presentation of a symbol. Without it the system
+ * emoji font grabs ☎ ⚓ ⚔ and friends and renders them in full colour, which
+ * blows a hole straight through the gold-on-black contract. */
+function textGlyph(glyph) {
+  return glyph + "\uFE0E";
+}
 
 /* ------------------------------------------------------------------ *
  *  state
@@ -180,6 +193,26 @@ function setCorePill() {
     pill.dataset.state = "unknown";
     pill.textContent = "CORE …";
   }
+  setSideUser();
+}
+
+/* The rail's user card. It shows the identity Core reports and nothing else —
+ * no avatar art, no follower counts, no "Pro" chip we cannot back up. */
+function setSideUser() {
+  const name = document.getElementById("side-user-name");
+  const handle = document.getElementById("side-user-handle");
+  const dot = document.getElementById("side-user-state");
+  if (!name || !handle || !dot) return;
+  const identity = state.identity?.identity || "";
+  if (identity) {
+    name.textContent = identity.split(".")[0].toUpperCase();
+    handle.textContent = identity;
+  } else {
+    name.textContent = "IDENTITY";
+    handle.textContent = state.errors.health ? "Core offline" : "checking Core…";
+  }
+  dot.dataset.state = state.errors.health ? "error" : state.health?.status === "ok" ? "ok" : "unknown";
+  dot.title = state.errors.health ? "This node is not answering" : state.health?.status === "ok" ? "This node is online" : "Node state unknown";
 }
 
 /* ------------------------------------------------------------------ *
@@ -351,6 +384,7 @@ function render() {
   });
   renderWardRail(route);
   setSystemWard(route);
+  setWardDrawer(false); // walking into a ward always closes the launcher
   const el = document.getElementById("page");
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
@@ -455,6 +489,13 @@ function bindShell() {
       setWardDrawer(false);
       return;
     }
+    // "/" focuses search, the way the system bar advertises — unless you are
+    // already typing somewhere.
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) {
+      event.preventDefault();
+      openModuleSearch();
+      return;
+    }
     if (event.key === "F11") {
       event.preventDefault();
       shellInvoke("toggle_fullscreen");
@@ -484,12 +525,25 @@ function wardState(slug) {
 
 function renderWardRail(route) {
   const rail = document.getElementById("ward-rail");
-  if (!rail) return;
   const here = activeWardSlug(route);
-  rail.innerHTML = `${WARDS.map(([slug, name, subtitle, sigil]) => {
-    const active = slug === here;
-    return `<a class="rail-ward${active ? " active" : ""}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}" title="${escapeHtml(subtitle)}"><span aria-hidden="true">${sigil}</span><b>${escapeHtml(name)}</b></a>`;
-  }).join("")}<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS &mdash; GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
+  const href = (slug) => (slug === "manor" ? "#/" : `#/ward/${slug}`);
+
+  // The standing rail: every ward one click away, named and explained.
+  if (rail) {
+    rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>Launcher &amp; Status</small></span></a>` +
+      WARDS.map(([slug, name, subtitle, sigil, tag]) =>
+      `<a class="side-ward${slug === here ? " active" : ""}" href="${href(slug)}" title="${escapeHtml(subtitle)}"><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`
+    ).join("") +
+      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN ACCESS</b><small>Grants &amp; Revocations</small></span></a>`;
+  }
+
+  // The same rail, folded into tiles for the drawer.
+  const drawer = document.getElementById("drawer-rail");
+  if (drawer) {
+    drawer.innerHTML = WARDS.map(([slug, name, subtitle, sigil]) =>
+      `<a class="rail-ward${slug === here ? " active" : ""}" href="${href(slug)}" title="${escapeHtml(subtitle)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`
+    ).join("") + `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS &mdash; GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
+  }
 }
 
 function renderModules() {
@@ -498,7 +552,7 @@ function renderModules() {
     <label class="module-search"><span>SEARCH WARDS</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">18 shown</small></label>
     <div class="module-grid">${WARDS.map(([slug, name, subtitle, sigil], index) => {
       const [label, tone] = wardState(slug);
-      return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-sigil" aria-hidden="true">${sigil}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
+      return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-sigil" aria-hidden="true">${textGlyph(sigil)}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
     }).join("")}</div>`;
 }
 
@@ -509,7 +563,7 @@ function renderWard(slug) {
   const [label, tone, evidence] = wardState(slug);
   return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
     ${renderCoreBanner()}
-    <section class="ward-stage"><div class="ward-sigil" aria-hidden="true">${sigil}</div><div><h2>${escapeHtml(label)}</h2><p>${escapeHtml(evidence)}</p><p class="honest-note">No concept portraits, balances, rankings, media, or activity are being presented as real. This surface will fill only from signed local state and attached modules.</p></div></section>
+    <section class="ward-stage"><div class="ward-sigil" aria-hidden="true">${textGlyph(sigil)}</div><div><h2>${escapeHtml(label)}</h2><p>${escapeHtml(evidence)}</p><p class="honest-note">No concept portraits, balances, rankings, media, or activity are being presented as real. This surface will fill only from signed local state and attached modules.</p></div></section>
     <div class="grid"><article class="card"><h3>Authority boundary</h3><p>Every durable cross-module action uses a typed resource reference plus an explicit Kin grant. This Ward cannot silently read another Ward’s data.</p></article><article class="card"><h3>Local state</h3><p>${state.errors.health ? "Core is unavailable; cached presentation remains reachable." : "Core evidence was checked on this device."}</p></article><article class="card"><h3>Implementation</h3><p>${escapeHtml(evidence)}</p></article></div>
     <div class="item-actions"><a class="btn" href="#/modules">All modules</a>${slug === "beacon" ? `<a class="btn secondary" href="#/kin">Pair and trust</a>` : ""}</div>`;
 }

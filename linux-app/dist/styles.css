@@ -45,6 +45,10 @@
   /* shell — the frameless chrome Macksie draws for itself */
   --systembar-h: 46px;
   --dock-h: 72px;
+
+  /* ward sigils: monochrome symbol faces only, never the colour emoji font */
+  --font-sigil: "DejaVu Sans", "Noto Sans Symbols 2", "Noto Sans Symbols2",
+                "Symbola", "FreeSerif", sans-serif;
 }
 
 * {
@@ -81,6 +85,33 @@ body {
 a {
   color: var(--gold);
   text-decoration: none;
+}
+
+/* Even the scrollbars belong to the keep. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3520 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #322d1c;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-dim);
+  background-clip: content-box;
 }
 
 a:hover {
@@ -120,8 +151,54 @@ a:hover {
   50%      { opacity: 1;    filter: drop-shadow(0 0 5px rgba(245, 185, 22, 0.55)); }
 }
 
-.system-ward {
+/* Desktop search: the wide field from the concept art. It is a button, not an
+   input — the real filter lives on the Modules page and this hands off to it. */
+.global-search {
   display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, 46vw);
+  padding: 7px 12px;
+  border: 1px solid #332d1a;
+  border-radius: 999px;
+  background: #0a0b0a;
+  color: var(--text-faint);
+  font: 11px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.global-search:hover,
+.global-search:focus-visible {
+  border-color: var(--gold-mid);
+  color: var(--text-dim);
+}
+
+.global-search .search-glyph {
+  color: var(--gold);
+  opacity: 0.75;
+  font-size: 13px;
+}
+
+.global-search .search-label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.global-search kbd {
+  padding: 1px 6px;
+  border: 1px solid #3b3320;
+  border-radius: 3px;
+  color: var(--text-faint);
+  font: 10px var(--font-mono);
+}
+
+.system-ward {
+  display: none;
   align-items: center;
   gap: 9px;
   color: var(--text);
@@ -758,6 +835,157 @@ body::before {
   color: var(--gold);
 }
 
+/* ---------- the standing rail ---------- */
+
+.shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.ward-sidebar {
+  flex: 0 0 214px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #070807;
+  border-right: 1px solid var(--gold-dim);
+}
+
+.ward-rail {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 8px 12px;
+}
+
+.side-ward {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  margin-bottom: 1px;
+  border-left: 2px solid transparent;
+  border-radius: 2px;
+  color: #9a9382;
+  transition: color 110ms ease, background 110ms ease;
+}
+
+.side-glyph {
+  flex: 0 0 20px;
+  color: var(--gold);
+  font-family: var(--font-sigil);
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.side-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.side-text b {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.side-text small {
+  color: var(--text-faint);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-ward:hover {
+  color: var(--text);
+  text-decoration: none;
+  background: rgba(245, 185, 22, 0.05);
+}
+
+.side-ward:hover .side-glyph {
+  opacity: 0.9;
+}
+
+.side-ward.active {
+  color: var(--gold);
+  text-decoration: none;
+  border-left-color: var(--gold);
+  background: linear-gradient(90deg, rgba(245, 185, 22, 0.14), transparent 82%);
+}
+
+.side-ward.active .side-glyph {
+  opacity: 1;
+}
+
+.side-launcher {
+  margin-bottom: 6px;
+}
+
+.ward-sidebar .rail-kin {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #2f2918;
+  border-radius: 0;
+}
+
+/* Whoever this node says you are — no avatar art, no counts we can't back. */
+.side-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-top: 1px solid var(--gold-dim);
+  background: #0a0b0a;
+}
+
+.side-avatar {
+  flex: 0 0 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold-mid);
+  border-radius: 50%;
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.side-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.side-user-text strong {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.side-user-text small {
+  color: var(--text-faint);
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-user-state {
+  margin-left: auto;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.side-user-state[data-state="ok"]      { color: var(--green); }
+.side-user-state[data-state="error"]   { color: var(--red); }
+.side-user-state[data-state="unknown"] { color: var(--text-faint); }
+
 /* ---------- ward drawer (the app launcher that rises from the dock) ---------- */
 
 .ward-drawer {
@@ -768,6 +996,14 @@ body::before {
 
 .ward-drawer[hidden] {
   display: none;
+}
+
+/* The drawer is the narrow shell's stand-in for the standing rail. Where the
+   rail exists, the drawer must not — it would hang over a dock that is gone. */
+@media (min-width: 901px) {
+  .ward-drawer {
+    display: none;
+  }
 }
 
 .drawer-scrim {
@@ -824,7 +1060,7 @@ body::before {
   letter-spacing: 0.16em;
 }
 
-.ward-rail {
+.drawer-rail {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 8px;
@@ -852,6 +1088,7 @@ body::before {
 
 .rail-ward span {
   color: var(--gold);
+  font-family: var(--font-sigil);
   font-size: 20px;
   line-height: 1;
   opacity: 0.72;
@@ -875,7 +1112,7 @@ body::before {
   opacity: 1;
 }
 
-.rail-kin {
+.drawer-rail .rail-kin {
   grid-column: 1 / -1;
   display: block;
   margin-top: 4px;
@@ -886,8 +1123,8 @@ body::before {
   letter-spacing: 0.14em;
 }
 
-.rail-kin.active,
-.rail-kin:hover {
+.drawer-rail .rail-kin.active,
+.drawer-rail .rail-kin:hover {
   color: var(--gold);
   text-decoration: none;
 }
@@ -901,7 +1138,7 @@ body::before {
   margin: 0 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 26px 28px calc(var(--dock-h) + 28px);
+  padding: 26px 28px 34px;
 }
 
 /* Wards are rooms you walk into, not documents that reload. */
@@ -937,7 +1174,7 @@ body::before {
 
 .module-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
   gap: 10px;
 }
 
@@ -1027,6 +1264,7 @@ body::before {
 
 .module-sigil {
   color: var(--gold);
+  font-family: var(--font-sigil);
   font-size: 32px;
   line-height: 1;
   opacity: 0.86;
@@ -1068,7 +1306,7 @@ body::before {
 
 .ward-sigil {
   color: var(--gold);
-  font: 104px var(--font-mono);
+  font: 104px var(--font-sigil);
   line-height: 1;
   text-align: center;
   opacity: 0.82;
@@ -1088,17 +1326,19 @@ body::before {
   padding-left: 12px;
 }
 
-/* ---------- the dock — the one permanent thing on screen ---------- */
+/* ---------- the dock ----------
+   The phone shell's permanent nav. Wide screens use the standing rail
+   instead, exactly as the concept art has it. */
 
 .bottom-dock {
   position: fixed;
   z-index: 50;
   inset: auto 0 0 0;
   height: var(--dock-h);
-  display: grid;
+  display: none;
   grid-template-columns: repeat(5, 1fr);
   align-items: stretch;
-  background: linear-gradient(180deg, rgba(9, 10, 9, 0.97), rgba(4, 5, 4, 0.99));
+  background: linear-gradient(180deg, #0a0b0a, #040504);
   border-top: 1px solid var(--gold-mid);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
 }
@@ -1178,11 +1418,17 @@ body::before {
   }
 
   .brand-text,
-  .top-action {
+  .global-search,
+  .ward-sidebar {
     display: none;
   }
 
+  .bottom-dock {
+    display: grid;
+  }
+
   .system-ward {
+    display: flex;
     justify-content: center;
     font-size: 11px;
     letter-spacing: 0.2em;
@@ -1244,7 +1490,7 @@ body::before {
     gap: 10px;
   }
 
-  .ward-rail {
+  .drawer-rail {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   }
 }
