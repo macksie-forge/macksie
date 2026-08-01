@@ -55,6 +55,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/kin/grants/{grant_id}/revoke",
             post(revoke_kin_grant),
         )
+        .route("/api/v1/kin/revocations", get(list_kin_revocations))
         .route(
             "/api/v1/kin/relationships",
             get(list_kin_relationships).post(propose_kin_relationship),
@@ -347,6 +348,21 @@ pub(crate) async fn list_kin_grants(State(state): State<Arc<AppState>>) -> ApiRe
     state
         .kin
         .grants()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+/// Lists every revocation this Core has accepted — its own and ones received
+/// from other identities. This is the honest-state surface for "revoked for
+/// future access": a grant row stays in the ledger (append-only, so prior
+/// downloads are never erased), but its revocation id in this list means
+/// future access is denied by [`KinStore::authorize`].
+pub(crate) async fn list_kin_revocations(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Vec<Revocation>> {
+    state
+        .kin
+        .revocations()
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
