@@ -28,10 +28,37 @@ pub fn load_identity(base_dir: Option<&Path>) -> AppResult<Identity> {
     load_or_create_identity(&path, &username, node_name)
 }
 
+/// TLD for an identity that has not been registered with any Directory.
+///
+/// A Core must be able to create an identity with no network, no Directory
+/// and nobody's permission — that is what local-first means, and it is what
+/// makes offline account recovery from removable media possible at all.
+/// Minting every new identity under `macksie.com` put every user inside one
+/// operator's namespace, which contradicts the charter rule that Kin never
+/// becomes a central identity provider.
+///
+/// `protocol/IDENTITY.md` §2.1 and §2.3 always specified this; the code
+/// simply did not implement it.
+pub const STARTER_TLD: &str = "local";
+
+/// True for an identity that has not yet been registered with a Directory.
+///
+/// Callers should use this rather than string-matching a TLD, and should
+/// treat it as "cannot federate yet", never as "invalid".
+pub fn is_starter_identity(identity: &str) -> bool {
+    identity
+        .rsplit('.')
+        .next()
+        .is_some_and(|tld| tld == STARTER_TLD)
+}
+
 fn load_or_create_identity(path: &Path, username: &str, node_name: &str) -> AppResult<Identity> {
     if !path.exists() {
         let identity = Identity {
-            identity: format!("{username}.macksie.com"),
+            // Starter identity: offline, unregistered, owned by nobody but
+            // this device. It becomes a federated name when the user
+            // chooses a Directory — not before, and not by default.
+            identity: format!("{username}.macksie.{STARTER_TLD}"),
             node_name: node_name.to_string(),
             display_name: username.to_string(),
         };
@@ -93,6 +120,29 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn a_new_identity_is_a_local_starter_not_a_macksie_com_name() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("identity.json");
+
+        let identity = load_or_create_identity(&path, "maxwell", "megadesk").expect("create");
+
+        assert_eq!(
+            identity.identity, "maxwell.macksie.local",
+            "a Core must be able to mint an identity with no Directory and \
+             nobody's permission; defaulting to macksie.com put every user \
+             inside one operator's namespace"
+        );
+        assert!(is_starter_identity(&identity.identity));
+    }
+
+    #[test]
+    fn a_registered_identity_is_not_a_starter() {
+        assert!(!is_starter_identity("maxwell.macksie.com"));
+        assert!(!is_starter_identity("me.example.org"));
+        assert!(is_starter_identity("maxwell.macksie.local"));
+    }
+
+    #[test]
     fn creates_and_reloads_starter_identity() {
         let directory = tempdir().expect("temporary directory");
         let path = directory.path().join("macksie/identity.json");
@@ -102,7 +152,7 @@ mod tests {
 
         let loaded = load_or_create_identity(&path, "ignored", "ignored").expect("load identity");
 
-        assert_eq!(created.identity, "maxwell.macksie.com");
+        assert_eq!(created.identity, "maxwell.macksie.local");
         assert_eq!(created.node_name, "megadesk");
         assert_eq!(created.display_name, "maxwell");
         assert_eq!(loaded, created);
