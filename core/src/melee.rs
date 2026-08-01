@@ -5,9 +5,17 @@
 //! session for game X at address Y" so that identity's other devices can
 //! find it without manually sharing an IP. The actual netplay connection
 //! (e.g. a RetroArch instance) is direct between players' own emulators;
-//! each player supplies their own ROM locally. First concrete use case:
-//! racing games, per the "Macksie Arcade betting feature" vision notes —
-//! this module is just session discovery, not the betting layer itself.
+//! each player supplies their own ROM locally.
+//!
+//! Earlier vision notes described an "Arcade betting feature" and this
+//! comment used to point at it. **That direction is withdrawn** — see
+//! `docs/ARCADE_V1.md`. Real-money wagering is not being built: no wager
+//! escrow, no automated settlement, no payouts derived from match results.
+//! Bitcoin's place in Arcade is voluntary tips and server funding, kept
+//! structurally separate from outcomes.
+//!
+//! This module is session discovery, and is the foundation the Arcade room
+//! and presence layer extends.
 
 use crate::error::AppResult;
 use crate::paths::state_dir;
