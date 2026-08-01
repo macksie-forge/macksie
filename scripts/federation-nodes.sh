@@ -88,7 +88,10 @@ SVC
     fi
 
     echo "Core on $node is healthy:"
-    ssh -o ConnectTimeout=8 "$node" "curl -fsS http://127.0.0.1:7331/api/v1/pairing/info"
+    # pairing/info is a protected local route; carry the node's bearer token.
+    ssh -o ConnectTimeout=8 "$node" \
+        "curl -fsS -H 'Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)' \
+         http://127.0.0.1:7331/api/v1/pairing/info"
     echo
 }
 

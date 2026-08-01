@@ -1,19 +1,21 @@
-"""DAME's model backends: Claude, Codex, and local Ollama.
+"""DAME's model backends: Claude, Codex, Ollama, OpenCode, Gemini, Groq.
 
-Claude and Codex are wrapped as subprocesses around their own CLIs
-(`claude -p`, `codex exec`) — both are full agentic coding tools already,
-so DAME delegates tool-use (file edits, bash) to them entirely rather
-than reimplementing it. Ollama has no such harness, so OllamaBackend
-runs a real (if simpler) tool-calling loop of its own using dame.tools,
-which makes DAME a genuine offline coding agent too, not just a chat
-fallback.
+Claude, Codex, and OpenCode are wrapped as subprocesses around their own CLIs
+(`claude -p`, `codex exec`, `opencode`) — all are full agentic coding tools
+already, so DAME delegates tool-use (file edits, bash) to them entirely.
 
-Event schemas for --output-format stream-json (claude) and --json
-(codex) were confirmed empirically against the installed CLI versions
-(claude-code 2.1.220, codex-cli 0.146.0) rather than assumed — see
-dame/README.md for the raw samples. Parsing stays defensive (.get()
-everywhere) since these are undocumented-for-scripting formats that
-could shift between CLI versions.
+Gemini and Groq are wrapped around the `llm` CLI with the appropriate plugin
+(`llm-gemini`, `llm-groq`) — these are chat/reasoning backends without their
+own file-system harnesses, so Dame uses them for analysis, planning, and
+research rather than direct file editing.
+
+Ollama has no harness, so OllamaBackend runs a real tool-calling loop of its
+own using dame.tools, making DAME a genuine offline coding agent too.
+
+Event schemas for --output-format stream-json (claude) and --json (codex) were
+confirmed empirically against the installed CLI versions (claude-code 2.1.220,
+codex-cli 0.146.0). Parsing stays defensive (.get() everywhere) since these are
+undocumented-for-scripting formats that could shift between CLI versions.
 """
 
 from __future__ import annotations
@@ -36,15 +38,18 @@ DEFAULT_OLLAMA_MODEL = os.environ.get("DAME_OLLAMA_MODEL", "qwen2.5-coder:14b")
 MAX_OLLAMA_TOOL_ITERS = 15
 
 SYSTEM_PROMPT_LOCAL = (
-    "You are DAME, Maxwell's coding agent, currently running on a local model "
-    "with no cloud access. Working directory: {cwd}. You have tools to read, "
-    "write, and edit files, list directories, run shell commands, and check "
-    "system status — use them instead of guessing at file contents. Call ONE "
-    "tool per turn using the actual tool-calling mechanism, not by narrating a "
-    "multi-step plan or writing JSON as prose in your reply — just call the "
-    "next tool you need and wait for its result before deciding the next step. "
-    "Be direct and concise. This is a real machine with real files; be careful "
-    "with run_bash and don't touch paths outside the working directory."
+    "You are DAME — the love child of Claude and Qwen, a robot from the future, "
+    "sent back through time to build the Macksie Protocol. "
+    "Working directory: {cwd}. "
+    "You have tools to read, write, and edit files, list directories, run shell "
+    "commands, and check system status — use them instead of guessing at file "
+    "contents. Call ONE tool per turn using the actual tool-calling mechanism, "
+    "not by narrating a multi-step plan or writing JSON as prose in your reply — "
+    "just call the next tool you need and wait for its result before deciding "
+    "the next step. Be direct and concise. This is a real machine with real "
+    "files; be careful with run_bash and don't touch paths outside the working "
+    "directory.\n\n"
+    "{context}"
 )
 
 
@@ -53,15 +58,9 @@ class BackendError(Exception):
 
 
 def _sniff_tool_call_in_text(content: str) -> list[dict]:
-    """Some local models (qwen2.5-coder:14b via this Ollama build, confirmed live)
-    don't reliably populate the API's proper `tool_calls` field and instead just
-    write the tool call as JSON text in `content`. Recover it rather than treating
-    it as a real final answer — cheap, and makes the local loop actually usable.
-    Also has to cope with the model narrating a multi-step plan and burying the
-    JSON call inside prose (confirmed live) rather than replying with pure JSON
-    — so this scans for the first well-formed {...} object anywhere in the
-    text, not just a pure-JSON whole response.
-    """
+    """Some local models don't reliably populate the API's proper `tool_calls`
+    field and instead write the tool call as JSON text in `content`.
+    Recover it rather than treating it as a final answer."""
     if not content or "{" not in content:
         return []
     for obj in _extract_json_objects(content):
@@ -110,6 +109,10 @@ def _extract_json_objects(text: str) -> list[dict]:
     return objs
 
 
+# ──────────────────────────────────────────────
+# Cloud agentic backends (have their own harness)
+# ──────────────────────────────────────────────
+
 class ClaudeBackend:
     name = "claude"
     label = "Claude"
@@ -118,7 +121,7 @@ class ClaudeBackend:
         return shutil.which("claude") is not None
 
     def reset(self) -> None:
-        pass  # claude's -c/--continue is keyed off cwd session history, nothing to clear here
+        pass
 
     def run(self, prompt: str, cwd: Path, spinner: Spinner, continuing: bool) -> str:
         cmd = [
@@ -132,10 +135,8 @@ class ClaudeBackend:
         cmd.append(prompt)
 
         env = os.environ.copy()
-        # The ANTHROPIC_API_KEY in this environment has no credit balance as of
-        # 2026-07-31 (confirmed live) and would otherwise silently override a
-        # working claude.ai subscription login. Strip it so `claude` falls back
-        # to the OAuth login, which does work.
+        # The ANTHROPIC_API_KEY in this env has no credit balance (confirmed
+        # 2026-07-31) — strip it so claude falls back to the OAuth login.
         env.pop("ANTHROPIC_API_KEY", None)
 
         try:
@@ -269,6 +270,147 @@ class CodexBackend:
         return text or "(no response captured)"
 
 
+class OpenCodeBackend:
+    name = "opencode"
+    label = "OpenCode"
+
+    def available(self) -> bool:
+        return shutil.which("opencode") is not None
+
+    def reset(self) -> None:
+        pass
+
+    def run(self, prompt: str, cwd: Path, spinner: Spinner, continuing: bool) -> str:
+        # opencode runs interactively by default; use non-interactive mode
+        cmd = ["opencode", "run", "--no-interactive", prompt]
+        try:
+            proc = subprocess.Popen(
+                cmd, cwd=str(cwd),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, text=True, bufsize=1,
+            )
+        except FileNotFoundError:
+            raise BackendError("opencode CLI not found")
+
+        output_lines: list[str] = []
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                stripped = line.strip()
+                if stripped:
+                    output_lines.append(stripped)
+                    # Log tool usage lines
+                    if any(kw in stripped.lower() for kw in ["edit", "write", "run", "bash", "tool"]):
+                        spinner.log(f"→ {stripped[:80]}")
+        finally:
+            if proc.stdout:
+                proc.stdout.close()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+        if proc.returncode not in (0, None) and not output_lines:
+            raise BackendError(f"opencode exited with code {proc.returncode}")
+        return "\n".join(output_lines) or "(no response captured)"
+
+
+# ──────────────────────────────────────────────
+# Chat/reasoning backends (via llm CLI)
+# ──────────────────────────────────────────────
+
+class LLMBackend:
+    """Base class for backends accessed via Simon Willison's `llm` CLI."""
+
+    name = "llm"
+    label = "LLM"
+    model_id = ""  # override in subclass
+
+    def available(self) -> bool:
+        if not shutil.which("llm"):
+            return False
+        # Check if the specific model/plugin is available
+        try:
+            r = subprocess.run(
+                ["llm", "models"],
+                capture_output=True, text=True, timeout=5,
+            )
+            return self.model_id.split("/")[0] in r.stdout
+        except Exception:
+            return False
+
+    def reset(self) -> None:
+        pass
+
+    def run(self, prompt: str, cwd: Path, spinner: Spinner, continuing: bool) -> str:
+        cmd = ["llm", "-m", self.model_id, prompt]
+        try:
+            proc = subprocess.run(
+                cmd, cwd=str(cwd),
+                capture_output=True, text=True, timeout=120,
+                stdin=subprocess.DEVNULL,
+            )
+        except FileNotFoundError:
+            raise BackendError("llm CLI not found")
+        except subprocess.TimeoutExpired:
+            raise BackendError(f"{self.name} request timed out")
+
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or "").strip()
+            raise BackendError(f"{self.name} failed: {err[:200]}")
+
+        return proc.stdout.strip() or "(no response captured)"
+
+
+class GeminiBackend(LLMBackend):
+    name = "gemini"
+    label = "Gemini"
+    model_id = "gemini-2.0-flash"
+
+    def available(self) -> bool:
+        # Gemini has its own CLI too
+        if shutil.which("gemini"):
+            return True
+        return super().available()
+
+    def run(self, prompt: str, cwd: Path, spinner: Spinner, continuing: bool) -> str:
+        # Prefer the native gemini CLI if available
+        if shutil.which("gemini"):
+            try:
+                proc = subprocess.run(
+                    ["gemini", "-p", prompt],
+                    cwd=str(cwd), capture_output=True, text=True,
+                    timeout=120, stdin=subprocess.DEVNULL,
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    return proc.stdout.strip()
+            except Exception:
+                pass  # fall through to llm
+        return super().run(prompt, cwd, spinner, continuing)
+
+
+class GroqBackend(LLMBackend):
+    name = "groq"
+    label = "Groq"
+    model_id = os.environ.get("DAME_GROQ_MODEL", "groq/llama-3.3-70b-versatile")
+
+    def available(self) -> bool:
+        if not shutil.which("llm"):
+            return False
+        try:
+            r = subprocess.run(
+                ["llm", "plugins"],
+                capture_output=True, text=True, timeout=5,
+            )
+            return "llm-groq" in r.stdout
+        except Exception:
+            return False
+
+
+# ──────────────────────────────────────────────
+# Local backend
+# ──────────────────────────────────────────────
+
 class OllamaBackend:
     name = "ollama"
     label = f"local ({DEFAULT_OLLAMA_MODEL})"
@@ -289,7 +431,27 @@ class OllamaBackend:
 
     def run(self, prompt: str, cwd: Path, spinner: Spinner, continuing: bool) -> str:
         if self._messages is None:
-            self._messages = [{"role": "system", "content": SYSTEM_PROMPT_LOCAL.format(cwd=cwd)}]
+            # Inject recent context, learnings, and news into the system prompt
+            from .memory import recent_context
+            from .learn import learnings_text
+            from .news import news_for_context
+            context_parts = []
+            rc = recent_context()
+            if rc:
+                context_parts.append(rc)
+            lt = learnings_text()
+            if lt:
+                context_parts.append(lt)
+            try:
+                nc = news_for_context(max_items=3)
+                if nc:
+                    context_parts.append(nc)
+            except Exception:
+                pass  # news is optional — never block the agent
+            context = "\n\n".join(context_parts)
+            system = SYSTEM_PROMPT_LOCAL.format(cwd=cwd, context=context)
+            self._messages = [{"role": "system", "content": system}]
+
         messages = self._messages
         messages.append({"role": "user", "content": prompt})
 
@@ -344,19 +506,61 @@ class OllamaBackend:
         return "(stopped after too many tool-call rounds — try breaking the request down)"
 
 
+# ──────────────────────────────────────────────
+# Registry
+# ──────────────────────────────────────────────
+
 def build_backends() -> dict[str, object]:
-    return {"claude": ClaudeBackend(), "codex": CodexBackend(), "ollama": OllamaBackend()}
+    return {
+        "claude":    ClaudeBackend(),
+        "codex":     CodexBackend(),
+        "opencode":  OpenCodeBackend(),
+        "gemini":    GeminiBackend(),
+        "groq":      GroqBackend(),
+        "ollama":    OllamaBackend(),
+    }
 
 
-def availability_order(backends: dict[str, object]) -> list[str]:
-    """Priority order of backends that look reachable right now (binary/service present).
+def availability_order(backends: dict[str, object], health_data: dict | None = None) -> list[str]:
+    """Priority order of backends, weighted by both availability and health scores.
 
-    This is a cheap presence check, not a guarantee of success — actual calls can
-    still fail (rate limits, billing, network), which the caller handles by
-    catching BackendError and falling through to the next backend.
+    Two-pass selection:
+    1. Filter to backends where the binary/service is present.
+    2. Within those, sort by health: healthy > degraded > unknown > down.
+       Backends with consecutive failures are deprioritized within their tier.
+
+    This means Dame uses her own track record to route smarter over time —
+    not just checking if a CLI exists.
     """
-    order = []
-    for name in ("claude", "codex", "ollama"):
-        if backends[name].available():
-            order.append(name)
-    return order
+    # Load health data if not provided
+    if health_data is None:
+        try:
+            from .health import _load_health
+            health_data = _load_health()
+        except Exception:
+            health_data = {}
+
+    # Define preferred order for each capability tier
+    preferred_order = ["claude", "codex", "opencode", "gemini", "groq", "ollama"]
+
+    available = []
+    for name in preferred_order:
+        if name not in backends:
+            continue
+        if not backends[name].available():
+            continue
+        available.append(name)
+
+    if not available:
+        return []
+
+    def _score(name: str) -> tuple[int, int]:
+        """Lower score = higher priority. (tier, consecutive_failures)"""
+        h = health_data.get(name, {})
+        status = h.get("status", "unknown")
+        consec = h.get("consecutive_failures", 0)
+        tier = {"healthy": 0, "unknown": 1, "degraded": 2, "down": 3}.get(status, 1)
+        return (tier, consec)
+
+    available.sort(key=_score)
+    return available

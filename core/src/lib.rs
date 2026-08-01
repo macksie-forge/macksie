@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod backup;
 pub mod calendar;
 pub mod com;
@@ -87,6 +88,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     let appeals = governance::load_appeal_store(base_dir_ref)?;
     let outbox = outbox::load_outbox_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
+    let auth = auth::AuthState::load_or_create(base_dir_ref)?;
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
 
@@ -162,6 +164,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         federation,
         sibling_cache,
         mesh_peers,
+        auth,
     )
     .await?;
 

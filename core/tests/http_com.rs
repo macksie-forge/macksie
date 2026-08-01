@@ -9,7 +9,10 @@ use serde_json::Value;
 #[tokio::test]
 async fn pairing_info_exposes_public_information() {
     let core = common::TestCore::spawn().await;
-    let response = reqwest::get(format!("{}/api/v1/pairing/info", core.url))
+    let response = reqwest::Client::new()
+        .get(format!("{}/api/v1/pairing/info", core.url))
+        .bearer_auth(core.token())
+        .send()
         .await
         .expect("GET /api/v1/pairing/info");
 
@@ -26,6 +29,7 @@ async fn pairing_start_returns_a_six_digit_code() {
     let core = common::TestCore::spawn().await;
     let response = reqwest::Client::new()
         .post(format!("{}/api/v1/pairing/start", core.url))
+        .bearer_auth(core.token())
         .send()
         .await
         .expect("POST /api/v1/pairing/start");
@@ -41,7 +45,10 @@ async fn pairing_start_returns_a_six_digit_code() {
 #[tokio::test]
 async fn federated_message_rejected_when_federation_unconfigured() {
     let core = common::TestCore::spawn().await;
-    let identity: Value = reqwest::get(format!("{}/api/v1/identity", core.url))
+    let identity: Value = reqwest::Client::new()
+        .get(format!("{}/api/v1/identity", core.url))
+        .bearer_auth(core.token())
+        .send()
         .await
         .expect("GET /api/v1/identity")
         .json()
@@ -50,6 +57,7 @@ async fn federated_message_rejected_when_federation_unconfigured() {
 
     let response = reqwest::Client::new()
         .post(format!("{}/api/v1/federation/messages", core.url))
+        .bearer_auth(core.token())
         .json(&serde_json::json!({
             "protocol_version": 1,
             "message_id": "test-message-id",

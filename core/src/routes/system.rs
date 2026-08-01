@@ -74,12 +74,26 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-async fn local_root() -> Html<&'static str> {
-    Html(DASHBOARD_HTML)
+async fn local_root(State(state): State<Arc<AppState>>) -> Html<String> {
+    Html(inject_auth_bootstrap(DASHBOARD_HTML, &state.auth.token().as_str()))
 }
 
 async fn lan_root() -> Html<&'static str> {
     Html(LAN_HTML)
+}
+
+/// Injects `window.MACKSIE_AUTH_TOKEN` into a served page so the page's own
+/// JavaScript can authenticate every API call. A cross-origin page can
+/// never read this value (same-origin policy) nor send it (CORS preflight
+/// blocks the Authorization header), so putting the token in the page does
+/// not weaken the local API — it is the only way the dashboard itself is
+/// allowed in.
+fn inject_auth_bootstrap(page: &str, token: &str) -> String {
+    let script = format!(
+        "<script>window.MACKSIE_AUTH_TOKEN = {};</script>",
+        serde_json::to_string(token).expect("token is JSON-safe")
+    );
+    page.replace("</head>", &format!("{script}\n</head>"))
 }
 
 pub(crate) async fn health() -> Json<Value> {
@@ -112,8 +126,8 @@ pub(crate) fn local_ipv4() -> Option<String> {
     }
 }
 
-async fn iptv_root() -> Html<&'static str> {
-    Html(IPTV_HTML)
+async fn iptv_root(State(state): State<Arc<AppState>>) -> Html<String> {
+    Html(inject_auth_bootstrap(IPTV_HTML, &state.auth.token().as_str()))
 }
 
 async fn iptv_catalog(

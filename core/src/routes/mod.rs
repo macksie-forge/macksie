@@ -18,6 +18,7 @@
 //! merge line there. Behavior must never change between the pre-split
 //! monolith and this composition — a pure route split.
 
+pub mod auth;
 pub mod com;
 pub mod governance;
 pub mod kin;

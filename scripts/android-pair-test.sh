@@ -71,6 +71,7 @@ main() {
     PAIRING_JSON=$(
         curl -sS \
             -X POST \
+            -H "Authorization: Bearer $(cat "${HOME}/.config/macksie/auth-token" 2>/dev/null)" \
             http://127.0.0.1:7331/api/v1/pairing/start
     ) || return 1
 
@@ -107,6 +108,7 @@ print(json.load(sys.stdin)["code"])
 
     DEVICES=$(
         curl -sS \
+            -H "Authorization: Bearer $(cat "${HOME}/.config/macksie/auth-token" 2>/dev/null)" \
             http://127.0.0.1:7331/api/v1/trusted-devices \
             2>&1
     )

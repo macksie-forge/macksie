@@ -54,6 +54,21 @@ impl TestCore {
     pub async fn stop(self) {
         self.handle.stop().await.expect("Core stopped cleanly");
     }
+
+    /// The local API bearer token this Core generated on first start. Every
+    /// request to a protected local route must carry it as
+    /// `Authorization: Bearer <token>` (see `core/src/auth.rs`).
+    pub fn token(&self) -> String {
+        std::fs::read_to_string(self._state_dir.path().join("auth-token"))
+            .expect("read the Core's auth token")
+            .trim()
+            .to_string()
+    }
+
+    /// The throwaway state directory this Core runs from.
+    pub fn state_dir_path(&self) -> &std::path::Path {
+        self._state_dir.path()
+    }
 }
 
 /// Finds an OS-assigned free port by binding and releasing a listener.

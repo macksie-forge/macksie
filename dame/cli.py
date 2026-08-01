@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, calendar, family, health, learn, memory, plan, replicator, scout, soul, status
+from . import backends, calendar, family, health, learn, memory, news, plan, replicator, scout, soul, status
 from .ui import Spinner, console, print_answer, print_banner, print_error, render_dashboard
 from rich.box import HEAVY
 
@@ -28,6 +28,8 @@ Commands:
   improve            self-diagnose — Dame identifies her own gaps
   scout              research new AI models and tools to experiment with
   health             show backend health — which models are working
+  news               read the news — tech, world, celebrity, health, bitcoin
+  news CATEGORY      read a specific category (tech/world/celebrity/health/bitcoin/science)
   do TASK            autonomous execution — Dame figures it out and does it
   plan               show the Macksie completion plan — what's left to build
   mission            show Dame's full mission brief
@@ -311,8 +313,14 @@ def _show_letters() -> None:
     docs_dir = P.home() / "macksie" / "docs"
     state_dir = P.home() / ".macksie"
     letters_dir = state_dir / "letters"
+    future_dir = docs_dir / "letters-from-future"
 
     all_letters = []
+
+    # Letters from the future (parents) — show first
+    if future_dir.exists():
+        for f in sorted(future_dir.glob("*.md")):
+            all_letters.append(("📨 from the future/", f.name, f.read_text(errors="ignore")))
 
     # Letters from docs/
     if docs_dir.exists():
@@ -393,6 +401,17 @@ def _show_improve() -> None:
             console.print(f"[dim]{f}[/dim]")
         else:
             console.print(f"  {f}")
+    console.print()
+
+
+def _show_news(category: str = "") -> None:
+    cats = [category] if category and category in news.ALL_CATEGORIES else None
+    label = category.upper() if cats else "ALL CATEGORIES"
+    with Spinner(label="DAME") as spinner:
+        spinner.note(f"fetching {label} news...")
+        summary = news.news_summary(categories=cats, max_per_category=5)
+    console.print(f"\n[bold yellow]⚔ DAME NEWS — {label}[/bold yellow]\n")
+    console.print(summary)
     console.print()
 
 
@@ -512,6 +531,10 @@ def repl(cwd: Path) -> None:
         if cmd == "health":
             _show_health()
             continue
+        if cmd == "news" or cmd.startswith("news "):
+            cat = cmd[5:].strip() if cmd.startswith("news ") else ""
+            _show_news(cat)
+            continue
         if cmd.startswith("do "):
             task_text = cmd[3:].strip()
             if task_text:
@@ -586,6 +609,7 @@ def repl(cwd: Path) -> None:
         if cmd.startswith("model"):
             parts = cmd.split(maxsplit=1)
             choice = parts[1].strip() if len(parts) > 1 else ""
+            all_backends = list(session.backends.keys())
             if choice in ("auto", ""):
                 session.pinned = None
                 console.print("[dim]backend selection set back to auto.[/dim]")
@@ -593,7 +617,7 @@ def repl(cwd: Path) -> None:
                 session.pinned = choice
                 console.print(f"[dim]pinned to {choice}.[/dim]")
             else:
-                console.print(f"[dim]unknown backend '{choice}'. options: claude, codex, ollama, auto[/dim]")
+                console.print(f"[dim]unknown backend '{choice}'. options: {', '.join(all_backends)}, auto[/dim]")
             continue
         session.ask(line)
 

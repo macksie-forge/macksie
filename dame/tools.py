@@ -209,6 +209,22 @@ TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
+            "name": "get_news",
+            "description": "Fetch current news headlines. Categories: tech, world, celebrity, health, bitcoin, science. Leave category blank for a mixed digest.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "description": "One of: tech, world, celebrity, health, bitcoin, science. Or blank for all.",
+                    }
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "list_project_files",
             "description": "List files in the Macksie project matching a glob pattern.",
             "parameters": {"type": "object", "properties": {"pattern": {"type": "string", "description": "Glob pattern, e.g. 'core/src/*.rs'"}}, "required": []},
@@ -415,6 +431,13 @@ def mesh_peers(cwd: Path) -> str:
     return "\n".join(lines)
 
 
+def get_news(cwd: Path, category: str = "") -> str:
+    """Fetch current news headlines for Dame."""
+    from . import news as news_mod
+    cats = [category] if category and category in news_mod.ALL_CATEGORIES else None
+    return news_mod.news_summary(categories=cats, max_per_category=4)
+
+
 DISPATCH = {
     "read_file": lambda cwd, a: read_file(cwd, a["path"]),
     "write_file": lambda cwd, a: write_file(cwd, a["path"], a["content"]),
@@ -435,7 +458,8 @@ DISPATCH = {
     "run_project_command": lambda cwd, a: run_project_command(cwd, a["command"]),
     "commit_project": lambda cwd, a: commit_project(cwd, a["message"]),
     "dame_think": lambda cwd, a: dame_think(cwd),
-    "dame_mind_status": lambda cwd, a: dame_mind_status(cwd),
+    "dame_mind_status":    lambda cwd, a: dame_mind_status(cwd),
+    "get_news":            lambda cwd, a: get_news(cwd, a.get("category", "")),
     "list_project_files": lambda cwd, a: list_project_files(cwd, a.get("pattern", "**/*.rs")),
 }
 

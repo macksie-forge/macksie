@@ -78,10 +78,13 @@ WS="$(mktemp -d /tmp/macksie-acceptance.XXXXXX)"
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR -i "$SSH_KEY")
 VM_IP=""
 os()   { ssh "${SSH_OPTS[@]}" "root@$VM_IP" "$@"; }
-os_api() { os "curl -fsS http://127.0.0.1:7331$1"; }
+# Local API calls on the OS node carry that node's bearer token (P3).
+os_api() { os "curl -fsS -H \"Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)\" http://127.0.0.1:7331$1"; }
 os_post() {
     # os_post PATH JSON -> posts a JSON body to the OS node's local Core API.
-    os "curl -fsS -X POST -H 'Content-Type: application/json' -d '$2' http://127.0.0.1:7331$1"
+    os "curl -fsS -X POST -H 'Content-Type: application/json' \
+        -H \"Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)\" \
+        -d '$2' http://127.0.0.1:7331$1"
 }
 
 cleanup() {
@@ -159,7 +162,9 @@ for _ in $(seq 1 30); do
     curl -fsS --max-time 2 http://127.0.0.1:7341/api/v1/health >/dev/null 2>&1 && break
     sleep 1
 done
-DESKTOP_ID="$(curl -fsS http://127.0.0.1:7341/api/v1/identity | jq -r '.identity')"
+DESKTOP_ID="$(curl -fsS \
+    -H "Authorization: Bearer $(cat "$DESKTOP_HOME/.config/macksie/auth-token" 2>/dev/null)" \
+    http://127.0.0.1:7341/api/v1/identity | jq -r '.identity')"
 [ "$DESKTOP_ID" = "$IDENTITY_NAME.macksie.com" ] \
     || die "desktop node identity is $DESKTOP_ID (expected $IDENTITY_NAME.macksie.com)"
 PASS "desktop Core node up on 127.0.0.1:7341 as $DESKTOP_ID"
@@ -216,7 +221,7 @@ check "$([ "$SWAY_OK" = "ok" ] && echo 0 || echo 1)" "launcher session (sway) in
 # ============================================================ 2. PAIRING
 STEP "2/7 pairing (desktop device -> OS node, signed proof)"
 
-PAIRING_START="$(os "curl -s -X POST http://127.0.0.1:7331/api/v1/pairing/start")"
+PAIRING_START="$(os "curl -s -X POST -H \"Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)\" http://127.0.0.1:7331/api/v1/pairing/start")"
 CODE="$(echo "$PAIRING_START" | jq -r '.code')"
 [ -n "$CODE" ] || die "pairing start returned no code"
 CHALLENGE_JSON="$(curl -fsS "http://$VM_IP:7332/api/v1/pairing/challenge/$CODE")"

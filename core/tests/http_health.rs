@@ -24,7 +24,10 @@ async fn health_reports_ok_and_version() {
 #[tokio::test]
 async fn identity_endpoint_returns_configured_identity() {
     let core = common::TestCore::spawn().await;
-    let response = reqwest::get(format!("{}/api/v1/identity", core.url))
+    let response = reqwest::Client::new()
+        .get(format!("{}/api/v1/identity", core.url))
+        .bearer_auth(core.token())
+        .send()
         .await
         .expect("GET /api/v1/identity");
 
@@ -39,7 +42,10 @@ async fn identity_endpoint_returns_configured_identity() {
 #[tokio::test]
 async fn device_endpoint_returns_registered_device() {
     let core = common::TestCore::spawn().await;
-    let response = reqwest::get(format!("{}/api/v1/device", core.url))
+    let response = reqwest::Client::new()
+        .get(format!("{}/api/v1/device", core.url))
+        .bearer_auth(core.token())
+        .send()
         .await
         .expect("GET /api/v1/device");
 
@@ -53,7 +59,10 @@ async fn device_endpoint_returns_registered_device() {
 #[tokio::test]
 async fn network_reports_lan_disabled() {
     let core = common::TestCore::spawn().await;
-    let response = reqwest::get(format!("{}/api/v1/network", core.url))
+    let response = reqwest::Client::new()
+        .get(format!("{}/api/v1/network", core.url))
+        .bearer_auth(core.token())
+        .send()
         .await
         .expect("GET /api/v1/network");
 
@@ -66,7 +75,10 @@ async fn network_reports_lan_disabled() {
 #[tokio::test]
 async fn messages_starts_empty() {
     let core = common::TestCore::spawn().await;
-    let response = reqwest::get(format!("{}/api/v1/messages", core.url))
+    let response = reqwest::Client::new()
+        .get(format!("{}/api/v1/messages", core.url))
+        .bearer_auth(core.token())
+        .send()
         .await
         .expect("GET /api/v1/messages");
 
@@ -77,7 +89,7 @@ async fn messages_starts_empty() {
 }
 
 #[tokio::test]
-async fn local_root_serves_the_dashboard_html() {
+async fn local_root_serves_the_dashboard_html_with_token() {
     let core = common::TestCore::spawn().await;
     let response = reqwest::get(core.url.clone()).await.expect("GET /");
 
@@ -85,6 +97,9 @@ async fn local_root_serves_the_dashboard_html() {
     let text = response.text().await.expect("dashboard HTML");
 
     assert!(text.contains("<!doctype html>") || text.contains("<html"));
+    // The dashboard page is the token carrier: its own JavaScript must be
+    // able to read the token to authenticate every API call.
+    assert!(text.contains("window.MACKSIE_AUTH_TOKEN"));
 }
 
 #[tokio::test]

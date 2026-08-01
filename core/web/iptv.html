@@ -115,8 +115,12 @@
     $("status").textContent = "Contacting provider…";
     $("load").disabled = true;
     try {
+      const headers = { "Content-Type":"application/json" };
+      if (window.MACKSIE_AUTH_TOKEN) {
+        headers["Authorization"] = "Bearer " + window.MACKSIE_AUTH_TOKEN;
+      }
       const response = await fetch("/api/v1/iptv/catalog", {
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
+        method:"POST", headers, body:JSON.stringify(payload)
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);

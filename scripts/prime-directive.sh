@@ -222,9 +222,20 @@ teardown() {
 }
 trap teardown EXIT
 
-api() { # api <port> <path> [curl args...]
-  local port="$1" path="$2"; shift 2
-  curl -fsS --max-time 5 "$@" "http://127.0.0.1:$port$path" 2>/dev/null
+api() { # api <index> <path> [curl args...]
+  local index="$1" path="$2"; shift 2
+  local token
+  token="$(node_token "$index")"
+  curl -fsS --max-time 5 -H "Authorization: Bearer $token" "$@" \
+    "http://127.0.0.1:${NODE_PORTS[$index]}$path" 2>/dev/null
+}
+
+# Reads a lab node's local API bearer token (created by Core on first
+# start). Every local API call — read or write — must carry it now that P3
+# protects the 127.0.0.1 listener.
+node_token() {
+  local index="$1"
+  cat "${NODE_HOMES[$index]}/.config/macksie/auth-token" 2>/dev/null
 }
 
 # ---------------------------------------------------------------- criteria
@@ -236,7 +247,7 @@ criterion_0_boot() {
     local port="${NODE_PORTS[$i]}"
     if wait_for_health "$port"; then
       local got
-      got="$(api "$port" /api/v1/identity | jq -r '.identity // empty')"
+      got="$(api "$i" /api/v1/identity | jq -r '.identity // empty')"
       if [ "$got" = "${NODE_IDENTITIES[$i]}" ]; then
         ok=$((ok + 1))
       else
@@ -298,6 +309,7 @@ criterion_2_relationships() {
   local response
   response="$(curl -fsS --max-time 5 -X POST \
     -H 'content-type: application/json' \
+    -H "Authorization: Bearer $(node_token 0)" \
     -d "{\"recipient_identity\":\"$b_identity\",\"proposer_label\":\"kin\"}" \
     "http://127.0.0.1:$a/api/v1/kin/relationships" 2>&1)"
 
@@ -316,7 +328,7 @@ criterion_2_relationships() {
   note "$(echo "$response" | jq -c '{delivered, relationship_id: .proposal.relationship_id}')"
 
   local listed rel_id
-  listed="$(api "$b" /api/v1/kin/relationships | jq -r 'length')"
+  listed="$(api 1 /api/v1/kin/relationships | jq -r 'length')"
   if [ "${listed:-0}" -gt 0 ]; then
     pass "node1 independently sees the proposal and can respond to it"
   else
@@ -329,6 +341,7 @@ criterion_2_relationships() {
   rel_id="$(echo "$response" | jq -r '.proposal.relationship_id')"
   local accept
   accept="$(curl -fsS --max-time 5 -X POST -H 'content-type: application/json' \
+    -H "Authorization: Bearer $(node_token 1)" \
     -d "{\"relationship_id\":\"$rel_id\",\"responder_label\":\"scarlett\",\"accepted\":true}" \
     "http://127.0.0.1:$b/api/v1/kin/relationships/respond" 2>&1)"
   if echo "$accept" | jq -e '.response.decision == "Accepted"' >/dev/null 2>&1; then
@@ -339,8 +352,8 @@ criterion_2_relationships() {
 
   local s0 s1
   sleep 1
-  s0="$(api "$a" /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
-  s1="$(api "$b" /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
+  s0="$(api 0 /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
+  s1="$(api 1 /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
   if [ "$s0" = "Active" ] && [ "$s1" = "Active" ]; then
     pass "both nodes converged on an Active relationship (node0=$s0 node1=$s1)"
   else
@@ -352,9 +365,10 @@ criterion_2_relationships() {
   local status stranger_body
   status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -X POST \
     -H 'content-type: application/json' \
+    -H "Authorization: Bearer $(node_token 0)" \
     -d "{\"audience_identity\":\"$c_identity\",\"capability\":\"PicAlbumRead\",\"resource_id\":\"pic.album/family\",\"constraints\":{}}" \
     "http://127.0.0.1:$a/api/v1/kin/grants" 2>&1)"
-  stranger_body="$(api "$a" /api/v1/kin/grants | jq -r 'map(select(.audience_identity == "'"$c_identity"'")) | length')"
+  stranger_body="$(api 0 /api/v1/kin/grants | jq -r 'map(select(.audience_identity == "'"$c_identity"'")) | length')"
   if [ "$status" = "409" ] && [ "${stranger_body:-1}" = "0" ]; then
     pass "grant to unrelated identity $c_identity rejected (HTTP 409, no grant recorded)"
   else
@@ -369,7 +383,7 @@ criterion_3_grants() {
 
   # --- honest delivery-status answers ---
   local status
-  status="$(api "$a" /api/v1/kin/delivery-status)"
+  status="$(api 0 /api/v1/kin/delivery-status)"
   if [ -z "$status" ]; then
     gap "/api/v1/kin/delivery-status returned nothing (owner: P2)"
     return
@@ -393,6 +407,7 @@ criterion_3_grants() {
   local grant status_code
   status_code="$(curl -sS --max-time 5 -o /tmp/macksie-grant.json -w '%{http_code}' -X POST \
     -H 'content-type: application/json' \
+    -H "Authorization: Bearer $(node_token 0)" \
     -d "{\"audience_identity\":\"$b_identity\",\"capability\":\"PicAlbumRead\",\"resource_id\":\"pic.album/family\",\"constraints\":{}}" \
     "http://127.0.0.1:$a/api/v1/kin/grants" 2>&1)"
   if [ "$status_code" != "200" ]; then
@@ -412,7 +427,7 @@ criterion_3_grants() {
   fi
 
   local post_pending
-  post_pending="$(api "$a" /api/v1/kin/delivery-status | jq -r '.pending // 0')"
+  post_pending="$(api 0 /api/v1/kin/delivery-status | jq -r '.pending // 0')"
   if [ "${post_pending:-0}" -ge 1 ]; then
     pass "outbox honestly shows pending=$post_pending while peer is down"
   else
@@ -431,7 +446,7 @@ criterion_3_grants() {
   for _ in $(seq 1 40); do
     sleep 2
     local now_pending
-    now_pending="$(api "$a" /api/v1/kin/delivery-status | jq -r '.pending // 0')"
+    now_pending="$(api 0 /api/v1/kin/delivery-status | jq -r '.pending // 0')"
     if [ "${now_pending:-1}" = "0" ]; then
       converged="yes"
       break
@@ -445,7 +460,7 @@ criterion_3_grants() {
   fi
 
   local grant_on_peer
-  grant_on_peer="$(api "${NODE_PORTS[1]}" /api/v1/kin/grants | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
+  grant_on_peer="$(api 1 /api/v1/kin/grants | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
   if [ "${grant_on_peer:-0}" = "1" ]; then
     pass "node1's ledger holds the signed grant after reconnecting"
   else
@@ -471,7 +486,7 @@ criterion_4_revocation() {
 
   # --- the revocation drill: revoke while the peer is DOWN ---
   local grant_id
-  grant_id="$(api "$a" /api/v1/kin/grants | jq -r '[.[] | select(.audience_identity == "'"${NODE_IDENTITIES[1]}"'")][0].grant_id // empty')"
+  grant_id="$(api 0 /api/v1/kin/grants | jq -r '[.[] | select(.audience_identity == "'"${NODE_IDENTITIES[1]}"'")][0].grant_id // empty')"
   if [ -z "$grant_id" ]; then
     gap "no cross-node grant to revoke — criteria 2/3 must run first (owner: P2)"
     return
@@ -482,6 +497,7 @@ criterion_4_revocation() {
 
   local revoke_status revoke_body
   revoke_status="$(curl -sS --max-time 5 -o /tmp/macksie-revoke.json -w '%{http_code}' -X POST \
+    -H "Authorization: Bearer $(node_token 0)" \
     "http://127.0.0.1:$a/api/v1/kin/grants/$grant_id/revoke" 2>&1)"
   if [ "$revoke_status" = "200" ]; then
     pass "issuer revokes the grant while the peer is offline"
@@ -498,7 +514,7 @@ criterion_4_revocation() {
   fi
 
   local post_pending
-  post_pending="$(api "$a" /api/v1/kin/delivery-status | jq -r '.pending // 0')"
+  post_pending="$(api 0 /api/v1/kin/delivery-status | jq -r '.pending // 0')"
   if [ "${post_pending:-0}" -ge 1 ]; then
     pass "outbox honestly shows the revocation pending while peer is down"
   else
@@ -517,7 +533,7 @@ criterion_4_revocation() {
   for _ in $(seq 1 40); do
     sleep 2
     local now_pending
-    now_pending="$(api "$a" /api/v1/kin/delivery-status | jq -r '.pending // 0')"
+    now_pending="$(api 0 /api/v1/kin/delivery-status | jq -r '.pending // 0')"
     if [ "${now_pending:-1}" = "0" ]; then
       converged="yes"
       break
@@ -532,7 +548,7 @@ criterion_4_revocation() {
   # Both nodes hold the revocation (the grant row stays, append-only; access
   # is denied by the ledger). node1's revocations list must contain it.
   local rev_on_peer
-  rev_on_peer="$(api "${NODE_PORTS[1]}" /api/v1/kin/revocations | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
+  rev_on_peer="$(api 1 /api/v1/kin/revocations | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
   if [ "${rev_on_peer:-0}" = "1" ]; then
     pass "node1's ledger holds the revocation for grant $grant_id (future access denied)"
   else
@@ -540,7 +556,7 @@ criterion_4_revocation() {
   fi
 
   local rev_on_issuer
-  rev_on_issuer="$(api "$a" /api/v1/kin/revocations | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
+  rev_on_issuer="$(api 0 /api/v1/kin/revocations | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
   if [ "${rev_on_issuer:-0}" = "1" ]; then
     pass "node0's ledger holds the revocation too — both nodes agree"
   else
@@ -551,7 +567,7 @@ criterion_4_revocation() {
   # erased remotely) but is no longer usable — the revocations list above is
   # what the UI renders as "revoked for future access".
   local grant_on_peer
-  grant_on_peer="$(api "${NODE_PORTS[1]}" /api/v1/kin/grants | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
+  grant_on_peer="$(api 1 /api/v1/kin/grants | jq -r '[.[] | select(.grant_id == "'"$grant_id"'")] | length')"
   if [ "${grant_on_peer:-0}" = "1" ]; then
     pass "grant row is kept on node1 (append-only — downloaded copies are not erased)"
   else

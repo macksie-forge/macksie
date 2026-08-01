@@ -1,4 +1,5 @@
 use crate::{
+    auth::AuthState,
     calendar::CalendarStore,
     com::KeyExchangeStore,
     config::CoreConfig,
@@ -19,7 +20,13 @@ use crate::{
     plaza::PlazaStore,
     sync::SiblingCache,
 };
-use axum::{Router, extract::DefaultBodyLimit};
+use axum::{
+    Router, body::Body, extract::{DefaultBodyLimit, State},
+    http::{StatusCode, header},
+    middleware::{self, Next},
+    response::Response,
+    extract::Request as AxumRequest,
+};
 use serde::Serialize;
 use std::sync::Arc;
 use tokio::{net::TcpListener, sync::watch};
@@ -55,12 +62,15 @@ pub(crate) struct AppState {
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
     pub(crate) appeals: AppealStore,
-    pub(crate) outbox: OutboxStore,
+    pub(crate)     outbox: OutboxStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
     pub(crate) mesh_peers: Arc<MeshPeerTable>,
     pub(crate) http: reqwest::Client,
+    /// Local API bearer token (see `auth.rs`). Read by the auth middleware
+    /// on every request; swapped by the rotate route.
+    pub(crate) auth: AuthState,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -106,6 +116,7 @@ pub async fn bind(
     federation: Option<FederationClient>,
     sibling_cache: Arc<SiblingCache>,
     mesh_peers: Arc<MeshPeerTable>,
+    auth: AuthState,
 ) -> AppResult<BoundCore> {
     let local_address = format!("{}:{}", config.listen_address, config.listen_port);
 
@@ -148,6 +159,7 @@ pub async fn bind(
         sibling_cache,
         mesh_peers,
         http: reqwest::Client::new(),
+        auth,
     });
 
     let local_listener = TcpListener::bind(&local_address)
@@ -219,8 +231,15 @@ async fn wait_for_shutdown(mut shutdown: watch::Receiver<bool>) {
 /// Composes every route module into the private local router (127.0.0.1).
 /// A new module is added here with one merge line and to `build_lan_router`
 /// only if it deliberately exposes routes on the LAN listener.
+///
+/// The whole local router sits behind `require_local_auth`: every route
+/// except the dashboard/health pages needs the bearer token from
+/// `<state-dir>/auth-token`. The LAN router is deliberately not layered —
+/// federation and pairing authenticate by signature and short-lived code
+/// instead of a shared LAN secret.
 fn build_local_router(state: Arc<AppState>) -> Router {
     routes::system::router(state.clone())
+        .merge(routes::auth::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::kin::router(state.clone()))
         .merge(routes::pic::router(state.clone()))
@@ -228,8 +247,58 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::governance::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::mesh::router(state.clone()))
-        .merge(routes::protocol::router(state))
+        .merge(routes::protocol::router(state.clone()))
+        .layer(middleware::from_fn_with_state(
+            state,
+            require_local_auth,
+        ))
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
+}
+
+/// Routes that stay reachable without a token on the local listener. The
+/// dashboard page itself is the token carrier (it injects the token into the
+/// page's own JavaScript); the health probes are used by systemd and by
+/// every lab harness before it has a token.
+fn is_auth_exempt(path: &str) -> bool {
+    matches!(
+        path,
+        "/"
+            | "/health"
+            | "/api/v1/health"
+            | "/iptv"
+            | "/iptv/"
+    )
+}
+
+/// Rejects every local request that lacks a valid `Authorization: Bearer`
+/// token, except the auth-exempt page/health routes. Fail closed: a missing
+/// or wrong token is a 401, never a pass-through.
+async fn require_local_auth(
+    State(state): State<Arc<AppState>>,
+    request: AxumRequest,
+    next: Next,
+) -> Response {
+    if is_auth_exempt(request.uri().path()) {
+        return next.run(request).await;
+    }
+
+    let header = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok());
+
+    if state.auth.verify_header(header) {
+        return next.run(request).await;
+    }
+
+    let mut response = Response::new(Body::from(
+        r#"{"error":"authentication required — include the Authorization: Bearer token from the dashboard"}"#,
+    ));
+    *response.status_mut() = StatusCode::UNAUTHORIZED;
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, "application/json".parse().expect("static header"));
+    response
 }
 
 /// Composes the deliberately smaller LAN router (0.0.0.0 phone gateway).
@@ -376,6 +445,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-mesh-test-{suffix}")),
             )),
             http: reqwest::Client::new(),
+            auth: AuthState::load_or_create(Some(
+                &std::env::temp_dir().join(format!("macksie-auth-test-{suffix}")),
+            ))
+            .expect("test auth state"),
         })
     }
 
