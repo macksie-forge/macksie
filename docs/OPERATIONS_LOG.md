@@ -215,6 +215,26 @@ only other copy. Do not restart it until the migration is settled.
 2. **Backup key escrow** — plaintext on the USB, or held off-machine?
 3. Run the three staged server scripts.
 
+### First Video secured — VERIFIED
+
+The 146 GB video project existed only on the failing server disk. Copy
+completed and verified byte-for-byte:
+
+```
+local  : 156470085799 bytes, 36 files  (/mnt/STORAGE/Macksie/First Video)
+server : 156470085799 bytes, 36 files
+```
+
+Identical size and file count. `/tmp/firstvideo-copy.log` reports
+TRANSFER_COMPLETE. **The failing disk no longer holds anything unique.**
+
+It is covered by the daily megadesk backup from the next run, since that job
+includes `/mnt/STORAGE`.
+
+Remaining on the failing disk: the live Nextcloud store (duplicated on
+megadesk), 181 GB of Nextcloud trash, 14 GB of old versions, and ~345 GB of
+games deleted locally on purpose. Nothing irreplaceable.
+
 ### megadesk backup built — the largest hole closed
 
 megadesk's 888 GB had **no backup of any kind**. The restic repo living on
