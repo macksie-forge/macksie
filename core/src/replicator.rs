@@ -126,7 +126,7 @@ fn rle_decode(data: &[u8], expected_length: usize) -> AppResult<Vec<u8>> {
         if run == 0 {
             out.push(byte);
         } else {
-            out.extend(std::iter::repeat(byte).take(run));
+            out.extend(std::iter::repeat_n(byte, run));
         }
         if out.len() > expected_length {
             return Err(format!(
@@ -370,14 +370,7 @@ mod tests {
     #[test]
     fn seal_and_reconstruct_full_cycle() {
         let plaintext = b"private family photo bytes: ".repeat(16);
-        let sealed = seal_object(
-            &plaintext,
-            "album/family-photo",
-            "ev-1",
-            1,
-            "rle-v1",
-        )
-        .unwrap();
+        let sealed = seal_object(&plaintext, "album/family-photo", "ev-1", 1, "rle-v1").unwrap();
         let fragments = sealed.fragments();
         assert_eq!(fragments.len(), 3);
         assert_eq!(sealed.manifest.fragment_commitments.len(), 3);
@@ -395,12 +388,14 @@ mod tests {
     #[test]
     fn storage_fragment_never_contains_the_key() {
         let plaintext = b"secret object";
-        let sealed = seal_object(plaintext, "album/family-photo", "ev-1", 1, "rle-v1")
-            .unwrap();
+        let sealed = seal_object(plaintext, "album/family-photo", "ev-1", 1, "rle-v1").unwrap();
         let key_bytes: &[u8] = &sealed.object_key;
         for fragment in sealed.fragments() {
             assert!(
-                !fragment.data.windows(8).any(|w| key_bytes.windows(8).any(|k| k == w)),
+                !fragment
+                    .data
+                    .windows(8)
+                    .any(|w| key_bytes.windows(8).any(|k| k == w)),
                 "fragment data must not contain key material"
             );
         }
@@ -409,8 +404,7 @@ mod tests {
     #[test]
     fn possession_proof_matches_commitment() {
         let plaintext = b"redundant but durable";
-        let sealed = seal_object(plaintext, "album/family-photo", "ev-1", 1, "rle-v1")
-            .unwrap();
+        let sealed = seal_object(plaintext, "album/family-photo", "ev-1", 1, "rle-v1").unwrap();
         let fragment = sealed.fragments().remove(0);
         assert_eq!(possession_proof(&fragment), fragment.commitment);
     }

@@ -1,7 +1,7 @@
 # Project 10 — Full-Stack Interop + Release
 
 **Window:** coder-10 · **Wave:** 4 · **Depends on:** Projects 1–9 all done
-**Status:** PENDING — the integration window
+**Status:** IN PROGRESS — source/artifact gates green; three-surface runtime open
 
 ## Mission
 
@@ -59,3 +59,27 @@ is in Maxwell's hands.
 
 This is the last window. Your brief log should become `docs/RELEASE.md` and
 the record of what shipped.
+
+## Current integration evidence — 2026-08-01
+
+- Core: 268 non-socket library tests plus 2 CLI parser tests pass; strict
+  all-target clippy passes. Four real-listener tests are excluded only in the
+  socket-denied sandbox and remain enabled in normal CI.
+- Android: arm64-v8a and x86_64 native Cores rebuilt with warnings denied;
+  the current Compose sources pass a direct cached Kotlin/Compose compiler
+  type-check. Gradle cannot start under the current socket policy, so the APK
+  is not current and remains an open host gate.
+- Linux desktop: tests/clippy pass and a current `.deb` builds. CI now owns
+  both `.deb` and AppImage bundling; local AppImage packaging needs one blocked
+  network download.
+- Directory 24/24, frontend build/lint, FFI, Linux CLI, Dame boundary, OS shell
+  validation, and repository diff hygiene pass.
+- `scripts/prime-directive.sh` is explicitly labeled a readiness sweep, uses
+  only a validated isolated `/tmp/macksie-lab-*` root, and fails fast when the
+  environment denies sockets. The last retained normal-host protocol evidence
+  remains 26 pass / 0 fail / 0 gaps / 2 skips; Beacon v3 and current surface
+  changes need a new normal-host run.
+- Still open: clean ISO/QEMU proof, AppImage CI artifact, visual screenshot
+  comparison, Android instrumentation/real phone, and the actual three-surface
+  offline/revocation/reconnection battlefield matrix. No public release has
+  been issued.

@@ -1,7 +1,9 @@
 # Project 8 — Beacon Discovery & Mesh
 
 **Window:** coder-8 · **Wave:** 2 · **Depends on:** P1
-**Status:** PENDING
+**Status:** IN PROGRESS — Beacon v3 signed per-node relay ports and reusable
+single-host discovery sockets are implemented; normal-host multi-Core sweep
+evidence remains pending.
 
 ## Mission
 

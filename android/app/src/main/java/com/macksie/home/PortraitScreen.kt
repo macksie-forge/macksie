@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +69,11 @@ fun PortraitScreen(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
-        SectionHeader("KIN-GATED ALBUM")
+        SectionHeader("PRIVATE ALBUMS")
+
+        GeneralAlbumsCard(repository, reportStatus)
+
+        SectionHeader("INTEROPERABILITY LAB")
 
         AlbumCard(repository, reportStatus, albumStatus) { status ->
             albumStatus = status
@@ -76,6 +82,180 @@ fun PortraitScreen(
         SectionHeader("PHOTO BACKUP (PRIVATE VAULT)")
 
         VaultPhotoCard(repository, context, reportStatus)
+    }
+}
+
+@Composable
+private fun GeneralAlbumsCard(
+    repository: MacksieRepository,
+    reportStatus: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var title by remember { mutableStateOf("") }
+    var selectedFileIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedAlbumId by remember { mutableStateOf("") }
+    var selectedAudience by remember { mutableStateOf("") }
+    val myIdentity = repository.coreInfo?.identity.orEmpty()
+    val privateImages = repository.vaultFiles.filter {
+        it.visibility == "private" && it.contentType.startsWith("image/")
+    }
+    val activeRelationships = repository.relationships.filter { it.isActive }
+
+    MacksieCard(title = "OWNER-CONTROLLED CATALOG") {
+        Text(
+            text = "An album names explicit private Vault images. Creating it " +
+                "does not share it; access requires a separate exact Kin grant.",
+            color = MacksieMuted,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it.take(256) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Album title") },
+            singleLine = true,
+        )
+
+        if (privateImages.isEmpty()) {
+            Text(
+                text = "Upload a private image to Vault before creating an album.",
+                color = MacksieMuted,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
+        } else {
+            privateImages.forEach { file ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectedFileIds = if (file.fileId in selectedFileIds) {
+                                selectedFileIds - file.fileId
+                            } else {
+                                selectedFileIds + file.fileId
+                            }
+                        }
+                        .padding(vertical = 3.dp),
+                ) {
+                    Checkbox(
+                        checked = file.fileId in selectedFileIds,
+                        onCheckedChange = { checked ->
+                            selectedFileIds = if (checked) {
+                                selectedFileIds + file.fileId
+                            } else {
+                                selectedFileIds - file.fileId
+                            }
+                        },
+                    )
+                    Text(file.fileName, color = Color.White, modifier = Modifier.padding(top = 12.dp))
+                }
+            }
+        }
+
+        Button(
+            enabled = !repository.busy && title.isNotBlank() && selectedFileIds.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                repository.busyRun(scope, {
+                    repository.createPrivateAlbum(title, selectedFileIds.toList())
+                }, { result ->
+                    if (!result.startsWith("Error:")) {
+                        title = ""
+                        selectedFileIds = emptySet()
+                    }
+                    reportStatus(result)
+                })
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MacksieYellow,
+                contentColor = Color.Black,
+            ),
+        ) {
+            Text("CREATE PRIVATE ALBUM", fontWeight = FontWeight.Black)
+        }
+
+        repository.privateAlbums.forEach { album ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(album.title, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(
+                text = "${album.fileIds.size} image reference(s) · pic.album/${album.albumId}",
+                color = MacksieMuted,
+                fontSize = 11.sp,
+            )
+        }
+
+        if (repository.privateAlbums.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text("EXACT READ GRANT", color = MacksieYellow, fontWeight = FontWeight.Black)
+
+            repository.privateAlbums.forEach { album ->
+                Text(
+                    text = if (selectedAlbumId == album.albumId) "● ${album.title}" else "○ ${album.title}",
+                    color = if (selectedAlbumId == album.albumId) MacksieYellow else MacksieMuted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedAlbumId = album.albumId }
+                        .padding(vertical = 6.dp),
+                )
+            }
+            activeRelationships.forEach { relationship ->
+                val identity = relationship.otherIdentity(myIdentity)
+                Text(
+                    text = if (selectedAudience == identity) "● $identity" else "○ $identity",
+                    color = if (selectedAudience == identity) MacksieYellow else MacksieMuted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedAudience = identity }
+                        .padding(vertical = 6.dp),
+                )
+            }
+
+            Button(
+                enabled = !repository.busy && selectedAlbumId.isNotBlank() && selectedAudience.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val album = repository.privateAlbums.first { it.albumId == selectedAlbumId }
+                    repository.busyRun(scope, {
+                        repository.grantPrivateAlbum(album, selectedAudience)
+                    }, reportStatus)
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MacksieYellow,
+                    contentColor = Color.Black,
+                ),
+            ) {
+                Text("ISSUE SIGNED ALBUM GRANT", fontWeight = FontWeight.Black)
+            }
+        }
+
+        val albumGrants = repository.grants.filter {
+            it.capability == "PicAlbumRead" && it.resourceId.startsWith("pic.album/")
+        }
+        albumGrants.forEach { grant ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(grant.sentence(myIdentity), color = Color.White)
+            Text(
+                text = if (repository.isGrantLocallyRevoked(grant)) {
+                    "Revoked for future access. Previously received copies cannot be erased remotely."
+                } else {
+                    "Future reads allowed by this exact grant."
+                },
+                color = if (repository.isGrantLocallyRevoked(grant)) MacksieDanger else MacksieGood,
+                fontSize = 11.sp,
+            )
+            if (!repository.isGrantLocallyRevoked(grant) && grant.issuerIdentity == myIdentity) {
+                Button(
+                    enabled = !repository.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        repository.busyRun(scope, { repository.revokeGrant(grant.grantId) }, reportStatus)
+                    },
+                ) {
+                    Text("REVOKE FUTURE ACCESS")
+                }
+            }
+        }
     }
 }
 
@@ -104,7 +284,13 @@ private fun AlbumCard(
             it.capability == "PicAlbumRead" && it.audienceIdentity == myIdentity
         }
 
-        if (grant != null) {
+        if (repository.usingEmbeddedCore) {
+            Text(
+                text = "Owner view on this phone's embedded Core. A Kin grant " +
+                    "is required only when another identity or device reads it.",
+                color = MacksieMuted,
+            )
+        } else if (grant != null) {
             Text(
                 text = "GRANT RECEIPT",
                 color = MacksieGood,
@@ -294,8 +480,10 @@ private fun VaultPhotoCard(
 
     MacksieCard(title = "VAULT") {
         Text(
-            text = "Photos are encrypted before upload and stay private on " +
-                "this identity's own trusted devices.",
+            text = "Photos are private Vault objects on this identity's " +
+                "trusted devices. The embedded Core path stays on this " +
+                "phone; remote Core transport still requires the pending " +
+                "TLS milestone.",
             color = MacksieMuted,
         )
 

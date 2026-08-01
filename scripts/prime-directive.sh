@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# prime-directive.sh — the Step 10 (P10) acceptance sweep.
+# prime-directive.sh — the Step 10 (P10) readiness sweep, not public launch.
 #
 # Brings up N real Macksie Cores plus a local Directory on this machine and
 # drives them through the acceptance test written in
@@ -29,16 +29,35 @@ NODES="${1:-${NODES:-10}}"
 LAB_DIR="${MACKSIE_LAB_DIR:-$(mktemp -d -t macksie-lab-XXXXXX)}"
 KEEP_LAB="${KEEP_LAB:-0}"
 
+if [ -L "$LAB_DIR" ]; then
+  echo "refusing a symlinked lab directory: $LAB_DIR" >&2
+  exit 2
+fi
+LAB_DIR="$(realpath -m "$LAB_DIR")"
+case "$LAB_DIR" in
+  /tmp/macksie-lab-?*) ;;
+  *) echo "lab directory must match /tmp/macksie-lab-*: $LAB_DIR" >&2; exit 2 ;;
+esac
+if [ -d "$LAB_DIR" ] && [ -n "$(find "$LAB_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  echo "refusing a non-empty lab directory: $LAB_DIR" >&2
+  exit 2
+fi
+mkdir -p "$LAB_DIR"
+
 CORE_BIN="$REPO_ROOT/core/target/release/macksie-core"
 DIRECTORY_BIN="$REPO_ROOT/directory/target/release/macksie-directory"
 
 declare -a NODE_PIDS=()
 declare -a NODE_PORTS=()
 declare -a NODE_LAN_PORTS=()
+declare -a NODE_RELAY_PORTS=()
 declare -a NODE_IDENTITIES=()
 declare -a NODE_HOMES=()
 DIRECTORY_PID=""
 DIRECTORY_PORT=""
+GRANT_RESPONSE="$LAB_DIR/grant-response.json"
+REVOKE_RESPONSE="$LAB_DIR/revoke-response.json"
+TEARDOWN_DONE=0
 
 PASSES=0
 FAILS=0
@@ -68,6 +87,15 @@ s.close()
 PY
 }
 
+socket_preflight() {
+  python3 - <<'PY' >/dev/null 2>&1
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+s.close()
+PY
+}
+
 build() {
   bold "Building release binaries"
   ( cd "$REPO_ROOT/core" && cargo build --release --quiet ) || {
@@ -92,6 +120,7 @@ start_directory() {
     cd "$LAB_DIR/directory" || exit 1
     DIRECTORY_LISTEN_ADDRESS=127.0.0.1 \
     DIRECTORY_LISTEN_PORT="$DIRECTORY_PORT" \
+    DIRECTORY_ALLOW_TOFU=1 \
       "$DIRECTORY_BIN" >"$LAB_DIR/directory/directory.log" 2>&1
   ) &
   DIRECTORY_PID=$!
@@ -103,19 +132,32 @@ start_directory() {
 # path isolates it completely — no code changes, no shared state, and the
 # developer's real ~/.config/macksie and running macksie-core.service are
 # never touched.
+ensure_node_tls() {
+  local state_dir="$1"
+  local tls_dir="$state_dir/tls"
+  mkdir -p "$tls_dir"
+  if [ ! -s "$tls_dir/cert.pem" ] || [ ! -s "$tls_dir/key.pem" ]; then
+    umask 077
+    openssl req -x509 -newkey ed25519 -nodes -days 2 \
+      -subj "/CN=localhost" \
+      -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+      -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
+  fi
+  chmod 0600 "$tls_dir/cert.pem" "$tls_dir/key.pem"
+}
+
 start_node() {
   local index="$1"
   local home="$LAB_DIR/node$index"
-  local port lan_port identity
+  local port lan_port relay_port identity
   port="$(free_port)"
   lan_port="$(free_port)"
+  relay_port="$(free_port)"
   identity="node$index.macksie.com"
 
   mkdir -p "$home/.config/macksie"
+  ensure_node_tls "$home/.config/macksie"
 
-  # mesh_enabled is OFF here on purpose. See criterion 1 below: the mesh
-  # announce/relay ports are compile-time constants, so only the first Core
-  # on a host can bind them. That is a real finding, not a lab shortcut.
   cat >"$home/.config/macksie/core.json" <<JSON
 {
   "listen_address": "127.0.0.1",
@@ -123,9 +165,12 @@ start_node() {
   "lan_enabled": true,
   "lan_address": "127.0.0.1",
   "lan_port": $lan_port,
-  "mesh_enabled": false,
+  "lan_tls_certificate_path": "tls/cert.pem",
+  "lan_tls_private_key_path": "tls/key.pem",
+  "mesh_enabled": true,
+  "mesh_relay_port": $relay_port,
   "directory_url": $( [ -n "$DIRECTORY_PORT" ] && echo "\"http://127.0.0.1:$DIRECTORY_PORT\"" || echo null ),
-  "public_address": "http://127.0.0.1:$lan_port"
+  "public_address": "https://127.0.0.1:$lan_port"
 }
 JSON
 
@@ -141,6 +186,7 @@ JSON
   NODE_PIDS+=("$!")
   NODE_PORTS+=("$port")
   NODE_LAN_PORTS+=("$lan_port")
+  NODE_RELAY_PORTS+=("$relay_port")
   NODE_IDENTITIES+=("$identity")
   NODE_HOMES+=("$home")
 }
@@ -161,9 +207,10 @@ stop_node() {
 restart_node() {
   local index="$1"
   local home="${NODE_HOMES[$index]}"
-  local port lan_port
+  local port lan_port relay_port
   port="$(free_port)"
   lan_port="$(free_port)"
+  relay_port="$(free_port)"
 
   local base
   base="$(dirname "$home")"
@@ -181,9 +228,12 @@ restart_node() {
   "lan_enabled": true,
   "lan_address": "127.0.0.1",
   "lan_port": $lan_port,
-  "mesh_enabled": false,
+  "lan_tls_certificate_path": "tls/cert.pem",
+  "lan_tls_private_key_path": "tls/key.pem",
+  "mesh_enabled": true,
+  "mesh_relay_port": $relay_port,
   "directory_url": $( [ -n "$DIRECTORY_PORT" ] && echo "\"http://127.0.0.1:$DIRECTORY_PORT\"" || echo null ),
-  "public_address": "http://127.0.0.1:$lan_port"
+  "public_address": "https://127.0.0.1:$lan_port"
 }
 JSON
 
@@ -191,6 +241,7 @@ JSON
   NODE_PIDS[$index]=$!
   NODE_PORTS[$index]=$port
   NODE_LAN_PORTS[$index]=$lan_port
+  NODE_RELAY_PORTS[$index]=$relay_port
 }
 
 wait_for_health() {
@@ -206,6 +257,8 @@ wait_for_health() {
 }
 
 teardown() {
+  [ "$TEARDOWN_DONE" = "1" ] && return
+  TEARDOWN_DONE=1
   if [ "$KEEP_LAB" = "1" ]; then
     bold "Lab left running at $LAB_DIR"
     printf '  node ports: %s\n' "${NODE_PORTS[*]:-none}"
@@ -217,10 +270,10 @@ teardown() {
   done
   [ -n "$DIRECTORY_PID" ] && kill "$DIRECTORY_PID" 2>/dev/null
   wait 2>/dev/null
-  rm -rf "$LAB_DIR"
-  rm -f /tmp/macksie-grant.json /tmp/macksie-revoke.json
+  find "$LAB_DIR" -depth -delete 2>/dev/null || true
 }
 trap teardown EXIT
+trap 'teardown; exit 130' INT TERM HUP
 
 api() { # api <index> <path> [curl args...]
   local index="$1" path="$2"; shift 2
@@ -264,16 +317,22 @@ criterion_1_discovery() {
   bold "1. Every node discovers every other, with zero manual IP entry"
 
   # --- LAN mesh (P8) ---
-  if grep -q 'pub const MESH_ANNOUNCE_PORT: u16 = 47331' "$REPO_ROOT/core/src/mesh.rs" 2>/dev/null; then
-    skip "LAN mesh discovery not verifiable in a single-host lab"
-    note "MESH_ANNOUNCE_PORT/MESH_RELAY_PORT are compile-time constants, so only"
-    note "the first Core on a host can bind them. Ten Cores on one machine can"
-    note "never all announce. Verifying this needs one Core per host (or per"
-    note "netns/container with its own broadcast domain)."
-    note "Owner: P8. Worth fixing anyway — the constants also make the mesh"
-    note "untestable at the 500-node scale Maxwell is targeting."
+  local mesh_ready=0 tries=0
+  while [ "$tries" -lt 40 ]; do
+    mesh_ready=0
+    for i in "${!NODE_PORTS[@]}"; do
+      local count
+      count="$(api "$i" /api/v1/mesh/peers | jq 'length' 2>/dev/null || echo 0)"
+      [ "$count" -ge $((NODES - 1)) ] && mesh_ready=$((mesh_ready + 1))
+    done
+    [ "$mesh_ready" -eq "$NODES" ] && break
+    tries=$((tries + 1))
+    sleep 0.5
+  done
+  if [ "$mesh_ready" -eq "$NODES" ]; then
+    pass "all $NODES nodes discovered every peer through signed Beacon v3 announcements"
   else
-    skip "mesh port constants not found; mesh discovery check needs updating"
+    fail "$mesh_ready/$NODES nodes discovered the complete LAN mesh"
   fi
 
   # --- Directory rendezvous (P9) ---
@@ -405,21 +464,21 @@ criterion_3_grants() {
   stop_node 1
 
   local grant status_code
-  status_code="$(curl -sS --max-time 5 -o /tmp/macksie-grant.json -w '%{http_code}' -X POST \
+  status_code="$(curl -sS --max-time 5 -o "$GRANT_RESPONSE" -w '%{http_code}' -X POST \
     -H 'content-type: application/json' \
     -H "Authorization: Bearer $(node_token 0)" \
     -d "{\"audience_identity\":\"$b_identity\",\"capability\":\"PicAlbumRead\",\"resource_id\":\"pic.album/family\",\"constraints\":{}}" \
     "http://127.0.0.1:$a/api/v1/kin/grants" 2>&1)"
   if [ "$status_code" != "200" ]; then
     fail "grant while peer offline returned HTTP $status_code (want 200)"
-    note "body: $(head -c 200 /tmp/macksie-grant.json 2>/dev/null)"
+    note "body: $(head -c 200 "$GRANT_RESPONSE" 2>/dev/null)"
   else
     pass "grant issued while node1 is offline"
   fi
 
   local delivered_now grant_id
-  delivered_now="$(jq -r '.delivered // "?"' /tmp/macksie-grant.json 2>/dev/null)"
-  grant_id="$(jq -r '.grant.grant_id // empty' /tmp/macksie-grant.json 2>/dev/null)"
+  delivered_now="$(jq -r '.delivered // "?"' "$GRANT_RESPONSE" 2>/dev/null)"
+  grant_id="$(jq -r '.grant.grant_id // empty' "$GRANT_RESPONSE" 2>/dev/null)"
   if [ "$delivered_now" = "queued" ]; then
     pass "honest: peer offline -> reported 'queued', not 'remote'"
   else
@@ -496,7 +555,7 @@ criterion_4_revocation() {
   stop_node 1
 
   local revoke_status revoke_body
-  revoke_status="$(curl -sS --max-time 5 -o /tmp/macksie-revoke.json -w '%{http_code}' -X POST \
+  revoke_status="$(curl -sS --max-time 5 -o "$REVOKE_RESPONSE" -w '%{http_code}' -X POST \
     -H "Authorization: Bearer $(node_token 0)" \
     "http://127.0.0.1:$a/api/v1/kin/grants/$grant_id/revoke" 2>&1)"
   if [ "$revoke_status" = "200" ]; then
@@ -506,7 +565,7 @@ criterion_4_revocation() {
   fi
 
   local revoke_delivered
-  revoke_delivered="$(jq -r '.delivered // "?"' /tmp/macksie-revoke.json 2>/dev/null)"
+  revoke_delivered="$(jq -r '.delivered // "?"' "$REVOKE_RESPONSE" 2>/dev/null)"
   if [ "$revoke_delivered" = "queued" ]; then
     pass "honest: revocation reported 'queued', not 'remote', while peer is down"
   else
@@ -623,18 +682,24 @@ criterion_6_surfaces() {
   skip "identical RUNTIME behavior across surfaces not proven by this script"
   note "That is the real Step 10 interop lab: an OS node, a desktop app and a"
   note "phone on one identity, grants flowing every direction. It needs an APK"
-  note "and an ISO that actually build (owners: P4, P5, P6)."
+  note "and the current ISO/VM booted on a host with libvirt access."
 }
 
 # ---------------------------------------------------------------- main
 
 main() {
   rule
-  bold "MACKSIE PRIME DIRECTIVE — Step 10 acceptance sweep"
+  bold "MACKSIE READINESS SWEEP — Step 10 evidence, not public launch"
   printf '  repo:  %s\n' "$REPO_ROOT"
   printf '  nodes: %s\n' "$NODES"
   printf '  lab:   %s\n' "$LAB_DIR"
   rule
+
+  if ! socket_preflight; then
+    echo "Readiness sweep cannot run: this environment denies socket creation (EPERM)." >&2
+    echo "Run this same command on a normal network-enabled host or CI runner." >&2
+    return 2
+  fi
 
   build
 

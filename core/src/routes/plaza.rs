@@ -17,14 +17,6 @@ use std::sync::Arc;
 /// same set is reachable on the local dashboard and on the LAN listener,
 /// matching the pre-split router.
 pub fn router(state: Arc<AppState>) -> Router {
-    plaza_routes().with_state(state)
-}
-
-pub fn lan_router(state: Arc<AppState>) -> Router {
-    plaza_routes().with_state(state)
-}
-
-fn plaza_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route(
             "/api/v1/plaza/topics",
@@ -46,6 +38,28 @@ fn plaza_routes() -> Router<Arc<AppState>> {
             "/api/v1/plaza/troll-score/{identity}",
             get(get_plaza_troll_score),
         )
+        .with_state(state)
+}
+
+/// LAN visitors may read public Plaza records, but they may not ask the
+/// owner's Core to create and sign records on their behalf. Signed remote
+/// submission is a future protocol surface, not an anonymous HTTP write.
+pub fn lan_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/api/v1/plaza/topics", get(list_plaza_topics))
+        .route(
+            "/api/v1/plaza/topics/{topic_id}/posts",
+            get(list_plaza_posts),
+        )
+        .route(
+            "/api/v1/plaza/posts/{post_id}/comments",
+            get(list_plaza_comments),
+        )
+        .route(
+            "/api/v1/plaza/troll-score/{identity}",
+            get(get_plaza_troll_score),
+        )
+        .with_state(state)
 }
 
 #[derive(Deserialize)]

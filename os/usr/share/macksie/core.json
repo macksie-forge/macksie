@@ -4,6 +4,8 @@
   "lan_enabled": true,
   "lan_address": "0.0.0.0",
   "lan_port": 7332,
+  "lan_tls_certificate_path": "tls/cert.pem",
+  "lan_tls_private_key_path": "tls/key.pem",
   "directory_url": null,
   "public_address": null,
   "mesh_enabled": true

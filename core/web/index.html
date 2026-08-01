@@ -208,7 +208,7 @@
       Connect a lawful Xtream-compatible subscription without storing media
       or provider credentials in Macksie Core.
     </p>
-    <button onclick="location.href='/iptv'">OPEN IPTV</button>
+    <button id="iptv-button">OPEN IPTV</button>
   </section>
 
   <section class="card wide">
@@ -741,6 +741,7 @@
 
   byId("pair-button").addEventListener("click", startPairing);
   byId("refresh-button").addEventListener("click", refresh);
+  byId("iptv-button").addEventListener("click", () => { location.href = "/iptv"; });
   byId("upload-button").addEventListener("click", () => byId("file-input").click());
   byId("file-input").addEventListener("change", (event) => {
     const file = event.target.files[0];

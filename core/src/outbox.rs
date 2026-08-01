@@ -283,12 +283,20 @@ impl OutboxStore {
 /// Resolves where a peer's Core currently lives: the local mesh table first,
 /// then the Directory — the same order `issue_kin_grant` already used, and
 /// the basis for every outbox delivery attempt.
+pub(crate) struct ResolvedPeer {
+    address: String,
+    tls_certificate_sha256: Option<String>,
+}
+
 pub(crate) async fn resolve_peer_address(
     state: &AppState,
     identity: &str,
-) -> Result<String, String> {
+) -> Result<ResolvedPeer, String> {
     if let Some(peer) = state.mesh_peers.resolve(identity) {
-        return Ok(peer.address);
+        return Ok(ResolvedPeer {
+            address: peer.address,
+            tls_certificate_sha256: peer.tls_certificate_sha256,
+        });
     }
 
     let federation = state.federation.as_ref().ok_or_else(|| {
@@ -297,14 +305,17 @@ pub(crate) async fn resolve_peer_address(
         )
     })?;
 
-    let Some((address, _public_key)) = federation
-        .resolve(identity)
+    let Some((address, _public_key, tls_certificate_sha256)) = federation
+        .resolve_transport(identity)
         .await
         .map_err(|error| format!("Directory lookup for {identity} failed: {error}"))?
     else {
         return Err(format!("{identity} is not registered with the directory"));
     };
-    Ok(address)
+    Ok(ResolvedPeer {
+        address,
+        tls_certificate_sha256,
+    })
 }
 
 /// Attempts to deliver one queued event to its audience's Core right now.
@@ -312,18 +323,23 @@ pub(crate) async fn resolve_peer_address(
 /// receiving Core rejects a duplicate with "already exists", which the
 /// flusher treats as delivered).
 pub(crate) async fn deliver_entry(state: &AppState, entry: &OutboxEntry) -> Result<(), String> {
-    let address = resolve_peer_address(state, &entry.audience_identity).await?;
+    let peer = resolve_peer_address(state, &entry.audience_identity).await?;
+    let client = crate::tls::client_for_peer(
+        &state.http,
+        &peer.address,
+        peer.tls_certificate_sha256.as_deref(),
+    )?;
 
     let result = match entry.kind {
         OutboxEventKind::Grant => {
             let grant: Grant = deserialize_event("grant", &entry.payload)?;
-            crate::federation::deliver_kin_grant(&state.http, &address, &grant).await
+            crate::federation::deliver_kin_grant(&client, &peer.address, &grant).await
         }
         OutboxEventKind::Revocation => {
             let revocation: Revocation = deserialize_event("revocation", &entry.payload)?;
             crate::federation::deliver_kin_revocation(
-                &state.http,
-                &address,
+                &client,
+                &peer.address,
                 &revocation,
                 &entry.audience_identity,
             )
@@ -332,17 +348,19 @@ pub(crate) async fn deliver_entry(state: &AppState, entry: &OutboxEntry) -> Resu
         OutboxEventKind::RelationshipProposal => {
             let proposal: RelationshipProposal =
                 deserialize_event("relationship proposal", &entry.payload)?;
-            crate::federation::deliver_relationship_proposal(&state.http, &address, &proposal).await
+            crate::federation::deliver_relationship_proposal(&client, &peer.address, &proposal)
+                .await
         }
         OutboxEventKind::RelationshipResponse => {
             let response: RelationshipResponse =
                 deserialize_event("relationship response", &entry.payload)?;
-            crate::federation::deliver_relationship_response(&state.http, &address, &response).await
+            crate::federation::deliver_relationship_response(&client, &peer.address, &response)
+                .await
         }
         OutboxEventKind::RelationshipEnding => {
             let ending: RelationshipEnding =
                 deserialize_event("relationship ending", &entry.payload)?;
-            crate::federation::deliver_relationship_ending(&state.http, &address, &ending).await
+            crate::federation::deliver_relationship_ending(&client, &peer.address, &ending).await
         }
     };
 

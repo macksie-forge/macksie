@@ -1,12 +1,12 @@
 use crate::ratelimit::{RateLimitConfig, RateLimiter};
-use crate::registry::{Directory, DirectoryEntry, DirectoryRegistration};
+use crate::registry::{DeviceListRequest, Directory, DirectoryEntry, DirectoryRegistration};
 use axum::{
     Json, Router,
     extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State},
     http::{Method, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde_json::{Value, json};
 use std::{
@@ -51,7 +51,7 @@ pub async fn run(
         )
         .route(
             "/api/v1/directory/{identity}/devices",
-            get(list_identity_devices),
+            post(list_identity_devices),
         )
         .layer(DefaultBodyLimit::max(16 * 1024))
         .layer(middleware::from_fn_with_state(
@@ -121,7 +121,10 @@ fn is_registration(method: &Method, path: &str) -> bool {
 }
 
 fn is_lookup(method: &Method, path: &str) -> bool {
-    method == Method::GET && path.starts_with("/api/v1/directory/")
+    (method == Method::GET && path.starts_with("/api/v1/directory/"))
+        || (method == Method::POST
+            && path.starts_with("/api/v1/directory/")
+            && path.ends_with("/devices"))
 }
 
 fn log_access(ip: &str, method: &Method, path: &str, status: StatusCode, started: Instant) {
@@ -185,10 +188,35 @@ async fn lookup_identity(
 async fn list_identity_devices(
     State(state): State<Arc<AppState>>,
     Path(identity): Path<String>,
+    Json(request): Json<DeviceListRequest>,
 ) -> ApiResult<Vec<DirectoryEntry>> {
+    if request.identity != identity {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "identity in the URL must match the identity in the request body",
+        ));
+    }
     state
         .directory
-        .list_devices(&identity)
+        .list_devices(&request)
         .map(Json)
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signed_device_queries_are_rate_limited_as_lookups() {
+        assert!(is_lookup(
+            &Method::POST,
+            "/api/v1/directory/maxwell.macksie.com/devices"
+        ));
+        assert!(is_lookup(
+            &Method::GET,
+            "/api/v1/directory/maxwell.macksie.com"
+        ));
+        assert!(!is_lookup(&Method::POST, "/api/v1/health"));
+    }
 }

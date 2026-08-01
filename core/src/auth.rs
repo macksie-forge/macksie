@@ -25,7 +25,8 @@ use crate::{error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use getrandom::fill;
 use std::{
-    fs, fs::OpenOptions,
+    fs,
+    fs::OpenOptions,
     io::Write,
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
@@ -110,7 +111,10 @@ impl AuthState {
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             let value = value.trim().to_string();
             if value.is_empty() {
-                return Err(format!("{} is empty — refusing to run with a blank token", path.display()));
+                return Err(format!(
+                    "{} is empty — refusing to run with a blank token",
+                    path.display()
+                ));
             }
             return Ok(AuthState {
                 token: RwLock::new(AuthToken { value }),
@@ -134,16 +138,12 @@ impl AuthState {
 
     /// The current token, for rendering into the dashboard page.
     pub fn token(&self) -> AuthToken {
-        self.token
-            .read()
-            .expect("auth token read lock")
-            .clone()
+        self.token.read().expect("auth token read lock").clone()
     }
 
     /// Verifies a request's `Authorization` header against the current token.
     pub fn verify_header(&self, header: Option<&str>) -> bool {
-        self.token()
-            .verify_header(header)
+        self.token().verify_header(header)
     }
 
     /// Replaces the token with a fresh one and persists it at 0600. The old
@@ -152,10 +152,7 @@ impl AuthState {
     pub fn rotate(&self) -> AppResult<AuthToken> {
         let replacement = AuthToken::generate()?;
         write_token_file(&self.path, &replacement, false)?;
-        let mut current = self
-            .token
-            .write()
-            .expect("auth token write lock");
+        let mut current = self.token.write().expect("auth token write lock");
         *current = replacement.clone();
         Ok(replacement)
     }
@@ -197,7 +194,11 @@ mod tests {
         let value = token.as_str();
 
         assert!(!value.is_empty());
-        assert!(value.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'));
+        assert!(
+            value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        );
         assert!(!value.contains('='));
     }
 
@@ -207,7 +208,7 @@ mod tests {
         let header = format!("Bearer {}", token.as_str());
 
         assert!(token.verify_header(Some(&header)));
-        assert!(token.verify_header(Some(&header.trim())));
+        assert!(token.verify_header(Some(header.trim())));
         assert!(!token.verify_header(Some("")));
         assert!(!token.verify_header(Some(&format!("Bearer {} ", token.as_str().to_uppercase()))));
         assert!(!token.verify_header(Some("Token not-a-bearer")));
@@ -228,8 +229,15 @@ mod tests {
         assert_eq!(stored.trim(), state.token().as_str());
 
         use std::os::unix::fs::PermissionsExt;
-        let mode = fs::metadata(&path).expect("token metadata").permissions().mode();
-        assert_eq!(mode & 0o777, 0o600, "token file must be readable only by the owner");
+        let mode = fs::metadata(&path)
+            .expect("token metadata")
+            .permissions()
+            .mode();
+        assert_eq!(
+            mode & 0o777,
+            0o600,
+            "token file must be readable only by the owner"
+        );
     }
 
     #[test]

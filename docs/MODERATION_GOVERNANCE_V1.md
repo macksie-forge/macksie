@@ -125,7 +125,7 @@ Knights and Dames are room-scoped moderators. They:
 - recuse from personal disputes;
 - are reviewable and recallable.
 
-Capital-D Dame remains Macksie's single AI coordinator. Dame may summarize
+An optional external assistant may summarize
 evidence, identify inconsistent procedure, and help administer ballots, but she
 does not secretly vote or become an unaccountable sovereign.
 

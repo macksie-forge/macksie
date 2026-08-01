@@ -7,12 +7,17 @@
     "frontendDist": "dist"
   },
   "app": {
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http://127.0.0.1:7331"
+    },
     "windows": [
       {
         "title": "Macksie",
         "url": "index.html",
-        "width": 480,
-        "height": 720,
+        "width": 1280,
+        "height": 900,
+        "minWidth": 390,
+        "minHeight": 680,
         "backgroundColor": "#090909"
       }
     ]
@@ -20,6 +25,14 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "appimage"],
+    "category": "SocialNetworking",
+    "shortDescription": "Your local-first personal internet backbone",
+    "longDescription": "Macksie is one lightweight, user-owned app for identity, trusted relationships, private communication, and modular personal internet services.",
+    "linux": {
+      "deb": {
+        "recommends": ["libsecret-tools"]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

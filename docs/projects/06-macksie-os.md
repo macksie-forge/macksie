@@ -1,7 +1,7 @@
 # Project 6 — Macksie OS (Linux ISO)
 
 **Window:** coder-6 · **Wave:** 1 · **Depends on:** P1
-**Status:** PENDING
+**Status:** IN PROGRESS — image tree hardened; clean rebuild and VM proof remain
 
 ## Mission
 
@@ -60,3 +60,21 @@ protocol level.
 P10 runs your ISO against desktop + Android. P8's discovery must work from the
 OS image. Coordinate the launcher UI choice with coder-5 (desktop) so both
 surfaces share visual language and honest-state labels.
+
+## Current evidence — 2026-08-01
+
+- Clean installs now generate a unique Ed25519 TLS certificate/key before
+  Core starts; non-loopback LAN is HTTPS and the VM harness verifies it using
+  the installed certificate and `macksie.local`, never `-k`.
+- A per-install systemd credential creates/migrates v3 platform-wrapped device
+  keys without baking a secret into the image or passing it as an argument.
+- First boot enrolls an independent recovery slot before backup. Replacement
+  import of v3 keys fails honestly unless the recovery passphrase rebinds the
+  platform slot; storage, content access, backup decryption, and key recovery
+  remain separate.
+- Backup CLI path parsing, hidden/process-secret input, bearer-token location,
+  and non-root `runuser` assumptions were repaired. Shell syntax, credential
+  persistence, TLS key/certificate validity, and systemd unit verification pass.
+- The checked-in qcow2 predates these changes. A clean image/ISO rebuild and
+  `scripts/os-acceptance.sh` VM run remain required on a host with libvirt;
+  this sandbox denies the libvirt socket with `EPERM`.

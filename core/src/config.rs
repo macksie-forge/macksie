@@ -1,4 +1,7 @@
-use crate::{error::AppResult, paths::state_dir};
+use crate::{
+    error::AppResult,
+    paths::{state_dir, write_private_file},
+};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
@@ -19,6 +22,14 @@ pub struct CoreConfig {
     #[serde(default = "default_lan_port")]
     pub lan_port: u16,
 
+    /// PEM certificate chain and private key for the LAN TLS listener. Both
+    /// must be set together. Relative paths resolve inside the Core state dir.
+    #[serde(default)]
+    pub lan_tls_certificate_path: Option<String>,
+
+    #[serde(default)]
+    pub lan_tls_private_key_path: Option<String>,
+
     /// Base URL of the Macksie Directory used for cross-identity federation
     /// (e.g. "https://directory.macksie.com"). Federation is disabled if unset.
     #[serde(default)]
@@ -36,6 +47,12 @@ pub struct CoreConfig {
     /// leaves the local subnet, so there's little reason to disable it.
     #[serde(default = "default_mesh_enabled")]
     pub mesh_enabled: bool,
+
+    /// Per-node UDP relay port advertised in signed Beacon announcements.
+    /// Discovery keeps one shared well-known broadcast port; relay ports may
+    /// differ so multiple independent Cores can coexist on one host.
+    #[serde(default = "default_mesh_relay_port")]
+    pub mesh_relay_port: u16,
 }
 
 fn default_listen_address() -> String {
@@ -58,6 +75,10 @@ fn default_mesh_enabled() -> bool {
     true
 }
 
+fn default_mesh_relay_port() -> u16 {
+    crate::mesh::MESH_RELAY_PORT
+}
+
 impl Default for CoreConfig {
     fn default() -> Self {
         Self {
@@ -66,9 +87,12 @@ impl Default for CoreConfig {
             lan_enabled: false,
             lan_address: default_lan_address(),
             lan_port: default_lan_port(),
+            lan_tls_certificate_path: None,
+            lan_tls_private_key_path: None,
             directory_url: None,
             public_address: None,
             mesh_enabled: default_mesh_enabled(),
+            mesh_relay_port: default_mesh_relay_port(),
         }
     }
 }
@@ -93,8 +117,7 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
         let text = serde_json::to_string_pretty(&config)
             .map_err(|error| format!("Could not serialize configuration: {error}"))?;
 
-        fs::write(path, format!("{text}\n"))
-            .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+        write_private_file(path, format!("{text}\n"))?;
 
         println!("Created default configuration: {}", path.display());
 
@@ -104,8 +127,90 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
-    serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid Core configuration {}: {error}", path.display()))
+    let mut config: CoreConfig = serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid Core configuration {}: {error}", path.display()))?;
+    config.validate()?;
+    let state = path
+        .parent()
+        .ok_or_else(|| format!("Invalid configuration path: {}", path.display()))?;
+    for value in [
+        &mut config.lan_tls_certificate_path,
+        &mut config.lan_tls_private_key_path,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let candidate = Path::new(value);
+        if candidate.is_relative() {
+            *value = state.join(candidate).to_string_lossy().into_owned();
+        }
+    }
+    Ok(config)
+}
+
+impl CoreConfig {
+    pub fn validate(&self) -> AppResult<()> {
+        if self.mesh_enabled && self.mesh_relay_port == 0 {
+            return Err("mesh_relay_port must be nonzero when mesh is enabled".to_string());
+        }
+        if self.mesh_relay_port == crate::mesh::MESH_ANNOUNCE_PORT {
+            return Err(
+                "mesh_relay_port must differ from the Beacon announcement port".to_string(),
+            );
+        }
+        if self.lan_tls_certificate_path.is_some() != self.lan_tls_private_key_path.is_some() {
+            return Err(
+                "lan_tls_certificate_path and lan_tls_private_key_path must be set together"
+                    .to_string(),
+            );
+        }
+        if self.lan_tls_certificate_path.is_some() && !self.lan_enabled {
+            return Err("LAN TLS material requires lan_enabled=true".to_string());
+        }
+        if self.lan_enabled
+            && self.lan_tls_certificate_path.is_none()
+            && !matches!(self.lan_address.as_str(), "127.0.0.1" | "::1" | "localhost")
+        {
+            return Err(
+                "non-loopback LAN listeners require TLS certificate and private key material"
+                    .to_string(),
+            );
+        }
+        if let Some(address) = &self.public_address {
+            validate_base_url(address, false, "public_address")?;
+            if self.lan_tls_certificate_path.is_none() {
+                return Err("public_address requires LAN TLS material".to_string());
+            }
+        }
+        if let Some(address) = &self.directory_url {
+            validate_base_url(address, true, "directory_url")?;
+        }
+        Ok(())
+    }
+}
+
+fn validate_base_url(value: &str, allow_loopback_http: bool, label: &str) -> AppResult<()> {
+    let url =
+        reqwest::Url::parse(value).map_err(|_| format!("{label} must be a valid absolute URL"))?;
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(format!(
+            "{label} must not contain credentials, query, or fragment"
+        ));
+    }
+    let loopback = url.host_str().is_some_and(|host| {
+        host.eq_ignore_ascii_case("localhost")
+            || host
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|address| address.is_loopback())
+    });
+    if url.scheme() != "https" && !(allow_loopback_http && url.scheme() == "http" && loopback) {
+        return Err(format!("{label} must use HTTPS"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -156,5 +261,112 @@ mod tests {
         let error = load_or_create_core_config(&path).expect_err("expected error");
 
         assert!(error.contains("Invalid Core configuration"));
+    }
+
+    #[test]
+    fn tls_configuration_is_complete_and_scheme_consistent() {
+        let mut config = CoreConfig {
+            lan_enabled: true,
+            lan_address: "127.0.0.1".to_string(),
+            lan_tls_certificate_path: Some("cert.pem".to_string()),
+            ..CoreConfig::default()
+        };
+        assert!(config.validate().unwrap_err().contains("set together"));
+
+        config.lan_tls_private_key_path = Some("key.pem".to_string());
+        config.public_address = Some("http://192.0.2.10:7332".to_string());
+        assert!(config.validate().unwrap_err().contains("must use HTTPS"));
+
+        config.public_address = Some("https://192.0.2.10:7332".to_string());
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn directory_url_requires_https_except_for_loopback_labs() {
+        for allowed in [
+            "https://directory.macksie.com",
+            "http://127.0.0.1:7400",
+            "http://localhost:7400",
+        ] {
+            validate_base_url(allowed, true, "directory_url").expect(allowed);
+        }
+        for rejected in [
+            "http://directory.macksie.com",
+            "https://user:pass@directory.macksie.com",
+            "https://directory.macksie.com?redirect=evil",
+        ] {
+            assert!(
+                validate_base_url(rejected, true, "directory_url").is_err(),
+                "accepted {rejected}"
+            );
+        }
+    }
+
+    #[test]
+    fn plaintext_lan_is_allowed_only_on_loopback() {
+        let loopback = CoreConfig {
+            lan_enabled: true,
+            lan_address: "127.0.0.1".to_string(),
+            ..CoreConfig::default()
+        };
+        assert!(loopback.validate().is_ok());
+
+        let exposed = CoreConfig {
+            lan_enabled: true,
+            lan_address: "0.0.0.0".to_string(),
+            ..CoreConfig::default()
+        };
+        assert!(exposed.validate().unwrap_err().contains("require TLS"));
+    }
+
+    #[test]
+    fn mesh_relay_port_is_per_node_and_cannot_collide_with_discovery() {
+        let mut config = CoreConfig {
+            mesh_enabled: true,
+            mesh_relay_port: 49001,
+            ..CoreConfig::default()
+        };
+        config.validate().expect("custom relay port");
+        config.mesh_relay_port = 0;
+        assert!(config.validate().unwrap_err().contains("nonzero"));
+        config.mesh_relay_port = crate::mesh::MESH_ANNOUNCE_PORT;
+        assert!(config.validate().unwrap_err().contains("differ"));
+    }
+
+    #[test]
+    fn relative_tls_paths_resolve_inside_state_directory() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("core.json");
+        fs::write(
+            &path,
+            r#"{
+  "lan_enabled": true,
+  "lan_tls_certificate_path": "tls/cert.pem",
+  "lan_tls_private_key_path": "tls/key.pem"
+}"#,
+        )
+        .expect("write configuration");
+
+        let loaded = load_or_create_core_config(&path).expect("load TLS configuration");
+        assert_eq!(
+            loaded.lan_tls_certificate_path.as_deref(),
+            Some(
+                directory
+                    .path()
+                    .join("tls/cert.pem")
+                    .to_string_lossy()
+                    .as_ref()
+            )
+        );
+        assert_eq!(
+            loaded.lan_tls_private_key_path.as_deref(),
+            Some(
+                directory
+                    .path()
+                    .join("tls/key.pem")
+                    .to_string_lossy()
+                    .as_ref()
+            )
+        );
     }
 }

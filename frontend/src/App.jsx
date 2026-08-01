@@ -3,8 +3,14 @@ import "./App.css";
 import CharterPage from "./pages/CharterPage";
 import DashboardPage from "./pages/DashboardPage";
 import ComPage from "./pages/ComPage";
+import CourtPage from "./pages/CourtPage";
 import GitPage from "./pages/GitPage";
 import LauncherPage from "./pages/LauncherPage";
+import ModulesPage from "./pages/ModulesPage";
+import PortraitPage from "./pages/PortraitPage";
+import PlazaPage from "./pages/PlazaPage";
+import GuildPage from "./pages/GuildPage";
+import WardPage from "./pages/WardPage";
 import { WARDS } from "./data/wards";
 
 const MANOR_URL = "https://maxwell.macksie.com";
@@ -121,7 +127,7 @@ function HomePage() {
       </section>
 
       <section className="wards-section" id="wards">
-        <h2>Seventeen Wards. One realm.</h2>
+        <h2>Eighteen modules. One realm.</h2>
         <div className="ward-grid">
           {WARDS.map((ward) => (
             <a key={ward.slug} className="ward-card" href={`${MANOR_URL}/${ward.slug}/`}>
@@ -147,8 +153,15 @@ export default function App() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   if (path === "/charter") return <CharterPage />;
   if (path === "/dashboard") return <DashboardPage />;
-  if (path === "/com") return <ComPage />;
-  if (path === "/git") return <GitPage />;
-  if (path === "/") return <LauncherPage />;
+  if (path === "/com" || path === "/herald") return <ComPage />;
+  if (path === "/court") return <CourtPage />;
+  if (path === "/git" || path === "/forge") return <GitPage />;
+  if (path === "/portrait") return <PortraitPage />;
+  if (path === "/plaza") return <PlazaPage />;
+  if (path === "/guild") return <GuildPage />;
+  if (path === "/modules") return <ModulesPage />;
+  if (path === "/" || path === "/manor") return <LauncherPage />;
+  const ward = WARDS.find((item) => path === `/${item.slug}`);
+  if (ward) return <WardPage ward={ward} />;
   return <HomePage />;
 }

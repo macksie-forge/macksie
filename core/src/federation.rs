@@ -13,8 +13,43 @@ const MAX_FEDERATED_MESSAGE_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Deserialize)]
 struct DirectoryEntry {
+    identity: String,
     address: String,
     public_key: String,
+    #[serde(default)]
+    tls_certificate_sha256: Option<String>,
+    last_seen_unix: u64,
+}
+
+#[derive(Serialize)]
+struct DeviceListRequest {
+    protocol_version: u8,
+    identity: String,
+    requesting_device_id: String,
+    requested_at_unix: u64,
+    signature: String,
+}
+
+#[derive(Serialize)]
+struct DeviceListProofV1<'a> {
+    protocol_version: u8,
+    identity: &'a str,
+    requesting_device_id: &'a str,
+    requested_at_unix: u64,
+}
+
+fn device_list_proof(
+    identity: &str,
+    requesting_device_id: &str,
+    requested_at_unix: u64,
+) -> AppResult<Vec<u8>> {
+    serde_json::to_vec(&DeviceListProofV1 {
+        protocol_version: 1,
+        identity,
+        requesting_device_id,
+        requested_at_unix,
+    })
+    .map_err(|error| format!("Could not serialize device-list proof: {error}"))
 }
 
 /// One of this identity's own devices, as seen by the Directory — used for
@@ -22,9 +57,13 @@ struct DirectoryEntry {
 /// single-address `resolve` used for cross-identity federation delivery.
 #[derive(Clone, Debug, Deserialize)]
 pub struct SiblingDevice {
+    pub identity: String,
     pub device_id: String,
     pub address: String,
     pub public_key: String,
+    #[serde(default)]
+    pub tls_certificate_sha256: Option<String>,
+    pub last_seen_unix: u64,
 }
 
 /// A request from a locally-trusted device, asking its own Core to relay
@@ -126,7 +165,10 @@ impl FederationClient {
     pub fn new(directory_url: String) -> Self {
         Self {
             directory_url: directory_url.trim_end_matches('/').to_string(),
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .expect("redirect-free reqwest client configuration is valid"),
         }
     }
 
@@ -134,6 +176,20 @@ impl FederationClient {
     /// Macksie Directory. Returns Ok(None) if the identity has never
     /// registered (distinct from a network/transport error).
     pub async fn resolve(&self, identity: &str) -> AppResult<Option<(String, String)>> {
+        Ok(self
+            .resolve_transport(identity)
+            .await?
+            .map(|(address, public_key, _)| (address, public_key)))
+    }
+
+    /// Resolves the address, signing key, and identity-signed TLS certificate
+    /// pin. The wire field remains optional so an obsolete or nonconforming
+    /// Directory response is parsed and then rejected by pinned peer delivery.
+    pub async fn resolve_transport(
+        &self,
+        identity: &str,
+    ) -> AppResult<Option<(String, String, Option<String>)>> {
+        crate::identity::validate_identity_name(identity)?;
         let url = format!("{}/api/v1/directory/{identity}", self.directory_url);
 
         let response = self
@@ -159,18 +215,40 @@ impl FederationClient {
             .await
             .map_err(|error| format!("Invalid directory response: {error}"))?;
 
-        Ok(Some((entry.address, entry.public_key)))
+        validate_directory_entry(identity, &entry.identity, entry.last_seen_unix)?;
+
+        Ok(Some((
+            entry.address,
+            entry.public_key,
+            entry.tls_certificate_sha256,
+        )))
     }
 
     /// Every currently-registered device for an identity (per the
     /// Directory) — used to find this identity's *other* devices for
     /// multi-device sync.
-    pub async fn list_siblings(&self, identity: &str) -> AppResult<Vec<SiblingDevice>> {
+    pub async fn list_siblings(
+        &self,
+        identity: &str,
+        requesting_device_id: &str,
+        keys: &DeviceKeys,
+    ) -> AppResult<Vec<SiblingDevice>> {
+        crate::identity::validate_identity_name(identity)?;
+        let requested_at_unix = now_unix()?;
+        let proof = device_list_proof(identity, requesting_device_id, requested_at_unix)?;
+        let request = DeviceListRequest {
+            protocol_version: 1,
+            identity: identity.to_string(),
+            requesting_device_id: requesting_device_id.to_string(),
+            requested_at_unix,
+            signature: keys.sign_base64(&proof),
+        };
         let url = format!("{}/api/v1/directory/{identity}/devices", self.directory_url);
 
         let response = self
             .http
-            .get(&url)
+            .post(&url)
+            .json(&request)
             .send()
             .await
             .map_err(|error| format!("Could not reach the directory: {error}"))?;
@@ -182,43 +260,55 @@ impl FederationClient {
             ));
         }
 
-        response
+        let siblings: Vec<SiblingDevice> = response
             .json()
             .await
-            .map_err(|error| format!("Invalid directory response: {error}"))
+            .map_err(|error| format!("Invalid directory response: {error}"))?;
+        for sibling in &siblings {
+            validate_directory_entry(identity, &sibling.identity, sibling.last_seen_unix)?;
+        }
+        Ok(siblings)
     }
 
     /// Registers this device's current address with the Directory under
     /// `identity`, signed with this device's own key. Must be called again
     /// periodically (see `lib.rs`) so lookups reflect whether it's online.
-    /// `device_id` scopes trust-on-first-use to this device specifically,
-    /// so other devices of the same identity can register independently.
-    pub async fn register(
+    /// Production Directory trust is identity-wide. Until Kin carries an
+    /// explicit signed device-key delegation, sibling Cores must restore the
+    /// same identity signing key; a new device ID cannot establish a new key.
+    pub async fn register_transport(
         &self,
         identity: &str,
         device_id: &str,
         address: &str,
+        tls_certificate_sha256: Option<&str>,
         keys: &DeviceKeys,
     ) -> AppResult<()> {
+        crate::identity::validate_identity_name(identity)?;
         let registered_at_unix = now_unix()?;
         let public_key = keys.public_key_base64();
-
-        let proof = serde_json::to_vec(&RegistrationProof {
-            protocol_version: 1,
+        let protocol_version = if tls_certificate_sha256.is_some() {
+            2
+        } else {
+            1
+        };
+        let proof = registration_proof(
+            protocol_version,
             identity,
             device_id,
             address,
-            public_key: &public_key,
+            &public_key,
+            tls_certificate_sha256,
             registered_at_unix,
-        })
-        .map_err(|error| format!("Could not serialize registration proof: {error}"))?;
+        )?;
 
         let request = RegistrationRequest {
-            protocol_version: 1,
+            protocol_version,
             identity: identity.to_string(),
             device_id: device_id.to_string(),
             address: address.to_string(),
             public_key,
+            tls_certificate_sha256: tls_certificate_sha256.map(str::to_string),
             registered_at_unix,
             signature: keys.sign_base64(&proof),
         };
@@ -250,14 +340,35 @@ impl FederationClient {
         body: &str,
         keys: &DeviceKeys,
     ) -> AppResult<()> {
-        let Some((address, _public_key)) = self.resolve(to_identity).await? else {
+        let Some((address, _public_key, certificate_sha256)) =
+            self.resolve_transport(to_identity).await?
+        else {
             return Err(format!(
                 "{to_identity} is not registered with the directory"
             ));
         };
-
-        deliver_to_address(&self.http, &address, from_identity, to_identity, body, keys).await
+        let client =
+            crate::tls::client_for_peer(&self.http, &address, certificate_sha256.as_deref())?;
+        deliver_to_address(&client, &address, from_identity, to_identity, body, keys).await
     }
+}
+
+fn validate_directory_entry(
+    requested_identity: &str,
+    returned_identity: &str,
+    last_seen_unix: u64,
+) -> AppResult<()> {
+    if returned_identity != requested_identity {
+        return Err("Directory returned an entry for a different identity".to_string());
+    }
+    const MAX_DIRECTORY_ENTRY_AGE_SECONDS: u64 = 20 * 60;
+    let now = now_unix()?;
+    if now.saturating_sub(last_seen_unix) > MAX_DIRECTORY_ENTRY_AGE_SECONDS
+        || last_seen_unix > now.saturating_add(300)
+    {
+        return Err("Directory returned a stale or future-dated endpoint".to_string());
+    }
+    Ok(())
 }
 
 /// Signs and delivers a message directly to a known Core address — the
@@ -273,8 +384,38 @@ pub async fn deliver_to_address(
     body: &str,
     keys: &DeviceKeys,
 ) -> AppResult<()> {
+    deliver_to_address_with_content_type(
+        http,
+        address,
+        from_identity,
+        to_identity,
+        body,
+        "text/plain",
+        keys,
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Delivers a signed message while binding its explicit media type into the
+/// signature. Com uses this for E2EE envelopes so receivers never confuse
+/// ciphertext with displayable text.
+pub async fn deliver_to_address_with_content_type(
+    http: &reqwest::Client,
+    address: &str,
+    from_identity: &str,
+    to_identity: &str,
+    body: &str,
+    content_type: &str,
+    keys: &DeviceKeys,
+) -> AppResult<String> {
     let sent_at_unix = now_unix()?;
     let message_id = Uuid::new_v4().to_string();
+    let proof_content_type = if content_type == "text/plain" {
+        None
+    } else {
+        Some(content_type)
+    };
 
     let proof = serde_json::to_vec(&FederatedMessageProof {
         protocol_version: 1,
@@ -282,18 +423,18 @@ pub async fn deliver_to_address(
         from_identity,
         to_identity,
         body,
-        content_type: None,
+        content_type: proof_content_type,
         sent_at_unix,
     })
     .map_err(|error| format!("Could not serialize federation proof: {error}"))?;
 
     let message = FederatedMessage {
         protocol_version: 1,
-        message_id,
+        message_id: message_id.clone(),
         from_identity: from_identity.to_string(),
         to_identity: to_identity.to_string(),
         body: body.to_string(),
-        content_type: "text/plain".to_string(),
+        content_type: content_type.to_string(),
         sent_at_unix,
         signature: keys.sign_base64(&proof),
     };
@@ -315,7 +456,7 @@ pub async fn deliver_to_address(
         return Err(format!("{to_identity}'s Core rejected the message: {text}"));
     }
 
-    Ok(())
+    Ok(message_id)
 }
 
 /// Delivers an already-signed Kin grant to the audience identity's Core.
@@ -523,12 +664,23 @@ pub fn verify_federated_message(
 }
 
 #[derive(Serialize)]
-struct RegistrationProof<'a> {
+struct RegistrationProofV1<'a> {
     protocol_version: u8,
     identity: &'a str,
     device_id: &'a str,
     address: &'a str,
     public_key: &'a str,
+    registered_at_unix: u64,
+}
+
+#[derive(Serialize)]
+struct RegistrationProofV2<'a> {
+    protocol_version: u8,
+    identity: &'a str,
+    device_id: &'a str,
+    address: &'a str,
+    public_key: &'a str,
+    tls_certificate_sha256: &'a str,
     registered_at_unix: u64,
 }
 
@@ -539,8 +691,42 @@ struct RegistrationRequest {
     device_id: String,
     address: String,
     public_key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tls_certificate_sha256: Option<String>,
     registered_at_unix: u64,
     signature: String,
+}
+
+fn registration_proof(
+    protocol_version: u8,
+    identity: &str,
+    device_id: &str,
+    address: &str,
+    public_key: &str,
+    tls_certificate_sha256: Option<&str>,
+    registered_at_unix: u64,
+) -> AppResult<Vec<u8>> {
+    match (protocol_version, tls_certificate_sha256) {
+        (1, None) => serde_json::to_vec(&RegistrationProofV1 {
+            protocol_version,
+            identity,
+            device_id,
+            address,
+            public_key,
+            registered_at_unix,
+        }),
+        (2, Some(fingerprint)) => serde_json::to_vec(&RegistrationProofV2 {
+            protocol_version,
+            identity,
+            device_id,
+            address,
+            public_key,
+            tls_certificate_sha256: fingerprint,
+            registered_at_unix,
+        }),
+        _ => return Err("invalid Directory transport proof version".to_string()),
+    }
+    .map_err(|error| format!("Could not serialize registration proof: {error}"))
 }
 
 fn now_unix() -> AppResult<u64> {
@@ -559,6 +745,92 @@ mod tests {
     fn generate_key() -> SigningKey {
         let mut random = UnwrapErr(SysRng);
         SigningKey::generate(&mut random)
+    }
+
+    #[test]
+    fn directory_device_list_proof_matches_v1_interop_vector() {
+        let proof = device_list_proof("maxwell.macksie.com", "phone-main", 1_785_583_200)
+            .expect("device-list proof");
+        assert_eq!(
+            proof,
+            br#"{"protocol_version":1,"identity":"maxwell.macksie.com","requesting_device_id":"phone-main","requested_at_unix":1785583200}"#,
+        );
+    }
+
+    #[test]
+    fn directory_v2_transport_proof_binds_certificate_pin_and_version() {
+        let first = registration_proof(
+            2,
+            "maxwell.macksie.com",
+            "megadesk",
+            "https://192.0.2.10:7332",
+            "identity-key",
+            Some(&"ab".repeat(32)),
+            42,
+        )
+        .expect("v2 proof");
+        let changed_pin = registration_proof(
+            2,
+            "maxwell.macksie.com",
+            "megadesk",
+            "https://192.0.2.10:7332",
+            "identity-key",
+            Some(&"cd".repeat(32)),
+            42,
+        )
+        .expect("changed v2 proof");
+
+        assert_ne!(first, changed_pin);
+        assert!(
+            registration_proof(
+                1,
+                "maxwell.macksie.com",
+                "megadesk",
+                "https://192.0.2.10:7332",
+                "identity-key",
+                Some(&"ab".repeat(32)),
+                42,
+            )
+            .is_err()
+        );
+        assert!(
+            registration_proof(
+                2,
+                "maxwell.macksie.com",
+                "megadesk",
+                "https://192.0.2.10:7332",
+                "identity-key",
+                None,
+                42,
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn directory_response_is_bound_to_requested_identity_and_freshness() {
+        let now = now_unix().expect("now");
+        validate_directory_entry("maxwell.macksie.com", "maxwell.macksie.com", now)
+            .expect("matching fresh entry");
+        assert!(
+            validate_directory_entry("maxwell.macksie.com", "mallory.macksie.com", now)
+                .unwrap_err()
+                .contains("different identity")
+        );
+        assert!(
+            validate_directory_entry(
+                "maxwell.macksie.com",
+                "maxwell.macksie.com",
+                now - 20 * 60 - 1,
+            )
+            .unwrap_err()
+            .contains("stale")
+        );
+        assert!(
+            validate_directory_entry("maxwell.macksie.com", "maxwell.macksie.com", now + 301,)
+                .unwrap_err()
+                .contains("future-dated")
+        );
     }
 
     fn signed_message(signing_key: &SigningKey) -> FederatedMessage {
@@ -597,6 +869,30 @@ mod tests {
         let public_key = STANDARD.encode(key.verifying_key().to_bytes());
 
         verify_federated_message(&message, &public_key).expect("valid signature must verify");
+    }
+
+    #[test]
+    fn encrypted_content_type_is_covered_by_the_signature() {
+        let key = generate_key();
+        let mut message = signed_message(&key);
+        message.body = r#"{"ciphertext":"opaque"}"#.to_string();
+        message.content_type = "application/vnd.macksie.e2ee".to_string();
+        let proof = serde_json::to_vec(&FederatedMessageProof {
+            protocol_version: message.protocol_version,
+            message_id: &message.message_id,
+            from_identity: &message.from_identity,
+            to_identity: &message.to_identity,
+            body: &message.body,
+            content_type: Some(&message.content_type),
+            sent_at_unix: message.sent_at_unix,
+        })
+        .expect("serialize encrypted proof");
+        message.signature = STANDARD.encode(key.sign(&proof).to_bytes());
+        let public_key = STANDARD.encode(key.verifying_key().to_bytes());
+
+        verify_federated_message(&message, &public_key).expect("encrypted message must verify");
+        message.content_type = "text/plain".to_string();
+        assert!(verify_federated_message(&message, &public_key).is_err());
     }
 
     #[test]

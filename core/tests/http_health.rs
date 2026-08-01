@@ -103,6 +103,46 @@ async fn local_root_serves_the_dashboard_html_with_token() {
 }
 
 #[tokio::test]
+async fn tls_lan_listener_serves_https_and_rejects_plaintext() {
+    let core = common::TestCore::spawn_with_tls_lan().await;
+    let tls_url = core.lan_url.as_ref().expect("TLS LAN URL");
+    let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let fingerprint = macksie_core::tls::load(
+        &fixture_dir.join("tls-test-cert.pem"),
+        &fixture_dir.join("tls-test-key.pem"),
+    )
+    .expect("load TLS fixture")
+    .certificate_sha256;
+    let client = macksie_core::tls::pinned_http_client(&fingerprint).expect("pinned TLS client");
+
+    let secure = client
+        .get(format!("{tls_url}/api/v1/health"))
+        .send()
+        .await
+        .expect("HTTPS health request");
+    assert_eq!(secure.status(), reqwest::StatusCode::OK);
+
+    let wrong_pin = macksie_core::tls::pinned_http_client(&"00".repeat(32))
+        .expect("wrong-pin client still builds");
+    assert!(
+        wrong_pin
+            .get(format!("{tls_url}/api/v1/health"))
+            .send()
+            .await
+            .is_err(),
+        "a different certificate fingerprint must fail the TLS handshake"
+    );
+
+    let plaintext_url = tls_url.replacen("https://", "http://", 1);
+    assert!(
+        reqwest::get(format!("{plaintext_url}/api/v1/health"))
+            .await
+            .is_err(),
+        "TLS listener must not accept plaintext HTTP"
+    );
+}
+
+#[tokio::test]
 async fn stop_shuts_the_server_down() {
     let core = common::TestCore::spawn().await;
     let address = core.url.trim_start_matches("http://").to_string();

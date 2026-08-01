@@ -9,6 +9,7 @@ use crate::{
     federation::FederationClient,
     files::FileStore,
     governance::{AppealStore, BlockStore, CharterStore, GovernanceStore, ModerationStore},
+    guild::GuildStore,
     identity::Identity,
     kin::KinStore,
     melee::MeleeStore,
@@ -17,19 +18,30 @@ use crate::{
     notification::NotificationStore,
     outbox::OutboxStore,
     pairing::PairingManager,
+    pic::PrivateAlbumStore,
     plaza::PlazaStore,
+    rate_limit::{LanRateLimiter, classify_path},
     sync::SiblingCache,
+    tls::LanTls,
 };
 use axum::{
-    Router, body::Body, extract::{DefaultBodyLimit, State},
-    http::{StatusCode, header},
+    Router,
+    body::Body,
+    extract::Request as AxumRequest,
+    extract::{ConnectInfo, DefaultBodyLimit, State},
+    http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::Response,
-    extract::Request as AxumRequest,
+};
+use hyper_util::{
+    rt::{TokioExecutor, TokioIo},
+    server::conn::auto::Builder as ConnectionBuilder,
+    service::TowerToHyperService,
 };
 use serde::Serialize;
-use std::sync::Arc;
-use tokio::{net::TcpListener, sync::watch};
+use std::{net::IpAddr, net::SocketAddr, sync::Arc};
+use tokio::{net::TcpListener, sync::watch, task::JoinSet};
+use tokio_rustls::TlsAcceptor;
 
 /// Shared plumbing (`now_unix`, the `ApiError`/`ApiResult` envelope,
 /// `api_error`, `trusted_device_public_key`) — declared here because
@@ -52,17 +64,19 @@ pub(crate) struct AppState {
     pub(crate) messages: MessageStore,
     pub(crate) files: FileStore,
     pub(crate) governance: GovernanceStore,
+    pub(crate) guild: GuildStore,
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
     pub(crate) melee: MeleeStore,
     pub(crate) plaza: PlazaStore,
+    pub(crate) pic_albums: PrivateAlbumStore,
     pub(crate) notifications: NotificationStore,
     pub(crate) calendar_store: CalendarStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
     pub(crate) appeals: AppealStore,
-    pub(crate)     outbox: OutboxStore,
+    pub(crate) outbox: OutboxStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -71,6 +85,8 @@ pub(crate) struct AppState {
     /// Local API bearer token (see `auth.rs`). Read by the auth middleware
     /// on every request; swapped by the rotate route.
     pub(crate) auth: AuthState,
+    pub(crate) lan_rate_limit: Arc<LanRateLimiter>,
+    public_address: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -79,6 +95,7 @@ pub(crate) struct NetworkInfo {
     lan_enabled: bool,
     lan_url: Option<String>,
     lan_port: u16,
+    lan_tls_certificate_sha256: Option<String>,
 }
 
 /// A Core that has already bound its listening socket(s) — binding happens
@@ -89,6 +106,7 @@ pub struct BoundCore {
     state: Arc<AppState>,
     local_listener: TcpListener,
     lan_listener: Option<TcpListener>,
+    lan_tls: Option<LanTls>,
 }
 
 /// Binds Core's listening socket(s) without serving any requests yet.
@@ -101,10 +119,12 @@ pub async fn bind(
     messages: MessageStore,
     files: FileStore,
     governance: GovernanceStore,
+    guild: GuildStore,
     key_exchange: KeyExchangeStore,
     kin: KinStore,
     melee: MeleeStore,
     plaza: PlazaStore,
+    pic_albums: PrivateAlbumStore,
     notifications: NotificationStore,
     calendar_store: CalendarStore,
     blocks: BlockStore,
@@ -118,6 +138,18 @@ pub async fn bind(
     mesh_peers: Arc<MeshPeerTable>,
     auth: AuthState,
 ) -> AppResult<BoundCore> {
+    config.validate()?;
+    let lan_tls = match (
+        config.lan_tls_certificate_path.as_deref(),
+        config.lan_tls_private_key_path.as_deref(),
+    ) {
+        (Some(certificate), Some(private_key)) => Some(crate::tls::load(
+            std::path::Path::new(certificate),
+            std::path::Path::new(private_key),
+        )?),
+        (None, None) => None,
+        _ => return Err("LAN TLS configuration is incomplete".to_string()),
+    };
     let local_address = format!("{}:{}", config.listen_address, config.listen_port);
 
     let lan_ip = routes::system::local_ipv4();
@@ -126,13 +158,15 @@ pub async fn bind(
         local_url: format!("http://{local_address}"),
         lan_enabled: config.lan_enabled,
         lan_url: if config.lan_enabled {
-            lan_ip
-                .as_ref()
-                .map(|address| format!("http://{address}:{}", config.lan_port))
+            lan_ip.as_ref().map(|address| {
+                let scheme = if lan_tls.is_some() { "https" } else { "http" };
+                format!("{scheme}://{address}:{}", config.lan_port)
+            })
         } else {
             None
         },
         lan_port: config.lan_port,
+        lan_tls_certificate_sha256: lan_tls.as_ref().map(|tls| tls.certificate_sha256.clone()),
     };
 
     let state = Arc::new(AppState {
@@ -143,10 +177,12 @@ pub async fn bind(
         messages,
         files,
         governance,
+        guild,
         key_exchange,
         kin,
         melee,
         plaza,
+        pic_albums,
         notifications,
         calendar_store,
         blocks,
@@ -160,6 +196,8 @@ pub async fn bind(
         mesh_peers,
         http: reqwest::Client::new(),
         auth,
+        lan_rate_limit: Arc::new(LanRateLimiter::default()),
+        public_address: config.public_address.clone(),
     });
 
     let local_listener = TcpListener::bind(&local_address)
@@ -174,6 +212,7 @@ pub async fn bind(
             state,
             local_listener,
             lan_listener: None,
+            lan_tls: None,
         });
     }
 
@@ -193,6 +232,7 @@ pub async fn bind(
         state,
         local_listener,
         lan_listener: Some(lan_listener),
+        lan_tls,
     })
 }
 
@@ -202,6 +242,12 @@ impl BoundCore {
     /// message/pairing state as the HTTP handlers, before calling `serve`.
     pub(crate) fn state(&self) -> Arc<AppState> {
         self.state.clone()
+    }
+
+    pub(crate) fn lan_tls_certificate_sha256(&self) -> Option<String> {
+        self.lan_tls
+            .as_ref()
+            .map(|tls| tls.certificate_sha256.clone())
     }
 
     pub async fn serve(self, shutdown: watch::Receiver<bool>) -> AppResult<()> {
@@ -215,13 +261,70 @@ impl BoundCore {
         let local_server = axum::serve(self.local_listener, build_local_router(self.state.clone()))
             .with_graceful_shutdown(wait_for_shutdown(shutdown.clone()));
 
-        let lan_server = axum::serve(lan_listener, build_lan_router(self.state))
-            .with_graceful_shutdown(wait_for_shutdown(shutdown));
+        let lan_server = serve_lan(
+            lan_listener,
+            build_lan_router(self.state),
+            self.lan_tls,
+            shutdown,
+        );
 
         tokio::try_join!(local_server, lan_server)
             .map(|_| ())
             .map_err(|error| format!("Macksie Core server failed: {error}"))
     }
+}
+
+impl AppState {
+    pub(crate) fn network_public_address(&self) -> Option<String> {
+        self.public_address.clone()
+    }
+}
+
+async fn serve_lan(
+    listener: TcpListener,
+    router: Router,
+    tls: Option<LanTls>,
+    mut shutdown: watch::Receiver<bool>,
+) -> Result<(), std::io::Error> {
+    let Some(tls) = tls else {
+        return axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(wait_for_shutdown(shutdown))
+        .await;
+    };
+
+    let acceptor = TlsAcceptor::from(tls.server_config);
+    let mut connections = JoinSet::new();
+    loop {
+        tokio::select! {
+            changed = shutdown.changed() => {
+                if changed.is_err() || *shutdown.borrow() {
+                    break;
+                }
+            }
+            accepted = listener.accept() => {
+                let (stream, remote) = accepted?;
+                let acceptor = acceptor.clone();
+                let service = router
+                    .clone()
+                    .layer(axum::Extension(ConnectInfo(remote)));
+                connections.spawn(async move {
+                    let Ok(stream) = acceptor.accept(stream).await else { return };
+                    let _ = ConnectionBuilder::new(TokioExecutor::new())
+                        .serve_connection_with_upgrades(
+                            TokioIo::new(stream),
+                            TowerToHyperService::new(service),
+                        )
+                        .await;
+                });
+            }
+        }
+    }
+    connections.abort_all();
+    while connections.join_next().await.is_some() {}
+    Ok(())
 }
 
 async fn wait_for_shutdown(mut shutdown: watch::Receiver<bool>) {
@@ -233,10 +336,10 @@ async fn wait_for_shutdown(mut shutdown: watch::Receiver<bool>) {
 /// only if it deliberately exposes routes on the LAN listener.
 ///
 /// The whole local router sits behind `require_local_auth`: every route
-/// except the dashboard/health pages needs the bearer token from
-/// `<state-dir>/auth-token`. The LAN router is deliberately not layered —
-/// federation and pairing authenticate by signature and short-lived code
-/// instead of a shared LAN secret.
+/// except the dashboard/health pages and the exact signed federation inbox
+/// routes needs the bearer token from `<state-dir>/auth-token`. The LAN router
+/// is deliberately not layered — federation and pairing authenticate by
+/// signature and short-lived code instead of a shared LAN secret.
 fn build_local_router(state: Arc<AppState>) -> Router {
     routes::system::router(state.clone())
         .merge(routes::auth::router(state.clone()))
@@ -245,13 +348,11 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::pic::router(state.clone()))
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
+        .merge(routes::guild::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::mesh::router(state.clone()))
         .merge(routes::protocol::router(state.clone()))
-        .layer(middleware::from_fn_with_state(
-            state,
-            require_local_auth,
-        ))
+        .layer(middleware::from_fn_with_state(state, require_local_auth))
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
 }
 
@@ -262,11 +363,17 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 fn is_auth_exempt(path: &str) -> bool {
     matches!(
         path,
-        "/"
-            | "/health"
+        "/" | "/health"
             | "/api/v1/health"
             | "/iptv"
             | "/iptv/"
+            | "/api/v1/federation/messages"
+            | "/api/v1/federation/kin/grants"
+            | "/api/v1/federation/kin/revocations"
+            | "/api/v1/federation/kin/proposals"
+            | "/api/v1/federation/kin/responses"
+            | "/api/v1/federation/kin/endings"
+            | "/api/v1/federation/kin/pull"
     )
 }
 
@@ -278,6 +385,18 @@ async fn require_local_auth(
     request: AxumRequest,
     next: Next,
 ) -> Response {
+    let host = request
+        .headers()
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok());
+    if !is_loopback_host(host) {
+        return json_error(
+            StatusCode::MISDIRECTED_REQUEST,
+            "local API rejects non-loopback Host headers",
+            None,
+        );
+    }
+
     if is_auth_exempt(request.uri().path()) {
         return next.run(request).await;
     }
@@ -295,10 +414,32 @@ async fn require_local_auth(
         r#"{"error":"authentication required — include the Authorization: Bearer token from the dashboard"}"#,
     ));
     *response.status_mut() = StatusCode::UNAUTHORIZED;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        "application/json".parse().expect("static header"),
+    );
     response
-        .headers_mut()
-        .insert(header::CONTENT_TYPE, "application/json".parse().expect("static header"));
-    response
+}
+
+/// A browser can otherwise resolve an attacker-controlled hostname to
+/// 127.0.0.1 and treat the token-bearing dashboard as that attacker's origin.
+/// Accept only literal loopback addresses and `localhost`, with an optional
+/// port, before any auth exemption is considered.
+fn is_loopback_host(value: Option<&str>) -> bool {
+    let Some(value) = value else {
+        return false;
+    };
+    let Ok(authority) = value.parse::<axum::http::uri::Authority>() else {
+        return false;
+    };
+    let host = authority
+        .host()
+        .trim_start_matches('[')
+        .trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
 }
 
 /// Composes the deliberately smaller LAN router (0.0.0.0 phone gateway).
@@ -311,14 +452,64 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .merge(routes::plaza::lan_router(state.clone()))
         .merge(routes::sanctuary::lan_router(state.clone()))
         .merge(routes::mesh::lan_router(state.clone()))
-        .merge(routes::protocol::lan_router(state))
+        .merge(routes::protocol::lan_router(state.clone()))
+        .layer(middleware::from_fn_with_state(
+            state,
+            require_lan_rate_limit,
+        ))
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
+}
+
+async fn require_lan_rate_limit(
+    State(state): State<Arc<AppState>>,
+    request: AxumRequest,
+    next: Next,
+) -> Response {
+    let Some(source) = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|value| value.0.ip())
+    else {
+        return json_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "source address unavailable",
+            None,
+        );
+    };
+
+    match state
+        .lan_rate_limit
+        .check(source, classify_path(request.uri().path()))
+    {
+        Ok(()) => next.run(request).await,
+        Err(retry_after) => json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "request rate limit exceeded",
+            Some(retry_after),
+        ),
+    }
+}
+
+fn json_error(status: StatusCode, message: &str, retry_after: Option<u64>) -> Response {
+    let mut response = Response::new(Body::from(format!(r#"{{"error":"{message}"}}"#)));
+    *response.status_mut() = status;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    if let Some(seconds) = retry_after {
+        response.headers_mut().insert(
+            header::RETRY_AFTER,
+            HeaderValue::from_str(&seconds.to_string()).expect("numeric retry delay"),
+        );
+    }
+    response
 }
 
 /// Spawns the UDP mesh relay path (see `routes::mesh`). Kept here as a thin
 /// wrapper so `lib.rs`'s `server::spawn_mesh_relay` call site stays stable.
-pub(crate) fn spawn_mesh_relay(state: Arc<AppState>) {
-    routes::mesh::spawn_mesh_relay(state)
+pub(crate) fn spawn_mesh_relay(state: Arc<AppState>, relay_port: u16) {
+    routes::mesh::spawn_mesh_relay(state, relay_port)
 }
 
 #[cfg(test)]
@@ -327,6 +518,7 @@ mod tests {
     use crate::server::routes::{com, kin, pic, system};
     use crate::{
         federation::{FederatedMessage, FederationClient, RelaySendRequest},
+        files::Visibility,
         kin::{
             AuthorizationRequest, Capability, Decision, Denial, Grant, KIN_PROTOCOL_VERSION,
             RelationshipDecision, RelationshipProposal, RelationshipResponse, Revocation,
@@ -385,6 +577,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-governance-test-{suffix}.json")),
             )
             .expect("test governance store"),
+            guild: GuildStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-guild-test-{suffix}.json")),
+            )
+            .expect("test Guild store"),
             key_exchange: KeyExchangeStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-key-exchange-test-{suffix}.json")),
             )
@@ -404,6 +600,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-comments-test-{suffix}.json")),
             )
             .expect("test plaza store"),
+            pic_albums: PrivateAlbumStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-pic-albums-test-{suffix}.json")),
+            )
+            .expect("test private album store"),
             notifications: NotificationStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-notifications-test-{suffix}.json")),
             )
@@ -437,6 +637,7 @@ mod tests {
                 lan_enabled: true,
                 lan_url: Some("http://192.168.1.50:7332".to_string()),
                 lan_port: 7332,
+                lan_tls_certificate_sha256: None,
             },
             federation,
             sibling_cache: Arc::new(SiblingCache::new(Uuid::nil().to_string())),
@@ -449,7 +650,67 @@ mod tests {
                 &std::env::temp_dir().join(format!("macksie-auth-test-{suffix}")),
             ))
             .expect("test auth state"),
+            lan_rate_limit: Arc::new(LanRateLimiter::default()),
+            public_address: None,
         })
+    }
+
+    #[test]
+    fn local_auth_exemptions_are_an_exact_fail_closed_allowlist() {
+        for path in [
+            "/",
+            "/health",
+            "/api/v1/health",
+            "/iptv",
+            "/iptv/",
+            "/api/v1/federation/messages",
+            "/api/v1/federation/kin/grants",
+            "/api/v1/federation/kin/revocations",
+            "/api/v1/federation/kin/proposals",
+            "/api/v1/federation/kin/responses",
+            "/api/v1/federation/kin/endings",
+            "/api/v1/federation/kin/pull",
+        ] {
+            assert!(is_auth_exempt(path), "expected exact exemption for {path}");
+        }
+
+        for path in [
+            "/api/v1/federation/send",
+            "/api/v1/federation/future-route",
+            "/api/v1/federation/messages/extra",
+            "/api/v1/identity",
+        ] {
+            assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
+        }
+    }
+
+    #[test]
+    fn local_host_gate_rejects_dns_rebinding_names() {
+        for host in [
+            "127.0.0.1",
+            "127.0.0.1:7331",
+            "[::1]",
+            "[::1]:7331",
+            "localhost",
+            "LOCALHOST:7331",
+        ] {
+            assert!(
+                is_loopback_host(Some(host)),
+                "expected loopback Host {host}"
+            );
+        }
+
+        for host in [
+            "macksie.example",
+            "macksie.example:7331",
+            "192.168.1.10:7331",
+            "0.0.0.0:7331",
+            "localhost.example:7331",
+            "",
+        ] {
+            assert!(!is_loopback_host(Some(host)), "accepted unsafe Host {host}");
+        }
+        assert!(!is_loopback_host(None));
     }
 
     #[tokio::test]
@@ -458,6 +719,69 @@ mod tests {
 
         assert_eq!(response["status"], "ok");
         assert_eq!(response["service"], "macksie-core");
+    }
+
+    #[tokio::test]
+    async fn private_album_creation_accepts_only_private_vault_images() {
+        let state = test_state();
+        let private_image = state
+            .files
+            .save(
+                "family.jpg".into(),
+                "image/jpeg".into(),
+                b"private image",
+                None,
+                Visibility::Private,
+                state.device.device_id.to_string(),
+            )
+            .unwrap();
+        let public_image = state
+            .files
+            .save(
+                "published.jpg".into(),
+                "image/jpeg".into(),
+                b"public image",
+                None,
+                Visibility::Public,
+                state.device.device_id.to_string(),
+            )
+            .unwrap();
+        let private_text = state
+            .files
+            .save(
+                "notes.txt".into(),
+                "text/plain".into(),
+                b"not a picture",
+                None,
+                Visibility::Private,
+                state.device.device_id.to_string(),
+            )
+            .unwrap();
+
+        let Json(album) = pic::create_album_local(
+            State(state.clone()),
+            Json(pic::CreateAlbumRequest {
+                title: "Family".into(),
+                file_ids: vec![private_image.file_id],
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(album.title, "Family");
+
+        for rejected_file_id in [public_image.file_id, private_text.file_id, "missing".into()] {
+            assert!(
+                pic::create_album_local(
+                    State(state.clone()),
+                    Json(pic::CreateAlbumRequest {
+                        title: "Must fail".into(),
+                        file_ids: vec![rejected_file_id],
+                    }),
+                )
+                .await
+                .is_err()
+            );
+        }
     }
 
     #[tokio::test]
@@ -869,6 +1193,14 @@ mod tests {
                                     "identity": identity,
                                     "address": node_address,
                                     "public_key": public_key,
+                                    // The production Directory stamps every
+                                    // entry with the moment it was last
+                                    // re-registered; Core rejects stale or
+                                    // future-dated endpoints. A stub that
+                                    // omitted this would silently exempt the
+                                    // tests from that check.
+                                    "last_seen_unix": crate::server::util::now_unix()
+                                        .expect("test directory clock"),
                                 })),
                             ),
                             None => (
@@ -939,6 +1271,8 @@ mod tests {
 
         let (maxwell_address, _maxwell_handle) = spawn_node(maxwell_state.clone()).await;
         let (scarlett_address, _scarlett_handle) = spawn_node(scarlett_state.clone()).await;
+        let maxwell_token = maxwell_state.auth.token();
+        let scarlett_token = scarlett_state.auth.token();
 
         {
             let mut entries = directory_entries.lock().expect("test directory lock");
@@ -963,6 +1297,7 @@ mod tests {
         // Step 1: Maxwell proposes, and Scarlett's node receives it.
         let propose_response = http
             .post(format!("{maxwell_address}/api/v1/kin/relationships"))
+            .bearer_auth(maxwell_token.as_str())
             .json(&serde_json::json!({
                 "recipient_identity": "scarlett.macksie.com",
                 "proposer_label": "parent",
@@ -981,6 +1316,7 @@ mod tests {
 
         let scarlett_relationships: serde_json::Value = http
             .get(format!("{scarlett_address}/api/v1/kin/relationships"))
+            .bearer_auth(scarlett_token.as_str())
             .send()
             .await
             .expect("scarlett relationships")
@@ -998,6 +1334,7 @@ mod tests {
             .post(format!(
                 "{scarlett_address}/api/v1/kin/relationships/respond"
             ))
+            .bearer_auth(scarlett_token.as_str())
             .json(&serde_json::json!({
                 "relationship_id": relationship_id,
                 "responder_label": "child",
@@ -1017,6 +1354,7 @@ mod tests {
 
         let maxwell_relationships: serde_json::Value = http
             .get(format!("{maxwell_address}/api/v1/kin/relationships"))
+            .bearer_auth(maxwell_token.as_str())
             .send()
             .await
             .expect("maxwell relationships")
@@ -1032,6 +1370,7 @@ mod tests {
         // Maxwell's node refuses to grant it anything.
         let unrelated_response = http
             .post(format!("{maxwell_address}/api/v1/kin/grants"))
+            .bearer_auth(maxwell_token.as_str())
             .json(&serde_json::json!({
                 "audience_identity": "mallory.macksie.com",
                 "capability": "PicAlbumRead",
@@ -1050,6 +1389,7 @@ mod tests {
         // and her node receives the signed grant.
         let grant_response = http
             .post(format!("{maxwell_address}/api/v1/kin/grants"))
+            .bearer_auth(maxwell_token.as_str())
             .json(&serde_json::json!({
                 "audience_identity": "scarlett.macksie.com",
                 "capability": "PicAlbumRead",
@@ -1073,6 +1413,7 @@ mod tests {
 
         let scarlett_grants: serde_json::Value = http
             .get(format!("{scarlett_address}/api/v1/kin/grants"))
+            .bearer_auth(scarlett_token.as_str())
             .send()
             .await
             .expect("scarlett grants")
@@ -1102,6 +1443,7 @@ mod tests {
             .post(format!(
                 "{maxwell_address}/api/v1/kin/grants/{grant_id}/revoke"
             ))
+            .bearer_auth(maxwell_token.as_str())
             .send()
             .await
             .expect("revoke request");
@@ -1141,6 +1483,7 @@ mod tests {
 
         let maxwell_status: serde_json::Value = http
             .get(format!("{maxwell_address}/api/v1/kin/delivery-status"))
+            .bearer_auth(maxwell_token.as_str())
             .send()
             .await
             .expect("delivery status")
@@ -1172,6 +1515,8 @@ mod tests {
 
         let (maxwell_address, _maxwell_handle) = spawn_node(maxwell_state.clone()).await;
         let (scarlett_address, scarlett_handle) = spawn_node(scarlett_state.clone()).await;
+        let maxwell_token = maxwell_state.auth.token();
+        let scarlett_token = scarlett_state.auth.token();
 
         {
             let mut entries = directory_entries.lock().expect("test directory lock");
@@ -1196,6 +1541,7 @@ mod tests {
         // Establish the relationship while both nodes are up.
         let propose_response = http
             .post(format!("{maxwell_address}/api/v1/kin/relationships"))
+            .bearer_auth(maxwell_token.as_str())
             .json(&serde_json::json!({
                 "recipient_identity": "scarlett.macksie.com",
                 "proposer_label": "parent",
@@ -1206,6 +1552,7 @@ mod tests {
         assert_eq!(propose_response.status(), StatusCode::OK);
         let scarlett_relationships: serde_json::Value = http
             .get(format!("{scarlett_address}/api/v1/kin/relationships"))
+            .bearer_auth(scarlett_token.as_str())
             .send()
             .await
             .expect("scarlett relationships")
@@ -1220,6 +1567,7 @@ mod tests {
             .post(format!(
                 "{scarlett_address}/api/v1/kin/relationships/respond"
             ))
+            .bearer_auth(scarlett_token.as_str())
             .json(&serde_json::json!({
                 "relationship_id": relationship_id,
                 "responder_label": "child",
@@ -1238,6 +1586,7 @@ mod tests {
         // Grant while offline: the response must say queued, not delivered.
         let grant_response = http
             .post(format!("{maxwell_address}/api/v1/kin/grants"))
+            .bearer_auth(maxwell_token.as_str())
             .json(&serde_json::json!({
                 "audience_identity": "scarlett.macksie.com",
                 "capability": "PicAlbumRead",
@@ -1259,6 +1608,7 @@ mod tests {
 
         let status_queued: serde_json::Value = http
             .get(format!("{maxwell_address}/api/v1/kin/delivery-status"))
+            .bearer_auth(maxwell_token.as_str())
             .send()
             .await
             .expect("delivery status")
@@ -1297,6 +1647,7 @@ mod tests {
 
         let scarlett_grants: serde_json::Value = http
             .get(format!("{scarlett_reborn_address}/api/v1/kin/grants"))
+            .bearer_auth(scarlett_token.as_str())
             .send()
             .await
             .expect("scarlett grants")
@@ -1310,6 +1661,7 @@ mod tests {
 
         let status_delivered: serde_json::Value = http
             .get(format!("{maxwell_address}/api/v1/kin/delivery-status"))
+            .bearer_auth(maxwell_token.as_str())
             .send()
             .await
             .expect("delivery status")

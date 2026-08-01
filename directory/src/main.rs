@@ -1,3 +1,4 @@
+mod delegation;
 mod error;
 mod ratelimit;
 mod registry;

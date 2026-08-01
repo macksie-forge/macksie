@@ -11,9 +11,14 @@ use crate::{
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::StatusCode,
-    response::Html,
+    http::{HeaderMap, HeaderValue, StatusCode, header},
+    response::{Html, IntoResponse, Response},
     routing::{delete, get, post},
+};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use getrandom::{
+    SysRng,
+    rand_core::{Rng, UnwrapErr},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -63,23 +68,22 @@ pub fn router(state: Arc<AppState>) -> Router {
 }
 
 /// The deliberately small subset of this module's routes reachable from the
-/// LAN listener: the phone-gateway page and the read-only health/IPTV
-/// endpoints. Nothing that mutates local state.
+/// LAN listener: only the phone-gateway page and health probe. Optional IPTV
+/// provider fetching stays on the authenticated local API because it makes an
+/// outbound request using owner-supplied credentials.
 pub fn lan_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/", get(lan_root))
         .route("/api/v1/health", get(health))
-        .route("/iptv", get(iptv_root))
-        .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .with_state(state)
 }
 
-async fn local_root(State(state): State<Arc<AppState>>) -> Html<String> {
-    Html(inject_auth_bootstrap(DASHBOARD_HTML, &state.auth.token().as_str()))
+async fn local_root(State(state): State<Arc<AppState>>) -> Response {
+    secured_html(DASHBOARD_HTML, Some(state.auth.token().as_str()))
 }
 
-async fn lan_root() -> Html<&'static str> {
-    Html(LAN_HTML)
+async fn lan_root() -> Response {
+    secured_html(LAN_HTML, None)
 }
 
 /// Injects `window.MACKSIE_AUTH_TOKEN` into a served page so the page's own
@@ -88,12 +92,57 @@ async fn lan_root() -> Html<&'static str> {
 /// blocks the Authorization header), so putting the token in the page does
 /// not weaken the local API — it is the only way the dashboard itself is
 /// allowed in.
-fn inject_auth_bootstrap(page: &str, token: &str) -> String {
-    let script = format!(
-        "<script>window.MACKSIE_AUTH_TOKEN = {};</script>",
-        serde_json::to_string(token).expect("token is JSON-safe")
+fn secured_html(page: &str, token: Option<&str>) -> Response {
+    let mut nonce_bytes = [0_u8; 18];
+    UnwrapErr(SysRng).fill_bytes(&mut nonce_bytes);
+    let nonce = STANDARD.encode(nonce_bytes);
+
+    let mut body = page.to_string();
+    if let Some(token) = token {
+        let script = format!(
+            "<script>window.MACKSIE_AUTH_TOKEN = {};</script>",
+            serde_json::to_string(token).expect("token is JSON-safe")
+        );
+        body = body.replace("</head>", &format!("{script}\n</head>"));
+    }
+    body = body
+        .replace("<script>", &format!("<script nonce=\"{nonce}\">"))
+        .replace("<style>", &format!("<style nonce=\"{nonce}\">"));
+
+    let policy = format!(
+        "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; \
+         img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; \
+         media-src 'self' blob:; object-src 'none'; base-uri 'none'; \
+         form-action 'self'; frame-ancestors 'none'"
     );
-    page.replace("</head>", &format!("{script}\n</head>"))
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_str(&policy).expect("generated CSP is a valid header"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store, max-age=0"),
+    );
+    headers.insert("pragma", HeaderValue::from_static("no-cache"));
+    headers.insert(
+        "permissions-policy",
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+    );
+    headers.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+
+    (headers, Html(body)).into_response()
 }
 
 pub(crate) async fn health() -> Json<Value> {
@@ -126,15 +175,15 @@ pub(crate) fn local_ipv4() -> Option<String> {
     }
 }
 
-async fn iptv_root(State(state): State<Arc<AppState>>) -> Html<String> {
-    Html(inject_auth_bootstrap(IPTV_HTML, &state.auth.token().as_str()))
+async fn iptv_root(State(state): State<Arc<AppState>>) -> Response {
+    secured_html(IPTV_HTML, Some(state.auth.token().as_str()))
 }
 
 async fn iptv_catalog(
-    State(state): State<Arc<AppState>>,
+    State(_state): State<Arc<AppState>>,
     Json(request): Json<CatalogRequest>,
 ) -> ApiResult<Vec<Channel>> {
-    fetch_catalog(&state.http, &request)
+    fetch_catalog(&request)
         .await
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))
@@ -265,4 +314,73 @@ async fn list_calendar_bills(
         .bills()
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::to_bytes;
+
+    async fn response_text(response: Response) -> String {
+        let bytes = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("read secured HTML body");
+        String::from_utf8(bytes.to_vec()).expect("HTML is UTF-8")
+    }
+
+    #[tokio::test]
+    async fn secured_html_nonce_authorizes_only_its_own_inline_blocks() {
+        let response = secured_html(DASHBOARD_HTML, Some("private-test-token"));
+        let policy = response
+            .headers()
+            .get(header::CONTENT_SECURITY_POLICY)
+            .expect("CSP header")
+            .to_str()
+            .expect("CSP text")
+            .to_string();
+        let nonce = policy
+            .split("script-src 'nonce-")
+            .nth(1)
+            .and_then(|rest| rest.split('\'').next())
+            .expect("script nonce in policy");
+        let body = response_text(response).await;
+
+        assert!(body.contains("private-test-token"));
+        assert!(body.contains(&format!("<script nonce=\"{nonce}\">")));
+        assert!(body.contains(&format!("<style nonce=\"{nonce}\">")));
+        assert!(!body.contains("<script>"));
+        assert!(!body.contains("<style>"));
+        assert!(!body.contains("onclick="));
+        assert!(policy.contains("default-src 'none'"));
+        assert!(policy.contains("frame-ancestors 'none'"));
+    }
+
+    #[tokio::test]
+    async fn lan_pages_never_receive_the_local_bearer_token() {
+        let dashboard = response_text(secured_html(LAN_HTML, None)).await;
+
+        assert!(!dashboard.contains("window.MACKSIE_AUTH_TOKEN ="));
+        assert!(!dashboard.contains("private-test-token"));
+    }
+
+    #[test]
+    fn hardened_headers_are_present() {
+        let response = secured_html("<html><head></head></html>", None);
+        assert_eq!(
+            response.headers().get(header::X_CONTENT_TYPE_OPTIONS),
+            Some(&HeaderValue::from_static("nosniff"))
+        );
+        assert_eq!(
+            response.headers().get(header::REFERRER_POLICY),
+            Some(&HeaderValue::from_static("no-referrer"))
+        );
+        assert_eq!(
+            response.headers().get("cross-origin-opener-policy"),
+            Some(&HeaderValue::from_static("same-origin"))
+        );
+        assert_eq!(
+            response.headers().get(header::CACHE_CONTROL),
+            Some(&HeaderValue::from_static("no-store, max-age=0"))
+        );
+    }
 }

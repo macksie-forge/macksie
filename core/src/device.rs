@@ -1,4 +1,7 @@
-use crate::{error::AppResult, paths::state_dir};
+use crate::{
+    error::AppResult,
+    paths::{state_dir, write_private_file},
+};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 use uuid::Uuid;
@@ -49,8 +52,7 @@ fn load_or_create_device(path: &Path, device_name: &str, device_type: &str) -> A
     let text = serde_json::to_string_pretty(&device)
         .map_err(|error| format!("Could not serialize device: {error}"))?;
 
-    fs::write(path, format!("{text}\n"))
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+    write_private_file(path, format!("{text}\n"))?;
 
     println!("Created permanent device identity: {}", path.display());
 

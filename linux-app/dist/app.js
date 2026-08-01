@@ -8,6 +8,26 @@
 
 const CORE_BASE = "http://127.0.0.1:7331";
 const API = `${CORE_BASE}/api/v1`;
+const WARDS = [
+  ["manor", "Manor", "Your digital home and front door."],
+  ["plaza", "Plaza", "The public forum — no platform, no algorithm."],
+  ["herald", "Herald", "Calls, messages, video and meetings, unified."],
+  ["portrait", "Portrait", "Photos, albums, and a gallery worth keeping."],
+  ["court", "Court", "Signed proposals, voting, results, and appeals."],
+  ["vault", "Vault", "Your own cloud, synced across your own devices."],
+  ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost."],
+  ["beacon", "Beacon", "Offline and emergency communication, when all else fails."],
+  ["harp", "Harp", "Music, podcasts and radio, owned by the makers."],
+  ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time."],
+  ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all."],
+  ["patronage", "Patronage", "Crowdfunding and bounties, person to person."],
+  ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first."],
+  ["guild", "Guild", "The plugin and extension system for the whole platform."],
+  ["melee", "Melee", "Gaming, emulation and the arcade of old."],
+  ["sentinel", "Sentinel", "Home cameras, watching over your place."],
+  ["chronicle", "Chronicle", "News, aggregated and ranked by the community."],
+  ["forge", "Forge", "Self-hosted git, one repo per identity."],
+];
 
 /* ------------------------------------------------------------------ *
  *  state
@@ -85,6 +105,10 @@ function toDate(unix) {
 }
 
 async function apiGet(path) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    return invoke("core_request", { method: "GET", path, body: null });
+  }
   const r = await fetch(`${API}${path}`);
   const text = await r.text();
   let data = null;
@@ -100,6 +124,10 @@ async function apiGet(path) {
 }
 
 async function apiPost(path, body) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    return invoke("core_request", { method: "POST", path, body: body || {} });
+  }
   const r = await fetch(`${API}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -155,76 +183,26 @@ function setCorePill() {
  * ------------------------------------------------------------------ */
 
 async function refreshAll() {
-  const errs = {};
-  const results = await Promise.allSettled([
-    apiGet("/health"),
-    apiGet("/identity"),
-    apiGet("/device"),
-    apiGet("/network"),
-    apiGet("/protocol/announce"),
-    apiGet("/kin/relationships"),
-    apiGet("/kin/grants"),
-    apiGet("/kin/delivery-status"),
-    apiGet("/trusted-devices"),
-    apiGet("/notifications"),
-    apiGet("/messages"),
-    apiGet("/files"),
-    apiGet("/com/key"),
-    apiGet("/pic/albums/test"),
-  ]);
-  const [
-    health,
-    identity,
-    device,
-    network,
-    announce,
-    relationships,
-    grants,
-    delivery,
-    trusted,
-    notifications,
-    messages,
-    files,
-    comKeys,
-    album,
-  ] = results.map((r) => {
-    if (r.status === "fulfilled") return r.value;
-    errs[r.reason?.message ? null : null] = null; // noop, errors tracked below
-    return undefined;
-  });
-
-  const name = (p) => p.map((x) => x.reason?.message || "?").join("; ");
-  if (health.rejected) errs.health = health.reason.message;
-  if (identity.rejected) errs.identity = identity.reason.message;
-  if (device.rejected) errs.device = device.reason.message;
-  if (network.rejected) errs.network = network.reason.message;
-  if (announce.rejected) errs.announce = announce.reason.message;
-  if (relationships.rejected) errs.relationships = relationships.reason.message;
-  if (grants.rejected) errs.grants = grants.reason.message;
-  if (delivery.rejected) errs.delivery = delivery.reason.message;
-  if (trusted.rejected) errs.trusted = trusted.reason.message;
-  if (notifications.rejected) errs.notifications = notifications.reason.message;
-  if (messages.rejected) errs.messages = messages.reason.message;
-  if (files.rejected) errs.files = files.reason.message;
-  if (comKeys.rejected) errs.comKeys = comKeys.reason.message;
-  if (album.rejected) errs.album = album.reason.message;
-  void name;
-
-  state.health = health;
-  state.identity = identity;
-  state.device = device;
-  state.network = network;
-  state.announce = announce;
-  state.relationships = relationships;
-  state.grants = grants;
-  state.delivery = delivery;
-  state.trusted = trusted;
-  state.notifications = notifications;
-  state.messages = messages;
-  state.files = files;
-  state.comKeys = comKeys;
-  state.album = album;
-  state.errors = errs;
+  const requests = [
+    ["health", "/health"],
+    ["identity", "/identity"],
+    ["device", "/device"],
+    ["network", "/network"],
+    ["announce", "/protocol/announce"],
+    ["relationships", "/kin/relationships"],
+    ["grants", "/kin/grants"],
+    ["delivery", "/kin/delivery-status"],
+    ["trusted", "/trusted-devices"],
+    ["notifications", "/notifications"],
+    ["messages", "/messages"],
+    ["files", "/files"],
+    ["comKeys", "/com/key"],
+    ["album", "/pic/albums/test"],
+  ];
+  const results = await Promise.allSettled(
+    requests.map(([, path]) => apiGet(path)),
+  );
+  window.applyCoreResults(state, requests, results);
 
   setCorePill();
   render();
@@ -355,23 +333,81 @@ function personSync(personIdentity) {
  * ------------------------------------------------------------------ */
 
 function currentPage() {
-  const hash = window.location.hash.replace(/^#/, "");
-  const page = hash.split("/").filter(Boolean)[0] || "manor";
-  return ["manor", "kin", "portrait", "vault", "com"].includes(page) ? page : "manor";
+  return window.location.hash.replace(/^#\/?/, "") || "home";
 }
 
 function render() {
+  const route = currentPage();
+  const destination = route === "modules" || route.startsWith("ward/") || route === "kin"
+    ? "modules"
+    : route === "messages" ? "messages" : route === "profile" ? "profile" : "home";
   document.querySelectorAll(".nav a").forEach((a) => {
-    a.classList.toggle("active", a.dataset.nav === currentPage());
+    a.classList.toggle("active", a.dataset.nav === destination);
   });
-  const page = currentPage();
+  document.querySelectorAll(".bottom-dock a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.dock === destination);
+  });
+  renderWardRail(route);
   const el = document.getElementById("page");
-  if (page === "manor") el.innerHTML = renderManor();
-  else if (page === "kin") el.innerHTML = renderKin();
-  else if (page === "portrait") el.innerHTML = renderPortrait();
-  else if (page === "vault") el.innerHTML = renderVault();
-  else if (page === "com") el.innerHTML = renderCom();
-  bindPage(page);
+  if (route === "home") el.innerHTML = renderManor();
+  else if (route === "modules") el.innerHTML = renderModules();
+  else if (route === "kin") el.innerHTML = renderKin();
+  else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
+  else if (route === "ward/vault") el.innerHTML = renderVault();
+  else if (route === "messages") el.innerHTML = renderCom();
+  else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
+  else el.innerHTML = renderManor();
+  const binding = route === "home" ? "manor"
+    : route === "profile" || route === "ward/portrait" ? "portrait"
+    : route === "ward/vault" ? "vault"
+    : route === "messages" ? "com"
+    : route;
+  if (["manor", "modules", "kin", "portrait", "vault", "com"].includes(binding)) bindPage(binding);
+}
+
+function wardManifest(slug) {
+  return state.announce?.payload?.capabilities?.find((item) => item.ward === slug);
+}
+
+function wardState(slug) {
+  const status = wardManifest(slug)?.status || "unknown";
+  const labels = {
+    live: ["LIVE", "ok", "Backed by working local Core state."],
+    progress: ["IN DEVELOPMENT", "warn", "A bounded prototype is present; missing behavior remains explicit."],
+    foretold: ["FORETOLD", "neutral", "This module is navigable, but it does not claim live data."],
+    unknown: ["UNKNOWN", "warn", "Core capability evidence is not currently available."],
+  };
+  return labels[status] || labels.unknown;
+}
+
+function renderWardRail(route) {
+  const rail = document.getElementById("ward-rail");
+  rail.innerHTML = `<div class="rail-label">18 WARDS</div>${WARDS.map(([slug, name]) => {
+    const active = route === `ward/${slug}` || (route === "home" && slug === "manor");
+    return `<a class="rail-ward${active ? " active" : ""}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}" title="${escapeHtml(name)}"><span>${escapeHtml(name.slice(0, 2).toUpperCase())}</span><b>${escapeHtml(name)}</b></a>`;
+  }).join("")}<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS</a>`;
+}
+
+function renderModules() {
+  return `<header class="module-head"><div><span class="eyebrow">SOVEREIGN WORKSPACE</span><h1 class="page-title">Modules</h1><p class="page-sub">One identity. Eighteen independently useful Wards. Heavy tools attach; your Core stays small.</p></div><span class="badge neutral">18 CANONICAL</span></header>
+    ${renderCoreBanner()}
+    <label class="module-search"><span>SEARCH WARDS</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">18 shown</small></label>
+    <div class="module-grid">${WARDS.map(([slug, name, subtitle], index) => {
+      const [label, tone] = wardState(slug);
+      return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
+    }).join("")}</div>`;
+}
+
+function renderWard(slug) {
+  const ward = WARDS.find(([candidate]) => candidate === slug);
+  if (!ward) return `<h1 class="page-title">Unknown module</h1><p class="page-sub">No canonical Ward uses that address.</p><a class="btn" href="#/modules">Return to Modules</a>`;
+  const [, name, subtitle] = ward;
+  const [label, tone, evidence] = wardState(slug);
+  return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
+    ${renderCoreBanner()}
+    <section class="ward-stage"><div class="ward-sigil">${escapeHtml(name.slice(0, 1))}</div><div><h2>${escapeHtml(label)}</h2><p>${escapeHtml(evidence)}</p><p class="honest-note">No concept portraits, balances, rankings, media, or activity are being presented as real. This surface will fill only from signed local state and attached modules.</p></div></section>
+    <div class="grid"><article class="card"><h3>Authority boundary</h3><p>Every durable cross-module action uses a typed resource reference plus an explicit Kin grant. This Ward cannot silently read another Ward’s data.</p></article><article class="card"><h3>Local state</h3><p>${state.errors.health ? "Core is unavailable; cached presentation remains reachable." : "Core evidence was checked on this device."}</p></article><article class="card"><h3>Implementation</h3><p>${escapeHtml(evidence)}</p></article></div>
+    <div class="item-actions"><a class="btn" href="#/modules">All modules</a>${slug === "beacon" ? `<a class="btn secondary" href="#/kin">Pair and trust</a>` : ""}</div>`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -935,6 +971,9 @@ function renderCom() {
  * ------------------------------------------------------------------ */
 
 async function bindPage(page) {
+  if (page === "modules") {
+    document.getElementById("module-search")?.addEventListener("input", filterModules);
+  }
   if (page === "kin") {
     document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);
     document.getElementById("propose-submit")?.addEventListener("click", proposeRelationship);
@@ -955,6 +994,25 @@ async function bindPage(page) {
   document.querySelectorAll("[data-action]").forEach((el) => {
     el.addEventListener("click", onAction);
   });
+}
+
+function filterModules(event) {
+  const query = event.currentTarget.value.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll(".module-card").forEach((card) => {
+    const matches = !query || card.dataset.moduleSearch.includes(query);
+    card.hidden = !matches;
+    if (matches) shown += 1;
+  });
+  const count = document.getElementById("module-search-count");
+  if (count) count.textContent = `${shown} shown`;
+}
+
+function openModuleSearch() {
+  if (currentPage() !== "modules") {
+    window.location.hash = "#/modules";
+  }
+  window.setTimeout(() => document.getElementById("module-search")?.focus(), 0);
 }
 
 async function onAction(e) {
@@ -1237,6 +1295,7 @@ window.addEventListener("hashchange", () => {
   document.getElementById("page").innerHTML = `<div class="loader">Loading…</div>`;
   render();
 });
+document.getElementById("global-search")?.addEventListener("click", openModuleSearch);
 
 refreshAll();
 setInterval(refreshAll, 10000);

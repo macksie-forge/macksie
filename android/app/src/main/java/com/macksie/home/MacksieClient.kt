@@ -18,6 +18,7 @@ import java.security.Security
 import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.UUID
+import uniffi.macksie_core_ffi.localAuthToken
 
 /**
  * Stock Android only exposes Ed25519 key generation through AndroidKeyStore,
@@ -76,6 +77,8 @@ data class PrivateAlbum(
     val albumId: String,
     val ownerIdentity: String,
     val title: String,
+    val fileIds: List<String> = emptyList(),
+    val createdAtUnix: Long = 0L,
 )
 
 /** Response of `POST /api/v1/pairing/start` on the phone's own embedded Core. */
@@ -213,6 +216,13 @@ class MacksieClient(
     private val device: DeviceIdentity,
 ) {
     private val baseUrl = baseUrl.trim().trimEnd('/')
+    private val isEmbedded = this.baseUrl == EMBEDDED_CORE_URL
+
+    private fun attachLocalAuthorization(connection: HttpURLConnection) {
+        if (isEmbedded) {
+            connection.setRequestProperty("Authorization", "Bearer ${localAuthToken()}")
+        }
+    }
 
     init {
         require(
@@ -428,9 +438,15 @@ class MacksieClient(
             response.getString("to_identity")
         }
 
-    /** Lists files in this identity's Vault, reached over the signed LAN route. */
+    /**
+     * Lists this identity's Vault through the authenticated owner route when
+     * using the embedded Core, or the signed device route for a remote Core.
+     */
     suspend fun listFiles(): List<VaultFile> =
         withContext(Dispatchers.IO) {
+            if (isEmbedded) {
+                return@withContext parseVaultFiles(requestArray("GET", "/api/v1/files"))
+            }
             val requestedAtUnix = System.currentTimeMillis() / 1000L
 
             val proof = fileListProof(
@@ -455,23 +471,13 @@ class MacksieClient(
                 body = body,
             )
 
-            (0 until response.length()).map { index ->
-                val file = response.getJSONObject(index)
-
-                VaultFile(
-                    fileId = file.getString("file_id"),
-                    fileName = file.getString("file_name"),
-                    contentType = file.getString("content_type"),
-                    sizeBytes = file.getLong("size_bytes"),
-                    visibility = file.optString("visibility", "private"),
-                    uploadedAtUnix = file.getLong("uploaded_at_unix"),
-                )
-            }
+            parseVaultFiles(response)
         }
 
     /**
-     * Uploads a file's bytes to this identity's Vault over the signed LAN
-     * route. `visibility` defaults to "private" — Vault backup that never
+     * Uploads bytes through the authenticated owner route on the embedded
+     * Core, or through the signed device route on a remote Core.
+     * `visibility` defaults to "private" — Vault backup that never
      * leaves this identity's own trusted devices. Pass "public" to mark it
      * as a Portrait candidate instead (see [[project-macksie-vision]]).
      * Camera backup and a single manual file pick both call this same
@@ -522,11 +528,19 @@ class MacksieClient(
                     ),
                 )
 
-            val response = request(
-                method = "POST",
-                path = "/api/v1/files/upload",
-                body = body,
-            )
+            val response = if (isEmbedded) {
+                request(
+                    method = "POST",
+                    path = "/api/v1/files",
+                    body = JSONObject()
+                        .put("file_name", fileName)
+                        .put("content_type", contentType)
+                        .put("visibility", visibility)
+                        .put("content_base64", Base64.encodeToString(bytes, Base64.NO_WRAP)),
+                )
+            } else {
+                request(method = "POST", path = "/api/v1/files/upload", body = body)
+            }
 
             VaultFile(
                 fileId = response.getString("file_id"),
@@ -541,6 +555,13 @@ class MacksieClient(
     /** Downloads one file's bytes from this identity's Vault. */
     suspend fun downloadFile(fileId: String): Pair<VaultFile, ByteArray> =
         withContext(Dispatchers.IO) {
+            if (isEmbedded) {
+                val metadata = listFiles().firstOrNull { it.fileId == fileId }
+                    ?: error("Unknown Vault file")
+                return@withContext metadata to requestBytes(
+                    "/api/v1/files/${java.net.URLEncoder.encode(fileId, "UTF-8")}/content",
+                )
+            }
             val requestedAtUnix = System.currentTimeMillis() / 1000L
 
             val proof = fileDownloadProof(
@@ -587,6 +608,16 @@ class MacksieClient(
     /** Reads the Kin-gated private interoperability album from a paired Core. */
     suspend fun readPrivateTestAlbum(): PrivateAlbum =
         withContext(Dispatchers.IO) {
+            if (isEmbedded) {
+                val response = request("GET", "/api/v1/pic/albums/test")
+                return@withContext PrivateAlbum(
+                    albumId = response.getString("album_id"),
+                    ownerIdentity = response.getString("owner_identity"),
+                    title = response.getString("title"),
+                    fileIds = emptyList(),
+                    createdAtUnix = response.optLong("created_at_unix", 0L),
+                )
+            }
             val requestedAtUnix = System.currentTimeMillis() / 1000L
             val albumId = "maxwell-scarlett-test"
             val proof = albumReadProof(
@@ -612,6 +643,48 @@ class MacksieClient(
                 albumId = response.getString("album_id"),
                 ownerIdentity = response.getString("owner_identity"),
                 title = response.getString("title"),
+                fileIds = response.optJSONArray("file_ids")?.let { array ->
+                    (0 until array.length()).map(array::getString)
+                } ?: emptyList(),
+                createdAtUnix = response.optLong("created_at_unix", 0L),
+            )
+        }
+
+    /** Lists general private albums owned by this embedded Core. */
+    suspend fun listPrivateAlbums(): List<PrivateAlbum> = withContext(Dispatchers.IO) {
+        val response = requestArray("GET", "/api/v1/pic/albums")
+        (0 until response.length()).map { index ->
+            val album = response.getJSONObject(index)
+            PrivateAlbum(
+                albumId = album.getString("album_id"),
+                ownerIdentity = album.getString("owner_identity"),
+                title = album.getString("title"),
+                fileIds = album.optJSONArray("file_ids")?.let { files ->
+                    (0 until files.length()).map(files::getString)
+                } ?: emptyList(),
+                createdAtUnix = album.optLong("created_at_unix", 0L),
+            )
+        }
+    }
+
+    /** Creates one immutable album catalog entry from explicit private Vault images. */
+    suspend fun createPrivateAlbum(title: String, fileIds: List<String>): PrivateAlbum =
+        withContext(Dispatchers.IO) {
+            val response = request(
+                "POST",
+                "/api/v1/pic/albums",
+                JSONObject()
+                    .put("title", title.trim())
+                    .put("file_ids", JSONArray(fileIds)),
+            )
+            PrivateAlbum(
+                albumId = response.getString("album_id"),
+                ownerIdentity = response.getString("owner_identity"),
+                title = response.getString("title"),
+                fileIds = response.optJSONArray("file_ids")?.let { files ->
+                    (0 until files.length()).map(files::getString)
+                } ?: emptyList(),
+                createdAtUnix = response.optLong("created_at_unix", 0L),
             )
         }
 
@@ -835,6 +908,7 @@ class MacksieClient(
             "Accept",
             "application/json",
         )
+        attachLocalAuthorization(connection)
 
         if (body != null) {
             connection.doOutput = true
@@ -894,6 +968,7 @@ class MacksieClient(
             "Accept",
             "application/json",
         )
+        attachLocalAuthorization(connection)
 
         if (body != null) {
             connection.doOutput = true
@@ -936,6 +1011,39 @@ class MacksieClient(
 
         return JSONArray(responseText)
     }
+
+    private fun requestBytes(path: String): ByteArray {
+        val connection = URL("$baseUrl$path").openConnection() as HttpURLConnection
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 8_000
+        connection.readTimeout = 8_000
+        attachLocalAuthorization(connection)
+        val responseCode = connection.responseCode
+        val bytes = if (responseCode in 200..299) {
+            connection.inputStream.use { it.readBytes() }
+        } else {
+            val errorText = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            connection.disconnect()
+            val message = runCatching { JSONObject(errorText).getString("error") }
+                .getOrElse { "Core returned HTTP $responseCode" }
+            error(message)
+        }
+        connection.disconnect()
+        return bytes
+    }
+
+    private fun parseVaultFiles(response: JSONArray): List<VaultFile> =
+        (0 until response.length()).map { index ->
+            val file = response.getJSONObject(index)
+            VaultFile(
+                fileId = file.getString("file_id"),
+                fileName = file.getString("file_name"),
+                contentType = file.getString("content_type"),
+                sizeBytes = file.getLong("size_bytes"),
+                visibility = file.optString("visibility", "private"),
+                uploadedAtUnix = file.getLong("uploaded_at_unix"),
+            )
+        }
 
     private fun fileListProof(
         deviceId: String,

@@ -16,6 +16,7 @@ use tempfile::TempDir;
 pub struct TestCore {
     /// Base URL, e.g. `http://127.0.0.1:44567`.
     pub url: String,
+    pub lan_url: Option<String>,
     handle: macksie_core::CoreHandle,
     _state_dir: TempDir,
 }
@@ -24,20 +25,49 @@ impl TestCore {
     /// Boots a Core with fresh state. `lan_enabled` and `mesh_enabled` are
     /// off so no LAN listener, UDP mesh, or directory tasks are spawned.
     pub async fn spawn() -> Self {
+        Self::spawn_configured(false, false).await
+    }
+
+    /// Boots a Core with a second loopback listener exercising the exact LAN
+    /// route set without exposing the test outside this machine.
+    pub async fn spawn_with_lan() -> Self {
+        Self::spawn_configured(true, false).await
+    }
+
+    pub async fn spawn_with_tls_lan() -> Self {
+        Self::spawn_configured(true, true).await
+    }
+
+    async fn spawn_configured(lan_enabled: bool, tls_enabled: bool) -> Self {
         let port = free_port().await;
+        let lan_port = free_port().await;
         let state_dir = TempDir::new().expect("temporary state directory");
 
-        std::fs::write(
-            state_dir.path().join("core.json"),
-            serde_json::json!({
-                "listen_address": "127.0.0.1",
-                "listen_port": port,
-                "lan_enabled": false,
-                "mesh_enabled": false,
-            })
-            .to_string(),
-        )
-        .expect("write test core.json");
+        let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let mut config = serde_json::json!({
+            "listen_address": "127.0.0.1",
+            "listen_port": port,
+            "lan_enabled": lan_enabled,
+            "lan_address": "127.0.0.1",
+            "lan_port": lan_port,
+            "mesh_enabled": false,
+        });
+        if tls_enabled {
+            config["lan_tls_certificate_path"] = serde_json::Value::String(
+                fixture_dir
+                    .join("tls-test-cert.pem")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+            config["lan_tls_private_key_path"] = serde_json::Value::String(
+                fixture_dir
+                    .join("tls-test-key.pem")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        std::fs::write(state_dir.path().join("core.json"), config.to_string())
+            .expect("write test core.json");
 
         let handle = macksie_core::start(Some(state_dir.path().to_path_buf()), "linux-desktop")
             .await
@@ -45,6 +75,10 @@ impl TestCore {
 
         TestCore {
             url: format!("http://127.0.0.1:{port}"),
+            lan_url: lan_enabled.then(|| {
+                let scheme = if tls_enabled { "https" } else { "http" };
+                format!("{scheme}://127.0.0.1:{lan_port}")
+            }),
             handle,
             _state_dir: state_dir,
         }

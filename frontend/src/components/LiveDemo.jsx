@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import "../styles/LiveDemo.css";
 
 const modes = {
   COM: {
@@ -70,52 +70,53 @@ export default function LiveDemo() {
   const mode = modes[active];
 
   return (
-    <Box
+    <section
       className="demo-shell"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <Box className="demo-copy">
-        <Typography className="eyebrow">{mode.eyebrow}</Typography>
+      <div className="demo-copy">
+        <p className="eyebrow">{mode.eyebrow}</p>
 
-        <Typography component="h2">{mode.title}</Typography>
+        <h2>{mode.title}</h2>
 
-        <Typography className="demo-description">
+        <p className="demo-description">
           {mode.description}
-        </Typography>
+        </p>
 
-        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>
+        <div className="demo-tabs">
           {order.map((item) => (
-            <Button
+            <button
               key={item}
               className={`demo-tab ${active === item ? "active" : ""}`}
               onClick={() => setActive(item)}
+              type="button"
             >
               {item}
-            </Button>
+            </button>
           ))}
-        </Stack>
-      </Box>
+        </div>
+      </div>
 
-      <Box className="demo-window">
-        <Box className="window-bar">
-          <Stack direction="row" spacing={0.8}>
+      <div className="demo-window">
+        <div className="window-bar">
+          <div className="dots">
             <span />
             <span />
             <span />
-          </Stack>
+          </div>
 
-          <Typography>macksie://home</Typography>
+          <p>macksie://home</p>
 
-          <Box className="connection-state">
+          <div className="connection-state">
             <i />
             CONNECTED
-          </Box>
-        </Box>
+          </div>
+        </div>
 
-        <Box className="window-body">
-          <Box className="window-sidebar">
-            <Typography className="mini-logo">M</Typography>
+        <div className="window-body">
+          <div className="window-sidebar">
+            <p className="mini-logo">M</p>
 
             {order.map((item) => (
               <button
@@ -127,54 +128,54 @@ export default function LiveDemo() {
                 {item}
               </button>
             ))}
-          </Box>
+          </div>
 
-          <Box className="window-content">
-            <Box className="content-heading">
-              <Box>
-                <Typography className="content-label">
+          <div className="window-content">
+            <div className="content-heading">
+              <div>
+                <p className="content-label">
                   {mode.eyebrow}
-                </Typography>
-                <Typography component="h3">{mode.title}</Typography>
-              </Box>
+                </p>
+                <h3>{mode.title}</h3>
+              </div>
 
-              <Box className="pulse">
+              <div className="pulse">
                 <span />
                 LIVE
-              </Box>
-            </Box>
+              </div>
+            </div>
 
-            <Box className="activity-list">
+            <div className="activity-list">
               {mode.items.map(([name, message, state], index) => (
-                <Box
+                <div
                   className="activity-item"
                   key={name}
                   style={{ animationDelay: `${index * 90}ms` }}
                 >
-                  <Box className="activity-avatar">
+                  <div className="activity-avatar">
                     {name.charAt(0)}
-                  </Box>
+                  </div>
 
-                  <Box className="activity-text">
+                  <div className="activity-text">
                     <strong>{name}</strong>
                     <span>{message}</span>
-                  </Box>
+                  </div>
 
                   <small>{state}</small>
-                </Box>
+                </div>
               ))}
-            </Box>
+            </div>
 
-            <Box className="command-box">
+            <div className="command-box">
               <span className="command-symbol">›</span>
-              <Typography>
+              <p>
                 Ask, message, publish or automate from here…
-              </Typography>
+              </p>
               <kbd>⌘ ↵</kbd>
-            </Box>
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

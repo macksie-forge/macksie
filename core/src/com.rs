@@ -61,6 +61,8 @@ pub struct ComSendRequest {
 pub struct ComSendResponse {
     pub message_id: String,
     pub encrypted_payload: EncryptedPayload,
+    pub delivered: bool,
+    pub via: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

@@ -1,5 +1,13 @@
 use macksie_core::{backup, crypto, error::AppResult, federation::FederationClient, identity};
-use std::path::PathBuf;
+use std::{
+    io::{self, Write},
+    path::PathBuf,
+    process::{Command, Stdio},
+};
+use zeroize::Zeroizing;
+
+const BACKUP_PASSPHRASE_ENV: &str = "MACKSIE_BACKUP_PASSPHRASE";
+const KEY_RECOVERY_PASSPHRASE_ENV: &str = "MACKSIE_KEY_RECOVERY_PASSPHRASE";
 
 #[tokio::main]
 async fn main() {
@@ -8,12 +16,36 @@ async fn main() {
     let result = match arguments.first().map(String::as_str) {
         Some("federate") => run_federate_command(&arguments[1..]).await,
         Some("backup") => run_backup_command(&arguments[1..]),
+        Some("keys") => run_keys_command(&arguments[1..]),
         _ => run_standalone().await,
     };
 
     if let Err(error) = result {
         eprintln!("Macksie Core failed: {error}");
         std::process::exit(1);
+    }
+}
+
+fn run_keys_command(arguments: &[String]) -> AppResult<()> {
+    match arguments.first().map(String::as_str) {
+        Some("protect") => {
+            crypto::protect_device_keys_with_platform_store(None)?;
+            println!("Device keys are protected by the Linux credential store.");
+            Ok(())
+        }
+        Some("recovery-enable") => {
+            let recovery = read_key_recovery_secret(true)?;
+            crypto::enable_device_key_recovery(None, recovery.as_str())?;
+            println!("Independent device-key recovery is enabled.");
+            Ok(())
+        }
+        Some("recover") => {
+            let recovery = read_key_recovery_secret(false)?;
+            crypto::recover_device_keys_to_platform_store(None, recovery.as_str())?;
+            println!("Device keys were rebound to this Linux credential store.");
+            Ok(())
+        }
+        _ => Err("Usage: macksie-core keys <protect|recovery-enable|recover>\n\nprotect provisions platform protection; recovery-enable adds an independent recovery slot; recover rebinds a restored v3 key file to this host. Secrets are read from hidden terminal input.".to_string()),
     }
 }
 
@@ -80,18 +112,12 @@ fn run_backup_command(arguments: &[String]) -> AppResult<()> {
 
     match subcommand {
         Some("export") => {
-            let password = arguments.get(1).ok_or_else(|| {
-                "Usage: macksie-core backup export <password> [output-path]".to_string()
-            })?;
-
             let identity = identity::load_identity(None)?;
             let default_path = format!("macksie-backup-{}.json", identity.identity);
-            let output_path = arguments
-                .get(2)
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(&default_path));
+            let output_path = backup_export_path(arguments, &default_path);
+            let password = read_backup_password(true)?;
 
-            let backup = backup::export_backup(None, password, &output_path)?;
+            let backup = backup::export_backup(None, password.as_str(), &output_path)?;
 
             println!("Backup exported for identity: {}", backup.identity);
             println!("Written to: {}", output_path.display());
@@ -101,15 +127,7 @@ fn run_backup_command(arguments: &[String]) -> AppResult<()> {
             Ok(())
         }
         Some("import") => {
-            let backup_path_str = arguments.get(1).ok_or_else(|| {
-                "Usage: macksie-core backup import <backup-file> <password> [--force]".to_string()
-            })?;
-            let password = arguments.get(2).ok_or_else(|| {
-                "Usage: macksie-core backup import <backup-file> <password> [--force]".to_string()
-            })?;
-            let force = arguments.iter().any(|a| a == "--force");
-
-            let backup_path = PathBuf::from(backup_path_str);
+            let (backup_path, force) = backup_import_options(arguments)?;
             if !backup_path.exists() {
                 return Err(format!("Backup file not found: {}", backup_path.display()));
             }
@@ -124,14 +142,16 @@ fn run_backup_command(arguments: &[String]) -> AppResult<()> {
                     return Err(format!(
                         "keys.json already exists at {}.\n\
                          Importing will OVERWRITE your current device signing key.\n\
-                         Re-run with --force to proceed: macksie-core backup import {} <password> --force",
+                         Re-run with --force to proceed: macksie-core backup import {} --force",
                         keys_path.display(),
                         backup_path.display()
                     ));
                 }
             }
 
-            let (backup_info, bundle) = backup::import_backup_file(&backup_path, password)?;
+            let password = read_backup_password(false)?;
+            let (backup_info, bundle) =
+                backup::import_backup_file(&backup_path, password.as_str())?;
 
             println!("Backup loaded for identity: {}", backup_info.identity);
 
@@ -146,8 +166,152 @@ fn run_backup_command(arguments: &[String]) -> AppResult<()> {
         _ => Err("Usage: macksie-core backup <export|import>\n\
              \n\
              Commands:\n\
-             \x20 export <password> [output-path]  Create an encrypted backup of your identity\n\
-             \x20 import <file> <password> [--force] Restore identity from an encrypted backup"
+             \x20 export [output-path]  Create an encrypted backup of your identity\n\
+             \x20 import <file> [--force] Restore identity from an encrypted backup\n\
+             \nPasswords are read from a hidden terminal prompt, never command arguments."
             .to_string()),
+    }
+}
+
+fn backup_export_path(arguments: &[String], default_path: &str) -> PathBuf {
+    arguments
+        .get(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(default_path))
+}
+
+fn backup_import_options(arguments: &[String]) -> AppResult<(PathBuf, bool)> {
+    let backup_path = arguments
+        .get(1)
+        .ok_or_else(|| "Usage: macksie-core backup import <backup-file> [--force]".to_string())?;
+    let force = arguments[2..].iter().any(|argument| argument == "--force");
+    Ok((PathBuf::from(backup_path), force))
+}
+
+fn read_backup_password(confirm: bool) -> AppResult<Zeroizing<String>> {
+    if let Ok(password) = std::env::var(BACKUP_PASSPHRASE_ENV) {
+        if password.is_empty() {
+            return Err(format!("{BACKUP_PASSPHRASE_ENV} must not be empty"));
+        }
+        return Ok(Zeroizing::new(password));
+    }
+    let password = Zeroizing::new(
+        read_hidden_line("Backup password: ")
+            .map_err(|error| format!("Could not read backup password: {error}"))?,
+    );
+    if password.is_empty() {
+        return Err("Backup password must not be empty".to_string());
+    }
+    if confirm {
+        let repeated = Zeroizing::new(
+            read_hidden_line("Confirm backup password: ")
+                .map_err(|error| format!("Could not confirm backup password: {error}"))?,
+        );
+        if password.as_str() != repeated.as_str() {
+            return Err("Backup passwords did not match".to_string());
+        }
+    }
+    Ok(password)
+}
+
+fn read_key_recovery_secret(confirm: bool) -> AppResult<Zeroizing<String>> {
+    if let Ok(value) = std::env::var(KEY_RECOVERY_PASSPHRASE_ENV) {
+        if value.is_empty() {
+            return Err(format!("{KEY_RECOVERY_PASSPHRASE_ENV} must not be empty"));
+        }
+        return Ok(Zeroizing::new(value));
+    }
+    if confirm {
+        read_confirmed_hidden_secret("Recovery passphrase")
+    } else {
+        read_hidden_secret("Recovery passphrase")
+    }
+}
+
+fn read_hidden_secret(label: &str) -> AppResult<Zeroizing<String>> {
+    let value = Zeroizing::new(
+        read_hidden_line(&format!("{label}: "))
+            .map_err(|error| format!("Could not read {label}: {error}"))?,
+    );
+    if value.is_empty() {
+        return Err(format!("{label} must not be empty"));
+    }
+    Ok(value)
+}
+
+fn read_confirmed_hidden_secret(label: &str) -> AppResult<Zeroizing<String>> {
+    let first = read_hidden_secret(label)?;
+    let repeated = read_hidden_secret(&format!("Confirm {label}"))?;
+    if first.as_str() != repeated.as_str() {
+        return Err(format!("{label} values did not match"));
+    }
+    Ok(first)
+}
+
+struct TerminalEchoGuard;
+
+impl Drop for TerminalEchoGuard {
+    fn drop(&mut self) {
+        let _ = Command::new("stty")
+            .arg("echo")
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        eprintln!();
+    }
+}
+
+fn read_hidden_line(prompt: &str) -> io::Result<String> {
+    eprint!("{prompt}");
+    io::stderr().flush()?;
+    let disabled = Command::new("stty")
+        .arg("-echo")
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if !disabled.success() {
+        return Err(io::Error::other(
+            "terminal echo control is unavailable; use the documented process secret provider where supported",
+        ));
+    }
+    let _echo_guard = TerminalEchoGuard;
+    let mut line = String::new();
+    io::stdin().read_line(&mut line)?;
+    while line.ends_with(['\r', '\n']) {
+        line.pop();
+    }
+    Ok(line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_export_path_follows_the_subcommand() {
+        let arguments = ["export".to_string(), "/tmp/identity.json".to_string()];
+        assert_eq!(
+            backup_export_path(&arguments, "fallback.json"),
+            PathBuf::from("/tmp/identity.json")
+        );
+        assert_eq!(
+            backup_export_path(&["export".to_string()], "fallback.json"),
+            PathBuf::from("fallback.json")
+        );
+    }
+
+    #[test]
+    fn backup_import_path_and_force_follow_the_subcommand() {
+        let arguments = [
+            "import".to_string(),
+            "/tmp/identity.json".to_string(),
+            "--force".to_string(),
+        ];
+        let (path, force) = backup_import_options(&arguments).expect("valid import options");
+        assert_eq!(path, PathBuf::from("/tmp/identity.json"));
+        assert!(force);
+        assert!(backup_import_options(&["import".to_string()]).is_err());
     }
 }

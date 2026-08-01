@@ -17,8 +17,7 @@ fn continuity_three_peer_drill_passes_all_ten_steps() {
 #[test]
 fn storage_peer_holds_commitments_but_cannot_decrypt() {
     let plaintext = b"storage must never hold the key".repeat(8);
-    let sealed =
-        seal_object(&plaintext, "album/family-photo", "ev-1", 1, "rle-v1").expect("seal");
+    let sealed = seal_object(&plaintext, "album/family-photo", "ev-1", 1, "rle-v1").expect("seal");
     let fragments = sealed.fragments();
 
     // A storage node sees only the manifest (commitments) and opaque
@@ -45,8 +44,7 @@ fn storage_peer_holds_commitments_but_cannot_decrypt() {
 #[test]
 fn a_single_fragment_cannot_reconstruct() {
     let plaintext = b"one shard is never enough".repeat(4);
-    let sealed = seal_object(&plaintext, "album/family-photo", "ev-1", 1, "rle-v1")
-        .expect("seal");
+    let sealed = seal_object(&plaintext, "album/family-photo", "ev-1", 1, "rle-v1").expect("seal");
     let fragments = sealed.fragments();
     assert!(
         reconstruct_object(&sealed, &fragments[..1]).is_err(),

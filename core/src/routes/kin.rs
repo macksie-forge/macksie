@@ -1,9 +1,10 @@
 use crate::server::AppState;
 use crate::{
+    glass::KinGlassReceipt,
     kin::{
-        Capability, Grant, KIN_PROTOCOL_VERSION, RelationshipDecision, RelationshipEnding,
-        RelationshipProposal, RelationshipRecord, RelationshipResponse, RelationshipState,
-        Revocation,
+        AuthorizationRequest, Capability, Grant, KIN_PROTOCOL_VERSION, RelationshipDecision,
+        RelationshipEnding, RelationshipProposal, RelationshipRecord, RelationshipResponse,
+        RelationshipState, Revocation,
     },
     outbox::{
         KinPullRequest, KinPullResponse, OutboxDeliveryStatus, OutboxEntry, OutboxEventKind,
@@ -47,6 +48,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/federation/kin/pull", post(post_federated_kin_pull))
         .route("/api/v1/kin/delivery-status", get(get_kin_delivery_status))
+        .route("/api/v1/kin/glass", post(issue_kin_glass_receipt))
         .route(
             "/api/v1/kin/grants",
             get(list_kin_grants).post(issue_kin_grant),
@@ -66,6 +68,45 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/kin/relationships/end", post(end_kin_relationship))
         .with_state(state)
+}
+
+#[derive(Deserialize)]
+struct GlassRequest {
+    audience_identity: String,
+    audience_device_id: String,
+    capability: Capability,
+    resource_id: String,
+}
+
+/// Evaluates the live local Kin ledger and returns a signed, portable receipt.
+/// The caller cannot select the evaluation time or claim a decision: both are
+/// supplied by Core, and the receipt is bound to this device's signing key.
+async fn issue_kin_glass_receipt(
+    State(state): State<Arc<AppState>>,
+    Json(input): Json<GlassRequest>,
+) -> ApiResult<KinGlassReceipt> {
+    let evaluated_at_unix =
+        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let request = AuthorizationRequest {
+        audience_identity: &input.audience_identity,
+        audience_device_id: &input.audience_device_id,
+        capability: input.capability,
+        resource_id: &input.resource_id,
+        at_unix: evaluated_at_unix,
+    };
+    let decision = state
+        .kin
+        .authorize(&request)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let receipt = KinGlassReceipt::issue(
+        &request,
+        &decision,
+        &state.identity.identity,
+        &state.device.device_id.to_string(),
+        &state.device_keys,
+    )
+    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(receipt))
 }
 
 /// The Kin event inbox reachable on the LAN listener: a peer's Core pushes
@@ -415,7 +456,17 @@ async fn enqueue_and_deliver_kin_event(
                 .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
             Ok((entry, true))
         }
-        Err(_) => Ok((entry, false)),
+        // The event stays queued and the caller is told "queued", not
+        // "remote". The reason is logged rather than swallowed: a silent
+        // failure here is indistinguishable from a peer that is merely
+        // offline, which hid a stale Directory contract for two releases.
+        Err(error) => {
+            eprintln!(
+                "Kin event {} to {audience_identity} stayed queued: {error}",
+                entry.entry_id
+            );
+            Ok((entry, false))
+        }
     }
 }
 

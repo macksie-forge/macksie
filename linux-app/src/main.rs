@@ -2,11 +2,12 @@
 
 use std::{
     collections::HashSet,
+    path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
 };
 use tauri::{
-    Emitter, Manager,
+    Emitter, Manager, State,
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
 };
@@ -18,6 +19,12 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
+
+#[derive(Clone)]
+struct CoreApi {
+    client: reqwest::Client,
+    token_paths: Vec<PathBuf>,
+}
 
 /// True if something is already listening on Core's port — most likely
 /// macksie-core.service, the always-on background instance.
@@ -31,31 +38,89 @@ async fn core_already_running() -> bool {
     .unwrap_or(false)
 }
 
-/// Minimal HTTP GET against the local Core, returning the response body.
-/// Small enough to live in-process — no HTTP client dependency for one poll.
-async fn http_get(path: &str) -> Result<String, String> {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+fn validate_api_path(path: &str) -> Result<(), String> {
+    if !path.starts_with("/api/v1/")
+        || path.contains("..")
+        || path.contains(['?', '#'])
+        || !path
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/-_.".contains(&byte))
+    {
+        return Err("Desktop Core requests must use a literal /api/v1/* path".to_string());
+    }
+    Ok(())
+}
 
-    let mut stream = tokio::net::TcpStream::connect(CORE_ADDR)
-        .await
-        .map_err(|error| error.to_string())?;
-    let request = format!(
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:7331\r\nConnection: close\r\n\r\n"
-    );
-    stream
-        .write_all(request.as_bytes())
-        .await
-        .map_err(|error| error.to_string())?;
-    let mut response = String::new();
-    stream
-        .read_to_string(&mut response)
-        .await
-        .map_err(|error| error.to_string())?;
-    Ok(response
-        .split("\r\n\r\n")
-        .nth(1)
-        .unwrap_or_default()
-        .to_string())
+async fn core_json_request(
+    api: &CoreApi,
+    method: &str,
+    path: &str,
+    body: Option<&serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    validate_api_path(path)?;
+    if !matches!(method, "GET" | "POST") {
+        return Err("Desktop Core requests allow only GET and POST".to_string());
+    }
+
+    let mut tokens = Vec::new();
+    for path in &api.token_paths {
+        if let Ok(token) = std::fs::read_to_string(path) {
+            let token = token.trim();
+            if !token.is_empty() && !tokens.iter().any(|known| known == token) {
+                tokens.push(token.to_string());
+            }
+        }
+    }
+    if tokens.is_empty() {
+        return Err("Core auth token is not ready; retrying automatically".to_string());
+    }
+
+    let url = format!("{CORE_URL}{path}");
+    let mut unauthorized = false;
+    for token in tokens {
+        let mut request = match method {
+            "GET" => api.client.get(&url),
+            "POST" => api.client.post(&url),
+            _ => unreachable!("method checked above"),
+        }
+        .bearer_auth(token);
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(|error| format!("Core request failed: {error}"))?;
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            unauthorized = true;
+            continue;
+        }
+        let status = response.status();
+        let text = response
+            .text()
+            .await
+            .map_err(|error| format!("Could not read Core response: {error}"))?;
+        if !status.is_success() {
+            return Err(format!("Core returned HTTP {status}: {text}"));
+        }
+        return serde_json::from_str(&text)
+            .map_err(|error| format!("Core returned invalid JSON: {error}"));
+    }
+    if unauthorized {
+        Err("Core rejected every local desktop credential".to_string())
+    } else {
+        Err("Core request could not be authenticated".to_string())
+    }
+}
+
+#[tauri::command]
+async fn core_request(
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+    api: State<'_, CoreApi>,
+) -> Result<serde_json::Value, String> {
+    core_json_request(api.inner(), &method, &path, body.as_ref()).await
 }
 
 /// Shows a desktop notification when the platform supports it. The build
@@ -77,15 +142,19 @@ fn show_notification(app: &tauri::AppHandle, title: &str, body: &str) {
 /// alerts (incoming relationship requests, revocations) and raises a desktop
 /// notification + a webview event so the bundled UI can react even when the
 /// window is hidden to the tray.
-async fn poll_notifications(app: tauri::AppHandle, seen: Arc<Mutex<HashSet<String>>>) {
+async fn poll_notifications(
+    app: tauri::AppHandle,
+    seen: Arc<Mutex<HashSet<String>>>,
+    api: CoreApi,
+) {
     loop {
         tokio::time::sleep(Duration::from_secs(8)).await;
 
-        let body = match http_get("/api/v1/notifications").await {
-            Ok(body) => body,
-            Err(_) => continue,
-        };
-        let notifications: Result<Vec<serde_json::Value>, _> = serde_json::from_str(&body);
+        let notifications =
+            match core_json_request(&api, "GET", "/api/v1/notifications", None).await {
+                Ok(value) => serde_json::from_value::<Vec<serde_json::Value>>(value),
+                Err(_) => continue,
+            };
         let Ok(notifications) = notifications else {
             continue;
         };
@@ -114,7 +183,11 @@ async fn poll_notifications(app: tauri::AppHandle, seen: Arc<Mutex<HashSet<Strin
                 || kind.to_ascii_lowercase().contains("relationship")
                 || kind.to_ascii_lowercase().contains("revocation");
 
-            let title = if is_kin { "Macksie — Kin alert" } else { "Macksie" };
+            let title = if is_kin {
+                "Macksie — Kin alert"
+            } else {
+                "Macksie"
+            };
             show_notification(&app, title, summary);
             let _ = app.emit(
                 "macksie-alert",
@@ -126,14 +199,35 @@ async fn poll_notifications(app: tauri::AppHandle, seen: Arc<Mutex<HashSet<Strin
 
 #[tokio::main]
 async fn main() {
-    tauri::Builder::default()
-        .setup(|app| {
-            let app_handle = app.handle().clone();
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![core_request]);
+    #[cfg(feature = "notifications")]
+    let builder = builder.plugin(tauri_plugin_notification::init());
 
+    builder
+        .setup(|app| {
             let base_dir = app
                 .path()
                 .app_data_dir()
                 .expect("resolve app data directory");
+
+            let mut token_paths = vec![base_dir.join("auth-token")];
+            if let Some(home) = std::env::var_os("HOME") {
+                token_paths.insert(
+                    0,
+                    PathBuf::from(home)
+                        .join(".config")
+                        .join("macksie")
+                        .join("auth-token"),
+                );
+            }
+            let core_api = CoreApi {
+                client: reqwest::Client::builder()
+                    .timeout(Duration::from_secs(10))
+                    .build()
+                    .expect("build localhost Core client"),
+                token_paths,
+            };
+            app.manage(core_api.clone());
 
             tauri::async_runtime::spawn(async move {
                 // Core may already be running as a standalone background
@@ -143,13 +237,22 @@ async fn main() {
                 if core_already_running().await {
                     println!("Reusing already-running Macksie Core at {CORE_URL}");
                 } else {
+                    if let Err(error) =
+                        macksie_core::crypto::protect_device_keys_with_platform_store(Some(
+                            &base_dir,
+                        ))
+                    {
+                        eprintln!(
+                            "Refusing to create an unprotected desktop identity key: {error}"
+                        );
+                        return;
+                    }
                     match macksie_core::start(Some(base_dir), "linux-desktop").await {
                         Ok(handle) => {
                             *CORE_HANDLE.lock().expect("Core handle lock poisoned") = Some(handle);
                         }
                         Err(error) => {
                             eprintln!("Failed to start embedded Macksie Core: {error}");
-                            return;
                         }
                     }
                 }
@@ -158,15 +261,12 @@ async fn main() {
             // Background alerts even when the window is hidden to the tray.
             let seen = Arc::new(Mutex::new(HashSet::<String>::new()));
             let handle = app.handle().clone();
+            let poll_api = core_api.clone();
             tauri::async_runtime::spawn(async move {
-                poll_notifications(handle, seen).await;
+                poll_notifications(handle, seen, poll_api).await;
             });
 
-            #[cfg(feature = "notifications")]
-            app.use_tauri_plugin(tauri_plugin_notification::init());
-
-            let open_item =
-                MenuItem::with_id(app, "open", "Open Macksie", true, None::<&str>)?;
+            let open_item = MenuItem::with_id(app, "open", "Open Macksie", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Macksie", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
 
@@ -202,11 +302,30 @@ async fn main() {
 }
 
 fn stop_core_and_exit(app: &tauri::AppHandle) {
-    if let Some(handle) = CORE_HANDLE.lock().expect("Core handle lock poisoned").take() {
+    if let Some(handle) = CORE_HANDLE
+        .lock()
+        .expect("Core handle lock poisoned")
+        .take()
+    {
         tauri::async_runtime::block_on(async move {
             let _ = handle.stop().await;
         });
     }
 
     app.exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_api_path;
+
+    #[test]
+    fn desktop_bridge_accepts_only_literal_versioned_api_paths() {
+        assert!(validate_api_path("/api/v1/identity").is_ok());
+        assert!(validate_api_path("/api/v1/pic/albums/test").is_ok());
+        assert!(validate_api_path("/").is_err());
+        assert!(validate_api_path("/api/v1/../auth-token").is_err());
+        assert!(validate_api_path("/api/v1/files?path=/etc/passwd").is_err());
+        assert!(validate_api_path("https://example.com/api/v1/identity").is_err());
+    }
 }

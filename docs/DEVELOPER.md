@@ -44,6 +44,37 @@ for `core/`, plus FFI tests, Linux client tests, and an Android
 
 ## Run
 
+To protect a Linux Core's device keys with the desktop Secret Service:
+
+```bash
+macksie-core keys protect
+macksie-core keys recovery-enable
+```
+
+This explicit command provisions a random wrapping secret through
+`secret-tool` stdin and atomically migrates `keys.json`. Normal startup only
+looks up an already-provisioned secret and never silently migrates a legacy
+identity. `MACKSIE_KEY_PASSPHRASE` remains a headless recovery or automation
+fallback and should be injected by a process secret manager, not stored in a
+unit file or shell history.
+
+After restoring a v3 backup on a replacement Linux host, rebind its platform
+slot without changing the identity or recovery slot:
+
+```bash
+macksie-core keys recover
+```
+
+Backup passwords are also hidden from process arguments:
+
+```bash
+macksie-core backup export [output-path]
+macksie-core backup import <backup-file> [--force]
+```
+
+Interactive use prompts without echo. Headless automation may inject
+`MACKSIE_BACKUP_PASSPHRASE` through a process secret manager.
+
 ```sh
 # Ephemeral foreground Core, state in ~/.config/macksie:
 cargo run --release
@@ -53,8 +84,11 @@ systemctl --user status macksie-core
 systemctl --user restart macksie-core
 ```
 
-HTTP listeners: private dashboard on `127.0.0.1:7331`, phone gateway (LAN,
-when enabled) on `0.0.0.0:7332`. Both are configurable in `core.json`.
+The private dashboard listens on `127.0.0.1:7331`. The phone/Core gateway,
+when enabled, normally listens on `0.0.0.0:7332`. Set both
+`lan_tls_certificate_path` and `lan_tls_private_key_path` in `core.json` to
+serve that gateway with rustls; relative paths resolve inside the Core state
+directory. A TLS-backed `public_address` must use `https://`.
 
 ## State layout
 

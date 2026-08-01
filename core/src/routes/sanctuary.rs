@@ -48,6 +48,9 @@ pub fn router(state: Arc<AppState>) -> Router {
             get(list_files_local).post(upload_file_local),
         )
         .route("/api/v1/files/{file_id}/content", get(get_file_content))
+        .route("/api/v1/files/list", post(list_files_signed))
+        .route("/api/v1/files/upload", post(upload_file_signed))
+        .route("/api/v1/files/download", post(download_file_signed))
         .with_state(state)
 }
 

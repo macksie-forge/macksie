@@ -28,7 +28,6 @@ pub fn router(state: Arc<AppState>) -> Router {
 
 pub fn lan_router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route("/api/v1/mesh/peers", get(get_mesh_peers))
         .route(
             "/api/v1/melee/sessions/announce",
             post(announce_melee_session_signed),
@@ -236,9 +235,9 @@ pub(crate) async fn process_relay_envelope(
 /// uses — envelopes addressed to us are simply consumed (there's no HTTP
 /// caller to answer with a "delivered" status here), and everything else
 /// continues its journey through the mesh/HTTP fallback chain.
-pub(crate) fn spawn_mesh_relay(state: Arc<AppState>) {
+pub(crate) fn spawn_mesh_relay(state: Arc<AppState>, relay_port: u16) {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-    crate::mesh::spawn_mesh_relay_listener(tx);
+    crate::mesh::spawn_mesh_relay_listener(relay_port, tx);
 
     tokio::spawn(async move {
         while let Some(envelope) = rx.recv().await {

@@ -8,7 +8,27 @@ Type=simple
 ExecStart=%h/.local/bin/macksie-core
 Restart=on-failure
 RestartSec=2
-Environment=RUST_BACKTRACE=1
+TimeoutStopSec=20
+
+# Keep private state owner-only even if a future module forgets to set an
+# explicit file mode. Backtraces are intentionally disabled in production so
+# internal paths and state cannot spill into the journal.
+UMask=0077
+
+# User-service-compatible least-privilege boundary. Core needs networking and
+# its own state directory; it does not need privilege escalation, host temp
+# files, writable system paths, or kernel administration.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=%h/.config/macksie
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]
 WantedBy=default.target

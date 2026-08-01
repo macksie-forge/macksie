@@ -335,9 +335,12 @@ mod tests {
 
         let phone_keys = test_keys();
         cache.replace(vec![SiblingDevice {
+            identity: "maxwell.macksie.com".to_string(),
             device_id: "phone".to_string(),
             address: "http://192.168.1.20:7332".to_string(),
             public_key: phone_keys.public_key_base64(),
+            tls_certificate_sha256: None,
+            last_seen_unix: 1,
         }]);
 
         let request = SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &phone_keys)

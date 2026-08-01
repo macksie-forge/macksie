@@ -10,6 +10,28 @@ env:
   RUSTFLAGS: "-D warnings"
 
 jobs:
+  ui-contracts:
+    name: UI build, lint, and Ward parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+      - name: Verify canonical Ward parity
+        run: node scripts/check-ward-parity.mjs
+
   rust-core:
     name: Core (fmt, clippy, test, build)
     runs-on: ubuntu-latest
@@ -60,20 +82,92 @@ jobs:
         working-directory: linux
         run: cargo test --all-targets
 
-  android:
-    name: Android assemble
+  linux-desktop:
+    name: Linux desktop (test, lint, deb, AppImage)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: linux-app
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Test
+        working-directory: linux-app
+        run: cargo test --all-targets
+      - name: Test offline and partial Core state
+        working-directory: linux-app
+        run: node --test tests/core-state.test.js
+      - name: Clippy
+        working-directory: linux-app
+        run: cargo clippy --all-targets -- -D warnings
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: linux-app
+          args: --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macksie-linux-desktop
+          path: |
+            linux-app/target/release/bundle/deb/*.deb
+            linux-app/target/release/bundle/appimage/*.AppImage
+
+  android:
+    name: Android native Core + assemble
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Assemble debug
+      - name: Install Android NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Rebuild embedded Core and UniFFI bindings
+        working-directory: core-ffi
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" ./build-android.sh
+      - name: Test and assemble debug
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: macksie-debug.apk
           path: android/app/build/outputs/apk/debug/*.apk
+
+  os-tooling:
+    name: Macksie OS tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: |
+          bash -n os/build.sh scripts/os-acceptance.sh \
+            os/usr/local/sbin/macksie-backup \
+            os/usr/local/sbin/macksie-ensure-state \
+            os/usr/local/sbin/macksie-firstboot
+      - name: Per-install credential and TLS smoke test
+        run: |
+          test_root="$(mktemp -d)"
+          STATE_DIR="$test_root/state" DATA_DIR="$test_root/data" \
+            os/usr/local/sbin/macksie-ensure-state
+          test "$(stat -c %a "$test_root/data/credentials/key-passphrase")" = 600
+          test "$(stat -c %a "$test_root/state/tls/key.pem")" = 600
+          openssl pkey -in "$test_root/state/tls/key.pem" -noout -check
+          openssl verify -CAfile "$test_root/state/tls/cert.pem" \
+            "$test_root/state/tls/cert.pem"

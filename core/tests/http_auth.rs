@@ -57,13 +57,90 @@ async fn mutating_routes_also_require_the_token() {
 }
 
 #[tokio::test]
+async fn local_outbound_federation_send_is_not_auth_exempt() {
+    let core = common::TestCore::spawn().await;
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/federation/send", core.url))
+        .json(&serde_json::json!({}))
+        .send()
+        .await
+        .expect("POST /api/v1/federation/send without token");
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn lan_plaza_is_read_only_and_cannot_sign_for_anonymous_callers() {
+    let core = common::TestCore::spawn_with_lan().await;
+    let lan_url = core.lan_url.as_ref().expect("LAN URL");
+    let client = reqwest::Client::new();
+
+    let read = client
+        .get(format!("{lan_url}/api/v1/plaza/topics"))
+        .send()
+        .await
+        .expect("read public Plaza topics");
+    assert_eq!(read.status(), StatusCode::OK);
+
+    let write = client
+        .post(format!("{lan_url}/api/v1/plaza/topics"))
+        .json(&serde_json::json!({ "name": "forged", "rules": "none" }))
+        .send()
+        .await
+        .expect("attempt anonymous Plaza write");
+    assert_eq!(
+        write.status(),
+        StatusCode::METHOD_NOT_ALLOWED,
+        "the LAN listener must never sign an anonymous Plaza mutation"
+    );
+}
+
+#[tokio::test]
+async fn lan_listener_does_not_enumerate_private_topology() {
+    let core = common::TestCore::spawn_with_lan().await;
+    let lan_url = core.lan_url.as_ref().expect("LAN URL");
+    let client = reqwest::Client::new();
+
+    let peers = client
+        .get(format!("{lan_url}/api/v1/mesh/peers"))
+        .send()
+        .await
+        .expect("GET LAN mesh peers");
+    assert_eq!(peers.status(), StatusCode::NOT_FOUND);
+
+    let discovery = client
+        .post(format!("{lan_url}/api/v1/protocol/discover"))
+        .json(&serde_json::json!({ "wards": ["beacon"] }))
+        .send()
+        .await
+        .expect("POST LAN protocol discovery");
+    assert_eq!(discovery.status(), StatusCode::NOT_FOUND);
+
+    let iptv = client
+        .post(format!("{lan_url}/api/v1/iptv/catalog"))
+        .json(&serde_json::json!({
+            "server": "https://example.com",
+            "username": "nobody",
+            "password": "nothing"
+        }))
+        .send()
+        .await
+        .expect("POST LAN IPTV catalog");
+    assert_eq!(iptv.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn health_probes_stay_open() {
     let core = common::TestCore::spawn().await;
     for path in ["/health", "/api/v1/health"] {
         let response = reqwest::get(format!("{}{path}", core.url))
             .await
-            .expect(&format!("GET {path} without token"));
-        assert_eq!(response.status(), StatusCode::OK, "{path} must stay probe-able");
+            .unwrap_or_else(|_| panic!("GET {path} without token"));
+        assert_eq!(
+            response.status(),
+            StatusCode::OK,
+            "{path} must stay probe-able"
+        );
     }
 }
 
@@ -76,6 +153,12 @@ async fn dashboard_page_carries_the_token_to_its_own_javascript() {
         .await
         .expect("GET / without token");
     assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers().get(reqwest::header::CACHE_CONTROL),
+        Some(&reqwest::header::HeaderValue::from_static(
+            "no-store, max-age=0"
+        ))
+    );
     let text = response.text().await.expect("dashboard HTML");
 
     // The token is rendered into the page so the dashboard's own JS can
@@ -84,6 +167,21 @@ async fn dashboard_page_carries_the_token_to_its_own_javascript() {
         text.contains(&format!("window.MACKSIE_AUTH_TOKEN = \"{token}\"")),
         "dashboard must embed the exact token for its own JavaScript"
     );
+}
+
+#[tokio::test]
+async fn local_listener_rejects_dns_rebinding_host_before_serving_token() {
+    let core = common::TestCore::spawn().await;
+    let response = reqwest::Client::new()
+        .get(core.url.clone())
+        .header(reqwest::header::HOST, "attacker.example:7331")
+        .send()
+        .await
+        .expect("GET dashboard with attacker Host");
+
+    assert_eq!(response.status(), StatusCode::MISDIRECTED_REQUEST);
+    let body = response.text().await.expect("rejection body");
+    assert!(!body.contains("MACKSIE_AUTH_TOKEN"));
 }
 
 #[tokio::test]
@@ -122,10 +220,8 @@ async fn rotation_invalidates_the_old_token_immediately() {
     assert_eq!(with_new.status(), StatusCode::OK);
 
     // The new token is durable across a restart (reload from disk).
-    let reloaded = std::fs::read_to_string(
-        core.state_dir_path().join("auth-token"),
-    )
-    .expect("reload rotated token");
+    let reloaded = std::fs::read_to_string(core.state_dir_path().join("auth-token"))
+        .expect("reload rotated token");
     assert_eq!(reloaded.trim(), new_token);
 }
 
@@ -151,5 +247,30 @@ async fn token_file_is_owner_only() {
         .expect("token file metadata")
         .permissions()
         .mode();
-    assert_eq!(mode & 0o777, 0o600, "auth token must be readable only by the owner");
+    assert_eq!(
+        mode & 0o777,
+        0o600,
+        "auth token must be readable only by the owner"
+    );
+}
+
+#[tokio::test]
+async fn lan_rate_limit_returns_retry_after() {
+    let core = common::TestCore::spawn_with_lan().await;
+    let url = format!("{}/api/v1/health", core.lan_url.as_ref().expect("LAN URL"));
+    let client = reqwest::Client::new();
+
+    for _ in 0..240 {
+        let response = client.get(&url).send().await.expect("allowed LAN request");
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    let limited = client.get(&url).send().await.expect("rate-limited request");
+    assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        limited
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .is_some()
+    );
 }

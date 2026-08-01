@@ -40,7 +40,7 @@ Useful integrations:
 - The Commons: accept a storage lease or change a shared quota;
 - Software: approve a module or permission increase;
 - Troll Room: elect and recall room officers and hear moderation appeals;
-- Dame: prioritize work, with Dame as coordinator and non-voting scribe.
+- External tools may assist only through explicit, revocable client capabilities.
 
 Hard boundary: voting controls shared authority. It cannot disclose private
 data, weaken cryptographic ownership, force a personal relationship, override
@@ -122,7 +122,7 @@ the right to refuse hosting and lower or remove their contribution.
 
 Workshop is the module and automation surface. Modules declare permissions,
 events consumed, APIs provided, storage location, network destinations, and
-resource budgets. Dame can coordinate installation and work only within the
+resource budgets. An external tool can assist installation only within the
 authority Maxwell grants.
 
 First proof:

@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.macksie_core_ffi.startCore
+import uniffi.macksie_core_ffi.startCoreWithKeySecret
 import uniffi.macksie_core_ffi.stopCore
 
 /**
@@ -45,7 +46,16 @@ class MacksieCoreForegroundService : Service() {
 
         scope.launch {
             val started = runCatching {
-                startCore(applicationContext.filesDir.absolutePath, "android")
+                val keySecret = AndroidKeySecretStore(applicationContext).secretForCoreStart()
+                if (keySecret == null) {
+                    startCore(applicationContext.filesDir.absolutePath, "android")
+                } else {
+                    startCoreWithKeySecret(
+                        applicationContext.filesDir.absolutePath,
+                        "android",
+                        keySecret,
+                    )
+                }
             }.isSuccess
 
             if (started && waitForEmbeddedHealth()) {

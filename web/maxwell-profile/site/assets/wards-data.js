@@ -1,15 +1,25 @@
 "use strict";
 
 /*
- * The single source of truth for Macksie's 17 Wards — a Ward being one
+ * The single source of truth for Macksie's 18 Wards — a Ward being one
  * self-contained section of the product (never call these "modules" in
- * anything user-facing). Manor is the launcher/dashboard itself (site
- * root), not a subpage.
+ * anything user-facing). Manor is the launcher/dashboard and remains a Ward.
  * status: "live" (real and working), "progress" (real work exists, not
  * public yet), or "foretold" (not built).
  */
 
 const MACKSIE_WARDS = [
+    {
+        slug: "manor",
+        name: "Manor",
+        tagline: "Your digital home and front door.",
+        description:
+            "The owner-controlled launcher for identity, devices, Kin, and " +
+            "all eighteen Wards. Manor reports local Core state honestly " +
+            "and keeps optional heavy tools outside the lightweight backbone.",
+        status: "live",
+        statusLabel: "LIVE"
+    },
     {
         slug: "plaza",
         name: "Plaza",
@@ -32,8 +42,8 @@ const MACKSIE_WARDS = [
             "messages, video, meetings — each with its own link, all " +
             "running on the same signed identity that powers every other " +
             "Ward.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "portrait",
@@ -44,21 +54,19 @@ const MACKSIE_WARDS = [
             "the public face of Vault's file store — photos marked public " +
             "here become gallery-worthy, and may eventually carry a value " +
             "block so people can tip the creator directly through Treasury.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "court",
         name: "Court",
-        tagline: "Dating and meeting people, without the algorithm.",
+        tagline: "Signed proposals, voting, results, and appeals.",
         description:
-            "A dating and meetup Ward built on real, signed identities " +
-            "instead of an engagement algorithm — no bots, no catfish, no " +
-            "bottomless swipe deck built to keep you scrolling. Interest " +
-            "has to be mutual before contact happens, then a proper " +
-            "introduction follows.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+            "Owner-controlled governance built from signed proposals, votes, " +
+            "results, blocks, and appeals. Authority remains scoped, " +
+            "reviewable, and revocable rather than becoming a central court.",
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "vault",
@@ -83,8 +91,8 @@ const MACKSIE_WARDS = [
             "standing ready to cover the essentials if the primary one " +
             "goes down. Part of the resilience trio with Beacon and " +
             "Sentinel.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "beacon",
@@ -95,8 +103,8 @@ const MACKSIE_WARDS = [
             "mesh and radio later. Beacon is also the name of the SOS " +
             "identity mode — a way to reach and be reached when the wider " +
             "internet is unreachable.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "harp",
@@ -162,8 +170,8 @@ const MACKSIE_WARDS = [
             "Software discovery, publishing, and funding — the open space " +
             "where new modules and extensions are built, shared, and kept " +
             "alive by the community that uses them.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "melee",
@@ -173,8 +181,8 @@ const MACKSIE_WARDS = [
             "Games, emulators, and automatic netplay, with friend invites " +
             "flowing through Herald so a match is never more than a " +
             "message away.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "sentinel",
@@ -185,8 +193,8 @@ const MACKSIE_WARDS = [
             "for alerts, and Sanctuary and Beacon for the resilience trio " +
             "— watching your space even when the wider internet is " +
             "offline.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "chronicle",
@@ -196,8 +204,8 @@ const MACKSIE_WARDS = [
             "A news feed aggregator and community-ranked search, " +
             "answering to its readers rather than an algorithm built for " +
             "someone else's advertisers.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+        status: "progress",
+        statusLabel: "IN DEVELOPMENT"
     },
     {
         slug: "forge",
@@ -207,8 +215,8 @@ const MACKSIE_WARDS = [
             "A self-hostable git service. Everyone hosts their own " +
             "repositories under their own domain — same ownership model " +
             "as everything else on Macksie.",
-        status: "live",
-        statusLabel: "LIVE AT GIT.MACKSIE.COM",
+        status: "progress",
+        statusLabel: "INTEGRATION IN DEVELOPMENT",
         externalHref: "https://git.macksie.com"
     }
 ];

@@ -370,50 +370,18 @@ The Commons** is not a Ward either — it's protocol-level infrastructure
 Vault/Sanctuary are meant to sit on top of; see "Priority network
 direction: The Commons" below, which still applies unchanged.
 
-**Dame** is not a Ward — it is the AI layer described in the AI strategy
-section below, present across every Ward rather than confined to one.
+## Personal AI boundary
 
-## AI strategy
+Dame is Maxwell's private personal AI. She is not a Ward, Macksie feature,
+Core service, Kin participant, protocol coordinator, security authority, task
+assigner, or product identity. Core and Kin must not import, launch, discover,
+advertise, require, or grant implicit authority to Dame.
 
-Dame is the single user-facing AI. Dame's identity, memory, safety policy, and
-Macksie knowledge live above any particular model.
-
-Intelligence and authority are independent:
-
-- Intelligence: whisper, local, deep, cloud, Round Table.
-- Authority: advise, assist, work, and later carefully scoped operation.
-- Safety: regular or safe. Regular is the default local-first experience:
-  Dame may select Codex for implementation and Claude for verifiable
-  operations, but `assist` authority asks before invoking them. Safe mode is
-  a hard local-only boundary even when a request names an online provider.
-
-Local models handle private conversation, routine analysis, offline work, and
-small tasks. Codex handles repository implementation and testing. Claude is
-suited to server operations, browser verification, and independent review.
-Dame can also route explicitly requested architecture, review, coordination,
-and implementation shifts through the installed Kiro CLI. Ordinary Kiro
-consultations do not automatically trust tools; tool-enabled shifts remain
-subject to Dame's independent safety and authority gates.
-Dame chooses an appropriate worker, tells Maxwell where information is going,
-records real envelopes and results, and never claims a provider responded when
-it did not.
-
-Dame must not require Maxwell to repeatedly unlock a separate cloud switch.
-She should work naturally under regular safety, disclose when information
-would leave the device, and ask at the consequential boundary. Provider
-scouting is a read-only Quest: research current free-tier online services and
-downloadable models from primary sources, save dated findings, and never
-install, register, spend, or send private Macksie data during scouting.
-
-Online calls, spending, deployment, deletion, publishing, purchases, and
-permission expansion require explicit policy and confirmation. A smarter model
-never automatically receives greater authority.
-
-Architecture review may use specialist perspectives, but Dame remains the
-single named coordinator and user-facing identity. In particular, there is no
-separate assistant named Jane. Dame owns security coordination covering
-identity, encryption, device trust, recovery, threat modeling, logging, and
-permission boundaries.
+An independently installed personal tool may someday use Macksie's public
+interfaces exactly like any other client, but only through an explicit,
+ordinary, revocable capability designed separately. Macksie must work fully
+without Dame, and Dame's private identity, memory, policy, data, and runtime
+must remain outside Macksie state and protocol payloads.
 
 ## Architecture
 

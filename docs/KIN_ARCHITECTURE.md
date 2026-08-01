@@ -48,7 +48,7 @@ Modules contain product behavior:
 - Hearth understands household tasks and shared schedules.
 - Harp understands music and creator records.
 - Plaza understands forums and public discussion.
-- Dame understands coordination and model assignment.
+- External personal tools retain their own behavior and authority boundaries.
 
 Modules ask Kin to authenticate, authorize, record, synchronize, repair, and
 notify. Kin does not need to understand every feature's interface or store
@@ -102,7 +102,7 @@ It never turns “uploaded once” into “safe forever.”
 
 ```text
 Macksie experience
-  Home · Profile · Com · Pic · Files · Hearth · Harp · Plaza · Dame · …
+  Home · Profile · Com · Pic · Files · Hearth · Harp · Plaza · …
 
 Module contracts
   schemas · permissions · events · views · import/export adapters
@@ -111,13 +111,18 @@ Kin protocol
   identity · capability · event · sync · relay · continuity · recovery
 
 Transports and storage
-  LAN · hotspot · Directory · TLS/QUIC · removable media · trusted nodes
+  LAN · hotspot · Beacon v3 signed relay ports · Directory v2 TLS pins / v3 root-signed device delegation · TLS/QUIC · removable media · trusted nodes
 
 Owned hardware
   phone · computer · home node · friend's voluntary node · managed option
 ```
 
 The lower layer never receives more meaning or authority than it needs.
+
+Daily device-key authority and rotation follow
+`KIN_DEVICE_DELEGATION_V1.md`: an operator-provisioned identity root signs a
+bounded delegation, while the root private key remains offline. A new device
+ID is never authority by itself.
 
 ## Universal Kin envelope
 
@@ -166,7 +171,7 @@ backup.fragment.store / opaque lease
 relay.envelope.carry / expiring envelope
 hearth.task.update / household board
 plaza.room.moderate / room
-dame.job.execute / bounded work envelope
+automation.job.execute / bounded optional integration
 ```
 
 Storage, content access, restoration, and recovery remain separate.
@@ -257,10 +262,11 @@ account-to-Troll link. Moderation and voting remain jurisdiction-scoped.
 Kin validates module manifests, permissions, resource budgets, health events,
 and revocation. Heavy services remain attached modules.
 
-### Dame
+### Optional external automation
 
-Kin envelopes bound job scope, model access, data flow, time, cost, tools, and
-authority. Dame remains the single named coordinator.
+Kin may authorize a separately installed tool through an ordinary, exact,
+revocable capability. No personal assistant is part of Core, receives implicit
+authority, coordinates protocol security, or holds a privileged protocol role.
 
 ### Beacon, Relay, and SOS
 

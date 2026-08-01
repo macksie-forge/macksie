@@ -1,7 +1,7 @@
 # Project 5 — Linux Desktop App
 
 **Window:** coder-5 · **Wave:** 1 · **Depends on:** P1
-**Status:** IN PROGRESS (Tauri shell + embedded-core reuse scaffolded; UI open)
+**Status:** IN PROGRESS — functional shell and `.deb` proven; runtime interop remains
 
 ## Mission
 
@@ -12,10 +12,9 @@ as deb + AppImage.
 
 ## Where to look
 
-- `linux-app/` — Cargo.toml (tauri 2.11, tray-icon), `tauri.conf.json` (deb +
-  appimage targets), `src/main.rs` (embedded-Core-or-reuse logic already
-  written: `core_already_running()` + `macksie_core::start` + tray + quit
-  stops Core), `dist/index.html` (currently a bare page).
+- `linux-app/` — Tauri 2 shell, authenticated localhost bridge, embedded-Core
+  reuse, tray/notifications, exact 18-Ward launcher, Home/Modules/Macksie/
+  Messages/Profile destinations, and deb/AppImage targets.
 - `frontend/` — the React prototype (Vite + MUI) that already has
   Charter/Dashboard/Com/Git/Launcher pages and a Ward grid. Decide: reuse it
   as the Tauri `frontendDist` (port it into `linux-app/dist`) or build a
@@ -56,3 +55,18 @@ beyond pairing.
 
 P10 uses your deb/AppImage against the OS node and Android. Note any desktop-
 specific integration gaps in the brief log.
+
+## Current evidence — 2026-08-01
+
+- Desktop tests and strict clippy pass.
+- The webview never receives the local bearer token; a Tauri command validates
+  literal `/api/v1/*` paths and attaches owner-only local credentials.
+- Embedded startup provisions Linux Secret Service protection before creating
+  device keys and refuses an unprotected identity key.
+- The bundled shell exposes all 18 canonical Wards and the permanent five
+  destinations with desktop rail and phone dock reflow.
+- A current `.deb` built locally. AppImage reached its final bundling step but
+  this sandbox cannot resolve Tauri's standard AppRun download; CI now builds
+  and uploads both formats on a networked runner.
+- Still required: retained CI AppImage evidence, 1440×1000 and 390×844 visual
+  comparison screenshots, and the desktop↔second-node runtime drill.

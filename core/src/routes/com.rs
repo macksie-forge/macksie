@@ -78,9 +78,12 @@ async fn publish_key(
     State(state): State<Arc<AppState>>,
     Json(mut request): Json<PublishKeyRequest>,
 ) -> ApiResult<SignedKeyPublication> {
-    if request.exchange_public_key_base64.is_empty() {
-        request.exchange_public_key_base64 = state.device_keys.exchange_public_key_base64();
-    }
+    // A local caller may ask Core to publish its key, but it may not choose
+    // which identity or device the signed publication claims to represent.
+    request.identity = state.identity.identity.clone();
+    request.device_id = state.device.device_id.to_string();
+    request.device_name = state.device.device_name.clone();
+    request.exchange_public_key_base64 = state.device_keys.exchange_public_key_base64();
     state
         .key_exchange
         .publish(request, &state.device_keys)
@@ -134,19 +137,96 @@ async fn com_send(
     State(state): State<Arc<AppState>>,
     Json(request): Json<ComSendRequest>,
 ) -> ApiResult<ComSendResponse> {
-    let (message_id, payload) = state
+    let payload = state
         .key_exchange
-        .encrypt_and_store(
-            &request.recipient_identity,
-            &request.plaintext,
-            &state.device.device_id.to_string(),
-            &state.identity.identity,
-            &state.messages,
-        )
+        .encrypt_for_identity(&request.recipient_identity, &request.plaintext)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let encrypted_body = serde_json::to_string(&payload).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Could not serialize encrypted message: {error}"),
+        )
+    })?;
+
+    let mesh_peer = state.mesh_peers.resolve(&request.recipient_identity);
+    let (via, message_id) = if let Some(peer) = mesh_peer {
+        let client = crate::tls::client_for_peer(
+            &state.http,
+            &peer.address,
+            peer.tls_certificate_sha256.as_deref(),
+        )
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+        let message_id = crate::federation::deliver_to_address_with_content_type(
+            &client,
+            &peer.address,
+            &state.identity.identity,
+            &request.recipient_identity,
+            &encrypted_body,
+            "application/vnd.macksie.e2ee",
+            &state.device_keys,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+        ("mesh", message_id)
+    } else {
+        let federation = state.federation.as_ref().ok_or_else(|| {
+            api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "No nearby peer was found, and federation is not configured on this Core",
+            )
+        })?;
+        let Some((address, _public_key, certificate_sha256)) = federation
+            .resolve_transport(&request.recipient_identity)
+            .await
+            .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
+        else {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!(
+                    "{} is not registered with the Directory",
+                    request.recipient_identity
+                ),
+            ));
+        };
+        let client =
+            crate::tls::client_for_peer(&state.http, &address, certificate_sha256.as_deref())
+                .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+        let message_id = crate::federation::deliver_to_address_with_content_type(
+            &client,
+            &address,
+            &state.identity.identity,
+            &request.recipient_identity,
+            &encrypted_body,
+            "application/vnd.macksie.e2ee",
+            &state.device_keys,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+        ("directory", message_id)
+    };
+
+    let local_message_id = uuid::Uuid::parse_str(&message_id).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Federation returned an invalid message ID: {error}"),
+        )
+    })?;
+    state
+        .messages
+        .store_unsigned(
+            local_message_id,
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            &encrypted_body,
+            "application/vnd.macksie.e2ee",
+        )
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
     Ok(Json(ComSendResponse {
-        message_id: message_id.to_string(),
+        message_id,
         encrypted_payload: payload,
+        delivered: true,
+        via: via.to_string(),
     }))
 }
 
@@ -318,8 +398,14 @@ pub(crate) async fn post_federation_send(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     let via = if let Some(peer) = mesh_peer {
-        crate::federation::deliver_to_address(
+        let client = crate::tls::client_for_peer(
             &state.http,
+            &peer.address,
+            peer.tls_certificate_sha256.as_deref(),
+        )
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+        crate::federation::deliver_to_address(
+            &client,
             &peer.address,
             &state.identity.identity,
             &request.to_identity,

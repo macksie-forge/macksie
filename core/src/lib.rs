@@ -11,10 +11,13 @@ pub mod device;
 pub mod error;
 pub mod federation;
 pub mod files;
+pub mod glass;
 pub mod governance;
+pub mod guild;
 pub mod harp;
 pub mod identity;
 pub mod iptv;
+mod key_derivation;
 pub mod kin;
 pub mod melee;
 pub mod mesh;
@@ -24,18 +27,23 @@ pub mod outbox;
 pub mod pairing;
 mod paths;
 pub mod pic;
+mod platform_secret;
 pub mod plaza;
 pub mod protocol;
+pub mod rate_limit;
 pub mod replicator;
+pub mod resource;
 pub mod security_log;
 pub mod server;
 pub mod sync;
+pub mod tls;
 pub mod value;
 
 use error::AppResult;
 use federation::FederationClient;
 use std::{path::PathBuf, time::Duration};
 use tokio::sync::watch;
+use zeroize::Zeroizing;
 
 const DIRECTORY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 
@@ -67,19 +75,47 @@ impl CoreHandle {
 /// `device_type` identifies what kind of device this is (e.g.
 /// `"linux-desktop"`, `"android"`).
 pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<CoreHandle> {
+    start_inner(base_dir, device_type, None).await
+}
+
+/// Starts an embedded Core with a host-protected device-key wrapping secret.
+/// The owned secret is zeroized when startup finishes. Platform hosts should
+/// prefer this over process environment variables.
+pub async fn start_with_key_secret(
+    base_dir: Option<PathBuf>,
+    device_type: &str,
+    key_secret: String,
+) -> AppResult<CoreHandle> {
+    start_inner(base_dir, device_type, Some(Zeroizing::new(key_secret))).await
+}
+
+async fn start_inner(
+    base_dir: Option<PathBuf>,
+    device_type: &str,
+    key_secret: Option<Zeroizing<String>>,
+) -> AppResult<CoreHandle> {
     let base_dir_ref = base_dir.as_deref();
+
+    // Establish the local confidentiality boundary before any module reads
+    // or creates identity, key, message, or configuration state.
+    paths::secure_state_dir(base_dir_ref)?;
 
     let identity = identity::load_identity(base_dir_ref)?;
     let device = device::load_device(base_dir_ref, device_type)?;
-    let device_keys = crypto::load_device_keys(base_dir_ref)?;
+    let device_keys = match key_secret.as_deref() {
+        Some(secret) => crypto::load_device_keys_with_secret(base_dir_ref, secret.as_str())?,
+        None => crypto::load_device_keys(base_dir_ref)?,
+    };
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
     let files = files::load_file_store(base_dir_ref)?;
     let governance = governance::load_governance_store(base_dir_ref)?;
+    let guild = guild::load_guild_store(base_dir_ref)?;
     let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
     let kin = kin::load_kin_store(base_dir_ref)?;
     let melee = melee::load_melee_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
+    let pic_albums = pic::load_private_album_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
     let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
@@ -98,38 +134,18 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     ));
 
     if config.mesh_enabled {
-        // Listening for peers is safe with no LAN HTTP server up — it's only
-        // inbound UDP. But announcing a port nobody's serving would let peers
-        // discover us and then fail to deliver, so only announce (make
-        // ourselves reachable) once the LAN HTTP listener actually exists.
-        if config.lan_enabled {
-            mesh::spawn_mesh_announcer(
-                identity.identity.clone(),
-                device.device_id.to_string(),
-                config.lan_port,
-                device_keys.clone(),
-            );
-        }
-
         mesh::spawn_mesh_listener(mesh_peers.clone());
         mesh::spawn_mesh_pruner(mesh_peers.clone());
     }
 
     let mesh_enabled = config.mesh_enabled;
+    let mesh_lan_enabled = config.lan_enabled;
+    let mesh_lan_port = config.lan_port;
+    let mesh_relay_port = config.mesh_relay_port;
 
     let federation = match (&config.directory_url, &config.public_address) {
-        (Some(directory_url), Some(public_address)) => {
+        (Some(directory_url), Some(_)) => {
             let client = FederationClient::new(directory_url.clone());
-
-            spawn_directory_registration(
-                client.clone(),
-                identity.identity.clone(),
-                device.device_id.to_string(),
-                public_address.clone(),
-                device_keys.clone(),
-                sibling_cache.clone(),
-            );
-
             Some(client)
         }
         (None, None) => None,
@@ -149,10 +165,12 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         messages,
         files,
         governance,
+        guild,
         key_exchange,
         kin,
         melee,
         plaza,
+        pic_albums,
         notifications,
         calendar_store,
         blocks,
@@ -162,11 +180,39 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
         outbox,
         config,
         federation,
-        sibling_cache,
+        sibling_cache.clone(),
         mesh_peers,
         auth,
     )
     .await?;
+
+    if mesh_enabled && mesh_lan_enabled {
+        let state = bound.state();
+        mesh::spawn_mesh_announcer(
+            state.identity.identity.clone(),
+            state.device.device_id.to_string(),
+            mesh_lan_port,
+            mesh_relay_port,
+            bound.lan_tls_certificate_sha256(),
+            state.device_keys.clone(),
+        );
+    }
+
+    if let (Some(client), Some(public_address)) = (
+        bound.state().federation.clone(),
+        bound.state().network_public_address(),
+    ) {
+        let state = bound.state();
+        spawn_directory_registration(
+            client,
+            state.identity.identity.clone(),
+            state.device.device_id.to_string(),
+            public_address,
+            bound.lan_tls_certificate_sha256(),
+            state.device_keys.clone(),
+            sibling_cache.clone(),
+        );
+    }
 
     if bound.state().federation.is_some() {
         sync::spawn_periodic_sync(bound.state());
@@ -174,7 +220,7 @@ pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<Co
     }
 
     if mesh_enabled {
-        server::spawn_mesh_relay(bound.state());
+        server::spawn_mesh_relay(bound.state(), mesh_relay_port);
     }
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -189,19 +235,29 @@ fn spawn_directory_registration(
     identity: String,
     device_id: String,
     public_address: String,
+    tls_certificate_sha256: Option<String>,
     device_keys: crypto::DeviceKeys,
     sibling_cache: std::sync::Arc<sync::SiblingCache>,
 ) {
     tokio::spawn(async move {
         loop {
             if let Err(error) = client
-                .register(&identity, &device_id, &public_address, &device_keys)
+                .register_transport(
+                    &identity,
+                    &device_id,
+                    &public_address,
+                    tls_certificate_sha256.as_deref(),
+                    &device_keys,
+                )
                 .await
             {
                 eprintln!("Directory registration failed: {error}");
             }
 
-            match client.list_siblings(&identity).await {
+            match client
+                .list_siblings(&identity, &device_id, &device_keys)
+                .await
+            {
                 Ok(siblings) => sibling_cache.replace(siblings),
                 Err(error) => eprintln!("Sibling refresh failed: {error}"),
             }

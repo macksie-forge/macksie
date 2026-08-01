@@ -28,13 +28,13 @@ os/
   usr/local/sbin/          the OS plumbing:
     macksie-firstboot       first-boot wizard: identity create/import + key
                             backup + announce (macksie-firstboot.service)
-    macksie-ensure-state    pre-start state guard for the hardened service
+    macksie-ensure-state    per-install TLS/systemd credential + state guard
     macksie-update          signed OTA: check/stage/apply/rollback/status
     macksie-recovery        full-screen recovery menu (boot-time + launcher escape)
     macksie-backup          encrypted identity export/import wrapper
     macksie-status          honest status incl. /api/v1/sanctuary/status
     macksie-announce        node announcement/discovery status (honest)
-  usr/share/macksie/core.json   default OS Core config (LAN 7332 + mesh on)
+  usr/share/macksie/core.json   default OS Core config (TLS LAN 7332 + mesh)
   session/                 launcher session: minimal sway kiosk into the
                            dashboard at http://127.0.0.1:7331
   updates/                 OTA format, sign-update.sh, docs (os/updates/README.md)
@@ -51,8 +51,10 @@ os/
 2. **Core as the OS service.** `macksie-core.service` is the hardened copy of
    `deploy/macksie-core.service`: dedicated user, ProtectSystem=strict,
    PrivateTmp, NoNewPrivileges, MemoryDenyWriteExecute, restricted syscalls,
-   only AF_UNIX/AF_INET/AF_INET6, RUST_BACKTRACE removed. ExecStart points at
-   the update-slot binary so OTA can swap the core without touching the unit.
+   only AF_UNIX/AF_INET/AF_INET6, RUST_BACKTRACE removed. A prerequisite
+   oneshot creates unique per-install systemd key credentials and Ed25519 LAN
+   TLS material before Core starts. OTA drop-ins can swap the Core binary
+   without bypassing either credential.
 3. **Launcher session.** Autologin on tty1 -> `macksie-session` -> sway ->
    firefox --kiosk at the local dashboard. `Mod4+Shift+R` is the explicit
    escape into recovery.
@@ -60,7 +62,8 @@ os/
    `/etc/macksie/release-key.pub`; slot layout under `/var/lib/macksie/slots`;
    `macksie-update check|stage|apply|rollback`; recovery screen reachable from
    grub or the launcher; encrypted identity export/import via `macksie-backup`;
-   honest redundancy via `/api/v1/sanctuary/status`.
+   independent recovery-slot enrollment and replacement-device rebind; honest
+   redundancy via `/api/v1/sanctuary/status`.
 5. **VM acceptance.** `scripts/os-acceptance.sh` boots the image, waits for
    provisioning, then runs pairing / message / album-sync tests against a
    desktop Core node.
@@ -116,3 +119,11 @@ The `deploy/` unit is owned by P3 and is NOT modified by this project.
   auto-GC'd.
 - A restored/re-provisioned node cannot erase copies that already replicated
   elsewhere — every UI/script in this tree says so, per the honest-state rule.
+- The per-install software credential protects `keys.json` at rest and enters
+  Core through systemd's credential boundary. It is not represented as a TPM
+  or hardware guarantee. The independent recovery passphrase must be moved off
+  the device; keeping the handoff sheet beside the backup defeats recovery
+  separation.
+- LAN port 7332 is TLS-only on the OS image. The certificate is self-signed and
+  pinned/verified through signed node metadata or the explicit pairing
+  ceremony; acceptance never disables certificate verification.

@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const MAX_BUCKETS: usize = 10_000;
+
 /// Fixed-window per-IP rate limits. Cheap, in-memory, and DDoS-tolerant:
 /// no disk writes on the hot path, bounded memory, O(1) per check.
 pub struct RateLimiter {
@@ -90,17 +92,22 @@ impl RateLimiter {
 
     fn check(&self, ip: &str, kind: BucketKind, limit: u32) -> Result<(), u64> {
         let now = now_unix().map_err(|_| 60_u64)?;
+        self.check_at(ip, kind, limit, now)
+    }
+
+    fn check_at(&self, ip: &str, kind: BucketKind, limit: u32, now: u64) -> Result<(), u64> {
         let window = now / 60;
         let key = (ip.to_string(), kind);
 
         let mut inner = self.inner.lock().map_err(|_| 60_u64)?;
 
-        if inner.buckets.len() > 10_000 {
-            // Lazy prune: drop anything from before the current window so a
-            // flood of distinct source IPs cannot grow memory without bound.
+        if inner.buckets.len() >= MAX_BUCKETS {
             inner
                 .buckets
                 .retain(|_, bucket| bucket.window_start == window);
+        }
+        if inner.buckets.len() >= MAX_BUCKETS && !inner.buckets.contains_key(&key) {
+            return Err(60 - (now % 60));
         }
 
         let bucket = inner.buckets.entry(key).or_insert(Bucket {
@@ -179,7 +186,46 @@ mod tests {
             lookups_per_minute: 240,
         });
 
-        assert!(limiter.check_registration("7.7.7.7").is_ok());
-        assert!(limiter.check_registration("7.7.7.7").is_err());
+        assert!(
+            limiter
+                .check_at("7.7.7.7", BucketKind::Registration, 1, 59)
+                .is_ok()
+        );
+        assert!(
+            limiter
+                .check_at("7.7.7.7", BucketKind::Registration, 1, 59)
+                .is_err()
+        );
+        assert!(
+            limiter
+                .check_at("7.7.7.7", BucketKind::Registration, 1, 60)
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn source_table_fails_closed_at_the_memory_bound() {
+        let limiter = RateLimiter::new(RateLimitConfig::default());
+        for index in 0..MAX_BUCKETS {
+            assert!(
+                limiter
+                    .check_at(&format!("source-{index}"), BucketKind::Lookup, 1, 120,)
+                    .is_ok()
+            );
+        }
+        assert!(
+            limiter
+                .check_at("overflow", BucketKind::Lookup, 1, 120)
+                .is_err()
+        );
+        assert_eq!(
+            limiter
+                .inner
+                .lock()
+                .expect("rate limit state")
+                .buckets
+                .len(),
+            MAX_BUCKETS
+        );
     }
 }

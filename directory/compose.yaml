@@ -6,5 +6,9 @@ services:
     restart: unless-stopped
     volumes:
       - ./data:/data
+    environment:
+      DIRECTORY_IDENTITY_KEYS_PATH: /data/identity-keys.json
     ports:
-      - "0.0.0.0:7400:7400"
+      # Directory itself is HTTP inside the host. Publish only to loopback;
+      # the production edge must be an HTTPS reverse proxy.
+      - "127.0.0.1:7400:7400"

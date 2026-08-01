@@ -19,10 +19,12 @@ use super::mesh::{RelayOutcome, process_relay_envelope};
 
 /// Macksie Protocol routes: the node manifest, bidirectional reconcile,
 /// relay (HTTP entry point into the mesh relay path), capability discovery,
-/// and protocol info. The same set is on both listeners, matching the
-/// pre-split router.
+/// and protocol info. Topology discovery stays local because its peer and
+/// sibling addresses are private operational state, not a public LAN graph.
 pub fn router(state: Arc<AppState>) -> Router {
-    protocol_routes().with_state(state)
+    protocol_routes()
+        .route("/api/v1/protocol/discover", post(post_protocol_discover))
+        .with_state(state)
 }
 
 pub fn lan_router(state: Arc<AppState>) -> Router {
@@ -34,61 +36,48 @@ fn protocol_routes() -> Router<Arc<AppState>> {
         .route("/api/v1/protocol/announce", get(get_protocol_announce))
         .route("/api/v1/protocol/reconcile", post(post_protocol_reconcile))
         .route("/api/v1/protocol/relay", post(post_protocol_relay))
-        .route("/api/v1/protocol/discover", post(post_protocol_discover))
         .route("/api/v1/protocol/info", get(get_protocol_info))
+}
+
+/// Canonical Ward order and the readiness this Core can honestly advertise.
+/// `Progress` means an implemented foundation exists, but the complete Ward
+/// workflow is not yet a production-ready capability. A route shell alone is
+/// not enough to move a Ward out of `Foretold`.
+fn ward_capabilities() -> Vec<WardCapability> {
+    [
+        ("manor", WardStatus::Live),
+        ("plaza", WardStatus::Live),
+        ("herald", WardStatus::Progress),
+        ("portrait", WardStatus::Progress),
+        ("court", WardStatus::Progress),
+        ("vault", WardStatus::Progress),
+        ("sanctuary", WardStatus::Progress),
+        ("beacon", WardStatus::Progress),
+        ("harp", WardStatus::Progress),
+        ("ivy", WardStatus::Foretold),
+        ("treasury", WardStatus::Foretold),
+        ("patronage", WardStatus::Foretold),
+        ("faire", WardStatus::Foretold),
+        ("guild", WardStatus::Progress),
+        ("melee", WardStatus::Progress),
+        ("sentinel", WardStatus::Progress),
+        ("chronicle", WardStatus::Progress),
+        // The external git service is real; this node's Forge integration is
+        // not complete, so a signed node manifest must not call it live.
+        ("forge", WardStatus::Progress),
+    ]
+    .into_iter()
+    .map(|(ward, status)| WardCapability {
+        ward: ward.to_string(),
+        status,
+    })
+    .collect()
 }
 
 /// Builds this node's current capability manifest by inspecting which
 /// stores are live and what Wards are operational. This is the node's
 /// "passport" — what it advertises to the network.
 fn build_node_manifest(state: &AppState) -> Result<NodeManifest, String> {
-    let mut capabilities = vec![
-        // Plaza is always live once the store loads
-        WardCapability {
-            ward: "plaza".to_string(),
-            status: WardStatus::Live,
-        },
-        WardCapability {
-            ward: "manor".to_string(),
-            status: WardStatus::Live,
-        },
-        WardCapability {
-            ward: "forge".to_string(),
-            status: WardStatus::Live,
-        },
-        // Wards with real backend but UI in progress
-        WardCapability {
-            ward: "vault".to_string(),
-            status: WardStatus::Progress,
-        },
-        WardCapability {
-            ward: "harp".to_string(),
-            status: WardStatus::Progress,
-        },
-    ];
-
-    // Foretold wards
-    for ward in &[
-        "herald",
-        "portrait",
-        "sanctuary",
-        "beacon",
-        "ivy",
-        "treasury",
-        "patronage",
-        "faire",
-        "guild",
-        "melee",
-        "sentinel",
-        "chronicle",
-        "court",
-    ] {
-        capabilities.push(WardCapability {
-            ward: ward.to_string(),
-            status: WardStatus::Foretold,
-        });
-    }
-
     let storage_used = state
         .files
         .list()
@@ -99,7 +88,7 @@ fn build_node_manifest(state: &AppState) -> Result<NodeManifest, String> {
         display_name: state.identity.display_name.clone(),
         node_name: state.identity.node_name.clone(),
         address: state.network.lan_url.clone(),
-        capabilities,
+        capabilities: ward_capabilities(),
         relay: state.federation.is_some(),
         storage_quota_bytes: None,
         storage_used_bytes: Some(storage_used),
@@ -326,4 +315,46 @@ async fn get_protocol_info(State(state): State<Arc<AppState>>) -> Json<Value> {
         "charter": "https://maxwell.macksie.com/charter/",
         "git": "https://git.macksie.com"
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ward_capabilities;
+    use crate::protocol::WardStatus;
+    use std::collections::HashSet;
+
+    #[test]
+    fn capabilities_are_the_eighteen_canonical_wards_in_order() {
+        let capabilities = ward_capabilities();
+        let names: Vec<_> = capabilities.iter().map(|item| item.ward.as_str()).collect();
+
+        assert_eq!(
+            names,
+            [
+                "manor",
+                "plaza",
+                "herald",
+                "portrait",
+                "court",
+                "vault",
+                "sanctuary",
+                "beacon",
+                "harp",
+                "ivy",
+                "treasury",
+                "patronage",
+                "faire",
+                "guild",
+                "melee",
+                "sentinel",
+                "chronicle",
+                "forge",
+            ]
+        );
+        assert_eq!(names.iter().copied().collect::<HashSet<_>>().len(), 18);
+        assert_eq!(capabilities[0].status, WardStatus::Live);
+        assert_eq!(capabilities[1].status, WardStatus::Live);
+        assert_eq!(capabilities[9].status, WardStatus::Foretold);
+        assert_eq!(capabilities[17].status, WardStatus::Progress);
+    }
 }

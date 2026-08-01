@@ -20,16 +20,25 @@
         </span>
       </a>
       <nav class="nav" aria-label="Primary navigation">
-        <a href="#/" data-nav="manor">Manor</a>
-        <a href="#/kin" data-nav="kin">Kin</a>
-        <a href="#/portrait" data-nav="portrait">Portrait</a>
-        <a href="#/vault" data-nav="vault">Vault</a>
-        <a href="#/com" data-nav="com">Com</a>
+        <a href="#/" data-nav="home">Home</a>
+        <a href="#/modules" data-nav="modules">Modules</a>
+        <a href="#/messages" data-nav="messages">Messages</a>
+        <a href="#/profile" data-nav="profile">Profile</a>
       </nav>
+      <button class="top-action" id="global-search" type="button" aria-label="Search Wards">SEARCH /</button>
       <div class="core-pill" id="core-pill" data-state="unknown">CORE …</div>
     </header>
 
+    <aside id="ward-rail" class="ward-rail" aria-label="Ward launcher"></aside>
     <main id="page" class="page"></main>
+
+    <nav class="bottom-dock" aria-label="Permanent destinations">
+      <a href="#/" data-dock="home"><span>⌂</span>Home</a>
+      <a href="#/modules" data-dock="modules"><span>▦</span>Modules</a>
+      <a class="dock-mark" href="#/" data-dock="mark" aria-label="Macksie front door">M</a>
+      <a href="#/messages" data-dock="messages"><span>✉</span>Messages</a>
+      <a href="#/profile" data-dock="profile"><span>♙</span>Profile</a>
+    </nav>
 
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
@@ -37,6 +46,7 @@
       Macksie Core on 127.0.0.1:7331 · honest state, always
     </footer>
 
+    <script src="core-state.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

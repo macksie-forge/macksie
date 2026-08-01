@@ -412,11 +412,19 @@ Pairing a device is not the same as accepting a relationship.
 Maxwell creates album locally
   -> Pic asks Kin for pic.album.read grant
   -> Maxwell signs resource-scoped grant to Scarlett
-  -> Relay delivers grant and encrypted album key material
+  -> Relay delivers the grant; no content rides inside the authority event
   -> Scarlett accepts
-  -> Pic synchronizes only the granted album
+  -> Scarlett signs an exact album read request including her device and
+     X25519 recipient key
+  -> Maxwell verifies her Directory key and the live Kin decision
+  -> Pic returns only that album as an X25519/AES-GCM encrypted payload
   -> both display independent receipt state
 ```
+
+The recipient exchange key is covered by Scarlett's request signature, so an
+intermediary cannot substitute a key and redirect plaintext. The album catalog
+stores immutable file references separately from Vault bytes. A
+`pic.album.read` grant does not imply storage or recovery authority.
 
 ### Revoke album
 

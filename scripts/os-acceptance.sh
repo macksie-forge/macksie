@@ -62,7 +62,7 @@ SIGN_PUB="$IMAGES/acceptance_sign_key.pub"
 [ -f "$IMAGE" ] || die "no image found ($IMAGE). Build one: os/build.sh --acceptance"
 [ -f "$SSH_KEY" ] || die "acceptance SSH key missing: $SSH_KEY (rebuild with --acceptance)"
 [ -f "$SIGN_KEY" ] || die "update signing key missing: $SIGN_KEY (rebuild with --acceptance)"
-for tool in virsh virt-install curl jq openssl python3 sha256sum; do
+for tool in virsh virt-install curl jq openssl python3 sha256sum uuidgen; do
     command -v "$tool" >/dev/null 2>&1 || die "missing host tool: $tool"
 done
 
@@ -79,11 +79,11 @@ SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o Connect
 VM_IP=""
 os()   { ssh "${SSH_OPTS[@]}" "root@$VM_IP" "$@"; }
 # Local API calls on the OS node carry that node's bearer token (P3).
-os_api() { os "curl -fsS -H \"Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)\" http://127.0.0.1:7331$1"; }
+os_api() { os "curl -fsS -H \"Authorization: Bearer \$(cat /home/macksie/.config/macksie/auth-token)\" http://127.0.0.1:7331$1"; }
 os_post() {
     # os_post PATH JSON -> posts a JSON body to the OS node's local Core API.
     os "curl -fsS -X POST -H 'Content-Type: application/json' \
-        -H \"Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)\" \
+        -H \"Authorization: Bearer \$(cat /home/macksie/.config/macksie/auth-token)\" \
         -d '$2' http://127.0.0.1:7331$1"
 }
 
@@ -101,21 +101,10 @@ trap cleanup EXIT
 PASSED=0; FAILED=0
 check() { if [ "$1" = "0" ]; then PASS "$2"; PASSED=$((PASSED+1)); else FAIL "$2"; FAILED=$((FAILED+1)); fi; }
 
-# ---- helpers: Ed25519 signing with the desktop device key --------------------
-# Builds a PKCS#8 PEM from the raw 32-byte ed25519 seed in keys.json and signs
-# a proof file. All proofs are the EXACT compact JSON the Rust serde structs
-# produce (field order preserved, no spaces) — see core/src/pairing.rs,
-# core/src/message.rs, core/src/pic.rs.
-seed_to_pem() {
-    local seed_b64="$1" out="$2"
-    python3 -c '
-import base64, sys
-seed = base64.b64decode(sys.argv[1])
-der = bytes.fromhex("302e020100300506032b657004220420") + seed
-b64 = base64.encodebytes(der).decode()
-open(sys.argv[2], "w").write("-----BEGIN PRIVATE KEY-----\n" + b64 + "-----END PRIVATE KEY-----\n")
-' "$seed_b64" "$out"
-}
+# ---- helpers: disposable acceptance-device signing --------------------------
+# The acceptance client owns its own throwaway key. It never opens or exports
+# a Core's protected keys.json. Proofs are the exact compact JSON serialized
+# by the protocol structs (field order preserved, no spaces).
 pub_of_pem() {
     # SPKI DER ends with the raw 32-byte ed25519 public key.
     openssl pkey -pubout -in "$1" -outform DER 2>/dev/null | tail -c 32 | base64 -w0
@@ -125,13 +114,6 @@ sign_proof() {
     printf '%s' "$proof" > "$WS/proof.json"
     openssl pkeyutl -sign -inkey "$key_pem" -rawin -in "$WS/proof.json" 2>/dev/null | base64 -w0
 }
-device_key() {
-    # $1 = a node's state dir. Outputs: seed_b64, device_id, device_name.
-    local state="$1/.config/macksie"
-    [ -f "$state/keys.json" ] || die "no keys.json in $state (desktop core not running?)"
-    jq -r '.private_key' "$state/keys.json"
-}
-
 # ============================================================ 1. BOOT + PROVISION
 STEP "1/7 boot + first-boot provisioning"
 
@@ -221,17 +203,22 @@ check "$([ "$SWAY_OK" = "ok" ] && echo 0 || echo 1)" "launcher session (sway) in
 # ============================================================ 2. PAIRING
 STEP "2/7 pairing (desktop device -> OS node, signed proof)"
 
-PAIRING_START="$(os "curl -s -X POST -H \"Authorization: Bearer \$(cat \$HOME/.config/macksie/auth-token)\" http://127.0.0.1:7331/api/v1/pairing/start")"
+PAIRING_START="$(os "curl -s -X POST -H \"Authorization: Bearer \$(cat /home/macksie/.config/macksie/auth-token)\" http://127.0.0.1:7331/api/v1/pairing/start")"
 CODE="$(echo "$PAIRING_START" | jq -r '.code')"
 [ -n "$CODE" ] || die "pairing start returned no code"
-CHALLENGE_JSON="$(curl -fsS "http://$VM_IP:7332/api/v1/pairing/challenge/$CODE")"
+os "cat /home/macksie/.config/macksie/tls/cert.pem" > "$WS/os-lan-cert.pem"
+LAN_URL="https://macksie.local:7332"
+lan_curl() {
+    curl --noproxy '*' --resolve "macksie.local:7332:$VM_IP" \
+        --cacert "$WS/os-lan-cert.pem" "$@"
+}
+CHALLENGE_JSON="$(lan_curl -fsS "$LAN_URL/api/v1/pairing/challenge/$CODE")"
 CHALLENGE="$(echo "$CHALLENGE_JSON" | jq -r '.challenge')"
 [ -n "$CHALLENGE" ] || die "pairing challenge empty"
 
-DESKTOP_STATE="$DESKTOP_HOME/.config/macksie"
-DESKTOP_SEED="$(jq -r '.private_key' "$DESKTOP_STATE/keys.json")"
-DESKTOP_DEVICE_ID="$(jq -r '.device_id' "$DESKTOP_STATE/device.json")"
-seed_to_pem "$DESKTOP_SEED" "$WS/desktop-key.pem"
+DESKTOP_DEVICE_ID="$(uuidgen)"
+openssl genpkey -algorithm Ed25519 -out "$WS/desktop-key.pem" 2>/dev/null
+chmod 600 "$WS/desktop-key.pem"
 DESKTOP_PUB="$(pub_of_pem "$WS/desktop-key.pem")"
 
 # Proof is the exact serde PairingProof JSON (field order from
@@ -249,8 +236,8 @@ APPROVAL="$(jq -nc \
     --arg p "$DESKTOP_PUB" --arg sig "$PAIR_SIG" \
     '{code:$code,identity:$i,device_id:$d,device_name:$n,device_type:$t,public_key:$p,signature:$sig}')"
 
-APPROVE_RESP="$(printf '%s' "$APPROVAL" | curl -fsS -X POST -H 'Content-Type: application/json' \
-    -d @- "http://$VM_IP:7332/api/v1/pairing/approve" 2>/dev/null || echo '{"error":"approve failed"}')"
+APPROVE_RESP="$(printf '%s' "$APPROVAL" | lan_curl -fsS -X POST -H 'Content-Type: application/json' \
+    -d @- "$LAN_URL/api/v1/pairing/approve" 2>/dev/null || echo '{"error":"approve failed"}')"
 TRUSTED="$(os_api /api/v1/trusted-devices | jq -r --arg d "$DESKTOP_DEVICE_ID" '[.[] | select(.device_id==$d)] | length')"
 check "$([ "$TRUSTED" = "1" ] && echo 0 || echo 1)" \
     "desktop device is now a trusted device of the OS node"
@@ -273,8 +260,8 @@ MSG_REQ="$(jq -nc \
     --arg sig "$MSG_SIG" \
     '{protocol_version:$v,message_id:$m,identity:$i,sender_device_id:$d,body:$b,sent_at_unix:($s|tonumber),signature:$sig}')"
 
-SEND_RESP="$(printf '%s' "$MSG_REQ" | curl -fsS -X POST -H 'Content-Type: application/json' \
-    -d @- "http://$VM_IP:7332/api/v1/messages" 2>/dev/null || echo '{"error":"message rejected"}')"
+SEND_RESP="$(printf '%s' "$MSG_REQ" | lan_curl -fsS -X POST -H 'Content-Type: application/json' \
+    -d @- "$LAN_URL/api/v1/messages" 2>/dev/null || echo '{"error":"message rejected"}')"
 RECEIVED="$(os_api /api/v1/messages | jq -r --arg m "$MSG_ID" '[.[] | select(.message_id==$m)] | length')"
 check "$([ "$RECEIVED" = "1" ] && echo 0 || echo 1)" \
     "OS node accepted + stores the signed message ($MSG_ID)"
@@ -299,9 +286,9 @@ READ_REQ="$(jq -nc \
     --arg v 1 --arg d "$DESKTOP_DEVICE_ID" --arg a "maxwell-scarlett-test" --arg s "$REQ_AT" \
     --arg sig "$READ_SIG" \
     '{protocol_version:$v,device_id:$d,album_id:$a,requested_at_unix:($s|tonumber),signature:$sig}')"
-ALBUM_READ="$(printf '%s' "$READ_REQ" | curl -s -o "$WS/album.json" -w '%{http_code}' \
+ALBUM_READ="$(printf '%s' "$READ_REQ" | lan_curl -s -o "$WS/album.json" -w '%{http_code}' \
     -X POST -H 'Content-Type: application/json' -d @- \
-    "http://$VM_IP:7332/api/v1/pic/albums/read" 2>/dev/null || echo 000)"
+    "$LAN_URL/api/v1/pic/albums/read" 2>/dev/null || echo 000)"
 check "$([ "$ALBUM_READ" = "200" ] && echo 0 || echo 1)" \
     "paired desktop device reads the granted album (HTTP $ALBUM_READ)"
 
@@ -321,9 +308,9 @@ READ_REQ2="$(jq -nc \
     --arg v 1 --arg d "$INTRUDER_ID" --arg a "maxwell-scarlett-test" --arg s "$(date +%s)" \
     --arg sig "$READ_SIG2" \
     '{protocol_version:$v,device_id:$d,album_id:$a,requested_at_unix:($s|tonumber),signature:$sig}')"
-INTRUDER_HTTP="$(printf '%s' "$READ_REQ2" | curl -s -o /dev/null -w '%{http_code}' \
+INTRUDER_HTTP="$(printf '%s' "$READ_REQ2" | lan_curl -s -o /dev/null -w '%{http_code}' \
     -X POST -H 'Content-Type: application/json' -d @- \
-    "http://$VM_IP:7332/api/v1/pic/albums/read" 2>/dev/null || echo 000)"
+    "$LAN_URL/api/v1/pic/albums/read" 2>/dev/null || echo 000)"
 check "$([ "$INTRUDER_HTTP" = "401" ] || [ "$INTRUDER_HTTP" = "403" ] && echo 0 || echo 1)" \
     "unpaired/unrelated device cannot read the album (HTTP $INTRUDER_HTTP, want 401/403)"
 

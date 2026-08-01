@@ -29,6 +29,69 @@ function wardHref(ward) {
     return ward.externalHref || `/${ward.slug}/`;
 }
 
+function synchronizeCurrentWardPage() {
+    const slug = document.body.dataset.module;
+
+    if (!slug || typeof MACKSIE_WARDS === "undefined") {
+        return;
+    }
+
+    const ward = MACKSIE_WARDS.find((candidate) => candidate.slug === slug);
+    const badge = document.querySelector(".module-status-badge");
+
+    if (!ward || !badge) {
+        return;
+    }
+
+    badge.classList.remove("status-live", "status-progress");
+    const badgeClass = statusClass(ward.status);
+    if (badgeClass) {
+        badge.classList.add(badgeClass);
+    }
+
+    const label = badge.querySelector("strong");
+    const detail = badge.querySelector("small");
+    if (label) {
+        label.textContent = ward.statusLabel;
+    }
+    if (detail) {
+        detail.textContent = ward.status === "live"
+            ? "working now"
+            : ward.status === "progress"
+                ? "working foundation; product incomplete"
+                : "on the roadmap";
+    }
+
+    const futureHeading = document.querySelector(".module-body .myspace-box h2");
+    if (futureHeading && futureHeading.textContent.startsWith("What ")) {
+        futureHeading.textContent = ward.status === "foretold"
+            ? `What ${ward.name} Will Be`
+            : `What ${ward.name} Is Becoming`;
+    }
+
+    if (ward.status !== "progress") {
+        return;
+    }
+
+    const bulletin = document.querySelector(".module-body .bulletin");
+    if (!bulletin) {
+        return;
+    }
+
+    const title = bulletin.querySelector(".bulletin-title");
+    const heading = bulletin.querySelector("h2");
+    const summary = bulletin.querySelector("p");
+    if (title) {
+        title.textContent = "WORKING FOUNDATION · PRODUCT INCOMPLETE";
+    }
+    if (heading) {
+        heading.textContent = "Real protocol work exists.";
+    }
+    if (summary) {
+        summary.textContent = `${ward.description} This public page does not claim that the complete Ward workflow is production-ready.`;
+    }
+}
+
 function renderWardDirectory() {
     const directory = document.getElementById("module-directory");
 
@@ -464,6 +527,7 @@ function wireEvents() {
 
 renderWardDirectory();
 renderTopEight();
+synchronizeCurrentWardPage();
 loadProfile();
 updateVisitorCounter();
 updateClock();

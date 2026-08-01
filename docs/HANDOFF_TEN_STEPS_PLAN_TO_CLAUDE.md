@@ -5,31 +5,30 @@ instances must satisfy: Android APK, Linux desktop app, and Linux ISO —
 each one runs a full Macksie node, and ten of them running at once all
 work together.*
 
-## State right now (2026-07-31, latest commit dd21fc2)
+## State right now (working tree reviewed 2026-08-01)
 
-**The prime directive is SATISFIED.** `scripts/prime-directive.sh` with
-3 real Cores + Directory reports: **26 passed, 0 failed, 0 gaps, 2 skipped.**
+**Last retained normal-host evidence:** `scripts/prime-directive.sh` with
+3 real Cores + Directory reported **26 passed, 0 failed, 0 gaps, 2 skipped.**
+The current working tree replaces the mesh skip with Beacon v3 reusable
+discovery sockets and signed per-node relay ports. Its updated sweep must run
+on a normal network-enabled host before claiming newer totals.
 
-- The 2 skips are honest single-host lab limits, NOT work remaining:
-  1. LAN mesh discovery — `MESH_ANNOUNCE_PORT`/`MESH_RELAY_PORT` are
-     compile-time constants so only the first Core per host binds them.
-     Needs one Core per host/netns (P8).
-  2. Cross-surface runtime identity — needs a real APK + ISO to build
-     and run (P4/P5/P6).
+- The historical two skips were mesh and cross-surface runtime. Mesh now has
+  an implemented test path; cross-surface runtime still needs a real APK and
+  ISO to build and run (P4/P5/P6).
 
-**What shipped since the ten-step plan was written (committed to main):**
+**What is established since the ten-step plan was written:**
 - P1 core foundation (route split, util, HTTP tests) — committed.
 - P2 Kin works: relationships, grants, revocation, offline delivery with
   honest `pending`/`delivered`, `/api/v1/kin/revocations` — committed.
 - P7 continuity ledger: `core/src/continuity.rs` + `core/src/replicator.rs`
   + 10-step three-peer drill (`cargo test`, `macksie-continuity-demo`,
   and wired into sweep criterion 5) — committed as dd21fc2.
-- 221 tests passing (was 140). Zero unsafe code, zero TODO comments.
+- More than 250 runnable Core logic tests pass. Zero unsafe code.
 
-**The next AI should open `scripts/prime-directive.sh`, read the two
-SKIP blocks, and pick the highest-value remaining work (see Steps 3–10
-below; P3 security hardening and P8 mesh constants are the two cheapest
-real wins).** Docs that must be read before touching code: the Key Docs
+**The next normal-host run should execute `scripts/prime-directive.sh` and
+retain the Beacon v3 evidence, then continue the cross-surface matrix in
+Steps 3–10.** Docs that must be read before touching code: the Key Docs
 table in `/home/maxwell/AGENTS.md`, `docs/MACKSIE_CONTEXT.md`,
 `docs/KIN_CONTINUITY_LEDGER_V1.md`.
 
@@ -65,12 +64,11 @@ one identity family. Prove:
 
 ---
 
-## Step 1 — Core Foundation (P1) · **COMPLETE · COMMITTED**
+## Step 1 — Core Foundation (P1) · **COMPLETE**
 
-**Status now:** All substeps are done and verified *in the working tree*,
-but the work is **uncommitted** — 44 files modified/untracked on `main`.
-This is the trunk every other window builds on, so the first action is
-to commit it cleanly.
+**Status now:** The foundation is complete. The larger current milestone is
+still an intentionally uncommitted working tree awaiting review; do not commit,
+push, deploy, or announce it without Maxwell's explicit approval.
 
 **What's done (verified locally, `cargo test --all-targets` = 207 passing):**
 - `server.rs` (~3,800 lines) split into `core/src/routes/` (`kin`, `com`,
@@ -85,10 +83,9 @@ to commit it cleanly.
 - CI workflow exists (fmt, clippy, test, release, FFI, Linux CLI, Android
   `assembleDebug`). Pending: confirm the Android job actually runs.
 
-**Do first:**
-- Commit P1 in a small set of focused commits (util → route split → tests →
-  docs → rustfmt/clippy hygiene). Push to `main`.
-- Confirm CI green end-to-end including the Android job.
+**Before release:** review and divide the working tree into coherent commits,
+then confirm CI end-to-end, including Android and Linux packaging. Those are
+release actions and require Maxwell's approval.
 
 **Hands off:** everything else.
 
@@ -106,7 +103,7 @@ tests live in `core/src/routes/kin.rs` (31 tests) and the sweep criteria.
 
 ---
 
-## Step 3 — Android Companion App (P4) · **SCAFFOLDED**
+## Step 3 — Android Companion App (P4) · **LOCAL BUILD WORKING**
 
 Embedded Core via `core-ffi` (uniffi) runs in-process in
 `MacksieCoreForegroundService`; app works offline, syncs when it can.
@@ -124,7 +121,7 @@ access" honestly while offline — with no remote Core.
 
 ---
 
-## Step 4 — Linux Desktop App (P5) · **SCAFFOLDED**
+## Step 4 — Linux Desktop App (P5) · **LOCAL DEB WORKING**
 
 Tauri 2 app embedding `macksie-core`; reuses a running
 `macksie-core.service` when present, else starts its own embedded Core.
@@ -141,7 +138,7 @@ identical Kin behavior; a second node syncs with no config beyond pairing.
 
 ---
 
-## Step 5 — Macksie OS / Linux ISO (P6) · **TREE EXISTS**
+## Step 5 — Macksie OS / Linux ISO (P6) · **HARDENED TREE; VM GATE OPEN**
 
 Slim hardened Fedora that boots into the Macksie dashboard and runs
 `macksie-core` as the always-on system service. Reproducible x86-64 ISO +
@@ -160,7 +157,7 @@ indistinguishable from any other Core node.
 
 ---
 
-## Step 6 — Directory, Federation & Public Infra (P9)
+## Step 6 — Directory, Federation & Public Infra (P9) · **LOCAL LOGIC VALIDATED**
 
 `directory/` Rust rendezvous service exists but isn't wired end-to-end.
 Remote `macksie-server` (192.168.1.10) already runs nginx-proxy-manager,
@@ -175,12 +172,13 @@ deploy matrix + monitoring → public repo + docs, no secrets.
 
 ---
 
-## Step 7 — Core Security Hardening (P3) · **PENDING**
+## Step 7 — Core Security Hardening (P3) · **IMPLEMENTED; REVIEW OPEN**
 
-**Known gaps to close** (from the 2026-07-30 review): no auth on
-127.0.0.1:7331; LAN router exposes unauthenticated writes; no TLS;
-plaintext `keys.json`; config dir 755; `core.json.bak-*` at 644;
-`RUST_BACKTRACE=1` in the service.
+**Implemented in the current tree:** local bearer authentication and rotation,
+LAN authentication and rate limits, TLS and certificate pinning, encrypted key
+envelope v3 with platform secret providers, filesystem permission repair, and
+hardened service units. Independent security review and normal-host
+bypass/replay validation remain release gates.
 
 **Five steps:** local bearer token (0600, rotatable) → LAN/Tailscale write
 middleware + rate limits → TLS (rustls, fingerprint pinning) + encrypted
@@ -191,7 +189,7 @@ collapse). Zero HIGH findings at the end.
 
 ---
 
-## Step 8 — Beacon Discovery & Mesh (P8) · **PENDING**
+## Step 8 — Beacon Discovery & Mesh (P8) · **IMPLEMENTED; NORMAL-HOST PROOF OPEN**
 
 `core/src/mesh.rs` (721 lines; signed UDP broadcast discovery) works.
 Envelopes must also flow over UDP when HTTP is down.

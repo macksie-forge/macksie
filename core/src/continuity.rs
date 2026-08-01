@@ -87,11 +87,7 @@ fn sign_ed25519(proof: &[u8], key: &SigningKey) -> Result<String, String> {
     Ok(STANDARD.encode(signature.to_bytes()))
 }
 
-fn bind_id_and_sign(
-    proof: &[u8],
-    id: &str,
-    key: &SigningKey,
-) -> Result<String, String> {
+fn bind_id_and_sign(proof: &[u8], id: &str, key: &SigningKey) -> Result<String, String> {
     let mut bound = proof.to_vec();
     frame(&mut bound, id.as_bytes());
     sign_ed25519(&bound, key)
@@ -126,7 +122,10 @@ impl Event {
         frame(&mut proof, self.issuer_identity.as_bytes());
         frame(&mut proof, self.issuer_device.as_bytes());
         frame(&mut proof, self.resource_id.as_bytes());
-        frame(&mut proof, &(self.causal_parents.len() as u32).to_be_bytes());
+        frame(
+            &mut proof,
+            &(self.causal_parents.len() as u32).to_be_bytes(),
+        );
         for parent in &self.causal_parents {
             frame(&mut proof, parent.as_bytes());
         }
@@ -284,10 +283,7 @@ impl Checkpoint {
         frame(&mut proof, &self.key_epoch.to_be_bytes());
         frame(
             &mut proof,
-            self.previous_checkpoint
-                .as_deref()
-                .unwrap_or("")
-                .as_bytes(),
+            self.previous_checkpoint.as_deref().unwrap_or("").as_bytes(),
         );
         Ok(proof)
     }
@@ -409,8 +405,10 @@ impl ContinuityLedger {
     }
 
     pub fn register_device(&mut self, device: &str, verifying_key: &VerifyingKey) {
-        self.device_public_keys
-            .insert(device.to_string(), STANDARD.encode(verifying_key.to_bytes()));
+        self.device_public_keys.insert(
+            device.to_string(),
+            STANDARD.encode(verifying_key.to_bytes()),
+        );
     }
 
     /// Issues a signed device-revocation event. A revoked device cannot
@@ -567,7 +565,10 @@ impl ContinuityLedger {
     // -- manifests ---------------------------------------------------------
 
     pub fn apply_manifest(&mut self, manifest: ResourceManifest) -> Result<(), String> {
-        if !self.accepted_events.contains_key(&manifest.version_event_id) {
+        if !self
+            .accepted_events
+            .contains_key(&manifest.version_event_id)
+        {
             return Err(format!(
                 "manifest references unknown version event '{}'",
                 manifest.version_event_id
@@ -584,7 +585,11 @@ impl ContinuityLedger {
 
     // -- tombstones --------------------------------------------------------
 
-    pub fn issue_tombstone(&mut self, resource_id: &str, version_event_id: &str) -> AppResult<Tombstone> {
+    pub fn issue_tombstone(
+        &mut self,
+        resource_id: &str,
+        version_event_id: &str,
+    ) -> AppResult<Tombstone> {
         let mut tombstone = Tombstone {
             protocol_version: CONTINUITY_PROTOCOL_VERSION,
             tombstone_id: String::new(),
@@ -823,7 +828,7 @@ pub fn three_peer_drill() -> Result<Vec<String>, String> {
     let tombstone = phone.issue_tombstone(note, &note_event.event_id)?;
 
     // The head must advance to v2, and the deleted resource must be gone.
-    if phone.head_event_id(album).as_deref() != Some(&album_v2_event.event_id) {
+    if phone.head_event_id(album) != Some(&album_v2_event.event_id) {
         return Err("step 4: updated resource head did not advance to v2".into());
     }
     if phone.head(note).is_some() {
@@ -845,8 +850,11 @@ pub fn three_peer_drill() -> Result<Vec<String>, String> {
             tablet_frags.push(frag.clone());
         }
     }
-    let phone_v2_frags: Vec<OpaqueFragment> =
-        album_v2_frags.iter().filter(|f| f.index == 0).cloned().collect();
+    let phone_v2_frags: Vec<OpaqueFragment> = album_v2_frags
+        .iter()
+        .filter(|f| f.index == 0)
+        .cloned()
+        .collect();
 
     // Step 5: remove enough active fragments to degrade redundancy. Only two
     // v2 shards exist (phone shard 0, tablet shard 1); drop tablet's copy,
@@ -889,7 +897,7 @@ pub fn three_peer_drill() -> Result<Vec<String>, String> {
     if restored != album_v2.as_bytes() {
         return Err("step 7: reconstructed content does not match v2 plaintext".into());
     }
-    if desktop.head_event_id(album).as_deref() != Some(&album_v2_event.event_id) {
+    if desktop.head_event_id(album) != Some(&album_v2_event.event_id) {
         return Err("step 7: desktop did not converge on the v2 head".into());
     }
     if repair_frags.len() < 3 {
@@ -923,8 +931,11 @@ pub fn three_peer_drill() -> Result<Vec<String>, String> {
     resurrect
         .sign(&phone_key)
         .map_err(|e| format!("could not sign resurrect event: {e}"))?;
-    for (name, peer) in [("phone", &mut phone), ("tablet", &mut tablet), ("desktop", &mut desktop)]
-    {
+    for (name, peer) in [
+        ("phone", &mut phone),
+        ("tablet", &mut tablet),
+        ("desktop", &mut desktop),
+    ] {
         if peer.apply_event(resurrect.clone()).is_ok() {
             return Err(format!("step 8: deleted resource resurrected on {name}"));
         }
@@ -969,7 +980,9 @@ pub fn three_peer_drill() -> Result<Vec<String>, String> {
         ("desktop", &mut desktop),
     ] {
         if peer.apply_event(rogue_event.clone()).is_ok() {
-            return Err(format!("step 9: revoked device published new state on {name}"));
+            return Err(format!(
+                "step 9: revoked device published new state on {name}"
+            ));
         }
     }
     let _ = revoke_event;
@@ -1063,14 +1076,13 @@ mod tests {
 
     #[test]
     fn merkle_roots_are_order_independent_and_empty_is_fixed() {
-        let items = vec![
-            "b".to_string(),
-            "a".to_string(),
-            "c".to_string(),
-        ];
+        let items = vec!["b".to_string(), "a".to_string(), "c".to_string()];
         let sorted = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         assert_eq!(merkle_root(&items), merkle_root(&sorted));
-        assert_eq!(merkle_root(&["z".to_string()]), merkle_root(&["z".to_string()]));
+        assert_eq!(
+            merkle_root(&["z".to_string()]),
+            merkle_root(&["z".to_string()])
+        );
         assert_eq!(merkle_root(&[]), merkle_root(&[]));
     }
 
@@ -1096,7 +1108,10 @@ mod tests {
         let public_key = STANDARD.encode(key.verifying_key().to_bytes());
         event.verify(&public_key).expect("verify");
         event.logical_sequence += 1;
-        assert!(event.verify(&public_key).is_err(), "tampering must be detected");
+        assert!(
+            event.verify(&public_key).is_err(),
+            "tampering must be detected"
+        );
     }
 
     #[test]
@@ -1106,7 +1121,9 @@ mod tests {
         let created = ledger
             .issue_event(EventType::Update, "notes/old-todo", vec![], 1, "h")
             .expect("create");
-        ledger.issue_tombstone("notes/old-todo", &created.event_id).expect("tombstone");
+        ledger
+            .issue_tombstone("notes/old-todo", &created.event_id)
+            .expect("tombstone");
         let old = Event {
             protocol_version: CONTINUITY_PROTOCOL_VERSION,
             event_id: created.event_id.clone(),
@@ -1122,7 +1139,10 @@ mod tests {
             payload_hash: "h".into(),
             signature: created.signature.clone(),
         };
-        assert!(ledger.apply_event(old).is_err(), "old event must not resurrect");
+        assert!(
+            ledger.apply_event(old).is_err(),
+            "old event must not resurrect"
+        );
     }
 
     #[test]
@@ -1131,7 +1151,7 @@ mod tests {
         let rogue_key = SigningKey::from_bytes(&[9; 32]);
         let mut ledger = ContinuityLedger::new("maxwell.macksie.com", "phone", root_key);
         ledger.register_device("rogue", &rogue_key.verifying_key());
-        ledger.revoke_device("rogue");
+        ledger.revoke_device("rogue").expect("revoke rogue device");
         let mut rogue = Event {
             protocol_version: CONTINUITY_PROTOCOL_VERSION,
             event_id: String::new(),
@@ -1160,11 +1180,29 @@ mod tests {
         a.register_device("tablet", &key_b.verifying_key());
         b.register_device("phone", &key_a.verifying_key());
 
-        let base = a.issue_event(EventType::Update, "doc", vec![], 5, "base").unwrap();
+        let base = a
+            .issue_event(EventType::Update, "doc", vec![], 5, "base")
+            .unwrap();
         b.apply_event(base.clone()).unwrap();
 
-        let e1 = a.issue_event(EventType::Update, "doc", vec![base.event_id.clone()], 6, "a").unwrap();
-        let e2 = b.issue_event(EventType::Update, "doc", vec![base.event_id.clone()], 6, "b").unwrap();
+        let e1 = a
+            .issue_event(
+                EventType::Update,
+                "doc",
+                vec![base.event_id.clone()],
+                6,
+                "a",
+            )
+            .unwrap();
+        let e2 = b
+            .issue_event(
+                EventType::Update,
+                "doc",
+                vec![base.event_id.clone()],
+                6,
+                "b",
+            )
+            .unwrap();
         a.apply_event(e2).unwrap();
         b.apply_event(e1).unwrap();
 

@@ -63,6 +63,9 @@ class MacksieRepository(context: Context, private val device: DeviceIdentity) {
     var album by mutableStateOf<PrivateAlbum?>(null)
         private set
 
+    var privateAlbums by mutableStateOf<List<PrivateAlbum>>(emptyList())
+        private set
+
     /** Grant IDs this device revoked locally; the ledger keeps the grant row. */
     var locallyRevokedGrantIds by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -198,6 +201,10 @@ class MacksieRepository(context: Context, private val device: DeviceIdentity) {
         runCatching { client.readPrivateTestAlbum() }.onSuccess {
             album = it
         }
+
+        runCatching { client.listPrivateAlbums() }.onSuccess {
+            privateAlbums = it
+        }
     }
 
     suspend fun sendMessage(body: String): String {
@@ -274,6 +281,19 @@ class MacksieRepository(context: Context, private val device: DeviceIdentity) {
         refreshAll()
         return "Kin granted this phone read access to the private test album"
     }
+
+    suspend fun createPrivateAlbum(title: String, fileIds: List<String>): String {
+        val album = client().createPrivateAlbum(title, fileIds)
+        refreshAll()
+        return "Created ${album.title}. It remains private until an exact Kin grant is issued."
+    }
+
+    suspend fun grantPrivateAlbum(album: PrivateAlbum, audienceIdentity: String): String =
+        issueGrant(
+            audienceIdentity = audienceIdentity,
+            capability = "PicAlbumRead",
+            resourceId = "pic.album/${album.albumId}",
+        )
 
     suspend fun markNotificationRead(id: String) {
         client().markNotificationRead(id)

@@ -717,24 +717,40 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
-// N.B. the name of the extension is very misleading, since it is 
-// rather `InterfaceTooLargeException`, caused by too many methods 
+// N.B. the name of the extension is very misleading, since it is
+// rather `InterfaceTooLargeException`, caused by too many methods
 // in the interface for large crates.
 //
 // By splitting the otherwise huge interface into two parts
-// * UniffiLib 
+// * UniffiLib
 // * IntegrityCheckingUniffiLib (this)
 // we allow for ~2x as many methods in the UniffiLib interface.
-// 
-// The `ffi_uniffi_contract_version` method and all checksum methods are put 
+//
+// The `ffi_uniffi_contract_version` method and all checksum methods are put
 // into `IntegrityCheckingUniffiLib` and these methods are called only once,
 // when the library is loaded.
 internal interface IntegrityCheckingUniffiLib : Library {
     // Integrity check functions only
-    fun uniffi_macksie_core_ffi_checksum_func_is_core_running(
+    fun uniffi_macksie_core_ffi_checksum_func_enable_key_recovery(
+): Short
+fun uniffi_macksie_core_ffi_checksum_func_is_core_running(
+): Short
+fun uniffi_macksie_core_ffi_checksum_func_local_auth_token(
+): Short
+fun uniffi_macksie_core_ffi_checksum_func_recover_keys(
 ): Short
 fun uniffi_macksie_core_ffi_checksum_func_start_core(
+): Short
+fun uniffi_macksie_core_ffi_checksum_func_start_core_with_key_secret(
 ): Short
 fun uniffi_macksie_core_ffi_checksum_func_stop_core(
 ): Short
@@ -750,8 +766,8 @@ internal interface UniffiLib : Library {
         internal val INSTANCE: UniffiLib by lazy {
             val componentName = "macksie_core_ffi"
             // For large crates we prevent `MethodTooLargeException` (see #2340)
-            // N.B. the name of the extension is very misleading, since it is 
-            // rather `InterfaceTooLargeException`, caused by too many methods 
+            // N.B. the name of the extension is very misleading, since it is
+            // rather `InterfaceTooLargeException`, caused by too many methods
             // in the interface for large crates.
             //
             // By splitting the otherwise huge interface into two parts
@@ -759,7 +775,7 @@ internal interface UniffiLib : Library {
             // * IntegrityCheckingUniffiLib
             // And all checksum methods are put into `IntegrityCheckingUniffiLib`
             // we allow for ~2x as many methods in the UniffiLib interface.
-            // 
+            //
             // Thus we first load the library with `loadIndirect` as `IntegrityCheckingUniffiLib`
             // so that we can (optionally!) call `uniffiCheckApiChecksums`...
             loadIndirect<IntegrityCheckingUniffiLib>(componentName)
@@ -774,28 +790,36 @@ internal interface UniffiLib : Library {
             // to trigger this issue, the performance impact is negligible, running on
             // a macOS M1 machine the `loadIndirect` call takes ~50ms.
             val lib = loadIndirect<UniffiLib>(componentName)
-            // No need to check the contract version and checksums, since 
+            // No need to check the contract version and checksums, since
             // we already did that with `IntegrityCheckingUniffiLib` above.
             // Loading of library with integrity check done.
             lib
         }
-        
+
     }
 
     // FFI functions
-    fun uniffi_macksie_core_ffi_fn_func_is_core_running(uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_macksie_core_ffi_fn_func_enable_key_recovery(`keySecret`: RustBuffer.ByValue,`recoverySecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): Unit
+fun uniffi_macksie_core_ffi_fn_func_is_core_running(uniffi_out_err: UniffiRustCallStatus,
 ): Byte
-fun uniffi_macksie_core_ffi_fn_func_start_core(`baseDir`: RustBuffer.ByValue,`deviceType`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_macksie_core_ffi_fn_func_stop_core(uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun ffi_macksie_core_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_macksie_core_ffi_fn_func_local_auth_token(uniffi_out_err: UniffiRustCallStatus,
 ): RustBuffer.ByValue
-fun ffi_macksie_core_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
-fun ffi_macksie_core_ffi_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_macksie_core_ffi_fn_func_recover_keys(`baseDir`: RustBuffer.ByValue,`keySecret`: RustBuffer.ByValue,`recoverySecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
 ): Unit
-fun ffi_macksie_core_ffi_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_macksie_core_ffi_fn_func_start_core(`baseDir`: RustBuffer.ByValue,`deviceType`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): Unit
+fun uniffi_macksie_core_ffi_fn_func_start_core_with_key_secret(`baseDir`: RustBuffer.ByValue,`deviceType`: RustBuffer.ByValue,`keySecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): Unit
+fun uniffi_macksie_core_ffi_fn_func_stop_core(uniffi_out_err: UniffiRustCallStatus,
+): Unit
+fun ffi_macksie_core_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+fun ffi_macksie_core_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+fun ffi_macksie_core_ffi_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): Unit
+fun ffi_macksie_core_ffi_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): RustBuffer.ByValue
 fun ffi_macksie_core_ffi_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -803,7 +827,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_u8(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_u8(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Byte
 fun ffi_macksie_core_ffi_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -811,7 +835,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_i8(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_i8(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Byte
 fun ffi_macksie_core_ffi_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -819,7 +843,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_u16(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_u16(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Short
 fun ffi_macksie_core_ffi_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -827,7 +851,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_i16(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_i16(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Short
 fun ffi_macksie_core_ffi_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -835,7 +859,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_u32(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_u32(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Int
 fun ffi_macksie_core_ffi_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -843,7 +867,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_i32(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_i32(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Int
 fun ffi_macksie_core_ffi_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -851,7 +875,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_u64(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_u64(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Long
 fun ffi_macksie_core_ffi_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -859,7 +883,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_i64(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_i64(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Long
 fun ffi_macksie_core_ffi_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -867,7 +891,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_f32(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_f32(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Float
 fun ffi_macksie_core_ffi_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -875,7 +899,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_f64(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_f64(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Double
 fun ffi_macksie_core_ffi_rust_future_poll_pointer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -883,7 +907,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_pointer(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_pointer(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_pointer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Pointer
 fun ffi_macksie_core_ffi_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -891,7 +915,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_rust_buffer(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_rust_buffer(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): RustBuffer.ByValue
 fun ffi_macksie_core_ffi_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
@@ -899,7 +923,7 @@ fun ffi_macksie_core_ffi_rust_future_cancel_void(`handle`: Long,
 ): Unit
 fun ffi_macksie_core_ffi_rust_future_free_void(`handle`: Long,
 ): Unit
-fun ffi_macksie_core_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+fun ffi_macksie_core_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
 ): Unit
 
 }
@@ -915,10 +939,22 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if (lib.uniffi_macksie_core_ffi_checksum_func_enable_key_recovery() != 5200.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_macksie_core_ffi_checksum_func_is_core_running() != 15088.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_macksie_core_ffi_checksum_func_local_auth_token() != 61958.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_macksie_core_ffi_checksum_func_recover_keys() != 47684.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_macksie_core_ffi_checksum_func_start_core() != 45218.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_macksie_core_ffi_checksum_func_start_core_with_key_secret() != 37482.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_macksie_core_ffi_checksum_func_stop_core() != 45241.toShort()) {
@@ -996,7 +1032,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
         }
     }
 
-/** 
+/**
  * Used to instantiate an interface without an actual pointer, for fakes in tests, mostly.
  *
  * @suppress
@@ -1088,21 +1124,21 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
 
 
 sealed class CoreFfiException: kotlin.Exception() {
-    
+
     class Failed(
-        
+
         val `reason`: kotlin.String
         ) : CoreFfiException() {
         override val message
             get() = "reason=${ `reason` }"
     }
-    
+
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<CoreFfiException> {
         override fun lift(error_buf: RustBuffer.ByValue): CoreFfiException = FfiConverterTypeCoreFfiError.lift(error_buf)
     }
 
-    
+
 }
 
 /**
@@ -1110,7 +1146,7 @@ sealed class CoreFfiException: kotlin.Exception() {
  */
 public object FfiConverterTypeCoreFfiError : FfiConverterRustBuffer<CoreFfiException> {
     override fun read(buf: ByteBuffer): CoreFfiException {
-        
+
 
         return when(buf.getInt()) {
             1 -> CoreFfiException.Failed(
@@ -1142,6 +1178,20 @@ public object FfiConverterTypeCoreFfiError : FfiConverterRustBuffer<CoreFfiExcep
 
 }
         /**
+         * Adds an independent recovery slot to the running embedded Core's key
+         * envelope. Platform and recovery secrets are consumed in-process and are
+         * never persisted by this FFI layer.
+         */
+    @Throws(CoreFfiException::class) fun `enableKeyRecovery`(`keySecret`: kotlin.String, `recoverySecret`: kotlin.String)
+        =
+    uniffiRustCallWithError(CoreFfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_macksie_core_ffi_fn_func_enable_key_recovery(
+        FfiConverterString.lower(`keySecret`),FfiConverterString.lower(`recoverySecret`),_status)
+}
+
+
+
+        /**
          * Whether Core is currently running embedded in this process.
          */ fun `isCoreRunning`(): kotlin.Boolean {
             return FfiConverterBoolean.lift(
@@ -1151,7 +1201,35 @@ public object FfiConverterTypeCoreFfiError : FfiConverterRustBuffer<CoreFfiExcep
 }
     )
     }
-    
+
+
+        /**
+         * Returns the bearer token for this process's embedded loopback Core. This
+         * is intentionally unavailable until Core is running and never accepts an
+         * arbitrary path, so Kotlin cannot use the FFI as a general file reader.
+         */
+    @Throws(CoreFfiException::class) fun `localAuthToken`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CoreFfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_macksie_core_ffi_fn_func_local_auth_token(
+        _status)
+}
+    )
+    }
+
+
+        /**
+         * Rebinds a restored v3 key envelope to this Android installation before
+         * Core starts. The recovery slot remains available after rebinding.
+         */
+    @Throws(CoreFfiException::class) fun `recoverKeys`(`baseDir`: kotlin.String, `keySecret`: kotlin.String, `recoverySecret`: kotlin.String)
+        =
+    uniffiRustCallWithError(CoreFfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_macksie_core_ffi_fn_func_recover_keys(
+        FfiConverterString.lower(`baseDir`),FfiConverterString.lower(`keySecret`),FfiConverterString.lower(`recoverySecret`),_status)
+}
+
+
 
         /**
          * Starts Core embedded in this process, using `base_dir` (an app-private
@@ -1159,24 +1237,38 @@ public object FfiConverterTypeCoreFfiError : FfiConverterRustBuffer<CoreFfiExcep
          * Idempotent — calling it again while already running is a no-op.
          */
     @Throws(CoreFfiException::class) fun `startCore`(`baseDir`: kotlin.String, `deviceType`: kotlin.String)
-        = 
+        =
     uniffiRustCallWithError(CoreFfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_macksie_core_ffi_fn_func_start_core(
         FfiConverterString.lower(`baseDir`),FfiConverterString.lower(`deviceType`),_status)
 }
-    
-    
+
+
+
+        /**
+         * Starts Core using a wrapping secret supplied by the platform's protected
+         * credential store. The secret is consumed by Rust and is never persisted by
+         * the FFI layer.
+         */
+    @Throws(CoreFfiException::class) fun `startCoreWithKeySecret`(`baseDir`: kotlin.String, `deviceType`: kotlin.String, `keySecret`: kotlin.String)
+        =
+    uniffiRustCallWithError(CoreFfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_macksie_core_ffi_fn_func_start_core_with_key_secret(
+        FfiConverterString.lower(`baseDir`),FfiConverterString.lower(`deviceType`),FfiConverterString.lower(`keySecret`),_status)
+}
+
+
 
         /**
          * Stops the embedded Core if one is running. A no-op if it isn't.
          */
     @Throws(CoreFfiException::class) fun `stopCore`()
-        = 
+        =
     uniffiRustCallWithError(CoreFfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_macksie_core_ffi_fn_func_stop_core(
         _status)
 }
-    
-    
+
+
 
 

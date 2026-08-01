@@ -1,228 +1,215 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
+import {
+  FiActivity, FiBell, FiBookOpen, FiChevronDown, FiChevronRight, FiChevronUp,
+  FiFolder, FiGrid, FiHeart, FiMessageCircle, FiPlus, FiRadio, FiSettings,
+  FiShield, FiUsers, FiWifi, FiX,
+} from "react-icons/fi";
+import MacksieShell, { SmileyMark } from "../components/MacksieShell";
+import { MANOR_WIDGETS, useManorLayout } from "../hooks/useManorLayout";
+import { useManorState } from "../hooks/useManorState";
+import "../styles/LauncherPage.css";
 
-const CORE_URL = "http://127.0.0.1:7331";
-
-async function api(path) {
-  try {
-    const r = await fetch(`${CORE_URL}${path}`);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return await r.json();
-  } catch (e) {
-    return null;
-  }
+function relativeTime(epochSeconds) {
+  if (!epochSeconds) return "now";
+  const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - epochSeconds);
+  if (elapsed < 60) return "now";
+  if (elapsed < 3600) return `${Math.floor(elapsed / 60)}m`;
+  if (elapsed < 86400) return `${Math.floor(elapsed / 3600)}h`;
+  return `${Math.floor(elapsed / 86400)}d`;
 }
 
-const STATUS_COLORS = { live: "#f5c518", progress: "#e8912d", foretold: "#666" };
-const STATUS_LABELS = { live: "LIVE", progress: "IN DEV", foretold: "COMING" };
+const WIDGET_NAMES = {
+  activity: "Activity", network: "Beacon", sentinel: "Sentinel", com: "Com",
+  chronicle: "Chronicle", vault: "Vault", kin: "Kin",
+};
 
-function StatusDot({ status }) {
+function WidgetFrame({ id, customizing, onMove, onHide, children }) {
   return (
-    <span
-      style={{
-        display: "inline-block",
-        width: 8,
-        height: 8,
-        borderRadius: "50%",
-        backgroundColor: STATUS_COLORS[status] || "#666",
-        marginRight: 6,
-      }}
-    />
-  );
-}
-
-function Brand() {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
-      <svg width={40} height={40} viewBox="0 0 64 64">
-        <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="#080704" />
-        <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="#f5c518" strokeWidth="3" />
-        <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="#f5c518" />
-      </svg>
-      <div>
-        <h1 style={{ margin: 0, fontSize: 24, color: "#f5c518" }}>MACKSIE</h1>
-        <small style={{ color: "#999", letterSpacing: 2 }}>PERSONAL INTERNET</small>
-      </div>
-    </div>
-  );
-}
-
-function NodeCard({ protocol, identity, mesh }) {
-  const online = protocol !== null;
-  return (
-    <div style={{
-      background: "#111", border: "1px solid #333", borderRadius: 8,
-      padding: 16, marginBottom: 16,
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0, fontSize: 16, color: "#f5c518" }}>THE KEEP</h2>
-        <span style={{
-          padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 700,
-          background: online ? "#1a3a1a" : "#3a1a1a",
-          color: online ? "#4caf50" : "#f44",
-        }}>
-          {online ? "ONLINE" : "OFFLINE"}
-        </span>
-      </div>
-      {online && (
-        <div style={{ marginTop: 8, fontSize: 13, color: "#aaa" }}>
-          <div><strong style={{ color: "#ddd" }}>{identity?.display_name || "—"}</strong> · {identity?.identity}</div>
-          <div>Device: {identity?.node_name} · Protocol v{protocol?.version}</div>
-          <div>Message types: {protocol?.message_types?.length || 0}</div>
-          {mesh && <div>Mesh peers: {mesh.length}</div>}
+    <div className={`manor-widget widget-${id}`}>
+      {customizing && (
+        <div className="widget-controls" aria-label={`${WIDGET_NAMES[id]} layout controls`}>
+          <span>{WIDGET_NAMES[id]}</span>
+          <button type="button" onClick={() => onMove(id, -1)} aria-label={`Move ${WIDGET_NAMES[id]} earlier`}><FiChevronUp /></button>
+          <button type="button" onClick={() => onMove(id, 1)} aria-label={`Move ${WIDGET_NAMES[id]} later`}><FiChevronDown /></button>
+          <button type="button" onClick={() => onHide(id)} aria-label={`Hide ${WIDGET_NAMES[id]}`}><FiX /></button>
         </div>
       )}
-      {!online && (
-        <p style={{ color: "#888", fontSize: 13, marginTop: 8 }}>
-          The Keep is not running. Start it with <code>systemctl --user start macksie-core</code>
-        </p>
+      {children}
+    </div>
+  );
+}
+
+function NetworkCard({ online, identity, mesh }) {
+  const peers = Array.isArray(mesh) ? mesh.slice(0, 5) : [];
+  return (
+    <section className="launcher-card network-card">
+      <div className="card-heading"><span><FiRadio /> Beacon</span><small>Local network</small></div>
+      <div className="network-map">
+        <div className="network-core"><SmileyMark compact /><strong>{identity?.node_name || "This device"}</strong></div>
+        {(peers.length ? peers : [{}, {}, {}]).map((peer, index) => (
+          <div className={`network-peer peer-${index + 1}`} key={peer.device_id || index}>
+            <span>{index === 0 ? <FiGrid /> : index === 1 ? <FiWifi /> : <FiShield />}</span>
+            <small>{peer.device_name || ["PHONE", "HOME NODE", "LAPTOP"][index]}</small>
+            <b>{peer.device_name ? "Seen" : online ? "Ready" : "Waiting"}</b>
+          </div>
+        ))}
+      </div>
+      <a href="/dashboard">View network <FiChevronRight /></a>
+    </section>
+  );
+}
+
+function ActivityCard({ notifications, messages, online }) {
+  const recentNotifications = Array.isArray(notifications) ? [...notifications].reverse().slice(0, 3) : [];
+  const recentMessages = Array.isArray(messages) ? [...messages].reverse().slice(0, 3) : [];
+  const activity = recentNotifications.map((item) => ({
+    id: item.id,
+    icon: <FiBell />,
+    title: item.source_identity || item.kind || "Macksie",
+    summary: item.summary,
+    at: item.created_at_unix,
+  }));
+  if (activity.length === 0) {
+    activity.push(...recentMessages.map((item) => ({
+      id: item.message_id,
+      icon: <FiMessageCircle />,
+      title: item.identity,
+      summary: item.content_type === "application/vnd.macksie.e2ee" ? "Encrypted message received." : "Message received.",
+      at: item.accepted_at_unix,
+    })));
+  }
+
+  return (
+    <section className="launcher-card activity-card">
+      <div className="card-heading"><span><FiUsers /> Activity</span><a href="/dashboard">View all</a></div>
+      {activity.length > 0 ? activity.map((item, index) => (
+        <article key={item.id}>
+          <span className={`activity-avatar${index === 0 ? " gold" : ""}`}>{item.icon}</span>
+          <div><strong>{item.title}</strong><p>{item.summary}</p></div>
+          <small>{relativeTime(item.at)}</small>
+        </article>
+      )) : (
+        <div className="manor-empty">
+          <FiActivity />
+          <strong>{online ? "All quiet at the Manor" : "Core activity unavailable"}</strong>
+          <span>{online ? "New local events will appear here." : "Reconnect to read current activity."}</span>
+        </div>
       )}
-    </div>
+    </section>
   );
 }
 
-function WardGrid({ wards }) {
-  const sorted = [...wards].sort((a, b) => {
-    const order = { live: 0, progress: 1, foretold: 2 };
-    return (order[a.status] || 9) - (order[b.status] || 9);
-  });
-
+function StatusCard({ online, protocol, identity, mesh, errors, pendingDelivery }) {
+  const securityKnown = online && identity && protocol;
   return (
-    <div style={{
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-      gap: 10,
-    }}>
-      {sorted.map((w) => (
-        <a
-          key={w.ward}
-          href={`https://maxwell.macksie.com/${w.ward}/`}
-          style={{
-            display: "flex", alignItems: "center", padding: "10px 14px",
-            background: "#111", border: "1px solid #222", borderRadius: 6,
-            textDecoration: "none", color: "#ddd", fontSize: 14,
-            transition: "border-color 0.2s",
-          }}
-          onMouseOver={(e) => e.currentTarget.style.borderColor = "#f5c518"}
-          onMouseOut={(e) => e.currentTarget.style.borderColor = "#222"}
-        >
-          <StatusDot status={w.status} />
-          <span style={{ flex: 1 }}>{w.ward.charAt(0).toUpperCase() + w.ward.slice(1)}</span>
-          <span style={{ fontSize: 10, color: STATUS_COLORS[w.status], fontWeight: 700 }}>
-            {STATUS_LABELS[w.status]}
-          </span>
-        </a>
-      ))}
-    </div>
+    <section className="launcher-card status-card">
+      <div className="card-heading"><span><FiShield /> Sentinel</span><small>System health</small></div>
+      <div className="health-crest"><FiActivity /></div>
+      <p>Status</p><strong className={securityKnown ? "healthy" : "waiting"}>{securityKnown ? "Core checks available" : "Core state unknown"}</strong>
+      <ul>
+        <li><i className={online ? "ok" : "warn"} />Core <b>{online ? "Active" : "Offline"}</b></li>
+        <li><i className={identity ? "ok" : "warn"} />Identity <b>{identity ? "Owned" : "Waiting"}</b></li>
+        <li><i className={protocol ? "ok" : "warn"} />Protocol <b>v{protocol?.version || "—"}</b></li>
+        <li><i className={mesh ? "ok" : "warn"} />Beacon <b>{mesh ? "Ready" : "Unknown"}</b></li>
+        <li><i className={pendingDelivery ? "warn" : online ? "ok" : "warn"} />Kin outbox <b>{pendingDelivery ?? "Unknown"}</b></li>
+      </ul>
+      {Object.keys(errors).length > 0 && <small className="status-note">Some checks could not be read.</small>}
+    </section>
   );
 }
 
-function QuickLinks() {
-  const links = [
-    { label: "Manor", url: "https://maxwell.macksie.com", desc: "Your profile" },
-    { label: "Plaza", url: "https://maxwell.macksie.com/plaza/", desc: "Public forum" },
-    { label: "Forge", url: "https://git.macksie.com", desc: "Build modules" },
-    { label: "Charter", url: "https://maxwell.macksie.com/charter/", desc: "The covenant" },
-    { label: "Com", url: "/com", desc: "Private messaging" },
-    { label: "Dashboard", url: "/dashboard", desc: "Core admin" },
-    { label: "Protocol", url: "https://maxwell.macksie.com/maxi/", desc: "The wire format" },
-  ];
-
+function ModuleCard({ icon: Icon, title, label, children, href = "/dashboard" }) {
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-      {links.map((l) => (
-        <a
-          key={l.label}
-          href={l.url}
-          style={{
-            padding: "8px 14px", background: "#1a1a1a", border: "1px solid #333",
-            borderRadius: 6, textDecoration: "none", color: "#f5c518",
-            fontSize: 13, fontWeight: 600,
-          }}
-        >
-          {l.label}
-          <span style={{ display: "block", fontSize: 10, color: "#888", fontWeight: 400 }}>
-            {l.desc}
-          </span>
-        </a>
-      ))}
-    </div>
-  );
-}
-
-function ProtocolBanner() {
-  return (
-    <div style={{
-      background: "linear-gradient(135deg, #1a1500, #0a0a0a)",
-      border: "1px solid #f5c51844",
-      borderRadius: 8, padding: 16, marginBottom: 16,
-      textAlign: "center",
-    }}>
-      <p style={{ margin: 0, color: "#f5c518", fontSize: 15, fontWeight: 600 }}>
-        The Macksie Protocol
-      </p>
-      <p style={{ margin: "4px 0 0", color: "#999", fontSize: 12, fontStyle: "italic" }}>
-        A good virus of free people's data. Always looking for another Macksie server.
-      </p>
-    </div>
+    <section className="launcher-card module-card">
+      <div className="card-heading"><span><Icon /> {title}</span><small>{label}</small></div>
+      <div className="module-body">{children}</div>
+      <a href={href}>Open {title} <FiChevronRight /></a>
+    </section>
   );
 }
 
 export default function LauncherPage() {
-  const [protocol, setProtocol] = useState(null);
-  const [identity, setIdentity] = useState(null);
-  const [announce, setAnnounce] = useState(null);
-  const [mesh, setMesh] = useState(null);
-
-  const refresh = useCallback(async () => {
-    const [p, id, a, m] = await Promise.all([
-      api("/api/v1/protocol/info"),
-      api("/api/v1/identity"),
-      api("/api/v1/protocol/announce"),
-      api("/api/v1/mesh/peers"),
-    ]);
-    setProtocol(p);
-    setIdentity(id);
-    setAnnounce(a);
-    setMesh(m);
-  }, []);
+  const { data, errors, loading, refresh } = useManorState();
+  const layout = useManorLayout();
+  const [customizing, setCustomizing] = useState(false);
 
   useEffect(() => {
     document.title = "Macksie — Your Personal Internet";
-    refresh();
-    const interval = setInterval(refresh, 15000);
-    return () => clearInterval(interval);
-  }, [refresh]);
+  }, []);
 
-  const wards = announce?.payload?.capabilities || [];
+  const online = data.health?.status === "ok";
+  const peerCount = Array.isArray(data.mesh) ? data.mesh.length : 0;
+  const trustedCount = Array.isArray(data.trustedDevices) ? data.trustedDevices.length : null;
+  const fileCount = Array.isArray(data.files) ? data.files.length : null;
+  const pendingDelivery = data.kinDelivery?.pending;
+
+  const widgets = {
+    activity: <ActivityCard notifications={data.notifications} messages={data.messages} online={online} />,
+    network: <NetworkCard online={online} identity={data.identity} mesh={data.mesh} />,
+    sentinel: <StatusCard online={online} protocol={data.protocol} identity={data.identity} mesh={data.mesh} errors={errors} pendingDelivery={pendingDelivery} />,
+    com: (
+      <ModuleCard icon={FiMessageCircle} title="Com" label="Private messages" href="/com">
+        <p><strong>{Array.isArray(data.messages) ? `${data.messages.length} local messages` : "Messages unavailable"}</strong><span>Encrypted content stays out of the Home preview.</span></p>
+        <p><strong>{pendingDelivery == null ? "Delivery unknown" : pendingDelivery === 0 ? "Outbox delivered" : `${pendingDelivery} waiting for peers`}</strong><span>Pending and delivered remain distinct.</span></p>
+      </ModuleCard>
+    ),
+    chronicle: (
+      <ModuleCard icon={FiBookOpen} title="Chronicle" label="Continuity">
+        <p><strong>{data.sanctuary ? `${data.sanctuary.sibling_count} continuity peers` : "Continuity unknown"}</strong><span>No silent resurrection.</span></p>
+        <p><strong>{data.sanctuary?.sibling_count >= 2 ? "Redundancy available" : "Redundancy not proven"}</strong><span>Recovery requires independent evidence.</span></p>
+      </ModuleCard>
+    ),
+    vault: (
+      <ModuleCard icon={FiFolder} title="Vault" label="Local storage">
+        <div className="storage-ring"><span>{fileCount == null ? "—" : fileCount}</span></div>
+        <p><strong>{fileCount == null ? "Vault unavailable" : `${fileCount} local files`}</strong><span>Storage is not access.</span></p>
+      </ModuleCard>
+    ),
+    kin: (
+      <ModuleCard icon={FiHeart} title="Kin" label="Trusted people">
+        <p><strong>{trustedCount == null ? "Trusted devices unknown" : `${trustedCount} trusted devices`}</strong><span>Each device has explicit authority.</span></p>
+        <p><strong>Future access is revocable</strong><span>Received plaintext cannot be erased remotely.</span></p>
+      </ModuleCard>
+    ),
+  };
 
   return (
-    <main style={{
-      minHeight: "100vh",
-      background: "#090909",
-      color: "#ddd",
-      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-      padding: "24px 16px",
-      maxWidth: 720,
-      margin: "0 auto",
-    }}>
-      <Brand />
-      <ProtocolBanner />
-      <NodeCard protocol={protocol} identity={identity} mesh={mesh} />
-      <QuickLinks />
-      <h2 style={{ fontSize: 14, color: "#888", marginBottom: 10, letterSpacing: 1 }}>
-        WARDS ({wards.length})
-      </h2>
-      {wards.length > 0 ? (
-        <WardGrid wards={wards} />
-      ) : (
-        <p style={{ color: "#666", fontSize: 13 }}>
-          {protocol ? "Loading ward capabilities..." : "Connect to the Keep to see your Wards."}
-        </p>
+    <MacksieShell
+      activeWard="manor"
+      className="launcher-page"
+      identity={data.identity}
+      nodeName={data.identity?.node_name || data.device?.device_name}
+      online={online}
+      peerCount={peerCount}
+      onRefresh={refresh}
+      title="Manor"
+    >
+      <div className="manor-toolbar">
+        <div><strong>Manor workspace</strong><span>{layout.visible.length} of {MANOR_WIDGETS.length} modules visible</span></div>
+        <button type="button" className={customizing ? "active" : ""} onClick={() => setCustomizing((value) => !value)} aria-pressed={customizing}><FiSettings />{customizing ? "Done" : "Customize"}</button>
+      </div>
+      {customizing && layout.hidden.length > 0 && (
+        <div className="manor-widget-tray" aria-label="Hidden Manor modules">
+          <span>Hidden modules</span>
+          {layout.hidden.map((id) => <button type="button" key={id} onClick={() => layout.show(id)}><FiPlus />{WIDGET_NAMES[id]}</button>)}
+          <button type="button" onClick={layout.reset}>Reset layout</button>
+        </div>
       )}
-      <footer style={{ marginTop: 32, textAlign: "center", fontSize: 11, color: "#555" }}>
-        <p>Macksie Protocol v{protocol?.version || "—"} · {protocol?.message_types?.length || 0} message types</p>
-        <p style={{ fontStyle: "italic" }}>The white blood cell of the digital world.</p>
-      </footer>
-    </main>
+      <div className="launcher-dashboard" aria-busy={loading}>
+          <section className="launcher-hero">
+            <div className="hero-grid" />
+            <SmileyMark />
+            <p>Welcome home,</p>
+            <h1>{data.identity?.display_name || "Maxwell"}</h1>
+            <strong>Your internet. Your people. Your rules.</strong>
+            <div className={`hero-state ${online ? "online" : "offline"}`}><i />{online ? "Everything begins locally" : "Core is offline — local shell remains available"}</div>
+          </section>
+          {layout.visible.map((id) => (
+            <WidgetFrame key={id} id={id} customizing={customizing} onMove={layout.move} onHide={layout.hide}>
+              {widgets[id]}
+            </WidgetFrame>
+          ))}
+      </div>
+    </MacksieShell>
   );
 }

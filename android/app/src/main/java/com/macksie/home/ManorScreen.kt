@@ -12,13 +12,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import uniffi.macksie_core_ffi.enableKeyRecovery
 
 /**
  * Manor — the home/dashboard. First screen answers KIN_APP_V1's five
@@ -69,12 +81,82 @@ fun ManorScreen(
 
         DevicesCard(repository)
 
+        if (repository.usingEmbeddedCore && repository.isEmbeddedCoreRunning) {
+            RecoveryCard(reportStatus)
+        }
+
         WardsCard(repository)
 
         Text(
             text = "Macksie Android 0.0.1",
             color = MacksieMuted,
             modifier = Modifier.padding(bottom = 36.dp),
+        )
+    }
+}
+
+@Composable
+private fun RecoveryCard(reportStatus: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var recovery by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+
+    MacksieCard(title = "KEY RECOVERY") {
+        Text(
+            text = "Add an independent recovery passphrase before exporting a backup. " +
+                "It can rebind your identity to a replacement phone without exporting " +
+                "this phone's hardware key.",
+            color = MacksieMuted,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedTextField(
+            value = recovery,
+            onValueChange = { recovery = it },
+            label = { Text("Recovery passphrase") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = confirmation,
+            onValueChange = { confirmation = it },
+            label = { Text("Confirm recovery passphrase") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            enabled = !working && recovery.length >= 12 && recovery == confirmation,
+            colors = ButtonDefaults.buttonColors(containerColor = MacksieYellow),
+            onClick = {
+                working = true
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val platformSecret =
+                                AndroidKeySecretStore(context).secretForExplicitProtection()
+                            enableKeyRecovery(platformSecret, recovery)
+                            "Recovery slot enabled. Export a fresh backup now."
+                        }.getOrElse { error ->
+                            "Recovery was not enabled: ${error.message ?: "unknown error"}"
+                        }
+                    }
+                    recovery = ""
+                    confirmation = ""
+                    working = false
+                    reportStatus(result)
+                }
+            },
+        ) {
+            Text(if (working) "ENABLING…" else "ENABLE RECOVERY", color = Color.Black)
+        }
+        Text(
+            text = "Macksie cannot recover a forgotten recovery passphrase. Keep it " +
+                "separate from the backup file.",
+            color = MacksieWarn,
+            fontSize = 12.sp,
         )
     }
 }
@@ -206,8 +288,8 @@ private fun DevicesCard(repository: MacksieRepository) {
 private fun WardsCard(repository: MacksieRepository) {
     MacksieCard(title = "WARDS") {
         Text(
-            text = "Manor is this dashboard. Below are the Wards of your " +
-                "Macksie.",
+            text = "These are the eighteen Wards in your Macksie. " +
+                "Com is also available from the global Messages destination.",
             color = MacksieMuted,
         )
 

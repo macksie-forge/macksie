@@ -1280,6 +1280,26 @@ mod tests {
     }
 
     #[test]
+    fn capability_json_wire_names_match_v1_clients() {
+        let cases = [
+            (Capability::ComMessageSend, "\"ComMessageSend\""),
+            (Capability::PicAlbumRead, "\"PicAlbumRead\""),
+            (Capability::FilesResourceRead, "\"FilesResourceRead\""),
+            (
+                Capability::RecoveryGuardianParticipate,
+                "\"RecoveryGuardianParticipate\"",
+            ),
+        ];
+        for (capability, expected) in cases {
+            assert_eq!(serde_json::to_string(&capability).unwrap(), expected);
+            assert_eq!(
+                serde_json::from_str::<Capability>(expected).unwrap(),
+                capability
+            );
+        }
+    }
+
+    #[test]
     fn unevaluated_constraints_fail_closed() {
         let mut ledger = ledger_with_active_relationship();
         let mut constrained = grant(Capability::PicAlbumRead);

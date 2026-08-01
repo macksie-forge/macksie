@@ -1,7 +1,11 @@
 # Project 3 — Core Security Hardening
 
 **Window:** coder-3 · **Wave:** 2 · **Depends on:** P1 route split, P2 Kin surface
-**Status:** PENDING
+**Status:** IMPLEMENTED IN SOURCE; RUNTIME REVIEW OPEN — local bearer auth,
+DNS-rebinding Host defense, private file modes, LAN write/topology closure,
+rate limiting, pinned TLS, encrypted key envelope v3, hardened services, and
+threat-model documentation are implemented. Normal-host TLS, platform key
+provider instrumentation, and independent review remain release gates.
 
 ## Mission
 

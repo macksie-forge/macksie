@@ -5,7 +5,7 @@
 //! active request, and returns normalized metadata. Playback remains a direct
 //! connection between the person's device and their chosen provider.
 
-use reqwest::{Client, Url};
+use reqwest::{Client, Url, redirect::Policy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::net::{IpAddr, Ipv6Addr};
@@ -29,13 +29,24 @@ pub struct Channel {
     pub category_id: Option<String>,
 }
 
-pub async fn fetch_catalog(
-    client: &Client,
-    request: &CatalogRequest,
-) -> Result<Vec<Channel>, String> {
-    let mut url = validate_server(&request.server).await?;
+pub async fn fetch_catalog(request: &CatalogRequest) -> Result<Vec<Channel>, String> {
+    let validated = validate_server(&request.server).await?;
+    let mut url = validated.url;
     validate_credential("username", &request.username)?;
     validate_credential("password", &request.password)?;
+
+    // Resolve once, reject every unsafe answer, and bind this request's
+    // client to those exact addresses. Otherwise an attacker-controlled DNS
+    // name could pass validation and rebind to loopback/private space during
+    // reqwest's second lookup. Redirects are disabled so credentials in the
+    // provider query cannot be forwarded to a different host.
+    let mut client = Client::builder().redirect(Policy::none());
+    if validated.host.parse::<IpAddr>().is_err() {
+        client = client.resolve_to_addrs(&validated.host, &validated.addresses);
+    }
+    let client = client
+        .build()
+        .map_err(|error| format!("Could not create safe IPTV client: {error}"))?;
 
     url.set_path(&format!(
         "{}/player_api.php",
@@ -116,7 +127,13 @@ fn validate_credential(label: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
-async fn validate_server(server: &str) -> Result<Url, String> {
+struct ValidatedServer {
+    url: Url,
+    host: String,
+    addresses: Vec<std::net::SocketAddr>,
+}
+
+async fn validate_server(server: &str) -> Result<ValidatedServer, String> {
     let url =
         Url::parse(server.trim()).map_err(|_| "Enter a complete IPTV server URL".to_string())?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
@@ -126,19 +143,27 @@ async fn validate_server(server: &str) -> Result<Url, String> {
         return Err("Put IPTV credentials in their separate fields".to_string());
     }
 
-    let host = url.host_str().expect("checked host");
+    let host = url.host_str().expect("checked host").to_string();
     let port = url
         .port_or_known_default()
         .ok_or_else(|| "IPTV server has no usable port".to_string())?;
-    let addresses = lookup_host((host, port))
+    let addresses: Vec<_> = lookup_host((host.as_str(), port))
         .await
-        .map_err(|_| "Could not resolve IPTV server".to_string())?;
-    for address in addresses {
+        .map_err(|_| "Could not resolve IPTV server".to_string())?
+        .collect();
+    if addresses.is_empty() {
+        return Err("IPTV server did not resolve to an address".to_string());
+    }
+    for address in &addresses {
         if unsafe_destination(address.ip()) {
             return Err("IPTV server may not target this device or a private network".to_string());
         }
     }
-    Ok(url)
+    Ok(ValidatedServer {
+        url,
+        host,
+        addresses,
+    })
 }
 
 fn unsafe_destination(address: IpAddr) -> bool {

@@ -98,6 +98,7 @@ data class Ward(
     val name: String,
     val status: String,
     val statusLabel: String,
+    val tagline: String,
 )
 
 fun capabilityDisplayName(capability: String): String = when (capability) {
@@ -214,27 +215,24 @@ fun parseNotification(json: JSONObject): MacksieNotification = MacksieNotificati
     read = json.optBoolean("read", false),
 )
 
-/**
- * Canonical Wards grid. `Manor` is the launcher/dashboard itself (the site
- * root), so the grid lists the 17 sub-Wards exactly as published in
- * `web/maxwell-profile/site/assets/wards-data.js`.
- */
+/** The 18 canonical Wards shared with the web shell and protocol docs. */
 val MACKSIE_WARDS: List<Ward> = listOf(
-    Ward("plaza", "Plaza", "live", "LIVE"),
-    Ward("herald", "Herald", "foretold", "COMING SOON"),
-    Ward("portrait", "Portrait", "foretold", "COMING SOON"),
-    Ward("court", "Court", "foretold", "COMING SOON"),
-    Ward("vault", "Vault", "progress", "IN DEVELOPMENT"),
-    Ward("sanctuary", "Sanctuary", "foretold", "COMING SOON"),
-    Ward("beacon", "Beacon", "foretold", "COMING SOON"),
-    Ward("harp", "Harp", "progress", "IN DEVELOPMENT"),
-    Ward("ivy", "Ivy", "foretold", "COMING SOON"),
-    Ward("treasury", "Treasury", "foretold", "COMING SOON"),
-    Ward("patronage", "Patronage", "foretold", "COMING SOON"),
-    Ward("faire", "Faire", "foretold", "COMING SOON"),
-    Ward("guild", "Guild", "foretold", "COMING SOON"),
-    Ward("melee", "Melee", "foretold", "COMING SOON"),
-    Ward("sentinel", "Sentinel", "foretold", "COMING SOON"),
-    Ward("chronicle", "Chronicle", "foretold", "COMING SOON"),
-    Ward("forge", "Forge", "live", "LIVE AT GIT.MACKSIE.COM"),
+    Ward("manor", "Manor", "live", "LIVE", "Your digital home and front door."),
+    Ward("plaza", "Plaza", "live", "LIVE", "The public forum — no platform, no algorithm."),
+    Ward("herald", "Herald", "progress", "IN DEVELOPMENT", "Calls, messages, video and meetings, unified."),
+    Ward("portrait", "Portrait", "progress", "IN DEVELOPMENT", "Photos, albums, and a gallery worth keeping."),
+    Ward("court", "Court", "progress", "IN DEVELOPMENT", "Signed proposals, voting, results, and appeals."),
+    Ward("vault", "Vault", "progress", "IN DEVELOPMENT", "Your own cloud, synced across your own devices."),
+    Ward("sanctuary", "Sanctuary", "progress", "IN DEVELOPMENT", "Backup and continuity, so nothing is ever truly lost."),
+    Ward("beacon", "Beacon", "progress", "IN DEVELOPMENT", "Offline and emergency communication, when all else fails."),
+    Ward("harp", "Harp", "progress", "IN DEVELOPMENT", "Music, podcasts and radio, owned by the makers."),
+    Ward("ivy", "Ivy", "foretold", "FORETOLD", "Short moving pictures, thirty seconds at a time."),
+    Ward("treasury", "Treasury", "foretold", "FORETOLD", "Noncustodial Lightning payments, threaded through all."),
+    Ward("patronage", "Patronage", "foretold", "FORETOLD", "Crowdfunding and bounties, person to person."),
+    Ward("faire", "Faire", "foretold", "FORETOLD", "Commerce, marketplace and auctions, Lightning-first."),
+    Ward("guild", "Guild", "progress", "IN DEVELOPMENT", "The plugin and extension system for the whole platform."),
+    Ward("melee", "Melee", "progress", "IN DEVELOPMENT", "Gaming, emulation and the arcade of old."),
+    Ward("sentinel", "Sentinel", "progress", "IN DEVELOPMENT", "Home cameras, watching over your place."),
+    Ward("chronicle", "Chronicle", "progress", "IN DEVELOPMENT", "News, aggregated and ranked by the community."),
+    Ward("forge", "Forge", "progress", "IN DEVELOPMENT", "Self-hosted git, one repo per identity."),
 )

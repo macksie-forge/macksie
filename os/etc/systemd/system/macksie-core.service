@@ -22,8 +22,9 @@
 [Unit]
 Description=Macksie Core Personal Network Service
 Documentation=https://macksie.com
-After=network-online.target
+After=network-online.target macksie-credentials.service
 Wants=network-online.target
+Requires=macksie-credentials.service
 
 [Service]
 Type=simple
@@ -33,6 +34,7 @@ WorkingDirectory=/var/lib/macksie
 Environment=HOME=/home/macksie
 ExecStart=/usr/local/bin/macksie-core
 ExecStartPre=/usr/local/sbin/macksie-ensure-state
+LoadCredential=macksie-key-passphrase:/var/lib/macksie/credentials/key-passphrase
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20

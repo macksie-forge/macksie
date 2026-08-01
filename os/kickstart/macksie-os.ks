@@ -146,6 +146,7 @@ fi
 
 # ---- Services ----------------------------------------------------------------
 systemctl enable macksie-core.service
+systemctl enable macksie-credentials.service
 systemctl enable macksie-firstboot.service
 systemctl enable macksie-update.timer
 

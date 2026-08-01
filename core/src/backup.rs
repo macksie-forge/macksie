@@ -1,7 +1,11 @@
-use crate::{error::AppResult, identity, paths::state_dir};
+use crate::{
+    error::AppResult,
+    identity,
+    paths::{state_dir, write_private_file},
+};
 use aes_gcm::{
     Aes256Gcm, Nonce,
-    aead::{Aead, KeyInit},
+    aead::{Aead, KeyInit, Payload},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use getrandom::{
@@ -17,6 +21,7 @@ use std::{
 };
 
 const KDF_ROUNDS: u32 = 100_000;
+const BACKUP_V2_AAD: &str = "macksie-identity-backup-v2";
 
 /// On-disk format for an encrypted identity backup.
 #[derive(Debug, Deserialize, Serialize)]
@@ -28,6 +33,14 @@ pub struct IdentityBackup {
     pub nonce: String,
     pub ciphertext: String,
     pub tag: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kdf: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_kib: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iterations: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parallelism: Option<u32>,
 }
 
 /// The three plaintext files bundled into a backup.
@@ -63,28 +76,31 @@ pub fn export_backup(
     let bundle_json = serde_json::to_string(&bundle)
         .map_err(|e| format!("Could not serialize backup bundle: {e}"))?;
 
-    let (salt, nonce, ciphertext, tag) = encrypt_with_password(&bundle_json, password)?;
-
     let created_at_unix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|e| format!("System clock error: {e}"))?
         .as_secs();
+    let (salt, nonce, ciphertext, tag) =
+        encrypt_v2(&bundle_json, password, &identity.identity, created_at_unix)?;
 
     let backup = IdentityBackup {
-        version: 1,
+        version: 2,
         created_at_unix,
         identity: identity.identity,
         salt,
         nonce,
         ciphertext,
         tag,
+        kdf: Some("argon2id-v1".to_string()),
+        memory_kib: Some(crate::key_derivation::MEMORY_KIB),
+        iterations: Some(crate::key_derivation::ITERATIONS),
+        parallelism: Some(crate::key_derivation::PARALLELISM),
     };
 
     let backup_json = serde_json::to_string_pretty(&backup)
         .map_err(|e| format!("Could not serialize backup: {e}"))?;
 
-    fs::write(output_path, format!("{backup_json}\n"))
-        .map_err(|e| format!("Could not write {}: {e}", output_path.display()))?;
+    write_private_file(output_path, format!("{backup_json}\n"))?;
 
     Ok(backup)
 }
@@ -100,17 +116,17 @@ pub fn import_backup_file(
     let backup: IdentityBackup =
         serde_json::from_str(&text).map_err(|e| format!("Invalid backup file: {e}"))?;
 
-    if backup.version != 1 {
-        return Err(format!("Unsupported backup version {}", backup.version));
-    }
-
-    let bundle_json = decrypt_with_password(
-        &backup.salt,
-        &backup.nonce,
-        &backup.ciphertext,
-        &backup.tag,
-        password,
-    )?;
+    let bundle_json = match backup.version {
+        1 => decrypt_with_password(
+            &backup.salt,
+            &backup.nonce,
+            &backup.ciphertext,
+            &backup.tag,
+            password,
+        )?,
+        2 => decrypt_v2(&backup, password)?,
+        version => return Err(format!("Unsupported backup version {version}")),
+    };
 
     let bundle: BackupBundle = serde_json::from_str(&bundle_json)
         .map_err(|e| format!("Backup contents corrupted after decryption: {e}"))?;
@@ -136,19 +152,9 @@ pub fn restore_from_backup(
         ));
     }
 
-    fs::write(state.join("identity.json"), &bundle.identity_json)
-        .map_err(|e| format!("Could not write identity.json: {e}"))?;
-    fs::write(state.join("device.json"), &bundle.device_json)
-        .map_err(|e| format!("Could not write device.json: {e}"))?;
-    fs::write(&keys_path, &bundle.keys_json)
-        .map_err(|e| format!("Could not write keys.json: {e}"))?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&keys_path, fs::Permissions::from_mode(0o600))
-            .map_err(|e| format!("Could not secure keys.json: {e}"))?;
-    }
+    write_private_file(&state.join("identity.json"), &bundle.identity_json)?;
+    write_private_file(&state.join("device.json"), &bundle.device_json)?;
+    write_private_file(&keys_path, &bundle.keys_json)?;
 
     Ok(())
 }
@@ -156,6 +162,106 @@ pub fn restore_from_backup(
 fn read_state_file(path: &Path, label: &str) -> AppResult<String> {
     fs::read_to_string(path)
         .map_err(|e| format!("Could not read {label} at {}: {e}", path.display()))
+}
+
+fn encrypt_v2(
+    plaintext: &str,
+    password: &str,
+    identity: &str,
+    created_at_unix: u64,
+) -> AppResult<(String, String, String, String)> {
+    let mut rng = UnwrapErr(SysRng);
+    let mut salt = [0_u8; 16];
+    let mut nonce_bytes = [0_u8; 12];
+    rng.fill_bytes(&mut salt);
+    rng.fill_bytes(&mut nonce_bytes);
+    let key = crate::key_derivation::derive_argon2id(
+        password,
+        &salt,
+        crate::key_derivation::MEMORY_KIB,
+        crate::key_derivation::ITERATIONS,
+        crate::key_derivation::PARALLELISM,
+    )?;
+    let cipher = Aes256Gcm::new_from_slice(key.as_ref())
+        .map_err(|error| format!("Could not initialize backup encryption: {error}"))?;
+    let ciphertext_with_tag = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce_bytes),
+            Payload {
+                msg: plaintext.as_bytes(),
+                aad: backup_v2_aad(identity, created_at_unix).as_bytes(),
+            },
+        )
+        .map_err(|_| "Backup encryption failed".to_string())?;
+    let tag_start = ciphertext_with_tag
+        .len()
+        .checked_sub(16)
+        .ok_or_else(|| "Backup encryption returned no authentication tag".to_string())?;
+    let (ciphertext, tag) = ciphertext_with_tag.split_at(tag_start);
+    Ok((
+        STANDARD.encode(salt),
+        STANDARD.encode(nonce_bytes),
+        STANDARD.encode(ciphertext),
+        STANDARD.encode(tag),
+    ))
+}
+
+fn decrypt_v2(backup: &IdentityBackup, password: &str) -> AppResult<String> {
+    if backup.kdf.as_deref() != Some("argon2id-v1") {
+        return Err("Unsupported backup KDF".to_string());
+    }
+    let memory_kib = backup
+        .memory_kib
+        .ok_or_else(|| "Backup is missing Argon2id memory cost".to_string())?;
+    let iterations = backup
+        .iterations
+        .ok_or_else(|| "Backup is missing Argon2id iteration cost".to_string())?;
+    let parallelism = backup
+        .parallelism
+        .ok_or_else(|| "Backup is missing Argon2id parallelism".to_string())?;
+    let salt = STANDARD
+        .decode(&backup.salt)
+        .map_err(|error| format!("Invalid backup salt encoding: {error}"))?;
+    let nonce = STANDARD
+        .decode(&backup.nonce)
+        .map_err(|error| format!("Invalid backup nonce encoding: {error}"))?;
+    if salt.len() != 16 || nonce.len() != 12 {
+        return Err("Invalid v2 backup salt or nonce length".to_string());
+    }
+    let mut ciphertext = STANDARD
+        .decode(&backup.ciphertext)
+        .map_err(|error| format!("Invalid backup ciphertext encoding: {error}"))?;
+    let tag = STANDARD
+        .decode(&backup.tag)
+        .map_err(|error| format!("Invalid backup tag encoding: {error}"))?;
+    if tag.len() != 16 {
+        return Err("Invalid v2 backup authentication tag length".to_string());
+    }
+    ciphertext.extend_from_slice(&tag);
+    let key = crate::key_derivation::derive_argon2id(
+        password,
+        &salt,
+        memory_kib,
+        iterations,
+        parallelism,
+    )?;
+    let cipher = Aes256Gcm::new_from_slice(key.as_ref())
+        .map_err(|error| format!("Could not initialize backup decryption: {error}"))?;
+    let plaintext = cipher
+        .decrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: &ciphertext,
+                aad: backup_v2_aad(&backup.identity, backup.created_at_unix).as_bytes(),
+            },
+        )
+        .map_err(|_| "Backup decryption failed: wrong password or tampered file".to_string())?;
+    String::from_utf8(plaintext)
+        .map_err(|error| format!("Backup plaintext is not valid UTF-8: {error}"))
+}
+
+fn backup_v2_aad(identity: &str, created_at_unix: u64) -> String {
+    format!("{BACKUP_V2_AAD}\nidentity:{identity}\ncreated:{created_at_unix}")
 }
 
 fn derive_key(salt: &[u8], password: &str) -> Vec<u8> {
@@ -173,6 +279,7 @@ fn derive_key(salt: &[u8], password: &str) -> Vec<u8> {
     key
 }
 
+#[cfg(test)]
 fn encrypt_with_password(
     plaintext: &str,
     password: &str,
@@ -299,6 +406,12 @@ mod tests {
             "{\"version\":1,\"algorithm\":\"ed25519\",\"private_key\":\"dGVzdA==\",\"exchange_private_key\":\"dGVzdA==\"}\n",
         )
         .expect("write keys");
+        crate::crypto::encrypt_device_key_file(
+            &state.join("keys.json"),
+            "device-key-wrapping-secret",
+        )
+        .expect("wrap device keys before backup");
+        let wrapped_keys = fs::read_to_string(state.join("keys.json")).expect("read wrapped keys");
 
         fs::write(
             state.join("device.json"),
@@ -311,7 +424,8 @@ mod tests {
 
         let backup = export_backup(Some(state), password, &backup_path).expect("export");
 
-        assert_eq!(backup.version, 1);
+        assert_eq!(backup.version, 2);
+        assert_eq!(backup.kdf.as_deref(), Some("argon2id-v1"));
         assert_eq!(backup.identity, "maxwell.macksie.com");
         assert!(backup_path.exists());
 
@@ -319,8 +433,61 @@ mod tests {
 
         assert_eq!(loaded_backup.identity, "maxwell.macksie.com");
         assert!(bundle.identity_json.contains("maxwell.macksie.com"));
-        assert!(bundle.keys_json.contains("ed25519"));
+        assert_eq!(bundle.keys_json, wrapped_keys);
+        assert!(bundle.keys_json.contains("\"version\": 3"));
+        assert!(!bundle.keys_json.contains("private_key"));
         assert!(bundle.device_json.contains("megadesk"));
+
+        let wrong = import_backup_file(&backup_path, "wrong-password")
+            .expect_err("v2 wrong password must fail");
+        assert!(wrong.contains("wrong password or tampered"));
+
+        let original_document = fs::read_to_string(&backup_path).unwrap();
+        let mut metadata_tamper: serde_json::Value =
+            serde_json::from_str(&original_document).unwrap();
+        metadata_tamper["identity"] = serde_json::json!("attacker.macksie.com");
+        fs::write(&backup_path, serde_json::to_vec(&metadata_tamper).unwrap()).unwrap();
+        let metadata_error =
+            import_backup_file(&backup_path, password).expect_err("metadata tamper must fail");
+        assert!(metadata_error.contains("wrong password or tampered"));
+
+        let mut tampered: serde_json::Value = serde_json::from_str(&original_document).unwrap();
+        tampered["memory_kib"] = serde_json::json!(u32::MAX);
+        fs::write(&backup_path, serde_json::to_vec(&tampered).unwrap()).unwrap();
+        let bounded = import_backup_file(&backup_path, password)
+            .expect_err("attacker-controlled KDF cost must fail");
+        assert!(bounded.contains("Unsupported Argon2id parameters"));
+    }
+
+    #[test]
+    fn imports_legacy_v1_backup_without_weakening_new_exports() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("legacy.json");
+        let bundle = BackupBundle {
+            identity_json: "{\"identity\":\"maxwell.macksie.com\"}".to_string(),
+            keys_json: "{\"version\":1}".to_string(),
+            device_json: "{\"device_id\":\"legacy\"}".to_string(),
+        };
+        let plaintext = serde_json::to_string(&bundle).unwrap();
+        let (salt, nonce, ciphertext, tag) =
+            encrypt_with_password(&plaintext, "legacy-password").unwrap();
+        let legacy = IdentityBackup {
+            version: 1,
+            created_at_unix: 1,
+            identity: "maxwell.macksie.com".to_string(),
+            salt,
+            nonce,
+            ciphertext,
+            tag,
+            kdf: None,
+            memory_kib: None,
+            iterations: None,
+            parallelism: None,
+        };
+        fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
+
+        let (_, imported) = import_backup_file(&path, "legacy-password").unwrap();
+        assert_eq!(imported.identity_json, bundle.identity_json);
     }
 
     #[test]
