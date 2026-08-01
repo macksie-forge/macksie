@@ -215,6 +215,54 @@ only other copy. Do not restart it until the migration is settled.
 2. **Backup key escrow** — plaintext on the USB, or held off-machine?
 3. Run the three staged server scripts.
 
+### megadesk backup built — the largest hole closed
+
+megadesk's 888 GB had **no backup of any kind**. The restic repo living on
+`/mnt/STORAGE` backs up the *server*, not megadesk. Built the missing one on
+the empty 931 GB Seagate.
+
+```bash
+# key copied from the server, so it now exists in TWO places, not one —
+# this also halves the escrow risk flagged earlier
+ssh macksie-server 'cat ~/.macksie-secrets/backup.key' > ~/.macksie-secrets/backup.key
+chmod 700 ~/.macksie-secrets; chmod 600 ~/.macksie-secrets/backup.key
+
+export RESTIC_PASSWORD_FILE=~/.macksie-secrets/backup.key
+export RESTIC_REPOSITORY=/mnt/macksie-storage/megadesk-restic
+~/bin/restic init          # repository 082b371e20
+
+~/bin/restic backup /home/maxwell \
+  --exclude-file=~/.macksie-secrets/megadesk-backup-excludes \
+  --exclude-caches --host megadesk --tag home
+# log: /tmp/megadesk-home-backup.log
+```
+
+Exclude list at `~/.macksie-secrets/megadesk-backup-excludes`: build output
+(`target`, `node_modules`, gradle), toolchains (`.rustup`, cargo registry,
+Android SDK), caches, VM disk images, and the two restic repos themselves.
+The 44 GB of screen recordings **are** included — they are data.
+
+**Recurring job installed** — user units, no sudo needed:
+
+```
+~/.config/systemd/user/megadesk-backup.service
+~/.config/systemd/user/megadesk-backup.timer     # daily, Persistent=true
+systemctl --user enable --now megadesk-backup.timer
+```
+
+`ConditionPathIsMountPoint=/mnt/macksie-storage` so it refuses to run with
+the disk unmounted rather than quietly filling the root disk through an empty
+mountpoint. `Nice=15` and `IOSchedulingClass=idle` so it stays out of the way.
+
+**ACTION NEEDED:** `Linger=no` for user maxwell, so these user timers do not
+run unless he is logged in. Fix with:
+
+```bash
+sudo loginctl enable-linger maxwell
+```
+
+Until then the daily backup only fires while logged in.
+
 ### Evening — infrastructure slimming and Directory TLS
 
 **Server containers reduced 18 -> 15.** Removed entirely (containers and
