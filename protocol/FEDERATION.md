@@ -198,10 +198,10 @@ POST {recipient_address}/api/v1/federation/messages
 
 ### 5.4 Federated Message Reception
 
-When Node B receives a `FederatedMessage`:
+When Core B receives a `FederatedMessage`:
 
-1. Verify `message.to_identity` matches Node B's own identity. Reject if not.
-2. Ensure federation is configured (`Config.federation` is Some).
+1. Verify `message.to_identity` matches Core B's own identity. Reject if not.
+2. Ensure federation is configured (`CoreConfig.federation` is Some).
 3. Resolve the sender's public key from the Directory:
    `GET /api/v1/directory/{message.from_identity}`.
 4. If the sender identity is not registered, reject.
@@ -292,3 +292,4 @@ Directory-published key of the sender identity.
 | Version | Date       | Changes                             |
 |---------|------------|-------------------------------------|
 | 1       | 2026-07-29 | Initial specification.              |
+| 1.1     | 2026-08-01 | Resolved §5.4 internal inconsistency: "Node" → "Core" to match rest of spec and `core/src/federation.rs`. |
