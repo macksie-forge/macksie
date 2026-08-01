@@ -33,7 +33,7 @@
 
   /* typography */
   --font-mono: "IBM Plex Mono", "Roboto Mono", "DejaVu Sans Mono", ui-monospace, monospace;
-  --font-serif: Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-serif);
   --font-sans:  Inter, ui-sans-serif, system-ui, sans-serif;
 
   /* geometry */
@@ -710,7 +710,7 @@ body::before {
 .rail-label,
 .eyebrow {
   color: #7d6a35;
-  font: 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 9px var(--font-mono);
   letter-spacing: 0.16em;
 }
 
@@ -731,7 +731,7 @@ body::before {
 
 .rail-ward span {
   color: #75652f;
-  font: 8px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 8px var(--font-mono);
 }
 
 .rail-ward b {
@@ -753,7 +753,7 @@ body::before {
   padding: 9px 7px;
   border-top: 1px solid #2f2918;
   color: #8e8b80;
-  font: 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 9px var(--font-mono);
   letter-spacing: 0.08em;
 }
 
@@ -766,7 +766,7 @@ body::before {
 
 .footer {
   margin-left: 136px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.06em;
 }
 
@@ -805,7 +805,7 @@ body::before {
   gap: 12px;
   margin-bottom: 10px;
   color: #887438;
-  font: 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 9px var(--font-mono);
   letter-spacing: 0.14em;
 }
 
@@ -816,7 +816,7 @@ body::before {
   border-radius: 2px;
   color: var(--text);
   background: #090a09;
-  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 12px var(--font-mono);
 }
 
 .module-search input:focus {
@@ -852,7 +852,7 @@ body::before {
 
 .module-number {
   color: #66582c;
-  font: 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 9px var(--font-mono);
 }
 
 .module-name {
@@ -979,7 +979,7 @@ body::before {
     justify-content: center;
     gap: 2px;
     color: #858278;
-    font: 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 9px var(--font-mono);
     text-transform: uppercase;
   }
 
