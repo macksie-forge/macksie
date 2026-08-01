@@ -128,13 +128,19 @@ async fn start_inner(
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
 
+    // The peer cache belongs with the rest of this Core's state, exactly like
+    // core.json, the outbox, and the auth token. It used to fall back to "."
+    // when base_dir was None — which is the normal production path — so the
+    // cache landed in whatever directory the process happened to be launched
+    // from. Two Cores started from one directory then shared a single
+    // mesh_peers.json and overwrote each other's peer tables.
     let mesh_peers = std::sync::Arc::new(mesh::MeshPeerTable::new(
         device.device_id.to_string(),
-        base_dir.clone().unwrap_or_else(|| PathBuf::from(".")),
+        paths::state_dir(base_dir_ref)?,
     ));
 
     if config.mesh_enabled {
-        mesh::spawn_mesh_listener(mesh_peers.clone());
+        mesh::spawn_mesh_listener(mesh_peers.clone(), config.mesh_announce_port);
         mesh::spawn_mesh_pruner(mesh_peers.clone());
     }
 
@@ -142,6 +148,10 @@ async fn start_inner(
     let mesh_lan_enabled = config.lan_enabled;
     let mesh_lan_port = config.lan_port;
     let mesh_relay_port = config.mesh_relay_port;
+    let beacon_endpoint = mesh::BeaconEndpoint {
+        address: config.mesh_announce_address.clone(),
+        port: config.mesh_announce_port,
+    };
 
     let federation = match (&config.directory_url, &config.public_address) {
         (Some(directory_url), Some(_)) => {
@@ -195,6 +205,7 @@ async fn start_inner(
             mesh_relay_port,
             bound.lan_tls_certificate_sha256(),
             state.device_keys.clone(),
+            beacon_endpoint,
         );
     }
 

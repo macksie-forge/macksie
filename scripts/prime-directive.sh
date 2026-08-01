@@ -55,6 +55,14 @@ declare -a NODE_IDENTITIES=()
 declare -a NODE_HOMES=()
 DIRECTORY_PID=""
 DIRECTORY_PORT=""
+# One Beacon announce port shared by every lab node — they must all listen on
+# the same port to hear each other. Not the well-known 47331, so a sweep never
+# collides with a real macksie-core running on this host. Paired with the
+# loopback broadcast address 127.255.255.255 in each node's core.json: the
+# real 255.255.255.255 leaves via the default interface and is never looped
+# back, so co-hosted Cores could not discover each other and criterion 1 could
+# only ever be skipped on a single machine.
+MESH_ANNOUNCE_PORT=""
 GRANT_RESPONSE="$LAB_DIR/grant-response.json"
 REVOKE_RESPONSE="$LAB_DIR/revoke-response.json"
 TEARDOWN_DONE=0
@@ -177,6 +185,8 @@ start_node() {
   "lan_tls_private_key_path": "tls/key.pem",
   "mesh_enabled": true,
   "mesh_relay_port": $relay_port,
+  "mesh_announce_address": "127.255.255.255",
+  "mesh_announce_port": $MESH_ANNOUNCE_PORT,
   "directory_url": $( [ -n "$DIRECTORY_PORT" ] && echo "\"http://127.0.0.1:$DIRECTORY_PORT\"" || echo null ),
   "public_address": "https://127.0.0.1:$lan_port"
 }
@@ -240,6 +250,8 @@ restart_node() {
   "lan_tls_private_key_path": "tls/key.pem",
   "mesh_enabled": true,
   "mesh_relay_port": $relay_port,
+  "mesh_announce_address": "127.255.255.255",
+  "mesh_announce_port": $MESH_ANNOUNCE_PORT,
   "directory_url": $( [ -n "$DIRECTORY_PORT" ] && echo "\"http://127.0.0.1:$DIRECTORY_PORT\"" || echo null ),
   "public_address": "https://127.0.0.1:$lan_port"
 }
@@ -417,10 +429,21 @@ criterion_2_relationships() {
     fail "node1 could not accept the proposal: $(echo "$accept" | head -c 200)"
   fi
 
-  local s0 s1
-  sleep 1
-  s0="$(api 0 /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
-  s1="$(api 1 /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
+  # Acceptance travels back to the proposer asynchronously, so a single read
+  # after a fixed sleep is a race: node1 is Active the moment it accepts,
+  # node0 only once the signed response lands. A one-second sleep passed most
+  # of the time and intermittently reported "node0=Proposed node1=Active",
+  # which looks like a convergence defect but is only impatience. Poll for
+  # convergence instead, and keep the last observed pair for the failure
+  # message so a genuine stall is still reported honestly.
+  local s0="none" s1="none" tries=0
+  while [ "$tries" -lt 30 ]; do
+    s0="$(api 0 /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
+    s1="$(api 1 /api/v1/kin/relationships | jq -r '.[0].state // "none"')"
+    [ "$s0" = "Active" ] && [ "$s1" = "Active" ] && break
+    tries=$((tries + 1))
+    sleep 0.5
+  done
   if [ "$s0" = "Active" ] && [ "$s1" = "Active" ]; then
     pass "both nodes converged on an Active relationship (node0=$s0 node1=$s1)"
   else
@@ -710,6 +733,8 @@ main() {
   fi
 
   build
+
+  MESH_ANNOUNCE_PORT="$(free_port)"
 
   if start_directory; then
     bold "Directory up on 127.0.0.1:$DIRECTORY_PORT"

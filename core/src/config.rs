@@ -53,6 +53,23 @@ pub struct CoreConfig {
     /// differ so multiple independent Cores can coexist on one host.
     #[serde(default = "default_mesh_relay_port")]
     pub mesh_relay_port: u16,
+
+    /// IPv4 broadcast address Beacon announcements are sent to, and the port
+    /// every Core both announces to and listens on. Shared by every Core that
+    /// should discover each other, so this is one value, not a per-node one.
+    ///
+    /// The default `255.255.255.255` is the real local subnet broadcast. The
+    /// kernel sends it out the default interface and does not loop it back,
+    /// so several Cores on a single host never see each other — which is why
+    /// the readiness sweep could not prove LAN discovery on one machine.
+    /// Pointing this at the loopback broadcast address `127.255.255.255`
+    /// makes every local Core receive it, so a single-host lab exercises the
+    /// genuine signed-announcement path instead of skipping it.
+    #[serde(default = "default_mesh_announce_address")]
+    pub mesh_announce_address: String,
+
+    #[serde(default = "default_mesh_announce_port")]
+    pub mesh_announce_port: u16,
 }
 
 fn default_listen_address() -> String {
@@ -79,6 +96,14 @@ fn default_mesh_relay_port() -> u16 {
     crate::mesh::MESH_RELAY_PORT
 }
 
+fn default_mesh_announce_address() -> String {
+    crate::mesh::MESH_ANNOUNCE_ADDRESS.to_string()
+}
+
+fn default_mesh_announce_port() -> u16 {
+    crate::mesh::MESH_ANNOUNCE_PORT
+}
+
 impl Default for CoreConfig {
     fn default() -> Self {
         Self {
@@ -93,6 +118,8 @@ impl Default for CoreConfig {
             public_address: None,
             mesh_enabled: default_mesh_enabled(),
             mesh_relay_port: default_mesh_relay_port(),
+            mesh_announce_address: default_mesh_announce_address(),
+            mesh_announce_port: default_mesh_announce_port(),
         }
     }
 }

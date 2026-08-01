@@ -35,7 +35,36 @@ use tokio::{net::UdpSocket, sync::mpsc::UnboundedSender};
 /// UDP port used for mesh presence announcements. Distinct from the HTTP
 /// `listen_port`/`lan_port` in `config.rs` — this is datagram broadcast
 /// traffic, not a request/response HTTP port.
+///
+/// This is the default only. The effective value is `mesh_announce_port` in
+/// `config.rs`, so several independent Cores on one host can run their own
+/// isolated mesh instead of colliding on the well-known port.
 pub const MESH_ANNOUNCE_PORT: u16 = 47331;
+
+/// Default IPv4 broadcast address for Beacon announcements: the local subnet.
+/// The kernel sends this out the default interface and does not loop it back,
+/// so Cores sharing a host do not see each other's announcements on it. The
+/// effective value is `mesh_announce_address` in `config.rs`; a single-host
+/// lab sets `127.255.255.255` to exercise real discovery on loopback.
+pub const MESH_ANNOUNCE_ADDRESS: &str = "255.255.255.255";
+
+/// Where Beacon announcements are broadcast to and listened for. Every Core
+/// that should discover the others must share both halves, so they travel
+/// together rather than as two loose arguments.
+#[derive(Debug, Clone)]
+pub struct BeaconEndpoint {
+    pub address: String,
+    pub port: u16,
+}
+
+impl Default for BeaconEndpoint {
+    fn default() -> Self {
+        Self {
+            address: MESH_ANNOUNCE_ADDRESS.to_string(),
+            port: MESH_ANNOUNCE_PORT,
+        }
+    }
+}
 
 /// UDP port used for actual `MacksieEnvelope` relay traffic — kept
 /// separate from [`MESH_ANNOUNCE_PORT`] so presence broadcast (one small,
@@ -362,6 +391,7 @@ pub fn spawn_mesh_announcer(
     relay_port: u16,
     tls_certificate_sha256: Option<String>,
     keys: DeviceKeys,
+    endpoint: BeaconEndpoint,
 ) {
     tokio::spawn(async move {
         loop {
@@ -372,6 +402,7 @@ pub fn spawn_mesh_announcer(
                 relay_port,
                 tls_certificate_sha256.as_deref(),
                 &keys,
+                &endpoint,
             )
             .await
             {
@@ -390,6 +421,7 @@ async fn announce_once(
     relay_port: u16,
     tls_certificate_sha256: Option<&str>,
     keys: &DeviceKeys,
+    endpoint: &BeaconEndpoint,
 ) -> AppResult<()> {
     let announcement = build_announcement(
         identity,
@@ -411,14 +443,14 @@ async fn announce_once(
         .map_err(|error| format!("Could not enable broadcast: {error}"))?;
 
     socket
-        .send_to(&payload, ("255.255.255.255", MESH_ANNOUNCE_PORT))
+        .send_to(&payload, (endpoint.address.as_str(), endpoint.port))
         .await
         .map_err(|error| format!("Could not send mesh announcement: {error}"))?;
 
     Ok(())
 }
 
-fn reusable_announcement_socket() -> AppResult<UdpSocket> {
+fn reusable_announcement_socket(announce_port: u16) -> AppResult<UdpSocket> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))
         .map_err(|error| format!("Could not create Beacon listener socket: {error}"))?;
     socket
@@ -432,7 +464,7 @@ fn reusable_announcement_socket() -> AppResult<UdpSocket> {
         .set_nonblocking(true)
         .map_err(|error| format!("Could not make Beacon listener nonblocking: {error}"))?;
     socket
-        .bind(&SocketAddr::from(([0, 0, 0, 0], MESH_ANNOUNCE_PORT)).into())
+        .bind(&SocketAddr::from(([0, 0, 0, 0], announce_port)).into())
         .map_err(|error| format!("Could not bind Beacon announcement port: {error}"))?;
     let std_socket: std::net::UdpSocket = socket.into();
     UdpSocket::from_std(std_socket)
@@ -443,9 +475,9 @@ fn reusable_announcement_socket() -> AppResult<UdpSocket> {
 /// Runs for the lifetime of the process; a single malformed or unverifiable
 /// datagram (whether corrupt, foreign, or an attempted forgery) is dropped
 /// and logged, never allowed to take the listener down.
-pub fn spawn_mesh_listener(table: std::sync::Arc<MeshPeerTable>) {
+pub fn spawn_mesh_listener(table: std::sync::Arc<MeshPeerTable>, announce_port: u16) {
     tokio::spawn(async move {
-        let socket = match reusable_announcement_socket() {
+        let socket = match reusable_announcement_socket(announce_port) {
             Ok(socket) => socket,
             Err(error) => {
                 eprintln!("Mesh listener could not bind: {error}");
