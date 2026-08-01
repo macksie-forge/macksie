@@ -189,6 +189,16 @@ First blocker removed today: identity creation no longer forces
 `protocol/IDENTITY.md`, so a Core can mint one with no Directory and nobody's
 permission. Design not yet written.
 
+**Continuity Log** — `docs/KIN_CONTINUITY_LOG_V1.md`. macksie.com keeps an
+append-only, public, hash-chained log of self-signed identity events (key
+epochs, revocations, recovery). It is how a recovered identity gets
+*recognised* again after the USB restores their keys. **Maxwell's explicit
+decision: macksie.com is a witness with no control.** The operator cannot
+forge (entries are self-signed), cannot rewrite (hash chain), cannot suppress
+undetectably (anyone may mirror), and cannot recover anyone (holds no key
+material). The protocol must never *require* it — anyone may run one. Ordered
+after Milestones A-C.
+
 **Protocol drift audit** — Gemini has produced findings for 5 of 8 specs and
 is finishing COM, KIN and VAULT into `docs/PROTOCOL_DRIFT_AUDIT.md`. One
 finding is already fixed (identity domain). Verify her citations; her first
