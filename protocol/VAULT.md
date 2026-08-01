@@ -2,7 +2,7 @@
 
 ## 1 Overview
 
-The Macksie Vault is a personal file storage system attached to each Core. It
+The Macksie Vault is a personal file storage system attached to each node. It
 provides upload, download, listing, and content-verification services. Files
 can be marked as **Private** (default, never leaves the identity's trusted
 devices) or **Public** (eligible for public profile display and future tipping).
@@ -11,7 +11,11 @@ The Vault exposes two access paths:
 - **Local**: unauthenticated access over loopback (trusted by virtue of being
   on the same machine).
 - **Signed**: Ed25519-signed requests over LAN, authenticated against the
-  Core's trusted-device list.
+  node's trusted-device list.
+
+Vault state (index, files, trusted-device list) is owned by the node. Core
+exposes the protocol endpoints and enforces signatures but does not own the
+identity or the storage.
 
 ## 2 Data Structures
 
@@ -294,7 +298,7 @@ Trusted Device                        Core
 
 | Limit              | Value    | Description                       |
 |--------------------|----------|-----------------------------------|
-| Max file size      | 10 MiB   | `MAX_FILE_BYTES = 10 * 1024 * 1024` |
+| Max file size      | 50 MiB   | `MAX_FILE_BYTES = 50 * 1024 * 1024` |
 | Max body size      | 14 MiB   | Axum's `DefaultBodyLimit`         |
 | Replay window      | 300 s    | `REQUEST_FRESHNESS_SECONDS`       |
 
@@ -315,6 +319,7 @@ Trusted Device                        Core
 
 ## 11 Version History
 
-| Version | Date       | Changes                             |
-|---------|------------|-------------------------------------|
-| 1       | 2026-07-29 | Initial specification.              |
+| Version | Date       | Changes                                             |
+|---------|------------|-----------------------------------------------------|
+| 1       | 2026-07-29 | Initial specification.                              |
+| 1.1     | 2026-08-01 | Corrected MAX_FILE_BYTES (50 MiB), node/Core split. |
