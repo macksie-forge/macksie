@@ -30,7 +30,11 @@ use std::{
     io::Write,
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
-    sync::RwLock,
+    sync::{
+        Mutex, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 /// The name of the token file inside the state directory.
@@ -38,6 +42,19 @@ const AUTH_TOKEN_FILE: &str = "auth-token";
 
 /// Number of random bytes that make up a token (256 bits of entropy).
 const AUTH_TOKEN_BYTES: usize = 32;
+
+/// Failures within the rate-limit window before the middleware starts
+/// rejecting every attempt with 429 Too Many Requests. The local loopback
+/// trust model means the only realistic source of rapid failures is a
+/// compromised local process or a browser tab stuck in a retry loop —
+/// ten is plenty to let a legitimate dashboard recover from a stale token
+/// without letting a brute-forcer grind forever.
+const AUTH_FAILURE_THRESHOLD: u64 = 10;
+
+/// Window (seconds) over which failures accumulate. After the window
+/// elapses without new failures, the counter resets and the next request
+/// is allowed through.
+const AUTH_FAILURE_WINDOW_SECONDS: u64 = 60;
 
 /// A bearer token. Cheap to clone and compare.
 #[derive(Clone, Debug)]
@@ -89,6 +106,12 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
 pub struct AuthState {
     token: RwLock<AuthToken>,
     path: PathBuf,
+    /// Count of failed auth attempts within the current window. Atomic so
+    /// the middleware hot path can read without locking.
+    recent_failures: AtomicU64,
+    /// Wall-clock second at which the current failure window started.
+    /// `Mutex<u64>` because the timestamp only changes on window reset.
+    window_start: Mutex<u64>,
 }
 
 impl std::fmt::Debug for AuthState {
@@ -96,8 +119,30 @@ impl std::fmt::Debug for AuthState {
         formatter
             .debug_struct("AuthState")
             .field("path", &self.path)
+            .field(
+                "recent_failures",
+                &self.recent_failures.load(Ordering::Relaxed),
+            )
             .finish_non_exhaustive()
     }
+}
+
+/// Outcome of an auth rate-limit check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RateLimit {
+    /// Request is allowed to proceed to header verification.
+    Allowed,
+    /// Too many recent failures — reject with 429. The `retry_after` value
+    /// is the number of seconds until the window expires and the counter
+    /// resets; suitable for the `Retry-After` response header.
+    Rejected { retry_after: u64 },
+}
+
+fn now_seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 impl AuthState {
@@ -119,6 +164,8 @@ impl AuthState {
             return Ok(AuthState {
                 token: RwLock::new(AuthToken { value }),
                 path,
+                recent_failures: AtomicU64::new(0),
+                window_start: Mutex::new(now_seconds()),
             });
         }
 
@@ -133,6 +180,8 @@ impl AuthState {
         Ok(AuthState {
             token: RwLock::new(token),
             path,
+            recent_failures: AtomicU64::new(0),
+            window_start: Mutex::new(now_seconds()),
         })
     }
 
@@ -155,6 +204,42 @@ impl AuthState {
         let mut current = self.token.write().expect("auth token write lock");
         *current = replacement.clone();
         Ok(replacement)
+    }
+
+    /// Checks the rate limit. Returns `Allowed` if the request may proceed
+    /// to header verification; `Rejected { retry_after }` if the caller has
+    /// burned too many attempts within the current window and should back
+    /// off.
+    pub fn check_rate_limit(&self) -> RateLimit {
+        let now = now_seconds();
+        let mut start = self.window_start.lock().expect("window lock");
+        if now.saturating_sub(*start) >= AUTH_FAILURE_WINDOW_SECONDS {
+            // Window has expired — reset counter and start a fresh window.
+            self.recent_failures.store(0, Ordering::Relaxed);
+            *start = now;
+            return RateLimit::Allowed;
+        }
+        let failures = self.recent_failures.load(Ordering::Relaxed);
+        if failures < AUTH_FAILURE_THRESHOLD {
+            return RateLimit::Allowed;
+        }
+        let retry_after = AUTH_FAILURE_WINDOW_SECONDS.saturating_sub(now.saturating_sub(*start));
+        RateLimit::Rejected {
+            retry_after: retry_after.max(1),
+        }
+    }
+
+    /// Records a failed auth attempt. The counter rolls over naturally inside
+    /// `check_rate_limit` when the window expires.
+    pub fn record_failure(&self) {
+        self.recent_failures.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// A successful auth resets the failure counter. Legitimate clients
+    /// rarely fail; a reset on success keeps a stale-dashboard retry storm
+    /// from locking out the real owner once they rotate in a fresh token.
+    pub fn record_success(&self) {
+        self.recent_failures.store(0, Ordering::Relaxed);
     }
 }
 

@@ -385,7 +385,8 @@ fn is_auth_exempt(path: &str) -> bool {
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
 /// token, except the auth-exempt page/health routes. Fail closed: a missing
-/// or wrong token is a 401, never a pass-through.
+/// or wrong token is a 401, never a pass-through. A short sliding window of
+/// failures also trips a 429 to slow down any local brute-forcer.
 async fn require_local_auth(
     State(state): State<Arc<AppState>>,
     request: AxumRequest,
@@ -407,14 +408,36 @@ async fn require_local_auth(
         return next.run(request).await;
     }
 
+    if let crate::auth::RateLimit::Rejected { retry_after } = state.auth.check_rate_limit() {
+        let mut response = Response::new(Body::from(
+            r#"{"error":"too many failed auth attempts — wait and retry"}"#,
+        ));
+        *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            "application/json".parse().expect("static header"),
+        );
+        response.headers_mut().insert(
+            header::RETRY_AFTER,
+            retry_after
+                .to_string()
+                .parse()
+                .expect("Retry-After seconds"),
+        );
+        return response;
+    }
+
     let header = request
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok());
 
     if state.auth.verify_header(header) {
+        state.auth.record_success();
         return next.run(request).await;
     }
+
+    state.auth.record_failure();
 
     let mut response = Response::new(Body::from(
         r#"{"error":"authentication required — include the Authorization: Bearer token from the dashboard"}"#,
