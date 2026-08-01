@@ -170,7 +170,7 @@
   margin: 16px;
   padding: 32px;
   border: 1px solid var(--ward-accent);
-  background: #090a0a;
+  background: var(--m-panel);
 }
 
 .ward-explainer h2 {
