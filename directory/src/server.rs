@@ -8,13 +8,19 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use hyper_util::{
+    rt::{TokioExecutor, TokioIo},
+    server::conn::auto::Builder as ConnectionBuilder,
+    service::TowerToHyperService,
+};
 use serde_json::{Value, json};
 use std::{
     net::SocketAddr,
     sync::Arc,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, task::JoinSet};
+use tokio_rustls::TlsAcceptor;
 
 type ApiError = (StatusCode, Json<Value>);
 type ApiResult<T> = Result<Json<T>, ApiError>;
@@ -29,6 +35,7 @@ pub async fn run(
     directory: Directory,
     listen_address: String,
     listen_port: u16,
+    tls: Option<crate::tls::DirectoryTls>,
 ) -> Result<(), String> {
     let address = format!("{listen_address}:{listen_port}");
     let state = Arc::new(AppState {
@@ -41,7 +48,18 @@ pub async fn run(
         .map_err(|error| format!("Could not listen on {address}: {error}"))?;
 
     println!("Macksie Directory {}", env!("CARGO_PKG_VERSION"));
-    println!("Listening on http://{address}");
+    let scheme = if tls.is_some() { "https" } else { "http" };
+    println!("Listening on {scheme}://{address}");
+    if tls.is_none() {
+        // Core refuses a plain-HTTP directory_url, so a Directory served
+        // without TLS is unusable by any current node unless something in
+        // front of it terminates TLS. Say so at startup rather than letting
+        // it present later as an opaque connection failure.
+        println!(
+            "  no TLS configured — set DIRECTORY_TLS_CERT_PATH and \
+DIRECTORY_TLS_KEY_PATH, or terminate TLS in front of this process"
+        );
+    }
 
     let router = Router::new()
         .route("/api/v1/health", get(health))
@@ -60,12 +78,40 @@ pub async fn run(
         ))
         .with_state(state);
 
-    axum::serve(
-        listener,
-        router.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .await
-    .map_err(|error| format!("Macksie Directory failed: {error}"))
+    let Some(tls) = tls else {
+        return axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .map_err(|error| format!("Macksie Directory failed: {error}"));
+    };
+
+    // Same shape as Core's LAN listener: accept, hand the stream to rustls,
+    // then serve the router over the decrypted stream. One task per
+    // connection, and a handshake failure drops that connection only rather
+    // than taking the listener down.
+    let acceptor = TlsAcceptor::from(tls.server_config);
+    let mut connections = JoinSet::new();
+    loop {
+        let (stream, remote) = listener
+            .accept()
+            .await
+            .map_err(|error| format!("Macksie Directory failed to accept: {error}"))?;
+        let acceptor = acceptor.clone();
+        let service = router.clone().layer(axum::Extension(ConnectInfo(remote)));
+        connections.spawn(async move {
+            let Ok(stream) = acceptor.accept(stream).await else {
+                return;
+            };
+            let _ = ConnectionBuilder::new(TokioExecutor::new())
+                .serve_connection_with_upgrades(
+                    TokioIo::new(stream),
+                    TowerToHyperService::new(service),
+                )
+                .await;
+        });
+    }
 }
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {

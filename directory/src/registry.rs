@@ -845,7 +845,7 @@ mod tests {
         let public_key = STANDARD.encode(device_key.verifying_key().to_bytes());
         let mut delegation = DeviceDelegationV1 {
             protocol_version: 1,
-            delegation_id: Uuid::new_v4().to_string(),
+            delegation_id: uuid::Uuid::new_v4().to_string(),
             identity: identity.to_string(),
             device_id: device_id.to_string(),
             device_signing_public_key_base64: public_key.clone(),
@@ -1066,7 +1066,12 @@ mod tests {
             1,
             now,
         );
-        assert!(store.register(foreign).unwrap_err().contains("root signature"));
+        assert!(
+            store
+                .register(foreign)
+                .unwrap_err()
+                .contains("root signature")
+        );
 
         let mut mismatch = signed_delegated_registration(
             &root,
@@ -1078,7 +1083,12 @@ mod tests {
             now,
         );
         mismatch.device_delegation.as_mut().unwrap().device_id = "other".to_string();
-        assert!(store.register(mismatch).unwrap_err().contains("does not match"));
+        assert!(
+            store
+                .register(mismatch)
+                .unwrap_err()
+                .contains("does not match")
+        );
     }
 
     #[test]
