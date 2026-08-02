@@ -59,6 +59,11 @@ pub struct RecoveryShard {
 #[derive(Default, Deserialize, Serialize)]
 struct VaultKeyFile {
     protocol_version: u8,
+    /// The VMK itself, base64-encoded. Protected by the 0600 file mode
+    /// on vault_keys.json. Future: wrap with device exchange key or
+    /// platform secret before storing.
+    #[serde(default)]
+    vmk_base64: String,
     vmk_wrapped_cek: Vec<VmkWrappedCek>,
     recipient_wrapped_ceks: Vec<RecipientWrappedCek>,
     recovery_shards: Vec<RecoveryShard>,
@@ -87,6 +92,7 @@ impl VaultKeyIndex {
         let vmk = generate_vmk();
         let data = VaultKeyFile {
             protocol_version: 1,
+            vmk_base64: STANDARD.encode(vmk),
             vmk_wrapped_cek: Vec::new(),
             recipient_wrapped_ceks: Vec::new(),
             recovery_shards: Vec::new(),
@@ -101,9 +107,7 @@ impl VaultKeyIndex {
         Ok(index)
     }
 
-    /// Loads an existing key index from disk. The VMK is stored
-    /// externally (in the device's key envelope) and must be provided
-    /// via [`set_vmk`] after loading.
+    /// Loads an existing key index from disk, including the VMK.
     fn load(path: PathBuf) -> Result<Self, String> {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
             .map_err(|e| format!("Could not secure {}: {e}", path.display()))?;
@@ -112,8 +116,19 @@ impl VaultKeyIndex {
         let data: VaultKeyFile = serde_json::from_slice(&bytes)
             .map_err(|e| format!("Invalid vault key index {}: {e}", path.display()))?;
 
-        // VMK placeholder — must be set via set_vmk() before use.
-        let vmk = [0u8; 32];
+        let vmk = if data.vmk_base64.is_empty() {
+            [0u8; 32]
+        } else {
+            let vmk_bytes = STANDARD
+                .decode(&data.vmk_base64)
+                .map_err(|e| format!("Invalid VMK encoding: {e}"))?;
+            if vmk_bytes.len() != 32 {
+                return Err(format!("VMK must be 32 bytes, got {}", vmk_bytes.len()));
+            }
+            let mut vmk = [0u8; 32];
+            vmk.copy_from_slice(&vmk_bytes);
+            vmk
+        };
 
         Ok(Self {
             path,

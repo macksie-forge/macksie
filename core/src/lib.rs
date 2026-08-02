@@ -47,6 +47,7 @@ pub mod protocol;
 pub mod rate_limit;
 pub mod replicator;
 pub mod resource;
+pub mod sanctuary;
 pub mod security_log;
 pub mod server;
 /// The local API's Unix-domain socket. Linux only: the peer-credential check
@@ -152,12 +153,32 @@ async fn start_inner(
     };
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
-    let files = files::load_file_store(base_dir_ref)?;
+    let mut files = files::load_file_store(base_dir_ref)?;
+
+    // H-06: Load or create the vault key index for per-object encryption.
+    // Private Vault objects are encrypted with AES-256-GCM using per-object
+    // CEKs wrapped by the vault master key (VMK). The VMK is persisted in
+    // vault_keys.json (0600). A plaintext migration runs automatically on
+    // first boot with encryption enabled.
+    let _vault_key_index = {
+        let key_path = paths::state_dir(base_dir_ref)?.join("vault_keys.json");
+        let key_index = std::sync::Arc::new(
+            vault_key_index::VaultKeyIndex::load_or_create(key_path)
+                .map_err(|e| format!("Could not load vault key index: {e}"))?,
+        );
+        files.set_key_index(key_index.clone());
+        let migrated = files.migrate_to_encrypted().unwrap_or(0);
+        if migrated > 0 {
+            eprintln!("Vault migration: encrypted {migrated} plaintext objects");
+        }
+        key_index
+    };
     let governance = governance::load_governance_store(base_dir_ref)?;
     let guild = guild::load_guild_store(base_dir_ref)?;
     let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
     let kin = kin::load_kin_store(base_dir_ref)?;
     let melee = melee::load_melee_store(base_dir_ref)?;
+    let sanctuary = sanctuary::load_sanctuary_store(base_dir_ref)?;
     let harp = harp::load_harp_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
     let pic_albums = pic::load_private_album_store(base_dir_ref)?;
@@ -229,6 +250,7 @@ async fn start_inner(
         key_exchange,
         kin,
         melee,
+        sanctuary,
         harp,
         plaza,
         pic_albums,

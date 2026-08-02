@@ -379,6 +379,7 @@ fn derive_wrapping_key(shared_secret: &[u8; 32], file_id: &str) -> [u8; 32] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use x25519_dalek::X25519_BASEPOINT_BYTES;
 
     #[test]
     fn encrypt_decrypt_round_trip() {
