@@ -644,6 +644,7 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .merge(routes::plaza::lan_router(state.clone()))
         .merge(routes::sanctuary::lan_router(state.clone()))
         .merge(routes::mesh::lan_router(state.clone()))
+        .merge(routes::melee::lan_router(state.clone()))
         .merge(routes::protocol::lan_router(state.clone()))
         .layer(middleware::from_fn_with_state(
             state,

@@ -50,6 +50,29 @@ pub fn router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
+/// LAN routes — reachable from trusted peers over the network interface.
+/// All mutation endpoints require a signed request from a paired device.
+pub fn lan_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route(
+            "/api/v1/melee/matches/record",
+            post(record_match_result_signed),
+        )
+        .route(
+            "/api/v1/melee/tournaments",
+            get(list_tournaments),
+        )
+        .route(
+            "/api/v1/melee/tournaments/join",
+            post(join_tournament_signed),
+        )
+        .route(
+            "/api/v1/melee/leaderboard/{game}",
+            get(get_leaderboard),
+        )
+        .with_state(state)
+}
+
 // ---------------------------------------------------------------------------
 // Query params
 // ---------------------------------------------------------------------------
@@ -254,4 +277,103 @@ async fn get_leaderboard(
 
 fn internal(error: String) -> (StatusCode, Json<serde_json::Value>) {
     api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
+}
+
+// ---------------------------------------------------------------------------
+// LAN signed request handlers
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct SignedMatchRecordRequest {
+    device_id: String,
+    session_id: String,
+    game: String,
+    players: Vec<PlayerResult>,
+    replay_hash: Option<String>,
+    signed_at_unix: u64,
+    signature: String,
+}
+
+/// Records a match result submitted by a trusted LAN peer. The peer's
+/// device signature is verified against the paired key.
+async fn record_match_result_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SignedMatchRecordRequest>,
+) -> ApiResult<MeleeMatchResult> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    // Build proof bytes for verification
+    let proof = serde_json::to_vec(&serde_json::json!({
+        "protocol_version": 1u8,
+        "device_id": request.device_id,
+        "session_id": request.session_id,
+        "game": request.game,
+        "players": request.players,
+        "replay_hash": request.replay_hash,
+        "signed_at_unix": request.signed_at_unix,
+    }))
+    .map_err(|e| internal(e.to_string()))?;
+
+    crate::melee::verify_signature_from_route(&proof, &request.signature, &trusted)
+        .map_err(|e| api_error(StatusCode::FORBIDDEN, e))?;
+
+    state
+        .melee
+        .accept_signed_request(&request.signature, request.signed_at_unix)
+        .map_err(|e| api_error(StatusCode::FORBIDDEN, e))?;
+
+    let now = now_unix().map_err(internal)?;
+
+    state
+        .melee
+        .record_match_result(
+            request.session_id,
+            request.game,
+            request.players,
+            request.replay_hash,
+            now,
+            trusted,
+        )
+        .map(Json)
+        .map_err(internal)
+}
+
+#[derive(Deserialize)]
+struct SignedTournamentJoinRequest {
+    device_id: String,
+    player_identity: String,
+    tournament_id: String,
+    signed_at_unix: u64,
+    signature: String,
+}
+
+/// Allows a trusted LAN peer to join a tournament on behalf of an identity.
+async fn join_tournament_signed(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SignedTournamentJoinRequest>,
+) -> ApiResult<Tournament> {
+    let trusted = trusted_device_public_key(&state, &request.device_id)?;
+
+    let proof = serde_json::to_vec(&serde_json::json!({
+        "protocol_version": 1u8,
+        "device_id": request.device_id,
+        "player_identity": request.player_identity,
+        "tournament_id": request.tournament_id,
+        "signed_at_unix": request.signed_at_unix,
+    }))
+    .map_err(|e| internal(e.to_string()))?;
+
+    crate::melee::verify_signature_from_route(&proof, &request.signature, &trusted)
+        .map_err(|e| api_error(StatusCode::FORBIDDEN, e))?;
+
+    state
+        .melee
+        .accept_signed_request(&request.signature, request.signed_at_unix)
+        .map_err(|e| api_error(StatusCode::FORBIDDEN, e))?;
+
+    state
+        .melee
+        .join_tournament(&request.tournament_id, request.player_identity)
+        .map(Json)
+        .map_err(internal)
 }

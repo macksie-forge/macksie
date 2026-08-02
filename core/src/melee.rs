@@ -127,6 +127,14 @@ impl ListSessionsRequest {
     }
 }
 
+pub fn verify_signature_from_route(
+    proof: &[u8],
+    signature_base64: &str,
+    public_key_base64: &str,
+) -> AppResult<()> {
+    verify_signature(proof, signature_base64, public_key_base64)
+}
+
 fn verify_signature(
     proof: &[u8],
     signature_base64: &str,
