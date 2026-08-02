@@ -7,12 +7,9 @@
 //!
 //! See `docs/ENCRYPTED_VAULT_DESIGN.md` §3.2 for the storage format.
 
-use crate::{
-    paths::state_dir,
-    vault_crypto::{
-        ContentEncryptionKey, generate_vmk, wrap_cek_for_recipient, wrap_cek_with_vmk,
-        unwrap_cek, unwrap_cek_with_vmk,
-    },
+use crate::vault_crypto::{
+    ContentEncryptionKey, generate_vmk, wrap_cek_for_recipient, wrap_cek_with_vmk,
+    unwrap_cek, unwrap_cek_with_vmk,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -20,7 +17,7 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::Mutex,
 };
 
@@ -191,6 +188,7 @@ impl VaultKeyIndex {
 
     /// Wraps a CEK for a specific recipient and stores it. Called when
     /// a new grant is issued for an existing object.
+    #[allow(clippy::too_many_arguments)]
     pub fn store_recipient_wrapped_cek(
         &self,
         file_id: &str,

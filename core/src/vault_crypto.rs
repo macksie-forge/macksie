@@ -14,8 +14,8 @@ use aes_gcm::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use getrandom::{SysRng, rand_core::{Rng, UnwrapErr}};
 use sha2::{Digest, Sha256};
-use x25519_dalek::{x25519, X25519_BASEPOINT_BYTES};
-use zeroize::{Zeroize, Zeroizing};
+use x25519_dalek::x25519;
+use zeroize::Zeroizing;
 
 /// Magic bytes identifying an encrypted Macksie Vault object.
 const MAGIC: &[u8; 8] = b"MACKVO1\x00";
@@ -244,8 +244,8 @@ pub fn wrap_cek_for_recipient(
         .map_err(|e| format!("CEK wrapping failed: {e}"))?;
 
     Ok((
-        STANDARD.encode(&wrapped),
-        STANDARD.encode(&nonce_bytes),
+        STANDARD.encode(wrapped),
+        STANDARD.encode(nonce_bytes),
     ))
 }
 
@@ -309,8 +309,8 @@ pub fn wrap_cek_with_vmk(
         .map_err(|e| format!("VMK CEK wrapping failed: {e}"))?;
 
     Ok((
-        STANDARD.encode(&wrapped),
-        STANDARD.encode(&nonce_bytes),
+        STANDARD.encode(wrapped),
+        STANDARD.encode(nonce_bytes),
     ))
 }
 
