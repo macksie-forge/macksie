@@ -524,18 +524,24 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
 }
 
-/// Routes that stay reachable without a token on the local listener. The
-/// dashboard page itself is the token carrier (it injects the token into the
-/// page's own JavaScript); the health probes are used by systemd and by
-/// every lab harness before it has a token.
+/// Routes that stay reachable without a token on the local listener.
+///
+/// - `/` — the dashboard shell. In production it carries no embedded
+///   credential; the desktop application reads the token from the on-disk
+///   file (0600) through the Tauri command layer. The dev-only launch flow
+///   (`--dev-dashboard`) is the sole path that injects a token, and only in
+///   debug builds.
+/// - `/health`, `/api/v1/health` — used by systemd and lab harnesses before
+///   any token is available.
+/// - `/api/v1/signup` — public waitlist endpoint.
+/// - Federation inbox routes — authenticate by Ed25519 signature, not by
+///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
     matches!(
         path,
         "/" | "/health"
             | "/api/v1/health"
             | "/api/v1/signup"
-            | "/iptv"
-            | "/iptv/"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -908,8 +914,7 @@ mod tests {
             "/",
             "/health",
             "/api/v1/health",
-            "/iptv",
-            "/iptv/",
+            "/api/v1/signup",
             "/api/v1/federation/messages",
             "/api/v1/federation/kin/grants",
             "/api/v1/federation/kin/revocations",
@@ -922,6 +927,8 @@ mod tests {
         }
 
         for path in [
+            "/iptv",
+            "/iptv/",
             "/api/v1/federation/send",
             "/api/v1/federation/future-route",
             "/api/v1/federation/messages/extra",
@@ -1939,5 +1946,114 @@ mod tests {
             status_delivered["pending"], 0,
             "the queue drains on reconnect"
         );
+    }
+
+    // ===== H-01: ComKeyRead authorization tests =====
+
+    /// Publishes a dummy key for `identity` in the given state's key
+    /// exchange store so `lookup_key` has something to return.
+    fn publish_test_key(state: &AppState, identity: &str) {
+        state
+            .key_exchange
+            .publish(
+                crate::com::PublishKeyRequest {
+                    identity: identity.to_string(),
+                    exchange_public_key_base64: "dGVzdC1rZXk=".to_string(),
+                    device_id: state.device.device_id.to_string(),
+                    device_name: state.device.device_name.clone(),
+                },
+                &state.device_keys,
+            )
+            .expect("publish test key");
+    }
+
+    #[tokio::test]
+    async fn com_key_lookup_self_works_without_grant() {
+        let state = test_state();
+        publish_test_key(&state, &state.identity.identity.clone());
+
+        let result = com::lookup_key(
+            State(state.clone()),
+            Path(state.identity.identity.clone()),
+        )
+        .await;
+
+        assert!(
+            result.is_ok(),
+            "self-lookup must succeed without any Kin grant: {:?}",
+            result.err()
+        );
+        let Json(response) = result.unwrap();
+        assert_eq!(response.identity, state.identity.identity);
+    }
+
+    #[tokio::test]
+    async fn com_key_lookup_other_identity_returns_404_without_grant() {
+        let state = test_state();
+        // Publish a key for scarlett so the key store has data, but do
+        // NOT grant com.key.read — lookup must still fail with 404.
+        publish_test_key(&state, "scarlett.macksie.com");
+
+        let result = com::lookup_key(
+            State(state),
+            Path("scarlett.macksie.com".to_string()),
+        )
+        .await;
+
+        assert!(result.is_err(), "lookup without a grant must fail");
+        let (status, _) = result.unwrap_err();
+        assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "unauthorized lookup must return 404, not 403"
+        );
+    }
+
+    #[tokio::test]
+    async fn com_key_lookup_succeeds_with_active_com_key_read_grant() {
+        let state = test_state();
+        let other_identity = "scarlett.macksie.com";
+
+        // Establish the Kin relationship so the grant can reference it.
+        establish_active_relationship(&state, other_identity);
+
+        // Issue a ComKeyRead grant: scarlett grants maxwell the right
+        // to read her key publication.
+        let grant = Grant {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            grant_id: Uuid::new_v4().to_string(),
+            relationship_id: format!("{}:{other_identity}", state.identity.identity),
+            issuer_identity: other_identity.to_string(),
+            audience_identity: state.identity.identity.clone(),
+            capability: Capability::ComKeyRead,
+            resource_id: other_identity.to_string(),
+            audience_device_id: None,
+            not_before_unix: 0,
+            expires_at_unix: None,
+            constraints: BTreeMap::new(),
+            issued_at_unix: 0,
+            signature: "sig".to_string(),
+        };
+        state
+            .kin
+            .accept_grant_trusted(grant)
+            .expect("accept ComKeyRead grant");
+
+        // Publish a key for scarlett so lookup has data to return.
+        publish_test_key(&state, other_identity);
+
+        let result = com::lookup_key(
+            State(state),
+            Path(other_identity.to_string()),
+        )
+        .await;
+
+        assert!(
+            result.is_ok(),
+            "lookup with active ComKeyRead grant must succeed: {:?}",
+            result.err()
+        );
+        let Json(response) = result.unwrap();
+        assert_eq!(response.identity, other_identity);
     }
 }

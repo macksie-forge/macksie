@@ -266,8 +266,20 @@ pub(crate) fn local_ipv4() -> Option<String> {
     }
 }
 
-async fn iptv_root(State(state): State<Arc<AppState>>) -> Response {
-    secured_html(IPTV_HTML, Some(state.auth.token().as_str()))
+async fn iptv_root(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<DashboardQuery>,
+) -> Response {
+    // Same dev-only gating as `local_root`: production never embeds the
+    // bearer token in a page response. The desktop application reads the
+    // token from the on-disk file (0600) through the Tauri command layer.
+    let bearer = query
+        .dev
+        .as_deref()
+        .filter(|presented| state.auth.consume_dev_launch(presented))
+        .map(|_| state.auth.token());
+
+    secured_html(IPTV_HTML, bearer.as_ref().map(AuthToken::as_str))
 }
 
 async fn iptv_catalog(
@@ -452,6 +464,29 @@ mod tests {
 
         assert!(!dashboard.contains("window.MACKSIE_AUTH_TOKEN ="));
         assert!(!dashboard.contains("private-test-token"));
+    }
+
+    /// H-02: the production dashboard (no dev launch token) must not carry
+    /// any credential. A `GET /` without a valid `?dev=` parameter is the
+    /// normal production path — the response must not contain the server-
+    /// side injection assignment. The variable name may still appear in
+    /// the page's own JavaScript (it reads `window.MACKSIE_AUTH_TOKEN` if
+    /// set), but the server must never write a value into it.
+    #[tokio::test]
+    async fn production_dashboard_never_embeds_a_credential() {
+        let body = response_text(secured_html(DASHBOARD_HTML, None)).await;
+
+        assert!(
+            !body.contains("window.MACKSIE_AUTH_TOKEN ="),
+            "production dashboard must not assign MACKSIE_AUTH_TOKEN"
+        );
+        // The IPTV page used to unconditionally inject the token. Verify
+        // that the same secured_html(None) path produces no assignment.
+        let iptv_body = response_text(secured_html(IPTV_HTML, None)).await;
+        assert!(
+            !iptv_body.contains("window.MACKSIE_AUTH_TOKEN ="),
+            "production IPTV page must not assign MACKSIE_AUTH_TOKEN"
+        );
     }
 
     #[test]

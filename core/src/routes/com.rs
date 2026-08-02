@@ -1,3 +1,4 @@
+use crate::kin::{AuthorizationRequest, Capability, Decision};
 use crate::server::AppState;
 use crate::{
     com::{
@@ -7,7 +8,7 @@ use crate::{
     federation::{FederatedMessage, RelaySendRequest, verify_federated_message},
     message::{SignedMessageRequest, StoredMessage},
     pairing::{PairingApproval, PairingChallenge, PairingStart, TrustedDevice},
-    server::util::{ApiError, ApiResult, api_error},
+    server::util::{ApiError, ApiResult, api_error, now_unix},
 };
 use axum::{
     Json, Router,
@@ -108,27 +109,37 @@ async fn publish_key(
 
 /// Looks up a peer's current signed key-exchange publication. The
 /// caller must either be looking up its own identity (the local node's
-/// published key) or an identity with which the local node has at
-/// least one active grant in the Kin ledger. Unauthorized callers get
-/// a generic 404 — the error text does not reveal whether the target
-/// identity has a publication, so a scanner cannot enumerate keys by
-/// trying names.
-async fn lookup_key(
+/// published key) or hold an active, non-revoked Kin grant for the
+/// `com.key.read` capability on the target identity. Unauthorized
+/// callers get a generic 404 — the error text does not reveal whether
+/// the target identity has a publication, so a scanner cannot
+/// enumerate keys by trying names.
+pub(crate) async fn lookup_key(
     State(state): State<Arc<AppState>>,
     Path(identity): Path<String>,
 ) -> ApiResult<KeyLookupResponse> {
     let caller_identity = &state.identity.identity;
-    let authorized = identity == *caller_identity
-        || state
-            .kin
-            .has_active_relationship(caller_identity, &identity)
-            .unwrap_or(false);
 
-    if !authorized {
-        return Err(api_error(
-            StatusCode::NOT_FOUND,
-            "no key publication available for this identity",
-        ));
+    // Self-lookups are always allowed — a node may read its own key.
+    if identity != *caller_identity {
+        let now = now_unix().unwrap_or(0);
+        let decision = state
+            .kin
+            .authorize(&AuthorizationRequest {
+                audience_identity: caller_identity,
+                audience_device_id: &state.device.device_id.to_string(),
+                capability: Capability::ComKeyRead,
+                resource_id: &identity,
+                at_unix: now,
+            })
+            .unwrap_or(Decision::Denied(crate::kin::Denial::NoMatchingGrant));
+
+        if !matches!(decision, Decision::Allowed { .. }) {
+            return Err(api_error(
+                StatusCode::NOT_FOUND,
+                "no key publication available for this identity",
+            ));
+        }
     }
 
     state.key_exchange.lookup(&identity).map(Json).map_err(|_| {

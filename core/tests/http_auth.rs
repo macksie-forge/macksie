@@ -173,6 +173,41 @@ async fn dashboard_page_never_carries_the_token_to_javascript() {
     );
 }
 
+/// H-02: the IPTV page used to be auth-exempt and unconditionally injected
+/// the bearer token into its JavaScript. Both are now fixed — the page
+/// requires a valid token like every other non-exempt route.
+#[tokio::test]
+async fn iptv_page_requires_auth() {
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+
+    // No token: 401.
+    let unauthed = client
+        .get(format!("{}/iptv", core.url))
+        .send()
+        .await
+        .expect("GET /iptv without token");
+    assert_eq!(
+        unauthed.status(),
+        StatusCode::UNAUTHORIZED,
+        "/iptv must require a bearer token"
+    );
+
+    // Valid token: 200, and the page must NOT embed the token.
+    let authed = client
+        .get(format!("{}/iptv", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /iptv with token");
+    assert_eq!(authed.status(), StatusCode::OK);
+    let body = authed.text().await.expect("IPTV HTML");
+    assert!(
+        !body.contains("window.MACKSIE_AUTH_TOKEN ="),
+        "IPTV page must not assign the bearer token even when authenticated"
+    );
+}
+
 #[tokio::test]
 async fn local_listener_rejects_dns_rebinding_host_before_serving_token() {
     let core = common::TestCore::spawn().await;
