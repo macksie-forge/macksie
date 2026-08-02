@@ -12,7 +12,7 @@ In a world of centralized platforms and algorithmic feeds, Macksie is a return t
 
 Macksie is in an early, active development phase.
 
-- **Core Protocol:** Functional. The Rust codebase is ~12,700 lines with 318 unit tests and zero `unsafe` code.
+- **Core Protocol:** Functional. The Rust codebase is ~12,700 lines with 329 unit tests and zero `unsafe` code.
 - **Wards:** Most Wards are placeholders. Only a few are live.
 - **Readiness:** The system readiness sweep (`scripts/prime-directive.sh`) reports 27 passed, 0 failed, 0 gaps, 1 skipped (cross-surface runtime interop).
 - **Architecture:** The core HTTP API runs on port 7331 (loopback) and 7332 (LAN/Tailscale). Local API requires a bearer token; LAN listener uses TLS.

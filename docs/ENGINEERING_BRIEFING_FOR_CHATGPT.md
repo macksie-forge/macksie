@@ -189,7 +189,7 @@ opaque fragments. Storage peers hold fragments only, never object keys.
 cd ~/macksie/core
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings   # zero warnings today
-cargo test --all-targets                     # 318 tests, all green
+cargo test --all-targets                     # 329 tests, all green
 cargo build --release
 ```
 
@@ -209,7 +209,7 @@ runtime interop (needs a real APK and booted ISO/VM).
 
 ### Working
 
-- Full Rust Core with 62 HTTP routes across local and LAN listeners
+- Full Rust Core with 69 HTTP routes across local and LAN listeners
 - Kin protocol: grants, revocations, signed events, capability registry
 - Continuity ledger + replicator (10-step drill passes standalone)
 - Bearer-token auth on local API (new: 10-fail/60s rate-limit, 429+Retry-After)
@@ -217,7 +217,7 @@ runtime interop (needs a real APK and booted ISO/VM).
 - 10-node mesh over loopback broadcast (configurable `mesh_announce_address/port`)
 - Filesystem perms: state dir 0700, all files 0600, all sensitive writers
   route through `paths::write_private_file`
-- 318 unit/integration tests, zero unsafe code, zero TODOs, zero clippy warnings
+- 329 unit/integration tests, zero unsafe code, zero TODOs, zero clippy warnings
 - `scripts/prime-directive.sh` — 27/27 PASS
 
 ### Partial

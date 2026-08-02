@@ -1,382 +1,227 @@
 # Generated Inventory
-Generated on: Sat Aug  1 08:35:18 PM CDT 2026
+
+_Generated on 2026-08-02T02:26:00Z from commit 70f29d4._
 
 ## Route Inventory
-| Method | Path | File:Line | Routers | Auth | Signed |
-|--------|------|-----------|---------|------|--------|
-27:        .route("/api/v1/pic/albums/{album_id}", get(get_album_local))
-28:        .route("/api/v1/pic/albums/read", post(read_album_signed))
-29:        .route("/api/v1/pic/albums/read-kin", post(read_album_from_kin))
-30:        .route("/api/v1/pic/albums/test", get(get_test_album_local))
-109:        .route("/api/v1/pic/albums/read", post(read_album_signed))
-110:        .route("/api/v1/pic/albums/read-kin", post(read_album_from_kin))
-49:        .route("/api/v1/plaza/topics", get(list_plaza_topics))
-28:        .route("/api/v1/governance/votes", post(cast_vote))
-33:        .route("/api/v1/governance/blocks", post(create_block_event))
-42:        .route("/api/v1/governance/charters/{charter_id}", get(get_charter))
-55:        .route("/api/v1/governance/appeals/{appeal_id}", get(get_appeal))
-44:        .route("/api/v1/sanctuary/status", get(get_sanctuary_status))
-45:        .route("/api/v1/sync/pull", post(post_sync_pull))
-50:        .route("/api/v1/files/{file_id}/content", get(get_file_content))
-51:        .route("/api/v1/files/list", post(list_files_signed))
-52:        .route("/api/v1/files/upload", post(upload_file_signed))
-53:        .route("/api/v1/files/download", post(download_file_signed))
-59:        .route("/api/v1/sync/pull", post(post_sync_pull))
-60:        .route("/api/v1/files/list", post(list_files_signed))
-61:        .route("/api/v1/files/upload", post(upload_file_signed))
-62:        .route("/api/v1/files/download", post(download_file_signed))
-21:        .route("/api/v1/mesh/peers", get(get_mesh_peers))
-26:        .route("/api/v1/protocol/discover", post(post_protocol_discover))
-36:        .route("/api/v1/protocol/announce", get(get_protocol_announce))
-37:        .route("/api/v1/protocol/reconcile", post(post_protocol_reconcile))
-38:        .route("/api/v1/protocol/relay", post(post_protocol_relay))
-39:        .route("/api/v1/protocol/info", get(get_protocol_info))
-14:        .route("/api/v1/auth/rotate", post(rotate_token))
-19:        .route("/api/v1/guilds", get(list_guilds).post(create_guild))
-49:        .route("/api/v1/federation/kin/pull", post(post_federated_kin_pull))
-50:        .route("/api/v1/kin/delivery-status", get(get_kin_delivery_status))
-51:        .route("/api/v1/kin/glass", post(issue_kin_glass_receipt))
-60:        .route("/api/v1/kin/revocations", get(list_kin_revocations))
-69:        .route("/api/v1/kin/relationships/end", post(end_kin_relationship))
-138:        .route("/api/v1/federation/kin/pull", post(post_federated_kin_pull))
-31:        .route("/api/v1/harp/tracks", get(list_tracks).post(create_track))
-32:        .route("/api/v1/harp/queue", get(get_queue).post(append_to_queue))
-38:        .route("/", get(local_root))
-39:        .route("/health", get(health))
-40:        .route("/identity", get(get_identity))
-41:        .route("/device", get(get_device))
-42:        .route("/api/v1/health", get(health))
-43:        .route("/api/v1/identity", get(get_identity))
-44:        .route("/api/v1/device", get(get_device))
-45:        .route("/api/v1/network", get(get_network))
-46:        .route("/api/v1/notifications", get(list_notifications))
-63:        .route("/api/v1/calendar/pending", get(list_calendar_pending))
-64:        .route("/api/v1/calendar/bills", get(list_calendar_bills))
-65:        .route("/iptv", get(iptv_root))
-66:        .route("/api/v1/iptv/catalog", post(iptv_catalog))
-76:        .route("/", get(lan_root))
-77:        .route("/api/v1/health", get(health))
-39:        .route("/api/v1/com/key", post(publish_key).get(list_keys))
-40:        .route("/api/v1/com/key/{identity}", get(lookup_key))
-41:        .route("/api/v1/com/encrypt", post(com_encrypt))
-42:        .route("/api/v1/com/decrypt", post(com_decrypt))
-43:        .route("/api/v1/com/send", post(com_send))
-44:        .route("/api/v1/pairing/info", get(get_pairing_info))
-45:        .route("/api/v1/pairing/start", post(start_pairing))
-50:        .route("/api/v1/pairing/approve", post(approve_pairing))
-51:        .route("/api/v1/trusted-devices", get(get_trusted_devices))
-52:        .route("/api/v1/messages", get(get_messages).post(post_message))
-53:        .route("/api/v1/federation/messages", post(post_federated_message))
-54:        .route("/api/v1/federation/send", post(post_federation_send))
-63:        .route("/api/v1/pairing/info", get(get_pairing_info))
-68:        .route("/api/v1/pairing/approve", post(approve_pairing))
-69:        .route("/api/v1/messages", post(post_message))
-70:        .route("/api/v1/federation/messages", post(post_federated_message))
-71:        .route("/api/v1/federation/send", post(post_federation_send))
+
+Every `.route(...)` registration in `core/src/routes/*.rs` and
+`core/src/server.rs`.
+
+| Method | Path | Source | Routers | Auth | Signed |
+|--------|------|--------|---------|------|--------|
+| POST | `/api/v1/auth/rotate` | `core/src/routes/auth.rs:14` | local | bearer | no |
+| GET,POST | `/api/v1/com/key` | `core/src/routes/com.rs:39` | local | bearer | no |
+| GET | `/api/v1/com/key/{identity}` | `core/src/routes/com.rs:40` | local | bearer | no |
+| POST | `/api/v1/com/encrypt` | `core/src/routes/com.rs:41` | local | bearer | no |
+| POST | `/api/v1/com/decrypt` | `core/src/routes/com.rs:42` | local | bearer | no |
+| POST | `/api/v1/com/send` | `core/src/routes/com.rs:43` | local | bearer | no |
+| GET | `/api/v1/pairing/info` | `core/src/routes/com.rs:44` | local | bearer | no |
+| POST | `/api/v1/pairing/start` | `core/src/routes/com.rs:45` | local | bearer | no |
+| POST | `/api/v1/pairing/approve` | `core/src/routes/com.rs:50` | local | bearer | no |
+| GET | `/api/v1/trusted-devices` | `core/src/routes/com.rs:51` | local | bearer | no |
+| GET,POST | `/api/v1/messages` | `core/src/routes/com.rs:52` | local | bearer | no |
+| POST | `/api/v1/federation/messages` | `core/src/routes/com.rs:53` | local | none | no |
+| POST | `/api/v1/federation/send` | `core/src/routes/com.rs:54` | local | bearer | no |
+| GET | `/api/v1/pairing/info` | `core/src/routes/com.rs:63` | local | bearer | no |
+| POST | `/api/v1/pairing/approve` | `core/src/routes/com.rs:68` | local | bearer | no |
+| POST | `/api/v1/messages` | `core/src/routes/com.rs:69` | local | bearer | no |
+| POST | `/api/v1/federation/messages` | `core/src/routes/com.rs:70` | local | none | no |
+| POST | `/api/v1/federation/send` | `core/src/routes/com.rs:71` | local | bearer | no |
+| POST | `/api/v1/governance/votes` | `core/src/routes/governance.rs:28` | local | bearer | no |
+| POST | `/api/v1/governance/blocks` | `core/src/routes/governance.rs:33` | local | bearer | no |
+| GET | `/api/v1/governance/charters/{charter_id}` | `core/src/routes/governance.rs:42` | local | bearer | no |
+| GET | `/api/v1/governance/appeals/{appeal_id}` | `core/src/routes/governance.rs:55` | local | bearer | no |
+| GET,POST | `/api/v1/guilds` | `core/src/routes/guild.rs:19` | local | bearer | no |
+| GET,POST | `/api/v1/harp/tracks` | `core/src/routes/harp.rs:31` | local | bearer | no |
+| GET,POST | `/api/v1/harp/queue` | `core/src/routes/harp.rs:32` | local | bearer | no |
+| POST | `/api/v1/federation/kin/pull` | `core/src/routes/kin.rs:49` | local | none | no |
+| GET | `/api/v1/kin/delivery-status` | `core/src/routes/kin.rs:50` | local | bearer | no |
+| POST | `/api/v1/kin/glass` | `core/src/routes/kin.rs:51` | local | bearer | no |
+| GET | `/api/v1/kin/revocations` | `core/src/routes/kin.rs:60` | local | bearer | no |
+| POST | `/api/v1/kin/relationships/end` | `core/src/routes/kin.rs:69` | local | bearer | no |
+| POST | `/api/v1/federation/kin/pull` | `core/src/routes/kin.rs:138` | local | none | no |
+| GET | `/api/v1/mesh/peers` | `core/src/routes/mesh.rs:21` | local | bearer | no |
+| GET | `/api/v1/pic/albums/{album_id}` | `core/src/routes/pic.rs:27` | local | bearer | no |
+| POST | `/api/v1/pic/albums/read` | `core/src/routes/pic.rs:28` | local | bearer | no |
+| POST | `/api/v1/pic/albums/read-kin` | `core/src/routes/pic.rs:29` | local | bearer | no |
+| GET | `/api/v1/pic/albums/test` | `core/src/routes/pic.rs:30` | local | bearer | no |
+| POST | `/api/v1/pic/albums/read` | `core/src/routes/pic.rs:109` | local | bearer | no |
+| POST | `/api/v1/pic/albums/read-kin` | `core/src/routes/pic.rs:110` | local | bearer | no |
+| GET | `/api/v1/plaza/topics` | `core/src/routes/plaza.rs:49` | local | bearer | no |
+| POST | `/api/v1/protocol/discover` | `core/src/routes/protocol.rs:26` | local | bearer | no |
+| GET | `/api/v1/protocol/announce` | `core/src/routes/protocol.rs:36` | local | bearer | no |
+| POST | `/api/v1/protocol/reconcile` | `core/src/routes/protocol.rs:37` | local | bearer | no |
+| POST | `/api/v1/protocol/relay` | `core/src/routes/protocol.rs:38` | local | bearer | no |
+| GET | `/api/v1/protocol/info` | `core/src/routes/protocol.rs:39` | local | bearer | no |
+| GET | `/api/v1/sanctuary/status` | `core/src/routes/sanctuary.rs:44` | local | bearer | no |
+| POST | `/api/v1/sync/pull` | `core/src/routes/sanctuary.rs:45` | local | bearer | no |
+| GET | `/api/v1/files/{file_id}/content` | `core/src/routes/sanctuary.rs:50` | local | bearer | no |
+| POST | `/api/v1/files/list` | `core/src/routes/sanctuary.rs:51` | local | bearer | no |
+| POST | `/api/v1/files/upload` | `core/src/routes/sanctuary.rs:52` | local | bearer | no |
+| POST | `/api/v1/files/download` | `core/src/routes/sanctuary.rs:53` | local | bearer | no |
+| POST | `/api/v1/sync/pull` | `core/src/routes/sanctuary.rs:59` | local | bearer | no |
+| POST | `/api/v1/files/list` | `core/src/routes/sanctuary.rs:60` | local | bearer | no |
+| POST | `/api/v1/files/upload` | `core/src/routes/sanctuary.rs:61` | local | bearer | no |
+| POST | `/api/v1/files/download` | `core/src/routes/sanctuary.rs:62` | local | bearer | no |
+| GET | `/` | `core/src/routes/system.rs:39` | local | none | no |
+| GET | `/health` | `core/src/routes/system.rs:40` | local | none | no |
+| GET | `/identity` | `core/src/routes/system.rs:41` | local | bearer | no |
+| GET | `/device` | `core/src/routes/system.rs:42` | local | bearer | no |
+| GET | `/api/v1/health` | `core/src/routes/system.rs:43` | local | none | no |
+| GET | `/api/v1/identity` | `core/src/routes/system.rs:44` | local | bearer | no |
+| GET | `/api/v1/device` | `core/src/routes/system.rs:45` | local | bearer | no |
+| GET | `/api/v1/network` | `core/src/routes/system.rs:46` | local | bearer | no |
+| GET | `/api/v1/notifications` | `core/src/routes/system.rs:47` | local | bearer | no |
+| GET | `/api/v1/calendar/pending` | `core/src/routes/system.rs:64` | local | bearer | no |
+| GET | `/api/v1/calendar/bills` | `core/src/routes/system.rs:65` | local | bearer | no |
+| GET | `/iptv` | `core/src/routes/system.rs:66` | local | none | no |
+| POST | `/api/v1/iptv/catalog` | `core/src/routes/system.rs:67` | local | bearer | no |
+| GET | `/` | `core/src/routes/system.rs:77` | local | none | no |
+| GET | `/api/v1/health` | `core/src/routes/system.rs:78` | local | none | no |
+
+_69 route registrations._
 
 ## Capability Inventory
-Capability count matches: 10
+
+| Source | Count |
+|--------|------:|
+| `core/src/kin.rs:enum Capability` | 10 |
+| `protocol/KIN.md` (registry list) | 10 |
+
+### Capabilities in code
+
+```
+ComMessageSend
+ComMessageReceive
+ComKeyRead
+PresenceRead
+PicAlbumRead
+PicAlbumContribute
+FilesResourceRead
+BackupFragmentStore
+BackupRestoreAssist
+RecoveryGuardianParticipate
+```
 
 ## Ward Readiness Matrix
-| Ward | Status | Backend | Desktop Render | Integration Tests |
-|------|--------|---------|----------------|--------------------|
+
+| Ward | Slug | Status | Backend | Desktop Render | Integration Tests |
+|------|------|--------|---------|----------------|-------------------|
+| Manor | manor | LIVE | no | yes | no |
+| Plaza | plaza | LIVE | yes | no | yes |
+| Herald | herald | IN DEVELOPMENT | no | no | no |
+| Portrait | portrait | IN DEVELOPMENT | no | yes | no |
+| Court | court | IN DEVELOPMENT | no | no | no |
+| Vault | vault | IN DEVELOPMENT | no | yes | no |
+| Sanctuary | sanctuary | IN DEVELOPMENT | yes | no | no |
+| Beacon | beacon | IN DEVELOPMENT | no | no | yes |
+| Harp | harp | IN DEVELOPMENT | yes | no | no |
+| Ivy | ivy | COMING SOON | no | no | no |
+| Treasury | treasury | COMING SOON | no | no | no |
+| Patronage | patronage | COMING SOON | no | no | no |
+| Faire | faire | COMING SOON | no | no | no |
+| Guild | guild | IN DEVELOPMENT | yes | no | no |
+| Melee | melee | IN DEVELOPMENT | yes | no | no |
+| Sentinel | sentinel | IN DEVELOPMENT | no | no | no |
+| Chronicle | chronicle | IN DEVELOPMENT | no | no | no |
+| Forge | forge | INTEGRATION IN DEVELOPMENT | no | no | yes |
 
 ## State-File Permission Inventory
-| Path | Mode |
-|------|------|
 
-## Protocol/Schema Versions
-| Version | Source |
-|---------|--------|
+Every call site of `write_private_file` / `write_private_file_atomic`
+(0600) and every `from_mode(0o700)` directory-mode call.
+
+| Path | Mode | Source |
+|------|------|--------|
+| `{backup_json}\n` | 0600 | `core/src/backup.rs:103` |
+| `device.json` | 0600 | `core/src/backup.rs:156` |
+| `identity.json` | 0600 | `core/src/backup.rs:155` |
+| `loosen directory` | 0700 | `core/src/paths.rs:139` |
+| `new-complete-value` | 0600 | `core/src/paths.rs:176` |
+| `old` | 0600 | `core/src/paths.rs:174` |
+| `private` | 0600 | `core/src/paths.rs:161` |
+| `(runtime)` | 0600 | `core/src/backup.rs:157` |
+| `(runtime)` | 0600 | `core/src/backup.rs:4` |
+| `(runtime)` | 0600 | `core/src/config.rs:3` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:1163` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:1182` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:1319` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:3` |
+| `(runtime)` | 0600 | `core/src/device.rs:3` |
+| `(runtime)` | 0600 | `core/src/guild.rs:11` |
+| `(runtime)` | 0600 | `core/src/guild.rs:313` |
+| `(runtime)` | 0600 | `core/src/identity.rs:3` |
+| `(runtime)` | 0600 | `core/src/mesh.rs:19` |
+| `(runtime)` | 0600 | `core/src/mesh.rs:239` |
+| `(runtime)` | 0600 | `core/src/paths.rs:14` |
+| `(runtime)` | 0600 | `core/src/paths.rs:37` |
+| `(runtime)` | 0600 | `core/src/pic.rs:128` |
+| `(runtime)` | 0600 | `core/src/pic.rs:13` |
+| `(runtime)` | 0700 | `core/src/paths.rs:91` |
+| `(runtime)` | 0700 | `core/src/platform_secret.rs:217` |
+| `(runtime)` | 0700 | `core/src/security_log.rs:164` |
+| `{serialized}\n` | 0600 | `core/src/crypto.rs:709` |
+| `{text}\n` | 0600 | `core/src/config.rs:147` |
+| `{text}\n` | 0600 | `core/src/device.rs:55` |
+| `{text}\n` | 0600 | `core/src/identity.rs:78` |
+
+## Protocol / Schema Versions
+
+| Constant | Value | Source |
+|----------|------:|--------|
+| `protocol_version` | 1 | `core/src/com.rs:128` |
+| `protocol_version` | 1 | `core/src/crypto.rs:920` |
+| `protocol_version` | 1 | `core/src/federation.rs:240` |
+| `protocol_version` | 1 | `core/src/federation.rs:421` |
+| `protocol_version` | 1 | `core/src/federation.rs:432` |
+| `protocol_version` | 1 | `core/src/federation.rs:47` |
+| `protocol_version` | 1 | `core/src/federation.rs:838` |
+| `protocol_version` | 1 | `core/src/federation.rs:916` |
+| `protocol_version` | 1 | `core/src/federation.rs:949` |
+| `protocol_version` | 1 | `core/src/files.rs:594` |
+| `protocol_version` | 1 | `core/src/files.rs:623` |
+| `protocol_version` | 1 | `core/src/governance.rs:375` |
+| `protocol_version` | 1 | `core/src/governance.rs:457` |
+| `protocol_version` | 1 | `core/src/governance.rs:604` |
+| `protocol_version` | 1 | `core/src/governance.rs:645` |
+| `protocol_version` | 1 | `core/src/melee.rs:440` |
+| `protocol_version` | 1 | `core/src/melee.rs:471` |
+| `protocol_version` | 1 | `core/src/mesh.rs:679` |
+| `protocol_version` | 1 | `core/src/message.rs:199` |
+| `protocol_version` | 1 | `core/src/message.rs:250` |
+| `protocol_version` | 1 | `core/src/message.rs:411` |
+| `protocol_version` | 1 | `core/src/message.rs:514` |
+| `protocol_version` | 1 | `core/src/pairing.rs:174` |
+| `protocol_version` | 1 | `core/src/pairing.rs:326` |
+| `protocol_version` | 1 | `core/src/pic.rs:618` |
+| `protocol_version` | 1 | `core/src/pic.rs:680` |
+| `protocol_version` | 1 | `core/src/pic.rs:796` |
+| `protocol_version` | 1 | `core/src/routes/com.rs:262` |
+| `protocol_version` | 1 | `core/src/routes/harp.rs:184` |
+| `protocol_version` | 1 | `core/src/server.rs:861` |
+| `protocol_version` | 1 | `core/src/server.rs:883` |
+| `protocol_version` | 1 | `core/src/server.rs:905` |
+| `protocol_version` | 1 | `core/src/server.rs:928` |
+| `protocol_version` | 1 | `core/src/sync.rs:104` |
+| `protocol_version` | 1 | `core/src/sync.rs:318` |
+| `protocol_version` | 1 | `core/src/sync.rs:63` |
+| `protocol_version` | 3 | `core/src/mesh.rs:367` |
 
 ## Test Count
-Tests: N/A
-OPMENT | No | No | No |
-| Court (court) | IN DEVELOPMENT | No | No | No |
-| Vault (vault) | IN DEVELOPMENT | No | No | No |
-| Sanctuary (sanctuary) | IN DEVELOPMENT | Yes | No | No |
-| Beacon (beacon) | IN DEVELOPMENT | No | No | No |
-| Harp (harp) | IN DEVELOPMENT | Yes | No | No |
-| Ivy (ivy) | COMING SOON | No | No | No |
-| Treasury (treasury) | COMING SOON | No | No | No |
-| Patronage (patronage) | COMING SOON | No | No | No |
-| Faire (faire) | COMING SOON | No | No | No |
-| Guild (guild) | IN DEVELOPMENT | Yes | No | No |
-| Melee (melee) | IN DEVELOPMENT | Yes | No | No |
-| Sentinel (sentinel) | IN DEVELOPMENT | No | No | No |
-| Chronicle (chronicle) | IN DEVELOPMENT | No | No | No |
-| Forge (forge) | INTEGRATION IN DEVELOPMENT | No | No | No |
-pub(crate) fn write_private_file(path: &Path, contents: impl AsRef<[u8]>) -> AppResult<()> {
-pub(crate) fn write_private_file_atomic(path: &Path, contents: impl AsRef<[u8]>) -> AppResult<()> {
-        write_private_file(&file, b"private").expect("write private file");
-        write_private_file(&file, b"old").expect("write old value");
-        write_private_file_atomic(&file, b"new-complete-value").expect("atomic replace");
-core/src/calendar.rs| 1 |   |
-core/src/calendar.rs:    pub protocol_version: u8,
-core/src/calendar.rs:    protocol_version: u8,
-core/src/calendar.rs:            protocol_version: CALENDAR_PROTOCOL_VERSION,
-core/src/calendar.rs:            protocol_version: self.protocol_version,
-core/src/compute.rs| 1 |   |
-core/src/compute.rs:    pub protocol_version: u8,
-core/src/compute.rs:    protocol_version: u8,
-core/src/compute.rs:            protocol_version: COMPUTE_PROTOCOL_VERSION,
-core/src/compute.rs:        require_version_and_uuid(self.protocol_version, &self.offer_id, "offer")?;
-core/src/compute.rs:            protocol_version: self.protocol_version,
-core/src/compute.rs:    pub protocol_version: u8,
-core/src/compute.rs:    protocol_version: u8,
-core/src/compute.rs:            protocol_version: COMPUTE_PROTOCOL_VERSION,
-core/src/compute.rs:        require_version_and_uuid(self.protocol_version, &self.job_id, "job")?;
-core/src/compute.rs:            protocol_version: self.protocol_version,
-core/src/compute.rs:    if version != COMPUTE_PROTOCOL_VERSION {
-core/src/crypto.rs:    pub protocol_version: u8,
-core/src/crypto.rs| 1 |   |
-core/src/crypto.rs| 1 |   |
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs| 1 |   |
-core/src/federation.rs:    pub protocol_version: u8,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs:            protocol_version: self.protocol_version,
-core/src/federation.rs:    pub protocol_version: u8,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs| 1 |   |
-core/src/federation.rs:        let protocol_version = if tls_certificate_sha256.is_some() {
-core/src/federation.rs:            protocol_version,
-core/src/federation.rs:            protocol_version,
-core/src/federation.rs| 1 |   |
-core/src/federation.rs| 1 |   |
-core/src/federation.rs| 1 |   |
-core/src/federation.rs:        protocol_version: message.protocol_version,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs:    protocol_version: u8,
-core/src/federation.rs:    match (protocol_version, tls_certificate_sha256) {
-core/src/federation.rs:            protocol_version,
-core/src/federation.rs:            protocol_version,
-core/src/federation.rs:            br#"{"protocol_version":1,"identity":"maxwell.macksie.com","requesting_device_id":"phone-main","requested_at_unix":1785583200}"#,
-core/src/federation.rs| 1 |   |
-core/src/federation.rs:            protocol_version: message.protocol_version,
-core/src/federation.rs:            protocol_version: message.protocol_version,
-core/src/federation.rs| 1 |   |
-core/src/federation.rs:            protocol_version: request.protocol_version,
-core/src/federation.rs| 1 |   |
-core/src/federation.rs:            protocol_version: request.protocol_version,
-core/src/files.rs:    pub protocol_version: u8,
-core/src/files.rs:    protocol_version: u8,
-core/src/files.rs| 1 |   |
-core/src/files.rs:            protocol_version: self.protocol_version,
-core/src/files.rs:    pub protocol_version: u8,
-core/src/files.rs:    protocol_version: u8,
-core/src/files.rs| 1 |   |
-core/src/files.rs:            protocol_version: self.protocol_version,
-core/src/files.rs:    pub protocol_version: u8,
-core/src/files.rs:    protocol_version: u8,
-core/src/files.rs| 1 |   |
-core/src/files.rs:            protocol_version: self.protocol_version,
-core/src/files.rs| 1 |   |
-core/src/files.rs:            protocol_version: request.protocol_version,
-core/src/files.rs| 1 |   |
-core/src/files.rs:            protocol_version: request.protocol_version,
-core/src/governance.rs:    protocol_version: u8,
-core/src/governance.rs:    protocol_version: u8,
-core/src/governance.rs:    protocol_version: u8,
-core/src/governance.rs| 1 |   |
-core/src/governance.rs| 1 |   |
-core/src/governance.rs| 1 |   |
-core/src/governance.rs| 1 |   |
-core/src/message.rs:    pub protocol_version: u8,
-core/src/message.rs:    pub protocol_version: u8,
-core/src/message.rs:    protocol_version: u8,
-core/src/message.rs| 1 |   |
-core/src/message.rs:            protocol_version: request.protocol_version,
-core/src/message.rs| 1 |   |
-core/src/message.rs| 1 |   |
-core/src/message.rs:        protocol_version: request.protocol_version,
-core/src/message.rs| 1 |   |
-core/src/message.rs| 1 |   |
-core/src/pairing.rs:    pub protocol_version: u8,
-core/src/pairing.rs:    protocol_version: u8,
-core/src/pairing.rs| 1 |   |
-core/src/pairing.rs| 1 |   |
-core/src/pairing.rs| 1 |   |
-core/src/pic.rs:    pub protocol_version: u8,
-core/src/pic.rs:    pub protocol_version: u8,
-core/src/pic.rs:    protocol_version: u8,
-core/src/pic.rs:    protocol_version: u8,
-core/src/pic.rs| 1 |   |
-core/src/pic.rs:            protocol_version: self.protocol_version,
-core/src/pic.rs| 1 |   |
-core/src/pic.rs:            protocol_version: self.protocol_version,
-core/src/pic.rs:        Grant, KIN_PROTOCOL_VERSION, RelationshipDecision, RelationshipProposal,
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/pic.rs| 1 |   |
-core/src/pic.rs:            protocol_version: request.protocol_version,
-core/src/pic.rs| 1 |   |
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/pic.rs| 1 |   |
-core/src/pic.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/plaza.rs| 1 |   |
-core/src/plaza.rs:    pub protocol_version: u8,
-core/src/plaza.rs:    protocol_version: u8,
-core/src/plaza.rs:            protocol_version: PLAZA_PROTOCOL_VERSION,
-core/src/plaza.rs:            protocol_version: self.protocol_version,
-core/src/plaza.rs:    pub protocol_version: u8,
-core/src/plaza.rs:    protocol_version: u8,
-core/src/plaza.rs:            protocol_version: PLAZA_PROTOCOL_VERSION,
-core/src/plaza.rs:            protocol_version: self.protocol_version,
-core/src/plaza.rs:    pub protocol_version: u8,
-core/src/plaza.rs:    protocol_version: u8,
-core/src/plaza.rs:            protocol_version: PLAZA_PROTOCOL_VERSION,
-core/src/plaza.rs:            protocol_version: self.protocol_version,
-core/src/plaza.rs:    pub protocol_version: u8,
-core/src/plaza.rs:    protocol_version: u8,
-core/src/plaza.rs:            protocol_version: PLAZA_PROTOCOL_VERSION,
-core/src/plaza.rs:            protocol_version: self.protocol_version,
-core/src/protocol.rs| 1 |   |
-core/src/protocol.rs:            protocol: MACKSIE_PROTOCOL_VERSION,
-core/src/protocol.rs:        if self.protocol != MACKSIE_PROTOCOL_VERSION {
-core/src/protocol.rs:        assert_eq!(envelope.protocol, MACKSIE_PROTOCOL_VERSION);
-core/src/value.rs| 1 |   |
-core/src/value.rs:    pub protocol_version: u8,
-core/src/value.rs:    protocol_version: u8,
-core/src/value.rs:            protocol_version: VALUE_PROTOCOL_VERSION,
-core/src/value.rs:        if self.protocol_version != VALUE_PROTOCOL_VERSION {
-core/src/value.rs:            protocol_version: self.protocol_version,
-core/src/value.rs:    pub protocol_version: u8,
-core/src/value.rs:    protocol_version: u8,
-core/src/value.rs:            protocol_version: VALUE_PROTOCOL_VERSION,
-core/src/value.rs:        if self.protocol_version != VALUE_PROTOCOL_VERSION {
-core/src/value.rs:            protocol_version: self.protocol_version,
-core/src/outbox.rs:        Grant, KIN_PROTOCOL_VERSION, RelationshipEnding, RelationshipProposal,
-core/src/outbox.rs:    frame(&mut proof, &[KIN_PROTOCOL_VERSION]);
-core/src/routes/pic.rs:    kin::{Capability, Grant, KIN_PROTOCOL_VERSION},
-core/src/routes/pic.rs:        protocol_version: KIN_PROTOCOL_VERSION,
-core/src/routes/protocol.rs:        MACKSIE_PROTOCOL_VERSION, MacksieEnvelope, MessageType, NodeManifest, ReconcilePayload,
-core/src/routes/protocol.rs:        "version": MACKSIE_PROTOCOL_VERSION,
-core/src/routes/kin.rs:        AuthorizationRequest, Capability, Grant, KIN_PROTOCOL_VERSION, RelationshipDecision,
-core/src/routes/kin.rs:        protocol_version: KIN_PROTOCOL_VERSION,
-core/src/routes/kin.rs:        protocol_version: KIN_PROTOCOL_VERSION,
-core/src/routes/kin.rs:        protocol_version: KIN_PROTOCOL_VERSION,
-core/src/routes/kin.rs:        protocol_version: KIN_PROTOCOL_VERSION,
-core/src/routes/kin.rs:        protocol_version: KIN_PROTOCOL_VERSION,
-core/src/routes/harp.rs| 1 |   |
-core/src/routes/com.rs:    pub(crate) protocol_version: u8,
-core/src/routes/com.rs| 1 |   |
-core/src/replicator.rs:use crate::continuity::{CONTINUITY_PROTOCOL_VERSION, ErasureParameters, ResourceManifest};
-core/src/replicator.rs:        protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/guild.rs| 1 |   |
-core/src/guild.rs:    pub protocol_version: u8,
-core/src/guild.rs:            protocol_version: GUILD_PROTOCOL_VERSION,
-core/src/guild.rs:        item.protocol_version,
-core/src/guild.rs:        GUILD_PROTOCOL_VERSION,
-core/src/guild.rs:        GUILD_PROTOCOL_VERSION,
-core/src/tls.rs:        .with_safe_default_protocol_versions()
-core/src/melee.rs:    pub protocol_version: u8,
-core/src/melee.rs:    protocol_version: u8,
-core/src/melee.rs| 1 |   |
-core/src/melee.rs:            protocol_version: self.protocol_version,
-core/src/melee.rs:    pub protocol_version: u8,
-core/src/melee.rs:    protocol_version: u8,
-core/src/melee.rs| 1 |   |
-core/src/melee.rs:            protocol_version: self.protocol_version,
-core/src/melee.rs| 1 |   |
-core/src/melee.rs:            protocol_version: request.protocol_version,
-core/src/melee.rs| 1 |   |
-core/src/melee.rs:            protocol_version: request.protocol_version,
-core/src/mesh.rs:    protocol_version: u8,
-core/src/mesh.rs:    protocol_version: u8,
-core/src/mesh.rs:    protocol_version: u8,
-core/src/mesh.rs:    protocol_version: u8,
-core/src/mesh.rs| 3 | = |
-core/src/mesh.rs:            self.protocol_version,
-core/src/mesh.rs:        announcement.protocol_version,
-core/src/mesh.rs:            protocol_version: announcement.protocol_version,
-core/src/mesh.rs:            protocol_version: announcement.protocol_version,
-core/src/mesh.rs:            protocol_version: announcement.protocol_version,
-core/src/mesh.rs| 3 |   |
-core/src/mesh.rs| 1 |   |
-core/src/mesh.rs| 3 |   |
-core/src/sync.rs:    pub protocol_version: u8,
-core/src/sync.rs:    protocol_version: u8,
-core/src/sync.rs| 1 |   |
-core/src/sync.rs| 1 |   |
-core/src/sync.rs| 1 |   |
-core/src/sync.rs| 1 |   |
-core/src/harp.rs| 1 |   |
-core/src/harp.rs:    pub protocol_version: u8,
-core/src/harp.rs:    protocol_version: u8,
-core/src/harp.rs:            protocol_version: HARP_PROTOCOL_VERSION,
-core/src/harp.rs:            protocol_version: self.protocol_version,
-core/src/continuity.rs| 1 |   |
-core/src/continuity.rs:    pub protocol_version: u8,
-core/src/continuity.rs:        if self.protocol_version != CONTINUITY_PROTOCOL_VERSION {
-core/src/continuity.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/continuity.rs:    pub protocol_version: u8,
-core/src/continuity.rs:    pub protocol_version: u8,
-core/src/continuity.rs:        if self.protocol_version != CONTINUITY_PROTOCOL_VERSION {
-core/src/continuity.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/continuity.rs:    pub protocol_version: u8,
-core/src/continuity.rs:        if self.protocol_version != CONTINUITY_PROTOCOL_VERSION {
-core/src/continuity.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/continuity.rs:            protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:        if event.protocol_version != CONTINUITY_PROTOCOL_VERSION {
-core/src/continuity.rs:            protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:        if tombstone.protocol_version != CONTINUITY_PROTOCOL_VERSION {
-core/src/continuity.rs:            protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:        protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:        protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:            protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:            protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/continuity.rs:            protocol_version: CONTINUITY_PROTOCOL_VERSION,
-core/src/server.rs:            AuthorizationRequest, Capability, Decision, Denial, Grant, KIN_PROTOCOL_VERSION,
-core/src/server.rs| 1 |   |
-core/src/server.rs| 1 |   |
-core/src/server.rs| 1 |   |
-core/src/server.rs| 1 |   |
-core/src/server.rs| 1 |   |
-core/src/server.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/server.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/server.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/server.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs| 1 |   |
-core/src/kin.rs:    pub protocol_version: u8,
-core/src/kin.rs:    pub protocol_version: u8,
-core/src/kin.rs:    pub protocol_version: u8,
-core/src/kin.rs:    pub protocol_version: u8,
-core/src/kin.rs:    pub protocol_version: u8,
-core/src/kin.rs:    protocol_version: u8,
-core/src/kin.rs:        if self.protocol_version != KIN_PROTOCOL_VERSION {
-core/src/kin.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/kin.rs:        if self.protocol_version != KIN_PROTOCOL_VERSION {
-core/src/kin.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/kin.rs:        if self.protocol_version != KIN_PROTOCOL_VERSION {
-core/src/kin.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/kin.rs:        if self.protocol_version != KIN_PROTOCOL_VERSION {
-core/src/kin.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/kin.rs:        if self.protocol_version != KIN_PROTOCOL_VERSION {
-core/src/kin.rs:        frame(&mut proof, &[self.protocol_version]);
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:        if self.protocol_version != KIN_PROTOCOL_VERSION {
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:            protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/kin.rs:                protocol_version: KIN_PROTOCOL_VERSION,
-core/src/com.rs:    protocol_version: u8,
-core/src/com.rs| 1 |   |
+
+_Source: `cargo test --release`._
+
+| Binary result line | Passed | Failed | Ignored |
+|--------------------|-------:|-------:|--------:|
+| (cargo test line) | 284 | 0 | 0 |
+| (cargo test line) | 0 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 6 | 0 | 0 |
+| (cargo test line) | 12 | 0 | 0 |
+| (cargo test line) | 7 | 0 | 0 |
+| (cargo test line) | 8 | 0 | 0 |
+| (cargo test line) | 7 | 0 | 0 |
+| (cargo test line) | 0 | 0 | 0 |
+
+**Totals:** 329 passed, 0 failed, 0 ignored.
