@@ -94,6 +94,8 @@ class DeviceIdentity(context: Context) {
         Context.MODE_PRIVATE,
     )
 
+    private val deviceKeyStore = AndroidDeviceKeyStore(context)
+
     val deviceId: String
         get() {
             val existing = preferences.getString("device_id", null)
@@ -144,11 +146,10 @@ class DeviceIdentity(context: Context) {
     }
 
     fun sign(message: ByteArray): String {
-        val privateKeyData = preferences.getString("private_key", null)
-            ?: error("Macksie private key is missing")
+        val privateKeyBase64 = deviceKeyStore.unwrap()
 
         val privateKeyBytes = Base64.decode(
-            privateKeyData,
+            privateKeyBase64,
             Base64.NO_WRAP,
         )
 
@@ -170,13 +171,15 @@ class DeviceIdentity(context: Context) {
     }
 
     private fun ensureKeyPair() {
-        if (
-            preferences.contains("private_key") &&
-            preferences.contains("public_key")
-        ) {
+        // Migrate legacy plaintext key from SharedPreferences to Keystore wrapping.
+        deviceKeyStore.migrateFromPlaintext(preferences)
+
+        // If the key is already wrapped in the Keystore store, we're done.
+        if (deviceKeyStore.loadWrappedKey() != null) {
             return
         }
 
+        // No existing key — generate a new Ed25519 key pair.
         val keyPair = KeyPairGenerator
             .getInstance("Ed25519", Ed25519Provider.NAME)
             .generateKeyPair()
@@ -192,14 +195,15 @@ class DeviceIdentity(context: Context) {
             encodedPublicKey.size,
         )
 
+        // Wrap the private key with Android Keystore and store the ciphertext.
+        val privateKeyBase64 = Base64.encodeToString(
+            keyPair.private.encoded,
+            Base64.NO_WRAP,
+        )
+        deviceKeyStore.wrapAndStore(privateKeyBase64)
+
+        // Store the public key in SharedPreferences (not secret).
         preferences.edit()
-            .putString(
-                "private_key",
-                Base64.encodeToString(
-                    keyPair.private.encoded,
-                    Base64.NO_WRAP,
-                ),
-            )
             .putString(
                 "public_key",
                 Base64.encodeToString(

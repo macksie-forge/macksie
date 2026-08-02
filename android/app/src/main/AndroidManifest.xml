@@ -15,9 +15,9 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:label="Macksie"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Macksie"
-        android:usesCleartextTraffic="true">
+        android:theme="@style/Theme.Macksie">
 
         <activity
             android:name=".MainActivity"
