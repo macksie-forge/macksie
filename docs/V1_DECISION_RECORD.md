@@ -190,6 +190,13 @@ recovery.guardian.participate
 - TLS required for non-loopback addresses.
 - Per-source rate limits exist (verified in code review).
 - Hostile-LAN threat model (M-02): no route may rely on "home LAN is trusted."
+- **M-02 partial (2026-08-01).** LAN listener has per-source rate limits
+  (per `(source IP, class)`, no route unbounded), a 70 MiB router-wide body
+  cap, and an adversarial test suite (`core/tests/lan_hostile.rs`, 8 tests).
+  16 of 30 LAN routes are audited across all columns; 14 remain, and
+  `POST /api/v1/protocol/relay` is an open finding — unauthenticated fan-out
+  to every mesh peer. See `docs/SECURITY_HARDENING_NOTES.md`. **The audit is
+  not complete and this bullet must not be read as if it were.**
 
 ### Discovery (H-03)
 

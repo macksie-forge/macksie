@@ -158,6 +158,89 @@ from starting its own Core — but the result is a missing socket and an
 honest error, not a leaked token. Worth switching to a socket-presence
 check; not urgent.
 
+## M-02 — Hostile-LAN audit (PARTIAL, 2026-08-01)
+
+The LAN listener carries 30 route registrations across 8 modules. It sits
+behind no bearer token by design: federation and pairing authenticate by
+Ed25519 signature and short-lived code. Every route therefore has to hold on
+its own against a peer that can send packets to the port.
+
+**Global properties (verified):**
+
+- **Rate limiting** — `core/src/rate_limit.rs`. Per `(source IP, class)`,
+  60-second window, capped at 4096 tracked sources. Classes and allowances:
+  `Pairing` 20, `Upload` 30, `Federation` 120, `General` 240.
+  `classify_path` assigns a class to *every* path, so **no LAN route is
+  `unbounded`**.
+- **Body cap** — `DefaultBodyLimit::max(70 MiB)` on the whole LAN router
+  (`server.rs::build_lan_router`). No per-route override exists, so every
+  row's max-body is 70 MiB.
+
+### Audited routes
+
+| Route | Data class | Rate class | Replay protection | Evidence |
+|---|---|---|---|---|
+| `GET /` | public | General | n/a (no state) | `system.rs::lan_root`, serves LAN page, no token (H-02) |
+| `GET /api/v1/health` | public | General | n/a | `system.rs::health` |
+| `POST /api/v1/sync/pull` | signed | General | nonce (sig cache + freshness) | `sanctuary.rs:93` |
+| `POST /api/v1/files/list` | signed | General | nonce | `files.rs::accept_signed_request:256` |
+| `POST /api/v1/files/upload` | signed | Upload | nonce | same |
+| `POST /api/v1/files/download` | signed | General | nonce | same |
+| `POST /api/v1/melee/sessions/announce` | signed | General | nonce | `melee.rs::accept_signed_request:198` |
+| `POST /api/v1/melee/sessions/list` | signed | General | nonce | same |
+| `POST /api/v1/federation/kin/grants` | signed | Federation | nonce (`grant_id` uniqueness, permanent) | `kin.rs::accept_grant:465` |
+| `POST /api/v1/federation/kin/revocations` | signed | Federation | nonce (`revocation_id` uniqueness) | `kin.rs::accept_revocation:521` |
+| `POST /api/v1/federation/send` | paired | Federation | signature-only | `com.rs:411` — sender must be a trusted paired device |
+| `GET /api/v1/plaza/topics` | public | General | n/a (read-only) | `plaza.rs:49` |
+| `GET /api/v1/plaza/topics/{id}/posts` | public | General | n/a | `plaza.rs:51` |
+| `GET /api/v1/plaza/posts/{id}/comments` | public | General | n/a | `plaza.rs:55` |
+| `POST /api/v1/pic/albums/read` | signed | General | timestamp (5 min) | `pic.rs:181` |
+| `POST /api/v1/pic/albums/read-kin` | signed | General | timestamp (5 min) | `pic.rs:212` |
+
+**Grant resurrection — checked, does not occur.** Revocation keeps the grant
+in `grants` and adds its ID to `revoked_grants`; a replayed grant is refused
+with "Kin grant ID already exists", and `authorize` consults `revoked_grants`.
+A captured grant cannot be replayed to undo a revocation.
+
+### Finding: `POST /api/v1/protocol/relay` is an unauthenticated fan-out
+
+`protocol.rs:241` → `mesh.rs::process_relay_envelope:165`. Any LAN peer can
+post an envelope that is not addressed to this Core, and this Core will then
+send it to **every** peer in its mesh table — one inbound request becomes N
+outbound HTTP requests, each with a 3-second timeout. The inbound envelope's
+signature is not verified before forwarding, and there is no seen-envelope
+cache at this hop.
+
+Loops are bounded: `build_relay` refuses once the TTL is spent or this node
+is already in the trace. So this is amplification and resource abuse, not
+infinite recursion. At the `General` allowance of 240/minute per source, one
+peer can drive 240·N outbound requests per minute.
+
+**Not fixed — needs a decision that is not mine to make.** The contained fix
+is an envelope-ID dedupe cache plus moving relay into a stricter rate class,
+but whether an unauthenticated peer should be able to use this Core as a
+relay *at all* is a protocol question (`protocol/RELAY.md`), and the mesh
+design may intend exactly this for store-and-forward. Flagged, not improvised.
+
+### Not yet audited (14 of 30 routes)
+
+`GET /api/v1/pairing/info`, `GET /api/v1/pairing/challenge/{code}`,
+`POST /api/v1/pairing/approve`, `POST /api/v1/messages`,
+`POST /api/v1/federation/messages`, the four remaining Kin federation routes
+(`proposals`, `responses`, `endings`, `pull`),
+`GET /api/v1/plaza/troll-score/{identity}`,
+`GET /api/v1/protocol/announce`, `POST /api/v1/protocol/reconcile`,
+`GET /api/v1/protocol/info`.
+
+The Kin four almost certainly follow the same Directory-resolved-key pattern
+as `grants` and `revocations`, but that was not read, so it is not claimed.
+`plaza/troll-score/{identity}` is worth a close look: it appears to return a
+moderation score for an arbitrary identity to an unauthenticated LAN peer,
+which would be metadata disclosure of the kind §3.4 of the plan is about.
+
+`GET /api/v1/pairing/info` is the route §3.4 already flags as revealing
+identity metadata before trust; it is that task's subject, not this one's.
+
 ## Not yet addressed
 
 
