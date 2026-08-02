@@ -163,6 +163,15 @@ impl NodeConnector for CloudflareTunnelConnector {
         // Verify authorization is still valid.
         verify_hostname_authorization(&self.config.authorization, now_unix())?;
 
+        // STUB: This connector does NOT create a real tunnel.
+        // A production implementation would:
+        //   1. Spawn `cloudflared tunnel run` as a child process
+        //   2. Wait for the tunnel health check to pass
+        //   3. Verify the local origin /health endpoint responds
+        //   4. Verify an external HTTP request to the hostname succeeds
+        //   5. Only then report ConnectorState::Online
+        //
+        // Until real tunnel management is implemented, report Connecting.
         let session = ConnectorSession {
             session_id: format!(
                 "cf-{}-{}",
@@ -170,13 +179,11 @@ impl NodeConnector for CloudflareTunnelConnector {
                 now_unix()
             ),
             identity: self.config.identity.clone(),
-            state: ConnectorState::Online,
+            state: ConnectorState::Connecting,
             connector_type: "cloudflare-tunnel".into(),
             started_at_unix: now_unix(),
         };
 
-        // In production, this would spawn `cloudflared tunnel run` as a
-        // child process. For now, we record the session state.
         *self.session.lock().map_err(|_| {
             ConnectorError::StartFailed("session lock poisoned".into())
         })? = Some(session.clone());
@@ -273,6 +280,8 @@ impl NodeConnector for MacksieRelayConnector {
     async fn start(&self) -> Result<ConnectorSession, ConnectorError> {
         verify_hostname_authorization(&self.config.authorization, now_unix())?;
 
+        // STUB: No real relay connection is established.
+        // Report Connecting, not Online.
         let session = ConnectorSession {
             session_id: format!(
                 "relay-{}-{}",
@@ -280,7 +289,7 @@ impl NodeConnector for MacksieRelayConnector {
                 now_unix()
             ),
             identity: self.config.identity.clone(),
-            state: ConnectorState::Online,
+            state: ConnectorState::Connecting,
             connector_type: "macksie-relay".into(),
             started_at_unix: now_unix(),
         };
@@ -443,14 +452,14 @@ mod tests {
         })
         .expect("create connector");
 
-        // Start
+        // Start — reports Connecting because no real tunnel is created.
         let session = connector.start().await.expect("start");
-        assert_eq!(session.state, ConnectorState::Online);
+        assert_eq!(session.state, ConnectorState::Connecting);
         assert_eq!(session.connector_type, "cloudflare-tunnel");
 
-        // Status while online
+        // Status: connecting (stub — no real tunnel)
         let status = connector.status().await.expect("status");
-        assert!(status.hostname_reachable);
+        assert!(!status.hostname_reachable);
         assert!(status.session.is_some());
 
         // Stop
@@ -476,7 +485,7 @@ mod tests {
         .expect("create connector");
 
         let session = connector.start().await.expect("start");
-        assert_eq!(session.state, ConnectorState::Online);
+        assert_eq!(session.state, ConnectorState::Connecting);
         assert_eq!(session.connector_type, "macksie-relay");
 
         connector.stop().await.expect("stop");

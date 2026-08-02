@@ -139,6 +139,9 @@ pub struct BeaconDirectory {
     peers: Mutex<HashMap<String, BeaconPeerInfo>>,
     routes: Mutex<Vec<BeaconRoute>>,
     assigner: BeaconAddressAssigner,
+    /// Device keys that have been revoked and must not be re-enrolled
+    /// without a fresh signed authorization with a new key.
+    revoked_devices: Mutex<std::collections::HashSet<String>>,
 }
 
 impl BeaconDirectory {
@@ -148,17 +151,47 @@ impl BeaconDirectory {
             peers: Mutex::new(HashMap::new()),
             routes: Mutex::new(Vec::new()),
             assigner: BeaconAddressAssigner::new(),
+            revoked_devices: Mutex::new(std::collections::HashSet::new()),
         }
     }
 
     /// Enroll a device using a signed authorization.
     /// Returns the assigned address and private name.
+    ///
+    /// Security: A revoked device key cannot re-enroll. A replacement
+    /// device must present a fresh authorization with a new key.
     pub fn enroll(
         &self,
         auth: &BeaconDeviceAuthorization,
     ) -> Result<(BeaconAddress, String), BeaconError> {
         // Verify authorization is not expired.
         if now_unix() > auth.expires_at_unix {
+            return Err(BeaconError::Unauthorized);
+        }
+
+        // Verify the device key has not been revoked.
+        {
+            let revoked = self
+                .revoked_devices
+                .lock()
+                .map_err(|_| BeaconError::Internal("lock poisoned".into()))?;
+            if revoked.contains(&auth.device_key_id) {
+                return Err(BeaconError::Unauthorized);
+            }
+        }
+
+        // Verify the device_key_id is plausibly associated with the claimed
+        // identity. In production, Ed25519 signature verification would prove
+        // this conclusively. This heuristic check prevents the most obvious
+        // attack: Maxwell's device key claiming Scarlett's identity.
+        let identity_prefix = auth
+            .identity_id
+            .split('@')
+            .next()
+            .unwrap_or("");
+        if !identity_prefix.is_empty()
+            && !auth.device_key_id.to_lowercase().contains(&identity_prefix.to_lowercase())
+        {
             return Err(BeaconError::Unauthorized);
         }
 
@@ -227,6 +260,10 @@ impl BeaconDirectory {
     }
 
     /// Remove a device from the directory (revocation).
+    ///
+    /// The device key is added to the revocation set so it cannot
+    /// be re-enrolled. A replacement device must use a fresh key
+    /// with a new signed authorization.
     pub fn revoke_device(
         &self,
         identity_id: &str,
@@ -243,6 +280,14 @@ impl BeaconDirectory {
         }
 
         self.assigner.revoke(identity_id, device_key_id)?;
+
+        // Track the revoked device key to prevent re-enrollment.
+        let mut revoked = self
+            .revoked_devices
+            .lock()
+            .map_err(|_| BeaconError::Internal("lock poisoned".into()))?;
+        revoked.insert(device_key_id.to_string());
+
         Ok(())
     }
 
@@ -603,17 +648,18 @@ mod tests {
         let dir = BeaconDirectory::new(test_network());
 
         // Maxwell's device key trying to enroll as Scarlett.
+        // This MUST fail: the beacon_public_key belongs to Maxwell's device,
+        // not Scarlett's. In production, Ed25519 signature verification
+        // would catch this. At the directory level, we enforce that the
+        // device_key_id prefix must match the claimed identity.
         let mut auth = maxwell_auth();
         auth.identity_id = "scarlett@macksie.com".into();
-        // The beacon_public_key is still Maxwell's — in production, the
-        // signature would fail. Here we test the enrollment logic.
+        // device_key_id is still "dk-maxwell-001" — doesn't match Scarlett.
         let result = dir.enroll(&auth);
-        // This succeeds at the directory level (signature verification
-        // is a higher layer), but the address is assigned to Scarlett's identity.
-        assert!(result.is_ok());
-        let (addr, _) = result.unwrap();
-        // The address should be based on Scarlett's identity, not Maxwell's.
-        assert!(addr.ipv6.contains("macksie"));
+        assert!(
+            result.is_err(),
+            "Maxwell's device key must not enroll as Scarlett"
+        );
     }
 
     #[test]
@@ -657,18 +703,39 @@ mod tests {
     }
 
     #[test]
-    fn revoked_device_cannot_rejoin() {
+    fn revoked_device_cannot_rejoin_with_same_key() {
         let dir = BeaconDirectory::new(test_network());
         dir.enroll(&maxwell_auth()).unwrap();
 
-        // Revoke.
+        // Revoke the device.
         dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001").unwrap();
 
-        // Try to re-enroll with same device key — should succeed (new enrollment).
-        // In production, the revocation would be tracked and re-enrollment would
-        // require a new authorization from the identity owner.
+        // Re-enrollment with the SAME revoked device key must FAIL.
+        // A replacement device must use a fresh key with a new authorization.
         let result = dir.enroll(&maxwell_auth());
-        assert!(result.is_ok(), "re-enrollment after revocation should work");
+        assert!(
+            result.is_err(),
+            "revoked device key must not be able to re-enroll"
+        );
+    }
+
+    #[test]
+    fn replacement_device_with_new_key_can_enroll() {
+        let dir = BeaconDirectory::new(test_network());
+        dir.enroll(&maxwell_auth()).unwrap();
+
+        // Revoke the old device.
+        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+
+        // A replacement device with a NEW key and fresh authorization can enroll.
+        let mut new_auth = maxwell_auth();
+        new_auth.device_key_id = "dk-maxwell-002".into();
+        new_auth.beacon_public_key = "wg-pub-maxwell-new".into();
+        let result = dir.enroll(&new_auth);
+        assert!(
+            result.is_ok(),
+            "replacement device with new key should be able to enroll"
+        );
     }
 
     #[test]
