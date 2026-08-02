@@ -12,7 +12,7 @@ In a world of centralized platforms and algorithmic feeds, Macksie is a return t
 
 Macksie is in an early, active development phase.
 
-- **Core Protocol:** Functional. The Rust codebase is ~12,700 lines with over 300 unit tests and zero `unsafe` code.
+- **Core Protocol:** Functional. The Rust codebase is ~12,700 lines with 318 unit tests and zero `unsafe` code.
 - **Wards:** Most Wards are placeholders. Only a few are live.
 - **Readiness:** The system readiness sweep (`scripts/prime-directive.sh`) reports 27 passed, 0 failed, 0 gaps, 1 skipped (cross-surface runtime interop).
 - **Architecture:** The core HTTP API runs on port 7331 (loopback) and 7332 (LAN/Tailscale). Local API requires a bearer token; LAN listener uses TLS.
@@ -51,10 +51,24 @@ Kin is the Macksie protocol.
 
 ## Architecture
 
-Macksie runs as a lightweight Rust binary. State is stored in `~/.config/macksie/` with strict file permissions (0600 on secrets). 
+Macksie is a desktop application built on a lightweight Rust Core binary.
+It functions as an OS — fullscreen, frameless — but is not yet an actual
+operating system; the Linux ISO project under `os/` is a separate future
+goal, not the current state. State is stored in `~/.config/macksie/` with
+strict file permissions (0600 on secrets).
 
-- **Rust Core:** Handles protocol logic, Kin authorization, and storage management.
-- **Surfaces:** Macksie provides several interfaces including a web frontend, an Android app, a Linux desktop client (Tauri), and an OS image for dedicated hardware. Maturity varies; consult the repository for the latest status.
+- **Rust Core (the Keep):** Identity-neutral protocol engine. Enforces
+  Kin authorization, routes messages, handles grants and revocations,
+  manages the mesh. It does not know who anyone is — any identity can
+  run Core. Maxwell's own identity (keys, profile, data) lives on a
+  regular Macksie node (a VM on megadesk), not inside Core.
+- **Dame:** Separate private AI product living in `~/dame/`. Not a
+  Ward, not part of Macksie Core, not part of Kin. Her private state
+  must not enter Macksie or Kin.
+- **Surfaces:** Macksie provides several interfaces — a web frontend,
+  an Android app, a Linux desktop client (Tauri), and a future OS image
+  for dedicated hardware. Maturity varies; consult the repository for
+  the latest status.
 
 
 ## Getting Started
@@ -75,6 +89,7 @@ See [docs/README.md](docs/README.md) for a complete index of the project's docum
 - [MACKSIE_CONTEXT.md](docs/MACKSIE_CONTEXT.md)
 - [MACKSIE_CHARTER.md](docs/MACKSIE_CHARTER.md)
 - [KIN_ARCHITECTURE.md](docs/KIN_ARCHITECTURE.md)
+- [SPEC_UPDATE_SUMMARY.md](docs/SPEC_UPDATE_SUMMARY.md) — reconciled protocol specs
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Contributing
