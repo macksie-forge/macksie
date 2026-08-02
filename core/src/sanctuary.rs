@@ -160,7 +160,7 @@ impl SanctuaryStore {
         let policy = self.get_policy(target_identity);
         match &policy.contact_policy {
             ContactPolicy::Open => true,
-            ContactPolicy::ApprovedOnly => true,
+            ContactPolicy::ApprovedOnly => false,
             ContactPolicy::AllowList(allowed) => allowed.iter().any(|id| id == sender_identity),
         }
     }
@@ -295,6 +295,20 @@ mod tests {
             })
             .unwrap();
         assert!(store.can_receive_from("friendly@example.com", "anyone"));
+    }
+
+    #[test]
+    fn approved_only_rejects_unknown_senders() {
+        let store = temp_store();
+        store
+            .set_policy(SanctuaryPolicy {
+                identity: "hidden@example.com".to_string(),
+                contact_policy: ContactPolicy::ApprovedOnly,
+                ..SanctuaryPolicy::default()
+            })
+            .unwrap();
+        assert!(!store.can_receive_from("hidden@example.com", "anyone"));
+        assert!(!store.can_receive_from("hidden@example.com", "alice@example.com"));
     }
 
     #[test]
