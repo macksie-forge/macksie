@@ -124,6 +124,33 @@ validity window and rejects duplicates. After `expires_at`, the
 nonce can be discarded. Tokens are single-audience, so a replay
 against a different server fails the audience check regardless.
 
+## Session continuity across servers
+
+A player may hold valid tokens for multiple servers simultaneously:
+
+- A token for Crown City Plaza and a token for Ironhold Grand
+  Circuit can coexist. The Keep tracks active sessions.
+- When the player travels between cities (doctrine 13), the origin
+  token remains valid until expiry. The destination receives a new
+  token or reuses an existing one.
+- If the player's Keep goes offline, all active tokens remain valid
+  until their individual `expires_at` timestamps. No new tokens can
+  be issued, and revocation cannot propagate until the Keep returns.
+
+## Token consent and transparency
+
+The Keep never issues a token silently. The player always sees:
+
+- Which server is requesting access.
+- Which scopes are being granted.
+- How long the token is valid.
+- An option to deny without penalty.
+
+On first connection to a new server, consent is always explicit.
+On reconnection to a previously approved server with the same
+scopes, the Keep may remember the approval for the session duration
+(configurable: per-launch, per-day, or always-ask).
+
 ## Open questions
 
 - Whether the Keep should support a "long-lived game session" mode
@@ -131,3 +158,6 @@ against a different server fails the audience check regardless.
   is absolute.
 - Whether token refresh should be automatic when the game is
   foregrounded, or always require explicit consent.
+- Whether a server should be able to request scope escalation mid-
+  session (e.g., "this race requires voice permission") or whether
+  the player must re-authenticate with a new token.

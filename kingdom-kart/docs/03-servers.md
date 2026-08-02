@@ -135,9 +135,47 @@ Servers accumulate reputation through Chronicle records:
 Reputation is public. Clients may filter server lists by reputation.
 This is a community signal, not a central authority ranking.
 
+## Server lifecycle
+
+1. **Registration.** The operator creates a `kk/server` record on
+   their Keep and signs it. The record is published to the
+   Directory for discoverability.
+2. **Launch.** The Kingdom server process starts, loads its
+   delegated signing key, and begins accepting connections.
+3. **Description update.** The operator publishes or updates the
+   `kk/server-description`. Clients and discovery services read it.
+4. **Operation.** The server runs, signs events, records in
+   Chronicle, processes handoffs.
+5. **Shutdown.** The operator stops the process. Active sessions
+   are dropped. The server description may be updated to show
+   "offline" or removed entirely. The Directory record remains
+   (marked inactive) for historical reference.
+6. **Key rotation.** The operator generates a new delegated key,
+   increments the key epoch, and publishes an updated server record.
+   Existing sessions continue under the old key until they expire;
+   new sessions use the new key.
+
+## Server identity vs. operator identity
+
+The server has its own Kin identity (`kk-plaza.macksie.com`). The
+operator has their personal identity (`maxwell@macksie.com`). These
+are separate:
+
+- The operator signs the server record to delegate authority.
+- The server signs game events with its own key.
+- If the operator's personal identity is compromised, the server
+  key can be revoked and rotated without losing the server's
+  identity history.
+- If the server key is compromised, the operator revokes it and
+  issues a new one. Past signed records remain valid (they were
+  signed before compromise).
+
 ## Open questions
 
 - Whether an operator can run multiple server identities from one
   Keep, or whether each server requires a separate Kin identity.
 - Whether Open Kingdom servers should be required to participate in
   cross-server moderation (i.e., honor bans issued by other servers).
+- Whether server descriptions should be signed by the operator's
+  personal key (proving the operator vouches for the description)
+  in addition to the server's delegated key.

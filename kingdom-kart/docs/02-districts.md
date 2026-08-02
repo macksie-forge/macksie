@@ -127,6 +127,38 @@ The district map is not hardcoded. A city configuration record
 (described in doctrine 13) declares which districts exist and where
 their boundaries meet.
 
+## District-to-district trust topology
+
+Not every district trusts every other district. The city
+configuration (doctrine 13) declares trust edges:
+
+- Crown City Plaza may trust all nine districts.
+- A private Manor District may trust only Plaza and Guild Row.
+- Forge Industrial Quarter may reject handoffs from districts that
+  do not enforce content-integrity checks on foreign objects.
+
+The trust topology is a directed graph. A handoff from A to B
+requires B to trust A. B trusting A does not imply A trusts B.
+
+Players see the trust topology indirectly: districts they cannot
+reach are shown as "unavailable" with a reason ("not connected" or
+"server unreachable"). The raw trust graph is not exposed.
+
+## Coordinate space mapping
+
+Each district defines its own coordinate origin and scale. The
+handoff record's `position` is in the origin's space. The
+destination maps it:
+
+- Districts that share a boundary agree on boundary coordinates
+  during city configuration.
+- The mapping may include rotation (entering from the north vs.
+  the east) and scale adjustment (a compact district may use a
+  different unit scale).
+- The client does not need to know about the mapping — it receives
+  new coordinates from the destination server and renders from
+  scratch.
+
 ## Open questions
 
 - Whether a "district group" operator mode (one process, nine
@@ -135,3 +167,6 @@ their boundaries meet.
 - Whether boundary checkpoints should persist across server restarts
   or whether the player always respawns at the district's default
   entry point after a crash.
+- Whether districts should support "overlapping" zones where two
+  servers simulate the same physical space (for redundancy) or
+  whether boundaries are always hard.

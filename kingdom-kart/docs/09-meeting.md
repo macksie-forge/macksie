@@ -123,9 +123,56 @@ Server-local reputation is visible on first encounter. It is:
   attacks).
 - Not a global score. There is no "Kingdom Kart social credit."
 
+## Encounter distance and visibility
+
+Players become visible to each other when within the server's
+"encounter radius" (typically 150 m, matching the Near interest
+zone from doctrine 12). Before that distance:
+
+- Players are rendered as distant vehicles (no name tag, no avatar).
+- No social actions are available.
+- No public information is transmitted.
+
+The encounter is progressive:
+
+1. **150 m:** Vehicle appears with a name tag and avatar.
+2. **50 m:** Full public info available (badges, Guild, reputation).
+3. **10 m:** Social action menu becomes available (wave, follow,
+   race, friend, block, mute, report).
+4. **0 m (collision range):** Physical interaction only.
+
+A player can set their "approachability" in Manor settings:
+
+- **Open.** All social actions available at 10 m.
+- **Selective.** Only wave and race challenges at 10 m. Friend
+  requests require opening the Portrait first.
+- **Closed.** Only wave at 10 m. All other actions require the
+  other player to open the Portrait and send a request through
+  Herald (asynchronous, not in-world).
+
+## Blocking propagation
+
+When Player A blocks Player B:
+
+- The block is recorded on A's Keep as a Kin relationship event.
+- On A's current server, B becomes invisible (not rendered, no
+  messages, no voice).
+- When A travels to another server, the block propagates with A's
+  session token (the server queries A's Keep for block lists).
+- B is not notified of the block. B may notice that A is no longer
+  visible but cannot distinguish a block from A logging off.
+- B cannot initiate any social action toward A (friend request,
+  race challenge, message) — these are filtered by A's Keep before
+  reaching B's server.
+
 ## Open questions
 
 - Whether mutual-friend counts should be available on first
   encounter, or only after opening the Portrait.
 - Whether the follow action should require consent (opt-in) or be
   opt-out (anyone can follow, you can block).
+- Whether approachability settings should be per-server or global
+  (same setting across all servers the player visits).
+- Whether the block list should be stored encrypted on the Keep
+  (so even a compromised Keep replica cannot reveal whom the player
+  has blocked).

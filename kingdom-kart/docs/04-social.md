@@ -112,6 +112,39 @@ visible.
 - **Connection state.** If the server is unreachable, the UI says
   so. No silent retries that pretend everything is fine.
 
+## Social spaces and their Ward mapping
+
+| Activity | Primary Ward | Supporting Wards |
+|----------|-------------|-----------------|
+| Cruising the city | Plaza | Beacon (discovery) |
+| Forming convoys | Plaza, Herald | Beacon |
+| Visiting Manors | Manor | Vault (assets) |
+| Attending concerts | Harp | Plaza (venue), Treasury (tips) |
+| Watching clips | Ivy | Plaza (screens) |
+| Shopping | Faire | Treasury (payments), Portrait (creator profiles) |
+| Tipping creators | Treasury | Harp, Faire, Ivy |
+| Building content | Forge | Vault (storage), Herald (publishing) |
+| Governing communities | Court | Guild, Chronicle |
+| Competing in races | Melee | Chronicle (results), Sentinel (integrity) |
+
+## Events and their lifecycle
+
+In-world events (concerts, tournaments, markets) follow a pattern:
+
+1. **Announced.** A Herald event is published with time, location,
+   and participants.
+2. **Gathering.** Players arrive. The server increases update rates
+   in the event zone (see doctrine 12).
+3. **Active.** The event runs. Race results, music plays, clips
+   are recorded.
+4. **Concluded.** Results are signed and stored in Chronicle.
+   Highlights may be published through Ivy.
+5. **Archived.** The event record persists in Chronicle for
+   historical reference and reputation calculation.
+
+Events are never mandatory. A player can ignore every event and
+still have a full experience driving through the city.
+
 ## Open questions
 
 - Whether convoy tags should persist across district boundaries
@@ -119,3 +152,6 @@ visible.
   at borders.
 - Whether Manor visitors consume a server slot on the host's Keep
   or whether Manors use a separate lightweight protocol.
+- Whether the server should maintain a global "event calendar"
+  visible to all players, or whether events are discovered organically
+  through Herald announcements and word of mouth.

@@ -134,9 +134,28 @@ Phase 1 requires 6 Wards. Phase 8 requires all 18.
 - Guild (membership verification across servers)
 - Court (cross-server judgment records)
 
+## Ward implementation status
+
+The Wards exist at three levels of readiness for Kingdom Kart:
+
+**Operational in Macksie Core (can be integrated directly):**
+Manor, Plaza, Herald, Portrait, Vault, Beacon, Chronicle, Forge.
+
+**Designed but not yet built in Macksie Core:**
+Court, Sanctuary, Harp, Ivy, Treasury, Patronage, Faire, Guild,
+Melee, Sentinel.
+
+Kingdom Kart does not wait for every Ward to be fully implemented
+in Macksie Core before starting. Early phases use stub
+implementations (a local-only Chronicle, a simplified Melee) and
+replace them with real Ward integrations as Macksie matures. The
+phase table above reflects the target state, not the starting state.
+
 ## Open questions
 
 - Whether Forge tools run inside the game client or as a separate
   application that publishes to the game's Vault.
 - Whether Harp music streams should be served by the district server
   or directly from the creator's node (P2P audio).
+- Whether Sentinel should be a standalone server process or embedded
+  in each district server as a library.

@@ -136,6 +136,21 @@ accomplishment:
 They appear on the player's Portrait. They cannot be bought, sold,
 traded, or transferred. They are not Lightning. They are not money.
 
+## Lightning integration requirements
+
+The Treasury Ward must:
+
+- Generate BOLT-11 Lightning invoices with structured memos.
+- Listen for payment confirmations from the player's Lightning node.
+- Map payment confirmations to Kin ownership transfer events.
+- Handle payment timeouts (invoice expires before payment arrives).
+- Handle partial payments (reject and refund if possible).
+- Store transaction records in Chronicle for dispute resolution.
+
+The game server never holds funds. It observes payment events and
+triggers ownership transfers. The Lightning node (running on the
+player's Keep or a delegated node) handles all money movement.
+
 ## Open questions
 
 - Whether the Treasury split should happen on-chain (multiple
@@ -144,3 +159,5 @@ traded, or transferred. They are not Lightning. They are not money.
 - Whether servers should be allowed to charge a connection fee
   (small Lightning payment to enter a district) or whether all
   access must be free.
+- Whether race entry fees should be held in escrow by the server
+  or by a neutral third-party Kin identity until results are signed.

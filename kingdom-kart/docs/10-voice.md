@@ -138,6 +138,22 @@ between servers.
   dropped).
 - Bandwidth budget: ~200 kbps per player in a crowded area.
 
+## Voice and the open-world experience
+
+Voice in an open world creates unique design challenges:
+
+- **Driving noise.** Vehicle engines, wind, and ambient city sounds
+  compete with voice. The audio mix must prioritize voice when a
+  player is transmitting (duck ambient audio by 6 dB).
+- **Speed and distance.** Two players in fast vehicles pass through
+  each other's proximity zones quickly. Voice connections must
+  establish in under 200 ms or the exchange is over before audio
+  arrives.
+- **Crowded areas.** In a 100-player district, proximity chat could
+  produce cacophony. The 8-speaker limit and spatial attenuation
+  prevent this, but the server must prioritize the closest speakers
+  and fade others smoothly.
+
 ## Open questions
 
 - Whether proximity chat should support a "whisper" mode (very
@@ -145,3 +161,6 @@ between servers.
   attenuation.
 - Whether the transmitting indicator should be visible to all
   players or only to those within hearing range.
+- Whether voice data should be end-to-end encrypted between players
+  (with the server unable to decrypt) or encrypted in transit only
+  (server can enforce moderation).
