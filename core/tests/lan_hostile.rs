@@ -51,7 +51,9 @@ async fn flood_of_the_pairing_class_trips_the_rate_limit() {
         "the limiter must allow legitimate pairing traffic before refusing"
     );
     assert!(
-        response.headers().contains_key(reqwest::header::RETRY_AFTER),
+        response
+            .headers()
+            .contains_key(reqwest::header::RETRY_AFTER),
         "a 429 must tell the caller how long to wait"
     );
 

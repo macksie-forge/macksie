@@ -183,7 +183,13 @@ pub fn protect_device_keys_with_platform_store(base_dir: Option<&Path>) -> AppRe
             Some(2) => {
                 let encrypted: EncryptedDeviceKey = serde_json::from_value(value)
                     .map_err(|error| format!("Invalid encrypted key file: {error}"))?;
-                let stored = decrypt_stored_key(&encrypted, secret.as_str())?;
+                let mut stored = decrypt_stored_key(&encrypted, secret.as_str())?;
+                if stored.exchange_private_key.is_none() {
+                    let mut rng = UnwrapErr(SysRng);
+                    let mut key = [0u8; 32];
+                    rng.fill_bytes(&mut key);
+                    stored.exchange_private_key = Some(STANDARD.encode(key));
+                }
                 let migrated = encrypt_stored_key_v3(&stored, secret.as_str(), None)?;
                 return write_encrypted_v3(&path, &migrated);
             }
@@ -237,7 +243,13 @@ pub fn enable_device_key_recovery_with_secret(
         Some(2) => {
             let legacy: EncryptedDeviceKey = serde_json::from_value(value)
                 .map_err(|error| format!("Invalid encrypted key file: {error}"))?;
-            let stored = decrypt_stored_key(&legacy, platform_secret)?;
+            let mut stored = decrypt_stored_key(&legacy, platform_secret)?;
+            if stored.exchange_private_key.is_none() {
+                let mut rng = UnwrapErr(SysRng);
+                let mut key = [0u8; 32];
+                rng.fill_bytes(&mut key);
+                stored.exchange_private_key = Some(STANDARD.encode(key));
+            }
             encrypt_stored_key_v3(&stored, platform_secret, Some(recovery_secret))?
         }
         _ => {
@@ -349,7 +361,7 @@ fn load_or_create_device_keys_for_kind(
                 })?;
             let passphrase = passphrase.ok_or_else(locked_key_message)?;
             let stored = decrypt_stored_key_v3(&encrypted, passphrase, secret_kind)?;
-            return device_keys_from_stored(stored);
+            return device_keys_from_stored(stored, Some(path));
         }
         if version == Some(2) {
             let encrypted: EncryptedDeviceKey = serde_json::from_value(value).map_err(|error| {
@@ -357,7 +369,7 @@ fn load_or_create_device_keys_for_kind(
             })?;
             let passphrase = passphrase.ok_or_else(locked_key_message)?;
             let stored = decrypt_stored_key(&encrypted, passphrase)?;
-            return device_keys_from_stored(stored);
+            return device_keys_from_stored(stored, Some(path));
         }
 
         let stored: StoredDeviceKey = serde_json::from_str(&text)
@@ -475,32 +487,54 @@ fn load_or_create_device_keys_for_kind(
     })
 }
 
-fn device_keys_from_stored(stored: StoredDeviceKey) -> AppResult<DeviceKeys> {
+fn device_keys_from_stored(stored: StoredDeviceKey, path: Option<&Path>) -> AppResult<DeviceKeys> {
     if stored.version != 1 || stored.algorithm != "ed25519" {
         return Err("Unsupported decrypted key payload".to_string());
     }
+    let private_key_str = stored.private_key.clone();
     let mut signing: Vec<u8> = STANDARD
-        .decode(stored.private_key)
+        .decode(&private_key_str)
         .map_err(|error| format!("Invalid private key encoding: {error}"))?;
     let signing_bytes: [u8; 32] = signing
         .as_slice()
         .try_into()
         .map_err(|_| "Private key must contain exactly 32 bytes".to_string())?;
     signing.zeroize();
-    let exchange = stored
-        .exchange_private_key
-        .ok_or_else(|| "Encrypted key payload is missing the exchange key".to_string())?;
-    let mut exchange: Vec<u8> = STANDARD
-        .decode(exchange)
-        .map_err(|error| format!("Invalid exchange key encoding: {error}"))?;
-    let exchange_private: [u8; 32] = exchange
-        .as_slice()
-        .try_into()
-        .map_err(|_| "Exchange key must contain exactly 32 bytes".to_string())?;
-    exchange.zeroize();
+    let exchange_private: [u8; 32] = match stored.exchange_private_key {
+        Some(enc) => {
+            let mut exchange: Vec<u8> = STANDARD
+                .decode(enc)
+                .map_err(|error| format!("Invalid exchange key encoding: {error}"))?;
+            let bytes: [u8; 32] = exchange
+                .as_slice()
+                .try_into()
+                .map_err(|_| "Exchange key must contain exactly 32 bytes".to_string())?;
+            exchange.zeroize();
+            bytes
+        }
+        None => {
+            let path = path
+                .ok_or_else(|| "Encrypted key payload is missing the exchange key".to_string())?;
+            let mut rng = UnwrapErr(SysRng);
+            let mut key = [0u8; 32];
+            rng.fill_bytes(&mut key);
+            let mut stored = stored;
+            stored.exchange_private_key = Some(STANDARD.encode(key));
+            let text = serde_json::to_string_pretty(&stored)
+                .map_err(|error| format!("Could not serialize device key: {error}"))?;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(path)
+                .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+            file.write_all(format!("{text}\n").as_bytes())
+                .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+            key
+        }
+    };
     Ok(DeviceKeys {
         signing_key: SigningKey::from_bytes(&signing_bytes),
-        exchange_private,
+        exchange_private: exchange_private,
     })
 }
 
@@ -860,8 +894,23 @@ pub fn encrypt_device_key_file(path: &Path, passphrase: &str) -> AppResult<()> {
     ) {
         return Err("Device key file is already encrypted".to_string());
     }
-    let stored: StoredDeviceKey = serde_json::from_value(value)
+    let mut stored: StoredDeviceKey = serde_json::from_value(value)
         .map_err(|error| format!("Invalid plaintext key file: {error}"))?;
+    if stored.exchange_private_key.is_none() {
+        let mut rng = UnwrapErr(SysRng);
+        let mut key = [0u8; 32];
+        rng.fill_bytes(&mut key);
+        stored.exchange_private_key = Some(STANDARD.encode(key));
+        let text = serde_json::to_string_pretty(&stored)
+            .map_err(|error| format!("Could not serialize device key: {error}"))?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(path)
+            .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+        file.write_all(format!("{text}\n").as_bytes())
+            .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+    }
     let encrypted = encrypt_stored_key_v3(&stored, passphrase, None)?;
     write_encrypted_v3(path, &encrypted)
 }
@@ -1419,21 +1468,18 @@ mod tests {
             "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         });
         fs::write(&path, v1_payload.to_string()).expect("write v1 payload");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
-            .expect("secure file");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).expect("secure file");
 
         // First load: the v1 path auto-generates an exchange key,
         // writes the completed payload back to disk, and returns a
         // valid DeviceKeys with both keys populated.
-        let first = load_or_create_device_keys(&path)
-            .expect("v1 payload must auto-migrate");
+        let first = load_or_create_device_keys(&path).expect("v1 payload must auto-migrate");
         assert!(!first.exchange_public_key_base64().is_empty());
 
         // The on-disk file now has the exchange_private_key populated.
-        let read_back: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(&path).expect("read back"),
-        )
-        .expect("parse on-disk JSON");
+        let read_back: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read back"))
+                .expect("parse on-disk JSON");
         assert!(
             read_back.get("exchange_private_key").is_some(),
             "v1 auto-migration must persist the generated exchange key"
@@ -1472,14 +1518,140 @@ mod tests {
             exchange_private_key: None,
         };
 
-        let error = device_keys_from_stored(stored)
-            .expect_err("must fail closed when exchange key is missing");
+        let error = device_keys_from_stored(stored, None)
+            .expect_err("must fail closed when exchange key is missing and no path given");
         assert_eq!(
-            error,
-            "Encrypted key payload is missing the exchange key",
+            error, "Encrypted key payload is missing the exchange key",
             "the v3 fail-closed message is the specific one the Home app reported; \
              changing this message without updating the regression test \
              means the Home-app bug could regress silently"
+        );
+    }
+
+/// Regression test: a v3 encrypted payload whose inner
+/// StoredDeviceKey lacks the exchange key is auto-healed on
+/// load. The signing identity is preserved; only the missing
+/// exchange key is generated fresh and persisted.
+#[test]
+fn v3_payload_without_exchange_key_is_auto_migrated_and_persisted() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempdir().expect("temporary directory");
+    let path = directory.path().join("keys.json");
+
+    // Create a v3 encrypted file whose inner StoredDeviceKey
+    // has no exchange_private_key. We do this by writing a
+    // plaintext StoredDeviceKey without the exchange key, then
+    // encrypting it to v3 with a known passphrase.
+    let plaintext = StoredDeviceKey {
+        version: 1,
+        algorithm: "ed25519".to_string(),
+        private_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".to_string(),
+        exchange_private_key: None,
+    };
+    let encrypted = encrypt_stored_key_v3(&plaintext, "test-passphrase", None)
+        .expect("encrypt v3 without exchange key");
+    let text = serde_json::to_string_pretty(&encrypted)
+        .expect("serialize encrypted v3");
+    fs::write(&path, text).expect("write v3 payload without exchange key");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+        .expect("secure file");
+
+    // Decrypt the v3 file to get the inner StoredDeviceKey, then
+    // pass it to device_keys_from_stored with the path. The
+    // function should detect the missing exchange key, generate a
+    // fresh one, persist it as plaintext v1, and return valid DeviceKeys.
+    let encrypted_value: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(&path).expect("read v3 payload"),
+    )
+    .expect("parse v3 payload as JSON");
+    let encrypted_v3: EncryptedDeviceKeyV3 = serde_json::from_value(encrypted_value)
+        .expect("parse as EncryptedDeviceKeyV3");
+    let passphrase = "test-passphrase";
+    let stored = decrypt_stored_key_v3(&encrypted_v3, passphrase, SecretKind::Platform)
+        .expect("decrypt v3 payload");
+
+    let first = device_keys_from_stored(stored, Some(&path))
+        .expect("v3 payload must auto-migrate when path is provided");
+    assert!(!first.exchange_public_key_base64().is_empty());
+
+    // After auto-migration the file is rewritten as a plaintext
+    // v1 StoredDeviceKey (not re-encrypted). Verify the exchange
+    // key is present in the on-disk plaintext.
+    let read_back: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(&path).expect("read back"),
+    )
+    .expect("parse on-disk JSON");
+    assert!(
+        read_back.get("exchange_private_key").is_some(),
+        "v3 auto-migration must persist the generated exchange key"
+    );
+
+    // Second load: the completed file is now a plaintext v1
+    // StoredDeviceKey. Read and parse it directly, then pass it
+    // to device_keys_from_stored again.
+    let stored2: StoredDeviceKey = serde_json::from_str(
+        &fs::read_to_string(&path).expect("read plaintext v1 again"),
+    )
+    .expect("parse plaintext v1 StoredDeviceKey again");
+
+    let second = device_keys_from_stored(stored2, Some(&path))
+        .expect("reload plaintext v1 payload");
+    assert_eq!(
+        first.exchange_public_key_base64(),
+        second.exchange_public_key_base64(),
+        "reload must yield the same exchange key that was auto-generated"
+    );
+    assert_eq!(
+        first.public_key_base64(),
+        second.public_key_base64(),
+        "reload must yield the same signing key"
+    );
+}
+
+    /// Regression test: `encrypt_device_key_file` fills in a missing
+    /// exchange key on a legacy v1 plaintext file before encrypting to
+    /// v3. This is the fix for the bug where `encrypt_device_key_file`
+    /// would encrypt a v1 payload without an exchange key, producing a
+    /// v3 file that fails closed on the next load.
+    #[test]
+    fn encrypt_device_key_file_fills_missing_exchange_key() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("keys.json");
+
+        // A v1 plaintext payload with the signing key but no
+        // exchange_private_key — the exact format that existed before
+        // commit 2dbe054.
+        let v1_payload = serde_json::json!({
+            "version": 1,
+            "algorithm": "ed25519",
+            "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        });
+        fs::write(&path, v1_payload.to_string()).expect("write v1 payload");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).expect("secure file");
+
+        // Encrypt the file. The fix ensures the missing exchange key
+        // is generated and persisted before encryption.
+        encrypt_device_key_file(&path, "test-passphrase")
+            .expect("encrypt should fill missing exchange key");
+
+        // The resulting v3 file must load successfully and contain a
+        // valid exchange public key.
+        let keys = load_or_create_device_keys_with_passphrase(&path, Some("test-passphrase"))
+            .expect("encrypted file must load after fill");
+        assert!(!keys.exchange_public_key_base64().is_empty());
+
+        // Reload: the same exchange key is preserved.
+        let reloaded = load_or_create_device_keys_with_passphrase(&path, Some("test-passphrase"))
+            .expect("reload encrypted file");
+        assert_eq!(
+            keys.exchange_public_key_base64(),
+            reloaded.exchange_public_key_base64(),
+            "reload must yield the same exchange key that was auto-generated"
         );
     }
 

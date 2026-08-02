@@ -195,11 +195,7 @@ impl KeyExchangeStore {
             .publications
             .lock()
             .map_err(|_| "Key exchange lock failed".to_string())?;
-        Ok(publications
-            .get(identity)
-            .cloned()
-            .into_iter()
-            .collect())
+        Ok(publications.get(identity).cloned().into_iter().collect())
     }
 
     pub fn encrypt_for_identity(

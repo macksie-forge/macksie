@@ -95,7 +95,11 @@ async fn publish_local_key(core: &common::TestCore) {
         .send()
         .await
         .expect("POST /api/v1/com/key");
-    assert_eq!(response.status(), reqwest::StatusCode::OK, "publish should succeed");
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::OK,
+        "publish should succeed"
+    );
 }
 
 #[tokio::test]
@@ -116,7 +120,8 @@ async fn key_lookup_succeeds_for_local_identity_after_publish() {
     let response = reqwest::Client::new()
         .get(format!(
             "{}/api/v1/com/key/{}",
-            core.url, identity["identity"].as_str().unwrap()
+            core.url,
+            identity["identity"].as_str().unwrap()
         ))
         .bearer_auth(core.token())
         .send()
@@ -139,10 +144,7 @@ async fn key_lookup_for_unrelated_identity_returns_404_without_enumerating() {
     publish_local_key(&core).await;
 
     let response = reqwest::Client::new()
-        .get(format!(
-            "{}/api/v1/com/key/stranger.macksie.com",
-            core.url
-        ))
+        .get(format!("{}/api/v1/com/key/stranger.macksie.com", core.url))
         .bearer_auth(core.token())
         .send()
         .await

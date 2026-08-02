@@ -45,7 +45,10 @@ async fn dashboard_response_carries_no_credential_headers() {
     let response = reqwest::get(core.url.clone()).await.expect("GET /");
 
     assert!(
-        response.headers().get(reqwest::header::SET_COOKIE).is_none(),
+        response
+            .headers()
+            .get(reqwest::header::SET_COOKIE)
+            .is_none(),
         "dashboard must not set a session cookie"
     );
     assert!(
@@ -150,7 +153,10 @@ async fn a_wrong_dev_launch_token_is_rejected_without_burning_the_real_one() {
         .text()
         .await
         .expect("wrong body");
-    assert!(!wrong.contains(&token), "a wrong launch token served a token");
+    assert!(
+        !wrong.contains(&token),
+        "a wrong launch token served a token"
+    );
 
     let right = reqwest::get(format!("{}/?dev={launch}", core.url))
         .await

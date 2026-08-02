@@ -50,7 +50,9 @@ fn run_keys_command(arguments: &[String]) -> AppResult<()> {
 }
 
 async fn run_standalone(arguments: &[String]) -> AppResult<()> {
-    let dev_dashboard = arguments.iter().any(|argument| argument == "--dev-dashboard");
+    let dev_dashboard = arguments
+        .iter()
+        .any(|argument| argument == "--dev-dashboard");
 
     let handle = if dev_dashboard {
         let handle = macksie_core::start_with_dev_dashboard(None, "linux-desktop").await?;

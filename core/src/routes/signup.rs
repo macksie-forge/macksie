@@ -71,9 +71,9 @@ pub(crate) struct SignupStore {
 
 impl SignupStore {
     pub(crate) fn load(state_dir: Option<&std::path::Path>) -> AppResult<Self> {
-        let dir = state_dir
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| crate::paths::state_dir(None).unwrap_or_else(|_| PathBuf::from(".")));
+        let dir = state_dir.map(|p| p.to_path_buf()).unwrap_or_else(|| {
+            crate::paths::state_dir(None).unwrap_or_else(|_| PathBuf::from("."))
+        });
         fs::create_dir_all(&dir)
             .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))
@@ -107,12 +107,7 @@ impl SignupStore {
             .append(true)
             .mode(0o600)
             .open(&self.queue_path)
-            .map_err(|error| {
-                format!(
-                    "Could not open {}: {error}",
-                    self.queue_path.display()
-                )
-            })?;
+            .map_err(|error| format!("Could not open {}: {error}", self.queue_path.display()))?;
 
         let record = serde_json::json!({
             "protocol_version": 1,

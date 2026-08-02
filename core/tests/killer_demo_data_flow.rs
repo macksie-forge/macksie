@@ -100,10 +100,7 @@ async fn signup_then_identity_then_vault_round_trip() {
     // Step C: retrieve the photo's bytes — the bytes the Manor ward
     // would render on the wall.
     let content_response = client
-        .get(format!(
-            "{}/api/v1/files/{}/content",
-            core.url, file_id
-        ))
+        .get(format!("{}/api/v1/files/{}/content", core.url, file_id))
         .bearer_auth(core.token())
         .send()
         .await

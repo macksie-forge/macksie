@@ -120,22 +120,13 @@ pub trait IdentitySigner: Send + Sync {
     async fn exchange_public_key_base64(&self) -> Result<String, SignError>;
 
     /// Sign arbitrary bytes with the device signing key.
-    async fn sign_bytes(
-        &self,
-        request: SignBytesRequest,
-    ) -> Result<SignBytesResponse, SignError>;
+    async fn sign_bytes(&self, request: SignBytesRequest) -> Result<SignBytesResponse, SignError>;
 
     /// Sign a Grant.
-    async fn sign_grant(
-        &self,
-        body: GrantBody,
-    ) -> Result<SignedGrant, SignError>;
+    async fn sign_grant(&self, body: GrantBody) -> Result<SignedGrant, SignError>;
 
     /// Sign a Revocation.
-    async fn sign_revocation(
-        &self,
-        body: RevocationBody,
-    ) -> Result<SignedRevocation, SignError>;
+    async fn sign_revocation(&self, body: RevocationBody) -> Result<SignedRevocation, SignError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -271,9 +262,7 @@ pub trait AuthorizationQuery: Send + Sync {
         request: AuthorizationRequest,
     ) -> Result<AuthorizationDecision, AuthzError>;
 
-    async fn authorization_checkpoint(
-        &self,
-    ) -> Result<AuthorizationCheckpoint, AuthzError>;
+    async fn authorization_checkpoint(&self) -> Result<AuthorizationCheckpoint, AuthzError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -328,10 +317,7 @@ pub struct SignedCheckpoint {
 
 #[async_trait::async_trait]
 pub trait EventDelivery: Send + Sync {
-    async fn deliver_grant(
-        &self,
-        grant: SignedGrant,
-    ) -> Result<DeliveryReceipt, DeliveryError>;
+    async fn deliver_grant(&self, grant: SignedGrant) -> Result<DeliveryReceipt, DeliveryError>;
 
     async fn deliver_revocation(
         &self,

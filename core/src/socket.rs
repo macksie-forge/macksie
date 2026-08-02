@@ -103,7 +103,13 @@ pub(crate) struct PeerUid(pub(crate) Option<u32>);
 
 impl Connected<IncomingStream<'_, UnixListener>> for PeerUid {
     fn connect_info(stream: IncomingStream<'_, UnixListener>) -> Self {
-        PeerUid(stream.io().peer_cred().ok().map(|credentials| credentials.uid()))
+        PeerUid(
+            stream
+                .io()
+                .peer_cred()
+                .ok()
+                .map(|credentials| credentials.uid()),
+        )
     }
 }
 
@@ -117,7 +123,9 @@ mod tests {
         let directory = TempDir::new().expect("temporary state directory");
         let path = socket_path(directory.path());
 
-        let (_listener, owner_uid) = bind(&path).expect("bind the socket").expect("socket returned");
+        let (_listener, owner_uid) = bind(&path)
+            .expect("bind the socket")
+            .expect("socket returned");
 
         let metadata = fs::metadata(&path).expect("stat the socket");
         assert_eq!(

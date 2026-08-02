@@ -472,7 +472,10 @@ mod tests {
         for _ in 0..AUTH_FAILURE_THRESHOLD {
             state.record_failure();
         }
-        assert!(matches!(state.check_rate_limit(), RateLimit::Rejected { .. }));
+        assert!(matches!(
+            state.check_rate_limit(),
+            RateLimit::Rejected { .. }
+        ));
 
         state.record_success();
         assert_eq!(state.check_rate_limit(), RateLimit::Allowed);

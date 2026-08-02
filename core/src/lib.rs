@@ -22,7 +22,6 @@ pub mod kin;
 pub mod melee;
 pub mod mesh;
 pub mod message;
-pub mod notification;
 /// Keep / Identity Node boundary traits (H-05).
 ///
 /// Pure trait definitions + request/response types. Today they are
@@ -31,15 +30,11 @@ pub mod notification;
 /// handlers are meant to program against these traits from the start
 /// so the migration is a non-event at the HTTP layer.
 pub mod node_api;
+pub mod notification;
 pub mod outbox;
 pub mod pairing;
 mod paths;
 pub mod pic;
-/// The local API's Unix-domain socket. Linux only: the peer-credential check
-/// it relies on has no portable equivalent, and every other platform keeps
-/// the loopback TCP listener.
-#[cfg(target_os = "linux")]
-mod socket;
 mod platform_secret;
 pub mod plaza;
 pub mod protocol;
@@ -48,6 +43,11 @@ pub mod replicator;
 pub mod resource;
 pub mod security_log;
 pub mod server;
+/// The local API's Unix-domain socket. Linux only: the peer-credential check
+/// it relies on has no portable equivalent, and every other platform keeps
+/// the loopback TCP listener.
+#[cfg(target_os = "linux")]
+mod socket;
 pub mod sync;
 pub mod tls;
 pub mod value;
@@ -117,7 +117,13 @@ pub async fn start_with_key_secret(
     device_type: &str,
     key_secret: String,
 ) -> AppResult<CoreHandle> {
-    start_inner(base_dir, device_type, Some(Zeroizing::new(key_secret)), false).await
+    start_inner(
+        base_dir,
+        device_type,
+        Some(Zeroizing::new(key_secret)),
+        false,
+    )
+    .await
 }
 
 async fn start_inner(

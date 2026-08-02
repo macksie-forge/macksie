@@ -116,11 +116,12 @@ async fn lookup_key(
         ));
     }
 
-    state
-        .key_exchange
-        .lookup(&identity)
-        .map(Json)
-        .map_err(|_| api_error(StatusCode::NOT_FOUND, "no key publication available for this identity"))
+    state.key_exchange.lookup(&identity).map(Json).map_err(|_| {
+        api_error(
+            StatusCode::NOT_FOUND,
+            "no key publication available for this identity",
+        )
+    })
 }
 
 /// Lists key publications. Restricted to the local node's own

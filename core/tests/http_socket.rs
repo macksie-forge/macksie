@@ -134,7 +134,11 @@ async fn a_foreign_uid_cannot_reach_the_socket_by_construction() {
     let metadata = std::fs::metadata(&socket).expect("stat the socket");
     let mode = metadata.permissions().mode() & 0o777;
 
-    assert_eq!(mode & 0o077, 0, "group and other must have no access at all");
+    assert_eq!(
+        mode & 0o077,
+        0,
+        "group and other must have no access at all"
+    );
 
     core.stop().await;
 }
