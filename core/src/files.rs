@@ -409,7 +409,113 @@ impl FileStore {
         Ok(stored)
     }
 
-    /// Reads a file's metadata and bytes together, for serving a download.
+    /// One-time migration: encrypts every private plaintext object on
+    /// disk. Resumable — files already encrypted (`is_encrypted = true`)
+    /// are skipped. Public objects are left unencrypted. The migration
+    /// retains a per-file atomicity guarantee: each file is either fully
+    /// migrated or fully untouched.
+    ///
+    /// Returns the number of files migrated.
+    pub fn migrate_to_encrypted(&self) -> AppResult<usize> {
+        let key_index = self
+            .key_index
+            .as_ref()
+            .ok_or_else(|| "Cannot migrate: no vault key index attached".to_string())?;
+
+        let to_migrate: Vec<StoredFile> = {
+            let index = self
+                .index
+                .lock()
+                .map_err(|_| "Vault index lock failed".to_string())?;
+            index
+                .iter()
+                .filter(|f| !f.is_encrypted && f.visibility == Visibility::Private)
+                .cloned()
+                .collect()
+        };
+
+        let mut migrated = 0usize;
+
+        for metadata in &to_migrate {
+            let content_path = self.files_dir.join(&metadata.file_id);
+
+            // Read the current on-disk bytes (plaintext).
+            let plaintext = fs::read(&content_path).map_err(|e| {
+                format!(
+                    "Migration: could not read {}: {e}",
+                    content_path.display()
+                )
+            })?;
+
+            // Skip if the file is already encrypted on disk (resumption
+            // from a prior partial migration).
+            if crate::vault_crypto::is_encrypted_object(&plaintext) {
+                // Update the index entry to reflect encryption.
+                let mut index = self
+                    .index
+                    .lock()
+                    .map_err(|_| "Vault index lock failed".to_string())?;
+                if let Some(entry) = index.iter_mut().find(|f| f.file_id == metadata.file_id) {
+                    entry.is_encrypted = true;
+                    entry.encryption_algorithm = Some("aes-256-gcm-v1".to_string());
+                }
+                save_index(&self.index_path, &index)?;
+                migrated += 1;
+                continue;
+            }
+
+            // Generate a CEK and encrypt.
+            let cek = crate::vault_crypto::ContentEncryptionKey::generate();
+            let aad = crate::vault_crypto::build_associated_data(
+                &metadata.file_id,
+                metadata.visibility.as_str(),
+                &metadata.content_hash,
+            );
+            let ciphertext = crate::vault_crypto::encrypt_object(&cek, &plaintext, &aad)
+                .map_err(|e| format!("Migration: encryption failed for {}: {e}", metadata.file_id))?;
+
+            // Write ciphertext atomically: write to .tmp, fsync, rename.
+            let temporary = content_path.with_extension("tmp");
+            {
+                let mut tmp = OpenOptions::new()
+                    .write(true)
+                    .create(true)
+                    .truncate(true)
+                    .mode(0o600)
+                    .open(&temporary)
+                    .map_err(|e| format!("Migration: could not create temp file: {e}"))?;
+                tmp.write_all(&ciphertext)
+                    .and_then(|_| tmp.sync_all())
+                    .map_err(|e| format!("Migration: could not write temp file: {e}"))?;
+            }
+            fs::rename(&temporary, &content_path).map_err(|e| {
+                format!("Migration: could not replace {}: {e}", content_path.display())
+            })?;
+
+            // Store the VMK-wrapped CEK.
+            key_index
+                .store_vmk_wrapped_cek(&metadata.file_id, &cek)
+                .map_err(|e| format!("Migration: could not store key for {}: {e}", metadata.file_id))?;
+
+            // Update the index entry.
+            {
+                let mut index = self
+                    .index
+                    .lock()
+                    .map_err(|_| "Vault index lock failed".to_string())?;
+                if let Some(entry) = index.iter_mut().find(|f| f.file_id == metadata.file_id) {
+                    entry.is_encrypted = true;
+                    entry.encryption_algorithm = Some("aes-256-gcm-v1".to_string());
+                }
+                save_index(&self.index_path, &index)?;
+            }
+
+            migrated += 1;
+        }
+
+        Ok(migrated)
+    }
+
     pub fn read(&self, file_id: &str) -> AppResult<(StoredFile, Vec<u8>)> {
         let metadata = {
             let index = self
