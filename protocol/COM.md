@@ -193,3 +193,4 @@ encrypted payload.
 | 1       | 2026-07-30 | Initial specification.               |
 | 1.1     | 2026-08-01 | Updated for identity-neutral architecture. |
 | 1.2     | 2026-08-01 | Corrected E2EE wire format: `content_type` lives on the message envelope, not inside `EncryptedPayload` (matches `core/src/crypto.rs`). |
+| 1.3     | 2026-08-01 | Capability registry: added com.key.read for key lookup. |

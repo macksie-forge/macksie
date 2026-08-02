@@ -40,6 +40,7 @@ resource      exact object or protocol scope affected
 ```text
 com.message.send
 com.message.receive
+com.key.read  # read a peer's current signed key-exchange publication — scoped to the target identity; relationship-accepted peers only.
 presence.read
 pic.album.read
 pic.album.contribute
