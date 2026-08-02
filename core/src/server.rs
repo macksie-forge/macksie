@@ -954,13 +954,33 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn pairing_info_returns_public_information() {
+    async fn pairing_info_returns_generic_info_when_no_session_is_active() {
         let state = test_state();
+        let Json(response) = com::get_pairing_info(State(state)).await;
+
+        assert_eq!(response.protocol_version, 1);
+        assert!(response.identity.is_empty());
+        assert!(response.display_name.is_empty());
+        assert!(response.device_id.is_empty());
+        assert!(response.device_name.is_empty());
+        assert!(response.device_type.is_empty());
+        assert!(response.public_key.is_empty());
+    }
+
+    #[tokio::test]
+    async fn pairing_info_returns_full_info_when_session_is_active() {
+        let state = test_state();
+        state
+            .pairing
+            .start()
+            .expect("start a pairing session");
+
         let expected_public_key = state.device_keys.public_key_base64();
         let Json(response) = com::get_pairing_info(State(state)).await;
 
         assert_eq!(response.protocol_version, 1);
         assert_eq!(response.public_key, expected_public_key);
+        assert_eq!(response.identity, "maxwell.macksie.com");
     }
 
     #[tokio::test]

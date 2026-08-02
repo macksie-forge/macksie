@@ -68,6 +68,7 @@ struct ActivePairing {
 struct PairingState {
     active: Option<ActivePairing>,
     trusted: Vec<TrustedDevice>,
+    used_codes: Vec<String>,
 }
 
 pub struct PairingManager {
@@ -106,6 +107,7 @@ impl PairingManager {
             state: Mutex::new(PairingState {
                 active: None,
                 trusted,
+                used_codes: Vec::new(),
             }),
         })
     }
@@ -129,6 +131,10 @@ impl PairingManager {
             .lock()
             .map_err(|_| "Pairing state lock failed".to_string())?;
 
+        if state.used_codes.contains(&code) {
+            return Err("Generated pairing code collides with a used code; retry".to_string());
+        }
+
         state.active = Some(ActivePairing {
             code: code.clone(),
             challenge,
@@ -141,6 +147,14 @@ impl PairingManager {
             expires_at_unix,
             one_time: true,
         })
+    }
+
+    pub fn has_active_session(&self) -> AppResult<bool> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| "Pairing state lock failed".to_string())?;
+        Ok(state.active.is_some())
     }
 
     pub fn challenge(&self, code: &str) -> AppResult<PairingChallenge> {
@@ -157,12 +171,14 @@ impl PairingManager {
             .ok_or_else(|| "No pairing session is active".to_string())?;
 
         if session.expires_at_unix <= now {
+            state.used_codes.push(session.code.clone());
             state.active = None;
             return Err("Pairing session expired".to_string());
         }
 
         if session.code != code {
             if record_failed_attempt(&mut state) {
+                state.used_codes.push(session.code.clone());
                 state.active = None;
                 return Err("Too many invalid pairing attempts".to_string());
             }
@@ -191,12 +207,14 @@ impl PairingManager {
             .ok_or_else(|| "No pairing session is active".to_string())?;
 
         if session.expires_at_unix <= now {
+            state.used_codes.push(session.code.clone());
             state.active = None;
             return Err("Pairing session expired".to_string());
         }
 
         if request.code != session.code {
             if record_failed_attempt(&mut state) {
+                state.used_codes.push(session.code.clone());
                 state.active = None;
                 return Err("Too many invalid pairing attempts".to_string());
             }
@@ -257,6 +275,7 @@ impl PairingManager {
 
         save_trusted_devices(&self.trusted_path, &trusted)?;
 
+        state.used_codes.push(session.code.clone());
         state.trusted = trusted;
         state.active = None;
 

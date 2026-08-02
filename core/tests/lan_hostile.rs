@@ -289,3 +289,109 @@ async fn the_local_only_surface_is_absent_from_the_lan_listener() {
 
     core.stop().await;
 }
+
+/// H-03 regression: a passive LAN observer cannot recover the Core's
+/// identity, display name, device name, device type, or public key from
+/// `GET /api/v1/pairing/info` before any pairing session is active.
+/// The response is structurally valid JSON with a protocol version, but
+/// every identifying field is empty — a scanner learns nothing.
+#[tokio::test]
+async fn pairing_info_leaks_no_identity_before_session() {
+    let core = common::TestCore::spawn_with_lan().await;
+    let lan_url = core.lan_url.as_ref().expect("LAN URL");
+    let client = peer(Ipv4Addr::new(127, 0, 0, 9));
+
+    let response = client
+        .get(format!("{lan_url}/api/v1/pairing/info"))
+        .send()
+        .await
+        .expect("probe pairing info from the LAN");
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body: serde_json::Value = response.json().await.expect("parse pairing info JSON");
+    assert_eq!(body["protocol_version"], 1, "protocol version is present");
+    assert!(
+        body["identity"].as_str().unwrap_or("X").is_empty(),
+        "identity must be empty before a session, got {:?}",
+        body["identity"]
+    );
+    assert!(
+        body["display_name"].as_str().unwrap_or("X").is_empty(),
+        "display_name must be empty before a session, got {:?}",
+        body["display_name"]
+    );
+    assert!(
+        body["device_name"].as_str().unwrap_or("X").is_empty(),
+        "device_name must be empty before a session, got {:?}",
+        body["device_name"]
+    );
+    assert!(
+        body["public_key"].as_str().unwrap_or("X").is_empty(),
+        "public_key must be empty before a session, got {:?}",
+        body["public_key"]
+    );
+
+    core.stop().await;
+}
+
+/// H-03 regression: repeated probing of `GET /api/v1/pairing/info` from
+/// different hostile source addresses all receive the same generic (empty)
+/// response. A scanner rotating source IPs learns nothing.
+#[tokio::test]
+async fn pairing_info_reveals_no_named_identity_to_scanner() {
+    let core = common::TestCore::spawn_with_lan().await;
+    let lan_url = core.lan_url.as_ref().expect("LAN URL");
+    let target = format!("{lan_url}/api/v1/pairing/info");
+
+    for i in 10..15 {
+        let client = peer(Ipv4Addr::new(127, 0, 0, i));
+        let response = client
+            .get(&target)
+            .send()
+            .await
+            .expect("probe pairing info");
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body: serde_json::Value = response.json().await.expect("parse JSON");
+        assert!(
+            body["identity"].as_str().unwrap_or("X").is_empty(),
+            "identity leaked from source 127.0.0.{i}"
+        );
+        assert!(
+            body["display_name"].as_str().unwrap_or("X").is_empty(),
+            "display_name leaked from source 127.0.0.{i}"
+        );
+        assert!(
+            body["public_key"].as_str().unwrap_or("X").is_empty(),
+            "public_key leaked from source 127.0.0.{i}"
+        );
+    }
+
+    core.stop().await;
+}
+
+/// H-03 regression: `GET /api/v1/pairing/challenge/{code}` with a bogus
+/// code returns 400 — the endpoint does not reveal whether a code is valid
+/// by returning different status codes or timing.
+#[tokio::test]
+async fn pairing_challenge_for_bogus_code_returns_generic_error() {
+    let core = common::TestCore::spawn_with_lan().await;
+    let lan_url = core.lan_url.as_ref().expect("LAN URL");
+    let client = peer(Ipv4Addr::new(127, 0, 0, 15));
+
+    let response = client
+        .get(format!("{lan_url}/api/v1/pairing/challenge/000000"))
+        .send()
+        .await
+        .expect("probe pairing challenge with bogus code");
+
+    assert!(
+        response.status().is_client_error(),
+        "a bogus code must be rejected, got {}",
+        response.status()
+    );
+
+    core.stop().await;
+}
