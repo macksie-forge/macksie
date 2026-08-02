@@ -549,7 +549,7 @@ impl MeleeStore {
 
         Ok(results
             .iter()
-            .filter(|r| game.map_or(true, |g| r.game == g))
+            .filter(|r| game.is_none_or(|g| r.game == g))
             .cloned()
             .collect())
     }
@@ -563,7 +563,7 @@ impl MeleeStore {
         max_players: u32,
         entry_fee_sats: Option<u64>,
         created_at_unix: u64,
-        signature: String,
+        _signature: String,
     ) -> AppResult<Tournament> {
         let tournament = Tournament {
             tournament_id: Uuid::new_v4().to_string(),
@@ -666,7 +666,7 @@ impl MeleeStore {
 
         Ok(tournaments
             .values()
-            .filter(|t| game.map_or(true, |g| t.game == g))
+            .filter(|t| game.is_none_or(|g| t.game == g))
             .cloned()
             .collect())
     }
@@ -709,7 +709,7 @@ impl MeleeStore {
 
         Ok(replays
             .iter()
-            .filter(|r| game.map_or(true, |g| r.game == g))
+            .filter(|r| game.is_none_or(|g| r.game == g))
             .cloned()
             .collect())
     }
@@ -749,7 +749,7 @@ impl MeleeStore {
         }
 
         let mut entries: Vec<LeaderboardEntry> = map.into_values().collect();
-        entries.sort_by(|a, b| b.total_score.cmp(&a.total_score));
+        entries.sort_by_key(|b| std::cmp::Reverse(b.total_score));
         Ok(entries)
     }
 }

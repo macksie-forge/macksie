@@ -24,6 +24,7 @@ pub mod governance;
 pub mod guild;
 pub mod harp;
 pub mod kin;
+pub mod melee;
 pub mod mesh;
 pub mod pic;
 pub mod plaza;

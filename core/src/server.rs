@@ -518,6 +518,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::harp::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::mesh::router(state.clone()))
+        .merge(routes::melee::router(state.clone()))
         .merge(routes::protocol::router(state.clone()))
         .layer(middleware::from_fn_with_state(state, require_local_auth))
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))

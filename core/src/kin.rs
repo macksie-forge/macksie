@@ -36,6 +36,17 @@ pub enum Capability {
     BackupFragmentStore,
     BackupRestoreAssist,
     RecoveryGuardianParticipate,
+    // Melee Ward capabilities
+    MeleeSessionCreate,
+    MeleeSessionJoin,
+    MeleeReplayStore,
+    MeleeReplayRead,
+    MeleeLeaderboardRead,
+    MeleeTournamentCreate,
+    MeleeTournamentJoin,
+    MeleeTournamentResult,
+    MeleeWorldGrant,
+    MeleeWorldRead,
 }
 
 impl Capability {
@@ -51,6 +62,16 @@ impl Capability {
             Self::BackupFragmentStore => "backup.fragment.store",
             Self::BackupRestoreAssist => "backup.restore.assist",
             Self::RecoveryGuardianParticipate => "recovery.guardian.participate",
+            Self::MeleeSessionCreate => "melee.session.create",
+            Self::MeleeSessionJoin => "melee.session.join",
+            Self::MeleeReplayStore => "melee.replay.store",
+            Self::MeleeReplayRead => "melee.replay.read",
+            Self::MeleeLeaderboardRead => "melee.leaderboard.read",
+            Self::MeleeTournamentCreate => "melee.tournament.create",
+            Self::MeleeTournamentJoin => "melee.tournament.join",
+            Self::MeleeTournamentResult => "melee.tournament.result",
+            Self::MeleeWorldGrant => "melee.world.grant",
+            Self::MeleeWorldRead => "melee.world.read",
         }
     }
 }
