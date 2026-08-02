@@ -70,7 +70,9 @@ pub(crate) struct AppState {
     pub(crate) identity_signer: Arc<dyn macksie_node_api::IdentitySigner>,
     pub(crate) pairing: PairingManager,
     pub(crate) messages: MessageStore,
-    pub(crate) files: FileStore,
+    /// H-05 Stage D: shared FileStore behind Arc so both the concrete
+    /// accessors and the trait adapter point at the same instance.
+    pub(crate) files: Arc<FileStore>,
     pub(crate) governance: GovernanceStore,
     pub(crate) guild: GuildStore,
     pub(crate) key_exchange: KeyExchangeStore,
@@ -78,6 +80,9 @@ pub(crate) struct AppState {
     /// H-05 Stage C: authorization queries go through this trait so the
     /// Kin ledger can later live in a separate process.
     pub(crate) authorization_query: Arc<dyn macksie_node_api::AuthorizationQuery>,
+    /// H-05 Stage D: file/object storage behind the trait boundary so
+    /// content bytes can later be served from a separate process.
+    pub(crate) content_store: Arc<dyn macksie_node_api::ContentStore>,
     pub(crate) melee: MeleeStore,
     pub(crate) harp: HarpStore,
     pub(crate) plaza: PlazaStore,
@@ -213,6 +218,11 @@ pub async fn bind(
         crate::authorization_query::InProcessAuthorizationQuery::new(kin.clone()),
     ) as Arc<dyn macksie_node_api::AuthorizationQuery>;
 
+    let files = Arc::new(files);
+    let content_store = Arc::new(
+        crate::content_store::InProcessContentStore::new(files.clone()),
+    ) as Arc<dyn macksie_node_api::ContentStore>;
+
     let state = Arc::new(AppState {
         identity,
         device,
@@ -226,6 +236,7 @@ pub async fn bind(
         key_exchange,
         kin,
         authorization_query,
+        content_store,
         melee,
         harp,
         plaza,
@@ -741,6 +752,17 @@ mod tests {
             ),
         ) as Arc<dyn macksie_node_api::IdentitySigner>;
 
+        let test_files = Arc::new(
+            FileStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-vault-index-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-vault-files-test-{suffix}")),
+            )
+            .expect("test file store"),
+        );
+        let content_store = Arc::new(
+            crate::content_store::InProcessContentStore::new(test_files.clone()),
+        ) as Arc<dyn macksie_node_api::ContentStore>;
+
         Arc::new(AppState {
             identity: test_identity,
             device: test_device,
@@ -755,11 +777,8 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
             )
             .expect("test message store"),
-            files: FileStore::load_from_paths(
-                std::env::temp_dir().join(format!("macksie-vault-index-test-{suffix}.json")),
-                std::env::temp_dir().join(format!("macksie-vault-files-test-{suffix}")),
-            )
-            .expect("test file store"),
+            files: test_files,
+            content_store,
             governance: GovernanceStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-governance-test-{suffix}.json")),
             )

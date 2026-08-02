@@ -7,6 +7,7 @@ pub mod compress;
 pub mod compute;
 pub mod config;
 pub mod continuity;
+pub mod content_store;
 pub mod crypto;
 pub mod device;
 pub mod error;
