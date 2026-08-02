@@ -201,6 +201,20 @@ pub struct KinStore {
     ledger: Mutex<KinLedger>,
 }
 
+impl Clone for KinStore {
+    fn clone(&self) -> Self {
+        let ledger = self
+            .ledger
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or_default();
+        Self {
+            path: self.path.clone(),
+            ledger: Mutex::new(ledger),
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 struct KinSnapshot {
     protocol_version: u8,

@@ -1,3 +1,4 @@
+pub mod authorization_query;
 pub mod auth;
 pub mod backup;
 pub mod calendar;

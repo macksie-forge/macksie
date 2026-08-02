@@ -75,6 +75,9 @@ pub(crate) struct AppState {
     pub(crate) guild: GuildStore,
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
+    /// H-05 Stage C: authorization queries go through this trait so the
+    /// Kin ledger can later live in a separate process.
+    pub(crate) authorization_query: Arc<dyn macksie_node_api::AuthorizationQuery>,
     pub(crate) melee: MeleeStore,
     pub(crate) harp: HarpStore,
     pub(crate) plaza: PlazaStore,
@@ -206,6 +209,10 @@ pub async fn bind(
         ),
     );
 
+    let authorization_query = Arc::new(
+        crate::authorization_query::InProcessAuthorizationQuery::new(kin.clone()),
+    ) as Arc<dyn macksie_node_api::AuthorizationQuery>;
+
     let state = Arc::new(AppState {
         identity,
         device,
@@ -218,6 +225,7 @@ pub async fn bind(
         guild,
         key_exchange,
         kin,
+        authorization_query,
         melee,
         harp,
         plaza,
@@ -768,6 +776,14 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-kin-test-{suffix}.json")),
             )
             .expect("test Kin store"),
+            authorization_query: Arc::new(
+                crate::authorization_query::InProcessAuthorizationQuery::new(
+                    KinStore::load_from_path(
+                        std::env::temp_dir().join(format!("macksie-kin-test-{suffix}.json")),
+                    )
+                    .expect("test Kin store for authz"),
+                ),
+            ) as Arc<dyn macksie_node_api::AuthorizationQuery>,
             melee: MeleeStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-melee-test-{suffix}.json")),
             )
