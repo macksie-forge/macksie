@@ -277,16 +277,51 @@ Guardians are not forever. People fall out of touch. The user can:
 
 ---
 
-## 10. Open questions for Maxwell
+## 10. Decisions (locked 2026-08-02)
 
-1. **Threshold k.** 3-of-5 is the default. Should it be configurable
-   per user? A user with 3 guardians might want k=2; a user with
-   7 might want k=4.
-2. **Guardian visibility.** Can guardians see who the other
-   guardians are? Today the design says no. Should that change?
-3. **Paper backup.** Optional, offered once. Or mandatory, nagged
-   until done? Or not offered at all?
-4. **Guardian replacement frequency.** Should there be a cooldown
-   (e.g. "you can only replace one guardian per week") to prevent
-   a compromised user from rapidly swapping in attacker-controlled
-   guardians?
+- **Users have no `@macksie.com` address.** Only Maxwell, Scarlett,
+  Dick, and the Keeper have Zoho mailboxes (free tier, 5 slots). Of
+  those, only `maxwell@macksie.com` (Maxwell's fully functional
+  personal email) and `keeper@macksie.com` (rare outgoing notes from
+  the Keeper) are in active use; Scarlett and Dick do not use email
+  on Macksie at all.
+- **Recovery is guardian-only.** No email-based recovery, no SMS, no
+  magic link, no social recovery. The Keeper doctrine says the Keeper
+  does not depend on the internet; recovery must work when the user
+  is offline.
+- **Threshold k is 3 for all users.** Fixed, not configurable per
+  user. Users may choose between 3 and 5 guardians (n), but k stays
+  at 3. This keeps the recovery story simple and the honest-state
+  sentences uniform across the product.
+- **Guardians cannot see who the other guardians are.** Each guardian
+  knows they are a guardian; they do not know who else was chosen.
+  This is the privacy-preserving default and avoids creating a social
+  graph the Keeper has to protect.
+- **Paper backup of the VMK is optional and offered once.** During
+  the ceremony, the user is shown a printable sealed envelope with
+  the VMK and told "this is your escape hatch if all your guardians
+  disappear." The UI never nags. Users who skip it are told, once,
+  what they are giving up, and then the subject is closed.
+- **Guardian replacement has no cooldown.** A user can replace a
+  guardian at any time. The replaced guardian's shard is revoked
+  immediately. If a user is compromised, the k-of-n quorum is the
+  safety net; a cooldown would not meaningfully help and would
+  annoy legitimate users.
+
+## 11. Open questions (resolved)
+
+All questions from §10 in earlier drafts have been resolved above.
+No open questions remain.
+
+## 12. What is deliberately NOT built
+
+- **No `@macksie.com` address for users.** Users get a Kin identity
+  and a public profile at `handle.macksie.com`. The `@macksie.com`
+  namespace is reserved for Maxwell, Scarlett, Dick, and the Keeper.
+- **No forwarder daemon.** No Zoho bulk API integration. No per-user
+  mailbox provisioning.
+- **No viral email signature.** The viral surface is public profile
+  URLs, shared by word of mouth.
+- **No email-based announcements to users.** Announcements are posted
+  in Plaza and Herald. A waitlist form on macksie.com delivers to
+  Maxwell's personal inbox for launch-day coordination only.
