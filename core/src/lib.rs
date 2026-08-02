@@ -56,9 +56,16 @@ const DIRECTORY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 pub struct CoreHandle {
     shutdown_tx: watch::Sender<bool>,
     task: tokio::task::JoinHandle<AppResult<()>>,
+    dev_launch_token: Option<String>,
 }
 
 impl CoreHandle {
+    /// The one-time launch token minted by [`start_with_dev_dashboard`], for
+    /// the caller to print. `None` for every ordinary start.
+    pub fn dev_launch_token(&self) -> Option<&str> {
+        self.dev_launch_token.as_deref()
+    }
+
     pub async fn stop(self) -> AppResult<()> {
         let _ = self.shutdown_tx.send(true);
 
@@ -75,7 +82,18 @@ impl CoreHandle {
 /// `device_type` identifies what kind of device this is (e.g.
 /// `"linux-desktop"`, `"android"`).
 pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<CoreHandle> {
-    start_inner(base_dir, device_type, None).await
+    start_inner(base_dir, device_type, None, false).await
+}
+
+/// Starts Core with the debug-only browser-dashboard bootstrap enabled, and
+/// mints the single-use launch token available from
+/// [`CoreHandle::dev_launch_token`]. Errors in a release build — see
+/// [`auth::AuthState::enable_dev_dashboard`].
+pub async fn start_with_dev_dashboard(
+    base_dir: Option<PathBuf>,
+    device_type: &str,
+) -> AppResult<CoreHandle> {
+    start_inner(base_dir, device_type, None, true).await
 }
 
 /// Starts an embedded Core with a host-protected device-key wrapping secret.
@@ -86,13 +104,14 @@ pub async fn start_with_key_secret(
     device_type: &str,
     key_secret: String,
 ) -> AppResult<CoreHandle> {
-    start_inner(base_dir, device_type, Some(Zeroizing::new(key_secret))).await
+    start_inner(base_dir, device_type, Some(Zeroizing::new(key_secret)), false).await
 }
 
 async fn start_inner(
     base_dir: Option<PathBuf>,
     device_type: &str,
     key_secret: Option<Zeroizing<String>>,
+    dev_dashboard: bool,
 ) -> AppResult<CoreHandle> {
     let base_dir_ref = base_dir.as_deref();
 
@@ -126,6 +145,11 @@ async fn start_inner(
     let outbox = outbox::load_outbox_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
     let auth = auth::AuthState::load_or_create(base_dir_ref)?;
+    let dev_launch_token = if dev_dashboard {
+        Some(auth.enable_dev_dashboard()?)
+    } else {
+        None
+    };
 
     let sibling_cache = std::sync::Arc::new(sync::SiblingCache::new(device.device_id.to_string()));
 
@@ -239,7 +263,11 @@ async fn start_inner(
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let task = tokio::spawn(bound.serve(shutdown_rx));
 
-    Ok(CoreHandle { shutdown_tx, task })
+    Ok(CoreHandle {
+        shutdown_tx,
+        task,
+        dev_launch_token,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]

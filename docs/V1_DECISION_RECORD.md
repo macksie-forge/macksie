@@ -161,6 +161,19 @@ recovery.guardian.participate
 - Rate-limit: 10 failures/60s sliding window → 429 + Retry-After.
 - H-02: token must NOT be embedded in unauthenticated dashboard HTML.
   Desktop application uses Tauri IPC or Unix-domain socket.
+- **H-02 landed (2026-08-01).** `GET /` no longer carries a bearer token in
+  any form. The desktop application authenticates through the Tauri
+  `core_request` command, which reads `<state-dir>/auth-token` (0600) in
+  Rust; the token never enters page JavaScript. Browser dashboard access is
+  now an explicit development mode: `macksie-core --dev-dashboard` mints a
+  single-use, 120-second launch token redeemed once at `GET /?dev=<token>`.
+  Release builds refuse the flag (`cfg!(debug_assertions)`), so a shipped
+  binary has no code path that can serve a token to a page.
+- **Still open after H-02:** loopback TCP is still an unauthenticated
+  channel in the other direction — the desktop app trusts whatever answers
+  on `127.0.0.1:7331` and sends it the bearer token. Closing that needs the
+  Unix-domain socket with peer-credential checks (or an instance challenge)
+  named in the H-02 plan. Tracked in `docs/SECURITY_HARDENING_NOTES.md`.
 
 ### LAN listener
 

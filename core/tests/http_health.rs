@@ -93,7 +93,7 @@ async fn messages_starts_empty() {
 }
 
 #[tokio::test]
-async fn local_root_serves_the_dashboard_html_with_token() {
+async fn local_root_serves_the_dashboard_html_without_a_token() {
     let core = common::TestCore::spawn().await;
     let response = reqwest::get(core.url.clone()).await.expect("GET /");
 
@@ -101,9 +101,9 @@ async fn local_root_serves_the_dashboard_html_with_token() {
     let text = response.text().await.expect("dashboard HTML");
 
     assert!(text.contains("<!doctype html>") || text.contains("<html"));
-    // The dashboard page is the token carrier: its own JavaScript must be
-    // able to read the token to authenticate every API call.
-    assert!(text.contains("window.MACKSIE_AUTH_TOKEN"));
+    // The dashboard page is not a token carrier. Authentication happens in
+    // the desktop application's Rust layer, never in page JavaScript.
+    assert!(!text.contains(core.token().as_str()));
 }
 
 #[tokio::test]

@@ -145,7 +145,7 @@ async fn health_probes_stay_open() {
 }
 
 #[tokio::test]
-async fn dashboard_page_carries_the_token_to_its_own_javascript() {
+async fn dashboard_page_never_carries_the_token_to_javascript() {
     let core = common::TestCore::spawn().await;
     let token = core.token();
 
@@ -161,11 +161,15 @@ async fn dashboard_page_carries_the_token_to_its_own_javascript() {
     );
     let text = response.text().await.expect("dashboard HTML");
 
-    // The token is rendered into the page so the dashboard's own JS can
-    // authenticate. A cross-origin attacker page cannot read it (SOP).
+    // An unauthenticated GET / is readable by any local process, so it must
+    // carry no bearer token, in any encoding, anywhere in the body.
     assert!(
-        text.contains(&format!("window.MACKSIE_AUTH_TOKEN = \"{token}\"")),
-        "dashboard must embed the exact token for its own JavaScript"
+        !text.contains(token.as_str()),
+        "unauthenticated dashboard must not contain the auth token"
+    );
+    assert!(
+        !text.contains("window.MACKSIE_AUTH_TOKEN ="),
+        "unauthenticated dashboard must not assign a bearer token"
     );
 }
 

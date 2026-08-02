@@ -17,7 +17,7 @@ async fn main() {
         Some("federate") => run_federate_command(&arguments[1..]).await,
         Some("backup") => run_backup_command(&arguments[1..]),
         Some("keys") => run_keys_command(&arguments[1..]),
-        _ => run_standalone().await,
+        _ => run_standalone(&arguments).await,
     };
 
     if let Err(error) = result {
@@ -49,8 +49,21 @@ fn run_keys_command(arguments: &[String]) -> AppResult<()> {
     }
 }
 
-async fn run_standalone() -> AppResult<()> {
-    let handle = macksie_core::start(None, "linux-desktop").await?;
+async fn run_standalone(arguments: &[String]) -> AppResult<()> {
+    let dev_dashboard = arguments.iter().any(|argument| argument == "--dev-dashboard");
+
+    let handle = if dev_dashboard {
+        let handle = macksie_core::start_with_dev_dashboard(None, "linux-desktop").await?;
+        if let Some(launch) = handle.dev_launch_token() {
+            println!(
+                "Dev dashboard: http://127.0.0.1:7331/?dev={launch}\n\
+                 This link works once and expires in two minutes."
+            );
+        }
+        handle
+    } else {
+        macksie_core::start(None, "linux-desktop").await?
+    };
 
     wait_for_shutdown_signal().await;
 

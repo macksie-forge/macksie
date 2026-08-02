@@ -1,5 +1,6 @@
 use crate::server::AppState;
 use crate::{
+    auth::AuthToken,
     calendar::{EventKind, SignedCalendarEvent},
     device::Device,
     identity::Identity,
@@ -10,7 +11,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{delete, get, post},
@@ -78,20 +79,43 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-async fn local_root(State(state): State<Arc<AppState>>) -> Response {
-    secured_html(DASHBOARD_HTML, Some(state.auth.token().as_str()))
+/// `GET /?dev=<launch-token>` — the debug-only bootstrap described on
+/// [`crate::auth::AuthState::enable_dev_dashboard`].
+#[derive(Deserialize)]
+struct DashboardQuery {
+    dev: Option<String>,
+}
+
+async fn local_root(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<DashboardQuery>,
+) -> Response {
+    // In a release build `consume_dev_launch` can never return true: nothing
+    // is able to mint a launch token, so this always renders token-free.
+    let bearer = query
+        .dev
+        .as_deref()
+        .filter(|presented| state.auth.consume_dev_launch(presented))
+        .map(|_| state.auth.token());
+
+    secured_html(DASHBOARD_HTML, bearer.as_ref().map(AuthToken::as_str))
 }
 
 async fn lan_root() -> Response {
     secured_html(LAN_HTML, None)
 }
 
-/// Injects `window.MACKSIE_AUTH_TOKEN` into a served page so the page's own
-/// JavaScript can authenticate every API call. A cross-origin page can
-/// never read this value (same-origin policy) nor send it (CORS preflight
-/// blocks the Authorization header), so putting the token in the page does
-/// not weaken the local API — it is the only way the dashboard itself is
-/// allowed in.
+/// Renders a page under the hardened header set. `token` is `None` for every
+/// production response: an unauthenticated `GET /` must not carry a bearer
+/// token, because loopback is not a trustworthy principal — another local
+/// user, another local process, or a process that binds port 7331 first can
+/// all read that response. Same-origin policy protects the value from a
+/// cross-origin *page*, not from a peer process on the same host.
+///
+/// The desktop application authenticates through the Tauri command layer,
+/// where the token is read from `<state-dir>/auth-token` (0600) and never
+/// crosses into JavaScript. The only path that still injects a token is the
+/// debug-only `--dev-dashboard` launch flow (see `auth::AuthState`).
 fn secured_html(page: &str, token: Option<&str>) -> Response {
     let mut nonce_bytes = [0_u8; 18];
     UnwrapErr(SysRng).fill_bytes(&mut nonce_bytes);
