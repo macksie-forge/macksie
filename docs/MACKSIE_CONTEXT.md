@@ -393,27 +393,38 @@ direction: The Commons" below, which still applies unchanged.
 
 ## Personal AI boundary
 
-Dame is Maxwell's private personal AI. She is not a Ward, Macksie feature,
-Core service, Kin participant, protocol coordinator, security authority, task
-assigner, or product identity. Core and Kin must not import, launch, discover,
-advertise, require, or grant implicit authority to Dame.
+Dame is Maxwell's private personal AI and a **separate project** — out of
+scope for v1.0 entirely. She is not a Ward, Macksie feature, Core service, Kin
+participant, protocol coordinator, security authority, task assigner, or
+product identity. Core and Kin must not import, launch, discover, advertise,
+require, or grant implicit authority to Dame, and no v1 work should depend on,
+integrate with, or block on her.
 
 An independently installed personal tool may someday use Macksie's public
 interfaces exactly like any other client, but only through an explicit,
 ordinary, revocable capability designed separately. Macksie must work fully
 without Dame, and Dame's private identity, memory, policy, data, and runtime
-must remain outside Macksie state and protocol payloads.
+must remain outside Macksie state and protocol payloads. Do not spend v1
+effort on Dame integration.
 
 ## Architecture
 
-### One app, several capability tiers
+### v1.0 scope: Linux + Android node apps
 
-Macksie is the one app; Macksie OS is the environment where that app receives
-full system capability. Preserve three honest tiers:
+Macksie v1.0 is a **Linux desktop app** and an **Android app**. Both are full
+Macksie nodes: they run the Core, participate in Kin, and interoperate with
+other nodes on the network. Anything else — including the Macksie OS bootable
+ISO and the Dame AI — is a **separate project** and out of scope for v1.0.
+Hardware is not a v1 constraint; the node apps must run on ordinary Linux
+laptops/desktops and Android phones, and any machine in the lab can act as a
+node.
+
+Preserve three honest tiers for the future (see
+`docs/MACKSIE_ONE_APP_OS_V1.md`, which describes the later OS project):
 
 - **Macksie OS:** the complete launcher, always-available Core, owned update
   path, Beacon, services, and optional attached modules on minimal Android or
-  Linux.
+  Linux. **Separate project, out of v1.0 scope.**
 - **Macksie Companion:** the normal Android, iOS, Windows, macOS, or Linux app,
   using every capability the host grants without falsely promising background
   hosting or system control.
@@ -422,12 +433,10 @@ full system capability. Preserve three honest tiers:
   and exchanges short messages through a modern trusted Bridge; it never holds
   identity roots, recovery shares, Bitcoin signing keys, or private media.
 
-Start Macksie OS as a selectable Android launcher plus a narrow AOSP
-GSI/reference-device image, and as a minimal Alpine/postmarketOS or mainstream
-Linux session/image. Do not create a new kernel or permanent vendor fork.
-iPhone is explicitly a Companion because background execution and local
-network access are platform-controlled. The complete doctrine and staged
-proofs are in `docs/MACKSIE_ONE_APP_OS_V1.md`.
+v1.0 delivers the Linux and Android Companion apps as full interoperable
+nodes; the Beacon is a later tier. iPhone is explicitly a Companion-only
+future surface because background execution and local network access are
+platform-controlled.
 
 Beacon is a transport-independent, signed, expiring capability manifest. It
 degrades across paired addresses, mDNS/DNS-SD, BLE, platform peer-to-peer,
