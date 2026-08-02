@@ -78,3 +78,137 @@ async fn federated_message_rejected_when_federation_unconfigured() {
         "without federation configured, inbound messages must be refused"
     );
 }
+
+/// Helper: publish the local node's key so subsequent lookup/list tests
+/// have something to find. The publish route ignores the caller's body
+/// fields and signs the local identity/device keys instead.
+async fn publish_local_key(core: &common::TestCore) {
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/com/key", core.url))
+        .bearer_auth(core.token())
+        .json(&serde_json::json!({
+            "identity": "ignored-by-route",
+            "exchange_public_key_base64": "ignored",
+            "device_id": "ignored",
+            "device_name": "ignored",
+        }))
+        .send()
+        .await
+        .expect("POST /api/v1/com/key");
+    assert_eq!(response.status(), reqwest::StatusCode::OK, "publish should succeed");
+}
+
+#[tokio::test]
+async fn key_lookup_succeeds_for_local_identity_after_publish() {
+    let core = common::TestCore::spawn().await;
+    publish_local_key(&core).await;
+
+    let identity: Value = reqwest::Client::new()
+        .get(format!("{}/api/v1/identity", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /api/v1/identity")
+        .json()
+        .await
+        .expect("identity JSON");
+
+    let response = reqwest::Client::new()
+        .get(format!(
+            "{}/api/v1/com/key/{}",
+            core.url, identity["identity"].as_str().unwrap()
+        ))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /api/v1/com/key/<self>");
+
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::OK,
+        "local identity can look up its own key publication"
+    );
+    let body: Value = response.json().await.expect("lookup JSON");
+    assert_eq!(body["identity"], identity["identity"]);
+    assert!(body["exchange_public_key_base64"].is_string());
+}
+
+#[tokio::test]
+async fn key_lookup_for_unrelated_identity_returns_404_without_enumerating() {
+    let core = common::TestCore::spawn().await;
+    publish_local_key(&core).await;
+
+    let response = reqwest::Client::new()
+        .get(format!(
+            "{}/api/v1/com/key/stranger.macksie.com",
+            core.url
+        ))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /api/v1/com/key/<stranger>");
+
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::NOT_FOUND,
+        "a lookup for an unrelated identity (no active grant) must be refused"
+    );
+
+    let body: Value = response.json().await.expect("error JSON");
+    let message = body["error"].as_str().unwrap_or("");
+    assert!(
+        !message.contains("stranger"),
+        "error must not echo the target identity name"
+    );
+}
+
+#[tokio::test]
+async fn key_lookup_for_nonexistent_identity_returns_same_404() {
+    let core = common::TestCore::spawn().await;
+    let response = reqwest::Client::new()
+        .get(format!(
+            "{}/api/v1/com/key/does.not.exist.macksie.com",
+            core.url
+        ))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /api/v1/com/key/<nonexistent>");
+
+    assert_eq!(response.status(), reqwest::StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn list_keys_returns_only_local_identity_publication() {
+    let core = common::TestCore::spawn().await;
+    publish_local_key(&core).await;
+
+    let identity: Value = reqwest::Client::new()
+        .get(format!("{}/api/v1/identity", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /api/v1/identity")
+        .json()
+        .await
+        .expect("identity JSON");
+
+    let response = reqwest::Client::new()
+        .get(format!("{}/api/v1/com/key", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET /api/v1/com/key");
+
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let body: Value = response.json().await.expect("list JSON");
+    let items = body.as_array().expect("list is an array");
+
+    for item in items {
+        assert_eq!(
+            item["identity"].as_str().unwrap(),
+            identity["identity"].as_str().unwrap(),
+            "list_keys must not expose publications for other identities"
+        );
+    }
+}

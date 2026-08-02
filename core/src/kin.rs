@@ -28,6 +28,7 @@ const MAX_CONSTRAINTS: usize = 16;
 pub enum Capability {
     ComMessageSend,
     ComMessageReceive,
+    ComKeyRead,
     PresenceRead,
     PicAlbumRead,
     PicAlbumContribute,
@@ -42,6 +43,7 @@ impl Capability {
         match self {
             Self::ComMessageSend => "com.message.send",
             Self::ComMessageReceive => "com.message.receive",
+            Self::ComKeyRead => "com.key.read",
             Self::PresenceRead => "presence.read",
             Self::PicAlbumRead => "pic.album.read",
             Self::PicAlbumContribute => "pic.album.contribute",
@@ -579,6 +581,20 @@ impl KinLedger {
             .filter(|grant| !self.revoked_grants.contains(&grant.grant_id))
     }
 
+    /// True when at least one non-revoked grant exists between the two
+    /// named identities in either direction (either as issuer or as
+    /// audience). Used by the COM key-lookup route to authorize lookups
+    /// only for peers with whom the caller has an established Kin
+    /// relationship. Capability and resource scope are not checked —
+    /// the existence of ANY accepted, active grant is enough to reveal
+    /// the target's signed key publication.
+    pub fn has_active_relationship(&self, a: &str, b: &str) -> bool {
+        self.active_grants().any(|grant| {
+            (grant.issuer_identity == a && grant.audience_identity == b)
+                || (grant.issuer_identity == b && grant.audience_identity == a)
+        })
+    }
+
     pub fn grants(&self) -> impl Iterator<Item = &Grant> {
         self.grants.values()
     }
@@ -779,6 +795,18 @@ impl KinStore {
             .lock()
             .map_err(|_| "Kin ledger lock failed".to_string())?;
         Ok(guard.revocations().cloned().collect())
+    }
+
+    /// Returns `Ok(true)` when at least one non-revoked grant exists
+    /// between the two named identities in either direction. Used by
+    /// the COM key-lookup route to authorize lookups only for peers
+    /// with whom the caller has an established Kin relationship.
+    pub fn has_active_relationship(&self, a: &str, b: &str) -> Result<bool, String> {
+        let guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        Ok(guard.has_active_relationship(a, b))
     }
 
     pub fn accept_relationship_proposal_verified(

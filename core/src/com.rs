@@ -186,6 +186,22 @@ impl KeyExchangeStore {
         Ok(publications.values().cloned().collect())
     }
 
+    /// Lists only the key publication for the named identity (if any).
+    /// Used by the restricted list endpoint so a local caller can
+    /// retrieve its own publication without enumerating every peer
+    /// known to this node.
+    pub fn list_for_identity(&self, identity: &str) -> AppResult<Vec<SignedKeyPublication>> {
+        let publications = self
+            .publications
+            .lock()
+            .map_err(|_| "Key exchange lock failed".to_string())?;
+        Ok(publications
+            .get(identity)
+            .cloned()
+            .into_iter()
+            .collect())
+    }
+
     pub fn encrypt_for_identity(
         &self,
         identity: &str,

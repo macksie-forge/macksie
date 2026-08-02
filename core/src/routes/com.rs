@@ -91,21 +91,46 @@ async fn publish_key(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
+/// Looks up a peer's current signed key-exchange publication. The
+/// caller must either be looking up its own identity (the local node's
+/// published key) or an identity with which the local node has at
+/// least one active grant in the Kin ledger. Unauthorized callers get
+/// a generic 404 — the error text does not reveal whether the target
+/// identity has a publication, so a scanner cannot enumerate keys by
+/// trying names.
 async fn lookup_key(
     State(state): State<Arc<AppState>>,
     Path(identity): Path<String>,
 ) -> ApiResult<KeyLookupResponse> {
+    let caller_identity = &state.identity.identity;
+    let authorized = identity == *caller_identity
+        || state
+            .kin
+            .has_active_relationship(caller_identity, &identity)
+            .unwrap_or(false);
+
+    if !authorized {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "no key publication available for this identity",
+        ));
+    }
+
     state
         .key_exchange
         .lookup(&identity)
         .map(Json)
-        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+        .map_err(|_| api_error(StatusCode::NOT_FOUND, "no key publication available for this identity"))
 }
 
+/// Lists key publications. Restricted to the local node's own
+/// identity so a local caller can confirm what it has published
+/// without exposing every peer's key to any process holding the
+/// bearer token.
 async fn list_keys(State(state): State<Arc<AppState>>) -> ApiResult<Vec<SignedKeyPublication>> {
     state
         .key_exchange
-        .list()
+        .list_for_identity(&state.identity.identity)
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
