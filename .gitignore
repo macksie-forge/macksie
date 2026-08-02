@@ -47,3 +47,7 @@ mesh_peers.json
 # Kotlin incremental build cache
 android/.kotlin/
 nohup.out
+
+# Fictional seed content — invented people and posts for development.
+# Local only, never committed.
+seed/
