@@ -62,6 +62,12 @@ pub(crate) struct AppState {
     pub(crate) identity: Identity,
     pub(crate) device: Device,
     pub(crate) device_keys: DeviceKeys,
+    /// H-05 Stage B: signing operations go through this trait so the
+    /// Identity Node can later live in a separate process. Metadata
+    /// (identity, display_name, device_name, etc.) is still read from
+    /// the concrete structs above — those will move to the trait in
+    /// subsequent stages.
+    pub(crate) identity_signer: Arc<dyn macksie_node_api::IdentitySigner>,
     pub(crate) pairing: PairingManager,
     pub(crate) messages: MessageStore,
     pub(crate) files: FileStore,
@@ -192,10 +198,19 @@ pub async fn bind(
         lan_tls_certificate_sha256: lan_tls.as_ref().map(|tls| tls.certificate_sha256.clone()),
     };
 
+    let identity_signer = Arc::new(
+        crate::identity_signer::InProcessIdentitySigner::new(
+            identity.clone(),
+            device.clone(),
+            device_keys.clone(),
+        ),
+    );
+
     let state = Arc::new(AppState {
         identity,
         device,
         device_keys,
+        identity_signer,
         pairing,
         messages,
         files,
@@ -695,21 +710,34 @@ mod tests {
     fn test_state_for(identity: &str, federation: Option<FederationClient>) -> Arc<AppState> {
         let suffix = Uuid::new_v4();
 
+        let test_identity = Identity {
+            identity: identity.to_string(),
+            node_name: "megadesk".to_string(),
+            display_name: identity.to_string(),
+        };
+        let test_device = Device {
+            device_id: Uuid::nil(),
+            device_name: "megadesk".to_string(),
+            device_type: "linux-desktop".to_string(),
+        };
+        let test_keys = crate::crypto::load_or_create_device_keys(
+            &std::env::temp_dir().join(format!("macksie-keys-test-{suffix}.json")),
+        )
+        .expect("test device keys");
+
+        let identity_signer = Arc::new(
+            crate::identity_signer::InProcessIdentitySigner::new(
+                test_identity.clone(),
+                test_device.clone(),
+                test_keys.clone(),
+            ),
+        ) as Arc<dyn macksie_node_api::IdentitySigner>;
+
         Arc::new(AppState {
-            identity: Identity {
-                identity: identity.to_string(),
-                node_name: "megadesk".to_string(),
-                display_name: identity.to_string(),
-            },
-            device: Device {
-                device_id: Uuid::nil(),
-                device_name: "megadesk".to_string(),
-                device_type: "linux-desktop".to_string(),
-            },
-            device_keys: crate::crypto::load_or_create_device_keys(
-                &std::env::temp_dir().join(format!("macksie-keys-test-{suffix}.json")),
-            )
-            .expect("test device keys"),
+            identity: test_identity,
+            device: test_device,
+            device_keys: test_keys,
+            identity_signer,
             pairing: PairingManager::load_from_path(
                 std::env::temp_dir().join(format!("macksie-trusted-test-{suffix}.json")),
                 identity,

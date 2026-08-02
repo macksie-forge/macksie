@@ -16,6 +16,7 @@ pub mod governance;
 pub mod guild;
 pub mod harp;
 pub mod identity;
+pub mod identity_signer;
 pub mod iptv;
 mod key_derivation;
 pub mod kin;
