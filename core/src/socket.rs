@@ -18,6 +18,7 @@ use crate::error::AppResult;
 use axum::{extract::connect_info::Connected, serve::IncomingStream};
 use std::{
     fs,
+    os::unix::ffi::OsStrExt,
     os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
 };
@@ -38,7 +39,32 @@ pub(crate) fn socket_path(state_dir: &Path) -> PathBuf {
 /// keeps this module free of FFI and `unsafe`: the value we want is exactly
 /// "who owns this socket", which is what the connection check compares
 /// against.
-pub(crate) fn bind(path: &Path) -> AppResult<(UnixListener, u32)> {
+///
+/// Returns `Ok(None)` when the socket path will not fit in
+/// `sockaddr_un.sun_path` (108 bytes on Linux, including the terminating
+/// NUL). The socket is an optimization over loopback TCP, not a requirement
+/// — failing the whole process over an optional listener would turn a
+/// container, CI scratch directory, or deep agent workspace into a hard
+/// outage. Callers that receive `None` should log a warning and come up on
+/// TCP alone. See `serve_socket` in `server.rs`, which already treats
+/// `None` as "no socket, keep going".
+pub(crate) fn bind(path: &Path) -> AppResult<Option<(UnixListener, u32)>> {
+    // `sockaddr_un.sun_path` is 108 bytes on Linux, *including* the NUL
+    // terminator. Leave a little headroom rather than skating right up to
+    // the boundary, so a libc that counts differently does not bite us.
+    const SUN_LEN_LINUX: usize = 108;
+    const SAFETY_MARGIN: usize = 1;
+    let path_bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).len();
+    if path_bytes + SAFETY_MARGIN >= SUN_LEN_LINUX {
+        eprintln!(
+            "warning: socket path is {} bytes, exceeds AF_UNIX limit ({}); \
+             skipping Unix socket and coming up on TCP only",
+            path_bytes,
+            SUN_LEN_LINUX - SAFETY_MARGIN
+        );
+        return Ok(None);
+    }
+
     // A socket file left behind by a crashed run makes bind() fail with
     // EADDRINUSE even though nothing is listening. Removing it is safe only
     // because the state directory is 0700 — no other user could have placed
@@ -60,7 +86,7 @@ pub(crate) fn bind(path: &Path) -> AppResult<(UnixListener, u32)> {
         .map_err(|error| format!("Could not stat {}: {error}", path.display()))?
         .uid();
 
-    Ok((listener, owner_uid))
+    Ok(Some((listener, owner_uid)))
 }
 
 /// The kernel-attested uid of the process at the other end of a connection.
@@ -91,7 +117,7 @@ mod tests {
         let directory = TempDir::new().expect("temporary state directory");
         let path = socket_path(directory.path());
 
-        let (_listener, owner_uid) = bind(&path).expect("bind the socket");
+        let (_listener, owner_uid) = bind(&path).expect("bind the socket").expect("socket returned");
 
         let metadata = fs::metadata(&path).expect("stat the socket");
         assert_eq!(
@@ -107,10 +133,33 @@ mod tests {
         let directory = TempDir::new().expect("temporary state directory");
         let path = socket_path(directory.path());
 
-        let (first, _) = bind(&path).expect("first bind");
+        let (first, _) = bind(&path).expect("first bind").expect("socket returned");
         drop(first);
         assert!(path.exists(), "a dropped listener leaves the node behind");
 
-        let (_second, _) = bind(&path).expect("rebinding over a stale socket must succeed");
+        let (_second, _) = bind(&path).expect("rebinding").expect("socket returned");
+    }
+
+    #[tokio::test]
+    async fn binding_returns_none_when_path_exceeds_sun_len() {
+        // Build a path that is guaranteed to exceed the 108-byte AF_UNIX
+        // sun_path limit, without touching the real filesystem. The
+        // deep directory does not need to exist — bind() must refuse
+        // BEFORE attempting the system call.
+        let mut deep = PathBuf::from("/tmp");
+        for _ in 0..12 {
+            deep = deep.join("xxxxxxxxxx");
+        }
+        let path = deep.join(SOCKET_FILE);
+        assert!(
+            path.as_os_str().len() > 110,
+            "test precondition: path must exceed AF_UNIX limit"
+        );
+
+        let result = bind(&path).expect("bind must not return Err on a long path");
+        assert!(
+            result.is_none(),
+            "bind() must return Ok(None) rather than Err when the path is too long"
+        );
     }
 }
