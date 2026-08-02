@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Macksie crest: one mark, gold-on-black, used everywhere (macksie.com, Manor, Plaza, every Ward). -->
+  <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="#080704"/>
+  <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="#f5c518" stroke-width="3"/>
+  <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="#f5c518"/>
+</svg>
