@@ -54,6 +54,33 @@ jobs:
         working-directory: core
         run: cargo clippy --all-targets -- -D warnings
 
+      - name: Deny unsafe in release code
+        working-directory: core
+        run: |
+          set -euo pipefail
+          # 'unsafe fn' and 'unsafe {' are banned in src/. The few
+          # legitimate unsafe blocks (peer-credential FFI, if any) must
+          # use the `#[allow(unsafe_code)]` attribute with a comment
+          # justifying the exception; grep for bare unsafe and fail if
+          # any remain.
+          hits=$(find src -name '*.rs' -print0 \
+            | xargs -0 grep -nE '^\s*unsafe\s*(fn|\{)' || true)
+          if [ -n "$hits" ]; then
+            echo "$hits" | grep -v '#\[allow(unsafe_code)\]' && {
+              echo "::error::bare unsafe block without allow(unsafe_code) attribute"
+              exit 1
+            } || true
+          fi
+
+      - name: Deny TODO/FIXME in release code
+        working-directory: core
+        run: |
+          set -euo pipefail
+          if find src -name '*.rs' -print0 | xargs -0 grep -nE '\b(TODO|FIXME)\b'; then
+            echo "::error::TODO/FIXME markers in release code"
+            exit 1
+          fi
+
       - name: Test
         working-directory: core
         run: cargo test --all-targets
@@ -61,6 +88,43 @@ jobs:
       - name: Build (release)
         working-directory: core
         run: cargo build --release
+
+  inventory-drift:
+    name: Generated inventory matches committed baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Regenerate inventory
+        run: ./scripts/generate-inventory.sh /tmp/regenerated.md
+      - name: Diff against committed baseline
+        run: |
+          if ! diff -u docs/GENERATED_INVENTORY.md /tmp/regenerated.md; then
+            echo "::error::docs/GENERATED_INVENTORY.md is stale. Run ./scripts/generate-inventory.sh and commit the result."
+            exit 1
+          fi
+
+  prime-directive-smoke:
+    name: Prime-directive 3-node smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Core (release)
+        working-directory: core
+        run: cargo build --release
+      - name: Run 3-node prime-directive smoke
+        run: |
+          # The full sweep uses 10 nodes and is reserved for the
+          # nightly lane. The per-push smoke uses 3 nodes — enough to
+          # catch regressions in relationship, grant, revocation, and
+          # continuity without eating CI minutes.
+          NODES=3 ./scripts/prime-directive.sh 3
 
   rust-ffi:
     name: Core FFI
