@@ -161,7 +161,13 @@ parent authority when delegation is supported
 signature
 ```
 
-Examples:
+Examples (not exhaustive — the code registry in `core/src/kin.rs:28-38`
+is authoritative; as of 2026-08-01 it lists 9 v1 capabilities including
+`com.message.send`, `com.message.receive`, `presence.read`,
+`pic.album.read`, `pic.album.contribute`, `files.resource.read`,
+`backup.fragment.store`, `backup.restore.assist`, and
+`recovery.guardian.participate`; the forward-looking names below are
+illustrative of future module integrations, not current authority):
 
 ```text
 com.message.send / conversation
