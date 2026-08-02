@@ -682,6 +682,8 @@ mod tests {
     use std::sync::Mutex;
     use uuid::Uuid;
 
+    use crate::server::routes::signup::SignupStore;
+
     fn test_state() -> Arc<AppState> {
         test_state_with_federation(None)
     }
@@ -782,6 +784,12 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-outbox-test-{suffix}.json")),
             )
             .expect("test outbox store"),
+            signup: SignupStore::load(Some(
+                std::env::temp_dir()
+                    .join(format!("macksie-signup-test-{suffix}"))
+                    .as_path(),
+            ))
+            .expect("test signup store"),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )

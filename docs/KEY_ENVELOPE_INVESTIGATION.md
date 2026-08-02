@@ -413,3 +413,56 @@ of `protect_device_keys_with_platform_store`, and the v2 branch of
 encrypted files to v3 format without checking for or generating a missing
 exchange key, freezing the gap into a format where it becomes fatal on
 the next load.
+
+---
+
+## Addendum (Qwen, 2026-08-02, correcting my own earlier note)
+
+I wrote an earlier version of this document that misdiagnosed the root
+cause. My earlier note said:
+
+> "The v1 plaintext loader auto-migrates. The specific error message
+> comes from the v3 decrypted loader. The affected artifact is a v3
+> container with a v1 inner payload lacking an exchange key — not a
+> stale v1 plaintext file."
+
+That conclusion was half right and half wrong.
+
+**What was right:** the specific error message `"Encrypted key payload
+is missing the exchange key"` does come out of `device_keys_from_stored`
+on the v3 decrypted loader (crypto.rs:489-492). That function really
+does fail closed. The regression tests I added in `core/src/crypto.rs`
+lock that behavior:
+
+- `v1_payload_without_exchange_key_is_auto_migrated_and_persisted` —
+  the v1 plaintext loader self-heals, persists, reloads with the same
+  keys.
+- `device_keys_from_stored_fails_closed_when_exchange_key_is_missing` —
+  direct call with `exchange_private_key: None` returns the exact error
+  the Home app reported.
+- `fresh_state_directory_writes_both_signing_and_exchange_keys` — a
+  fresh state directory writes both keys from the start.
+
+**What was wrong:** I concluded that the v1 plaintext loader is the
+"migration path" and that the affected artifact must be something
+other than a stale v1 plaintext file. The fuller investigation above
+shows the real picture: the bug is not in the v1 loader (which is
+correct and self-healing); the bug is in three encryption paths
+(`encrypt_device_key_file`, the v2→v3 branch, and the v2 branch of
+`enable_device_key_recovery_with_secret`) that re-encrypt a
+`StoredDeviceKey` without checking for or generating a missing
+exchange key. The v1 loader is fine; the three encryption paths are
+what freeze the gap into v3 format where it becomes fatal on the
+next load.
+
+The fix options are the same either way. Option 1 (delete the file,
+regenerate both keys) works today but rotates the device identity.
+Option 2 (manual migration: decrypt, add exchange key, re-encrypt)
+preserves the signing identity. Option 3 (auto-migrate in
+`device_keys_from_stored` for v3 files that lack the exchange key)
+extends the v1 loader's self-heal behavior to v3. The protocol
+question — whether an exchange key may be generated fresh for an
+existing signing identity — applies to options 2 and 3.
+
+The fuller investigation above is the authoritative version. My
+earlier note is superseded by it; this addendum is the correction.

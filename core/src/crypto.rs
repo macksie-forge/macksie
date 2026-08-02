@@ -93,7 +93,7 @@ impl SecretKind {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct DeviceKeys {
     signing_key: SigningKey,
     exchange_private: [u8; 32],
@@ -1380,5 +1380,136 @@ mod tests {
 
         let error = decrypt_e2ee(&encrypted, &alice.exchange_private).expect_err("must fail");
         assert!(error.contains("authentication") || error.contains("decryption"));
+    }
+
+    /// Regression test for the exchange-key migration (see
+    /// docs/KEY_ENVELOPE_INVESTIGATION.md, 2026-08-02). The loader has
+    /// two code paths:
+    ///
+    ///   * The v1/v2 plaintext path (`load_or_create_device_keys_for_kind`
+    ///     around line 380) auto-generates a fresh 32-byte exchange key
+    ///     when `exchange_private_key` is `None`, writes the completed
+    ///     payload back to disk, and returns a valid `DeviceKeys`. This
+    ///     is the migration path: an older file without an exchange key
+    ///     is silently upgraded on first read.
+    ///
+    ///   * The v3 decrypted path (`device_keys_from_stored` at line
+    ///     478) is stricter: a decrypted payload without an exchange
+    ///     key fails closed with "Encrypted key payload is missing
+    ///     the exchange key". This is the fail-closed path.
+    ///
+    /// This test constructs a v1 plaintext payload without an
+    /// exchange key and asserts that the v1 path auto-generates one
+    /// and persists it. A companion test exercises the v3 fail-closed
+    /// path.
+    #[test]
+    fn v1_payload_without_exchange_key_is_auto_migrated_and_persisted() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("keys.json");
+
+        // A v1-format payload with the signing key but no
+        // exchange_private_key. The signing key is 32 random bytes
+        // base64-encoded (32 bytes → 44 chars with padding).
+        let v1_payload = serde_json::json!({
+            "version": 1,
+            "algorithm": "ed25519",
+            "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        });
+        fs::write(&path, v1_payload.to_string()).expect("write v1 payload");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+            .expect("secure file");
+
+        // First load: the v1 path auto-generates an exchange key,
+        // writes the completed payload back to disk, and returns a
+        // valid DeviceKeys with both keys populated.
+        let first = load_or_create_device_keys(&path)
+            .expect("v1 payload must auto-migrate");
+        assert!(!first.exchange_public_key_base64().is_empty());
+
+        // The on-disk file now has the exchange_private_key populated.
+        let read_back: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&path).expect("read back"),
+        )
+        .expect("parse on-disk JSON");
+        assert!(
+            read_back.get("exchange_private_key").is_some(),
+            "v1 auto-migration must persist the generated exchange key"
+        );
+
+        // Second load: the completed file loads cleanly and yields the
+        // same exchange public key as the first load (the generated
+        // key was preserved, not regenerated).
+        let second = load_or_create_device_keys(&path).expect("reload");
+        assert_eq!(
+            first.exchange_public_key_base64(),
+            second.exchange_public_key_base64(),
+            "reload must yield the same exchange key that was auto-generated"
+        );
+        assert_eq!(
+            first.public_key_base64(),
+            second.public_key_base64(),
+            "reload must yield the same signing key"
+        );
+    }
+
+    /// Companion to the regression test above: the v3 decrypted path
+    /// is strict. A decrypted StoredDeviceKey without an exchange key
+    /// fails closed with the specific message the Home app reported.
+    ///
+    /// We cannot easily construct a v3 encrypted payload without the
+    /// passphrase machinery, so this test exercises
+    /// `device_keys_from_stored` directly — that is the function that
+    /// produces the fail-closed error on the v3 path.
+    #[test]
+    fn device_keys_from_stored_fails_closed_when_exchange_key_is_missing() {
+        let stored = StoredDeviceKey {
+            version: 1,
+            algorithm: "ed25519".to_string(),
+            private_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".to_string(),
+            exchange_private_key: None,
+        };
+
+        let error = device_keys_from_stored(stored)
+            .expect_err("must fail closed when exchange key is missing");
+        assert_eq!(
+            error,
+            "Encrypted key payload is missing the exchange key",
+            "the v3 fail-closed message is the specific one the Home app reported; \
+             changing this message without updating the regression test \
+             means the Home-app bug could regress silently"
+        );
+    }
+
+    /// A fresh state directory (the path a new install takes) writes
+    /// BOTH the signing key and the exchange key. The auto-migration
+    /// above only matters for pre-existing files; fresh state has
+    /// always produced a payload with both keys.
+    #[test]
+    fn fresh_state_directory_writes_both_signing_and_exchange_keys() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("keys.json");
+
+        let keys = load_or_create_device_keys(&path).expect("create fresh keys");
+
+        // Fresh keys have both a signing public key and an exchange
+        // public key; neither is empty.
+        assert!(!keys.public_key_base64().is_empty());
+        assert!(!keys.exchange_public_key_base64().is_empty());
+
+        // A reload yields the same keys.
+        let reloaded = load_or_create_device_keys(&path).expect("reload");
+        assert_eq!(
+            reloaded.public_key_base64(),
+            keys.public_key_base64(),
+            "reload must yield the same signing public key"
+        );
+        assert_eq!(
+            reloaded.exchange_public_key_base64(),
+            keys.exchange_public_key_base64(),
+            "reload must yield the same exchange public key"
+        );
     }
 }
