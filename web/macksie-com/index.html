@@ -18,7 +18,7 @@
     <meta name="x-macksie-origin" content="A code was sent from the future to start this. The brain is the node.">
 
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=20260802b">
 </head>
 <body>
 
@@ -64,24 +64,48 @@
 <section class="section section--hero hero">
     <div class="hero-bg" aria-hidden="true"></div>
     <div class="container">
-        <div class="hero__content">
-            <p class="eyebrow">Open source · Local first · Version 1.0 in development</p>
+        <div class="hero__grid">
+            <div class="hero__content">
+                <p class="eyebrow">Open source · Local first · Version 1.0 in development</p>
 
-            <h1 class="hero__headline">Your internet<br>should belong<br>to <span class="text-signal">you.</span></h1>
+                <h1 class="hero__headline">Your internet<br>should belong<br>to <span class="text-signal">you.</span></h1>
 
-            <p class="hero__supporting">
-                Macksie connects your identity, people, communication, files, and creations
-                across your own devices — without renting your digital life from an empire.
-            </p>
+                <p class="hero__supporting">
+                    Macksie connects your identity, people, communication, files, and creations
+                    across your own devices — without renting your digital life from an empire.
+                </p>
 
-            <div class="hero__actions">
-                <a href="#signal" class="signal-button signal-button--primary">Receive the Signal</a>
-                <a href="#demo" class="signal-button signal-button--secondary">Explore Macksie</a>
+                <div class="hero__actions">
+                    <a href="#signal" class="signal-button signal-button--primary">Receive the Signal</a>
+                    <a href="#demo" class="signal-button signal-button--secondary">Explore Macksie</a>
+                </div>
+
+                <p class="hero__meta">
+                    Desktop <span>·</span> Android <span>·</span> No overlords <span>·</span> Free people <span>·</span> Open code
+                </p>
             </div>
 
-            <p class="hero__meta">
-                Desktop <span>·</span> Android <span>·</span> No overlords <span>·</span> Free people <span>·</span> Open code
-            </p>
+            <div class="hero__visual">
+                <div class="product-window glow">
+                    <div class="product-window__titlebar">
+                        <div class="product-window__dots">
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                        </div>
+                        <span class="product-window__title">macksie — home</span>
+                        <span class="status-badge status-badge--development" style="font-size:0.6rem">
+                            <span class="status-badge__dot"></span> Dev
+                        </span>
+                    </div>
+                    <div class="product-window__content">
+                        <img src="/assets/concepts/654bebc4-1c03-42b5-b0cd-6834a30ec52b.png"
+                             alt="Macksie Home — your personal internet dashboard showing identity, contacts, messages, and files"
+                             width="1448" height="1086"
+                             loading="eager" fetchpriority="high">
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </section>
@@ -589,6 +613,27 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         el.style.transition = 'opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
         observer.observe(el);
     });
+}
+</script>
+
+<!-- Service worker cleanup: unregister any old SW from previous deployments -->
+<script>
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(registrations) {
+        for (var reg of registrations) {
+            reg.unregister().then(function() {
+                console.log('Unregistered old service worker');
+            });
+        }
+    });
+    // Clear old caches from previous deployments
+    if ('caches' in window) {
+        caches.keys().then(function(names) {
+            for (var name of names) {
+                caches.delete(name);
+            }
+        });
+    }
 }
 </script>
 

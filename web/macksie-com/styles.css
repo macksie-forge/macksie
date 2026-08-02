@@ -788,8 +788,39 @@ p { max-width: 65ch; }
     position: relative;
 }
 
+.hero__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s6);
+    align-items: center;
+}
+
+@media (max-width: 900px) {
+    .hero__grid {
+        grid-template-columns: 1fr;
+        gap: var(--s5);
+    }
+}
+
 .hero__content {
-    max-width: 680px;
+    max-width: 560px;
+}
+
+.hero__visual {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.hero__visual .product-window {
+    width: 100%;
+    max-width: 580px;
+}
+
+.hero__visual .product-window__content img {
+    width: 100%;
+    height: auto;
+    border-radius: 0 0 var(--border-radius-lg) var(--border-radius-lg);
 }
 
 .hero__headline {
