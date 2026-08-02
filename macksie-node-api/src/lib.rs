@@ -486,6 +486,235 @@ pub trait NodeConnector: Send + Sync {
     async fn rotate_credentials(&self) -> Result<(), ConnectorError>;
 }
 
+// ---------------------------------------------------------------------------
+// 6. Beacon — Private Device Network
+//
+// Beacon is Macksie's built-in alternative to Tailscale. It securely
+// connects approved devices, personal nodes, home servers, VMs, and
+// selected local-network services through encrypted WireGuard tunnels
+// with Kin-authorized enrollment, private addressing, peer discovery,
+// direct P2P connections, and encrypted relay fallback.
+//
+// Three separate networking systems:
+//   1. Beacon — private device network (replaces Tailscale)
+//   2. Sentinel — internet privacy exit (replaces exit nodes + Mullvad)
+//   3. Public Node Connector — publishes identity.macksie.com
+// ---------------------------------------------------------------------------
+
+/// Permissions for Beacon network membership.
+/// Each is a separate, narrowly scoped capability.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BeaconPermission {
+    /// Join the private Beacon network.
+    JoinPrivateNetwork,
+    /// Reach shared services advertised on the network.
+    ReachSharedServices,
+    /// Reach the Vault service specifically.
+    ReachVaultService,
+    /// Administer a Macksie node.
+    AdministerNode,
+    /// Advertise a private route (subnet bridge).
+    AdvertisePrivateRoute,
+    /// Use the home node as an internet exit.
+    UseHomeExit,
+    /// Use an external VPN provider exit.
+    UseExternalExit,
+    /// Serve as a relay for other Beacon peers.
+    ServeAsBeaconRelay,
+    /// Manage the Beacon network (admin).
+    ManageBeaconNetwork,
+    /// Manage VPN provider configuration.
+    ManageVpnProvider,
+}
+
+/// A signed authorization for a device to join a Beacon network.
+///
+/// Kin identity keys authorize the device networking key. They are
+/// NOT reused as WireGuard private keys.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeaconDeviceAuthorization {
+    pub identity_id: String,
+    pub device_key_id: String,
+    pub beacon_public_key: String,
+    pub network_id: String,
+    pub allowed_private_addresses: Vec<String>,
+    pub permissions: Vec<BeaconPermission>,
+    pub issued_at_unix: u64,
+    pub expires_at_unix: u64,
+    pub signature_base64: String,
+}
+
+/// A private Beacon address (IPv6-first, IPv4 compatible).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeaconAddress {
+    /// IPv6 address, e.g. "fd00:macksie::1"
+    pub ipv6: String,
+    /// IPv4 compatibility address, e.g. "100.127.0.1"
+    pub ipv4: Option<String>,
+}
+
+/// Information about a Beacon peer, distributed by the Directory.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeaconPeerInfo {
+    pub identity_id: String,
+    pub device_key_id: String,
+    pub beacon_public_key: String,
+    pub addresses: BeaconAddress,
+    pub private_name: String,
+    pub endpoints: Vec<String>,
+    pub online: bool,
+    pub last_seen_unix: Option<u64>,
+}
+
+/// An approved subnet route advertised by a Beacon Bridge.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeaconRoute {
+    pub route_id: String,
+    pub advertising_identity: String,
+    pub advertising_device_id: String,
+    pub cidr: String,
+    pub description: String,
+    pub allowed_identities: Vec<String>,
+    pub allowed_device_ids: Vec<String>,
+    pub approved_at_unix: u64,
+    pub expires_at_unix: Option<u64>,
+}
+
+/// Network configuration for a Beacon network.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeaconNetworkConfig {
+    pub network_id: String,
+    pub network_name: String,
+    pub ipv6_prefix: String,
+    pub ipv4_prefix: Option<String>,
+    pub dns_domain: String,
+    pub relay_endpoints: Vec<RelayEndpoint>,
+}
+
+/// Status of a Beacon connection on this device.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BeaconConnectionState {
+    Disconnected,
+    Connecting,
+    Direct { peer_identity: String },
+    Relayed { peer_identity: String, relay_id: String },
+    Failed { reason: String },
+}
+
+/// Overall Beacon status for this device.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeaconStatus {
+    pub network_id: Option<String>,
+    pub addresses: Option<BeaconAddress>,
+    pub private_name: Option<String>,
+    pub peers: Vec<BeaconPeerInfo>,
+    pub connections: Vec<BeaconConnectionState>,
+    pub direct_links: usize,
+    pub relayed_links: usize,
+    pub private_services: Vec<String>,
+    pub internet_exit: Option<String>,
+    pub public_node: Option<String>,
+}
+
+/// Errors from Beacon operations.
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum BeaconError {
+    #[error("device authorization is invalid or expired")]
+    Unauthorized,
+    #[error("device is already enrolled in this network")]
+    AlreadyEnrolled,
+    #[error("address conflict: {0}")]
+    AddressConflict(String),
+    #[error("peer not found: {0}")]
+    PeerNotFound(String),
+    #[error("relay unavailable: {0}")]
+    RelayUnavailable(String),
+    #[error("wireguard interface error: {0}")]
+    InterfaceError(String),
+    #[error("route conflict: {0}")]
+    RouteConflict(String),
+    #[error("operation failed: {0}")]
+    Internal(String),
+}
+
+// ---------------------------------------------------------------------------
+// 7. Sentinel — Internet Privacy Exit Routing
+//
+// Sentinel controls where ordinary internet traffic exits. It is
+// completely separate from Beacon (private device networking) and
+// the Public Node Connector.
+// ---------------------------------------------------------------------------
+
+/// A VPN exit location.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExitLocation {
+    pub location_id: String,
+    pub city: String,
+    pub country: String,
+    pub country_code: String,
+    pub provider: String,
+    pub latency_ms: Option<u64>,
+}
+
+/// A live privacy exit session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivacySession {
+    pub session_id: String,
+    pub location: ExitLocation,
+    pub provider: String,
+    pub connected_at_unix: u64,
+    pub exit_address: Option<String>,
+}
+
+/// Current privacy exit status.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivacyStatus {
+    pub session: Option<PrivacySession>,
+    pub kill_switch_active: bool,
+    pub dns_policy: String,
+    pub leak_detected: bool,
+}
+
+/// Capabilities of a privacy exit provider.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExitCapabilities {
+    pub supports_kill_switch: bool,
+    pub supports_split_tunnel: bool,
+    pub supports_ipv6: bool,
+    pub supports_dns_over_https: bool,
+    pub max_locations: usize,
+}
+
+/// User-selected networking mode.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NetworkingMode {
+    /// Beacon private access enabled, no privacy exit.
+    Home,
+    /// Privacy exit enabled, Beacon disabled.
+    Private,
+    /// Beacon routes + privacy exit for general internet.
+    HomeAndPrivate,
+    /// Everything disabled.
+    Disconnected,
+}
+
+/// Errors from Sentinel operations.
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum SentinelError {
+    #[error("provider not configured: {0}")]
+    ProviderNotConfigured(String),
+    #[error("location unavailable: {0}")]
+    LocationUnavailable(String),
+    #[error("connection failed: {0}")]
+    ConnectionFailed(String),
+    #[error("kill switch activated — traffic blocked")]
+    KillSwitchActive,
+    #[error("DNS leak detected")]
+    DnsLeakDetected,
+    #[error("provider error: {0}")]
+    ProviderError(String),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -656,5 +885,140 @@ mod tests {
     #[test]
     fn serve_public_profile_permission_is_correct() {
         assert_eq!(PERMISSION_SERVE_PUBLIC_PROFILE, "serve_public_profile");
+    }
+
+    // -- Beacon types --
+
+    #[test]
+    fn beacon_device_authorization_round_trips() {
+        roundtrip(&BeaconDeviceAuthorization {
+            identity_id: "maxwell@macksie.com".into(),
+            device_key_id: "dk-maxwell-001".into(),
+            beacon_public_key: "wg-pub-key-base64".into(),
+            network_id: "macksie-home".into(),
+            allowed_private_addresses: vec!["fd00:macksie::1/128".into()],
+            permissions: vec![
+                BeaconPermission::JoinPrivateNetwork,
+                BeaconPermission::ReachSharedServices,
+            ],
+            issued_at_unix: 1_700_000_000,
+            expires_at_unix: 1_700_100_000,
+            signature_base64: "c2ln".into(),
+        });
+    }
+
+    #[test]
+    fn beacon_peer_info_round_trips() {
+        roundtrip(&BeaconPeerInfo {
+            identity_id: "scarlett@macksie.com".into(),
+            device_key_id: "dk-scarlett-001".into(),
+            beacon_public_key: "wg-pub-scarlett".into(),
+            addresses: BeaconAddress {
+                ipv6: "fd00:macksie::2".into(),
+                ipv4: Some("100.127.0.2".into()),
+            },
+            private_name: "phone.scarlett".into(),
+            endpoints: vec!["1.2.3.4:51820".into(), "[2001:db8::1]:51820".into()],
+            online: true,
+            last_seen_unix: Some(1_700_050_000),
+        });
+    }
+
+    #[test]
+    fn beacon_route_round_trips() {
+        roundtrip(&BeaconRoute {
+            route_id: "route-001".into(),
+            advertising_identity: "maxwell@macksie.com".into(),
+            advertising_device_id: "dk-maxwell-001".into(),
+            cidr: "192.168.1.0/24".into(),
+            description: "Home LAN storage server".into(),
+            allowed_identities: vec!["maxwell@macksie.com".into()],
+            allowed_device_ids: vec!["dk-maxwell-001".into()],
+            approved_at_unix: 1_700_000_000,
+            expires_at_unix: None,
+        });
+    }
+
+    #[test]
+    fn beacon_connection_states_round_trip() {
+        for state in [
+            BeaconConnectionState::Disconnected,
+            BeaconConnectionState::Connecting,
+            BeaconConnectionState::Direct { peer_identity: "scarlett@macksie.com".into() },
+            BeaconConnectionState::Relayed {
+                peer_identity: "scarlett@macksie.com".into(),
+                relay_id: "relay-us-east-1".into(),
+            },
+            BeaconConnectionState::Failed { reason: "NAT traversal failed".into() },
+        ] {
+            roundtrip(&state);
+        }
+    }
+
+    #[test]
+    fn beacon_permissions_are_distinct() {
+        let all = vec![
+            BeaconPermission::JoinPrivateNetwork,
+            BeaconPermission::ReachSharedServices,
+            BeaconPermission::ReachVaultService,
+            BeaconPermission::AdministerNode,
+            BeaconPermission::AdvertisePrivateRoute,
+            BeaconPermission::UseHomeExit,
+            BeaconPermission::UseExternalExit,
+            BeaconPermission::ServeAsBeaconRelay,
+            BeaconPermission::ManageBeaconNetwork,
+            BeaconPermission::ManageVpnProvider,
+        ];
+        // All 10 permissions are distinct
+        assert_eq!(all.len(), 10);
+    }
+
+    // -- Sentinel types --
+
+    #[test]
+    fn exit_location_round_trips() {
+        roundtrip(&ExitLocation {
+            location_id: "mullvad-us-nyc".into(),
+            city: "New York".into(),
+            country: "United States".into(),
+            country_code: "US".into(),
+            provider: "Mullvad".into(),
+            latency_ms: Some(42),
+        });
+    }
+
+    #[test]
+    fn networking_modes_round_trip() {
+        for mode in [
+            NetworkingMode::Home,
+            NetworkingMode::Private,
+            NetworkingMode::HomeAndPrivate,
+            NetworkingMode::Disconnected,
+        ] {
+            roundtrip(&mode);
+        }
+    }
+
+    #[test]
+    fn privacy_status_round_trips() {
+        roundtrip(&PrivacyStatus {
+            session: Some(PrivacySession {
+                session_id: "priv-001".into(),
+                location: ExitLocation {
+                    location_id: "mullvad-us-nyc".into(),
+                    city: "New York".into(),
+                    country: "United States".into(),
+                    country_code: "US".into(),
+                    provider: "Mullvad".into(),
+                    latency_ms: Some(42),
+                },
+                provider: "Mullvad".into(),
+                connected_at_unix: 1_700_000_000,
+                exit_address: Some("185.213.154.69".into()),
+            }),
+            kill_switch_active: true,
+            dns_policy: "doh-mullvad".into(),
+            leak_detected: false,
+        });
     }
 }

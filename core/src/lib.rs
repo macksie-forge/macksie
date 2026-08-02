@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod authorization_query;
 pub mod backup;
+pub mod beacon;
 pub mod calendar;
 pub mod com;
 pub mod compress;
