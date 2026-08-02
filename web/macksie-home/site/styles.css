@@ -7,366 +7,604 @@
    Every pixel here was placed by someone who believed the future
    is never written — only signed, only replicated, only yours.
    The brain is the node. The node dreams the mesh.
-   If you are reading this comment, you are already inside the Keep. */
+   If you are reading this comment, you are already inside the Keep.
+
+   Gold is #f5b916 — the value in frontend/src/styles/tokens.css and in
+   linux-app/dist/styles.css. This page used to run #f5c518, which quietly
+   broke the parity the paragraph above claims. Fixed. */
 
 :root {
     color-scheme: dark;
-    --gold: #f5c518;
-    --gold-bright: #ffe76c;
-    --gold-deep: #d89214;
-    --gold-dim: #8c690d;
-    --paper: #fff4c4;
-    --ink: #171207;
-    --black: #080704;
-    --black-soft: #15120a;
-    --wax: #9d2418;
-    --live: #4a9c3d;
-    --progress: var(--gold);
-    --foretold: #8c7a4a;
+
+    /* Surfaces — near-black, never pure black, so gold has somewhere to sit */
+    --ink:            #050606;
+    --ink-raised:     #0b0d0d;
+    --ink-card:       #0e1010;
+    --ink-hairline:   #1c1f1e;
+
+    /* Gold — the lamp inside the Keep */
+    --gold:           #f5b916;
+    --gold-bright:    #ffd45e;
+    --gold-dim:       #8a6a12;
+    --gold-wash:      rgba(245, 185, 22, 0.08);
+    --gold-edge:      rgba(245, 185, 22, 0.28);
+
+    --text:           #e8e6df;
+    --text-soft:      #a8a49a;
+    --text-faint:     #6d6a63;
+
+    --live:           #6ee7a0;
+    --foretold:       #6d6a63;
+
+    --display: "Cormorant Garamond", Georgia, serif;
+    --sans:    "Inter", system-ui, -apple-system, sans-serif;
+    --mono:    "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+    --page:    1180px;
+    --gutter:  clamp(1.25rem, 4vw, 3rem);
+    --radius:  3px;
+    --lift:    cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-* {
-    box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
-html {
-    scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
     margin: 0;
-    min-width: 320px;
-    color: #fff7d6;
-    font-family: Arial, Helvetica, sans-serif;
-    background:
-        linear-gradient(rgba(245, 197, 24, .035) 1px, transparent 1px)
-            0 0 / 42px 42px,
-        linear-gradient(90deg, rgba(245, 197, 24, .035) 1px, transparent 1px)
-            0 0 / 42px 42px,
-        radial-gradient(circle at 50% 0, #392d0a, transparent 38rem),
-        var(--black);
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+
+    /* The grid texture. Two hairline gradients, barely there — it should
+       read as woven cloth, not as a spreadsheet. */
+    background-image:
+        linear-gradient(rgba(245, 185, 22, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245, 185, 22, 0.022) 1px, transparent 1px);
+    background-size: 64px 64px, 64px 64px;
     background-attachment: fixed;
 }
 
-a {
-    color: var(--gold-deep);
-    font-weight: bold;
+/* One warm bloom behind the top of the page, so the hero reads as lit from
+   within rather than printed on black. */
+body::before {
+    content: "";
+    position: fixed;
+    inset: -20vh 0 auto 0;
+    height: 90vh;
+    background: radial-gradient(60% 55% at 50% 0%, rgba(245, 185, 22, 0.10), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
 }
 
-a:hover {
-    color: var(--wax);
-}
+body > * { position: relative; z-index: 1; }
 
-.yahoo-bar {
-    min-height: 52px;
-    padding: 10px clamp(12px, 4vw, 32px);
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    color: #0a0905;
-    background: linear-gradient(var(--gold-bright), var(--gold));
-    border-bottom: 3px solid #806000;
-}
+a { color: var(--gold); text-decoration: none; transition: color 0.2s ease; }
+a:hover { color: var(--gold-bright); }
 
-.yahoo-logo {
-    color: #0a0905;
-    font-family: Georgia, serif;
-    font-size: clamp(20px, 3vw, 28px);
-    font-weight: 900;
-    letter-spacing: -.03em;
-    text-decoration: none;
-}
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.1; margin: 0; }
 
-.yahoo-bar nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    flex: 1;
-    justify-content: flex-end;
-}
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 2px; }
 
-.nav-button {
-    padding: 7px 14px;
-    border: 1px solid rgba(10, 9, 5, .35);
-    border-radius: 999px;
-    color: #0a0905;
-    font-size: 12px;
-    font-weight: bold;
-    text-decoration: none;
-    white-space: nowrap;
-}
+/* ==========================================================================
+   TOP BAR
+   ========================================================================== */
 
-.nav-button:hover {
-    background: rgba(10, 9, 5, .1);
-    color: #0a0905;
-}
-
-.nav-button.primary {
-    background: var(--black);
-    color: var(--gold);
-    border-color: var(--black);
-}
-
-.page-shell {
-    width: min(1000px, calc(100% - 24px));
-    margin: 18px auto 40px;
-    display: grid;
-    gap: 14px;
-}
-
-.hero {
-    padding: clamp(18px, 4vw, 36px);
+.top-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
-    flex-wrap: wrap;
-    background: var(--black-soft);
-    border: 3px solid var(--gold-dim);
+    gap: 2rem;
+    max-width: var(--page);
+    margin: 0 auto;
+    padding: 1.4rem var(--gutter);
 }
 
-.eyebrow {
-    margin: 0;
-    color: var(--gold);
-    font: bold 13px "Courier New", monospace;
-    letter-spacing: 3px;
+.brand { display: inline-flex; align-items: center; gap: 0.6rem; }
+
+.brand-sigil { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 14px rgba(245, 185, 22, 0.55); }
+
+.brand-name {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    color: var(--text);
 }
 
-.hero h1 {
-    margin: 6px 0;
-    color: var(--paper);
-    font: bold clamp(30px, 5.5vw, 54px) Georgia, "Times New Roman", serif;
-    line-height: .95;
-}
+.top-bar nav { display: flex; gap: clamp(1rem, 3vw, 2.2rem); flex-wrap: wrap; }
 
-.hero h1 span {
-    color: var(--gold);
-}
-
-.hero-tagline {
-    max-width: 560px;
-    margin: 12px 0 0;
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.hero-badge {
-    min-width: 160px;
-    padding: 16px;
-    text-align: center;
-    color: #0a0905;
-    background: var(--gold);
-    border: 3px solid #735700;
-}
-
-.hero-badge span,
-.hero-badge strong,
-.hero-badge small {
-    display: block;
-}
-
-.hero-badge strong {
-    margin: 4px 0;
-    font: bold 20px Georgia, serif;
-}
-
-.myspace-box {
-    overflow: hidden;
-    color: var(--ink);
-    background: var(--paper);
-    border: 3px solid var(--gold-dim);
-}
-
-.myspace-box > h2 {
-    margin: 0;
-    padding: 9px 14px;
-    color: #0c0903;
-    font: bold 16px Georgia, serif;
-    background: var(--gold);
-    border-bottom: 2px solid #7c5d00;
-}
-
-.myspace-box > p.lede {
-    margin: 0;
-    padding: 12px 14px 0;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.bulletin {
-    padding: 16px;
-    color: var(--ink);
-    background: #fff0a3;
-    border: 3px solid var(--wax);
-}
-
-.bulletin-title {
-    margin: -16px -16px 14px;
-    padding: 7px 14px;
-    color: #fff6cc;
-    background: var(--wax);
-    font: bold 11px "Courier New", monospace;
-}
-
-.bulletin h2 {
-    margin: 0 0 8px;
-    color: var(--wax);
-    font: bold 22px Georgia, serif;
-}
-
-.bulletin p {
-    margin: 0 0 8px;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.bulletin p:last-child {
-    margin-bottom: 0;
-}
-
-.module-grid {
-    padding: 10px;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 8px;
-}
-
-.module-tile {
-    padding: 10px;
-    display: block;
-    color: var(--ink);
-    text-decoration: none;
-    background: rgba(255, 255, 255, .5);
-    border: 2px solid var(--gold-dim);
-}
-
-a.module-tile:hover {
-    background: #fff0a3;
-    border-color: var(--wax);
-}
-
-span.module-tile {
-    cursor: default;
-    opacity: .8;
-}
-
-.module-tile strong {
-    display: block;
-    margin-bottom: 3px;
-    color: var(--wax);
-    font: bold 13px Georgia, serif;
-}
-
-.module-tile p {
-    margin: 0;
-    font-size: 10.5px;
-    line-height: 1.35;
-}
-
-.module-tile span.badge {
-    display: inline-block;
-    margin-top: 6px;
-    padding: 2px 5px;
-    color: #fff6cc;
-    background: var(--foretold);
-    font: bold 8px "Courier New", monospace;
-}
-
-.module-tile span.badge.status-live {
-    color: #ecffe9;
-    background: var(--live);
-}
-
-.module-tile span.badge.status-progress {
-    color: #0a0905;
-    background: var(--progress);
-}
-
-.cta-row {
-    padding: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.module-cta {
-    display: inline-block;
-    padding: 10px 18px;
-    color: #0a0905;
-    background: var(--gold);
-    border: none;
-    border-radius: 999px;
-    font: bold 13px "Courier New", monospace;
-    text-decoration: none;
+.top-bar nav a {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    cursor: pointer;
+    color: var(--text-soft);
 }
 
-.module-cta:hover {
-    background: var(--gold-bright);
+.top-bar nav a:hover { color: var(--gold); }
+
+/* ==========================================================================
+   SECTION FURNITURE
+   ========================================================================== */
+
+.section { padding: clamp(4rem, 9vw, 7.5rem) 0; }
+.section-dark { background: var(--ink-raised); border-block: 1px solid var(--ink-hairline); }
+.section-inner { max-width: var(--page); margin: 0 auto; padding-inline: var(--gutter); }
+
+.eyebrow,
+.section-eyebrow {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin: 0 0 1rem;
 }
 
-.module-cta.secondary {
-    background: transparent;
+.section-title { font-size: clamp(2.1rem, 5vw, 3.4rem); margin-bottom: 1.1rem; letter-spacing: -0.01em; }
+
+.section-lede,
+.body-text,
+.body-text-wide { color: var(--text-soft); font-size: 1.05rem; max-width: 62ch; margin: 0 0 1.2rem; }
+
+.body-text-wide { max-width: 78ch; }
+
+.section-footnote,
+.signup-footnote { font-family: var(--mono); font-size: 0.75rem; color: var(--text-faint); letter-spacing: 0.04em; }
+
+/* ==========================================================================
+   HERO
+   ========================================================================== */
+
+.hero { padding: clamp(3.5rem, 10vw, 8rem) 0 clamp(3rem, 7vw, 5.5rem); }
+.hero-inner { max-width: var(--page); margin: 0 auto; padding-inline: var(--gutter); }
+
+.hero-title { font-size: clamp(3rem, 9vw, 6.2rem); letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+
+/* Short, weighted rule — an underline drawn by hand, not a border. */
+.hero-underline {
+    width: 90px;
+    height: 2px;
+    margin: 1.6rem 0 2rem;
+    background: linear-gradient(90deg, var(--gold), transparent);
+    box-shadow: 0 0 18px rgba(245, 185, 22, 0.5);
+}
+
+.hero-lede {
+    font-family: var(--display);
+    font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+    line-height: 1.45;
+    color: var(--text);
+    max-width: 30ch;
+    margin: 0 0 1.4rem;
+}
+
+.hero-lede-secondary { color: var(--text-soft); max-width: 58ch; margin: 0 0 2.2rem; }
+
+.hero-promise {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
     color: var(--gold);
-    border: 1px solid var(--gold-dim);
+    margin-bottom: 2.5rem;
 }
 
-.signup-form {
-    padding: 0 14px 14px;
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.9rem; }
+
+/* ==========================================================================
+   BUTTONS
+   ========================================================================== */
+
+.cta-primary,
+.cta-ghost,
+.cta-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 0.95rem 1.9rem;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.2s var(--lift), box-shadow 0.2s ease,
+                background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.cta-primary { background: var(--gold); color: #120d00; }
+
+.cta-primary:hover {
+    background: var(--gold-bright);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px -8px rgba(245, 185, 22, 0.55);
+}
+
+.cta-ghost { border-color: var(--gold-edge); color: var(--gold); background: transparent; }
+.cta-ghost:hover { border-color: var(--gold); background: var(--gold-wash); transform: translateY(-2px); }
+
+.cta-pill { padding: 0.7rem 1.3rem; border-color: var(--ink-hairline); color: var(--text-soft); }
+.cta-pill:hover { border-color: var(--gold-edge); color: var(--gold); }
+
+/* ==========================================================================
+   THE PEOPLE — the centerpiece
+   ========================================================================== */
+
+.people-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+    margin-top: 3rem;
+}
+
+.person-card {
     display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    background: var(--ink-card);
+    border: 1px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    padding: 2.2rem 1.8rem;
+    color: inherit;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.28s var(--lift), border-color 0.28s ease, box-shadow 0.28s ease;
 }
 
-.signup-form input {
-    flex: 1 1 220px;
-    min-width: 0;
-    padding: 10px 12px;
-    border: 2px inset var(--gold-dim);
-    font: 13px Arial, sans-serif;
+/* A gold seam wiping across the top edge on hover — the card waking up. */
+.person-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0;
+    transition: opacity 0.28s ease;
 }
 
-.form-message {
-    display: block;
-    padding: 0 14px 12px;
-    font-size: 11px;
-    font-weight: bold;
+.person-card:hover {
+    transform: translateY(-6px);
+    border-color: var(--gold-edge);
+    box-shadow: 0 22px 50px -22px rgba(0, 0, 0, 0.9),
+                0 0 40px -18px rgba(245, 185, 22, 0.45);
 }
 
-.form-message.ok { color: var(--live); }
-.form-message.err { color: var(--wax); }
+.person-card:hover::before { opacity: 1; }
 
-footer {
-    margin-top: 4px;
-    padding: 14px;
-    color: #a8916b;
+.person-portrait {
+    width: 82px;
+    height: 82px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 1.6rem;
+    border: 1px solid var(--gold-edge);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, rgba(245, 185, 22, 0.14), transparent 70%);
+    transition: box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.person-card:hover .person-portrait {
+    border-color: var(--gold);
+    box-shadow: 0 0 30px -6px rgba(245, 185, 22, 0.6);
+}
+
+.person-sigil { font-size: 2rem; color: var(--gold); text-shadow: 0 0 20px rgba(245, 185, 22, 0.6); }
+
+.person-role {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    color: var(--gold-dim);
+    margin-bottom: 0.7rem;
+}
+
+.person-name { font-size: 2.1rem; margin-bottom: 0.3rem; }
+
+.person-handle {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-faint);
+    margin: 0 0 1.1rem;
+    word-break: break-all;
+}
+
+.person-bio { color: var(--text-soft); font-size: 0.95rem; margin: 0 0 1.6rem; flex: 1; }
+
+.person-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
+
+.meta-pill {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    color: var(--text-soft);
+    border: 1px solid var(--ink-hairline);
+    border-radius: 999px;
+    padding: 0.32rem 0.8rem;
+    background: rgba(255, 255, 255, 0.015);
+}
+
+/* ==========================================================================
+   PROMISES / DECLARATION / DOCTRINE
+   ========================================================================== */
+
+.promises-grid,
+.three-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.4rem;
+    margin-top: 2.6rem;
+}
+
+.two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: clamp(2rem, 5vw, 4rem);
+    margin-top: 2.4rem;
+}
+
+.promise-card,
+.three-col-card {
+    background: var(--ink-card);
+    border: 1px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    padding: 1.9rem 1.6rem;
+    transition: border-color 0.25s ease, transform 0.25s var(--lift);
+}
+
+.promise-card:hover,
+.three-col-card:hover { border-color: var(--gold-edge); transform: translateY(-3px); }
+
+.promise-card-accent {
+    background:
+        linear-gradient(var(--ink-card), var(--ink-card)) padding-box,
+        linear-gradient(160deg, rgba(245, 185, 22, 0.35), transparent 60%) border-box;
+    border: 1px solid transparent;
+}
+
+.promise-num,
+.economy-num,
+.ward-num { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.2em; color: var(--gold-dim); }
+
+.promise-kv { display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.9rem; }
+.promise-k { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-faint); }
+.promise-v { font-family: var(--display); font-size: 1.35rem; color: var(--text); }
+
+.declaration { margin-top: 2.6rem; }
+.declaration-title { font-size: clamp(1.6rem, 3.4vw, 2.3rem); margin-bottom: 1.2rem; }
+
+.declaration-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
+
+.declaration-list li { position: relative; padding-left: 1.6rem; color: var(--text-soft); max-width: 68ch; }
+
+.declaration-list li::before {
+    content: "◆";
+    position: absolute;
+    left: 0;
+    top: 0.05em;
+    color: var(--gold);
+    font-size: 0.7rem;
+    text-shadow: 0 0 12px rgba(245, 185, 22, 0.6);
+}
+
+.doctrine-callout,
+.closing-doctrine {
+    font-family: var(--display);
+    font-size: clamp(1.4rem, 3.2vw, 2.1rem);
+    line-height: 1.4;
+    color: var(--text);
+    border-left: 2px solid var(--gold);
+    padding: 0.4rem 0 0.4rem 1.6rem;
+    margin: 2.6rem 0;
+    max-width: 46ch;
+}
+
+.closing-doctrine {
+    margin-inline: auto;
     text-align: center;
-    font: 11px "Courier New", monospace;
+    border-left: 0;
+    border-top: 1px solid var(--gold-edge);
+    padding: 2rem 0 0;
 }
 
-footer p { margin: 3px 0; }
+/* ==========================================================================
+   ECONOMY
+   ========================================================================== */
+
+.economy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1.4rem;
+    margin-top: 2.6rem;
+}
+
+.economy-stat {
+    border: 1px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    padding: 1.6rem 1.3rem;
+    background: var(--ink-card);
+}
+
+.economy-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-top: 0.5rem;
+}
+
+/* ==========================================================================
+   WARDS
+   ========================================================================== */
+
+.wards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 1rem;
+    margin-top: 2.8rem;
+}
+
+.ward-tile {
+    border: 1px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    padding: 1.3rem 1.1rem;
+    background: var(--ink-card);
+    transition: border-color 0.25s ease, transform 0.25s var(--lift), background 0.25s ease;
+}
+
+.ward-tile:hover { border-color: var(--gold-edge); transform: translateY(-3px); background: var(--ink-raised); }
+
+.ward-sigil {
+    display: block;
+    font-size: 1.5rem;
+    color: var(--gold);
+    text-shadow: 0 0 16px rgba(245, 185, 22, 0.45);
+    margin-bottom: 0.7rem;
+}
+
+.ward-name { font-family: var(--display); font-size: 1.3rem; color: var(--text); }
+.ward-tagline { font-size: 0.85rem; color: var(--text-faint); margin: 0.3rem 0 0.8rem; }
+
+.ward-status { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; }
+
+/* Honest state: a ward is live or it is foretold. Nothing in between, and
+   the page never dresses one as the other. */
+.status-live { color: var(--live); }
+.status-foretold,
+.ward-foretold .ward-status { color: var(--foretold); }
+.ward-foretold { opacity: 0.62; }
+.ward-foretold:hover { opacity: 0.85; }
+
+/* ==========================================================================
+   SIGNUP
+   ========================================================================== */
+
+.section-signup { background: var(--ink-raised); border-block: 1px solid var(--ink-hairline); }
+.signup-inner { max-width: 720px; text-align: center; }
+.signup-title { font-size: clamp(2.2rem, 5.5vw, 3.6rem); margin-bottom: 1rem; }
+.signup-lede { color: var(--text-soft); margin: 0 auto 2.2rem; max-width: 52ch; }
+
+.signup-form { margin: 0 auto; max-width: 520px; }
+
+.signup-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 0.7rem;
+    text-align: left;
+}
+
+.signup-row { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+
+.signup-row input[type="email"] {
+    flex: 1 1 240px;
+    background: var(--ink);
+    border: 1px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 0.95rem 1.1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.signup-row input[type="email"]::placeholder { color: var(--text-faint); }
+
+.signup-row input[type="email"]:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(245, 185, 22, 0.13);
+}
+
+.signup-row button { flex: 0 0 auto; }
+.signup-row button[disabled] { opacity: 0.55; cursor: progress; }
+
+/* Honest state: the form says exactly what happened, and never claims a save
+   the Keep did not confirm. */
+.form-message {
+    margin-top: 1.1rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.55;
+    min-height: 1.2em;
+    text-align: left;
+}
+
+.form-message:empty { display: none; }
+.form-message[data-state="ok"]      { color: var(--live); }
+.form-message[data-state="error"]   { color: #ff8f7a; }
+.form-message[data-state="pending"] { color: var(--text-faint); }
+.form-message a { text-decoration: underline; }
+
+.signup-footnote { margin-top: 1.6rem; }
+
+/* ==========================================================================
+   FOOTER
+   ========================================================================== */
+
+.site-footer { border-top: 1px solid var(--ink-hairline); padding: 3.5rem 0 2.5rem; }
+
+.footer-inner {
+    max-width: var(--page);
+    margin: 0 auto;
+    padding-inline: var(--gutter);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 2rem;
+}
+
+.footer-brand { display: inline-flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
+.footer-tagline { color: var(--text-faint); font-size: 0.9rem; max-width: 34ch; }
+
+.footer-nav { display: flex; flex-direction: column; gap: 0.55rem; }
+
+.footer-nav a { font-family: var(--mono); font-size: 0.76rem; color: var(--text-soft); letter-spacing: 0.04em; }
+.footer-nav a:hover { color: var(--gold); }
+
+.footer-legal {
+    max-width: var(--page);
+    margin: 2.5rem auto 0;
+    padding: 1.6rem var(--gutter) 0;
+    border-top: 1px solid var(--ink-hairline);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    letter-spacing: 0.05em;
+}
+
+/* ==========================================================================
+   RESPONSIVE + MOTION
+   ========================================================================== */
 
 @media (max-width: 720px) {
-    .yahoo-bar nav {
-        justify-content: flex-start;
-    }
-
-    .hero {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .hero-badge {
-        width: 100%;
-    }
+    body { font-size: 16px; }
+    .top-bar { flex-direction: column; align-items: flex-start; gap: 1rem; }
+    .doctrine-callout { padding-left: 1.1rem; }
+    .signup-row button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        scroll-behavior: auto !important;
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
+    .person-card:hover,
+    .ward-tile:hover,
+    .promise-card:hover,
+    .three-col-card:hover,
+    .cta-primary:hover,
+    .cta-ghost:hover { transform: none; }
 }
