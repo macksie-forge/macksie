@@ -56,6 +56,11 @@ const AUTH_FAILURE_THRESHOLD: u64 = 10;
 /// is allowed through.
 const AUTH_FAILURE_WINDOW_SECONDS: u64 = 60;
 
+/// Lifetime of a `--dev-dashboard` launch token: long enough to paste a URL
+/// into a browser, short enough that the printed line is stale by the time
+/// anyone else reads the terminal.
+const DEV_LAUNCH_TTL_SECONDS: u64 = 120;
+
 /// A bearer token. Cheap to clone and compare.
 #[derive(Clone, Debug)]
 pub struct AuthToken {
@@ -114,6 +119,18 @@ pub struct AuthState {
     /// `Mutex<u64>` because the timestamp only changes on window reset.
     /// `pub(crate)` for tests that backdate the window.
     pub(crate) window_start: Mutex<u64>,
+    /// The pending `--dev-dashboard` launch token, if one was minted this
+    /// run. `None` in every production process: only a debug build can put
+    /// a value here (see [`AuthState::enable_dev_dashboard`]).
+    dev_launch: Mutex<Option<DevLaunch>>,
+}
+
+/// A single-use, short-lived credential that lets the browser dashboard
+/// bootstrap itself during development. It is not the bearer token: it is
+/// exchanged for one exactly once, by presenting it on `GET /`.
+struct DevLaunch {
+    token: String,
+    expires_at: u64,
 }
 
 impl std::fmt::Debug for AuthState {
@@ -168,6 +185,7 @@ impl AuthState {
                 path,
                 recent_failures: AtomicU64::new(0),
                 window_start: Mutex::new(now_seconds()),
+                dev_launch: Mutex::new(None),
             });
         }
 
@@ -184,7 +202,58 @@ impl AuthState {
             path,
             recent_failures: AtomicU64::new(0),
             window_start: Mutex::new(now_seconds()),
+            dev_launch: Mutex::new(None),
         })
+    }
+
+    /// Mints the one-time launch token behind `macksie-core --dev-dashboard`,
+    /// so a developer can still drive the browser dashboard now that the page
+    /// no longer carries a bearer token.
+    ///
+    /// Release builds refuse: `cfg!(debug_assertions)` is false there, so a
+    /// shipped binary has no code path that can put a value in `dev_launch`,
+    /// and therefore none that can serve a token to page JavaScript.
+    pub fn enable_dev_dashboard(&self) -> AppResult<String> {
+        if !cfg!(debug_assertions) {
+            return Err(
+                "--dev-dashboard is available in debug builds only; this is a release build"
+                    .to_string(),
+            );
+        }
+
+        let mut bytes = [0_u8; AUTH_TOKEN_BYTES];
+        fill(&mut bytes)
+            .map_err(|error| format!("Could not generate dev launch token: {error}"))?;
+        let token = URL_SAFE_NO_PAD.encode(bytes);
+
+        *self.dev_launch.lock().expect("dev launch lock") = Some(DevLaunch {
+            token: token.clone(),
+            expires_at: now_seconds().saturating_add(DEV_LAUNCH_TTL_SECONDS),
+        });
+
+        Ok(token)
+    }
+
+    /// Redeems a launch token. Succeeds at most once per mint, and only
+    /// inside the TTL — an expired or already-spent token is cleared and
+    /// rejected, so a leaked terminal scrollback buys nothing.
+    pub fn consume_dev_launch(&self, presented: &str) -> bool {
+        let mut slot = self.dev_launch.lock().expect("dev launch lock");
+        let Some(launch) = slot.as_ref() else {
+            return false;
+        };
+
+        if now_seconds() > launch.expires_at {
+            *slot = None;
+            return false;
+        }
+
+        if !constant_time_eq(&launch.token, presented) {
+            return false;
+        }
+
+        *slot = None;
+        true
     }
 
     /// The current token, for rendering into the dashboard page.

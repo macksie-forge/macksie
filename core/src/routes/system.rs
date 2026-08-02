@@ -1,5 +1,6 @@
 use crate::server::AppState;
 use crate::{
+    auth::AuthToken,
     calendar::{EventKind, SignedCalendarEvent},
     device::Device,
     identity::Identity,
@@ -10,7 +11,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{delete, get, post},
@@ -78,8 +79,26 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-async fn local_root(State(_state): State<Arc<AppState>>) -> Response {
-    secured_html(DASHBOARD_HTML, None)
+/// `GET /?dev=<launch-token>` — the debug-only bootstrap described on
+/// [`crate::auth::AuthState::enable_dev_dashboard`].
+#[derive(Deserialize)]
+struct DashboardQuery {
+    dev: Option<String>,
+}
+
+async fn local_root(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<DashboardQuery>,
+) -> Response {
+    // In a release build `consume_dev_launch` can never return true: nothing
+    // is able to mint a launch token, so this always renders token-free.
+    let bearer = query
+        .dev
+        .as_deref()
+        .filter(|presented| state.auth.consume_dev_launch(presented))
+        .map(|_| state.auth.token());
+
+    secured_html(DASHBOARD_HTML, bearer.as_ref().map(AuthToken::as_str))
 }
 
 async fn lan_root() -> Response {
