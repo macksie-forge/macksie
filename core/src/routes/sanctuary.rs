@@ -4,7 +4,8 @@ use crate::{
         FileDownloadRequest, FileDownloadResponse, FileListRequest, FileUploadRequest, StoredFile,
         Visibility, decode_base64, encode_base64,
     },
-    server::util::{ApiError, ApiResult, api_error, trusted_device_public_key},
+    sanctuary::DiscoveryPolicy,
+    server::util::{ApiError, ApiResult, api_error, now_unix, trusted_device_public_key},
     sync::{SyncPullRequest, SyncPullResponse, handle_pull},
 };
 use axum::{
@@ -42,6 +43,15 @@ struct SanctuarySibling {
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/sanctuary/status", get(get_sanctuary_status))
+        .route("/api/v1/sanctuary/policy", get(get_policy).put(update_policy))
+        .route(
+            "/api/v1/sanctuary/check/discovery",
+            post(check_discovery),
+        )
+        .route(
+            "/api/v1/sanctuary/check/contact",
+            post(check_contact),
+        )
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route(
             "/api/v1/files",
@@ -268,4 +278,124 @@ async fn download_file_signed(
         size_bytes: metadata.size_bytes,
         content_base64: encode_base64(&bytes),
     }))
+}
+
+// ── Sanctuary policy routes ────────────────────────────────────────
+
+#[derive(Serialize)]
+struct PolicyResponse {
+    identity: String,
+    public_discovery: DiscoveryPolicy,
+    contact_policy: crate::sanctuary::ContactPolicy,
+    voice_policy: crate::sanctuary::VoicePolicy,
+    stream_policy: crate::sanctuary::StreamPolicy,
+    updated_at_unix: u64,
+}
+
+async fn get_policy(State(state): State<Arc<AppState>>) -> Json<PolicyResponse> {
+    let policy = state.sanctuary.get_policy(&state.identity.identity);
+    Json(PolicyResponse {
+        identity: policy.identity,
+        public_discovery: policy.public_discovery,
+        contact_policy: policy.contact_policy,
+        voice_policy: policy.voice_policy,
+        stream_policy: policy.stream_policy,
+        updated_at_unix: policy.updated_at_unix,
+    })
+}
+
+#[derive(Deserialize)]
+struct UpdatePolicyRequest {
+    #[serde(default)]
+    public_discovery: Option<DiscoveryPolicy>,
+    #[serde(default)]
+    contact_policy: Option<crate::sanctuary::ContactPolicy>,
+    #[serde(default)]
+    voice_policy: Option<crate::sanctuary::VoicePolicy>,
+    #[serde(default)]
+    stream_policy: Option<crate::sanctuary::StreamPolicy>,
+}
+
+async fn update_policy(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<UpdatePolicyRequest>,
+) -> ApiResult<PolicyResponse> {
+    let mut policy = state.sanctuary.get_policy(&state.identity.identity);
+
+    if let Some(pd) = request.public_discovery {
+        policy.public_discovery = pd;
+    }
+    if let Some(cp) = request.contact_policy {
+        policy.contact_policy = cp;
+    }
+    if let Some(vp) = request.voice_policy {
+        policy.voice_policy = vp;
+    }
+    if let Some(sp) = request.stream_policy {
+        policy.stream_policy = sp;
+    }
+
+    policy.updated_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    state
+        .sanctuary
+        .set_policy(policy.clone())
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    Ok(Json(PolicyResponse {
+        identity: policy.identity,
+        public_discovery: policy.public_discovery,
+        contact_policy: policy.contact_policy,
+        voice_policy: policy.voice_policy,
+        stream_policy: policy.stream_policy,
+        updated_at_unix: policy.updated_at_unix,
+    }))
+}
+
+#[derive(Deserialize)]
+struct DiscoveryCheckRequest {
+    target_identity: String,
+    caller_identity: Option<String>,
+}
+
+#[derive(Serialize)]
+struct DiscoveryCheckResponse {
+    discoverable: bool,
+}
+
+/// Check whether a target identity can be discovered by a caller. Returns
+/// the same response shape whether the identity exists or not — no signal
+/// leakage.
+async fn check_discovery(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<DiscoveryCheckRequest>,
+) -> Json<DiscoveryCheckResponse> {
+    let discoverable = state.sanctuary.is_discoverable_by(
+        &request.target_identity,
+        request.caller_identity.as_deref(),
+    );
+    Json(DiscoveryCheckResponse { discoverable })
+}
+
+#[derive(Deserialize)]
+struct ContactCheckRequest {
+    target_identity: String,
+    sender_identity: String,
+}
+
+#[derive(Serialize)]
+struct ContactCheckResponse {
+    allowed: bool,
+}
+
+async fn check_contact(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ContactCheckRequest>,
+) -> Json<ContactCheckResponse> {
+    let allowed =
+        state
+            .sanctuary
+            .can_receive_from(&request.target_identity, &request.sender_identity);
+    Json(ContactCheckResponse { allowed })
 }

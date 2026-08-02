@@ -87,6 +87,7 @@ pub(crate) struct AppState {
     /// can push verified inbound events to a Node in a separate process.
     pub(crate) event_delivery: Arc<dyn macksie_node_api::EventDelivery>,
     pub(crate) melee: MeleeStore,
+    pub(crate) sanctuary: crate::sanctuary::SanctuaryStore,
     pub(crate) harp: HarpStore,
     pub(crate) plaza: PlazaStore,
     pub(crate) pic_albums: PrivateAlbumStore,
@@ -154,6 +155,7 @@ pub async fn bind(
     key_exchange: KeyExchangeStore,
     kin: KinStore,
     melee: MeleeStore,
+    sanctuary: crate::sanctuary::SanctuaryStore,
     harp: HarpStore,
     plaza: PlazaStore,
     pic_albums: PrivateAlbumStore,
@@ -246,6 +248,7 @@ pub async fn bind(
         content_store,
         event_delivery,
         melee,
+        sanctuary,
         harp,
         plaza,
         pic_albums,
@@ -835,6 +838,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-melee-test-{suffix}.json")),
             )
             .expect("test melee store"),
+            sanctuary: crate::sanctuary::SanctuaryStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-sanctuary-test-{suffix}.json")),
+            )
+            .expect("test sanctuary store"),
             harp: crate::harp::HarpStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-harp-tracks-test-{suffix}.json")),
                 std::env::temp_dir().join(format!("macksie-harp-queues-test-{suffix}.json")),
