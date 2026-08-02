@@ -37,15 +37,21 @@ server {
 
     charset utf-8;
 
-    add_header X-Content-Type-Options \"nosniff\" always;
-    add_header Referrer-Policy \"same-origin\" always;
-    add_header X-Frame-Options \"DENY\" always;
-    add_header Content-Security-Policy
-        \"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'\"
-        always;
-
+    # All add_header directives live inside `location /` (never at server
+    # level): nginx only inherits a parent add_header when a child block
+    # defines none of its own, so the location-level Cache-Control was
+    # silently dropping the CSP on every response. Keeping them together
+    # here guarantees they are actually sent.
     location / {
+        add_header X-Content-Type-Options \"nosniff\" always;
+        add_header Referrer-Policy \"same-origin\" always;
+        add_header X-Frame-Options \"DENY\" always;
         add_header Cache-Control \"no-cache\" always;
+        # Self-hosted styles/scripts, but the webfont stylesheet is loaded
+        # from Google Fonts (CSS allowed) and the font files from its CDN.
+        add_header Content-Security-Policy
+            \"default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'\"
+            always;
         try_files \$uri \$uri/ =404;
     }
 }

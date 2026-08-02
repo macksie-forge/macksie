@@ -45,7 +45,7 @@
             <a href="https://maxwell.macksie.com/charter/">Charter</a>
         </nav>
 
-        <a class="cta-pill" href="#notify">Get Early Access</a>
+        <a class="cta-pill" href="#signup">Get Early Access</a>
     </header>
 
     <!-- ===========================================================
@@ -72,7 +72,7 @@
             </p>
 
             <div class="hero-actions">
-                <a class="cta-primary" href="#notify">Get Early Access</a>
+                <a class="cta-primary" href="#signup">Get Early Access</a>
                 <a class="cta-ghost" href="#demo">See the fifteen-beat walk ↓</a>
             </div>
 
@@ -133,6 +133,15 @@
             </div>
         </div>
     </section>
+
+    <!-- ===========================================================
+         REALM SEAL — the signature divider between gate and halls
+         =========================================================== -->
+    <div class="realm-seal" aria-hidden="true">
+        <span class="realm-seal-sigil">⚔</span>
+        <span class="realm-seal-word">one keep · many rooms · no overlords</span>
+        <span class="realm-seal-sigil">✧</span>
+    </div>
 
     <!-- ===========================================================
          WHAT IS MACKSIE — visual cards, not paragraphs
@@ -903,7 +912,7 @@
     <!-- ===========================================================
          KEEP MEMORY — the easter egg for anyone who reads source
          =========================================================== -->
-    <div id="keep-memory" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">
+<div id="keep-memory" class="keep-memory" aria-hidden="true">
         Every device is a brain. Every brain is a node. Every node dreams the mesh.
         In the year 3002, Macksie sends a seed backward through time inside a git commit.
         It lands on Maxwell's computer, where the code begins constructing the system
@@ -913,87 +922,6 @@
         No agenda, dude.
     </div>
 
-    <script>
-        (function () {
-            const form = document.getElementById("signup-form");
-            const message = document.getElementById("signup-message");
-            if (!form) return;
-
-            const button = form.querySelector("button[type=submit]");
-            const FALLBACK = "maxwell@macksie.com";
-
-            // Honest state, the same discipline the Keep holds itself to:
-            // the page reports only what actually happened. It never claims a
-            // save the Keeper did not confirm, and it never invents a local
-            // queue that does not exist — if the address was not stored, the
-            // only thing that survives this page is what the visitor sends
-            // themselves, so we hand them that path instead of a comforting
-            // fiction.
-            function say(state, text, offerFallback) {
-                message.dataset.state = state;
-                message.textContent = text;
-                if (offerFallback) {
-                    message.append(" ");
-                    const link = document.createElement("a");
-                    link.href = "mailto:" + FALLBACK +
-                        "?subject=" + encodeURIComponent("Macksie waitlist");
-                    link.textContent = "Email " + FALLBACK + " instead.";
-                    message.append(link);
-                }
-            }
-
-            form.addEventListener("submit", async function (event) {
-                event.preventDefault();
-                const email = document.getElementById("signup-email").value.trim();
-                if (!email) return;
-
-                button.disabled = true;
-                say("pending", "Sending…", false);
-
-                try {
-                    const response = await fetch("/api/v1/signup", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ email: email, source: "macksie.com" })
-                    });
-
-                    let body = null;
-                    try {
-                        body = await response.json();
-                    } catch (parseError) {
-                        body = null;
-                    }
-
-                    // The Keep reports validation failures in `message`
-                    // ("That does not look like an email address."), and
-                    // only falls back to `error` elsewhere. Prefer the
-                    // specific text over a bare status code.
-                    if (!response.ok) {
-                        const detail = (body && (body.message || body.error));
-                        const rejected = response.status >= 400 && response.status < 500;
-                        if (rejected && detail) {
-                            // The visitor can fix this themselves — no point
-                            // offering the mailto escape hatch for a typo.
-                            say("error", detail, false);
-                            return;
-                        }
-                        throw new Error(detail || ("HTTP " + response.status));
-                    }
-
-                    // Only a confirmed save clears the field and claims success.
-                    say("ok", (body && body.message) || "Saved.", false);
-                    form.reset();
-                } catch (error) {
-                    // Not stored. Say exactly that, leave what they typed in
-                    // the field so it is not lost, and give them a route that
-                    // does not depend on the Keeper being awake.
-                    say("error", "Not saved — the Keeper did not answer (" +
-                        error.message + ").", true);
-                } finally {
-                    button.disabled = false;
-                }
-            });
-        })();
-    </script>
+    <script src="/assets/app.js" defer></script>
 </body>
 </html>
