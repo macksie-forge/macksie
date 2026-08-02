@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy — Macksie</title>
+    <meta name="description" content="Macksie's privacy policy — no tracking, no analytics, no cookies. Your data stays on your machine.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/>
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/>
+                <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation">
+            <a href="/#demo">Demo</a>
+            <a href="/build">Build</a>
+            <a href="/roadmap">Roadmap</a>
+            <a href="/story">Story</a>
+            <a href="/wards">Wards</a>
+            <a href="https://git.macksie.com" target="_blank" rel="noopener">Source</a>
+            <a href="/#signal" class="signal-button signal-button--small signal-button--primary">Receive the Signal</a>
+        </nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" onclick="document.getElementById('main-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="page-hero">
+        <div class="container container--narrow">
+            <p class="eyebrow">Privacy</p>
+            <h1>Privacy Policy</h1>
+            <p>This page explains what macksie.com collects and what it doesn't. The short version: almost nothing.</p>
+        </div>
+    </section>
+
+    <section class="page-content">
+        <div class="container container--narrow">
+
+            <h2>What we collect</h2>
+            <p><strong>Email addresses</strong> — only if you sign up for the Signal newsletter. That's it.</p>
+
+            <h2>Where it's stored</h2>
+            <p>Email addresses from the Signal signup are stored on Maxwell's own hardware. Not on a third-party email service. Not on a cloud platform. On a machine in a house, running the same Macksie software this site describes.</p>
+
+            <h2>What we don't do</h2>
+            <ul>
+                <li>No third-party analytics</li>
+                <li>No tracking pixels</li>
+                <li>No cookies</li>
+                <li>No ad networks</li>
+                <li>No selling data</li>
+                <li>No sharing with partners</li>
+            </ul>
+
+            <h2>Unsubscribing</h2>
+            <p>You can unsubscribe from the Signal at any time. Your email address will be removed from the list.</p>
+
+            <h2>Personal node domains</h2>
+            <p>Domains like <code>maxwell.macksie.com</code> and <code>scarlett.macksie.com</code> are served by their owner's Macksie node — not by macksie.com. This site does not proxy, cache, or store personal node content. When you visit a personal node domain, you are communicating directly with that person's machine.</p>
+
+            <h2>The protocol itself</h2>
+            <p>Macksie's Kin protocol is designed so that privacy is a mathematical property, not a policy promise. Your data is encrypted before it leaves your machine. Fragments are replicated to trusted devices that can store them but cannot read them. Access is granted and revoked through cryptographic signatures — not through a settings page that a company might change tomorrow.</p>
+
+            <div class="divider"></div>
+
+            <p class="caption">If you have questions about privacy, <a href="/contact">get in touch</a>.</p>
+
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="site-footer__grid">
+            <div class="site-footer__brand">
+                <a href="/" class="site-header__logo"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/><path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/></svg><span>Macksie</span></a>
+                <p>A personal internet that belongs to you. Open source, local first, no overlords.</p>
+            </div>
+            <div class="site-footer__col"><h4>Project</h4><a href="/roadmap">Roadmap</a><a href="/build">Build Log</a><a href="/wards">Wards</a><a href="/charter">Charter</a></div>
+            <div class="site-footer__col"><h4>Community</h4><a href="/story">Story</a><a href="/transmissions">Transmissions</a><a href="/join">Join</a><a href="/contact">Contact</a></div>
+            <div class="site-footer__col"><h4>Source</h4><a href="https://git.macksie.com" target="_blank" rel="noopener">Git</a><a href="/privacy">Privacy</a><a href="/source">License</a></div>
+        </div>
+        <div class="site-footer__bottom"><span>© 2026 Macksie Project · No overlords. Free people. Open code.</span><span>Build 2026.08.02</span></div>
+    </div>
+</footer>
+
+</body>
+</html>
