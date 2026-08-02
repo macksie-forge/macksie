@@ -215,13 +215,26 @@ pub async fn bind(
 
     // The socket the desktop application should be using: unlike the TCP
     // port, an impostor cannot stand up something that looks like it.
+    // bind() returns None rather than Err when the path is too long for
+    // AF_UNIX, so the Keep comes up on TCP alone in deep state dirs.
     #[cfg(target_os = "linux")]
     let uds = match state_dir.as_deref() {
         Some(directory) => {
             let path = crate::socket::socket_path(directory);
-            let bound = crate::socket::bind(&path)?;
-            println!("Private socket: {}", path.display());
-            Some(bound)
+            match crate::socket::bind(&path)? {
+                Some(bound) => {
+                    println!("Private socket: {}", path.display());
+                    Some(bound)
+                }
+                None => {
+                    eprintln!(
+                        "warning: Unix socket unavailable at {} (path too long or bind refused); \
+                         Keep is reachable over loopback TCP only",
+                        path.display()
+                    );
+                    None
+                }
+            }
         }
         None => None,
     };
