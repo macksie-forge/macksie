@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = [
+    "core",
+    "macksie-node-api",
+    "macksie-node-bin",
+]

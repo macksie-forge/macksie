@@ -4,6 +4,7 @@ version = "0.0.1"
 edition = "2024"
 
 [dependencies]
+macksie-node-api = { path = "../macksie-node-api" }
 axum = "0.8.9"
 base64 = "0.23.0"
 ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
