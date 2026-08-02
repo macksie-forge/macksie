@@ -834,4 +834,255 @@ mod tests {
 
         assert!(error.contains("signature verification failed"));
     }
+
+    // -------------------------------------------------------------------
+    // H-06: Encryption and permission separation tests
+    // -------------------------------------------------------------------
+
+    fn test_store_with_encryption() -> (tempfile::TempDir, FileStore) {
+        let directory = tempdir().expect("temporary directory");
+        let mut store = FileStore::load_from_paths(
+            directory.path().join("vault_index.json"),
+            directory.path().join("vault_files"),
+        )
+        .expect("file store");
+
+        let key_path = directory.path().join("vault_keys.json");
+        let mut key_index = crate::vault_key_index::VaultKeyIndex::load_or_create(key_path)
+            .expect("vault key index");
+        key_index.set_vmk(crate::vault_crypto::generate_vmk());
+
+        store.set_key_index(std::sync::Arc::new(key_index));
+        (directory, store)
+    }
+
+    #[test]
+    fn encrypted_save_writes_ciphertext_not_plaintext() {
+        let (_directory, store) = test_store_with_encryption();
+
+        let plaintext = b"secret vault content";
+        let stored = store
+            .save(
+                "secret.txt".into(),
+                "text/plain".into(),
+                plaintext,
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        assert!(stored.is_encrypted);
+        assert_eq!(stored.encryption_algorithm.as_deref(), Some("aes-256-gcm-v1"));
+
+        // Read the raw bytes from disk — they must NOT be the plaintext.
+        let content_path = store.files_dir.join(&stored.file_id);
+        let disk_bytes = fs::read(&content_path).expect("read disk");
+        assert!(
+            crate::vault_crypto::is_encrypted_object(&disk_bytes),
+            "on-disk bytes must be encrypted"
+        );
+        assert_ne!(
+            &disk_bytes,
+            plaintext,
+            "on-disk bytes must not be plaintext"
+        );
+    }
+
+    #[test]
+    fn encrypted_read_returns_plaintext() {
+        let (_directory, store) = test_store_with_encryption();
+
+        let plaintext = b"round-trip through encryption";
+        let stored = store
+            .save(
+                "roundtrip.txt".into(),
+                "text/plain".into(),
+                plaintext,
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        let (metadata, bytes) = store.read(&stored.file_id).expect("read");
+        assert_eq!(bytes, plaintext);
+        assert!(metadata.is_encrypted);
+    }
+
+    #[test]
+    fn public_objects_remain_unencrypted() {
+        let (_directory, store) = test_store_with_encryption();
+
+        let plaintext = b"public portrait photo";
+        let stored = store
+            .save(
+                "avatar.jpg".into(),
+                "image/jpeg".into(),
+                plaintext,
+                None,
+                Visibility::Public,
+                "desktop".into(),
+            )
+            .expect("save public");
+
+        assert!(!stored.is_encrypted);
+        assert!(stored.encryption_algorithm.is_none());
+
+        let content_path = store.files_dir.join(&stored.file_id);
+        let disk_bytes = fs::read(&content_path).expect("read disk");
+        assert_eq!(disk_bytes, plaintext, "public files stay plaintext on disk");
+    }
+
+    #[test]
+    fn storage_peer_cannot_decrypt_on_disk_bytes() {
+        // A storage peer receives opaque fragments — it never gets the
+        // CEK. Prove that reading the on-disk ciphertext without the
+        // key index fails.
+        let (_directory, store) = test_store_with_encryption();
+
+        let plaintext = b"only the owner can read this";
+        let stored = store
+            .save(
+                "private.txt".into(),
+                "text/plain".into(),
+                plaintext,
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        // Read the raw ciphertext from disk (simulating a storage peer).
+        let content_path = store.files_dir.join(&stored.file_id);
+        let disk_bytes = fs::read(&content_path).expect("read disk");
+
+        // Try to decrypt with a random key — must fail.
+        let wrong_cek = crate::vault_crypto::ContentEncryptionKey::generate();
+        let aad = crate::vault_crypto::build_associated_data(
+            &stored.file_id,
+            "private",
+            &stored.content_hash,
+        );
+        let err = crate::vault_crypto::decrypt_object(&wrong_cek, &disk_bytes, &aad)
+            .unwrap_err();
+        assert!(err.contains("tampered or wrong key"));
+    }
+
+    #[test]
+    fn read_without_key_index_fails_closed() {
+        // If a file is encrypted but the key index is not attached,
+        // read must fail — never return ciphertext as plaintext.
+        let (directory, _encrypted_store) = test_store_with_encryption();
+
+        // Save a file with encryption.
+        let plaintext = b"encrypted content";
+        let stored = _encrypted_store
+            .save(
+                "secret.txt".into(),
+                "text/plain".into(),
+                plaintext,
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        // Open a new FileStore WITHOUT the key index.
+        let no_key_store = FileStore::load_from_paths(
+            directory.path().join("vault_index.json"),
+            directory.path().join("vault_files"),
+        )
+        .expect("open without key index");
+
+        let err = no_key_store.read(&stored.file_id).unwrap_err();
+        assert!(
+            err.contains("no vault key index"),
+            "must fail closed, got: {err}"
+        );
+    }
+
+    #[test]
+    fn migration_encrypts_existing_plaintext_files() {
+        let directory = tempdir().expect("temporary directory");
+
+        // Create a FileStore WITHOUT encryption and save some files.
+        let mut store = FileStore::load_from_paths(
+            directory.path().join("vault_index.json"),
+            directory.path().join("vault_files"),
+        )
+        .expect("file store");
+
+        let private_data = b"pre-existing private file";
+        let stored_private = store
+            .save(
+                "old.txt".into(),
+                "text/plain".into(),
+                private_data,
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save private plaintext");
+
+        let public_data = b"pre-existing public file";
+        let stored_public = store
+            .save(
+                "avatar.jpg".into(),
+                "image/jpeg".into(),
+                public_data,
+                None,
+                Visibility::Public,
+                "desktop".into(),
+            )
+            .expect("save public plaintext");
+
+        // Attach encryption and run migration.
+        let key_path = directory.path().join("vault_keys.json");
+        let mut key_index = crate::vault_key_index::VaultKeyIndex::load_or_create(key_path)
+            .expect("vault key index");
+        key_index.set_vmk(crate::vault_crypto::generate_vmk());
+        store.set_key_index(std::sync::Arc::new(key_index));
+
+        let migrated = store.migrate_to_encrypted().expect("migrate");
+        assert_eq!(migrated, 1, "only the private file should be migrated");
+
+        // Verify the private file is now encrypted on disk.
+        let content_path = store.files_dir.join(&stored_private.file_id);
+        let disk_bytes = fs::read(&content_path).expect("read migrated file");
+        assert!(
+            crate::vault_crypto::is_encrypted_object(&disk_bytes),
+            "migrated file must be encrypted"
+        );
+
+        // Verify we can still read it through the store.
+        let (_, bytes) = store.read(&stored_private.file_id).expect("read migrated");
+        assert_eq!(bytes, private_data);
+
+        // Verify the public file is still plaintext on disk.
+        let public_path = store.files_dir.join(&stored_public.file_id);
+        let public_disk = fs::read(&public_path).expect("read public file");
+        assert_eq!(public_disk, public_data, "public file stays plaintext");
+    }
+
+    #[test]
+    fn migration_is_idempotent() {
+        let (_directory, store) = test_store_with_encryption();
+
+        // Save a file (already encrypted by the save path).
+        store
+            .save(
+                "already.txt".into(),
+                "text/plain".into(),
+                b"already encrypted",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        // Migration should be a no-op — everything is already encrypted.
+        let migrated = store.migrate_to_encrypted().expect("migrate");
+        assert_eq!(migrated, 0, "already-encrypted files are skipped");
+    }
 }
