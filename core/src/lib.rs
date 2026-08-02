@@ -9,6 +9,7 @@ pub mod config;
 pub mod continuity;
 pub mod content_store;
 pub mod crypto;
+pub mod event_delivery;
 pub mod device;
 pub mod error;
 pub mod federation;

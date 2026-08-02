@@ -472,6 +472,13 @@ impl KinLedger {
         self.accept_grant(grant)
     }
 
+    /// Accepts a grant that the Keep has already verified. Used by the
+    /// EventDelivery adapter where signature verification happened at the
+    /// transport boundary — the Node stores, it does not re-verify.
+    pub fn accept_grant_trusted(&mut self, grant: Grant) -> Result<(), String> {
+        self.accept_grant(grant)
+    }
+
     /// Tests and trusted persistence replay use this after verification.
     /// Network and API callers must use [`Self::accept_grant_verified`].
     fn accept_grant(&mut self, grant: Grant) -> Result<(), String> {
@@ -515,6 +522,12 @@ impl KinLedger {
         trusted_revoker_public_key_base64: &str,
     ) -> Result<(), String> {
         revocation.verify_signature(trusted_revoker_public_key_base64)?;
+        self.accept_revocation(revocation)
+    }
+
+    /// Accepts a revocation that the Keep has already verified. See
+    /// [`Self::accept_grant_trusted`].
+    pub fn accept_revocation_trusted(&mut self, revocation: Revocation) -> Result<(), String> {
         self.accept_revocation(revocation)
     }
 
@@ -626,6 +639,14 @@ impl KinLedger {
         trusted_proposer_public_key_base64: &str,
     ) -> Result<(), String> {
         proposal.verify_signature(trusted_proposer_public_key_base64)?;
+        self.accept_relationship_proposal(proposal)
+    }
+
+    /// Accepts a relationship proposal the Keep already verified.
+    pub fn accept_relationship_proposal_trusted(
+        &mut self,
+        proposal: RelationshipProposal,
+    ) -> Result<(), String> {
         self.accept_relationship_proposal(proposal)
     }
 
@@ -787,6 +808,33 @@ impl KinStore {
         Ok(())
     }
 
+    /// Accepts a grant the Keep already verified at the transport boundary.
+    /// Used by the [`EventDelivery`] adapter (H-05 Stage E).
+    pub fn accept_grant_trusted(&self, grant: Grant) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_grant_trusted(grant)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    /// Accepts a revocation the Keep already verified at the transport boundary.
+    pub fn accept_revocation_trusted(&self, revocation: Revocation) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_revocation_trusted(revocation)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
     pub fn authorize(&self, request: &AuthorizationRequest<'_>) -> Result<Decision, String> {
         let guard = self
             .ledger
@@ -835,6 +883,22 @@ impl KinStore {
         let mut updated = guard.clone();
         updated
             .accept_relationship_proposal_verified(proposal, trusted_proposer_public_key_base64)?;
+        save_snapshot(&self.path, &updated)?;
+        *guard = updated;
+        Ok(())
+    }
+
+    /// Accepts a relationship proposal the Keep already verified.
+    pub fn accept_relationship_proposal_trusted(
+        &self,
+        proposal: RelationshipProposal,
+    ) -> Result<(), String> {
+        let mut guard = self
+            .ledger
+            .lock()
+            .map_err(|_| "Kin ledger lock failed".to_string())?;
+        let mut updated = guard.clone();
+        updated.accept_relationship_proposal_trusted(proposal)?;
         save_snapshot(&self.path, &updated)?;
         *guard = updated;
         Ok(())

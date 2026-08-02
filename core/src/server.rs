@@ -83,6 +83,9 @@ pub(crate) struct AppState {
     /// H-05 Stage D: file/object storage behind the trait boundary so
     /// content bytes can later be served from a separate process.
     pub(crate) content_store: Arc<dyn macksie_node_api::ContentStore>,
+    /// H-05 Stage E: event delivery behind the trait boundary so the Keep
+    /// can push verified inbound events to a Node in a separate process.
+    pub(crate) event_delivery: Arc<dyn macksie_node_api::EventDelivery>,
     pub(crate) melee: MeleeStore,
     pub(crate) harp: HarpStore,
     pub(crate) plaza: PlazaStore,
@@ -223,6 +226,10 @@ pub async fn bind(
         crate::content_store::InProcessContentStore::new(files.clone()),
     ) as Arc<dyn macksie_node_api::ContentStore>;
 
+    let event_delivery = Arc::new(
+        crate::event_delivery::InProcessEventDelivery::new(kin.clone(), messages.clone()),
+    ) as Arc<dyn macksie_node_api::EventDelivery>;
+
     let state = Arc::new(AppState {
         identity,
         device,
@@ -237,6 +244,7 @@ pub async fn bind(
         kin,
         authorization_query,
         content_store,
+        event_delivery,
         melee,
         harp,
         plaza,
@@ -763,6 +771,23 @@ mod tests {
             crate::content_store::InProcessContentStore::new(test_files.clone()),
         ) as Arc<dyn macksie_node_api::ContentStore>;
 
+        let test_messages = MessageStore::load_from_path(
+            std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
+        )
+        .expect("test message store");
+
+        let test_kin = KinStore::load_from_path(
+            std::env::temp_dir().join(format!("macksie-kin-test-{suffix}.json")),
+        )
+        .expect("test Kin store");
+
+        let event_delivery = Arc::new(
+            crate::event_delivery::InProcessEventDelivery::new(
+                test_kin.clone(),
+                test_messages.clone(),
+            ),
+        ) as Arc<dyn macksie_node_api::EventDelivery>;
+
         Arc::new(AppState {
             identity: test_identity,
             device: test_device,
@@ -773,12 +798,10 @@ mod tests {
                 identity,
             )
             .expect("test pairing manager"),
-            messages: MessageStore::load_from_path(
-                std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
-            )
-            .expect("test message store"),
+            messages: test_messages,
             files: test_files,
             content_store,
+            event_delivery,
             governance: GovernanceStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-governance-test-{suffix}.json")),
             )
@@ -791,10 +814,7 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-key-exchange-test-{suffix}.json")),
             )
             .expect("test key exchange store"),
-            kin: KinStore::load_from_path(
-                std::env::temp_dir().join(format!("macksie-kin-test-{suffix}.json")),
-            )
-            .expect("test Kin store"),
+            kin: test_kin,
             authorization_query: Arc::new(
                 crate::authorization_query::InProcessAuthorizationQuery::new(
                     KinStore::load_from_path(

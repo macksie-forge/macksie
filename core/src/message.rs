@@ -68,6 +68,20 @@ pub struct MessageStore {
     messages: Mutex<Vec<StoredMessage>>,
 }
 
+impl Clone for MessageStore {
+    fn clone(&self) -> Self {
+        let messages = self
+            .messages
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or_default();
+        Self {
+            path: self.path.clone(),
+            messages: Mutex::new(messages),
+        }
+    }
+}
+
 pub fn load_message_store(base_dir: Option<&Path>) -> AppResult<MessageStore> {
     let path = state_dir(base_dir)?.join("messages.json");
 
@@ -261,6 +275,39 @@ impl MessageStore {
         messages.push(stored.clone());
         save_messages(&self.path, &messages)?;
 
+        Ok(stored)
+    }
+
+    /// Stores a federated message the Keep already verified at the transport
+    /// boundary. Used by the EventDelivery adapter (H-05 Stage E) — the
+    /// Node stores, it does not re-verify.
+    pub fn accept_federated_trusted(
+        &self,
+        incoming: macksie_node_api::StoredMessage,
+    ) -> Result<StoredMessage, String> {
+        let mut messages = self
+            .messages
+            .lock()
+            .map_err(|_| "Message-store lock failed".to_string())?;
+
+        if messages.iter().any(|m| m.message_id == incoming.message_id) {
+            return Err("Message ID already exists".to_string());
+        }
+
+        let stored = StoredMessage {
+            protocol_version: 1,
+            message_id: incoming.message_id,
+            identity: incoming.from_identity,
+            sender_device_id: "federation".to_string(),
+            body: incoming.body,
+            content_type: incoming.content_type,
+            sent_at_unix: incoming.sent_at_unix,
+            accepted_at_unix: now_unix()?,
+            signature: incoming.signature_base64,
+        };
+
+        messages.push(stored.clone());
+        save_messages(&self.path, &messages)?;
         Ok(stored)
     }
 
