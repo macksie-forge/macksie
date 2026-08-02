@@ -211,26 +211,25 @@ pub async fn bind(
         lan_tls_certificate_sha256: lan_tls.as_ref().map(|tls| tls.certificate_sha256.clone()),
     };
 
-    let identity_signer = Arc::new(
-        crate::identity_signer::InProcessIdentitySigner::new(
-            identity.clone(),
-            device.clone(),
-            device_keys.clone(),
-        ),
-    );
+    let identity_signer = Arc::new(crate::identity_signer::InProcessIdentitySigner::new(
+        identity.clone(),
+        device.clone(),
+        device_keys.clone(),
+    ));
 
-    let authorization_query = Arc::new(
-        crate::authorization_query::InProcessAuthorizationQuery::new(kin.clone()),
-    ) as Arc<dyn macksie_node_api::AuthorizationQuery>;
+    let authorization_query =
+        Arc::new(crate::authorization_query::InProcessAuthorizationQuery::new(kin.clone()))
+            as Arc<dyn macksie_node_api::AuthorizationQuery>;
 
     let files = Arc::new(files);
-    let content_store = Arc::new(
-        crate::content_store::InProcessContentStore::new(files.clone()),
-    ) as Arc<dyn macksie_node_api::ContentStore>;
+    let content_store = Arc::new(crate::content_store::InProcessContentStore::new(
+        files.clone(),
+    )) as Arc<dyn macksie_node_api::ContentStore>;
 
-    let event_delivery = Arc::new(
-        crate::event_delivery::InProcessEventDelivery::new(kin.clone(), messages.clone()),
-    ) as Arc<dyn macksie_node_api::EventDelivery>;
+    let event_delivery = Arc::new(crate::event_delivery::InProcessEventDelivery::new(
+        kin.clone(),
+        messages.clone(),
+    )) as Arc<dyn macksie_node_api::EventDelivery>;
 
     let state = Arc::new(AppState {
         identity,
@@ -763,13 +762,11 @@ mod tests {
         )
         .expect("test device keys");
 
-        let identity_signer = Arc::new(
-            crate::identity_signer::InProcessIdentitySigner::new(
-                test_identity.clone(),
-                test_device.clone(),
-                test_keys.clone(),
-            ),
-        ) as Arc<dyn macksie_node_api::IdentitySigner>;
+        let identity_signer = Arc::new(crate::identity_signer::InProcessIdentitySigner::new(
+            test_identity.clone(),
+            test_device.clone(),
+            test_keys.clone(),
+        )) as Arc<dyn macksie_node_api::IdentitySigner>;
 
         let test_files = Arc::new(
             FileStore::load_from_paths(
@@ -778,9 +775,9 @@ mod tests {
             )
             .expect("test file store"),
         );
-        let content_store = Arc::new(
-            crate::content_store::InProcessContentStore::new(test_files.clone()),
-        ) as Arc<dyn macksie_node_api::ContentStore>;
+        let content_store = Arc::new(crate::content_store::InProcessContentStore::new(
+            test_files.clone(),
+        )) as Arc<dyn macksie_node_api::ContentStore>;
 
         let test_messages = MessageStore::load_from_path(
             std::env::temp_dir().join(format!("macksie-messages-test-{suffix}.json")),
@@ -792,12 +789,10 @@ mod tests {
         )
         .expect("test Kin store");
 
-        let event_delivery = Arc::new(
-            crate::event_delivery::InProcessEventDelivery::new(
-                test_kin.clone(),
-                test_messages.clone(),
-            ),
-        ) as Arc<dyn macksie_node_api::EventDelivery>;
+        let event_delivery = Arc::new(crate::event_delivery::InProcessEventDelivery::new(
+            test_kin.clone(),
+            test_messages.clone(),
+        )) as Arc<dyn macksie_node_api::EventDelivery>;
 
         Arc::new(AppState {
             identity: test_identity,
@@ -1069,10 +1064,7 @@ mod tests {
     #[tokio::test]
     async fn pairing_info_returns_full_info_when_session_is_active() {
         let state = test_state();
-        state
-            .pairing
-            .start()
-            .expect("start a pairing session");
+        state.pairing.start().expect("start a pairing session");
 
         let expected_public_key = state.device_keys.public_key_base64();
         let Json(response) = com::get_pairing_info(State(state)).await;
@@ -1979,11 +1971,8 @@ mod tests {
         let state = test_state();
         publish_test_key(&state, &state.identity.identity.clone());
 
-        let result = com::lookup_key(
-            State(state.clone()),
-            Path(state.identity.identity.clone()),
-        )
-        .await;
+        let result =
+            com::lookup_key(State(state.clone()), Path(state.identity.identity.clone())).await;
 
         assert!(
             result.is_ok(),
@@ -2001,11 +1990,7 @@ mod tests {
         // NOT grant com.key.read — lookup must still fail with 404.
         publish_test_key(&state, "scarlett.macksie.com");
 
-        let result = com::lookup_key(
-            State(state),
-            Path("scarlett.macksie.com".to_string()),
-        )
-        .await;
+        let result = com::lookup_key(State(state), Path("scarlett.macksie.com".to_string())).await;
 
         assert!(result.is_err(), "lookup without a grant must fail");
         let (status, _) = result.unwrap_err();
@@ -2049,11 +2034,7 @@ mod tests {
         // Publish a key for scarlett so lookup has data to return.
         publish_test_key(&state, other_identity);
 
-        let result = com::lookup_key(
-            State(state),
-            Path(other_identity.to_string()),
-        )
-        .await;
+        let result = com::lookup_key(State(state), Path(other_identity.to_string())).await;
 
         assert!(
             result.is_ok(),

@@ -8,8 +8,8 @@
 //! See `docs/ENCRYPTED_VAULT_DESIGN.md` §3.2 for the storage format.
 
 use crate::vault_crypto::{
-    ContentEncryptionKey, generate_vmk, wrap_cek_for_recipient, wrap_cek_with_vmk,
-    unwrap_cek, unwrap_cek_with_vmk,
+    ContentEncryptionKey, generate_vmk, unwrap_cek, unwrap_cek_with_vmk, wrap_cek_for_recipient,
+    wrap_cek_with_vmk,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -111,8 +111,8 @@ impl VaultKeyIndex {
     fn load(path: PathBuf) -> Result<Self, String> {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
             .map_err(|e| format!("Could not secure {}: {e}", path.display()))?;
-        let bytes = fs::read(&path)
-            .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+        let bytes =
+            fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
         let data: VaultKeyFile = serde_json::from_slice(&bytes)
             .map_err(|e| format!("Invalid vault key index {}: {e}", path.display()))?;
 
@@ -228,22 +228,20 @@ impl VaultKeyIndex {
             .map_err(|_| "Vault key index lock failed".to_string())?;
 
         // Replace any existing entry for this (file_id, recipient_device_id).
-        guard.recipient_wrapped_ceks.retain(|e| {
-            !(e.file_id == file_id && e.recipient_device_id == recipient_device_id)
-        });
-
         guard
             .recipient_wrapped_ceks
-            .push(RecipientWrappedCek {
-                file_id: file_id.to_string(),
-                recipient_identity: recipient_identity.to_string(),
-                recipient_device_id: recipient_device_id.to_string(),
-                recipient_exchange_public_key_base64: STANDARD.encode(recipient_exchange_public),
-                wrapped_cek_base64: wrapped,
-                wrapping_nonce_base64: nonce,
-                grant_id: grant_id.to_string(),
-                issued_at_unix,
-            });
+            .retain(|e| !(e.file_id == file_id && e.recipient_device_id == recipient_device_id));
+
+        guard.recipient_wrapped_ceks.push(RecipientWrappedCek {
+            file_id: file_id.to_string(),
+            recipient_identity: recipient_identity.to_string(),
+            recipient_device_id: recipient_device_id.to_string(),
+            recipient_exchange_public_key_base64: STANDARD.encode(recipient_exchange_public),
+            wrapped_cek_base64: wrapped,
+            wrapping_nonce_base64: nonce,
+            grant_id: grant_id.to_string(),
+            issued_at_unix,
+        });
 
         drop(guard);
         self.persist()?;
@@ -379,8 +377,8 @@ impl VaultKeyIndex {
 mod tests {
     use super::*;
     use crate::vault_crypto::ContentEncryptionKey;
-    use getrandom::{SysRng, rand_core::UnwrapErr};
     use getrandom::rand_core::Rng;
+    use getrandom::{SysRng, rand_core::UnwrapErr};
 
     fn temp_key_index() -> VaultKeyIndex {
         let suffix = uuid::Uuid::new_v4();
@@ -401,9 +399,7 @@ mod tests {
         let index = temp_key_index();
         let cek = ContentEncryptionKey::generate();
 
-        index
-            .store_vmk_wrapped_cek("file-1", &cek)
-            .expect("store");
+        index.store_vmk_wrapped_cek("file-1", &cek).expect("store");
 
         let unwrapped = index.unwrap_cek_with_vmk("file-1").expect("unwrap");
         assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
@@ -426,8 +422,12 @@ mod tests {
         let mut b_private = [0u8; 32];
         UnwrapErr(SysRng).fill_bytes(&mut a_private);
         UnwrapErr(SysRng).fill_bytes(&mut b_private);
-        a_private[0] &= 248; a_private[31] &= 127; a_private[31] |= 64;
-        b_private[0] &= 248; b_private[31] &= 127; b_private[31] |= 64;
+        a_private[0] &= 248;
+        a_private[31] &= 127;
+        a_private[31] |= 64;
+        b_private[0] &= 248;
+        b_private[31] &= 127;
+        b_private[31] |= 64;
 
         let b_public = x25519_dalek::x25519(b_private, x25519_dalek::X25519_BASEPOINT_BYTES);
         let a_public = x25519_dalek::x25519(a_private, x25519_dalek::X25519_BASEPOINT_BYTES);
@@ -457,20 +457,32 @@ mod tests {
         let index = temp_key_index();
         let cek = ContentEncryptionKey::generate();
 
-        index.store_vmk_wrapped_cek("file-1", &cek).expect("store vmk");
+        index
+            .store_vmk_wrapped_cek("file-1", &cek)
+            .expect("store vmk");
 
         let mut a_private = [0u8; 32];
         let mut b_private = [0u8; 32];
         UnwrapErr(SysRng).fill_bytes(&mut a_private);
         UnwrapErr(SysRng).fill_bytes(&mut b_private);
-        a_private[0] &= 248; a_private[31] &= 127; a_private[31] |= 64;
-        b_private[0] &= 248; b_private[31] &= 127; b_private[31] |= 64;
+        a_private[0] &= 248;
+        a_private[31] &= 127;
+        a_private[31] |= 64;
+        b_private[0] &= 248;
+        b_private[31] &= 127;
+        b_private[31] |= 64;
         let b_public = x25519_dalek::x25519(b_private, x25519_dalek::X25519_BASEPOINT_BYTES);
 
         index
             .store_recipient_wrapped_cek(
-                "file-1", &cek, "bob.macksie.com", "device-b",
-                &b_public, &a_private, "grant-1", 1_700_000_000,
+                "file-1",
+                &cek,
+                "bob.macksie.com",
+                "device-b",
+                &b_public,
+                &a_private,
+                "grant-1",
+                1_700_000_000,
             )
             .expect("store recipient");
 
@@ -488,34 +500,60 @@ mod tests {
         let index = temp_key_index();
         let cek = ContentEncryptionKey::generate();
 
-        index.store_vmk_wrapped_cek("file-1", &cek).expect("store vmk");
+        index
+            .store_vmk_wrapped_cek("file-1", &cek)
+            .expect("store vmk");
 
         let mut a_private = [0u8; 32];
         UnwrapErr(SysRng).fill_bytes(&mut a_private);
-        a_private[0] &= 248; a_private[31] &= 127; a_private[31] |= 64;
+        a_private[0] &= 248;
+        a_private[31] &= 127;
+        a_private[31] |= 64;
 
         let mut b_private = [0u8; 32];
         UnwrapErr(SysRng).fill_bytes(&mut b_private);
-        b_private[0] &= 248; b_private[31] &= 127; b_private[31] |= 64;
+        b_private[0] &= 248;
+        b_private[31] &= 127;
+        b_private[31] |= 64;
         let b_public = x25519_dalek::x25519(b_private, x25519_dalek::X25519_BASEPOINT_BYTES);
 
         let mut c_private = [0u8; 32];
         UnwrapErr(SysRng).fill_bytes(&mut c_private);
-        c_private[0] &= 248; c_private[31] &= 127; c_private[31] |= 64;
+        c_private[0] &= 248;
+        c_private[31] &= 127;
+        c_private[31] |= 64;
         let c_public = x25519_dalek::x25519(c_private, x25519_dalek::X25519_BASEPOINT_BYTES);
 
-        index.store_recipient_wrapped_cek(
-            "file-1", &cek, "bob.macksie.com", "device-b",
-            &b_public, &a_private, "grant-1", 1_700_000_000,
-        ).expect("store bob");
+        index
+            .store_recipient_wrapped_cek(
+                "file-1",
+                &cek,
+                "bob.macksie.com",
+                "device-b",
+                &b_public,
+                &a_private,
+                "grant-1",
+                1_700_000_000,
+            )
+            .expect("store bob");
 
-        index.store_recipient_wrapped_cek(
-            "file-1", &cek, "carol.macksie.com", "device-c",
-            &c_public, &a_private, "grant-2", 1_700_000_001,
-        ).expect("store carol");
+        index
+            .store_recipient_wrapped_cek(
+                "file-1",
+                &cek,
+                "carol.macksie.com",
+                "device-c",
+                &c_public,
+                &a_private,
+                "grant-2",
+                1_700_000_001,
+            )
+            .expect("store carol");
 
         // Revoke grant-1 (bob's access).
-        index.remove_recipient_cek_for_grant("grant-1").expect("revoke");
+        index
+            .remove_recipient_cek_for_grant("grant-1")
+            .expect("revoke");
 
         // VMK-wrapped CEK should still exist (owner can still read).
         assert!(index.has_cek("file-1").expect("still has cek"));
@@ -548,7 +586,9 @@ mod tests {
         let mut index = VaultKeyIndex::load_or_create(path).expect("reload");
         index.set_vmk(vmk);
 
-        let unwrapped = index.unwrap_cek_with_vmk("file-1").expect("unwrap after reload");
+        let unwrapped = index
+            .unwrap_cek_with_vmk("file-1")
+            .expect("unwrap after reload");
         assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
     }
 }

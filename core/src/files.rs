@@ -441,10 +441,7 @@ impl FileStore {
 
             // Read the current on-disk bytes (plaintext).
             let plaintext = fs::read(&content_path).map_err(|e| {
-                format!(
-                    "Migration: could not read {}: {e}",
-                    content_path.display()
-                )
+                format!("Migration: could not read {}: {e}", content_path.display())
             })?;
 
             // Skip if the file is already encrypted on disk (resumption
@@ -471,8 +468,10 @@ impl FileStore {
                 metadata.visibility.as_str(),
                 &metadata.content_hash,
             );
-            let ciphertext = crate::vault_crypto::encrypt_object(&cek, &plaintext, &aad)
-                .map_err(|e| format!("Migration: encryption failed for {}: {e}", metadata.file_id))?;
+            let ciphertext =
+                crate::vault_crypto::encrypt_object(&cek, &plaintext, &aad).map_err(|e| {
+                    format!("Migration: encryption failed for {}: {e}", metadata.file_id)
+                })?;
 
             // Write ciphertext atomically: write to .tmp, fsync, rename.
             let temporary = content_path.with_extension("tmp");
@@ -489,13 +488,21 @@ impl FileStore {
                     .map_err(|e| format!("Migration: could not write temp file: {e}"))?;
             }
             fs::rename(&temporary, &content_path).map_err(|e| {
-                format!("Migration: could not replace {}: {e}", content_path.display())
+                format!(
+                    "Migration: could not replace {}: {e}",
+                    content_path.display()
+                )
             })?;
 
             // Store the VMK-wrapped CEK.
             key_index
                 .store_vmk_wrapped_cek(&metadata.file_id, &cek)
-                .map_err(|e| format!("Migration: could not store key for {}: {e}", metadata.file_id))?;
+                .map_err(|e| {
+                    format!(
+                        "Migration: could not store key for {}: {e}",
+                        metadata.file_id
+                    )
+                })?;
 
             // Update the index entry.
             {
@@ -551,9 +558,7 @@ impl FileStore {
                 crate::vault_crypto::decrypt_object(&cek, &disk_bytes, &aad)
                     .map_err(|e| format!("Vault decryption failed: {e}"))?
             } else {
-                return Err(
-                    "File is encrypted but no vault key index is available".to_string(),
-                );
+                return Err("File is encrypted but no vault key index is available".to_string());
             }
         } else {
             disk_bytes
@@ -873,7 +878,10 @@ mod tests {
             .expect("save");
 
         assert!(stored.is_encrypted);
-        assert_eq!(stored.encryption_algorithm.as_deref(), Some("aes-256-gcm-v1"));
+        assert_eq!(
+            stored.encryption_algorithm.as_deref(),
+            Some("aes-256-gcm-v1")
+        );
 
         // Read the raw bytes from disk — they must NOT be the plaintext.
         let content_path = store.files_dir.join(&stored.file_id);
@@ -883,8 +891,7 @@ mod tests {
             "on-disk bytes must be encrypted"
         );
         assert_ne!(
-            &disk_bytes,
-            plaintext,
+            &disk_bytes, plaintext,
             "on-disk bytes must not be plaintext"
         );
     }
@@ -964,8 +971,7 @@ mod tests {
             "private",
             &stored.content_hash,
         );
-        let err = crate::vault_crypto::decrypt_object(&wrong_cek, &disk_bytes, &aad)
-            .unwrap_err();
+        let err = crate::vault_crypto::decrypt_object(&wrong_cek, &disk_bytes, &aad).unwrap_err();
         assert!(err.contains("tampered or wrong key"));
     }
 

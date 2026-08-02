@@ -13,10 +13,9 @@ use crate::crypto::DeviceKeys;
 use crate::device::Device;
 use crate::identity::Identity;
 use macksie_node_api::{
-    GrantBody, IdentitySigner, RevocationBody, SignBytesRequest, SignBytesResponse,
-    SignedGrant, SignedRevocation, SignError,
+    GrantBody, IdentitySigner, RevocationBody, SignBytesRequest, SignBytesResponse, SignError,
+    SignedGrant, SignedRevocation,
 };
-
 
 // ---------------------------------------------------------------------------
 // InProcessIdentitySigner
@@ -34,7 +33,11 @@ pub struct InProcessIdentitySigner {
 
 impl InProcessIdentitySigner {
     pub fn new(identity: Identity, device: Device, keys: DeviceKeys) -> Self {
-        Self { identity, device, keys }
+        Self {
+            identity,
+            device,
+            keys,
+        }
     }
 
     /// Expose the underlying keys for code that still needs direct access
@@ -90,21 +93,29 @@ impl IdentitySigner for InProcessIdentitySigner {
             .decode(&request.payload_base64)
             .map_err(|e| SignError::Failed(format!("invalid base64 payload: {e}")))?;
         let signature = self.keys.sign_base64(&payload);
-        Ok(SignBytesResponse { signature_base64: signature })
+        Ok(SignBytesResponse {
+            signature_base64: signature,
+        })
     }
 
     async fn sign_grant(&self, body: GrantBody) -> Result<SignedGrant, SignError> {
         let body_json = serde_json::to_vec(&body)
             .map_err(|e| SignError::Failed(format!("grant serialization: {e}")))?;
         let signature = self.keys.sign_base64(&body_json);
-        Ok(SignedGrant { body, signature_base64: signature })
+        Ok(SignedGrant {
+            body,
+            signature_base64: signature,
+        })
     }
 
     async fn sign_revocation(&self, body: RevocationBody) -> Result<SignedRevocation, SignError> {
         let body_json = serde_json::to_vec(&body)
             .map_err(|e| SignError::Failed(format!("revocation serialization: {e}")))?;
         let signature = self.keys.sign_base64(&body_json);
-        Ok(SignedRevocation { body, signature_base64: signature })
+        Ok(SignedRevocation {
+            body,
+            signature_base64: signature,
+        })
     }
 }
 
@@ -131,10 +142,8 @@ mod tests {
             device_type: "linux-desktop".into(),
         };
         let keys = crate::crypto::load_or_create_device_keys(
-            &std::env::temp_dir().join(format!(
-                "macksie-signer-test-{}.json",
-                uuid::Uuid::new_v4()
-            )),
+            &std::env::temp_dir()
+                .join(format!("macksie-signer-test-{}.json", uuid::Uuid::new_v4())),
         )
         .expect("test keys");
 
@@ -142,9 +151,18 @@ mod tests {
             as Arc<dyn IdentitySigner>;
 
         assert_eq!(signer.identity().await.unwrap(), "alice.macksie.com");
-        assert_eq!(signer.device_id().await.unwrap(), uuid::Uuid::nil().to_string());
+        assert_eq!(
+            signer.device_id().await.unwrap(),
+            uuid::Uuid::nil().to_string()
+        );
         assert!(!signer.signing_public_key_base64().await.unwrap().is_empty());
-        assert!(!signer.exchange_public_key_base64().await.unwrap().is_empty());
+        assert!(
+            !signer
+                .exchange_public_key_base64()
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[tokio::test]
@@ -160,10 +178,8 @@ mod tests {
             device_type: "android".into(),
         };
         let keys = crate::crypto::load_or_create_device_keys(
-            &std::env::temp_dir().join(format!(
-                "macksie-signer-test-{}.json",
-                uuid::Uuid::new_v4()
-            )),
+            &std::env::temp_dir()
+                .join(format!("macksie-signer-test-{}.json", uuid::Uuid::new_v4())),
         )
         .expect("test keys");
 
@@ -180,13 +196,17 @@ mod tests {
         assert!(!response.signature_base64.is_empty());
 
         // Verify the signature against the public key.
-        let sig_bytes = STANDARD.decode(&response.signature_base64).expect("decode sig");
+        let sig_bytes = STANDARD
+            .decode(&response.signature_base64)
+            .expect("decode sig");
         let pk_b64 = signer.signing_public_key_base64().await.expect("pubkey");
         let pk_bytes = STANDARD.decode(&pk_b64).expect("decode pk");
         let pk_array: [u8; 32] = pk_bytes.try_into().expect("32-byte pk");
         let verifying_key = ed25519_dalek::VerifyingKey::from_bytes(&pk_array).expect("valid key");
         let sig = ed25519_dalek::Signature::from_slice(&sig_bytes).expect("valid sig");
-        verifying_key.verify_strict(payload, &sig).expect("signature verifies");
+        verifying_key
+            .verify_strict(payload, &sig)
+            .expect("signature verifies");
     }
 
     // -----------------------------------------------------------------------
@@ -303,10 +323,7 @@ mod tests {
             serde_json::from_str(&resp).map_err(|e| SignError::Failed(e.to_string()))
         }
 
-        async fn sign_grant(
-            &self,
-            body: GrantBody,
-        ) -> Result<SignedGrant, SignError> {
+        async fn sign_grant(&self, body: GrantBody) -> Result<SignedGrant, SignError> {
             let msg = serde_json::json!({
                 "method": "sign_grant",
                 "body": body,
@@ -343,10 +360,8 @@ mod tests {
     ) -> std::path::PathBuf {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-        let sock_path = std::env::temp_dir().join(format!(
-            "macksie-uds-fake-{}.sock",
-            uuid::Uuid::new_v4()
-        ));
+        let sock_path =
+            std::env::temp_dir().join(format!("macksie-uds-fake-{}.sock", uuid::Uuid::new_v4()));
         let listener = tokio::net::UnixListener::bind(&sock_path).expect("bind UDS");
 
         let pk = keys.public_key_base64();
@@ -365,7 +380,7 @@ mod tests {
                 let device_id = device_id.clone();
 
                 tokio::spawn(async move {
-            let (mut reader, mut writer) = stream.into_split();
+                    let (mut reader, mut writer) = stream.into_split();
                     let mut buf_reader = BufReader::new(&mut reader);
                     let mut line = String::new();
 
@@ -376,16 +391,13 @@ mod tests {
                             Ok(_) => {}
                         }
 
-                        let request: serde_json::Value =
-                            match serde_json::from_str(line.trim()) {
-                                Ok(v) => v,
-                                Err(_) => {
-                                    let _ = writer
-                                        .write_all(b"{\"error\":\"parse error\"}\n")
-                                        .await;
-                                    break;
-                                }
-                            };
+                        let request: serde_json::Value = match serde_json::from_str(line.trim()) {
+                            Ok(v) => v,
+                            Err(_) => {
+                                let _ = writer.write_all(b"{\"error\":\"parse error\"}\n").await;
+                                break;
+                            }
+                        };
 
                         let method = request["method"].as_str().unwrap_or("");
                         let response = match method {
@@ -403,8 +415,7 @@ mod tests {
                             }
                             "sign_bytes" => {
                                 let req: SignBytesRequest =
-                                    serde_json::from_value(request["request"].clone())
-                                        .unwrap();
+                                    serde_json::from_value(request["request"].clone()).unwrap();
                                 use base64::{Engine as _, engine::general_purpose::STANDARD};
                                 match STANDARD.decode(&req.payload_base64) {
                                     Ok(payload) => {
@@ -421,8 +432,7 @@ mod tests {
                             }
                         };
 
-                        let mut resp_str =
-                            serde_json::to_string(&response).unwrap();
+                        let mut resp_str = serde_json::to_string(&response).unwrap();
                         resp_str.push('\n');
                         let _ = writer.write_all(resp_str.as_bytes()).await;
                     }
@@ -439,18 +449,14 @@ mod tests {
         let identity = "carol.macksie.com";
         let device_id = uuid::Uuid::new_v4().to_string();
         let keys = crate::crypto::load_or_create_device_keys(
-            &std::env::temp_dir().join(format!(
-                "macksie-uds-test-{}.json",
-                uuid::Uuid::new_v4()
-            )),
+            &std::env::temp_dir().join(format!("macksie-uds-test-{}.json", uuid::Uuid::new_v4())),
         )
         .expect("test keys");
 
         let sock_path = spawn_uds_fake_server(identity, &device_id, &keys).await;
 
         // Wrap the UDS client as Arc<dyn IdentitySigner>.
-        let signer: Arc<dyn IdentitySigner> =
-            Arc::new(UdsSignerClient::new(sock_path.clone()));
+        let signer: Arc<dyn IdentitySigner> = Arc::new(UdsSignerClient::new(sock_path.clone()));
 
         // Verify identity routing.
         assert_eq!(signer.identity().await.unwrap(), identity);
@@ -465,12 +471,16 @@ mod tests {
         let response = signer.sign_bytes(request).await.expect("sign via UDS");
 
         // Verify the signature against the public key returned by the UDS server.
-        let sig_bytes = STANDARD.decode(&response.signature_base64).expect("decode sig");
-        let pk_b64 = signer.signing_public_key_base64().await.expect("pubkey via UDS");
+        let sig_bytes = STANDARD
+            .decode(&response.signature_base64)
+            .expect("decode sig");
+        let pk_b64 = signer
+            .signing_public_key_base64()
+            .await
+            .expect("pubkey via UDS");
         let pk_bytes = STANDARD.decode(&pk_b64).expect("decode pk");
         let pk_array: [u8; 32] = pk_bytes.try_into().expect("32-byte pk");
-        let verifying_key =
-            ed25519_dalek::VerifyingKey::from_bytes(&pk_array).expect("valid key");
+        let verifying_key = ed25519_dalek::VerifyingKey::from_bytes(&pk_array).expect("valid key");
         let sig = ed25519_dalek::Signature::from_slice(&sig_bytes).expect("valid sig");
         verifying_key
             .verify_strict(payload, &sig)

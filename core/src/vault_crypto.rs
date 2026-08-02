@@ -12,7 +12,10 @@ use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use getrandom::{SysRng, rand_core::{Rng, UnwrapErr}};
+use getrandom::{
+    SysRng,
+    rand_core::{Rng, UnwrapErr},
+};
 use sha2::{Digest, Sha256};
 use x25519_dalek::x25519;
 use zeroize::Zeroizing;
@@ -146,17 +149,16 @@ pub fn decrypt_object(
 
     // Verify version.
     if object[8] != FORMAT_VERSION {
-        return Err(format!(
-            "Unsupported Vault object version: {}",
-            object[8]
-        ));
+        return Err(format!("Unsupported Vault object version: {}", object[8]));
     }
 
     let nonce_bytes = &object[9..9 + NONCE_BYTES];
     let tag = &object[9 + NONCE_BYTES..9 + NONCE_BYTES + TAG_BYTES];
-    let ciphertext_len =
-        u64::from_le_bytes(object[9 + NONCE_BYTES + TAG_BYTES..OBJECT_OVERHEAD].try_into().unwrap())
-            as usize;
+    let ciphertext_len = u64::from_le_bytes(
+        object[9 + NONCE_BYTES + TAG_BYTES..OBJECT_OVERHEAD]
+            .try_into()
+            .unwrap(),
+    ) as usize;
 
     if object.len() != OBJECT_OVERHEAD + ciphertext_len {
         return Err(format!(
@@ -182,19 +184,15 @@ pub fn decrypt_object(
         aad: associated_data,
     };
 
-    cipher
-        .decrypt(nonce, payload)
-        .map_err(|_| "Vault object decryption failed — ciphertext tampered or wrong key".to_string())
+    cipher.decrypt(nonce, payload).map_err(|_| {
+        "Vault object decryption failed — ciphertext tampered or wrong key".to_string()
+    })
 }
 
 /// Builds the associated data for a Vault object from its metadata.
 /// This binds the ciphertext to the file_id, visibility, and content
 /// hash so swapping bytes between objects fails verification.
-pub fn build_associated_data(
-    file_id: &str,
-    visibility: &str,
-    content_hash: &str,
-) -> Vec<u8> {
+pub fn build_associated_data(file_id: &str, visibility: &str, content_hash: &str) -> Vec<u8> {
     let mut aad = Vec::new();
     aad.extend_from_slice(b"macksie-vault-aad-v1:");
     aad.extend_from_slice(file_id.as_bytes());
@@ -232,8 +230,8 @@ pub fn wrap_cek_for_recipient(
     // Derive wrapping key: SHA-256(shared_secret || file_id || info)
     let wrapping_key = derive_wrapping_key(&shared_secret, file_id);
 
-    let cipher = Aes256Gcm::new_from_slice(&wrapping_key)
-        .map_err(|e| format!("Wrapping key init: {e}"))?;
+    let cipher =
+        Aes256Gcm::new_from_slice(&wrapping_key).map_err(|e| format!("Wrapping key init: {e}"))?;
 
     let mut nonce_bytes = [0u8; NONCE_BYTES];
     UnwrapErr(SysRng).fill_bytes(&mut nonce_bytes);
@@ -243,10 +241,7 @@ pub fn wrap_cek_for_recipient(
         .encrypt(nonce, cek.as_bytes().as_ref())
         .map_err(|e| format!("CEK wrapping failed: {e}"))?;
 
-    Ok((
-        STANDARD.encode(wrapped),
-        STANDARD.encode(nonce_bytes),
-    ))
+    Ok((STANDARD.encode(wrapped), STANDARD.encode(nonce_bytes)))
 }
 
 /// Unwraps a CEK that was wrapped for this device. Reverses the ECDH
@@ -269,8 +264,8 @@ pub fn unwrap_cek(
     let shared_secret = x25519(*device_exchange_private, *sender_exchange_public);
     let wrapping_key = derive_wrapping_key(&shared_secret, file_id);
 
-    let cipher = Aes256Gcm::new_from_slice(&wrapping_key)
-        .map_err(|e| format!("Wrapping key init: {e}"))?;
+    let cipher =
+        Aes256Gcm::new_from_slice(&wrapping_key).map_err(|e| format!("Wrapping key init: {e}"))?;
 
     let nonce = Nonce::from_slice(&nonce_bytes);
 
@@ -297,8 +292,8 @@ pub fn wrap_cek_with_vmk(
     cek: &ContentEncryptionKey,
     vmk: &[u8; 32],
 ) -> Result<(String, String), String> {
-    let cipher = Aes256Gcm::new_from_slice(vmk)
-        .map_err(|e| format!("VMK wrapping key init: {e}"))?;
+    let cipher =
+        Aes256Gcm::new_from_slice(vmk).map_err(|e| format!("VMK wrapping key init: {e}"))?;
 
     let mut nonce_bytes = [0u8; NONCE_BYTES];
     UnwrapErr(SysRng).fill_bytes(&mut nonce_bytes);
@@ -308,10 +303,7 @@ pub fn wrap_cek_with_vmk(
         .encrypt(nonce, cek.as_bytes().as_ref())
         .map_err(|e| format!("VMK CEK wrapping failed: {e}"))?;
 
-    Ok((
-        STANDARD.encode(wrapped),
-        STANDARD.encode(nonce_bytes),
-    ))
+    Ok((STANDARD.encode(wrapped), STANDARD.encode(nonce_bytes)))
 }
 
 /// Unwraps a CEK using the vault master key.
@@ -328,8 +320,8 @@ pub fn unwrap_cek_with_vmk(
         .decode(wrapping_nonce_base64)
         .map_err(|e| format!("Invalid VMK wrapping nonce encoding: {e}"))?;
 
-    let cipher = Aes256Gcm::new_from_slice(vmk)
-        .map_err(|e| format!("VMK unwrapping key init: {e}"))?;
+    let cipher =
+        Aes256Gcm::new_from_slice(vmk).map_err(|e| format!("VMK unwrapping key init: {e}"))?;
 
     let nonce = Nonce::from_slice(&nonce_bytes);
 
@@ -469,13 +461,9 @@ mod tests {
         let device_b_public = x25519(device_b_private, X25519_BASEPOINT_BYTES);
 
         // Device A wraps CEK for device B.
-        let (wrapped, nonce) = wrap_cek_for_recipient(
-            &cek,
-            &device_a_private,
-            &device_b_public,
-            "file-123",
-        )
-        .expect("wrap");
+        let (wrapped, nonce) =
+            wrap_cek_for_recipient(&cek, &device_a_private, &device_b_public, "file-123")
+                .expect("wrap");
 
         // Device B unwraps the CEK.
         let unwrapped = unwrap_cek(
@@ -500,31 +488,25 @@ mod tests {
         UnwrapErr(SysRng).fill_bytes(&mut a_private);
         UnwrapErr(SysRng).fill_bytes(&mut b_private);
         UnwrapErr(SysRng).fill_bytes(&mut c_private);
-        a_private[0] &= 248; a_private[31] &= 127; a_private[31] |= 64;
-        b_private[0] &= 248; b_private[31] &= 127; b_private[31] |= 64;
-        c_private[0] &= 248; c_private[31] &= 127; c_private[31] |= 64;
+        a_private[0] &= 248;
+        a_private[31] &= 127;
+        a_private[31] |= 64;
+        b_private[0] &= 248;
+        b_private[31] &= 127;
+        b_private[31] |= 64;
+        c_private[0] &= 248;
+        c_private[31] &= 127;
+        c_private[31] |= 64;
 
         let b_public = x25519(b_private, X25519_BASEPOINT_BYTES);
         let c_public = x25519(c_private, X25519_BASEPOINT_BYTES);
 
-        let (wrapped, nonce) = wrap_cek_for_recipient(
-            &cek,
-            &a_private,
-            &b_public,
-            "file-123",
-        )
-        .expect("wrap for B");
+        let (wrapped, nonce) =
+            wrap_cek_for_recipient(&cek, &a_private, &b_public, "file-123").expect("wrap for B");
 
         // Device C tries to unwrap — should fail.
         let a_public = x25519(a_private, X25519_BASEPOINT_BYTES);
-        let err = unwrap_cek(
-            &wrapped,
-            &nonce,
-            &c_private,
-            &a_public,
-            "file-123",
-        )
-        .unwrap_err();
+        let err = unwrap_cek(&wrapped, &nonce, &c_private, &a_public, "file-123").unwrap_err();
         assert!(err.contains("wrong key or tampered"));
     }
 

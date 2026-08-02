@@ -95,11 +95,12 @@ async fn publish_key(
     // device_name is not yet on the IdentitySigner trait — read from
     // the concrete field until the trait grows a metadata accessor.
     request.device_name = state.device.device_name.clone();
-    request.exchange_public_key_base64 = state
-        .identity_signer
-        .exchange_public_key_base64()
-        .await
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    request.exchange_public_key_base64 =
+        state
+            .identity_signer
+            .exchange_public_key_base64()
+            .await
+            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     state
         .key_exchange
         .publish(request, &state.device_keys)
@@ -285,10 +286,7 @@ async fn com_send(
 // ===== Pairing handlers =====
 
 pub(crate) async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json<PairingInfo> {
-    let session_active = state
-        .pairing
-        .has_active_session()
-        .unwrap_or(false);
+    let session_active = state.pairing.has_active_session().unwrap_or(false);
 
     if session_active {
         Json(PairingInfo {

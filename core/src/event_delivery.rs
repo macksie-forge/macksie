@@ -9,11 +9,11 @@
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::kin::{KinStore, KIN_PROTOCOL_VERSION};
+use crate::kin::{KIN_PROTOCOL_VERSION, KinStore};
 use crate::message::MessageStore;
 use macksie_node_api::{
-    DeliveryError, DeliveryReceipt, DeliveryStatus, EventDelivery, SignedCheckpoint,
-    SignedGrant, SignedRelationshipProposal, SignedRevocation, StoredMessage,
+    DeliveryError, DeliveryReceipt, DeliveryStatus, EventDelivery, SignedCheckpoint, SignedGrant,
+    SignedRelationshipProposal, SignedRevocation, StoredMessage,
 };
 
 fn now_unix() -> u64 {
@@ -56,9 +56,7 @@ fn signed_revocation_to_revocation(sr: SignedRevocation) -> crate::kin::Revocati
     }
 }
 
-fn signed_proposal_to_proposal(
-    sp: SignedRelationshipProposal,
-) -> crate::kin::RelationshipProposal {
+fn signed_proposal_to_proposal(sp: SignedRelationshipProposal) -> crate::kin::RelationshipProposal {
     crate::kin::RelationshipProposal {
         protocol_version: KIN_PROTOCOL_VERSION,
         relationship_id: sp.relationship_id,
@@ -123,22 +121,17 @@ impl InProcessEventDelivery {
 
 #[async_trait::async_trait]
 impl EventDelivery for InProcessEventDelivery {
-    async fn deliver_grant(
-        &self,
-        grant: SignedGrant,
-    ) -> Result<DeliveryReceipt, DeliveryError> {
+    async fn deliver_grant(&self, grant: SignedGrant) -> Result<DeliveryReceipt, DeliveryError> {
         let event_id = grant.body.grant_id.clone();
         let kin_grant = signed_grant_to_grant(grant);
 
-        self.kin
-            .accept_grant_trusted(kin_grant)
-            .map_err(|e| {
-                if e.contains("already exists") {
-                    DeliveryError::Duplicate
-                } else {
-                    DeliveryError::Internal(e)
-                }
-            })?;
+        self.kin.accept_grant_trusted(kin_grant).map_err(|e| {
+            if e.contains("already exists") {
+                DeliveryError::Duplicate
+            } else {
+                DeliveryError::Internal(e)
+            }
+        })?;
 
         Ok(DeliveryReceipt {
             event_id,
@@ -300,7 +293,10 @@ mod tests {
             signature_base64: "c2ln".into(),
         };
 
-        delivery.deliver_message(message.clone()).await.expect("first");
+        delivery
+            .deliver_message(message.clone())
+            .await
+            .expect("first");
 
         let err = delivery
             .deliver_message(message)
@@ -414,10 +410,7 @@ mod tests {
 
         delivery.deliver_grant(grant.clone()).await.expect("first");
 
-        let err = delivery
-            .deliver_grant(grant)
-            .await
-            .expect_err("duplicate");
+        let err = delivery.deliver_grant(grant).await.expect_err("duplicate");
         assert!(matches!(err, DeliveryError::Duplicate));
     }
 }

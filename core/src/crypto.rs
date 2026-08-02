@@ -1528,87 +1528,82 @@ mod tests {
         );
     }
 
-/// Regression test: a v3 encrypted payload whose inner
-/// StoredDeviceKey lacks the exchange key is auto-healed on
-/// load. The signing identity is preserved; only the missing
-/// exchange key is generated fresh and persisted.
-#[test]
-fn v3_payload_without_exchange_key_is_auto_migrated_and_persisted() {
-    use std::fs;
-    use std::os::unix::fs::PermissionsExt;
+    /// Regression test: a v3 encrypted payload whose inner
+    /// StoredDeviceKey lacks the exchange key is auto-healed on
+    /// load. The signing identity is preserved; only the missing
+    /// exchange key is generated fresh and persisted.
+    #[test]
+    fn v3_payload_without_exchange_key_is_auto_migrated_and_persisted() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
 
-    let directory = tempdir().expect("temporary directory");
-    let path = directory.path().join("keys.json");
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("keys.json");
 
-    // Create a v3 encrypted file whose inner StoredDeviceKey
-    // has no exchange_private_key. We do this by writing a
-    // plaintext StoredDeviceKey without the exchange key, then
-    // encrypting it to v3 with a known passphrase.
-    let plaintext = StoredDeviceKey {
-        version: 1,
-        algorithm: "ed25519".to_string(),
-        private_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".to_string(),
-        exchange_private_key: None,
-    };
-    let encrypted = encrypt_stored_key_v3(&plaintext, "test-passphrase", None)
-        .expect("encrypt v3 without exchange key");
-    let text = serde_json::to_string_pretty(&encrypted)
-        .expect("serialize encrypted v3");
-    fs::write(&path, text).expect("write v3 payload without exchange key");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
-        .expect("secure file");
+        // Create a v3 encrypted file whose inner StoredDeviceKey
+        // has no exchange_private_key. We do this by writing a
+        // plaintext StoredDeviceKey without the exchange key, then
+        // encrypting it to v3 with a known passphrase.
+        let plaintext = StoredDeviceKey {
+            version: 1,
+            algorithm: "ed25519".to_string(),
+            private_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".to_string(),
+            exchange_private_key: None,
+        };
+        let encrypted = encrypt_stored_key_v3(&plaintext, "test-passphrase", None)
+            .expect("encrypt v3 without exchange key");
+        let text = serde_json::to_string_pretty(&encrypted).expect("serialize encrypted v3");
+        fs::write(&path, text).expect("write v3 payload without exchange key");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).expect("secure file");
 
-    // Decrypt the v3 file to get the inner StoredDeviceKey, then
-    // pass it to device_keys_from_stored with the path. The
-    // function should detect the missing exchange key, generate a
-    // fresh one, persist it as plaintext v1, and return valid DeviceKeys.
-    let encrypted_value: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(&path).expect("read v3 payload"),
-    )
-    .expect("parse v3 payload as JSON");
-    let encrypted_v3: EncryptedDeviceKeyV3 = serde_json::from_value(encrypted_value)
-        .expect("parse as EncryptedDeviceKeyV3");
-    let passphrase = "test-passphrase";
-    let stored = decrypt_stored_key_v3(&encrypted_v3, passphrase, SecretKind::Platform)
-        .expect("decrypt v3 payload");
+        // Decrypt the v3 file to get the inner StoredDeviceKey, then
+        // pass it to device_keys_from_stored with the path. The
+        // function should detect the missing exchange key, generate a
+        // fresh one, persist it as plaintext v1, and return valid DeviceKeys.
+        let encrypted_value: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read v3 payload"))
+                .expect("parse v3 payload as JSON");
+        let encrypted_v3: EncryptedDeviceKeyV3 =
+            serde_json::from_value(encrypted_value).expect("parse as EncryptedDeviceKeyV3");
+        let passphrase = "test-passphrase";
+        let stored = decrypt_stored_key_v3(&encrypted_v3, passphrase, SecretKind::Platform)
+            .expect("decrypt v3 payload");
 
-    let first = device_keys_from_stored(stored, Some(&path))
-        .expect("v3 payload must auto-migrate when path is provided");
-    assert!(!first.exchange_public_key_base64().is_empty());
+        let first = device_keys_from_stored(stored, Some(&path))
+            .expect("v3 payload must auto-migrate when path is provided");
+        assert!(!first.exchange_public_key_base64().is_empty());
 
-    // After auto-migration the file is rewritten as a plaintext
-    // v1 StoredDeviceKey (not re-encrypted). Verify the exchange
-    // key is present in the on-disk plaintext.
-    let read_back: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(&path).expect("read back"),
-    )
-    .expect("parse on-disk JSON");
-    assert!(
-        read_back.get("exchange_private_key").is_some(),
-        "v3 auto-migration must persist the generated exchange key"
-    );
+        // After auto-migration the file is rewritten as a plaintext
+        // v1 StoredDeviceKey (not re-encrypted). Verify the exchange
+        // key is present in the on-disk plaintext.
+        let read_back: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read back"))
+                .expect("parse on-disk JSON");
+        assert!(
+            read_back.get("exchange_private_key").is_some(),
+            "v3 auto-migration must persist the generated exchange key"
+        );
 
-    // Second load: the completed file is now a plaintext v1
-    // StoredDeviceKey. Read and parse it directly, then pass it
-    // to device_keys_from_stored again.
-    let stored2: StoredDeviceKey = serde_json::from_str(
-        &fs::read_to_string(&path).expect("read plaintext v1 again"),
-    )
-    .expect("parse plaintext v1 StoredDeviceKey again");
+        // Second load: the completed file is now a plaintext v1
+        // StoredDeviceKey. Read and parse it directly, then pass it
+        // to device_keys_from_stored again.
+        let stored2: StoredDeviceKey =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read plaintext v1 again"))
+                .expect("parse plaintext v1 StoredDeviceKey again");
 
-    let second = device_keys_from_stored(stored2, Some(&path))
-        .expect("reload plaintext v1 payload");
-    assert_eq!(
-        first.exchange_public_key_base64(),
-        second.exchange_public_key_base64(),
-        "reload must yield the same exchange key that was auto-generated"
-    );
-    assert_eq!(
-        first.public_key_base64(),
-        second.public_key_base64(),
-        "reload must yield the same signing key"
-    );
-}
+        let second =
+            device_keys_from_stored(stored2, Some(&path)).expect("reload plaintext v1 payload");
+        assert_eq!(
+            first.exchange_public_key_base64(),
+            second.exchange_public_key_base64(),
+            "reload must yield the same exchange key that was auto-generated"
+        );
+        assert_eq!(
+            first.public_key_base64(),
+            second.public_key_base64(),
+            "reload must yield the same signing key"
+        );
+    }
 
     /// Regression test: `encrypt_device_key_file` fills in a missing
     /// exchange key on a legacy v1 plaintext file before encrypting to

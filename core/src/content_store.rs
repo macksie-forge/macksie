@@ -35,16 +35,13 @@ impl ContentStore for InProcessContentStore {
         &self,
         request: ContentReadRequest,
     ) -> Result<PrivateObjectBytes, ContentError> {
-        let (stored, bytes) = self
-            .files
-            .read(&request.file_id)
-            .map_err(|e| {
-                if e.contains("Unknown file") {
-                    ContentError::NotFound(request.file_id)
-                } else {
-                    ContentError::Storage(e)
-                }
-            })?;
+        let (stored, bytes) = self.files.read(&request.file_id).map_err(|e| {
+            if e.contains("Unknown file") {
+                ContentError::NotFound(request.file_id)
+            } else {
+                ContentError::Storage(e)
+            }
+        })?;
 
         Ok(PrivateObjectBytes {
             file_id: stored.file_id,
@@ -64,7 +61,7 @@ impl ContentStore for InProcessContentStore {
             other => {
                 return Err(ContentError::Storage(format!(
                     "unknown visibility: {other}"
-                )))
+                )));
             }
         };
 
@@ -212,8 +209,8 @@ mod tests {
     /// isolation. This test verifies the trait contract is sound.
     #[tokio::test]
     async fn trait_boundary_is_sound_for_byte_isolation() {
-        let content_store = Arc::new(InProcessContentStore::new(temp_file_store()))
-            as Arc<dyn ContentStore>;
+        let content_store =
+            Arc::new(InProcessContentStore::new(temp_file_store())) as Arc<dyn ContentStore>;
 
         let data = b"secret bytes that should only live in the node";
         let write_result = content_store

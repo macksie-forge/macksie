@@ -7,8 +7,8 @@
 
 use crate::kin::{Capability, KinStore};
 use macksie_node_api::{
-    AuthorizationCheckpoint, AuthorizationDecision, AuthorizationQuery,
-    AuthorizationRequest, AuthzError, DenialReason,
+    AuthorizationCheckpoint, AuthorizationDecision, AuthorizationQuery, AuthorizationRequest,
+    AuthzError, DenialReason,
 };
 
 /// An [`AuthorizationQuery`] backed by the in-process [`KinStore`].
@@ -41,9 +41,7 @@ fn parse_capability(s: &str) -> Result<Capability, AuthzError> {
         "backup.fragment.store" => Ok(Capability::BackupFragmentStore),
         "backup.restore.assist" => Ok(Capability::BackupRestoreAssist),
         "recovery.guardian.participate" => Ok(Capability::RecoveryGuardianParticipate),
-        other => Err(AuthzError::Internal(format!(
-            "unknown capability: {other}"
-        ))),
+        other => Err(AuthzError::Internal(format!("unknown capability: {other}"))),
     }
 }
 
@@ -93,10 +91,7 @@ impl AuthorizationQuery for InProcessAuthorizationQuery {
         match decision {
             crate::kin::Decision::Allowed { grant_id } => {
                 // Look up the grant to get its expiry.
-                let grants = self
-                    .kin
-                    .grants()
-                    .map_err(AuthzError::Internal)?;
+                let grants = self.kin.grants().map_err(AuthzError::Internal)?;
                 let expires_at_unix = grants
                     .iter()
                     .find(|g| g.grant_id == grant_id)
@@ -107,23 +102,15 @@ impl AuthorizationQuery for InProcessAuthorizationQuery {
                     expires_at_unix,
                 })
             }
-            crate::kin::Decision::Denied(denial) => {
-                Ok(AuthorizationDecision::Denied {
-                    reason: map_denial(denial),
-                })
-            }
+            crate::kin::Decision::Denied(denial) => Ok(AuthorizationDecision::Denied {
+                reason: map_denial(denial),
+            }),
         }
     }
 
     async fn authorization_checkpoint(&self) -> Result<AuthorizationCheckpoint, AuthzError> {
-        let grants = self
-            .kin
-            .grants()
-            .map_err(AuthzError::Internal)?;
-        let revocations = self
-            .kin
-            .revocations()
-            .map_err(AuthzError::Internal)?;
+        let grants = self.kin.grants().map_err(AuthzError::Internal)?;
+        let revocations = self.kin.revocations().map_err(AuthzError::Internal)?;
 
         // Build a deterministic Merkle root over sorted grant + revocation IDs.
         let mut hasher = blake3::Hasher::new();
@@ -139,8 +126,7 @@ impl AuthorizationQuery for InProcessAuthorizationQuery {
         }
         let merkle_root_hex = hasher.finalize().to_hex().to_string();
 
-        let now_unix = crate::server::util::now_unix()
-            .map_err(AuthzError::Internal)?;
+        let now_unix = crate::server::util::now_unix().map_err(AuthzError::Internal)?;
 
         Ok(AuthorizationCheckpoint {
             checkpoint_id: format!("cp-{now_unix}"),
@@ -198,9 +184,15 @@ mod tests {
         let store = temp_kin_store();
         let authz = InProcessAuthorizationQuery::new(store);
 
-        let cp1 = authz.authorization_checkpoint().await.expect("checkpoint 1");
+        let cp1 = authz
+            .authorization_checkpoint()
+            .await
+            .expect("checkpoint 1");
         // Second call should produce the same Merkle root (empty ledger).
-        let cp2 = authz.authorization_checkpoint().await.expect("checkpoint 2");
+        let cp2 = authz
+            .authorization_checkpoint()
+            .await
+            .expect("checkpoint 2");
 
         assert_eq!(cp1.merkle_root_hex, cp2.merkle_root_hex);
         assert_eq!(cp1.grant_count, 0);
@@ -212,15 +204,13 @@ mod tests {
         // This test proves the InProcessAuthorizationQuery adapter produces
         // the same decision as direct KinStore access.
         let suffix = uuid::Uuid::new_v4();
-        let path = std::env::temp_dir().join(format!(
-            "macksie-dual-run-{suffix}.json"
-        ));
+        let path = std::env::temp_dir().join(format!("macksie-dual-run-{suffix}.json"));
 
         let store1 = KinStore::load_from_path(path.clone()).expect("kin 1");
         let store2 = KinStore::load_from_path(path).expect("kin 2");
 
-        let authz = Arc::new(InProcessAuthorizationQuery::new(store1))
-            as Arc<dyn AuthorizationQuery>;
+        let authz =
+            Arc::new(InProcessAuthorizationQuery::new(store1)) as Arc<dyn AuthorizationQuery>;
 
         let request = AuthorizationRequest {
             caller_identity: "alice.macksie.com".into(),
@@ -232,17 +222,21 @@ mod tests {
 
         // Both should return the same result for an empty ledger.
         let trait_decision = authz.authorize(request.clone()).await.unwrap();
-        let kin_decision = store2.authorize(&crate::kin::AuthorizationRequest {
-            audience_identity: &request.caller_identity,
-            audience_device_id: &request.caller_device_id,
-            capability: Capability::PicAlbumRead,
-            resource_id: &request.resource_id,
-            at_unix: request.now_unix,
-        }).unwrap();
+        let kin_decision = store2
+            .authorize(&crate::kin::AuthorizationRequest {
+                audience_identity: &request.caller_identity,
+                audience_device_id: &request.caller_device_id,
+                capability: Capability::PicAlbumRead,
+                resource_id: &request.resource_id,
+                at_unix: request.now_unix,
+            })
+            .unwrap();
 
         match (trait_decision, kin_decision) {
             (
-                AuthorizationDecision::Denied { reason: trait_reason },
+                AuthorizationDecision::Denied {
+                    reason: trait_reason,
+                },
                 crate::kin::Decision::Denied(kin_denial),
             ) => {
                 // Both should be "no grant" denials.

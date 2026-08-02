@@ -195,9 +195,7 @@ pub(crate) async fn get_network(State(state): State<Arc<AppState>>) -> Json<Netw
 /// authorization checkpoint, and delivery health — all read through the
 /// four trait adapters rather than the concrete stores. This proves the
 /// Keep can operate against a Node it talks to only via traits.
-async fn get_node_status(
-    State(state): State<Arc<AppState>>,
-) -> ApiResult<Value> {
+async fn get_node_status(State(state): State<Arc<AppState>>) -> ApiResult<Value> {
     let identity = state
         .identity_signer
         .identity()
