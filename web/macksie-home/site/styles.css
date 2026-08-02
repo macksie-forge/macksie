@@ -608,3 +608,438 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.1; ma
     .cta-primary:hover,
     .cta-ghost:hover { transform: none; }
 }
+
+/* ================================================================
+ * NEW SECTIONS — Hero devices, What grid, Demo beats, Ecosystem,
+ * Future. These are additive to Claude's Charter Skin above. They
+ * use the same tokens (--ink, --gold, --text, --display, --sans,
+ * --mono) and the same card language (.macksie-card).
+ * ================================================================ */
+
+/* ---- Hero devices (desktop, phone, TV) ---- */
+
+.hero-devices {
+    display: grid;
+    grid-template-columns: 1.6fr 0.7fr 1.3fr;
+    gap: clamp(1rem, 3vw, 2.5rem);
+    align-items: end;
+    margin: 4rem auto 0;
+    max-width: 960px;
+}
+
+.device {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    animation: device-rise 0.9s var(--lift) both;
+}
+
+.device-phone { animation-delay: 0.15s; }
+.device-tv    { animation-delay: 0.30s; }
+
+@keyframes device-rise {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.device-frame {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: linear-gradient(180deg, var(--ink-raised), var(--ink));
+    border: 1px solid var(--ink-hairline);
+    border-radius: 10px;
+    padding: 6%;
+    box-shadow:
+        0 30px 60px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(245, 185, 22, 0.06),
+        inset 0 0 30px rgba(245, 185, 22, 0.04);
+    position: relative;
+}
+
+.device-phone .device-frame {
+    aspect-ratio: 9 / 19;
+    border-radius: 18px;
+    padding: 8% 6%;
+}
+
+.device-tv .device-frame {
+    aspect-ratio: 16 / 9;
+    border-radius: 6px;
+}
+
+.device-screen {
+    width: 100%;
+    height: 100%;
+    background:
+        radial-gradient(ellipse at 30% 0%, rgba(245, 185, 22, 0.08), transparent 55%),
+        var(--ink);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 6%;
+    padding: 5%;
+    overflow: hidden;
+}
+
+.device-ui-bar {
+    height: 6%;
+    background: linear-gradient(90deg, var(--gold) 0%, var(--gold) 25%, var(--ink-hairline) 25%, var(--ink-hairline) 100%);
+    border-radius: 2px;
+    opacity: 0.8;
+}
+
+.device-ui-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 6%;
+    align-content: center;
+    font-size: clamp(10px, 1.6vw, 22px);
+    text-align: center;
+}
+
+.device-phone .device-ui-grid {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    font-size: clamp(14px, 3vw, 28px);
+}
+
+.device-ui-grid span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(245, 185, 22, 0.05);
+    border: 1px solid var(--ink-hairline);
+    border-radius: 4px;
+    filter: drop-shadow(0 0 4px rgba(245, 185, 22, 0.25));
+}
+
+.device-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    color: var(--text-faint);
+    text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+    .hero-devices {
+        grid-template-columns: 1fr;
+        max-width: 280px;
+    }
+    .device-phone { order: -1; }
+}
+
+/* ---- What-is-Macksie visual cards ---- */
+
+.section-what { background: var(--ink-raised); }
+
+.what-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+}
+
+.what-card {
+    padding: 2rem 1.75rem;
+    background: var(--ink-card);
+    border: 1px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    transition: transform 0.3s var(--lift), border-color 0.3s var(--lift), box-shadow 0.3s var(--lift);
+    position: relative;
+    overflow: hidden;
+}
+
+.what-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(245, 185, 22, 0.04), transparent 40%);
+    opacity: 0;
+    transition: opacity 0.3s var(--lift);
+    pointer-events: none;
+}
+
+.what-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--gold-edge);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+}
+
+.what-card:hover::before { opacity: 1; }
+
+.what-sigil {
+    display: block;
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+    filter: drop-shadow(0 0 10px var(--gold-wash));
+}
+
+.what-card h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 1.5rem;
+    color: var(--text);
+    margin: 0 0 0.5rem;
+    letter-spacing: -0.01em;
+}
+
+.what-card p {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
+/* ---- Demo beats (the fifteen-beat walk) ---- */
+
+.section-demo {
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(245, 185, 22, 0.08), transparent 60%),
+        var(--ink);
+}
+
+.demo-beats {
+    list-style: none;
+    padding: 0;
+    margin: 3rem 0;
+    counter-reset: beat;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.demo-beat {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: 1.25rem;
+    align-items: baseline;
+    padding: 1.1rem 1.5rem;
+    background: var(--ink-card);
+    border-left: 2px solid var(--ink-hairline);
+    border-radius: var(--radius);
+    transition: border-color 0.25s var(--lift), transform 0.25s var(--lift);
+    position: relative;
+}
+
+.demo-beat:hover {
+    border-left-color: var(--gold);
+    transform: translateX(4px);
+}
+
+.demo-beat.demo-closer {
+    border-left-color: var(--gold);
+    background: linear-gradient(90deg, rgba(245, 185, 22, 0.08), transparent 60%), var(--ink-card);
+}
+
+.demo-num {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--gold);
+    letter-spacing: 0.12em;
+}
+
+.demo-beat strong {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 1.25rem;
+    color: var(--text);
+    letter-spacing: -0.01em;
+}
+
+.demo-sub {
+    display: block;
+    margin-top: 0.25rem;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-style: italic;
+    color: var(--text-faint);
+}
+
+.demo-footnote {
+    text-align: center;
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 1.35rem;
+    color: var(--text);
+    max-width: 42rem;
+    margin: 2rem auto 0;
+    line-height: 1.4;
+}
+
+/* ---- Ecosystem gallery ---- */
+
+.section-ecosystem { background: var(--ink); }
+
+.ecosystem-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 1rem;
+    margin: 3rem 0 2rem;
+}
+
+.eco-tile {
+    grid-column: span 4;
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink-hairline);
+    background: var(--ink-card);
+    transition: transform 0.35s var(--lift), border-color 0.35s var(--lift), box-shadow 0.35s var(--lift);
+}
+
+.eco-tile-hero   { grid-column: span 8; grid-row: span 2; }
+.eco-tile-wide  { grid-column: span 8; }
+
+.eco-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    aspect-ratio: 3 / 2;
+    display: block;
+    transition: transform 0.5s var(--lift), filter 0.5s var(--lift);
+    filter: saturate(0.9) brightness(0.85);
+}
+
+.eco-tile-hero img { aspect-ratio: 4 / 3; }
+.eco-tile-wide img { aspect-ratio: 16 / 7; }
+
+.eco-tile figcaption {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 1rem 1.25rem;
+    background: linear-gradient(180deg, transparent, rgba(5, 6, 6, 0.85));
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transform: translateY(4px);
+    opacity: 0.92;
+    transition: opacity 0.3s var(--lift), transform 0.3s var(--lift);
+}
+
+.eco-tile figcaption strong {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 1.2rem;
+    letter-spacing: -0.01em;
+}
+
+.eco-tile figcaption span {
+    font-size: 0.85rem;
+    color: var(--text-soft);
+}
+
+.eco-tile:hover {
+    transform: translateY(-3px);
+    border-color: var(--gold-edge);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+}
+
+.eco-tile:hover img {
+    transform: scale(1.03);
+    filter: saturate(1) brightness(0.95);
+}
+
+.eco-tile:hover figcaption {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.ecosystem-footnote {
+    text-align: center;
+    font-family: var(--display);
+    font-size: 1.25rem;
+    color: var(--text);
+    max-width: 42rem;
+    margin: 2rem auto 0;
+    line-height: 1.45;
+}
+
+.ecosystem-footnote strong { color: var(--gold); }
+
+@media (max-width: 900px) {
+    .ecosystem-grid { grid-template-columns: repeat(6, 1fr); }
+    .eco-tile        { grid-column: span 3; }
+    .eco-tile-hero,
+    .eco-tile-wide   { grid-column: span 6; }
+}
+
+@media (max-width: 600px) {
+    .ecosystem-grid { grid-template-columns: 1fr; }
+    .eco-tile,
+    .eco-tile-hero,
+    .eco-tile-wide { grid-column: span 1; }
+}
+
+/* ---- The future (emotional hook) ---- */
+
+.section-future {
+    background:
+        radial-gradient(ellipse at 50% 100%, rgba(245, 185, 22, 0.10), transparent 60%),
+        var(--ink);
+    text-align: center;
+}
+
+.section-narrow { max-width: 42rem; margin: 0 auto; }
+
+.section-future .section-title {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    line-height: 1.1;
+    margin-bottom: 2rem;
+}
+
+.future-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.5rem;
+    margin: 2.5rem 0;
+}
+
+.future-list p {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1.5rem;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    position: relative;
+}
+
+.future-list p:not(:last-child)::after {
+    content: "·";
+    position: absolute;
+    right: -1rem;
+    color: var(--gold);
+    opacity: 0.6;
+}
+
+.future-closer {
+    font-family: var(--sans);
+    color: var(--text-soft);
+    font-size: 1.05rem;
+    line-height: 1.6;
+    margin: 2rem auto;
+    max-width: 36rem;
+}
+
+.future-question {
+    margin-top: 3rem;
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 1.6rem;
+    color: var(--gold);
+    letter-spacing: -0.01em;
+}
+
+/* ---- Problem section (already in HTML, small tightening) ---- */
+
+.section-problem .problem-grid p { margin-bottom: 1rem; }
+
+.problem-closer {
+    color: var(--text);
+    font-weight: 500;
+}
+
