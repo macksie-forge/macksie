@@ -23,6 +23,14 @@ pub mod melee;
 pub mod mesh;
 pub mod message;
 pub mod notification;
+/// Keep / Identity Node boundary traits (H-05).
+///
+/// Pure trait definitions + request/response types. Today they are
+/// implemented in-process by the existing stores; during H-05 Stage
+/// B-G they will be re-implemented as UDS clients. The Keep's route
+/// handlers are meant to program against these traits from the start
+/// so the migration is a non-event at the HTTP layer.
+pub mod node_api;
 pub mod outbox;
 pub mod pairing;
 mod paths;
