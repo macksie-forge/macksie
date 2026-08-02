@@ -36,7 +36,62 @@ const WARDS = [
   ["sentinel", "Sentinel", "Home cameras, watching over your place.", "◉", "Security & Trust"],
   ["chronicle", "Chronicle", "News, aggregated and ranked by the community.", "▤", "News & Ranking"],
   ["forge", "Forge", "Self-hosted git, one repo per identity.", "⚒", "Code & Repos"],
+  ["kingdom", "Kingdom", "A living world, built from Veloren, joined through Macksie.", "♞", "The Living World"],
+  ["kingdom-kart", "Kingdom Kart", "Open-world social racing where your identity travels with you.", "⚑", "The Racing Universe"],
 ];
+
+/* The nine doors the Home app leads with. The other Wards stay reachable
+ * from the launcher — this is the front of the house, not the whole Keep.
+ *
+ * Three are real and answer from the Keep. Six are foretold, and say so in
+ * plain words: a door that pitches a room nobody has built yet is honest
+ * only while it admits that. See DOOR_PITCHES. */
+const DOORS = [
+  "manor",
+  "portrait",
+  "plaza",
+  "harp",
+  "ivy",
+  "kingdom",
+  "kingdom-kart",
+  "treasury",
+  "chronicle",
+];
+
+/* The locked one-sentence pitch for each foretold door, plus where to read
+ * the longer argument. A door is listed here if and only if it is not yet
+ * backed by the Keep — which is what makes this table the single place to
+ * check whether the app is telling the truth about what works. */
+/* Set this when the public repository exists. Null renders an honest
+ * "opens when the app ships" note instead of a link that would 404. */
+const CONTRIBUTE_URL = null;
+
+const DOOR_PITCHES = {
+  harp: {
+    pitch: "Music belongs to musicians. No publishing empire required.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  ivy: {
+    pitch: "Video on the viewer's time. Short, medium, long, or an evening.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  kingdom: {
+    pitch: "A living medieval-fantasy world built from Veloren, connected through Macksie.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  "kingdom-kart": {
+    pitch: "An open-world social racing universe where your identity, your vehicle, and your creations travel with you.",
+    vision: "kingdom-kart/docs/PRIOR_VISION_SUPERTUXKART.md",
+  },
+  treasury: {
+    pitch: "Your money, your keys. Lightning-native, no fake currency, no pay-to-win.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  chronicle: {
+    pitch: "The memory of every room. Signed history that cannot be unilaterally erased.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+};
 
 /* U+FE0E asks for the text presentation of a symbol. Without it the system
  * emoji font grabs ☎ ⚓ ⚔ and friends and renders them in full colour, which
@@ -528,10 +583,15 @@ function renderWardRail(route) {
   const here = activeWardSlug(route);
   const href = (slug) => (slug === "manor" ? "#/" : `#/ward/${slug}`);
 
-  // The standing rail: every ward one click away, named and explained.
+  // The standing rail leads with the nine doors — the front of the house.
+  // Every other Ward stays one click away behind ALL MODULES, so nothing
+  // was removed, only ordered.
+  const railWards = DOORS.map((slug) => WARDS.find(([candidate]) => candidate === slug))
+    .filter(Boolean);
+
   if (rail) {
     rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>Launcher &amp; Status</small></span></a>` +
-      WARDS.map(([slug, name, subtitle, sigil, tag]) =>
+      railWards.map(([slug, name, subtitle, sigil, tag]) =>
       `<a class="side-ward${slug === here ? " active" : ""}" href="${href(slug)}" title="${escapeHtml(subtitle)}"><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`
     ).join("") +
       `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN ACCESS</b><small>Grants &amp; Revocations</small></span></a>`;
@@ -556,10 +616,42 @@ function renderModules() {
     }).join("")}</div>`;
 }
 
+/* A foretold door: the sigil, the name, the one sentence, and two ways in
+ * for someone who wants to build it. Nothing else — no fake feed, no empty
+ * chrome pretending a room exists behind it.
+ *
+ * The "foretold" badge stays. A beautiful door that does not say it is
+ * unbuilt is a lie told slowly, and this app does not tell those. */
+function renderForetoldDoor(slug, name, sigil) {
+  const { pitch, vision } = DOOR_PITCHES[slug];
+
+  // CONTRIBUTE_URL is null until the public repository actually exists. The
+  // only remote today is the self-hosted git on macksie-server, so a GitHub
+  // link here would be a fabricated address that 404s for every visitor —
+  // the precise failure the honest-state rule exists to prevent. Set the
+  // constant once the repo is public and every foretold door gains a real
+  // button; until then they say what is true.
+  const contribute = CONTRIBUTE_URL
+    ? `<a class="btn secondary" href="${escapeHtml(CONTRIBUTE_URL)}" target="_blank" rel="noreferrer">Help build this &rarr;</a>`
+    : `<span class="foretold-soon">Help build this — the public repository opens when the app ships.</span>`;
+
+  return `<section class="foretold-room">
+      <div class="foretold-sigil" aria-hidden="true">${textGlyph(sigil)}</div>
+      <h1 class="foretold-name">${escapeHtml(name)}</h1>
+      <p class="foretold-pitch">${escapeHtml(pitch)}</p>
+      <p class="foretold-state">This room is foretold. The backend is not yet built.</p>
+      <div class="foretold-links">
+        <a class="btn" href="${escapeHtml(vision)}" target="_blank" rel="noreferrer">Read the vision &rarr;</a>
+        ${contribute}
+      </div>
+    </section>`;
+}
+
 function renderWard(slug) {
   const ward = WARDS.find(([candidate]) => candidate === slug);
   if (!ward) return `<h1 class="page-title">Unknown module</h1><p class="page-sub">No canonical Ward uses that address.</p><a class="btn" href="#/modules">Return to Modules</a>`;
   const [, name, subtitle, sigil] = ward;
+  if (DOOR_PITCHES[slug]) return renderForetoldDoor(slug, name, sigil);
   const [label, tone, evidence] = wardState(slug);
   return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
     ${renderCoreBanner()}
