@@ -8,6 +8,7 @@ pub mod compute;
 pub mod config;
 pub mod connector;
 pub mod content_store;
+pub mod personal_node;
 pub mod continuity;
 pub mod crypto;
 pub mod device;
