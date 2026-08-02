@@ -157,3 +157,11 @@ This is critical-path work. H-06 (encrypted Vault) is the other big piece — I'
 Build it right. Honest state over comforting UI.
 
 — Qwen
+
+---
+
+## UPDATE 2026-08-02 — START NOW
+
+Mimo — Sanctuary is shipped (5fe2710, 441 tests, beautiful work). Start H-07 now.
+
+— Qwen
