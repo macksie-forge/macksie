@@ -51,10 +51,12 @@ making a central cloud the owner of the user's digital life.
 
 The simplest product description is:
 
-> Macksie is a retro MySpace-inspired social operating system combining
-> communication, profiles, files, photos, music, short video, publishing,
-> payments, applications, backups, AI, and devices into one coherent,
-> user-owned system.
+> Macksie is a retro MySpace-inspired desktop application that functions
+> as a social operating system — combining communication, profiles, files,
+> photos, music, short video, publishing, payments, applications, backups,
+> AI, and devices into one coherent, user-owned system. Becoming an actual
+> operating system (the `os/` project) is the long-term goal, not the
+> current state.
 
 The `com` in `macksie.com` means communication.
 
@@ -109,6 +111,25 @@ Web resources use URL forms such as:
 
 `maxwell@macksie.com` is a human communication identity and possible future
 email address. Do not append web paths to the email-style form.
+
+## Identity-neutral Core
+
+Macksie Core (the Keep) is being separated from Maxwell's identity. Core
+will become a neutral protocol engine — it does not know who anyone is, it
+just enforces Kin, routes messages, handles grants and revocations, and
+manages the mesh.
+
+Maxwell's identity (keys, profile, data) will move to a virtual machine
+on megadesk running a lightweight Linux server. That VM becomes a regular
+Macksie node — a client of Core, same as Scarlett's nodes, Dick's nodes,
+or anyone else's. The current architecture has identity baked into Core
+(`~/.config/macksie/identity.json`, `keys.json`, `device.json` sit next
+to `core.json`); this couples the protocol to its creator. The "no
+overlords" philosophy demands Core be neutral infrastructure — like a
+post office, not a special node for its operator.
+
+When designing or refactoring Core, treat identity as something that
+lives on nodes that USE Core, not inside Core itself.
 
 ## Product principles
 
