@@ -238,6 +238,12 @@ async fn start_inner(
         }
     };
 
+    // Sanctuary: check if this identity is discoverable before broadcasting
+    // on the mesh or registering with the Directory. Invisible identities
+    // must produce no network-visible signal.
+    let is_invisible = sanctuary.is_invisible(&identity.identity);
+    let identity_name = identity.identity.clone();
+
     let bound = server::bind(
         identity,
         device,
@@ -270,7 +276,7 @@ async fn start_inner(
     )
     .await?;
 
-    if mesh_enabled && mesh_lan_enabled {
+    if mesh_enabled && mesh_lan_enabled && !is_invisible {
         let state = bound.state();
         mesh::spawn_mesh_announcer(
             state.identity.identity.clone(),
@@ -281,22 +287,34 @@ async fn start_inner(
             state.device_keys.clone(),
             beacon_endpoint,
         );
+    } else if is_invisible {
+        eprintln!(
+            "Sanctuary: {} is Invisible — mesh announcements suppressed",
+            bound.state().identity.identity
+        );
     }
 
     if let (Some(client), Some(public_address)) = (
         bound.state().federation.clone(),
         bound.state().network_public_address(),
     ) {
-        let state = bound.state();
-        spawn_directory_registration(
-            client,
-            state.identity.identity.clone(),
-            state.device.device_id.to_string(),
-            public_address,
-            bound.lan_tls_certificate_sha256(),
-            state.device_keys.clone(),
-            sibling_cache.clone(),
-        );
+        if !is_invisible {
+            let state = bound.state();
+            spawn_directory_registration(
+                client,
+                state.identity.identity.clone(),
+                state.device.device_id.to_string(),
+                public_address,
+                bound.lan_tls_certificate_sha256(),
+                state.device_keys.clone(),
+                sibling_cache.clone(),
+            );
+        } else {
+            eprintln!(
+                "Sanctuary: {} is Invisible — Directory registration suppressed",
+                bound.state().identity.identity
+            );
+        }
     }
 
     if bound.state().federation.is_some() {
