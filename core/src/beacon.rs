@@ -41,11 +41,19 @@ fn now_unix() -> u64 {
 
 /// Deterministic address assignment from an identity hash.
 ///
-/// IPv6: fd00:macksie::<hash16>/128
-/// IPv4: 100.127.<hash8>.<hash8+1>/32 (avoiding Tailscale's 100.64.0.0/10)
+/// PROTOTYPE: This assigner uses a hardcoded ULA prefix and a small
+/// in-memory IPv4 pool. A production implementation needs:
+/// - A randomly generated RFC 4193 ULA prefix (fd + 40 random bits)
+///   persisted to disk so addresses survive restarts
+/// - Proper CIDR parsing and overlap detection
+/// - Address persistence (not lost on restart)
+/// - Support for more than 253 devices
+///
+/// IPv6: fd7a:115c:a1e0::<hash16>/128 (example ULA, NOT production)
+/// IPv4: 172.16.0.<n>/32 (private range, avoids CGNAT 100.64.0.0/10)
 pub struct BeaconAddressAssigner {
     assigned: Mutex<HashMap<String, BeaconAddress>>,
-    next_ipv4_octet: Mutex<u8>,
+    next_ipv4_octet: Mutex<u16>,
 }
 
 impl BeaconAddressAssigner {
@@ -74,20 +82,25 @@ impl BeaconAddressAssigner {
         }
 
         // Generate IPv6 from identity hash.
+        // NOTE: This is NOT a valid RFC 4193 ULA. A production implementation
+        // must generate fd + 40 random bits and persist the prefix.
         let hash = simple_hash(identity_id, device_key_id);
-        let ipv6 = format!("fd00:macksie::{:04x}", hash & 0xFFFF);
+        let ipv6 = format!("fd7a:115c:a1e0::{:04x}", hash & 0xFFFF);
 
-        // Allocate IPv4 from pool.
+        // Allocate IPv4 from private range 172.16.0.0/16.
+        // This avoids CGNAT (100.64.0.0/10) and Tailscale (100.64.0.0/10).
         let mut octet = self
             .next_ipv4_octet
             .lock()
             .map_err(|_| BeaconError::Internal("lock poisoned".into()))?;
-        if *octet >= 254 {
+        if *octet >= 65534 {
             return Err(BeaconError::AddressConflict(
                 "IPv4 address pool exhausted".into(),
             ));
         }
-        let ipv4 = format!("100.127.0.{}", *octet);
+        let high = (*octet >> 8) & 0xFF;
+        let low = *octet & 0xFF;
+        let ipv4 = format!("172.16.{}.{}", high, low);
         *octet += 1;
 
         let address = BeaconAddress {
@@ -532,8 +545,8 @@ mod tests {
         BeaconNetworkConfig {
             network_id: "macksie-home".into(),
             network_name: "Maxwell's Home Beacon".into(),
-            ipv6_prefix: "fd00:macksie::/48".into(),
-            ipv4_prefix: Some("100.127.0.0/24".into()),
+            ipv6_prefix: "fd7a:115c:a1e0::/48".into(),
+            ipv4_prefix: Some("172.16.0.0/16".into()),
             dns_domain: "beacon.macksie.local".into(),
             relay_endpoints: vec![],
         }
@@ -545,7 +558,7 @@ mod tests {
             device_key_id: "dk-maxwell-001".into(),
             beacon_public_key: "wg-pub-maxwell".into(),
             network_id: "macksie-home".into(),
-            allowed_private_addresses: vec!["fd00:macksie::1/128".into()],
+            allowed_private_addresses: vec!["fd7a:115c:a1e0::1/128".into()],
             permissions: vec![
                 BeaconPermission::JoinPrivateNetwork,
                 BeaconPermission::ReachSharedServices,
@@ -563,7 +576,7 @@ mod tests {
             device_key_id: "dk-scarlett-001".into(),
             beacon_public_key: "wg-pub-scarlett".into(),
             network_id: "macksie-home".into(),
-            allowed_private_addresses: vec!["fd00:macksie::2/128".into()],
+            allowed_private_addresses: vec!["fd7a:115c:a1e0::2/128".into()],
             permissions: vec![
                 BeaconPermission::JoinPrivateNetwork,
                 BeaconPermission::ReachSharedServices,
@@ -600,7 +613,7 @@ mod tests {
         let dir = BeaconDirectory::new(test_network());
 
         let (addr, name) = dir.enroll(&maxwell_auth()).unwrap();
-        assert!(addr.ipv6.starts_with("fd00:macksie::"));
+        assert!(addr.ipv6.starts_with("fd7a:115c:a1e0::"));
         assert!(!name.is_empty());
 
         // Duplicate enrollment fails.

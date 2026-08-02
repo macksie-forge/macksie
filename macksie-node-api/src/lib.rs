@@ -547,9 +547,9 @@ pub struct BeaconDeviceAuthorization {
 /// A private Beacon address (IPv6-first, IPv4 compatible).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BeaconAddress {
-    /// IPv6 address, e.g. "fd00:macksie::1"
+    /// IPv6 address, e.g. "fd7a:115c:a1e0::1"
     pub ipv6: String,
-    /// IPv4 compatibility address, e.g. "100.127.0.1"
+    /// IPv4 compatibility address, e.g. "172.16.0.1"
     pub ipv4: Option<String>,
 }
 
@@ -896,7 +896,7 @@ mod tests {
             device_key_id: "dk-maxwell-001".into(),
             beacon_public_key: "wg-pub-key-base64".into(),
             network_id: "macksie-home".into(),
-            allowed_private_addresses: vec!["fd00:macksie::1/128".into()],
+            allowed_private_addresses: vec!["fd7a:115c:a1e0::1/128".into()],
             permissions: vec![
                 BeaconPermission::JoinPrivateNetwork,
                 BeaconPermission::ReachSharedServices,
@@ -914,8 +914,8 @@ mod tests {
             device_key_id: "dk-scarlett-001".into(),
             beacon_public_key: "wg-pub-scarlett".into(),
             addresses: BeaconAddress {
-                ipv6: "fd00:macksie::2".into(),
-                ipv4: Some("100.127.0.2".into()),
+                ipv6: "fd7a:115c:a1e0::2".into(),
+                ipv4: Some("172.16.0.2".into()),
             },
             private_name: "phone.scarlett".into(),
             endpoints: vec!["1.2.3.4:51820".into(), "[2001:db8::1]:51820".into()],
