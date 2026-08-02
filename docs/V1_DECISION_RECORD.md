@@ -169,11 +169,20 @@ recovery.guardian.participate
   single-use, 120-second launch token redeemed once at `GET /?dev=<token>`.
   Release builds refuse the flag (`cfg!(debug_assertions)`), so a shipped
   binary has no code path that can serve a token to a page.
-- **Still open after H-02:** loopback TCP is still an unauthenticated
-  channel in the other direction — the desktop app trusts whatever answers
-  on `127.0.0.1:7331` and sends it the bearer token. Closing that needs the
-  Unix-domain socket with peer-credential checks (or an instance challenge)
-  named in the H-02 plan. Tracked in `docs/SECURITY_HARDENING_NOTES.md`.
+- **H-02 follow-up landed (2026-08-01).** The local API is also served on
+  `<state-dir>/macksie-core.sock` at mode 0600, gated on kernel-attested
+  peer credentials (`SO_PEERCRED`) so only the uid owning the Keep is
+  admitted; the bearer token is still required on top. The desktop
+  application prefers the socket and verifies its type, mode, and owner
+  before sending credentials. Loopback TCP is no longer trusted implicitly
+  and requires `MACKSIE_FORCE_TCP=1`. This closes the port-binding attack:
+  a process that squats `127.0.0.1:7331` receives an honest error, not the
+  token.
+- **Rejected:** the HMAC challenge/response originally drafted for this
+  work. It proved the client held the token, not the server, so an impostor
+  could answer "valid" and take the token on the next request. Channel
+  identity replaced it. Linux only; other platforms keep TCP until they get
+  an equivalent.
 
 ### LAN listener
 
