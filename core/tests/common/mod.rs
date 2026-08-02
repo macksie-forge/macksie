@@ -38,7 +38,28 @@ impl TestCore {
         Self::spawn_configured(true, true).await
     }
 
+    /// Boots a Core with the debug-only `--dev-dashboard` bootstrap enabled
+    /// and returns the single-use launch token it minted. A release build has
+    /// no code path that can mint one, so this returns the refusal instead —
+    /// which is exactly what the release-mode test asserts.
+    pub async fn try_spawn_dev_dashboard() -> Result<(Self, String), String> {
+        let (core, launch) = Self::spawn_inner(false, false, true).await?;
+        let launch = launch.ok_or("dev dashboard start minted no launch token")?;
+        Ok((core, launch))
+    }
+
     async fn spawn_configured(lan_enabled: bool, tls_enabled: bool) -> Self {
+        Self::spawn_inner(lan_enabled, tls_enabled, false)
+            .await
+            .expect("start Core")
+            .0
+    }
+
+    async fn spawn_inner(
+        lan_enabled: bool,
+        tls_enabled: bool,
+        dev_dashboard: bool,
+    ) -> Result<(Self, Option<String>), String> {
         let port = free_port().await;
         let lan_port = free_port().await;
         let state_dir = TempDir::new().expect("temporary state directory");
@@ -69,19 +90,26 @@ impl TestCore {
         std::fs::write(state_dir.path().join("core.json"), config.to_string())
             .expect("write test core.json");
 
-        let handle = macksie_core::start(Some(state_dir.path().to_path_buf()), "linux-desktop")
-            .await
-            .expect("start Core");
+        let base_dir = Some(state_dir.path().to_path_buf());
+        let handle = if dev_dashboard {
+            macksie_core::start_with_dev_dashboard(base_dir, "linux-desktop").await?
+        } else {
+            macksie_core::start(base_dir, "linux-desktop").await?
+        };
+        let launch = handle.dev_launch_token().map(str::to_string);
 
-        TestCore {
-            url: format!("http://127.0.0.1:{port}"),
-            lan_url: lan_enabled.then(|| {
-                let scheme = if tls_enabled { "https" } else { "http" };
-                format!("{scheme}://127.0.0.1:{lan_port}")
-            }),
-            handle,
-            _state_dir: state_dir,
-        }
+        Ok((
+            TestCore {
+                url: format!("http://127.0.0.1:{port}"),
+                lan_url: lan_enabled.then(|| {
+                    let scheme = if tls_enabled { "https" } else { "http" };
+                    format!("{scheme}://127.0.0.1:{lan_port}")
+                }),
+                handle,
+                _state_dir: state_dir,
+            },
+            launch,
+        ))
     }
 
     /// Stops the server and waits for its task to finish.
