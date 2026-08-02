@@ -124,3 +124,6 @@ lost+found/
 *.bak
 *.backup
 *.tmp
+
+# Machine-local runtime state (Dame, agent tools)
+.macksie/
