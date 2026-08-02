@@ -1505,4 +1505,207 @@ body::before {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ *  Portrait — the gallery ward. Dim candlelit library for photographs.
+ * ------------------------------------------------------------------ */
+
+.portrait-hero {
+  position: relative;
+  min-height: 180px;
+  margin: -24px -24px 24px -24px;
+  padding: 40px 32px 32px 32px;
+  background:
+    radial-gradient(ellipse at top left, var(--gold-dim) 0%, transparent 60%),
+    radial-gradient(ellipse at bottom right, rgba(245, 185, 22, 0.12) 0%, transparent 70%),
+    var(--bg);
+  border-bottom: 1px solid var(--gold-dim);
+  overflow: hidden;
+}
+
+.portrait-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 24px, rgba(245, 185, 22, 0.02) 24px 25px);
+  pointer-events: none;
+}
+
+.portrait-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+}
+
+.portrait-sigil {
+  font-family: var(--serif);
+  font-size: 56px;
+  line-height: 1;
+  color: var(--gold);
+  margin-bottom: 12px;
+  text-shadow: 0 0 24px rgba(245, 185, 22, 0.35);
+}
+
+.portrait-hero .page-title {
+  font-family: var(--serif);
+  font-size: 44px;
+  letter-spacing: 0.02em;
+  margin: 0 0 8px 0;
+  color: var(--ink);
+}
+
+.portrait-hero .page-sub {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 18px;
+  color: var(--ink-dim);
+  margin: 0 0 16px 0;
+}
+
+.portrait-identity-badge {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.portrait-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.portrait-stat {
+  background: var(--surface);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.portrait-stat-number {
+  font-family: var(--serif);
+  font-size: 32px;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.portrait-stat-label {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.portrait-gallery {
+  margin-bottom: 28px;
+}
+
+.portrait-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .portrait-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .portrait-grid { grid-template-columns: repeat(2, 1fr); }
+  .portrait-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+.portrait-frame {
+  background: var(--surface-2);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.portrait-frame:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold-bright);
+  box-shadow: 0 8px 20px rgba(245, 185, 22, 0.15);
+}
+
+.portrait-frame svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 2px;
+}
+
+.portrait-frame-label {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+.portrait-album-card,
+.portrait-grants,
+.portrait-share {
+  margin-bottom: 28px;
+}
+
+.portrait-grant-card {
+  position: relative;
+  border-left: 3px solid var(--gold);
+  padding-left: 14px;
+}
+
+.portrait-grant-card.is-revoked {
+  border-left-color: var(--red);
+  opacity: 0.78;
+}
+
+.portrait-grant-card.is-revoked .item-title > span:not(.badge) {
+  text-decoration: line-through;
+  text-decoration-color: var(--red);
+}
+
+.portrait-pill {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.portrait-arrow {
+  color: var(--gold);
+  margin: 0 6px;
+}
+
+.portrait-honest-state {
+  margin: 32px -24px -24px -24px;
+  padding: 16px 32px;
+  background: var(--surface);
+  border-top: 1px solid var(--gold-dim);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
 .the-neon { /* it hums */ }

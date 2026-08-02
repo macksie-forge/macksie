@@ -917,82 +917,142 @@ function renderPortrait() {
     const rv = grantRevokedState(g);
     return !rv.revoked;
   });
+  const revokedAlbumGrants = albumGrants.filter((g) => grantRevokedState(g).revoked);
+
+  // Photo grid placeholders — 6 empty frames until real bytes arrive.
+  const PLACEHOLDER_FRAMES = 6;
+  const placeholderSvg = (i) => `
+    <div class="portrait-frame">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="120" height="120" fill="var(--surface-2)" stroke="var(--gold-dim)" stroke-width="1"/>
+        <text x="60" y="72" text-anchor="middle" font-family="var(--serif)" font-size="42" fill="var(--gold)">☺</text>
+      </svg>
+      <div class="portrait-frame-label">frame ${i + 1}</div>
+    </div>`;
 
   return `
-    <h1 class="page-title">Portrait</h1>
-    <p class="page-sub">Kin-gated photo albums. An album is only visible to identities holding an exact signed <code>pic.album.read</code> grant for that resource — and only on the device the grant names.</p>
-
-    <h2 class="section-title">Albums</h2>
-    <div class="card">
-      ${
-        state.errors.album
-          ? `<div class="item-error">${escapeHtml(state.errors.album)}</div>`
-          : !album
-            ? `<div class="loader">Loading…</div>`
-            : `<h3>${escapeHtml(album.title)} <span class="badge ok">VISIBLE ON THIS DEVICE</span></h3>
-               <dl class="kv" style="margin-top:8px">
-                 <dt>Album ID</dt><dd class="mono">${escapeHtml(album.album_id)}</dd>
-                 <dt>Owner</dt><dd class="mono">${escapeHtml(album.owner_identity)}</dd>
-               </dl>
-               <div class="hint" style="margin-top:8px">The owner can always see their own album. Others need an exact grant.</div>`
-      }
-    </div>
-
-    <h2 class="section-title">Grants on this album</h2>
-    ${
-      albumGrants.length === 0
-        ? `<div class="empty">No grants reference this album resource yet.</div>`
-        : `<div class="item-list">` +
-          albumGrants
-            .map((g) => {
-              const rv = grantRevokedState(g);
-              return `<div class="item">
-            <div class="item-title">
-              <span>${escapeHtml(g.issuer_identity === state.identity?.identity ? "You granted" : g.issuer_identity.split(".")[0] + " granted")} · ${escapeHtml(capLabel(g.capability))}</span>
-              <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
-            </div>
-            <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
-            <div class="item-meta">recipient ${escapeHtml(g.audience_identity)} · grant ${short(g.grant_id, 10)}</div>
-            ${
-              rv.revoked
-                ? `<div class="hint" style="margin-top:6px">Future objects are refused. Downloaded copies cannot be erased remotely.</div>`
-                : g.issuer_identity === state.identity?.identity
-                  ? `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
-                  : ""
-            }
-          </div>`;
-            })
-            .join("") +
-          `</div>`
-    }
-
-    <h2 class="section-title">Share the test album</h2>
-    <div class="card">
-      <p class="hint">Issue a signed <code>pic.album.read</code> grant for the private test album to one of your trusted devices, or to someone you share an active relationship with.</p>
-      <form id="grant-form" data-nosubmit>
-        <div class="form-row">
-          <label for="grant-identity">Audience identity (yourself for a device grant, or a related person)</label>
-          <input id="grant-identity" type="text" value="${escapeHtml(state.identity?.identity || "")}" autocomplete="off" />
-        </div>
-        <div class="form-row">
-          <label for="grant-device">Restrict to a specific trusted device ID (optional)</label>
-          <input id="grant-device" type="text" placeholder="device UUID from the Kin panel" autocomplete="off" />
-        </div>
-        <button class="btn primary" id="grant-submit">Issue album-read grant</button>
-        <div class="form-note" id="grant-note"></div>
-      </form>
-      <div class="item-actions" style="margin-top:10px">
-        <button class="btn" id="test-album-grant-local">Grant the album to this device (test flow)</button>
+    <section class="portrait-hero" aria-labelledby="portrait-title">
+      <div class="portrait-hero-inner">
+        <div class="portrait-sigil" aria-hidden="true">☺</div>
+        <h1 class="page-title" id="portrait-title">Portrait</h1>
+        <p class="page-sub">Photos, albums, and a gallery worth keeping.</p>
+        ${album
+          ? `<div class="portrait-identity-badge">
+               <span class="mono">${escapeHtml(album.owner_identity || "")}</span>
+               <span class="badge ok">visible on this device</span>
+             </div>`
+          : ""}
       </div>
-      <div class="hint" style="margin-top:8px">The response reports honest delivery: <code>remote</code> (peer accepted now), <code>queued</code> (waiting for an offline peer) or an error. "Synced" is never claimed for a queued event.</div>
-    </div>
+    </section>
 
-    <h2 class="section-title">Honest album access</h2>
-    ${
-      activeAlbumGrants.length === 0
-        ? `<div class="empty">No active grants reference this album — no other identity can currently read it.</div>`
-        : `<div class="banner ok">${activeAlbumGrants.length} active grant${activeAlbumGrants.length === 1 ? "" : "s"} allow read access to this album for future requests.</div>`
-    }
+    <section class="portrait-stats" aria-label="Album statistics">
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${album ? 1 : 0}</span>
+        <span class="portrait-stat-label">Albums</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">0</span>
+        <span class="portrait-stat-label">Photos</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${activeAlbumGrants.length}</span>
+        <span class="portrait-stat-label">Active grants</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${revokedAlbumGrants.length}</span>
+        <span class="portrait-stat-label">Revoked</span>
+      </div>
+    </section>
+
+    <section class="portrait-gallery" aria-label="Photo gallery">
+      <h2 class="section-title">The gallery</h2>
+      <p class="hint">Empty frames await. When photos are uploaded to this album, they will hang here — each one signed, each one Kin-gated.</p>
+      <div class="portrait-grid">
+        ${Array.from({ length: PLACEHOLDER_FRAMES }, (_, i) => placeholderSvg(i)).join("")}
+      </div>
+    </section>
+
+    <section class="portrait-album-card" aria-label="Current album">
+      <h2 class="section-title">Current album</h2>
+      <div class="card">
+        ${
+          state.errors.album
+            ? `<div class="item-error">${escapeHtml(state.errors.album)}</div>`
+            : !album
+              ? `<div class="loader">Loading…</div>`
+              : `<h3>${escapeHtml(album.title)}</h3>
+                 <dl class="kv" style="margin-top:8px">
+                   <dt>Album ID</dt><dd class="mono">${escapeHtml(album.album_id)}</dd>
+                   <dt>Owner</dt><dd class="mono">${escapeHtml(album.owner_identity)}</dd>
+                 </dl>
+                 <div class="hint" style="margin-top:8px">The owner can always see their own album. Others need an exact grant.</div>`
+        }
+      </div>
+    </section>
+
+    <section class="portrait-grants" aria-label="Grants on this album">
+      <h2 class="section-title">Who can read this album</h2>
+      ${
+        albumGrants.length === 0
+          ? `<div class="empty">No grants reference this album yet. It is private to you.</div>`
+          : `<div class="item-list">` +
+            albumGrants
+              .map((g) => {
+                const rv = grantRevokedState(g);
+                const selfIssued = g.issuer_identity === state.identity?.identity;
+                const issuerLabel = selfIssued
+                  ? "You"
+                  : short(g.issuer_identity, 18);
+                const audienceLabel = short(g.audience_identity, 22);
+                return `<div class="item portrait-grant-card ${rv.revoked ? "is-revoked" : "is-active"}">
+                  <div class="item-title">
+                    <span class="portrait-pill">${escapeHtml(issuerLabel)}</span>
+                    <span class="portrait-arrow" aria-hidden="true">→</span>
+                    <span class="portrait-pill">${escapeHtml(audienceLabel)}</span>
+                    <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+                  </div>
+                  <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+                  <div class="item-meta">capability ${escapeHtml(capLabel(g.capability))} · grant ${short(g.grant_id, 10)}</div>
+                  ${
+                    rv.revoked
+                      ? `<div class="hint" style="margin-top:6px">Future objects are refused. Downloaded copies cannot be erased remotely.</div>`
+                      : selfIssued
+                        ? `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
+                        : ""
+                  }
+                </div>`;
+              })
+              .join("") +
+            `</div>`
+      }
+    </section>
+
+    <section class="portrait-share" aria-label="Issue an album grant">
+      <h2 class="section-title">Share the test album</h2>
+      <div class="card">
+        <p class="hint">Issue a signed <code>pic.album.read</code> grant for the private test album to one of your trusted devices, or to someone you share an active relationship with.</p>
+        <form id="grant-form" data-nosubmit>
+          <div class="form-row">
+            <label for="grant-identity">Audience identity (yourself for a device grant, or a related person)</label>
+            <input id="grant-identity" type="text" value="${escapeHtml(state.identity?.identity || "")}" autocomplete="off" />
+          </div>
+          <div class="form-row">
+            <label for="grant-device">Restrict to a specific trusted device ID (optional)</label>
+            <input id="grant-device" type="text" placeholder="device UUID from the Kin panel" autocomplete="off" />
+          </div>
+          <button class="btn primary" id="grant-submit">Issue album-read grant</button>
+          <div class="form-note" id="grant-note"></div>
+        </form>
+        <div class="item-actions" style="margin-top:10px">
+          <button class="btn" id="test-album-grant-local">Grant the album to this device (test flow)</button>
+        </div>
+        <div class="hint" style="margin-top:8px">The response reports honest delivery: <code>remote</code> (peer accepted now), <code>queued</code> (waiting for an offline peer) or an error. "Synced" is never claimed for a queued event.</div>
+      </div>
+    </section>
+
+    <footer class="portrait-honest-state">
+      Downloaded copies cannot be erased remotely. Revocation denies future access only.
+    </footer>
   `;
 }
 
