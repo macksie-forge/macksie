@@ -283,7 +283,8 @@ mod tests {
         let uid = current_uid().expect("uid");
         assert_eq!(inspect_socket(&path, uid), Ok(()));
 
-        let chosen = choose(&[path.clone()], false, uid).expect("a valid socket must be chosen");
+        let chosen =
+            choose(std::slice::from_ref(&path), false, uid).expect("a valid socket must be chosen");
         assert_eq!(chosen, Transport::Socket(path.clone()));
 
         let _ = std::fs::remove_file(&path);
