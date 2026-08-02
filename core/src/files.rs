@@ -208,12 +208,19 @@ pub struct StoredFile {
     pub file_id: String,
     pub file_name: String,
     pub content_type: String,
+    /// Size of the original plaintext bytes (not the on-disk ciphertext).
     pub size_bytes: u64,
     pub content_hash: String,
     #[serde(default)]
     pub visibility: Visibility,
     pub uploaded_by_device_id: String,
     pub uploaded_at_unix: u64,
+    /// `true` when the on-disk bytes are AES-256-GCM ciphertext.
+    #[serde(default)]
+    pub is_encrypted: bool,
+    /// Algorithm identifier when encrypted (e.g. `"aes-256-gcm-v1"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encryption_algorithm: Option<String>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -226,6 +233,10 @@ pub struct FileStore {
     files_dir: PathBuf,
     index: Mutex<Vec<StoredFile>>,
     seen_requests: Mutex<HashMap<String, u64>>,
+    /// Optional vault key index for per-object encryption. When `Some`,
+    /// private objects are encrypted on save and decrypted on read.
+    /// When `None`, the legacy plaintext behavior is preserved.
+    key_index: Option<std::sync::Arc<crate::vault_key_index::VaultKeyIndex>>,
 }
 
 pub fn load_file_store(base_dir: Option<&Path>) -> AppResult<FileStore> {
@@ -243,7 +254,23 @@ impl FileStore {
             files_dir,
             index: Mutex::new(files),
             seen_requests: Mutex::new(HashMap::new()),
+            key_index: None,
         })
+    }
+
+    /// Attaches a vault key index for per-object encryption. Private
+    /// objects saved after this call will be encrypted; reads will
+    /// transparently decrypt. Public objects remain unencrypted.
+    pub fn set_key_index(
+        &mut self,
+        key_index: std::sync::Arc<crate::vault_key_index::VaultKeyIndex>,
+    ) {
+        self.key_index = Some(key_index);
+    }
+
+    /// Returns whether this FileStore has encryption enabled.
+    pub fn has_key_index(&self) -> bool {
+        self.key_index.is_some()
     }
 
     /// Accept a signed LAN request exactly once and only near its signed time.
@@ -325,6 +352,29 @@ impl FileStore {
 
         let content_path = self.files_dir.join(&file_id);
 
+        // Encrypt private objects when a key index is available.
+        // Public objects (Portrait candidates) remain unencrypted.
+        let should_encrypt = visibility == Visibility::Private && self.key_index.is_some();
+        let (disk_bytes, is_encrypted, encryption_algorithm) = if should_encrypt {
+            let key_index = self.key_index.as_ref().unwrap();
+            let cek = crate::vault_crypto::ContentEncryptionKey::generate();
+            let aad = crate::vault_crypto::build_associated_data(
+                &file_id,
+                visibility.as_str(),
+                &content_hash,
+            );
+            let ciphertext = crate::vault_crypto::encrypt_object(&cek, bytes, &aad)
+                .map_err(|e| format!("Vault encryption failed: {e}"))?;
+
+            key_index
+                .store_vmk_wrapped_cek(&file_id, &cek)
+                .map_err(|e| format!("Could not store vault key: {e}"))?;
+
+            (ciphertext, true, Some("aes-256-gcm-v1".to_string()))
+        } else {
+            (bytes.to_vec(), false, None)
+        };
+
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -332,7 +382,7 @@ impl FileStore {
             .open(&content_path)
             .map_err(|error| format!("Could not create {}: {error}", content_path.display()))?;
 
-        file.write_all(bytes)
+        file.write_all(&disk_bytes)
             .map_err(|error| format!("Could not write {}: {error}", content_path.display()))?;
 
         let stored = StoredFile {
@@ -344,6 +394,8 @@ impl FileStore {
             visibility,
             uploaded_by_device_id,
             uploaded_at_unix: now_unix()?,
+            is_encrypted,
+            encryption_algorithm,
         };
 
         let mut index = self
@@ -374,8 +426,32 @@ impl FileStore {
 
         let content_path = self.files_dir.join(&metadata.file_id);
 
-        let bytes = fs::read(&content_path)
+        let disk_bytes = fs::read(&content_path)
             .map_err(|error| format!("Could not read {}: {error}", content_path.display()))?;
+
+        // Transparently decrypt if the object is encrypted and we have
+        // the key index. Falls back to returning raw bytes for legacy
+        // plaintext objects (pre-migration) or when no key index is set.
+        let bytes = if metadata.is_encrypted {
+            if let Some(key_index) = &self.key_index {
+                let cek = key_index
+                    .unwrap_cek_with_vmk(file_id)
+                    .map_err(|e| format!("Could not unwrap vault key: {e}"))?;
+                let aad = crate::vault_crypto::build_associated_data(
+                    file_id,
+                    metadata.visibility.as_str(),
+                    &metadata.content_hash,
+                );
+                crate::vault_crypto::decrypt_object(&cek, &disk_bytes, &aad)
+                    .map_err(|e| format!("Vault decryption failed: {e}"))?
+            } else {
+                return Err(
+                    "File is encrypted but no vault key index is available".to_string(),
+                );
+            }
+        } else {
+            disk_bytes
+        };
 
         Ok((metadata, bytes))
     }
