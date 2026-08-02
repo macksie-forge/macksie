@@ -20,10 +20,15 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
+mod transport;
+
 #[derive(Clone)]
 struct CoreApi {
     client: reqwest::Client,
     token_paths: Vec<PathBuf>,
+    /// Candidate Unix sockets, in the same order as `token_paths`: the
+    /// preferred way to reach Core, because an impostor cannot create one.
+    socket_paths: Vec<PathBuf>,
 }
 
 /// True if something is already listening on Core's port — most likely
@@ -75,32 +80,47 @@ async fn core_json_request(
         return Err("Core auth token is not ready; retrying automatically".to_string());
     }
 
+    // Where to send it. The socket is authenticated by construction; TCP is
+    // only ever reached by an explicit opt-in, because anything on this host
+    // can bind the port and collect the token.
+    let forced_tcp = std::env::var(transport::FORCE_TCP_ENV).is_ok_and(|value| value == "1");
+    let route = transport::choose(&api.socket_paths, forced_tcp, transport::current_uid()?)?;
+
     let url = format!("{CORE_URL}{path}");
     let mut unauthorized = false;
     for token in tokens {
-        let mut request = match method {
-            "GET" => api.client.get(&url),
-            "POST" => api.client.post(&url),
-            _ => unreachable!("method checked above"),
-        }
-        .bearer_auth(token);
-        if let Some(body) = body {
-            request = request.json(body);
-        }
-        let response = request
-            .send()
-            .await
-            .map_err(|error| format!("Core request failed: {error}"))?;
-        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        let (status, text) = match &route {
+            transport::Transport::Socket(socket) => {
+                transport::socket_request(socket, method, path, &token, body).await?
+            }
+            transport::Transport::Tcp => {
+                let mut request = match method {
+                    "GET" => api.client.get(&url),
+                    "POST" => api.client.post(&url),
+                    _ => unreachable!("method checked above"),
+                }
+                .bearer_auth(&token);
+                if let Some(body) = body {
+                    request = request.json(body);
+                }
+                let response = request
+                    .send()
+                    .await
+                    .map_err(|error| format!("Core request failed: {error}"))?;
+                let status = response.status().as_u16();
+                let text = response
+                    .text()
+                    .await
+                    .map_err(|error| format!("Could not read Core response: {error}"))?;
+                (status, text)
+            }
+        };
+
+        if status == 401 {
             unauthorized = true;
             continue;
         }
-        let status = response.status();
-        let text = response
-            .text()
-            .await
-            .map_err(|error| format!("Could not read Core response: {error}"))?;
-        if !status.is_success() {
+        if !(200..300).contains(&status) {
             return Err(format!("Core returned HTTP {status}: {text}"));
         }
         return serde_json::from_str(&text)
@@ -251,12 +271,19 @@ async fn main() {
                         .join("auth-token"),
                 );
             }
+            let socket_paths = token_paths
+                .iter()
+                .filter_map(|token_path| token_path.parent())
+                .map(|directory| directory.join("macksie-core.sock"))
+                .collect();
+
             let core_api = CoreApi {
                 client: reqwest::Client::builder()
                     .timeout(Duration::from_secs(10))
                     .build()
                     .expect("build localhost Core client"),
                 token_paths,
+                socket_paths,
             };
             app.manage(core_api.clone());
 

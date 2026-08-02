@@ -109,6 +109,10 @@ pub struct BoundCore {
     local_listener: TcpListener,
     lan_listener: Option<TcpListener>,
     lan_tls: Option<LanTls>,
+    /// The 0600 Unix socket carrying the same local API, plus the uid that
+    /// owns it. `None` when no state directory was supplied, or off Linux.
+    #[cfg(target_os = "linux")]
+    uds: Option<(tokio::net::UnixListener, u32)>,
 }
 
 /// Binds Core's listening socket(s) without serving any requests yet.
@@ -140,6 +144,7 @@ pub async fn bind(
     sibling_cache: Arc<SiblingCache>,
     mesh_peers: Arc<MeshPeerTable>,
     auth: AuthState,
+    state_dir: Option<std::path::PathBuf>,
 ) -> AppResult<BoundCore> {
     config.validate()?;
     let lan_tls = match (
@@ -208,6 +213,21 @@ pub async fn bind(
         .await
         .map_err(|error| format!("Could not listen on {local_address}: {error}"))?;
 
+    // The socket the desktop application should be using: unlike the TCP
+    // port, an impostor cannot stand up something that looks like it.
+    #[cfg(target_os = "linux")]
+    let uds = match state_dir.as_deref() {
+        Some(directory) => {
+            let path = crate::socket::socket_path(directory);
+            let bound = crate::socket::bind(&path)?;
+            println!("Private socket: {}", path.display());
+            Some(bound)
+        }
+        None => None,
+    };
+    #[cfg(not(target_os = "linux"))]
+    let _ = state_dir;
+
     // Another brain comes online. The network grows. Dame is pleased.
     println!("Macksie Core {}", util::VERSION);
     println!("Private dashboard: http://{local_address}");
@@ -218,6 +238,8 @@ pub async fn bind(
             local_listener,
             lan_listener: None,
             lan_tls: None,
+            #[cfg(target_os = "linux")]
+            uds,
         });
     }
 
@@ -238,6 +260,8 @@ pub async fn bind(
         local_listener,
         lan_listener: Some(lan_listener),
         lan_tls,
+        #[cfg(target_os = "linux")]
+        uds,
     })
 }
 
@@ -256,10 +280,18 @@ impl BoundCore {
     }
 
     pub async fn serve(self, shutdown: watch::Receiver<bool>) -> AppResult<()> {
+        #[cfg(target_os = "linux")]
+        let socket_server = serve_socket(self.uds, self.state.clone(), shutdown.clone());
+        #[cfg(not(target_os = "linux"))]
+        let socket_server = std::future::ready(Ok::<(), std::io::Error>(()));
+
         let Some(lan_listener) = self.lan_listener else {
-            return axum::serve(self.local_listener, build_local_router(self.state))
-                .with_graceful_shutdown(wait_for_shutdown(shutdown))
-                .await
+            let local_server =
+                axum::serve(self.local_listener, build_local_router(self.state.clone()))
+                    .with_graceful_shutdown(wait_for_shutdown(shutdown));
+
+            return tokio::try_join!(local_server, socket_server)
+                .map(|_| ())
                 .map_err(|error| format!("Macksie Core failed: {error}"));
         };
 
@@ -273,7 +305,7 @@ impl BoundCore {
             shutdown,
         );
 
-        tokio::try_join!(local_server, lan_server)
+        tokio::try_join!(local_server, lan_server, socket_server)
             .map(|_| ())
             .map_err(|error| format!("Macksie Core server failed: {error}"))
     }
@@ -282,6 +314,53 @@ impl BoundCore {
 impl AppState {
     pub(crate) fn network_public_address(&self) -> Option<String> {
         self.public_address.clone()
+    }
+}
+
+/// Serves the local API over the Unix socket, behind a peer-uid gate. The
+/// bearer token and rate limit still apply on top — the socket narrows *who
+/// may knock*, it does not replace authentication.
+#[cfg(target_os = "linux")]
+async fn serve_socket(
+    uds: Option<(tokio::net::UnixListener, u32)>,
+    state: Arc<AppState>,
+    shutdown: watch::Receiver<bool>,
+) -> Result<(), std::io::Error> {
+    let Some((listener, owner_uid)) = uds else {
+        return Ok(());
+    };
+
+    axum::serve(
+        listener,
+        build_local_router(state)
+            .layer(middleware::from_fn_with_state(owner_uid, require_owner_uid))
+            .into_make_service_with_connect_info::<crate::socket::PeerUid>(),
+    )
+    .with_graceful_shutdown(wait_for_shutdown(shutdown))
+    .await
+}
+
+/// Rejects any socket peer that is not the uid owning the Keep's state.
+/// Applied outside the bearer-token layer so a foreign uid is turned away
+/// before it can spend a rate-limit slot or reach a route.
+///
+/// The 0600 mode on the socket means the kernel should already have refused
+/// the connection; this is the second lock on the same door, and it fails
+/// closed when the credentials cannot be read at all.
+#[cfg(target_os = "linux")]
+async fn require_owner_uid(
+    State(owner_uid): State<u32>,
+    ConnectInfo(peer): ConnectInfo<crate::socket::PeerUid>,
+    request: AxumRequest,
+    next: Next,
+) -> Response {
+    match peer.0 {
+        Some(uid) if uid == owner_uid => next.run(request).await,
+        _ => json_error(
+            StatusCode::FORBIDDEN,
+            "the Macksie socket serves only the user that owns this Keep",
+            None,
+        ),
     }
 }
 

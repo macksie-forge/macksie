@@ -114,23 +114,51 @@ and therefore cannot serve a token to a page.
 inverted assertions in `core/tests/http_auth.rs` and
 `core/tests/http_health.rs`.
 
+## Closed — H-02 follow-up: the desktop app no longer trusts a TCP guess
+
+**Was:** `core_already_running()` did a bare TCP connect to
+`127.0.0.1:7331` and, if anything answered, reused it as Core;
+`core_json_request` then sent the real bearer token in an `Authorization`
+header to that socket. Any local process that bound the port before the
+desktop application started collected the token on the first request.
+Nothing authenticated the *server* to the client.
+
+**Now:** Core opens a second listener on `<state-dir>/macksie-core.sock`
+(`core/src/socket.rs`), created at 0600 inside the already-0700 state
+directory. Every accepted connection is gated on kernel-attested peer
+credentials and refused with 403 unless the peer uid owns the socket
+(`server.rs::require_owner_uid`). The bearer token and the rate limit still
+apply on top — the socket narrows *who may knock*, it does not replace
+authentication.
+
+The desktop application picks its transport per request
+(`linux-app/src/transport.rs`): the first candidate socket that exists, is
+a socket, is mode 0600, and is owned by this uid. Anything else is refused
+with a message naming the fault. TCP is reachable only with
+`MACKSIE_FORCE_TCP=1`; there is no implicit fallback, so an impostor on the
+port gets an honest error instead of the token.
+
+**Why a socket rather than the challenge/response originally proposed:**
+that design had the client HMAC a server-supplied nonce with the token.
+It proves the *client* holds the token — which the bearer header already
+proves — and tells the client nothing about the server, so an impostor
+could answer "valid" and collect the token on the next request. A socket
+makes the question moot: identity is a property of the channel, attested
+by the kernel, and an impostor cannot create the node at all.
+
+**No `unsafe`, no `libc`:** tokio's `UnixStream::peer_cred` wraps
+`SO_PEERCRED`, and the app reads its own uid from `stat(/proc/self)`.
+
+**Covered by:** `core/tests/http_socket.rs` (5), `core/src/socket.rs` unit
+tests (2), and `linux-app/src/transport.rs` unit tests (7).
+
+**Residual:** `core_already_running()` still probes TCP to decide whether to
+start an embedded Core. A squatter on the port can therefore stop the app
+from starting its own Core — but the result is a missing socket and an
+honest error, not a leaked token. Worth switching to a socket-presence
+check; not urgent.
+
 ## Not yet addressed
-
-- **The desktop app trusts whatever is listening on `127.0.0.1:7331`**
-  (H-02 acceptance criterion, verified by inspection — NOT fixed here).
-  `core_already_running()` in `linux-app/src/main.rs:31` does a bare TCP
-  connect and, if anything answers, reuses it as Core. `core_json_request`
-  then sends the real bearer token in an `Authorization` header to that
-  socket. A hostile local process that binds the port before the desktop
-  app starts receives the token on the first request. Nothing authenticates
-  the *server* to the client: no instance challenge, no certificate, no
-  peer-credential check.
-
-  H-02 closed the page-side leak; this is the socket-side one and needs the
-  deeper fix the plan already names — a Unix-domain socket at mode 0600 with
-  `SO_PEERCRED` verification, or an instance challenge bound to the token
-  file and expected process. Deliberately left for a follow-up task rather
-  than papered over.
 
 
 - **No LAN auth middleware** (from AGENTS.md "MEDIUM"): LAN router is

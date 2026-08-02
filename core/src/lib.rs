@@ -27,6 +27,11 @@ pub mod outbox;
 pub mod pairing;
 mod paths;
 pub mod pic;
+/// The local API's Unix-domain socket. Linux only: the peer-credential check
+/// it relies on has no portable equivalent, and every other platform keeps
+/// the loopback TCP listener.
+#[cfg(target_os = "linux")]
+mod socket;
 mod platform_secret;
 pub mod plaza;
 pub mod protocol;
@@ -219,6 +224,7 @@ async fn start_inner(
         sibling_cache.clone(),
         mesh_peers,
         auth,
+        Some(paths::state_dir(base_dir_ref)?),
     )
     .await?;
 
