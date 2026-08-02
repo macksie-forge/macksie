@@ -88,7 +88,50 @@ systemctl --user restart macksie-core.service
 - `directory.json.lab-pollution-backup-20260801` — lab artifact,
   safe to delete but left for Maxwell to decide.
 
+## Closed — H-02: bearer token no longer served to unauthenticated callers
+
+**Was:** `GET /` on the local listener is auth-exempt, and the response
+injected `window.MACKSIE_AUTH_TOKEN` into the dashboard page. Any process on
+the host that could reach `127.0.0.1:7331` could read the response and take
+the token — a different local Unix user, a background process, or anything
+that got there first. Same-origin policy protects that value from a
+cross-origin *page*; it protects nothing from a peer process.
+
+**Now:** `core/src/routes/system.rs::local_root` renders the dashboard with
+no token. The desktop application was already authenticating through the
+Tauri `core_request` command (`linux-app/src/main.rs`), which reads
+`<state-dir>/auth-token` at 0600 in Rust and attaches the bearer header
+itself — the token never crosses into JavaScript — so no client change was
+needed.
+
+**Development access:** `macksie-core --dev-dashboard` mints a single-use
+launch token, prints it as a URL, and expires it after 120 seconds.
+`GET /?dev=<token>` redeems it exactly once. `AuthState::enable_dev_dashboard`
+refuses unless `cfg!(debug_assertions)`, so a release binary cannot mint one
+and therefore cannot serve a token to a page.
+
+**Covered by:** `core/tests/http_token_bootstrap.rs` (7 tests), plus the
+inverted assertions in `core/tests/http_auth.rs` and
+`core/tests/http_health.rs`.
+
 ## Not yet addressed
+
+- **The desktop app trusts whatever is listening on `127.0.0.1:7331`**
+  (H-02 acceptance criterion, verified by inspection — NOT fixed here).
+  `core_already_running()` in `linux-app/src/main.rs:31` does a bare TCP
+  connect and, if anything answers, reuses it as Core. `core_json_request`
+  then sends the real bearer token in an `Authorization` header to that
+  socket. A hostile local process that binds the port before the desktop
+  app starts receives the token on the first request. Nothing authenticates
+  the *server* to the client: no instance challenge, no certificate, no
+  peer-credential check.
+
+  H-02 closed the page-side leak; this is the socket-side one and needs the
+  deeper fix the plan already names — a Unix-domain socket at mode 0600 with
+  `SO_PEERCRED` verification, or an instance challenge bound to the token
+  file and expected process. Deliberately left for a follow-up task rather
+  than papered over.
+
 
 - **No LAN auth middleware** (from AGENTS.md "MEDIUM"): LAN router is
   deliberately unauthenticated because federation + pairing use signatures
