@@ -347,6 +347,145 @@ pub trait EventDelivery: Send + Sync {
 // Stage B.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// 5. NodeConnector — bridges a personal node to external reachability.
+//
+// A connector publishes a node's HTTP service through an outbound tunnel
+// or relay so that `identity.macksie.com` resolves to the node while it
+// is running. When the node stops, the connector stops, and the hostname
+// becomes unreachable. No static fallback, no cached content.
+//
+// Initial implementation: CloudflareTunnelConnector.
+// Future: MacksieRelayConnector, DirectConnector.
+// ---------------------------------------------------------------------------
+
+/// A Macksie identity that owns a personal hostname.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeIdentity {
+    /// The Macksie identity string, e.g. "maxwell@macksie.com".
+    pub identity_id: String,
+    /// The authorized personal hostname, e.g. "maxwell.macksie.com".
+    pub hostname: String,
+}
+
+/// A signed authorization proving that a node may serve a specific hostname.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostnameAuthorization {
+    pub identity_id: String,
+    pub hostname: String,
+    pub node_key_id: String,
+    pub issued_at_unix: u64,
+    pub expires_at_unix: u64,
+    pub permissions: Vec<String>,
+    pub signature_base64: String,
+}
+
+/// The narrow permission required to serve a public profile.
+pub const PERMISSION_SERVE_PUBLIC_PROFILE: &str = "serve_public_profile";
+
+/// Current status of a connector session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ConnectorState {
+    /// Connector is starting up.
+    Connecting,
+    /// Connector is live and routing traffic.
+    Online,
+    /// Connector is draining before shutdown.
+    Draining,
+    /// Connector has stopped; hostname is unreachable.
+    Offline,
+    /// Connector encountered a fatal error.
+    Failed { reason: String },
+}
+
+/// A live connector session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectorSession {
+    pub session_id: String,
+    pub identity: NodeIdentity,
+    pub state: ConnectorState,
+    pub connector_type: String,
+    pub started_at_unix: u64,
+}
+
+/// Connector health and status.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectorStatus {
+    pub session: Option<ConnectorSession>,
+    pub hostname_reachable: bool,
+    pub last_heartbeat_unix: Option<u64>,
+    pub error: Option<String>,
+}
+
+/// Node presence record — minimal public metadata.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodePresence {
+    pub identity_id: String,
+    pub hostname: String,
+    pub online: bool,
+    pub last_seen_unix: Option<u64>,
+}
+
+/// Revocation of a node's authorization to serve a hostname.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeRevocation {
+    pub identity_id: String,
+    pub hostname: String,
+    pub node_key_id: String,
+    pub revoked_at_unix: u64,
+    pub reason: String,
+    pub signature_base64: String,
+}
+
+/// A relay endpoint that nodes can connect to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelayEndpoint {
+    pub relay_id: String,
+    pub address: String,
+    pub protocol_version: u8,
+    pub tls_fingerprint_sha256: Option<String>,
+}
+
+/// Errors from connector operations.
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum ConnectorError {
+    #[error("hostname authorization is invalid or expired")]
+    Unauthorized,
+    #[error("connector credentials are missing")]
+    CredentialsMissing,
+    #[error("connector failed to start: {0}")]
+    StartFailed(String),
+    #[error("connector failed to stop: {0}")]
+    StopFailed(String),
+    #[error("credential rotation failed: {0}")]
+    RotationFailed(String),
+    #[error("connector is not running")]
+    NotRunning,
+}
+
+/// The NodeConnector trait — provider-neutral interface for publishing
+/// a personal node to the internet.
+///
+/// Implementations:
+/// - `CloudflareTunnelConnector` — Phase 1 (Maxwell VM proof)
+/// - `MacksieRelayConnector` — Phase 4 (Macksie-native relay)
+/// - `DirectConnector` — Future (direct IP, no relay)
+#[async_trait::async_trait]
+pub trait NodeConnector: Send + Sync {
+    /// Start the connector and establish a tunnel/relay session.
+    /// Returns the session details on success.
+    async fn start(&self) -> Result<ConnectorSession, ConnectorError>;
+
+    /// Stop the connector gracefully. The hostname becomes unreachable.
+    async fn stop(&self) -> Result<(), ConnectorError>;
+
+    /// Query the current connector status.
+    async fn status(&self) -> Result<ConnectorStatus, ConnectorError>;
+
+    /// Rotate connector credentials (e.g. tunnel token, relay key).
+    async fn rotate_credentials(&self) -> Result<(), ConnectorError>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -445,5 +584,77 @@ mod tests {
             merkle_root_hex: "abcdef0123456789".into(),
             signature_base64: "c2ln".into(),
         });
+    }
+
+    // -- Connector types --
+
+    #[test]
+    fn node_identity_round_trips() {
+        roundtrip(&NodeIdentity {
+            identity_id: "maxwell@macksie.com".into(),
+            hostname: "maxwell.macksie.com".into(),
+        });
+    }
+
+    #[test]
+    fn hostname_authorization_round_trips() {
+        roundtrip(&HostnameAuthorization {
+            identity_id: "maxwell@macksie.com".into(),
+            hostname: "maxwell.macksie.com".into(),
+            node_key_id: "dk-001".into(),
+            issued_at_unix: 1_700_000_000,
+            expires_at_unix: 1_700_100_000,
+            permissions: vec![PERMISSION_SERVE_PUBLIC_PROFILE.into()],
+            signature_base64: "c2ln".into(),
+        });
+    }
+
+    #[test]
+    fn connector_session_round_trips() {
+        for state in [
+            ConnectorState::Connecting,
+            ConnectorState::Online,
+            ConnectorState::Draining,
+            ConnectorState::Offline,
+            ConnectorState::Failed { reason: "tunnel error".into() },
+        ] {
+            roundtrip(&ConnectorSession {
+                session_id: "sess-1".into(),
+                identity: NodeIdentity {
+                    identity_id: "scarlett@macksie.com".into(),
+                    hostname: "scarlett.macksie.com".into(),
+                },
+                state,
+                connector_type: "cloudflare-tunnel".into(),
+                started_at_unix: 1_700_000_200,
+            });
+        }
+    }
+
+    #[test]
+    fn node_revocation_round_trips() {
+        roundtrip(&NodeRevocation {
+            identity_id: "maxwell@macksie.com".into(),
+            hostname: "maxwell.macksie.com".into(),
+            node_key_id: "dk-001".into(),
+            revoked_at_unix: 1_700_050_000,
+            reason: "hardware decommissioned".into(),
+            signature_base64: "c2ln".into(),
+        });
+    }
+
+    #[test]
+    fn relay_endpoint_round_trips() {
+        roundtrip(&RelayEndpoint {
+            relay_id: "relay-us-east-1".into(),
+            address: "wss://relay-east.macksie.com:4443".into(),
+            protocol_version: 1,
+            tls_fingerprint_sha256: Some("abc123".into()),
+        });
+    }
+
+    #[test]
+    fn serve_public_profile_permission_is_correct() {
+        assert_eq!(PERMISSION_SERVE_PUBLIC_PROFILE, "serve_public_profile");
     }
 }
