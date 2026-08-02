@@ -29,4 +29,5 @@ pub mod pic;
 pub mod plaza;
 pub mod protocol;
 pub mod sanctuary;
+pub mod signup;
 pub mod system;

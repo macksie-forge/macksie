@@ -33,6 +33,7 @@ use axum::{
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::Response,
+    routing::post,
 };
 use hyper_util::{
     rt::{TokioExecutor, TokioIo},
@@ -79,6 +80,13 @@ pub(crate) struct AppState {
     pub(crate) moderation: ModerationStore,
     pub(crate) appeals: AppealStore,
     pub(crate) outbox: OutboxStore,
+    /// The signup queue. Appended to by the public /api/v1/signup
+    /// route (no auth required, see `is_auth_exempt`); read by
+    /// Maxwell in his personal Zoho inbox via a forwarding script
+    /// when launch-day volume warrants it. Users do not receive email
+    /// from the Keeper; recovery is guardian-only per the locked
+    /// decision in `docs/GUARDIAN_CEREMONY_DESIGN.md` §10.
+    pub(crate) signup: routes::signup::SignupStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -162,6 +170,13 @@ pub async fn bind(
 
     let lan_ip = routes::system::local_ipv4();
 
+    // The signup queue is a plain JSONL file in the state directory.
+    // Loaded here (not in lib.rs) because the bind site already has the
+    // state_dir reference and the queue is part of the Keep's runtime
+    // state, not a cross-cutting concern.
+    let signup = routes::signup::SignupStore::load(state_dir.as_deref())
+        .map_err(|error| format!("Could not load signup queue: {error}"))?;
+
     let network = NetworkInfo {
         local_url: format!("http://{local_address}"),
         lan_enabled: config.lan_enabled,
@@ -199,6 +214,7 @@ pub async fn bind(
         moderation,
         appeals,
         outbox,
+        signup,
         network,
         federation,
         sibling_cache,
@@ -438,7 +454,18 @@ async fn wait_for_shutdown(mut shutdown: watch::Receiver<bool>) {
 /// is deliberately not layered — federation and pairing authenticate by
 /// signature and short-lived code instead of a shared LAN secret.
 fn build_local_router(state: Arc<AppState>) -> Router {
-    routes::system::router(state.clone())
+    // Signup lives outside the auth layer. The landing page at
+    // macksie.com posts waitlist entries here without a token;
+    // is_auth_exempt() keeps require_local_auth off this path. The
+    // queue file is 0600 and the Keep already rate-limits at the
+    // connection layer, so abuse is bounded without requiring
+    // authentication or per-IP accounting.
+    let public_routes = Router::new()
+        .route("/api/v1/signup", post(routes::signup::post_signup))
+        .with_state(state.clone());
+
+    public_routes
+        .merge(routes::system::router(state.clone()))
         .merge(routes::auth::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::kin::router(state.clone()))
@@ -463,6 +490,7 @@ fn is_auth_exempt(path: &str) -> bool {
         path,
         "/" | "/health"
             | "/api/v1/health"
+            | "/api/v1/signup"
             | "/iptv"
             | "/iptv/"
             | "/api/v1/federation/messages"
