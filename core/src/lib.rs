@@ -12,6 +12,7 @@ pub mod crypto;
 pub mod event_delivery;
 pub mod device;
 pub mod vault_crypto;
+pub mod vault_key_index;
 pub mod error;
 pub mod federation;
 pub mod files;
