@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Extractor for canonical data
 get_canonical() {
     node -e '
-    const fs=require("fs");let s=fs.readFileSync("web/maxwell-profile/site/assets/wards-data.js","utf8");
+    const fs=require("fs");let s=fs.readFileSync("web/shared/wards-data.js","utf8");
     s=s.replace(/^\s*(const|let|var|export)\s+\w+\s*=/,"module.exports=");
     const m=s.match(/\[[\s\S]*\]/);const w=eval(m[0]);
     w.forEach(x=>console.log(`${x.name}|${x.statusLabel}|${x.tagline}`));
