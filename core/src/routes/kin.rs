@@ -8,7 +8,7 @@ use crate::{
     },
     outbox::{
         KinPullRequest, KinPullResponse, OutboxDeliveryStatus, OutboxEntry, OutboxEventKind,
-        deliver_entry,
+        OutboxStatus, deliver_entry,
     },
     server::util::{ApiError, ApiResult, api_error, now_unix},
 };
@@ -18,7 +18,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -56,6 +56,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route(
             "/api/v1/kin/grants/{grant_id}/revoke",
             post(revoke_kin_grant),
+        )
+        .route(
+            "/api/v1/kin/grants/{grant_id}/revocation-status",
+            get(get_revocation_status),
         )
         .route("/api/v1/kin/revocations", get(list_kin_revocations))
         .route(
@@ -849,4 +853,119 @@ async fn end_kin_relationship(
         "delivered": if delivered_now { "remote" } else { "queued" },
         "outbox_entry": entry,
     })))
+}
+
+// ===== Revocation status =====
+
+#[derive(Serialize)]
+struct RevocationStatusResponse {
+    grant_id: String,
+    revoked: bool,
+    revocation_id: Option<String>,
+    revoked_at_unix: Option<u64>,
+    remote_delivery: Option<RevocationDeliveryStatus>,
+    honest_warning: &'static str,
+}
+
+#[derive(Serialize)]
+struct RevocationDeliveryStatus {
+    status: String,
+    delivered_at_unix: Option<u64>,
+    audience_identity: String,
+}
+
+const HONEST_REVOCATION_WARNING: &str =
+    "Revocation prevents future reads but cannot erase content already received.";
+
+/// Returns the authoritative revocation state for a specific grant. The
+/// response always includes `honest_warning` and never claims remote
+/// delivery without proof — if we can't prove the audience received it,
+/// we say "pending."
+async fn get_revocation_status(
+    State(state): State<Arc<AppState>>,
+    Path(grant_id): Path<String>,
+) -> ApiResult<RevocationStatusResponse> {
+    // Find the grant
+    let grants = state
+        .kin
+        .grants()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let grant = grants
+        .iter()
+        .find(|g| g.grant_id == grant_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Unknown Kin grant"))?;
+
+    // Check for a revocation
+    let revocations = state
+        .kin
+        .revocations()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let revocation = revocations.iter().find(|r| r.grant_id == grant_id);
+
+    let revoked = revocation.is_some();
+    let revocation_id = revocation.map(|r| r.revocation_id.clone());
+    let revoked_at_unix = revocation.map(|r| r.revoked_at_unix);
+
+    // Check outbox delivery status for the audience identity
+    let remote_delivery = if revoked {
+        let entries = state
+            .outbox
+            .pending_for_audience(&grant.audience_identity, 0)
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+        // Look for a delivered entry for this grant's revocation
+        let delivered = entries.iter().find(|e| {
+            e.kind == OutboxEventKind::Revocation
+                && e.payload
+                    .get("grant_id")
+                    .and_then(|v| v.as_str())
+                    == Some(&grant_id)
+                && e.status == OutboxStatus::Delivered
+        });
+
+        // Also check pending entries
+        let pending = entries.iter().find(|e| {
+            e.kind == OutboxEventKind::Revocation
+                && e.payload
+                    .get("grant_id")
+                    .and_then(|v| v.as_str())
+                    == Some(&grant_id)
+                && e.status == OutboxStatus::Pending
+        });
+
+        if let Some(entry) = delivered {
+            Some(RevocationDeliveryStatus {
+                status: "delivered".to_string(),
+                delivered_at_unix: entry.delivered_at_unix,
+                audience_identity: grant.audience_identity.clone(),
+            })
+        } else if pending.is_some() {
+            Some(RevocationDeliveryStatus {
+                status: "pending".to_string(),
+                delivered_at_unix: None,
+                audience_identity: grant.audience_identity.clone(),
+            })
+        } else if grant.audience_identity == state.identity.identity {
+            // Self-grant, no remote delivery needed
+            None
+        } else {
+            // Revoked but no outbox entry found — treat as pending (fail closed)
+            Some(RevocationDeliveryStatus {
+                status: "pending".to_string(),
+                delivered_at_unix: None,
+                audience_identity: grant.audience_identity.clone(),
+            })
+        }
+    } else {
+        None
+    };
+
+    Ok(Json(RevocationStatusResponse {
+        grant_id,
+        revoked,
+        revocation_id,
+        revoked_at_unix,
+        remote_delivery,
+        honest_warning: HONEST_REVOCATION_WARNING,
+    }))
 }

@@ -1,7 +1,5 @@
 use crate::{
-    melee::{
-        LeaderboardEntry, MeleeMatchResult, PlayerResult, ReplayEntry, Tournament,
-    },
+    melee::{LeaderboardEntry, MeleeMatchResult, PlayerResult, ReplayEntry, Tournament},
     server::{
         AppState,
         util::{ApiResult, api_error, now_unix, trusted_device_public_key},
@@ -58,18 +56,12 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
             "/api/v1/melee/matches/record",
             post(record_match_result_signed),
         )
-        .route(
-            "/api/v1/melee/tournaments",
-            get(list_tournaments),
-        )
+        .route("/api/v1/melee/tournaments", get(list_tournaments))
         .route(
             "/api/v1/melee/tournaments/join",
             post(join_tournament_signed),
         )
-        .route(
-            "/api/v1/melee/leaderboard/{game}",
-            get(get_leaderboard),
-        )
+        .route("/api/v1/melee/leaderboard/{game}", get(get_leaderboard))
         .with_state(state)
 }
 
@@ -268,11 +260,7 @@ async fn get_leaderboard(
     State(state): State<Arc<AppState>>,
     Path(game): Path<String>,
 ) -> ApiResult<Vec<LeaderboardEntry>> {
-    state
-        .melee
-        .leaderboard(&game)
-        .map(Json)
-        .map_err(internal)
+    state.melee.leaderboard(&game).map(Json).map_err(internal)
 }
 
 fn internal(error: String) -> (StatusCode, Json<serde_json::Value>) {

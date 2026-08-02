@@ -9,6 +9,7 @@ use crate::{
     crypto::DeviceKeys,
     error::AppResult,
     federation::SiblingDevice,
+    kin::{KinStore, Revocation},
     message::{MessageStore, StoredMessage},
     pairing::{PairingManager, TrustedDevice},
     server::AppState,
@@ -48,6 +49,7 @@ struct SyncPullProof<'a> {
 pub struct SyncPullResponse {
     pub messages: Vec<StoredMessage>,
     pub trusted_devices: Vec<TrustedDevice>,
+    pub revocations: Vec<Revocation>,
 }
 
 impl SyncPullRequest {
@@ -162,6 +164,7 @@ pub fn handle_pull(
     cache: &SiblingCache,
     messages: &MessageStore,
     pairing: &PairingManager,
+    kin: &KinStore,
 ) -> AppResult<SyncPullResponse> {
     let public_key = cache
         .public_key_for(&request.device_id)
@@ -169,9 +172,14 @@ pub fn handle_pull(
 
     request.verify(&public_key)?;
 
+    let revocations = kin
+        .revocations()
+        .map_err(|error| format!("Could not read revocations: {error}"))?;
+
     Ok(SyncPullResponse {
         messages: messages.list_since(request.since_unix)?,
         trusted_devices: pairing.trusted_devices()?,
+        revocations,
     })
 }
 
@@ -246,6 +254,10 @@ async fn pull_from_sibling(
         .pairing
         .merge_trusted_devices(payload.trusted_devices)?;
 
+    for revocation in payload.revocations {
+        let _ = state.kin.accept_revocation_trusted(revocation);
+    }
+
     Ok(now)
 }
 
@@ -254,6 +266,8 @@ mod tests {
     use super::*;
     use crate::crypto::load_or_create_device_keys;
     use tempfile::tempdir;
+
+    use crate::kin::KinStore;
 
     fn test_keys() -> DeviceKeys {
         let directory = tempdir().expect("temporary directory");
@@ -296,13 +310,17 @@ mod tests {
             "maxwell.macksie.com",
         )
         .expect("pairing manager");
+        let kin = KinStore::load_from_path(
+            tempdir().expect("tempdir").path().join("kin.json"),
+        )
+        .expect("kin store");
         let cache = SiblingCache::new("desktop".to_string());
 
         let keys = test_keys();
         let request =
             SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &keys).expect("sign request");
 
-        let error = handle_pull(&request, &cache, &messages, &pairing)
+        let error = handle_pull(&request, &cache, &messages, &pairing, &kin)
             .expect_err("unregistered sibling must be rejected");
 
         assert!(error.contains("Unknown sibling device"));
@@ -333,6 +351,11 @@ mod tests {
         )
         .expect("pairing manager");
 
+        let kin = KinStore::load_from_path(
+            tempdir().expect("tempdir").path().join("kin.json"),
+        )
+        .expect("kin store");
+
         let cache = SiblingCache::new("desktop".to_string());
 
         let phone_keys = test_keys();
@@ -349,10 +372,127 @@ mod tests {
             .expect("sign request");
 
         let response =
-            handle_pull(&request, &cache, &messages, &pairing).expect("handle known sibling");
+            handle_pull(&request, &cache, &messages, &pairing, &kin).expect("handle known sibling");
 
         assert_eq!(response.messages.len(), 1);
         assert_eq!(response.messages[0].body, "hello from desktop");
         assert!(response.trusted_devices.is_empty());
+    }
+
+    #[test]
+    fn handle_pull_includes_revocations_in_response() {
+        use crate::kin::{Grant, Revocation, KIN_PROTOCOL_VERSION};
+
+        let messages =
+            MessageStore::load_from_path(tempdir().expect("tempdir").path().join("messages.json"))
+                .expect("message store");
+        let pairing = PairingManager::load_from_path(
+            tempdir().expect("tempdir").path().join("trusted.json"),
+            "maxwell.macksie.com",
+        )
+        .expect("pairing manager");
+        let kin = KinStore::load_from_path(
+            tempdir().expect("tempdir").path().join("kin.json"),
+        )
+        .expect("kin store");
+
+        // Seed a grant
+        let grant = Grant {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            grant_id: "g-test-1".to_string(),
+            relationship_id: "rel-test-1".to_string(),
+            issuer_identity: "maxwell.macksie.com".to_string(),
+            audience_identity: "maxwell.macksie.com".to_string(),
+            capability: crate::kin::Capability::ComMessageSend,
+            resource_id: "test".to_string(),
+            audience_device_id: None,
+            not_before_unix: 100,
+            issued_at_unix: 100,
+            expires_at_unix: None,
+            constraints: std::collections::BTreeMap::new(),
+            signature: "sig".to_string(),
+        };
+        kin.accept_grant_trusted(grant).expect("seed grant");
+
+        // Seed a revocation
+        let revocation = Revocation {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            revocation_id: "rv-test-1".to_string(),
+            grant_id: "g-test-1".to_string(),
+            revoked_by_identity: "maxwell.macksie.com".to_string(),
+            revoked_at_unix: 200,
+            signature: "sig".to_string(),
+        };
+        kin.accept_revocation_trusted(revocation).expect("seed revocation");
+
+        let cache = SiblingCache::new("desktop".to_string());
+        let phone_keys = test_keys();
+        cache.replace(vec![SiblingDevice {
+            identity: "maxwell.macksie.com".to_string(),
+            device_id: "phone".to_string(),
+            address: "http://192.168.1.20:7332".to_string(),
+            public_key: phone_keys.public_key_base64(),
+            tls_certificate_sha256: None,
+            last_seen_unix: 1,
+        }]);
+
+        let request = SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &phone_keys)
+            .expect("sign request");
+
+        let response =
+            handle_pull(&request, &cache, &messages, &pairing, &kin).expect("handle known sibling");
+
+        assert_eq!(response.revocations.len(), 1);
+        assert_eq!(response.revocations[0].revocation_id, "rv-test-1");
+        assert_eq!(response.revocations[0].grant_id, "g-test-1");
+    }
+
+    #[test]
+    fn duplicate_revocation_is_idempotent() {
+        use crate::kin::{Grant, Revocation, KIN_PROTOCOL_VERSION};
+
+        let kin = KinStore::load_from_path(
+            tempdir().expect("tempdir").path().join("kin.json"),
+        )
+        .expect("kin store");
+
+        // Seed a grant
+        let grant = Grant {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            grant_id: "g-dup-1".to_string(),
+            relationship_id: "rel-dup-1".to_string(),
+            issuer_identity: "maxwell.macksie.com".to_string(),
+            audience_identity: "maxwell.macksie.com".to_string(),
+            capability: crate::kin::Capability::ComMessageSend,
+            resource_id: "test".to_string(),
+            audience_device_id: None,
+            not_before_unix: 100,
+            issued_at_unix: 100,
+            expires_at_unix: None,
+            constraints: std::collections::BTreeMap::new(),
+            signature: "sig".to_string(),
+        };
+        kin.accept_grant_trusted(grant).expect("seed grant");
+
+        let revocation = Revocation {
+            protocol_version: KIN_PROTOCOL_VERSION,
+            revocation_id: "rv-dup-1".to_string(),
+            grant_id: "g-dup-1".to_string(),
+            revoked_by_identity: "maxwell.macksie.com".to_string(),
+            revoked_at_unix: 200,
+            signature: "sig".to_string(),
+        };
+
+        // First application — should succeed
+        kin.accept_revocation_trusted(revocation.clone())
+            .expect("first revocation should succeed");
+
+        // Second application — should be rejected (duplicate), not panic
+        let result = kin.accept_revocation_trusted(revocation);
+        assert!(result.is_err());
+        assert!(
+            result.unwrap_err().contains("already exists"),
+            "duplicate should be detected as already exists"
+        );
     }
 }

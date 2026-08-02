@@ -217,10 +217,8 @@ mod tests {
     use super::*;
 
     fn temp_store() -> SanctuaryStore {
-        let path = std::env::temp_dir().join(format!(
-            "sanctuary-test-{}.json",
-            uuid::Uuid::new_v4()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("sanctuary-test-{}.json", uuid::Uuid::new_v4()));
         SanctuaryStore::load_from_path(path).unwrap()
     }
 
@@ -339,10 +337,8 @@ mod tests {
 
     #[test]
     fn policy_persists_across_reload() {
-        let path = std::env::temp_dir().join(format!(
-            "sanctuary-persist-{}.json",
-            uuid::Uuid::new_v4()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("sanctuary-persist-{}.json", uuid::Uuid::new_v4()));
         {
             let store = SanctuaryStore::load_from_path(path.clone()).unwrap();
             store
@@ -386,7 +382,9 @@ mod tests {
             })
             .unwrap();
 
-        store.remove_contact_from_allowlists("bob@example.com").unwrap();
+        store
+            .remove_contact_from_allowlists("bob@example.com")
+            .unwrap();
 
         let policy_a = store.get_policy("a@example.com");
         if let ContactPolicy::AllowList(ref allowed) = policy_a.contact_policy {

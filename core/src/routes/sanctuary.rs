@@ -43,15 +43,12 @@ struct SanctuarySibling {
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/sanctuary/status", get(get_sanctuary_status))
-        .route("/api/v1/sanctuary/policy", get(get_policy).put(update_policy))
         .route(
-            "/api/v1/sanctuary/check/discovery",
-            post(check_discovery),
+            "/api/v1/sanctuary/policy",
+            get(get_policy).put(update_policy),
         )
-        .route(
-            "/api/v1/sanctuary/check/contact",
-            post(check_contact),
-        )
+        .route("/api/v1/sanctuary/check/discovery", post(check_discovery))
+        .route("/api/v1/sanctuary/check/contact", post(check_contact))
         .route("/api/v1/sync/pull", post(post_sync_pull))
         .route(
             "/api/v1/files",
@@ -119,6 +116,7 @@ async fn post_sync_pull(
         &state.sibling_cache,
         &state.messages,
         &state.pairing,
+        &state.kin,
     )
     .map(Json)
     .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
@@ -335,8 +333,8 @@ async fn update_policy(
         policy.stream_policy = sp;
     }
 
-    policy.updated_at_unix = now_unix()
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    policy.updated_at_unix =
+        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
 
     state
         .sanctuary
@@ -371,10 +369,9 @@ async fn check_discovery(
     State(state): State<Arc<AppState>>,
     Json(request): Json<DiscoveryCheckRequest>,
 ) -> Json<DiscoveryCheckResponse> {
-    let discoverable = state.sanctuary.is_discoverable_by(
-        &request.target_identity,
-        request.caller_identity.as_deref(),
-    );
+    let discoverable = state
+        .sanctuary
+        .is_discoverable_by(&request.target_identity, request.caller_identity.as_deref());
     Json(DiscoveryCheckResponse { discoverable })
 }
 
@@ -393,9 +390,8 @@ async fn check_contact(
     State(state): State<Arc<AppState>>,
     Json(request): Json<ContactCheckRequest>,
 ) -> Json<ContactCheckResponse> {
-    let allowed =
-        state
-            .sanctuary
-            .can_receive_from(&request.target_identity, &request.sender_identity);
+    let allowed = state
+        .sanctuary
+        .can_receive_from(&request.target_identity, &request.sender_identity);
     Json(ContactCheckResponse { allowed })
 }

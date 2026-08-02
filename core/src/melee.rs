@@ -734,17 +734,17 @@ impl MeleeStore {
 
         for result in results.iter().filter(|r| r.game == game) {
             for player in &result.players {
-                let entry = map.entry(player.identity.clone()).or_insert_with(|| {
-                    LeaderboardEntry {
-                        identity: player.identity.clone(),
-                        game: game.to_string(),
-                        total_score: 0,
-                        matches_played: 0,
-                        wins: 0,
-                        losses: 0,
-                        draws: 0,
-                    }
-                });
+                let entry =
+                    map.entry(player.identity.clone())
+                        .or_insert_with(|| LeaderboardEntry {
+                            identity: player.identity.clone(),
+                            game: game.to_string(),
+                            total_score: 0,
+                            matches_played: 0,
+                            wins: 0,
+                            losses: 0,
+                            draws: 0,
+                        });
 
                 entry.total_score += player.score;
                 entry.matches_played += 1;
