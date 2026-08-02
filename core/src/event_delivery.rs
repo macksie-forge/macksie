@@ -240,7 +240,7 @@ impl EventDelivery for InProcessEventDelivery {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macksie_node_api::{GrantBody, RevocationBody};
+    use macksie_node_api::GrantBody;
     use std::sync::Arc;
 
     fn temp_kin_store() -> KinStore {

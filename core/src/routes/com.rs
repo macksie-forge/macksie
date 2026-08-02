@@ -80,10 +80,25 @@ async fn publish_key(
 ) -> ApiResult<SignedKeyPublication> {
     // A local caller may ask Core to publish its key, but it may not choose
     // which identity or device the signed publication claims to represent.
-    request.identity = state.identity.identity.clone();
-    request.device_id = state.device.device_id.to_string();
+    // H-05 Stage F: identity metadata read through the trait boundary.
+    request.identity = state
+        .identity_signer
+        .identity()
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    request.device_id = state
+        .identity_signer
+        .device_id()
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    // device_name is not yet on the IdentitySigner trait — read from
+    // the concrete field until the trait grows a metadata accessor.
     request.device_name = state.device.device_name.clone();
-    request.exchange_public_key_base64 = state.device_keys.exchange_public_key_base64();
+    request.exchange_public_key_base64 = state
+        .identity_signer
+        .exchange_public_key_base64()
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     state
         .key_exchange
         .publish(request, &state.device_keys)

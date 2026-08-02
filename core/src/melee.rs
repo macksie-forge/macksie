@@ -1,11 +1,10 @@
-//! Melee: netplay session announcements (public-facing name "Macksie
-//! Arcade" — see the modules list in the vision doc). Core never hosts or
-//! relays netplay traffic itself, and never touches ROMs — it only lets one
-//! of an identity's own trusted devices announce "I'm hosting a netplay
-//! session for game X at address Y" so that identity's other devices can
-//! find it without manually sharing an IP. The actual netplay connection
-//! (e.g. a RetroArch instance) is direct between players' own emulators;
-//! each player supplies their own ROM locally.
+//! Melee: netplay session announcements, match results, tournaments,
+//! leaderboards, and replay management (public-facing name "Macksie
+//! Arcade"). Core never hosts or relays netplay traffic itself, and
+//! never touches ROMs — it only lets one of an identity's own trusted
+//! devices announce sessions, report match results, and manage
+//! tournaments so that identity's other devices and friends can find
+//! and participate.
 //!
 //! Earlier vision notes described an "Arcade betting feature" and this
 //! comment used to point at it. **That direction is withdrawn** — see
@@ -14,8 +13,8 @@
 //! Bitcoin's place in Arcade is voluntary tips and server funding, kept
 //! structurally separate from outcomes.
 //!
-//! This module is session discovery, and is the foundation the Arcade room
-//! and presence layer extends.
+//! This module is session discovery, match result signing, tournament
+//! management, and leaderboard aggregation.
 
 use crate::error::AppResult;
 use crate::paths::state_dir;
@@ -161,35 +160,267 @@ struct MeleeSessionFile {
     sessions: Vec<MeleeSession>,
 }
 
+// ---------------------------------------------------------------------------
+// Match results
+// ---------------------------------------------------------------------------
+
+/// The outcome for one player in a match.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct PlayerResult {
+    pub identity: String,
+    pub score: u64,
+    pub outcome: MatchOutcome,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub enum MatchOutcome {
+    Win,
+    Loss,
+    Draw,
+}
+
+/// A signed match result — reported by the game mod after a match ends.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct MeleeMatchResult {
+    pub result_id: String,
+    pub session_id: String,
+    pub game: String,
+    pub players: Vec<PlayerResult>,
+    pub replay_hash: Option<String>,
+    pub signed_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct MatchResultProof<'a> {
+    protocol_version: u8,
+    result_id: &'a str,
+    session_id: &'a str,
+    game: &'a str,
+    players: &'a [PlayerResult],
+    replay_hash: &'a Option<String>,
+    signed_at_unix: u64,
+}
+
+impl MeleeMatchResult {
+    pub fn verify(&self, public_key_base64: &str) -> AppResult<()> {
+        let proof = serde_json::to_vec(&MatchResultProof {
+            protocol_version: 1,
+            result_id: &self.result_id,
+            session_id: &self.session_id,
+            game: &self.game,
+            players: &self.players,
+            replay_hash: &self.replay_hash,
+            signed_at_unix: self.signed_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize match result proof: {error}"))?;
+
+        verify_signature(&proof, &self.signature, public_key_base64)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tournaments
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub enum TournamentState {
+    Open,
+    InProgress,
+    Completed,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct Tournament {
+    pub tournament_id: String,
+    pub game: String,
+    pub creator_identity: String,
+    pub max_players: u32,
+    pub entry_fee_sats: Option<u64>,
+    pub state: TournamentState,
+    pub created_at_unix: u64,
+    pub players: Vec<String>,
+    pub results: Option<Vec<PlayerResult>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct TournamentAnnouncement {
+    pub tournament_id: String,
+    pub game: String,
+    pub creator_identity: String,
+    pub max_players: u32,
+    pub entry_fee_sats: Option<u64>,
+    pub created_at_unix: u64,
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+struct TournamentProof<'a> {
+    protocol_version: u8,
+    tournament_id: &'a str,
+    game: &'a str,
+    creator_identity: &'a str,
+    max_players: u32,
+    entry_fee_sats: &'a Option<u64>,
+    created_at_unix: u64,
+}
+
+impl TournamentAnnouncement {
+    pub fn verify(&self, public_key_base64: &str) -> AppResult<()> {
+        let proof = serde_json::to_vec(&TournamentProof {
+            protocol_version: 1,
+            tournament_id: &self.tournament_id,
+            game: &self.game,
+            creator_identity: &self.creator_identity,
+            max_players: self.max_players,
+            entry_fee_sats: &self.entry_fee_sats,
+            created_at_unix: self.created_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize tournament proof: {error}"))?;
+
+        verify_signature(&proof, &self.signature, public_key_base64)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Leaderboard
+// ---------------------------------------------------------------------------
+
+/// An aggregated leaderboard entry — one row per identity per game.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct LeaderboardEntry {
+    pub identity: String,
+    pub game: String,
+    pub total_score: u64,
+    pub matches_played: u32,
+    pub wins: u32,
+    pub losses: u32,
+    pub draws: u32,
+}
+
+// ---------------------------------------------------------------------------
+// Replay metadata (bytes live in Vault; this is the index entry)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct ReplayEntry {
+    pub replay_id: String,
+    pub session_id: String,
+    pub game: String,
+    pub blake3_hash: String,
+    pub size_bytes: u64,
+    pub stored_at_unix: u64,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct MeleeEventFile {
+    sessions: Vec<MeleeSession>,
+    results: Vec<MeleeMatchResult>,
+    tournaments: Vec<Tournament>,
+    replays: Vec<ReplayEntry>,
+}
+
 pub struct MeleeStore {
     path: PathBuf,
     /// One active session per host device — a device announcing again just
     /// replaces its own previous session, which is also how a device stops
     /// hosting one game and starts hosting another.
     sessions: Mutex<HashMap<String, MeleeSession>>,
+    results: Mutex<Vec<MeleeMatchResult>>,
+    tournaments: Mutex<HashMap<String, Tournament>>,
+    replays: Mutex<Vec<ReplayEntry>>,
     seen_requests: Mutex<HashMap<String, u64>>,
 }
 
 pub fn load_melee_store(base_dir: Option<&Path>) -> AppResult<MeleeStore> {
     let dir = state_dir(base_dir)?;
 
-    MeleeStore::load_from_path(dir.join("melee_sessions.json"))
+    MeleeStore::load_from_path(dir.join("melee.json"))
 }
 
 impl MeleeStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
-        let sessions = load_sessions(&path)?;
+        let event_file = load_event_file(&path)?;
 
         Ok(Self {
             path,
             sessions: Mutex::new(
-                sessions
+                event_file
+                    .sessions
                     .into_iter()
                     .map(|session| (session.host_device_id.clone(), session))
                     .collect(),
             ),
+            results: Mutex::new(event_file.results),
+            tournaments: Mutex::new(
+                event_file
+                    .tournaments
+                    .into_iter()
+                    .map(|t| (t.tournament_id.clone(), t))
+                    .collect(),
+            ),
+            replays: Mutex::new(event_file.replays),
             seen_requests: Mutex::new(HashMap::new()),
         })
+    }
+
+    fn save_event_file(&self) -> AppResult<()> {
+        let sessions: Vec<MeleeSession> = self
+            .sessions
+            .lock()
+            .map_err(|_| "Melee session lock failed".to_string())?
+            .values()
+            .cloned()
+            .collect();
+        let results = self
+            .results
+            .lock()
+            .map_err(|_| "Melee results lock failed".to_string())?
+            .clone();
+        let tournaments: Vec<Tournament> = self
+            .tournaments
+            .lock()
+            .map_err(|_| "Melee tournament lock failed".to_string())?
+            .values()
+            .cloned()
+            .collect();
+        let replays = self
+            .replays
+            .lock()
+            .map_err(|_| "Melee replay lock failed".to_string())?
+            .clone();
+
+        let file = MeleeEventFile {
+            sessions,
+            results,
+            tournaments,
+            replays,
+        };
+
+        let parent = self
+            .path
+            .parent()
+            .ok_or_else(|| format!("Invalid melee path: {}", self.path.display()))?;
+
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+
+        let text = serde_json::to_string_pretty(&file)
+            .map_err(|error| format!("Could not serialize melee events: {error}"))?;
+
+        let mut f = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(&self.path)
+            .map_err(|error| format!("Could not open {}: {error}", self.path.display()))?;
+
+        f.write_all(format!("{text}\n").as_bytes())
+            .map_err(|error| format!("Could not write {}: {error}", self.path.display()))?;
+
+        fs::set_permissions(&self.path, fs::Permissions::from_mode(0o600))
+            .map_err(|error| format!("Could not secure {}: {error}", self.path.display()))
     }
 
     /// Accept a signed LAN request exactly once and only near its signed
@@ -249,8 +480,8 @@ impl MeleeStore {
             .map_err(|_| "Melee session lock failed".to_string())?;
         sessions.insert(session.host_device_id.clone(), session.clone());
 
-        let snapshot: Vec<MeleeSession> = sessions.values().cloned().collect();
-        save_sessions(&self.path, &snapshot)?;
+        drop(sessions);
+        self.save_event_file()?;
 
         Ok(session)
     }
@@ -272,48 +503,278 @@ impl MeleeStore {
             .cloned()
             .collect())
     }
+
+    // -- Match results -------------------------------------------------------
+
+    pub fn record_match_result(
+        &self,
+        session_id: String,
+        game: String,
+        players: Vec<PlayerResult>,
+        replay_hash: Option<String>,
+        signed_at_unix: u64,
+        signature: String,
+    ) -> AppResult<MeleeMatchResult> {
+        if players.is_empty() {
+            return Err("Match result must have at least one player".to_string());
+        }
+
+        let result = MeleeMatchResult {
+            result_id: Uuid::new_v4().to_string(),
+            session_id,
+            game,
+            players,
+            replay_hash,
+            signed_at_unix,
+            signature,
+        };
+
+        let mut results = self
+            .results
+            .lock()
+            .map_err(|_| "Melee results lock failed".to_string())?;
+        results.push(result.clone());
+
+        drop(results);
+        self.save_event_file()?;
+
+        Ok(result)
+    }
+
+    pub fn list_match_results(&self, game: Option<&str>) -> AppResult<Vec<MeleeMatchResult>> {
+        let results = self
+            .results
+            .lock()
+            .map_err(|_| "Melee results lock failed".to_string())?;
+
+        Ok(results
+            .iter()
+            .filter(|r| game.map_or(true, |g| r.game == g))
+            .cloned()
+            .collect())
+    }
+
+    // -- Tournaments ---------------------------------------------------------
+
+    pub fn create_tournament(
+        &self,
+        game: String,
+        creator_identity: String,
+        max_players: u32,
+        entry_fee_sats: Option<u64>,
+        created_at_unix: u64,
+        signature: String,
+    ) -> AppResult<Tournament> {
+        let tournament = Tournament {
+            tournament_id: Uuid::new_v4().to_string(),
+            game,
+            creator_identity,
+            max_players,
+            entry_fee_sats,
+            state: TournamentState::Open,
+            created_at_unix,
+            players: Vec::new(),
+            results: None,
+        };
+
+        let mut tournaments = self
+            .tournaments
+            .lock()
+            .map_err(|_| "Melee tournament lock failed".to_string())?;
+        tournaments.insert(tournament.tournament_id.clone(), tournament.clone());
+
+        drop(tournaments);
+        self.save_event_file()?;
+
+        Ok(tournament)
+    }
+
+    pub fn join_tournament(
+        &self,
+        tournament_id: &str,
+        player_identity: String,
+    ) -> AppResult<Tournament> {
+        let mut tournaments = self
+            .tournaments
+            .lock()
+            .map_err(|_| "Melee tournament lock failed".to_string())?;
+
+        let tournament = tournaments
+            .get_mut(tournament_id)
+            .ok_or_else(|| "Unknown tournament".to_string())?;
+
+        if tournament.state != TournamentState::Open {
+            return Err("Tournament is not open for joining".to_string());
+        }
+        if tournament.players.len() >= tournament.max_players as usize {
+            return Err("Tournament is full".to_string());
+        }
+        if tournament.players.contains(&player_identity) {
+            return Err("Player already in tournament".to_string());
+        }
+
+        tournament.players.push(player_identity);
+
+        let result = tournament.clone();
+        drop(tournaments);
+        self.save_event_file()?;
+
+        Ok(result)
+    }
+
+    pub fn complete_tournament(
+        &self,
+        tournament_id: &str,
+        results: Vec<PlayerResult>,
+    ) -> AppResult<Tournament> {
+        let mut tournaments = self
+            .tournaments
+            .lock()
+            .map_err(|_| "Melee tournament lock failed".to_string())?;
+
+        let tournament = tournaments
+            .get_mut(tournament_id)
+            .ok_or_else(|| "Unknown tournament".to_string())?;
+
+        tournament.state = TournamentState::Completed;
+        tournament.results = Some(results);
+
+        let result = tournament.clone();
+        drop(tournaments);
+        self.save_event_file()?;
+
+        Ok(result)
+    }
+
+    pub fn get_tournament(&self, tournament_id: &str) -> AppResult<Tournament> {
+        let tournaments = self
+            .tournaments
+            .lock()
+            .map_err(|_| "Melee tournament lock failed".to_string())?;
+
+        tournaments
+            .get(tournament_id)
+            .cloned()
+            .ok_or_else(|| "Unknown tournament".to_string())
+    }
+
+    pub fn list_tournaments(&self, game: Option<&str>) -> AppResult<Vec<Tournament>> {
+        let tournaments = self
+            .tournaments
+            .lock()
+            .map_err(|_| "Melee tournament lock failed".to_string())?;
+
+        Ok(tournaments
+            .values()
+            .filter(|t| game.map_or(true, |g| t.game == g))
+            .cloned()
+            .collect())
+    }
+
+    // -- Replays -------------------------------------------------------------
+
+    pub fn store_replay(
+        &self,
+        session_id: String,
+        game: String,
+        blake3_hash: String,
+        size_bytes: u64,
+    ) -> AppResult<ReplayEntry> {
+        let entry = ReplayEntry {
+            replay_id: Uuid::new_v4().to_string(),
+            session_id,
+            game,
+            blake3_hash,
+            size_bytes,
+            stored_at_unix: now_unix()?,
+        };
+
+        let mut replays = self
+            .replays
+            .lock()
+            .map_err(|_| "Melee replay lock failed".to_string())?;
+        replays.push(entry.clone());
+
+        drop(replays);
+        self.save_event_file()?;
+
+        Ok(entry)
+    }
+
+    pub fn list_replays(&self, game: Option<&str>) -> AppResult<Vec<ReplayEntry>> {
+        let replays = self
+            .replays
+            .lock()
+            .map_err(|_| "Melee replay lock failed".to_string())?;
+
+        Ok(replays
+            .iter()
+            .filter(|r| game.map_or(true, |g| r.game == g))
+            .cloned()
+            .collect())
+    }
+
+    // -- Leaderboard ---------------------------------------------------------
+
+    pub fn leaderboard(&self, game: &str) -> AppResult<Vec<LeaderboardEntry>> {
+        let results = self
+            .results
+            .lock()
+            .map_err(|_| "Melee results lock failed".to_string())?;
+
+        let mut map: HashMap<String, LeaderboardEntry> = HashMap::new();
+
+        for result in results.iter().filter(|r| r.game == game) {
+            for player in &result.players {
+                let entry = map.entry(player.identity.clone()).or_insert_with(|| {
+                    LeaderboardEntry {
+                        identity: player.identity.clone(),
+                        game: game.to_string(),
+                        total_score: 0,
+                        matches_played: 0,
+                        wins: 0,
+                        losses: 0,
+                        draws: 0,
+                    }
+                });
+
+                entry.total_score += player.score;
+                entry.matches_played += 1;
+                match player.outcome {
+                    MatchOutcome::Win => entry.wins += 1,
+                    MatchOutcome::Loss => entry.losses += 1,
+                    MatchOutcome::Draw => entry.draws += 1,
+                }
+            }
+        }
+
+        let mut entries: Vec<LeaderboardEntry> = map.into_values().collect();
+        entries.sort_by(|a, b| b.total_score.cmp(&a.total_score));
+        Ok(entries)
+    }
 }
 
-fn load_sessions(path: &Path) -> AppResult<Vec<MeleeSession>> {
+fn load_event_file(path: &Path) -> AppResult<MeleeEventFile> {
     if !path.exists() {
-        return Ok(Vec::new());
+        return Ok(MeleeEventFile::default());
     }
 
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
-    let file: MeleeSessionFile = serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid melee session file {}: {error}", path.display()))?;
+    // Support both old (MeleeSessionFile) and new (MeleeEventFile) formats.
+    if let Ok(file) = serde_json::from_str::<MeleeEventFile>(&text) {
+        return Ok(file);
+    }
 
-    Ok(file.sessions)
-}
+    // Legacy format: sessions-only file.
+    let old: MeleeSessionFile = serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid melee file {}: {error}", path.display()))?;
 
-fn save_sessions(path: &Path, sessions: &[MeleeSession]) -> AppResult<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Invalid melee session path: {}", path.display()))?;
-
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-
-    let text = serde_json::to_string_pretty(&MeleeSessionFile {
-        sessions: sessions.to_vec(),
+    Ok(MeleeEventFile {
+        sessions: old.sessions,
+        ..MeleeEventFile::default()
     })
-    .map_err(|error| format!("Could not serialize melee sessions: {error}"))?;
-
-    let mut file = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
-
-    file.write_all(format!("{text}\n").as_bytes())
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
-
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
 }
 
 fn now_unix() -> AppResult<u64> {

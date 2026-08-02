@@ -44,6 +44,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/identity", get(get_identity))
         .route("/api/v1/device", get(get_device))
         .route("/api/v1/network", get(get_network))
+        .route("/api/v1/node/status", get(get_node_status))
         .route("/api/v1/notifications", get(list_notifications))
         .route(
             "/api/v1/notifications/{notification_id}/read",
@@ -188,6 +189,71 @@ async fn get_device(State(state): State<Arc<AppState>>) -> Json<Device> {
 
 pub(crate) async fn get_network(State(state): State<Arc<AppState>>) -> Json<NetworkInfo> {
     Json(state.network.clone())
+}
+
+/// Node status through the H-05 trait boundary: identity, content stats,
+/// authorization checkpoint, and delivery health — all read through the
+/// four trait adapters rather than the concrete stores. This proves the
+/// Keep can operate against a Node it talks to only via traits.
+async fn get_node_status(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Value> {
+    let identity = state
+        .identity_signer
+        .identity()
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let device_id = state
+        .identity_signer
+        .device_id()
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let signing_key = state
+        .identity_signer
+        .signing_public_key_base64()
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let content_count = state
+        .content_store
+        .list_metadata()
+        .await
+        .map(|list| list.len())
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let checkpoint = state
+        .authorization_query
+        .authorization_checkpoint()
+        .await
+        .ok();
+
+    let delivery_probe = state
+        .event_delivery
+        .deliver_checkpoint(macksie_node_api::SignedCheckpoint {
+            checkpoint_id: format!("probe-{}", crate::server::util::now_unix().unwrap_or(0)),
+            producer_identity: identity.clone(),
+            produced_at_unix: crate::server::util::now_unix().unwrap_or(0),
+            grant_count: 0,
+            revocation_count: 0,
+            merkle_root_hex: String::new(),
+            signature_base64: String::new(),
+        })
+        .await
+        .ok();
+
+    Ok(Json(json!({
+        "identity": identity,
+        "device_id": device_id,
+        "signing_key_prefix": signing_key.chars().take(8).collect::<String>(),
+        "content_objects": content_count,
+        "authorization_checkpoint": checkpoint.map(|cp| json!({
+            "checkpoint_id": cp.checkpoint_id,
+            "grant_count": cp.grant_count,
+            "revocation_count": cp.revocation_count,
+            "merkle_root_hex": cp.merkle_root_hex,
+        })),
+        "event_delivery_healthy": delivery_probe.is_some(),
+    })))
 }
 
 pub(crate) fn local_ipv4() -> Option<String> {
