@@ -83,7 +83,7 @@ async fn session_request(
 
     // Verify the device is known (self or trusted device).
     let device_public_key = if request.device_id == state.device.device_id.to_string() {
-        state.device_keys.public_key_base64()
+        state.signing_public_key().await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
     } else {
         trusted_device_public_key(&state, &request.device_id)?
     };
@@ -129,7 +129,7 @@ async fn session_request(
     });
     let grant_bytes =
         serde_json::to_vec(&grant_proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    grant.keep_signature = state.device_keys.sign_base64(&grant_bytes);
+    grant.keep_signature = state.sign_bytes(&grant_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -224,7 +224,7 @@ async fn portrait_read(
     });
     let proof_bytes =
         serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    record.keep_signature = state.device_keys.sign_base64(&proof_bytes);
+    record.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -297,7 +297,7 @@ async fn chronicle_publish(
     });
     let proof_bytes =
         serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    entry.keep_signature = state.device_keys.sign_base64(&proof_bytes);
+    entry.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -418,7 +418,7 @@ async fn vault_save(
     });
     let proof_bytes =
         serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    response_payload.keep_signature = state.device_keys.sign_base64(&proof_bytes);
+    response_payload.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -587,7 +587,7 @@ async fn temporary_party(
     });
     let proof_bytes =
         serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    response_payload.keep_signature = state.device_keys.sign_base64(&proof_bytes);
+    response_payload.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -687,7 +687,7 @@ async fn sanctuary_policy(
     });
     let proof_bytes =
         serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    policy.keep_signature = state.device_keys.sign_base64(&proof_bytes);
+    policy.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -738,7 +738,7 @@ async fn treasury_request(
     });
     let proof_bytes =
         serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    receipt.keep_signature = state.device_keys.sign_base64(&proof_bytes);
+    receipt.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
