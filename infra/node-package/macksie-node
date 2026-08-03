@@ -204,11 +204,17 @@ cmd_claim() {
         exit 1
     fi
 
+    # Start the public profile service (safe — has ConditionPathExists=claimed)
+    systemctl enable macksie-node-public-profile.service 2>/dev/null || true
+    systemctl start macksie-node-public-profile.service 2>/dev/null || true
+
     echo ""
     echo "=== NODE CLAIMED ==="
     echo "  Identity: $identity_name"
     echo "  Service:  $(systemctl is-active macksie-core.service)"
+    echo "  Profile:  $(systemctl is-active macksie-node-public-profile.service 2>/dev/null || echo 'inactive')"
     echo "  Health:   curl http://127.0.0.1:7331/health"
+    echo "  Profile:  curl http://127.0.0.1:8080/"
     echo ""
     echo "The node is now running with a starter identity (.macksie.local)."
     echo "Register with a Directory to get a federated name."
@@ -226,6 +232,7 @@ cmd_stop() {
     systemctl stop macksie-core.service 2>/dev/null || true
     systemctl stop macksie-node-unclaimed.service 2>/dev/null || true
     systemctl stop macksie-node-bootstrap.service 2>/dev/null || true
+    systemctl stop macksie-node-public-profile.service 2>/dev/null || true
 }
 
 cmd_restart() {
@@ -281,9 +288,11 @@ cmd_remove() {
     systemctl disable macksie-core.service 2>/dev/null || true
     systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
     systemctl disable macksie-node-bootstrap.service 2>/dev/null || true
+    systemctl disable macksie-node-public-profile.service 2>/dev/null || true
     rm -f /etc/systemd/system/macksie-core.service
     rm -f /etc/systemd/system/macksie-node-unclaimed.service
     rm -f /etc/systemd/system/macksie-node-bootstrap.service
+    rm -f /etc/systemd/system/macksie-node-public-profile.service
     rm -f /usr/local/bin/macksie-core
     rm -f /usr/local/bin/macksie-core.prev
     rm -rf /usr/local/lib/macksie-node
@@ -317,9 +326,11 @@ cmd_purge() {
     systemctl disable macksie-core.service 2>/dev/null || true
     systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
     systemctl disable macksie-node-bootstrap.service 2>/dev/null || true
+    systemctl disable macksie-node-public-profile.service 2>/dev/null || true
     rm -f /etc/systemd/system/macksie-core.service
     rm -f /etc/systemd/system/macksie-node-unclaimed.service
     rm -f /etc/systemd/system/macksie-node-bootstrap.service
+    rm -f /etc/systemd/system/macksie-node-public-profile.service
     rm -f /usr/local/bin/macksie-core
     rm -f /usr/local/bin/macksie-core.prev
     rm -rf /usr/local/lib/macksie-node

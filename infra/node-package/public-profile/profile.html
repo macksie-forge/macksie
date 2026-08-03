@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maxwell — Keeper of Macksie</title>
+<meta name="description" content="Maxwell's personal Macksie node. User-owned, local-first, open source.">
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root {
+  color-scheme: dark;
+  --void: #0a0a0a;
+  --signal: #f2c230;
+  --signal-dim: #b8941f;
+  --paper: #eee9dc;
+  --muted: #8a8d86;
+  --surface: #141414;
+  --border: rgba(242,194,48,0.15);
+  --live: #4a9c3d;
+  --progress: #c48a2a;
+  --foretold: #5a5d56;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  background: var(--void);
+  color: var(--paper);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+a { color: var(--signal); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+/* ── Header ─────────────────────────────────────── */
+header {
+  text-align: center;
+  padding: 3rem 0 2rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2rem;
+}
+.crown { font-size: 2.4rem; margin-bottom: 0.5rem; }
+h1 {
+  font-size: 2rem;
+  color: var(--signal);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.25rem;
+}
+.handle {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 1rem;
+}
+.tagline {
+  font-size: 0.95rem;
+  color: var(--paper);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+/* ── Node status ────────────────────────────────── */
+.node-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-top: 1.5rem;
+  background: var(--surface);
+}
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--foretold);
+}
+.dot.online { background: var(--live); animation: pulse 2s infinite; }
+.dot.offline { background: #9c3d3d; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── About ──────────────────────────────────────── */
+.about {
+  margin-bottom: 2.5rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.about h2 {
+  color: var(--signal);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.75rem;
+}
+.about p {
+  font-size: 0.9rem;
+  color: var(--paper);
+  margin-bottom: 0.5rem;
+}
+.about p:last-child { margin-bottom: 0; }
+
+/* ── Wards ──────────────────────────────────────── */
+.wards-title {
+  color: var(--signal);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.ward {
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.ward-info { flex: 1; }
+.ward-name {
+  font-size: 1rem;
+  color: var(--signal);
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+}
+.ward-tagline {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.ward-badge {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.6rem;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  align-self: center;
+}
+.badge-live { background: rgba(74,156,61,0.15); color: var(--live); border: 1px solid rgba(74,156,61,0.3); }
+.badge-progress { background: rgba(196,138,42,0.15); color: var(--progress); border: 1px solid rgba(196,138,42,0.3); }
+.badge-foretold { background: rgba(90,93,86,0.15); color: var(--muted); border: 1px solid rgba(90,93,86,0.3); }
+
+/* ── Footer ─────────────────────────────────────── */
+footer {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+footer p { margin-bottom: 0.5rem; }
+.footer-rule {
+  color: var(--signal-dim);
+  font-style: italic;
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="crown">👑</div>
+  <h1>Maxwell</h1>
+  <div class="handle">@macksie1984</div>
+  <div class="tagline">No overlords. Small Crowns. Free people. Open code.</div>
+  <div class="node-status">
+    <span class="dot {{STATUS_CLASS}}" id="status-dot"></span>
+    <span id="status-text">{{STATUS_TEXT}}</span>
+  </div>
+</header>
+
+<section class="about">
+  <h2>Keeper of Macksie</h2>
+  <p>Macksie is a <strong>user-owned personal internet backbone</strong> — a desktop
+  application that functions as your own sovereign network. Identity, relationships,
+  encrypted storage, and mesh communication all run on <em>your</em> hardware, under
+  <em>your</em> control. No platform. No algorithm. No overlords.</p>
+  <p>This page is served directly from Maxwell's physical Macksie node. It exists only
+  while the node is running. There is no cached copy, no static mirror, and no
+  cloud-hosted fallback. If you can read this, the node is alive.</p>
+</section>
+
+<div class="wards-title">Wards</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Manor</div>
+    <div class="ward-tagline">Your digital home and front door.</div>
+  </div>
+  <span class="ward-badge badge-live">Live</span>
+</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Portrait</div>
+    <div class="ward-tagline">Photos, albums, and a gallery worth keeping.</div>
+  </div>
+  <span class="ward-badge badge-progress">In Development</span>
+</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Chronicle</div>
+    <div class="ward-tagline">News, aggregated and ranked by the community.</div>
+  </div>
+  <span class="ward-badge badge-progress">In Development</span>
+</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Harp</div>
+    <div class="ward-tagline">Music, podcasts and radio, owned by the makers.</div>
+  </div>
+  <span class="ward-badge badge-progress">In Development</span>
+</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Ivy</div>
+    <div class="ward-tagline">Short moving pictures, thirty seconds at a time.</div>
+  </div>
+  <span class="ward-badge badge-foretold">Coming Soon</span>
+</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Forge</div>
+    <div class="ward-tagline">Self-hosted git, one repo per identity.</div>
+  </div>
+  <span class="ward-badge badge-progress">In Development</span>
+</div>
+
+<div class="ward">
+  <div class="ward-info">
+    <div class="ward-name">Treasury</div>
+    <div class="ward-tagline">Noncustodial Lightning payments, threaded through all.</div>
+  </div>
+  <span class="ward-badge badge-foretold">Coming Soon</span>
+</div>
+
+<footer>
+  <p>Served from Maxwell's personal Macksie node · {{HOSTNAME}}</p>
+  <p class="footer-rule">The Keeper does not depend on the internet.</p>
+</footer>
+
+</div>
+</body>
+</html>

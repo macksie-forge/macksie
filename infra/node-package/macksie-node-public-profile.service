@@ -1,0 +1,48 @@
+[Unit]
+Description=Macksie Node — Public Profile Server (localhost:8080)
+Documentation=https://macksie.com
+After=macksie-core.service
+Wants=macksie-core.service
+ConditionPathExists=/var/lib/macksie-node/claimed
+
+[Service]
+Type=simple
+User=macksie-node
+Group=macksie-node
+Environment=HOME=/var/lib/macksie-node
+Environment=MACKSIE_PROFILE_DIR=/usr/local/lib/macksie-node/public-profile
+ExecStart=/usr/local/lib/macksie-node/public-profile-server
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+UMask=0077
+
+# Filesystem isolation
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/usr/local/lib/macksie-node/public-profile
+ReadWritePaths=/var/lib/macksie-node
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

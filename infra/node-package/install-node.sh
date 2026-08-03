@@ -164,6 +164,9 @@ echo "  Unclaimed srv:  ${EFFECTIVE_LIB_DIR}/unclaimed-server"
 echo "  Service (claimed):     ${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
 echo "  Service (unclaimed):   ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
 echo "  Service (bootstrap):   ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
+echo "  Service (profile):     ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-public-profile.service"
+echo "  Profile server:        ${EFFECTIVE_LIB_DIR}/public-profile-server"
+echo "  Profile HTML:          ${EFFECTIVE_LIB_DIR}/public-profile/"
 echo "  State:          $EFFECTIVE_STATE_DIR"
 echo "  Logs:           $EFFECTIVE_LOG_DIR"
 echo ""
@@ -225,8 +228,15 @@ echo "[4/7] Installing support scripts"
 
 run_or_dry install -m 755 -o root -g root "$SCRIPT_DIR/unclaimed-server" \
     "${EFFECTIVE_LIB_DIR}/unclaimed-server"
+run_or_dry install -m 755 -o root -g root "$SCRIPT_DIR/public-profile-server" \
+    "${EFFECTIVE_LIB_DIR}/public-profile-server"
 run_or_dry install -m 755 -o root -g root "$SCRIPT_DIR/macksie-node" \
     "${EFFECTIVE_BIN_DIR}/macksie-node"
+
+# Install profile HTML assets
+run_or_dry mkdir -p "${EFFECTIVE_LIB_DIR}/public-profile"
+run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/public-profile/profile.html" \
+    "${EFFECTIVE_LIB_DIR}/public-profile/profile.html"
 
 # ─── Step 5: Install systemd services ──────────────────────────────────────
 
@@ -238,6 +248,8 @@ run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-unclaimed.se
     "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
 run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-bootstrap.service" \
     "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
+run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-public-profile.service" \
+    "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-public-profile.service"
 
 # ─── Step 6: Enable and start services ─────────────────────────────────────
 
@@ -255,9 +267,14 @@ else
     if [[ "$NO_ENABLE" == false ]]; then
         systemctl enable macksie-core.service
         systemctl enable macksie-node-unclaimed.service
+        systemctl enable macksie-node-public-profile.service
     fi
     if [[ "$NO_START" == false ]]; then
         systemctl start macksie-node-unclaimed.service
+        # Start public profile if node is already claimed
+        if [[ -f "${EFFECTIVE_STATE_DIR}/claimed" ]]; then
+            systemctl start macksie-node-public-profile.service
+        fi
     fi
     # Re-enforce state directory permissions — systemd's StateDirectory=
     # may reset mode to 755 when creating/managing the directory.
