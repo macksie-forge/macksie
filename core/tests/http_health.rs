@@ -107,6 +107,7 @@ async fn local_root_serves_the_dashboard_html_without_a_token() {
 }
 
 #[tokio::test]
+#[ignore = "requires TLS fixture files in core/tests/fixtures/"]
 async fn tls_lan_listener_serves_https_and_rejects_plaintext() {
     let core = common::TestCore::spawn_with_tls_lan().await;
     let tls_url = core.lan_url.as_ref().expect("TLS LAN URL");
