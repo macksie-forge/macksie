@@ -141,14 +141,9 @@ identity keys.
 
 ## Protected-Account Privacy
 
-Scarlett's protected-account status is **private account policy**. It is never
-exposed through:
-
-- Public profile HTML or metadata
-- Address-registry responses
-- Offline status pages or error messages
-- Kin protocol messages visible to unrelated identities
-- Health check endpoints
+Scarlett's protected-account status is **private account policy**, never exposed
+through: public profile HTML/metadata, address-registry responses, offline pages,
+error messages, Kin messages to unrelated identities, or health check endpoints.
 
 External observers see only a personal node — they cannot determine why defaults
 are conservative or who holds guardian authority.
