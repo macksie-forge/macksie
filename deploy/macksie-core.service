@@ -1,5 +1,14 @@
+# OBSOLETE — This desktop user-level service is superseded by the canonical
+# bare-metal node package at infra/node-package/macksie-core.service.
+# Retained for reference only. Do not install on new systems.
+#
+# Classification: OBSOLETE
+# Replacement: infra/node-package/macksie-core.service
+# User: calling user (%) vs canonical macksie-node
+# State: ~/.config/macksie vs canonical /var/lib/macksie-node
+# ExecStart: %h/.local/bin/macksie-core vs canonical /usr/local/bin/macksie-core
 [Unit]
-Description=Macksie Core Personal Network Service
+Description=Macksie Core Personal Network Service — OBSOLETE (use infra/node-package/)
 After=network-online.target
 Wants=network-online.target
 

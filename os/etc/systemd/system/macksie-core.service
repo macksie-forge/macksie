@@ -1,3 +1,15 @@
+# OBSOLETE — This OS-image service is superseded by the canonical bare-metal
+# node package at infra/node-package/macksie-core.service. Retained for
+# reference only. Do not install on new bare-metal systems.
+#
+# Classification: OBSOLETE (for bare-metal deployments)
+# Replacement: infra/node-package/macksie-core.service
+# User: macksie vs canonical macksie-node
+# State: /var/lib/macksie vs canonical /var/lib/macksie-node
+# Unique retained behavior: OTA slot-based ExecStart, macksie-credentials.service,
+#   macksie-ensure-state ExecStartPre — these are OS-image-specific and not
+#   needed for bare-metal node packaging.
+#
 # Macksie Core — hardened system service for Macksie OS.
 #
 # Based on deploy/macksie-core.service (the desktop unit) and hardened per
