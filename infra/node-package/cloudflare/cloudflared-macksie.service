@@ -14,11 +14,13 @@
 # stays in /var/lib/macksie-node/.cloudflared/ (not /root).
 
 [Unit]
-Description=Cloudflare Tunnel — macksie-megadesk (maxwell.macksie.com)
+Description=Cloudflare Tunnel — Macksie node public profile
 Documentation=https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 After=network-online.target macksie-node-public-profile.service
 Wants=network-online.target
 ConditionPathExists=/var/lib/macksie-node/.cloudflared/config.yml
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -29,6 +31,7 @@ ExecStart=/usr/local/bin/cloudflared tunnel --config /var/lib/macksie-node/.clou
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=15
+WatchdogSec=120
 UMask=0077
 
 # Filesystem isolation

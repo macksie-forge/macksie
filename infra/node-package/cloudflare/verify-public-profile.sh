@@ -97,7 +97,7 @@ check "Well-known has no private info" \
 
 echo ""
 
-# ── Health endpoint ────────────────────────────────────────────
+# ── Health endpoints ───────────────────────────────────────────
 echo "Health:"
 
 HEALTH=$(curl -sf http://127.0.0.1:8080/health 2>/dev/null || echo "")
@@ -110,6 +110,37 @@ check "Health reports service name" \
 
 check "Health reports node_online" \
     echo "$HEALTH" | grep -q "node_online"
+
+HEALTHZ=$(curl -sf http://127.0.0.1:8080/healthz 2>/dev/null || echo "")
+
+check "healthz responds" \
+    test -n "$HEALTHZ"
+
+check "healthz status is ok" \
+    echo "$HEALTHZ" | grep -q '"status": "ok"'
+
+check "healthz reports uptime" \
+    echo "$HEALTHZ" | grep -q "uptime_seconds"
+
+READYZ=$(curl -sf -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/readyz 2>/dev/null || echo "000")
+
+check "readyz responds (200 or 503)" \
+    test "$READYZ" = "200" -o "$READYZ" = "503"
+
+READYZ_BODY=$(curl -sf http://127.0.0.1:8080/readyz 2>/dev/null || \
+    curl -s http://127.0.0.1:8080/readyz 2>/dev/null || echo "")
+
+check "readyz has checks object" \
+    echo "$READYZ_BODY" | grep -q '"checks"'
+
+check "readyz reports node_claimed" \
+    echo "$READYZ_BODY" | grep -q "node_claimed"
+
+check "readyz reports core_reachable" \
+    echo "$READYZ_BODY" | grep -q "core_reachable"
+
+check "readyz reports identity_loadable" \
+    echo "$READYZ_BODY" | grep -q "identity_loadable"
 
 echo ""
 

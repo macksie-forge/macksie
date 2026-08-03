@@ -1,9 +1,11 @@
 [Unit]
 Description=Macksie Node — Public Profile Server (localhost:8080)
 Documentation=https://macksie.com
-After=macksie-core.service
-Wants=macksie-core.service
+After=network-online.target macksie-core.service
+Wants=network-online.target macksie-core.service
 ConditionPathExists=/var/lib/macksie-node/claimed
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -11,10 +13,14 @@ User=macksie-node
 Group=macksie-node
 Environment=HOME=/var/lib/macksie-node
 Environment=MACKSIE_PROFILE_DIR=/usr/local/lib/macksie-node/public-profile
+Environment=MACKSIE_STATE_DIR=/var/lib/macksie-node
+Environment=MACKSIE_IDENTITY_FILE=/var/lib/macksie-node/.config/macksie/identity.json
+EnvironmentFile=-/var/lib/macksie-node/profile.env
 ExecStart=/usr/local/lib/macksie-node/public-profile-server
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=10
+WatchdogSec=60
 UMask=0077
 
 # Filesystem isolation

@@ -4,6 +4,8 @@ Documentation=https://macksie.com
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/var/lib/macksie-node/claimed
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -16,6 +18,7 @@ ExecStart=/usr/local/bin/macksie-core
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
+WatchdogSec=120
 UMask=0077
 
 # Filesystem isolation
