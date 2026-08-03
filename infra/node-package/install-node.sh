@@ -1,124 +1,284 @@
 #!/usr/bin/env bash
-# install-node.sh — Install the Macksie node package on a Linux host.
+# install-node.sh — Install the canonical Macksie node package on a Linux host.
 #
 # Creates a dedicated system user, installs the binary, systemd services,
-# and unclaimed health server. The node starts in UNCLAIMED state — no
-# identity, no keys, no personal data.
+# management CLI, and unclaimed health server. The node starts in UNCLAIMED
+# state — no identity, no keys, no personal data.
 #
 # Must be run as root (or with sudo).
 #
-# Usage: sudo ./install-node.sh [--binary PATH] [--prefix /usr/local]
+# Usage:
+#   sudo ./install-node.sh [OPTIONS]
+#
+# Options:
+#   --binary PATH       Path to macksie-core binary (required)
+#   --root PATH         Alternate root prefix for testing (e.g. /tmp/test-install)
+#   --upgrade           Allow overwriting an existing installation
+#   --no-enable         Install but do not enable services
+#   --no-start          Install but do not start services
+#   --dry-run           Show what would be done without making changes
+#   --help              Show this help message
 
 set -euo pipefail
 
 BINARY_PATH=""
-PREFIX="/usr/local"
+ROOT_PREFIX=""
 NODE_USER="macksie-node"
 NODE_GROUP="macksie-node"
 STATE_DIR="/var/lib/macksie-node"
 LOG_DIR="/var/log/macksie-node"
+PREFIX="/usr/local"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+UPGRADE=false
+NO_ENABLE=false
+NO_START=false
+DRY_RUN=false
+
 usage() {
-    echo "Usage: $0 [--binary PATH] [--prefix /usr/local]"
-    echo ""
-    echo "  --binary PATH   Path to macksie-core binary (default: build from source)"
-    echo "  --prefix PATH   Installation prefix (default: /usr/local)"
+    cat <<'EOF'
+Usage: sudo ./install-node.sh [OPTIONS]
+
+Install the canonical Macksie bare-metal node package.
+
+Options:
+  --binary PATH       Path to pre-built macksie-core binary (required)
+  --root PATH         Alternate root prefix for testing (sets DESTDIR-style paths)
+  --upgrade           Allow overwriting an existing installation
+  --no-enable         Install but do not enable systemd services
+  --no-start          Install but do not start services
+  --dry-run           Show what would be done without making changes
+  --help              Show this help message
+
+Examples:
+  # Dry-run to verify what would happen
+  sudo ./install-node.sh --binary /path/to/macksie-core --dry-run
+
+  # Test install to alternate root
+  sudo ./install-node.sh --binary /path/to/macksie-core --root /tmp/test-node
+
+  # Production install
+  sudo ./install-node.sh --binary /path/to/macksie-core
+
+  # Upgrade existing installation
+  sudo ./install-node.sh --binary /path/to/macksie-core --upgrade
+EOF
     exit 1
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --binary) BINARY_PATH="$2"; shift 2 ;;
-        --prefix) PREFIX="$2"; shift 2 ;;
-        --help|-h) usage ;;
-        *) echo "Unknown option: $1"; usage ;;
+        --binary)    BINARY_PATH="$2"; shift 2 ;;
+        --root)      ROOT_PREFIX="$2"; shift 2 ;;
+        --upgrade)   UPGRADE=true; shift ;;
+        --no-enable) NO_ENABLE=true; shift ;;
+        --no-start)  NO_START=true; shift ;;
+        --dry-run)   DRY_RUN=true; shift ;;
+        --help|-h)   usage ;;
+        *)           echo "Unknown option: $1"; usage ;;
     esac
 done
 
-# Must be root
-if [[ $EUID -ne 0 ]]; then
+# Validate binary path
+if [[ -z "$BINARY_PATH" ]]; then
+    echo "ERROR: --binary PATH is required."
+    echo ""
+    usage
+fi
+
+if [[ ! -f "$BINARY_PATH" ]]; then
+    echo "ERROR: Binary not found at: $BINARY_PATH"
+    exit 1
+fi
+
+if [[ ! -x "$BINARY_PATH" ]]; then
+    echo "ERROR: Binary is not executable: $BINARY_PATH"
+    exit 1
+fi
+
+# Verify it looks like a real binary (basic ELF check)
+if ! file "$BINARY_PATH" | grep -q "ELF"; then
+    echo "ERROR: File does not appear to be a Linux ELF binary: $BINARY_PATH"
+    echo "  $(file "$BINARY_PATH")"
+    exit 1
+fi
+
+# Must be root (unless dry-run with root prefix testing)
+if [[ "$DRY_RUN" == false && $EUID -ne 0 ]]; then
     echo "ERROR: This script must be run as root (or with sudo)."
     exit 1
 fi
 
+# Compute effective paths with root prefix
+EFFECTIVE_STATE_DIR="${ROOT_PREFIX}${STATE_DIR}"
+EFFECTIVE_LOG_DIR="${ROOT_PREFIX}${LOG_DIR}"
+EFFECTIVE_BIN_DIR="${ROOT_PREFIX}${PREFIX}/bin"
+EFFECTIVE_LIB_DIR="${ROOT_PREFIX}${PREFIX}/lib/macksie-node"
+EFFECTIVE_SYSTEMD_DIR="${ROOT_PREFIX}/etc/systemd/system"
+
+# Check for existing installation
+EXISTING_INSTALL=false
+if [[ -f "${EFFECTIVE_BIN_DIR}/macksie-core" ]]; then
+    EXISTING_INSTALL=true
+fi
+
+if [[ "$EXISTING_INSTALL" == true && "$UPGRADE" == false ]]; then
+    echo "ERROR: An existing installation was found at ${EFFECTIVE_BIN_DIR}/macksie-core"
+    echo ""
+    echo "To upgrade, use: --upgrade"
+    echo "To do a fresh install, remove the existing installation first."
+    exit 1
+fi
+
 echo "=== Macksie Node Package Installer ==="
+echo ""
+echo "  Binary:     $BINARY_PATH"
 echo "  Prefix:     $PREFIX"
+echo "  Root:       ${ROOT_PREFIX:-/ (live)}"
 echo "  User:       $NODE_USER"
 echo "  State dir:  $STATE_DIR"
 echo "  Log dir:    $LOG_DIR"
+echo "  Upgrade:    $UPGRADE"
+echo "  Dry run:    $DRY_RUN"
 echo ""
 
-# 1. Create system user and group
-if ! id "$NODE_USER" &>/dev/null; then
-    echo "[1/6] Creating system user: $NODE_USER"
-    useradd --system --create-home --home-dir "$STATE_DIR" \
-        --shell /usr/sbin/nologin "$NODE_USER"
-else
-    echo "[1/6] System user $NODE_USER already exists — skipping"
-fi
-
-# 2. Create directories
-echo "[2/6] Creating directories"
-mkdir -p "$STATE_DIR/.config/macksie"
-mkdir -p "$STATE_DIR/.local/share/macksie"
-mkdir -p "$LOG_DIR"
-mkdir -p "$PREFIX/bin"
-mkdir -p "$PREFIX/lib/macksie-node"
-chmod 700 "$STATE_DIR/.config/macksie"
-chmod 700 "$STATE_DIR/.local/share/macksie"
-chown -R "$NODE_USER:$NODE_GROUP" "$STATE_DIR" "$LOG_DIR"
-
-# 3. Install binary
-if [[ -n "$BINARY_PATH" ]]; then
-    if [[ ! -f "$BINARY_PATH" ]]; then
-        echo "ERROR: Binary not found at $BINARY_PATH"
-        exit 1
-    fi
-    echo "[3/6] Installing binary from $BINARY_PATH"
-    install -m 755 -o root -g root "$BINARY_PATH" "$PREFIX/bin/macksie-core"
-else
-    # Build from source
-    REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-    if [[ ! -f "$REPO_ROOT/core/Cargo.toml" ]]; then
-        echo "ERROR: Cannot find core/Cargo.toml. Use --binary to specify a pre-built binary."
-        exit 1
-    fi
-    echo "[3/6] Building macksie-core from source"
-    (cd "$REPO_ROOT/core" && cargo build --release)
-    install -m 755 -o root -g root "$REPO_ROOT/core/target/release/macksie-core" \
-        "$PREFIX/bin/macksie-core"
-fi
-
-# 4. Install unclaimed health server and management command
-echo "[4/6] Installing support scripts"
-install -m 755 -o root -g root "$SCRIPT_DIR/unclaimed-server" \
-    "$PREFIX/lib/macksie-node/unclaimed-server"
-install -m 755 -o root -g root "$SCRIPT_DIR/macksie-node" \
-    "$PREFIX/bin/macksie-node"
-
-# 5. Install systemd services
-echo "[5/6] Installing systemd services"
-install -m 644 -o root -g root "$SCRIPT_DIR/macksie-core.service" \
-    /etc/systemd/system/macksie-core.service
-install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-unclaimed.service" \
-    /etc/systemd/system/macksie-node-unclaimed.service
-
-# 6. Enable services (unclaimed will start, claimed will wait for ConditionPathExists)
-echo "[6/6] Enabling services"
-systemctl daemon-reload
-systemctl enable macksie-core.service
-systemctl enable macksie-node-unclaimed.service
-systemctl start macksie-node-unclaimed.service
-
-# Write unclaimed marker (explicit — no claimed file means unclaimed)
-if [[ ! -f "$STATE_DIR/claimed" ]]; then
+if [[ "$EXISTING_INSTALL" == true ]]; then
+    echo "  Mode: UPGRADE — existing installation detected"
     echo ""
-    echo "=== NODE UNCLAIMED ==="
+fi
+
+# ─── Helper functions ───────────────────────────────────────────────────────
+
+run_or_dry() {
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  [dry-run] $*"
+        return 0
+    fi
+    "$@"
+}
+
+echo "Target paths:"
+echo "  Binary:         ${EFFECTIVE_BIN_DIR}/macksie-core"
+echo "  CLI:            ${EFFECTIVE_BIN_DIR}/macksie-node"
+echo "  Unclaimed srv:  ${EFFECTIVE_LIB_DIR}/unclaimed-server"
+echo "  Service (claimed):    ${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
+echo "  Service (unclaimed):  ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+echo "  State:          $EFFECTIVE_STATE_DIR"
+echo "  Logs:           $EFFECTIVE_LOG_DIR"
+echo ""
+
+# ─── Step 1: Create system user ────────────────────────────────────────────
+
+echo "[1/7] Creating system user"
+
+if id "$NODE_USER" &>/dev/null; then
+    echo "  System user $NODE_USER already exists — skipping"
+else
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  [dry-run] Would create system user: $NODE_USER"
+    else
+        useradd --system --no-create-home --shell /usr/sbin/nologin "$NODE_USER" || true
+        echo "  Created system user: $NODE_USER"
+    fi
+fi
+
+# ─── Step 2: Create directories ────────────────────────────────────────────
+
+echo "[2/7] Creating directories"
+
+run_or_dry mkdir -p "$EFFECTIVE_STATE_DIR/.config/macksie"
+run_or_dry mkdir -p "$EFFECTIVE_STATE_DIR/.local/share/macksie"
+run_or_dry mkdir -p "$EFFECTIVE_LOG_DIR"
+run_or_dry mkdir -p "$EFFECTIVE_BIN_DIR"
+run_or_dry mkdir -p "$EFFECTIVE_LIB_DIR"
+run_or_dry mkdir -p "$EFFECTIVE_STATE_DIR"
+
+if [[ "$DRY_RUN" == false ]]; then
+    chmod 700 "$EFFECTIVE_STATE_DIR"
+    chown -R "$NODE_USER:$NODE_GROUP" "$EFFECTIVE_STATE_DIR" "$EFFECTIVE_LOG_DIR"
+    echo "  Created and secured directories"
+else
+    echo "  [dry-run] Would create and secure directories"
+fi
+
+# ─── Step 3: Install binary ────────────────────────────────────────────────
+
+echo "[3/7] Installing binary"
+
+if [[ "$UPGRADE" == true && -f "${EFFECTIVE_BIN_DIR}/macksie-core" ]]; then
+    # Create backup of old binary
+    BACKUP_PATH="${EFFECTIVE_BIN_DIR}/macksie-core.prev"
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  [dry-run] Would backup existing binary to $BACKUP_PATH"
+    else
+        cp "${EFFECTIVE_BIN_DIR}/macksie-core" "$BACKUP_PATH"
+        echo "  Backed up existing binary to $BACKUP_PATH"
+    fi
+fi
+
+run_or_dry install -m 755 -o root -g root "$BINARY_PATH" "${EFFECTIVE_BIN_DIR}/macksie-core"
+
+# ─── Step 4: Install support scripts ───────────────────────────────────────
+
+echo "[4/7] Installing support scripts"
+
+run_or_dry install -m 755 -o root -g root "$SCRIPT_DIR/unclaimed-server" \
+    "${EFFECTIVE_LIB_DIR}/unclaimed-server"
+run_or_dry install -m 755 -o root -g root "$SCRIPT_DIR/macksie-node" \
+    "${EFFECTIVE_BIN_DIR}/macksie-node"
+
+# ─── Step 5: Install systemd services ──────────────────────────────────────
+
+echo "[5/7] Installing systemd services"
+
+run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-core.service" \
+    "${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
+run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-unclaimed.service" \
+    "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+
+# ─── Step 6: Enable and start services ─────────────────────────────────────
+
+echo "[6/7] Configuring systemd"
+
+if [[ "$DRY_RUN" == true ]]; then
+    echo "  [dry-run] Would reload systemd daemon"
+    echo "  [dry-run] Would enable macksie-core.service"
+    echo "  [dry-run] Would enable macksie-node-unclaimed.service"
+    if [[ "$NO_START" == false ]]; then
+        echo "  [dry-run] Would start macksie-node-unclaimed.service"
+    fi
+else
+    systemctl daemon-reload
+    if [[ "$NO_ENABLE" == false ]]; then
+        systemctl enable macksie-core.service
+        systemctl enable macksie-node-unclaimed.service
+    fi
+    if [[ "$NO_START" == false ]]; then
+        systemctl start macksie-node-unclaimed.service
+    fi
+fi
+
+# ─── Step 7: Summary ───────────────────────────────────────────────────────
+
+echo "[7/7] Installation complete"
+echo ""
+
+if [[ -f "${EFFECTIVE_STATE_DIR}/claimed" ]]; then
+    echo "  State: CLAIMED"
+else
+    echo "  State: UNCLAIMED"
+    echo ""
+    echo "  The node is running in unclaimed state. No identity, keys, or"
+    echo "  personal data have been created."
+    echo ""
     echo "  Health check: curl http://127.0.0.1:7331/health"
     echo "  Claim:        sudo macksie-node claim"
-    echo "  Status:       systemctl status macksie-node-unclaimed"
-    echo "  Logs:         journalctl -u macksie-node-unclaimed -f"
-    echo ""
-    echo "No identity, keys, or personal data have been created."
+    echo "  Status:       sudo macksie-node status"
+    echo "  Logs:         sudo macksie-node logs"
 fi
+
+echo ""
+echo "  Binary:     ${EFFECTIVE_BIN_DIR}/macksie-core"
+echo "  CLI:        ${EFFECTIVE_BIN_DIR}/macksie-node"
+echo "  State:      $EFFECTIVE_STATE_DIR"
+echo ""
