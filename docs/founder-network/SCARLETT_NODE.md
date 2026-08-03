@@ -12,34 +12,58 @@
 |-------|-------|
 | **Identity** | Scarlett |
 | **Domain** | scarlett.macksie.com |
-| **VM name** | macksie-scarlett |
-| **Host** | Always-on home server |
+| **Deployment** | Isolated bare-metal systemd service on macksie-server (Ubuntu 26.04) |
+| **Service account** | `macksie-scarlett` (dedicated Linux user) |
+| **Home directory** | `/home/macksie-scarlett/` |
+| **Config path** | `/home/macksie-scarlett/.config/macksie/` |
+| **State path** | `/home/macksie-scarlett/.local/share/macksie/` |
+| **Binary** | `/home/macksie-scarlett/.local/bin/macksie-core` or `/usr/local/bin/macksie-core` |
+| **Service** | `macksie-core.service` (system system service) |
+| **Host** | Always-on home server (macksie-server, 192.168.1.10) |
 | **Role** | Protected personal node · Founder node |
 | **Availability** | Expected online (always-on host) |
-| **Autostart** | Yes — VM starts with host |
+| **Autostart** | Yes — systemd `WantedBy=multi-user.target` |
 
 Scarlett's node is a protected personal node. It runs the same Macksie Core
 binary as every other node, but with additional publishing defaults and a
 guardian authority model.
 
+Node isolation is achieved through a dedicated service account with its own
+home directory, config path, state directory, keys, backup set, and network
+authorization — not through virtualization.
+
 ---
 
 ## Resource Allocation
 
-| Resource | Allocation |
-|----------|------------|
-| vCPU | 2 |
-| RAM | 2–4 GB (adjustable) |
-| System disk | 30–50 GB (qcow2, at `/home/maxwell/vms/images/macksie-scarlett.qcow2`) |
-| Network | Bridged or NAT with port forwarding for LAN (7332) and local (7331) |
+Scarlett's node shares the home server's resources with other services (Docker,
+etc.). Macksie Core is a lightweight Rust binary:
+
+| Resource | Available on Host | Notes |
+|----------|-------------------|-------|
+| CPU | AMD A4-5000, 4 cores | Shared with host services |
+| RAM | ~5.2 GB available | Shared with Docker and host OS |
+| Storage | 71 GB root + 1.8 TB `/storage` + 433 GB `/mnt/backup` | Config on root, data on `/storage` or dedicated path |
+| Network | Direct LAN access | Host networking (no VM bridge needed) |
 
 ---
 
 ## Operations
 
-All operations follow the same pattern as Maxwell's node (see
-[MAXWELL_NODE.md](MAXWELL_NODE.md)). Replace `macksie-maxwell` with
-`macksie-scarlett` in all `virsh` and `ssh` commands.
+Operations use `systemctl` on the home server, not `virsh`. Scarlett's node
+runs as a system-level systemd service under the `macksie-scarlett` service account.
+
+```bash
+# Service lifecycle (from macksie-server)
+ssh macksie-server "sudo systemctl start macksie-core"    # start (if service is system-wide)
+ssh macksie-server "sudo systemctl stop macksie-core"     # stop
+ssh macksie-server "sudo systemctl restart macksie-core"  # restart
+ssh macksie-server "systemctl status macksie-core"        # status
+ssh macksie-server "journalctl -u macksie-core -f"        # logs
+
+# Direct access as Scarlett's service account
+ssh macksie-server "sudo -u macksie-scarlett bash"
+```
 
 ---
 
@@ -89,7 +113,7 @@ events, revocable by Scarlett at any time.
 
 | Authority | Scope |
 |-----------|-------|
-| **VM maintenance** | Start, stop, reboot, resize, snapshot the VM |
+| **Service maintenance** | Start, stop, restart the systemd service, manage the host server |
 | **Signed updates** | Install Macksie Core updates that pass signature verification |
 | **Backups** | Create, store, and restore encrypted backups |
 | **Recovery assistance** | Help restore the node after failure (without accessing content) |
@@ -130,7 +154,7 @@ independently grantable and revocable:
 4. **Publishing** — The right to approve or deny content for public visibility.
    Publishing authority does not imply content access.
 
-5. **Node administration** — The right to manage the VM (start, stop, update,
+5. **Node administration** — The right to manage the service (start, stop, update,
    backup). Administration does not imply any data-level authority.
 
 No single party holds all five. Maxwell holds node-admin, backups, recovery,
@@ -152,16 +176,17 @@ are conservative or who holds guardian authority.
 
 ## Backup and Restore
 
-Same three-layer backup approach as Maxwell's node (see
-[MAXWELL_NODE.md](MAXWELL_NODE.md)), with these differences:
+Backup uses restic/rsync for config, state, and Vault data (no qcow2 snapshots —
+Scarlett's node is not a VM). Three-layer approach with these differences:
 
+- **No VM snapshots.** Config and state are backed up directly via restic/rsync.
 - **Encrypted data** is encrypted with a key Scarlett controls. Maxwell can
   store the backup but cannot decrypt it.
 - **Identity/config export** decryption key is held by Scarlett or in a sealed
   recovery kit.
-- **Restore**: Maxwell can restore the VM and system disk (node-administration
-  authority), but steps requiring decryption need Scarlett's keys. Maxwell
-  cannot complete a full restore alone.
+- **Restore**: Maxwell can reinstall the service and restore config files
+  (node-administration authority), but steps requiring decryption need
+  Scarlett's keys. Maxwell cannot complete a full restore alone.
 - **Backup metadata** (timestamps, sizes, checksums) is visible to Maxwell for
   operational purposes. Backup content is not.
 
@@ -171,7 +196,7 @@ Same three-layer backup approach as Maxwell's node (see
 
 Same protocol as Maxwell's node, with the constraint that Scarlett's encrypted
 data and identity keys must be transferred by Scarlett (or with Scarlett's
-keys). Maxwell can manage VM-level operations but cannot access data during
+keys). Maxwell can manage service-level operations but cannot access data during
 transit. Complete removal also revokes all guardian authorities associated
 with this node.
 
@@ -179,14 +204,24 @@ with this node.
 
 ## Autostart Configuration
 
-Same as Maxwell's node — VM autostarts with host, Macksie Core starts via
-systemd inside the VM.
+The systemd service starts automatically with the host:
+
+```bash
+sudo systemctl enable macksie-core
+```
+
+The service is configured with `WantedBy=multi-user.target` and waits for
+`network-online.target` before starting. The home server is always-on, so
+Scarlett's node is expected to be continuously available.
 
 ---
 
 ## Design Notes
 
-- The old test VM `macksie-scarlett-test` is preserved until proven.
+- Scarlett's node runs as a bare-metal systemd service, not a VM. Node
+  isolation is achieved through the dedicated service account.
+- The old test VM `macksie-scarlett-test` is preserved until founder nodes are
+  fully operational.
 - Guardian authority is enforced by the Kin protocol — no code path allows
   Maxwell to exceed his granted authorities.
 - Protected publishing defaults are node-local config, not part of the

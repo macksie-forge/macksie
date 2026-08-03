@@ -2,21 +2,21 @@
 
 **Date:** 2026-08-02
 **Auditor:** Qwen (automated, verified by Maxwell)
-**Purpose:** Determine virtualization readiness of all three physical hosts before provisioning founder nodes.
+**Purpose:** Determine deployment readiness of all three physical hosts before provisioning founder nodes.
 
 ---
 
 ## Summary
 
-| Host | Role | KVM | Libvirt | RAM Avail | Storage Avail | Verdict |
-|------|------|-----|---------|-----------|---------------|---------|
-| megadesk | Maxwell node host | ✅ | ✅ | ~10 GB | 112 GB SSD / 1.5 TB HDD | **READY** |
-| macksie-server | Scarlett node host | ❌ | ❌ | ~5.2 GB | 71 GB / 1.8 TB / 433 GB | **BLOCKED** |
-| laptop | Trinity node host | ✅ | ❌ | ~2.2 GB | 44 GB eMMC | **BLOCKED** |
+| Host | Role | KVM | Libvirt | RAM Avail | Storage Avail | Deployment | Verdict |
+|------|------|-----|---------|-----------|---------------|------------|---------|
+| megadesk | Maxwell node host | ✅ | ✅ | ~10 GB | 112 GB SSD / 1.5 TB HDD | VM (KVM/libvirt) | **READY** (VM) |
+| macksie-server | Scarlett node host | ❌ | ❌ | ~5.2 GB | 71 GB / 1.8 TB / 433 GB | Bare-metal systemd service | **READY** (bare-metal) |
+| laptop | Trinity node host | ✅ | ❌ | ~2.2 GB | 44 GB eMMC | Bare-metal systemd user service | **READY** (bare-metal) |
 
-**Bottom line:** Only megadesk is ready to host VMs today. The home server lacks KVM and libvirt entirely. The laptop lacks libvirt and has insufficient RAM for VM hosting.
+**Bottom line:** All three hosts are ready for their respective deployment models. Maxwell's node runs as a VM on megadesk (KVM/libvirt). Scarlett's node runs as an isolated bare-metal systemd service on the home server (no KVM needed). Trinity's node runs as a bare-metal systemd user service on the laptop (already running). Virtualization is an optional isolation mechanism, not a requirement for being a Macksie node.
 
-**Safe path:** Build all three founder VMs on megadesk first (Phase 2–4 proof of concept), then migrate Scarlett's node to the home server and Trinity's node to the laptop once those hosts are prepared.
+**Deployment plan:** Maxwell VM on megadesk, Scarlett bare-metal on home server, Trinity bare-metal on laptop. No migration needed — each node deploys directly to its permanent host.
 
 ---
 
@@ -139,21 +139,26 @@ With 10 GB RAM available and 112 GB SSD free, megadesk can host:
 | Ports | 22, 80, 81, 443, 8080, 8090, 8095, 8096, 8098, 8195, 8196, 46604 |
 | Running services | Docker (confirmed), likely Nginx/Caddy on 80/443 |
 
-### Blockers
+### Deployment Model: Bare-Metal Systemd Service
 
-1. **No KVM support** — `/dev/kvm` does not exist. The AMD A4-5000 has SVM capability but KVM modules are not loaded. This may be a BIOS setting (AMD-V disabled) or missing `kvm-amd` module.
-2. **No libvirt** — Not installed. Would need `apt install libvirt-daemon-system qemu-kvm`.
-3. **Low RAM** — 6.7 GB total with only ~5.2 GB available. Hosting a 2 GB VM would leave 3.2 GB for the host, which is tight given Docker is already running.
+No KVM or libvirt is needed. Scarlett's node runs as an isolated bare-metal systemd service with a dedicated service account. This is the correct deployment for this hardware:
 
-### Resolution Path
+- **Service account:** `macksie-scarlett` (dedicated Linux user)
+- **Home directory:** `/home/macksie-scarlett/`
+- **Config path:** `/home/macksie-scarlett/.config/macksie/`
+- **State path:** `/home/macksie-scarlett/.local/share/macksie/`
+- **Service:** `macksie-core.service` (system system service)
+- **Binary:** `/usr/local/bin/macksie-core` or `~/.local/bin/macksie-core`
 
-To make this host VM-ready:
-1. Check BIOS for AMD-V/SVM enablement
-2. `sudo modprobe kvm-amd` and verify `/dev/kvm` appears
-3. `sudo apt install libvirt-daemon-system qemu-kvm virtinst`
-4. Consider whether 6.7 GB RAM is sufficient for both Docker services and a VM
+The node boundaries (independent keys, storage, identity, backup, and network authorization) are enforced through the dedicated service account and filesystem isolation — not through virtualization.
 
-**Alternative:** Run Scarlett's node as a Docker container instead of a VM. This is lighter weight and may be more appropriate for this hardware.
+### Remaining Setup
+
+1. Install Tailscale: `curl -fsSL https://tailscale.com/install.sh | sh`
+2. Install WireGuard: `sudo apt install wireguard-tools`
+3. Create the `macksie-scarlett` service account
+4. Install Macksie Core binary
+5. Write and enable the systemd service unit
 
 ---
 
@@ -210,51 +215,57 @@ To make this host VM-ready:
 - Lid close likely triggers suspend — VM would go offline
 - Laptop is intermittently connected (travel, sleep, lid close)
 
-### Blockers
+### Deployment Model: Bare-Metal Systemd User Service
 
-1. **Low RAM** — 3.6 GB total. A 2 GB VM leaves only 1.6 GB for the host. The Xfce desktop + Macksie Core already uses 1.4 GB. This is insufficient for VM hosting.
-2. **No libvirt** — Not installed.
-3. **No Tailscale** — Not installed (needed for private networking).
-4. **Intermittent connectivity** — Laptop sleeps and travels.
+Trinity's node is **already running** bare-metal — `macksie-core` (PID 12399, port 17331) and `macksie` (PID 5594, port 7331) are active on the laptop. No virtualization is needed or appropriate for this hardware.
 
-### Resolution Path
+- **User:** `macksie` (existing laptop user)
+- **Config path:** `~/.config/macksie/`
+- **Service:** `macksie-core.service` (systemd user service)
+- **Binary:** `~/.local/bin/macksie-core`
+- **Intermittent connectivity:** The node must tolerate sleep, shutdown, travel, and intermittent connectivity. Systemd handles restart on wake.
 
-The laptop is better suited as a **direct Macksie node** (which it already is — macksie-core is running) rather than a VM host. Trinity's node may run as:
-- The existing bare-metal Macksie Core installation on the laptop, OR
-- A lightweight VM/container if RAM is upgraded
+### Remaining Setup
 
-For the founder network proof of concept, Trinity's VM should be hosted on megadesk and migrated to the laptop later.
+1. Install Tailscale (needed for private networking): `sudo dnf install tailscale`
+2. Install WireGuard: `sudo dnf install wireguard-tools`
+3. Verify Macksie Core is running as a proper systemd user service
+4. Enable linger: `loginctl enable-linger macksie`
 
 ---
 
 ## Recommendations
 
-### Phase 1 (Proof of Concept — all on megadesk)
+### Deployment Plan (Mixed Model)
 
-Build all three founder VMs on megadesk:
+Each founder node deploys directly to its permanent host using the appropriate deployment method:
 
-| VM | vCPU | RAM | Disk | Storage Location |
-|----|------|-----|------|------------------|
-| macksie-maxwell | 2 | 2 GB | 30 GB qcow2 | `/home/maxwell/vms/images/` |
-| macksie-scarlett | 2 | 2 GB | 30 GB qcow2 | `/home/maxwell/vms/images/` |
-| macksie-trinity | 2 | 2 GB | 30 GB qcow2 | `/home/maxwell/vms/images/` |
+| Node | Deployment | Host | Isolation |
+|------|-----------|------|-----------|
+| Maxwell | VM (KVM/libvirt) | megadesk | Full virtualization — 2 vCPU, 2–4 GB RAM, 30–50 GB qcow2 at `/home/maxwell/vms/images/` |
+| Scarlett | Bare-metal systemd service | macksie-server | Dedicated service account (`macksie-scarlett`), separate home/config/state directories |
+| Trinity | Bare-metal systemd user service | laptop | Existing `macksie` user, systemd user service (already running) |
 
-Total: 6 GB RAM, 90 GB disk — within megadesk's capacity.
+The required node boundaries are the same regardless of deployment method:
+- Independent Kin identity
+- Independent node and device keys
+- Independent networking keys
+- Separate service account (where applicable)
+- Separate storage
+- Separate Vault keys
+- Separate hostname authorization
+- Separate backup
+- Separate recovery policy
 
-### Phase 2 (Migration — when hosts are ready)
+### WireGuard and Tailscale Installation Required
 
-1. **Scarlett → macksie-server:** After KVM/libvirt installation on the home server (or Docker container alternative)
-2. **Trinity → laptop:** After RAM upgrade or as direct bare-metal Macksie node
-
-### WireGuard Installation Required
-
-All three hosts need WireGuard:
-- megadesk: `sudo dnf install wireguard-tools`
-- macksie-server: `sudo apt install wireguard-tools`
-- laptop: `sudo dnf install wireguard-tools`
+All three hosts need WireGuard and Tailscale:
+- megadesk: `sudo dnf install wireguard-tools` + Tailscale (already installed)
+- macksie-server: `sudo apt install wireguard-tools` + Tailscale (already installed)
+- laptop: `sudo dnf install wireguard-tools` + `sudo dnf install tailscale`
 
 ### Rollback
 
 - Tag `backup-before-repository-cleanup` marks the pre-cleanup state
 - No VMs are created or destroyed during documentation phase
-- Existing test VMs (`macksie-scarlett-test`, `macksie-dick-test`) are preserved until founder VMs are proven
+- Existing test VMs (`macksie-scarlett-test`, `macksie-dick-test`) are preserved until founder nodes are proven

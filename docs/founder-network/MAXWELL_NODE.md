@@ -22,6 +22,11 @@ Maxwell's node is the first founder node and the reference implementation for al
 personal-node operations. It runs Macksie Core as a systemd service inside a
 Debian 12 VM managed by KVM/libvirt on MegaDesk.
 
+**Note:** Maxwell is the only founder node using virtualization. This is a
+deployment choice enabled by MegaDesk's KVM/libvirt support — not a protocol
+requirement. Scarlett's and Trinity's nodes run as bare-metal systemd services
+on their respective hosts.
+
 ---
 
 ## Resource Allocation
@@ -182,11 +187,12 @@ enabled with `sudo systemctl enable macksie-core`. The service waits for
 ## Design Notes
 
 - Maxwell's node is the reference implementation. Once proven, Scarlett's and
-  Trinity's nodes follow the same pattern with their respective customizations.
-- The old test VM `macksie-scarlett-test` is preserved until founder VMs are
+  Trinity's nodes follow the same protocol patterns with their respective
+  bare-metal deployment customizations.
+- The old test VM `macksie-scarlett-test` is preserved until founder nodes are
   fully operational.
-- All three founder VMs are built on MegaDesk in Phase 1 (proof of concept),
-  then migrated to their permanent hosts.
+- Maxwell's VM is the only founder node using virtualization. Scarlett and
+  Trinity deploy directly to their permanent hosts as bare-metal services.
 
 ---
 

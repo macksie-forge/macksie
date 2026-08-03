@@ -192,7 +192,7 @@ GET  /registry/v1/public/{hostname}
 |-----------|-------------|
 | **Ingress layer** | Queries registry for every incoming request; proxies, 503s, or 404s |
 | **Directory** | May query registry to resolve identity → node for message routing |
-| **VM Template** | First-boot enrollment generates the signed authorization that gets submitted to the registry |
+| **Node Template** | First-boot enrollment generates the signed authorization that gets submitted to the registry |
 | **Kin protocol** | Hostname authorization is a Kin-signed grant; the registry records it but does not create it |
 | **Node offline page** | Rendered by the ingress layer based on registry state (503 for offline, 404 for unregistered) |
 

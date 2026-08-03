@@ -73,7 +73,6 @@ survives all of the following scenarios:
 | Scenario | Tailscale provides |
 |----------|-------------------|
 | Service restart | Remote access to restart Macksie Core |
-| VM reboot | Remote access to reboot the VM |
 | Host reboot | Remote access after the host comes back |
 | Internet interruption | Reconnection after ISP outage |
 | Remote reconnection | Access from outside the local network |

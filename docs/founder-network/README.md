@@ -1,6 +1,6 @@
 # Founder Network — Overview
 
-**Status: PROTOTYPE** — No founder VMs are provisioned yet. All documents in this
+**Status: PROTOTYPE** — No founder nodes are provisioned yet. All documents in this
 directory describe the design and build plan for the first real three-person
 Macksie network.
 
@@ -9,65 +9,62 @@ Macksie network.
 ## Purpose
 
 The founder network is the first real Macksie deployment: three independent
-personal nodes, each running Macksie Core on its own VM, communicating over
-the Kin protocol. It proves that the system works for real people on real
-hardware before anyone else joins.
+personal nodes, each running Macksie Core, communicating over the Kin protocol.
+It proves that the system works for real people on real hardware before anyone
+else joins.
 
 The three founders are:
 
-| Name | Address | Domain | VM | Physical Host | Role |
-|------|---------|--------|-----|---------------|------|
-| Maxwell | `maxwell @macksie.com` | `maxwell.macksie.com` | `macksie-maxwell` | MegaDesk (Dell OptiPlex 7010, Fedora 44 KDE, 16 GB RAM) | Creator, primary reference node |
-| Scarlett | `scarlett @macksie.com` | `scarlett.macksie.com` | `macksie-scarlett` | Home server (macksie-server, Ubuntu 26.04, AMD A4-5000) | Protected child identity, independent node |
-| Trinity | `trinity @macksie.com` | `trinity.macksie.com` | `macksie-trinity` | Laptop (Fedora 44 XFCE, Celeron N4120) | Ordinary adult identity, low-resource node |
+| Name | Address | Domain | Deployment | Physical Host | Role |
+|------|---------|--------|------------|---------------|------|
+| Maxwell | `maxwell @macksie.com` | `maxwell.macksie.com` | VM on MegaDesk (KVM/libvirt) | MegaDesk (Dell OptiPlex 7010, Fedora 44 KDE, 16 GB RAM) | Creator, primary reference node |
+| Scarlett | `scarlett @macksie.com` | `scarlett.macksie.com` | Bare-metal systemd service | Home server (macksie-server, Ubuntu 26.04, AMD A4-5000) | Protected child identity, independent node |
+| Trinity | `trinity @macksie.com` | `trinity.macksie.com` | Bare-metal systemd user service | Laptop (Fedora 44 XFCE, Celeron N4120) | Ordinary adult identity, low-resource node |
 
-Each founder runs their own personal node VM. Each node is an independent
+Each founder runs their own personal node. Each node is an independent
 Macksie Core instance with its own identity, keys, and state. No node depends
-on another node's hardware, filesystem, or private keys.
+on another node's hardware, filesystem, or private keys. Virtualization is an
+optional isolation mechanism — the required node boundaries are independent
+keys, storage, and identity, not virtual hardware.
 
 ---
 
 ## Build Phases
 
-### Phase 1 — Audit and Template (current)
+### Phase 1 — Audit and Node Template (current)
 
-- Audit all three physical hosts for virtualization readiness.
-- Design one identity-free VM template that can be cloned for each founder.
+- Audit all three physical hosts for deployment readiness.
+- Design one identity-free node template (VM template for Maxwell, bare-metal service template for Scarlett and Trinity).
 - Document the address registry and offline-page specifications.
 
 **Status:** Host audit complete. Template and registry designs written.
-No VMs exist yet.
+No nodes provisioned yet.
 
-### Phase 2 — Maxwell's Node
+### Phase 2 — Maxwell's Node (VM on MegaDesk)
 
-- Clone the template to create `macksie-maxwell` on MegaDesk.
+- Create the `macksie-maxwell` VM on MegaDesk using KVM/libvirt.
 - Generate identity, keys, and node enrollment on first boot.
 - Validate: Core starts, health checks pass, local API responds.
 
-### Phase 3 — Scarlett's Node
+### Phase 3 — Scarlett's Node (Bare-Metal on Home Server)
 
-- Clone the template to create `macksie-scarlett` on MegaDesk (temporary).
+- Provision Scarlett's node directly on the home server as a bare-metal systemd service.
+- Create dedicated service account (`macksie-scarlett`), install binary, write systemd service.
 - Independent identity generation — no shared state with Maxwell's node.
 - Validate: Kin relationship established, grants exchanged, E2EE messages flow.
 
-### Phase 4 — Trinity's Node
+### Phase 4 — Trinity's Node (Bare-Metal on Laptop)
 
-- Clone the template to create `macksie-trinity` on MegaDesk (temporary).
-- Independent identity generation.
+- Formalize Trinity's existing bare-metal Macksie Core installation as a proper systemd user service.
+- Independent identity generation (if not already done).
 - Validate: Trinity joins the network without inferring Scarlett's protected status.
 
 ### Phase 5 — Mail, Recovery, and Full Validation
 
 - Native Macksie messages between all three nodes.
 - Mail bridge prototype (SMTP interop, secondary priority).
-- Recovery drill: export one identity, restore to a clean VM, prove continuity.
+- Recovery drill: export one identity, restore to clean replacement hardware, prove continuity.
 - Run the 25 acceptance tests (see below).
-
-### Future — Migration to Permanent Hosts
-
-- Scarlett's node migrates to the home server once KVM/libvirt are installed.
-- Trinity's node migrates to the laptop once RAM is sufficient.
-- Both migrations require export/restore drills and continuity verification.
 
 ---
 
@@ -75,8 +72,8 @@ No VMs exist yet.
 
 | Document | Purpose | Status |
 |----------|---------|--------|
-| [HOST_AUDIT.md](HOST_AUDIT.md) | Virtualization readiness of all three physical hosts | Complete |
-| [VM_TEMPLATE.md](VM_TEMPLATE.md) | Identity-free VM template specification | Design Only |
+| [HOST_AUDIT.md](HOST_AUDIT.md) | Deployment readiness of all three physical hosts | Complete |
+| [VM_TEMPLATE.md](VM_TEMPLATE.md) | Identity-free node template specification (VM and bare-metal) | Design Only |
 | [ADDRESS_REGISTRY.md](ADDRESS_REGISTRY.md) | Central address registry design | Design Only |
 | [NODE_OFFLINE_PAGE.md](NODE_OFFLINE_PAGE.md) | Node offline and address-not-found page specification | Design Only |
 | [MAXWELL_NODE.md](MAXWELL_NODE.md) | Maxwell's personal node operations guide | Design Only |
@@ -147,9 +144,9 @@ network drill) and the surrounding H-series acceptance criteria.
 
 ### Migration and Export
 
-16. **Export and restore one identity node to a clean VM** — identity
+16. **Export and restore one identity node to a clean environment** — identity
     continuity verified through the Kin protocol, no ledger fork.
-17. **Maxwell's identity can move to a clean VM and roll back** — without
+17. **Maxwell's identity can move to a clean environment and roll back** — without
     ledger resurrection or identity fork.
 
 ### Security
@@ -181,7 +178,7 @@ network drill) and the surrounding H-series acceptance criteria.
 
 ## Existing Infrastructure
 
-Two test VMs already exist on MegaDesk and are preserved until founder VMs
+Two test VMs already exist on MegaDesk and are preserved until founder nodes
 are proven:
 
 | VM | Disk | Purpose |

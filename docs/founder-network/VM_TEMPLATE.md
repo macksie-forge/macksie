@@ -1,20 +1,36 @@
-# VM Template — Identity-Free Node Image
+# Node Template — Identity-Free Node Image
 
-**Status: DESIGN ONLY** — No template image exists yet. This document specifies
-what the template will include, what it must exclude, and how to clone it safely.
+**Status: DESIGN ONLY** — No template image or service template exists yet. This document specifies
+what the template will include, what it must exclude, and how to deploy it safely.
+
+---
+
+## Virtualization Is Optional
+
+Virtualization is an optional isolation and packaging mechanism. A Macksie node
+can run as a VM, a container, or a bare-metal systemd service. The required
+boundaries are independent keys, storage, and identity — not virtual hardware.
+Do not install virtualization on unsupported hardware.
+
+**Deployment model for the founder network:**
+- **Maxwell** — VM on MegaDesk (KVM/libvirt)
+- **Scarlett** — bare-metal systemd service on home server (Ubuntu 26.04)
+- **Trinity** — bare-metal systemd user service on laptop (Fedora 44 XFCE)
 
 ---
 
 ## Purpose
 
-One reusable, identity-free VM template is built once and cloned for each
+One reusable, identity-free node template is built once and deployed for each
 founder node. The template contains everything needed to run Macksie Core but
-nothing that identifies a specific person, device, or relationship. Each clone
+nothing that identifies a specific person, device, or relationship. Each node
 generates its own identity, keys, and configuration on first boot.
 
 The template is the foundation of the founder network build process (Phase 1).
 It ensures that no private key, identity, or configuration artifact is
 accidentally copied between nodes.
+
+The same identity-free principles apply regardless of deployment method (VM or bare-metal).
 
 ---
 
@@ -95,17 +111,21 @@ These items must be verified absent from the template image before any clone:
 
 ---
 
-## Safe Cloning Process
+## Safe Deployment Process
 
-These ten steps must be followed in order for each founder node:
+The deployment process differs by method. The identity-free principles are the same.
 
-### Step 1 — Create Clean Template
+### VM Deployment (Maxwell only)
+
+These steps apply to Maxwell's VM on MegaDesk:
+
+#### Step 1 — Create Clean Template
 
 Build the base image from a fresh Debian 12 install. Install Macksie Core,
 systemd units, health checks, update hooks, and backup hooks. Run the
 enrollment script in dry-run mode to verify it works without writing state.
 
-### Step 2 — Verify No Identity
+#### Step 2 — Verify No Identity
 
 ```bash
 # Inside the template VM
@@ -116,7 +136,7 @@ test ! -f ~/.config/macksie/core.json
 ls -la ~/.config/macksie/ 2>/dev/null  # should not exist or be empty
 ```
 
-### Step 3 — Verify No Private Keys
+#### Step 3 — Verify No Private Keys
 
 ```bash
 # Search entire filesystem for private key material
@@ -124,7 +144,7 @@ find / -name "*.pem" -o -name "*.key" -o -name "keys.json" 2>/dev/null
 # Should return nothing
 ```
 
-### Step 4 — Verify No Hostname Authorization
+#### Step 4 — Verify No Hostname Authorization
 
 ```bash
 # Check for signed hostname grants
@@ -133,7 +153,7 @@ grep -r "macksie.com" ~/.config/macksie/ 2>/dev/null
 # Should return nothing
 ```
 
-### Step 5 — Verify No Tunnel Credentials
+#### Step 5 — Verify No Tunnel Credentials
 
 ```bash
 # Check for Cloudflare, Tailscale, WireGuard configs
@@ -142,16 +162,16 @@ test ! -f /var/lib/tailscale/*
 test ! -f /etc/wireguard/*
 ```
 
-### Step 6 — Clone the Template
+#### Step 6 — Clone the Template
 
 ```bash
 # From the host
 virt-clone --original macksie-template \
-           --name macksie-<founder> \
-           --file /home/maxwell/vms/images/macksie-<founder>.qcow2
+           --name macksie-maxwell \
+           --file /home/maxwell/vms/images/macksie-maxwell.qcow2
 ```
 
-### Step 7 — Regenerate Machine IDs
+#### Step 7 — Regenerate Machine IDs
 
 ```bash
 # Inside the cloned VM, before first boot
@@ -160,16 +180,53 @@ systemd-machine-id-setup
 ssh-keygen -A  # regenerate SSH host keys
 ```
 
-### Step 8 — Generate Identity
+### Bare-Metal Deployment (Scarlett and Trinity)
+
+For bare-metal nodes, the deployment process is:
+
+#### Step 1 — Create Service Account
+
+```bash
+# On the target host (home server or laptop)
+sudo useradd -m -s /bin/bash macksie-scarlett  # or use existing user for Trinity
+```
+
+#### Step 2 — Install Binary
+
+```bash
+# As the service account user
+mkdir -p ~/.local/bin
+# Copy or install macksie-core binary
+# Verify binary signature against known release key
+```
+
+#### Step 3 — Write Systemd Service
+
+```bash
+# System service (Scarlett) or user service (Trinity)
+# After=network-online.target, Restart=on-failure
+# Hardened with sandbox directives
+```
+
+#### Step 4 — First-Boot Identity Generation
 
 ```bash
 # Run enrollment — generates identity, keys, node authorization
-sudo /usr/local/bin/macksie-enroll \
+/usr/local/bin/macksie-enroll \
   --name <founder-name> \
   --domain <founder>.macksie.com
 ```
 
-### Step 9 — Generate Independent Keys
+#### Step 5 — Register Addresses
+
+- The node signs a hostname authorization binding its identity public key
+  to `<founder>.macksie.com`.
+- The authorization is submitted to the address registry (when built).
+- Other nodes verify the authorization through the Kin protocol.
+
+### Common Steps (All Deployment Methods)
+
+#### Generate Independent Keys
 
 Enrollment generates all keys locally:
 - Ed25519 identity signing key (never leaves the node)
@@ -179,16 +236,23 @@ Enrollment generates all keys locally:
 
 All keys are encrypted at rest with the platform secret store.
 
-### Step 10 — Authorize Correct Identity and Hostname
+#### Authorize Correct Identity and Hostname
 
 - The node signs a hostname authorization binding its identity public key
   to `<founder>.macksie.com`.
 - The authorization is submitted to the address registry (when built).
 - Other nodes verify the authorization through the Kin protocol.
 
+#### Verify No Identity Leaked
+
+Same verification commands as above — confirm no template identity, keys,
+hostname authorization, or tunnel credentials are present before enrollment.
+
 ---
 
 ## Suggested Resources
+
+### VM Deployment (Maxwell only)
 
 | Resource | Allocation | Notes |
 |----------|------------|-------|
@@ -199,13 +263,23 @@ All keys are encrypted at rest with the platform secret store.
 | Network | virtio | Bridged or NAT with port forwarding |
 | Display | None (headless) | VMs are managed via SSH and systemd |
 
-### Port Assignments (inside VM)
+### Bare-Metal Deployment (Scarlett and Trinity)
+
+Bare-metal nodes share the host's resources. Macksie Core is a lightweight
+Rust binary that requires minimal resources:
+
+| Node | Host RAM | Host Storage | Notes |
+|------|----------|-------------|-------|
+| Scarlett | 6.7 GB (~5.2 GB available) | 71 GB root + 1.8 TB + 433 GB | Shares host with Docker and other services |
+| Trinity | 3.6 GB (~2.2 GB available) | 44 GB eMMC | Shares host with desktop environment |
+
+### Port Assignments (all deployment methods)
 
 | Port | Service | Exposure |
 |------|---------|----------|
 | 7331 | Macksie local API | Loopback only |
-| 7332 | Macksie LAN API | Bridged to host LAN |
-| 22 | SSH | Key-only, restricted source IPs |
+| 7332 | Macksie LAN API | Accessible on host LAN |
+| 22 | SSH | Key-only, restricted source IPs (VMs only; bare-metal uses host SSH) |
 
 ---
 
@@ -244,26 +318,44 @@ test "$(jq -r '.canonical_name' ~/.config/macksie/identity.json)" = "<expected-n
 
 ## Template Lifecycle
 
+### VM Template (Maxwell only)
+
 1. **Build** — create from fresh Debian 12 install, install Macksie, verify clean.
 2. **Freeze** — shut down, mark as template in libvirt (`virsh dumpxml` → save XML).
-3. **Clone** — one clone per founder (Maxwell, Scarlett, Trinity).
+3. **Clone** — one clone for Maxwell's VM.
 4. **Update** — when a new Macksie Core version ships, rebuild the template
-   from scratch (do not update in place). Old clones continue running with
+   from scratch (do not update in place). Existing nodes continue running with
    their own update hooks.
-5. **Deprecate** — old templates are deleted after all clones have been
+5. **Deprecate** — old templates are deleted after clones have been
    rebuilt or confirmed stable on the new version.
+
+### Bare-Metal Service Template (Scarlett and Trinity)
+
+1. **Document** — maintain the standard service account setup, binary installation, and systemd service file as a reproducible procedure.
+2. **Deploy** — follow the procedure for each bare-metal node.
+3. **Update** — when a new Macksie Core version ships, update the binary via the standard update hooks on each node independently.
 
 ---
 
 ## Rollback
 
+### VM Rollback (Maxwell only)
+
 If a clone fails during enrollment or produces an invalid state:
 
-1. Destroy the clone: `virsh destroy macksie-<founder> && virsh undefine macksie-<founder>`
-2. Delete the disk: `rm /home/maxwell/vms/images/macksie-<founder>.qcow2`
+1. Destroy the clone: `virsh destroy macksie-maxwell && virsh undefine macksie-maxwell`
+2. Delete the disk: `rm /home/maxwell/vms/images/macksie-maxwell.qcow2`
 3. Re-clone from the template and repeat enrollment.
 
-The template itself is never modified by the cloning process.
+### Bare-Metal Rollback (Scarlett and Trinity)
+
+If enrollment fails on a bare-metal node:
+
+1. Stop the service: `systemctl stop macksie-core` (or `systemctl --user stop macksie-core`)
+2. Remove generated state: `rm -rf ~/.config/macksie/`
+3. Re-run the enrollment script.
+
+The template itself is never modified by the deployment process.
 
 ---
 

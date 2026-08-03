@@ -22,7 +22,7 @@ encryption, access, and storage requirements:
 
 | Layer | Contents | Encryption | Stored by |
 |-------|----------|------------|-----------|
-| **System disk** | OS, Macksie Core binary, system config | Optional (snapshots are opaque qcow2) | Host operator |
+| **System disk** | OS, Macksie Core binary, system config | Optional (qcow2 snapshots for Maxwell; restic/rsync for Scarlett and Trinity) | Host operator |
 | **Identity and config** | keys.json, identity.json, device.json, core.json | Mandatory (identity owner's key) | Identity owner + remote |
 | **Encrypted user data** | Vault files, user content | Mandatory (Vault object keys) | Identity owner + replication peers |
 | **Machine-local runtime state** | Mesh peer cache, outbound event queue, local logs | None (ephemeral, not backed up) | Node only |
@@ -33,20 +33,21 @@ Kin continuity ledger when the node reconnects.
 
 ---
 
-## VM Snapshot Is NOT the Only Backup
+## System Disk Recovery
 
-A VM snapshot captures the system disk at a point in time. It does not
-capture:
+A system disk backup captures the OS, binary, and system config at a point
+in time. It does not capture:
 
-- The identity owner's private keys (unless they happen to be on disk at
-  snapshot time — which they are, but the snapshot itself must be encrypted).
-- Vault data that was written after the snapshot.
+- Vault data that was written after the backup.
 - Kin events that were queued but not yet dispatched.
 - The current state of the continuity ledger on peer nodes.
 
-A VM snapshot is a convenience for fast system-disk restore. It is not a
-complete backup. The identity/config export and encrypted data backup are
-independently required.
+**Maxwell (VM):** A qcow2 snapshot is a convenience for fast system-disk restore.
+**Scarlett and Trinity (bare-metal):** System disk recovery means reinstalling
+Macksie Core on the host and restoring config from the encrypted archive.
+
+A system disk backup is not a complete backup. The identity/config export and
+encrypted data backup are independently required.
 
 ---
 
@@ -56,7 +57,7 @@ independently required.
 |-----------|-------------|
 | Restore Maxwell independently | Without requiring Scarlett or Trinity |
 | Restore Scarlett independently | Without requiring Maxwell or Trinity |
-| Restore Trinity after laptop loss | On new hardware from remote backups |
+| Restore Trinity after laptop loss | On replacement hardware from remote backups |
 | Migrate to replacement hardware | Preserve identity across hosts |
 | Preserve identity continuity | Kin ledger confirms restored identity |
 | Revoke lost hardware | Old node cannot rejoin if found |
@@ -107,12 +108,13 @@ to a local directory without rejoining the Kin network.
 
 ### 4. Node Recovery
 
-**What:** Restoring a running Macksie Core node (the VM, the binary, the
+**What:** Restoring a running Macksie Core node (the service, the binary, the
 configuration) to operational state.
 
-**How:** System disk snapshot restore, or fresh VM provisioning + binary
-install + config import. The node reconnects to the Kin network and syncs
-state from the continuity ledger.
+**How:** For Maxwell: system disk snapshot restore or fresh VM provisioning +
+binary install + config import. For Scarlett and Trinity: reinstall Macksie
+Core on the host + config import. The node reconnects to the Kin network and
+syncs state from the continuity ledger.
 
 **Does NOT grant:** Identity recovery (config import ≠ key possession unless
 the keys are in the config backup). Node recovery without identity recovery
@@ -127,7 +129,7 @@ The following combinations are **never** allowed, by protocol design:
 | Constraint | Why |
 |------------|-----|
 | Address recovery does not auto-decrypt Vault | Reclaiming a domain does not grant access to encrypted content |
-| VM recovery does not grant identity | Restoring a VM image does not prove identity — the Kin protocol requires key possession |
+| System disk recovery does not grant identity | Restoring a system disk backup does not prove identity — the Kin protocol requires key possession |
 | Customer support cannot silently take identity | There is no "customer support" with override access — all recovery requires the identity owner's keys |
 | Backup operator cannot read backed-up content | Encrypted backups are stored by the operator but encrypted with the identity owner's key |
 | Recovery never bypasses audit | All recovery events are signed Kin events, recorded in the continuity ledger |
@@ -136,7 +138,7 @@ The following combinations are **never** allowed, by protocol design:
 
 ## What to Never Commit
 
-Never commit to version control: VM images, databases, backup archives, private
+Never commit to version control: VM images (Maxwell only), databases, backup archives, private
 keys (`keys.json`, WireGuard/TLS private keys), recovery kits, tunnel credentials,
 or runtime state (peer caches, event queues, logs). These are managed outside
 the repository through encrypted storage or offline media. Ensure `.gitignore`
@@ -161,7 +163,8 @@ No single location holds everything needed to fully restore a node.
 
 Recovery procedures must be testable without disrupting the live node:
 
-1. **Test VM restore** — Restore to a differently-named VM, verify it starts
+1. **Test restore** — Restore to a separate environment (differently-named VM for
+   Maxwell, separate service account for Scarlett/Trinity), verify it starts
    and identity is recognized by Kin.
 2. **Identity continuity check** — Confirm the continuity ledger accepts the
    restored identity (same identity, different device fingerprint).
@@ -177,9 +180,9 @@ change to the backup procedure.
 
 | Node | Local backup | Remote backup | Key dependency | Loss impact on others |
 |------|-------------|---------------|----------------|----------------------|
-| Maxwell | Snapshots on MegaDesk | Config on macksie-server | Maxwell's keys | None — Scarlett and Trinity unaffected |
-| Scarlett | Snapshots on home server | Encrypted config on macksie-server | Scarlett's keys (Maxwell can't decrypt) | None — full recovery needs Scarlett + Maxwell |
-| Trinity | Snapshots on laptop (when on) | Config on macksie-server (when online) | Trinity's keys | None — stale backups are accepted risk |
+| Maxwell | qcow2 snapshots on MegaDesk | Config on macksie-server | Maxwell's keys | None — Scarlett and Trinity unaffected |
+| Scarlett | restic/rsync on home server | Encrypted config on macksie-server | Scarlett's keys (Maxwell can't decrypt) | None — full recovery needs Scarlett + Maxwell |
+| Trinity | restic/rsync on laptop (when on) | Config on macksie-server (when online) | Trinity's keys | None — stale backups are accepted risk |
 
 ---
 
