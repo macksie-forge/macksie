@@ -146,14 +146,21 @@ pub(crate) async fn grant_test_album_access(
         issued_at_unix: now,
         signature: "pending".to_string(),
     };
-    grant.signature = state.device_keys.sign_base64(
-        &grant
-            .proof_bytes()
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
-    );
+    grant.signature = state
+        .sign_bytes(
+            &grant
+                .proof_bytes()
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+    let public_key = state
+        .signing_public_key()
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
-        .accept_grant_verified(grant.clone(), &state.device_keys.public_key_base64())
+        .accept_grant_verified(grant.clone(), &public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(grant))
 }
