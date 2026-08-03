@@ -22,7 +22,7 @@ encryption, access, and storage requirements:
 
 | Layer | Contents | Encryption | Stored by |
 |-------|----------|------------|-----------|
-| **System disk** | OS, Macksie Core binary, system config | Optional (qcow2 snapshots for Maxwell; restic/rsync for Scarlett and Trinity) | Host operator |
+| **System disk** | OS, Macksie Core binary, system config | restic/rsync for all nodes; optional VM snapshots on MegaDesk | Host operator |
 | **Identity and config** | keys.json, identity.json, device.json, core.json | Mandatory (identity owner's key) | Identity owner + remote |
 | **Encrypted user data** | Vault files, user content | Mandatory (Vault object keys) | Identity owner + replication peers |
 | **Machine-local runtime state** | Mesh peer cache, outbound event queue, local logs | None (ephemeral, not backed up) | Node only |
@@ -42,7 +42,7 @@ in time. It does not capture:
 - Kin events that were queued but not yet dispatched.
 - The current state of the continuity ledger on peer nodes.
 
-**Maxwell (VM):** A qcow2 snapshot is a convenience for fast system-disk restore.
+**All nodes (bare-metal):** restic/rsync of `/var/lib/macksie-node/` captures config, state, and Vault data.
 **Scarlett and Trinity (bare-metal):** System disk recovery means reinstalling
 Macksie Core on the host and restoring config from the encrypted archive.
 
@@ -111,7 +111,7 @@ to a local directory without rejoining the Kin network.
 **What:** Restoring a running Macksie Core node (the service, the binary, the
 configuration) to operational state.
 
-**How:** For Maxwell: system disk snapshot restore or fresh VM provisioning +
+**How:** Reinstall node package (`install-node.sh`), restore `/var/lib/macksie-node/` from backup, claim identity, or
 binary install + config import. For Scarlett and Trinity: reinstall Macksie
 Core on the host + config import. The node reconnects to the Kin network and
 syncs state from the continuity ledger.
@@ -180,7 +180,7 @@ change to the backup procedure.
 
 | Node | Local backup | Remote backup | Key dependency | Loss impact on others |
 |------|-------------|---------------|----------------|----------------------|
-| Maxwell | qcow2 snapshots on MegaDesk | Config on macksie-server | Maxwell's keys | None — Scarlett and Trinity unaffected |
+| Maxwell | restic to /mnt/macksie-storage | Config on macksie-server | Maxwell's keys | None — Scarlett and Trinity unaffected |
 | Scarlett | restic/rsync on home server | Encrypted config on macksie-server | Scarlett's keys (Maxwell can't decrypt) | None — full recovery needs Scarlett + Maxwell |
 | Trinity | restic/rsync on laptop (when on) | Config on macksie-server (when online) | Trinity's keys | None — stale backups are accepted risk |
 

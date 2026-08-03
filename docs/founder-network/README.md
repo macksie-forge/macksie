@@ -17,45 +17,50 @@ The three founders are:
 
 | Name | Address | Domain | Deployment | Physical Host | Role |
 |------|---------|--------|------------|---------------|------|
-| Maxwell | `maxwell @macksie.com` | `maxwell.macksie.com` | VM on MegaDesk (KVM/libvirt) | MegaDesk (Dell OptiPlex 7010, Fedora 44 KDE, 16 GB RAM) | Creator, primary reference node |
+| Maxwell | `maxwell @macksie.com` | `maxwell.macksie.com` | Bare-metal systemd service | MegaDesk (Dell OptiPlex 7010, Fedora 44 KDE, 16 GB RAM) | Creator, primary reference node |
 | Scarlett | `scarlett @macksie.com` | `scarlett.macksie.com` | Bare-metal systemd service | Home server (macksie-server, Ubuntu 26.04, AMD A4-5000) | Protected child identity, independent node |
 | Trinity | `trinity @macksie.com` | `trinity.macksie.com` | Bare-metal systemd user service | Laptop (Fedora 44 XFCE, Celeron N4120) | Ordinary adult identity, low-resource node |
 
 Each founder runs their own personal node. Each node is an independent
 Macksie Core instance with its own identity, keys, and state. No node depends
-on another node's hardware, filesystem, or private keys. Virtualization is an
-optional isolation mechanism — the required node boundaries are independent
-keys, storage, and identity, not virtual hardware.
+on another node's hardware, filesystem, or private keys. The required node
+boundaries are independent keys, storage, and identity, not virtual hardware.
+
+**Node package:** A reusable install package lives at `infra/node-package/`. It
+includes `install-node.sh` (the primary deployment script), two systemd service
+units (claimed and unclaimed), and a management CLI (`macksie-node`). This
+package is used for all three founders' bare-metal deployments.
 
 ---
 
 ## Build Phases
 
-### Phase 1 — Audit and Node Template (current)
+### Phase 1 — Audit and Node Package (complete)
 
 - Audit all three physical hosts for deployment readiness.
-- Design one identity-free node template (VM template for Maxwell, bare-metal service template for Scarlett and Trinity).
+- Build the identity-free node package at `infra/node-package/` (install script, systemd services, management CLI).
 - Document the address registry and offline-page specifications.
 
-**Status:** Host audit complete. Template and registry designs written.
-No nodes provisioned yet.
+**Status:** Host audit complete. Node package built. Registry designs written.
 
-### Phase 2 — Maxwell's Node (VM on MegaDesk)
+### Phase 2 — Maxwell's Bare-Metal Node on MegaDesk ✅
 
-- Create the `macksie-maxwell` VM on MegaDesk using KVM/libvirt.
-- Generate identity, keys, and node enrollment on first boot.
+- Install Maxwell's node as a bare-metal systemd service on MegaDesk using `infra/node-package/install-node.sh`.
+- Unclaimed node is already installed and running.
+- Service account: `macksie-node`. State dir: `/var/lib/macksie-node`. Service: `macksie-core.service` (system-level).
+- Claim the node with Maxwell's identity, keys, and node enrollment.
 - Validate: Core starts, health checks pass, local API responds.
 
-### Phase 3 — Scarlett's Node (Bare-Metal on Home Server)
+### Phase 3 — Scarlett's Bare-Metal Node on Home Server
 
-- Provision Scarlett's node directly on the home server as a bare-metal systemd service.
-- Create dedicated service account (`macksie-scarlett`), install binary, write systemd service.
+- Provision Scarlett's node on the home server as a bare-metal systemd service using `infra/node-package/install-node.sh`.
+- Create dedicated service account (`macksie-scarlett`), install binary, enable systemd service.
 - Independent identity generation — no shared state with Maxwell's node.
 - Validate: Kin relationship established, grants exchanged, E2EE messages flow.
 
-### Phase 4 — Trinity's Node (Bare-Metal on Laptop)
+### Phase 4 — Trinity's Bare-Metal Node on Laptop
 
-- Formalize Trinity's existing bare-metal Macksie Core installation as a proper systemd user service.
+- Formalize Trinity's existing bare-metal Macksie Core installation using the node package.
 - Independent identity generation (if not already done).
 - Validate: Trinity joins the network without inferring Scarlett's protected status.
 
@@ -73,7 +78,7 @@ No nodes provisioned yet.
 | Document | Purpose | Status |
 |----------|---------|--------|
 | [HOST_AUDIT.md](HOST_AUDIT.md) | Deployment readiness of all three physical hosts | Complete |
-| [VM_TEMPLATE.md](VM_TEMPLATE.md) | Identity-free node template specification (VM and bare-metal) | Design Only |
+| [VM_TEMPLATE.md](VM_TEMPLATE.md) | Optional VM testing for install package, migration, and recovery | Design Only |
 | [ADDRESS_REGISTRY.md](ADDRESS_REGISTRY.md) | Central address registry design | Design Only |
 | [NODE_OFFLINE_PAGE.md](NODE_OFFLINE_PAGE.md) | Node offline and address-not-found page specification | Design Only |
 | [MAXWELL_NODE.md](MAXWELL_NODE.md) | Maxwell's personal node operations guide | Design Only |
@@ -178,8 +183,13 @@ network drill) and the surrounding H-series acceptance criteria.
 
 ## Existing Infrastructure
 
-Two test VMs already exist on MegaDesk and are preserved until founder nodes
-are proven:
+**Unclaimed node on MegaDesk:** An unclaimed Macksie node is already installed
+and running as a bare-metal systemd service on MegaDesk (service account:
+`macksie-node`, state dir: `/var/lib/macksie-node`). This node is ready to be
+claimed with Maxwell's identity during Phase 2.
+
+Two legacy test VMs also exist on MegaDesk and are preserved for optional
+testing (install package validation, migration drills, recovery testing):
 
 | VM | Disk | Purpose |
 |----|------|---------|
@@ -187,6 +197,8 @@ are proven:
 | `macksie-dick-test` | `dick-node.qcow2` | Early test node, replaced by Trinity (Debian 12) |
 
 These VMs are shut off, have autostart disabled, and are on Tailscale (offline).
+They are not used for founder node deployment — VMs are optional testing
+environments only.
 
 ---
 

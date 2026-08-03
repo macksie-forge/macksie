@@ -1,8 +1,8 @@
 # Maxwell — Personal Node Operations Guide
 
-> **Status: DESIGN ONLY** — Nothing described here is built yet. All commands, paths,
-> and behaviors are conceptual. This document will be updated as the founder network
-> is implemented.
+> **Status:** An unclaimed node is already installed and running on MegaDesk as a
+> bare-metal systemd service. This document describes the operational guide for
+> Maxwell's claimed node.
 
 ---
 
@@ -12,54 +12,61 @@
 |-------|-------|
 | **Identity** | Maxwell |
 | **Domain** | maxwell.macksie.com |
-| **VM name** | macksie-maxwell |
 | **Host** | MegaDesk (Dell OptiPlex 7010, Fedora 44 KDE, 16 GB RAM) |
+| **Deployment** | Bare-metal systemd service |
+| **Service account** | `macksie-node` |
+| **State directory** | `/var/lib/macksie-node` |
+| **Binary** | `/usr/local/bin/macksie-core` |
+| **Service** | `macksie-core.service` (system-level) |
 | **Role** | Primary personal node · Founder reference implementation · Daily-use test node |
 | **Availability** | Online while MegaDesk is powered on |
-| **Autostart** | Yes — VM starts with host |
+| **Autostart** | Yes — service starts with host |
 
 Maxwell's node is the first founder node and the reference implementation for all
-personal-node operations. It runs Macksie Core as a systemd service inside a
-Debian 12 VM managed by KVM/libvirt on MegaDesk.
+personal-node operations. It runs Macksie Core as a bare-metal systemd service
+on MegaDesk, installed via `infra/node-package/install-node.sh`. An unclaimed
+node is already installed and running — the next step is to claim it with
+Maxwell's identity.
 
-**Note:** Maxwell is the only founder node using virtualization. This is a
-deployment choice enabled by MegaDesk's KVM/libvirt support — not a protocol
-requirement. Scarlett's and Trinity's nodes run as bare-metal systemd services
-on their respective hosts.
+All three founder nodes use the same bare-metal systemd deployment model. The
+node package at `infra/node-package/` provides the install script, systemd
+service units (claimed and unclaimed), and the `macksie-node` management CLI.
 
 ---
 
 ## Resource Allocation
 
-| Resource | Allocation |
-|----------|------------|
-| vCPU | 2 |
-| RAM | 2–4 GB (adjustable) |
-| System disk | 30–50 GB (qcow2, at `/home/maxwell/vms/images/macksie-maxwell.qcow2`) |
-| Network | Bridged or NAT with port forwarding for LAN (7332) and local (7331) |
+Macksie Core is a lightweight Rust binary that shares MegaDesk's resources.
+No dedicated VM or virtualization overhead is required.
 
-Resources are modest because Macksie Core is a lightweight Rust binary. The system
-disk holds the OS, Macksie Core binary, and configuration state. Encrypted user
-data (Vault) may grow and should be monitored.
+| Resource | Notes |
+|----------|-------|
+| CPU | Shares host CPU (Intel i5-3570K, 4 cores) |
+| RAM | Lightweight — typically under 100 MB |
+| Storage | State at `/var/lib/macksie-node`; Vault data may grow over time |
+| Network | Loopback (7331) and LAN (7332) on host interfaces |
 
 ---
 
 ## Operations
 
-All operations are performed from the host (MegaDesk) via `virsh` or from inside
-the VM via `systemctl`.
+All operations are performed directly on MegaDesk via `systemctl` and the
+`macksie-node` CLI.
 
 ```bash
-# VM lifecycle
-virsh start macksie-maxwell
-virsh shutdown macksie-maxwell
-virsh reboot macksie-maxwell
-virsh domstate macksie-maxwell
+# Service lifecycle
+sudo systemctl start macksie-core
+sudo systemctl stop macksie-core
+sudo systemctl restart macksie-core
+sudo systemctl status macksie-core
 
-# Service lifecycle (inside VM or via SSH)
-ssh macksie-maxwell "sudo systemctl restart macksie-core"
-ssh macksie-maxwell "systemctl status macksie-core"
-ssh macksie-maxwell "journalctl -u macksie-core -f"
+# Logs
+journalctl -u macksie-core -f
+journalctl -u macksie-core --since "1 hour ago"
+
+# Management CLI
+macksie-node status
+macksie-node health
 ```
 
 ---
@@ -80,14 +87,14 @@ and Macksie Core responds.
 
 ### Private health check
 
-Performed over the private Beacon network (WireGuard) or SSH:
+Performed over the private Beacon network (WireGuard) or locally:
 
 ```bash
-# Through private network
-ssh maxwell-node "curl -s http://127.0.0.1:7331/healthz"
-
-# Local API from inside the VM
+# Local API on MegaDesk
 curl -s http://127.0.0.1:7331/healthz
+
+# Through private network from another node
+ssh megadesk "curl -s http://127.0.0.1:7331/healthz"
 ```
 
 The local API (`127.0.0.1:7331`) is never exposed to the public internet.
@@ -98,12 +105,20 @@ The local API (`127.0.0.1:7331`) is never exposed to the public internet.
 
 Three independent backup layers:
 
-1. **System disk snapshot** — qcow2 external snapshot (OS + binary + config).
-2. **Encrypted data disk** — Vault files and user data, encrypted at rest.
-3. **Identity and config export** — `~/.config/macksie/` (keys.json, identity.json,
+1. **State directory backup** — restic/rsync of `/var/lib/macksie-node` (binary config, Kin state, continuity ledger).
+2. **Encrypted data** — Vault files and user data, encrypted at rest.
+3. **Identity and config export** — `/var/lib/macksie-node/` config files (keys.json, identity.json,
    device.json, core.json) as an encrypted archive.
 
 Backups stored on MegaDesk and optionally on macksie-server (192.168.1.10).
+
+```bash
+# Example restic backup
+restic -r /mnt/backup/macksie-maxwell backup /var/lib/macksie-node
+
+# Example rsync to remote
+rsync -az --delete /var/lib/macksie-node/ maxwell@macksie-server:/backup/maxwell-node/
+```
 
 ---
 
@@ -111,19 +126,18 @@ Backups stored on MegaDesk and optionally on macksie-server (192.168.1.10).
 
 ### From backup
 
-1. Create a new VM or reuse the existing one.
-2. Restore the system disk snapshot.
-3. Restore the encrypted data disk (requires backup decryption key).
-4. Restore identity/config files to `~/.config/macksie/`.
-5. Start Macksie Core; verify identity continuity via the Kin protocol.
+1. Stop the service: `sudo systemctl stop macksie-core`.
+2. Restore `/var/lib/macksie-node` from restic/rsync backup.
+3. Restore encrypted data (requires backup decryption key).
+4. Start Macksie Core; verify identity continuity via the Kin protocol.
 
 ### From scratch
 
-1. Provision a fresh Debian 12 VM with the standard Macksie node image.
-2. Install Macksie Core binary.
-3. Import identity/config from encrypted archive.
-4. Start Macksie Core; the node reconnects to the Kin network and syncs state
-   from peer nodes (continuity ledger, replication fragments).
+1. Run `infra/node-package/install-node.sh` on MegaDesk (or the replacement host).
+2. Import identity/config from encrypted archive into `/var/lib/macksie-node`.
+3. Enable and start the service: `sudo systemctl enable --now macksie-core`.
+4. The node reconnects to the Kin network and syncs state from peer nodes
+   (continuity ledger, replication fragments).
 
 ---
 
@@ -146,13 +160,14 @@ to the compromised node.
 
 To move Maxwell's node to replacement hardware:
 
-1. Take a system disk snapshot and export identity/config.
-2. Provision the new VM on the replacement host.
-3. Restore from snapshot and config.
+1. Export identity/config from `/var/lib/macksie-node` and back up encrypted data.
+2. Run `infra/node-package/install-node.sh` on the replacement host.
+3. Import identity/config into the new node's `/var/lib/macksie-node`.
 4. Update the node's device record in the Kin protocol (new device fingerprint).
 5. Verify identity continuity — the Kin ledger must confirm the same identity
    on the new device without resurrection.
-6. Decommission the old VM.
+6. Remove the old node: `sudo systemctl disable --now macksie-core` and
+   `sudo userdel -r macksie-node`.
 
 ---
 

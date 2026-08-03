@@ -14,7 +14,7 @@
 | macksie-server | Scarlett node host | ❌ | ❌ | ~5.2 GB | 71 GB / 1.8 TB / 433 GB | Bare-metal systemd service | **READY** (bare-metal) |
 | laptop | Trinity node host | ✅ | ❌ | ~2.2 GB | 44 GB eMMC | Bare-metal systemd user service | **READY** (bare-metal) |
 
-**Bottom line:** All three hosts are ready for their respective deployment models. Maxwell's node runs as a VM on megadesk (KVM/libvirt). Scarlett's node runs as an isolated bare-metal systemd service on the home server (no KVM needed). Trinity's node runs as a bare-metal systemd user service on the laptop (already running). Virtualization is an optional isolation mechanism, not a requirement for being a Macksie node.
+**Bottom line:** All three hosts are READY for bare-metal deployment. Maxwell's unclaimed node is already installed on MegaDesk (`macksie-node-unclaimed.service` active, NODE_UNCLAIMED health check). KVM/libvirt on MegaDesk is available for optional VM testing. Scarlett and Trinity deploy as bare-metal systemd services. Virtualization is optional — for testing, migration, and recovery only.
 
 **Deployment plan:** Maxwell VM on megadesk, Scarlett bare-metal on home server, Trinity bare-metal on laptop. No migration needed — each node deploys directly to its permanent host.
 

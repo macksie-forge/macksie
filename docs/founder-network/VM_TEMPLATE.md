@@ -1,4 +1,10 @@
-# Node Template — Identity-Free Node Image
+# Node Template — Optional VM Testing and Migration
+
+**Primary deployment method:** Bare-metal systemd service via `infra/node-package/install-node.sh`.
+
+This document covers VM-based testing, migration drills, and recovery validation.
+VMs are useful for: testing the install package on a clean OS, migration testing,
+recovery drills, and clean builds. They are NOT required for production nodes.
 
 **Status: DESIGN ONLY** — No template image or service template exists yet. This document specifies
 what the template will include, what it must exclude, and how to deploy it safely.
