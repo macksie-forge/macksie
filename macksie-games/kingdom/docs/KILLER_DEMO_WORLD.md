@@ -660,7 +660,7 @@ placeholders that demonstrate the concept:
 | 2 | "Looking for cartographer to map Beacon Woods. Good pay." | A community job posting |
 | 3 | "Lost: grey cat, answers to Flint. Last seen near the Smithy." | A personal post |
 | 4 | "New forge workshop open — all skill levels. Materials provided." | A Forge event |
-| 5 | "Royal Circuit results: 1st Maxwell, 2nd Scarlett, 3rd Dick." | A Chronicle-sourced result |
+| 5 | "Royal Circuit results: 1st Maxwell, 2nd Scarlett, 3rd Trinity." | A Chronicle-sourced result |
 | 6 | "The Harp & Hollow — live music every Thursday. Tips go to the artist." | A Harp event |
 
 The text on each notice is rendered in Cormorant Garamond 400,
