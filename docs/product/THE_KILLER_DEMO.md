@@ -13,13 +13,13 @@ serve the killer demo, it waits.
 
 ## The one sentence
 
-A social operating system you can walk around inside.
+A user-owned digital world you can walk around inside.
 
 That is the sentence nobody has heard before. It invites curiosity
 without claiming the internet is already replaced. It is the thing
 a YouTuber puts on a thumbnail:
 
-> **"This guy turned an open-source RPG into the operating system of the future."**
+> **"This guy turned an open-source RPG into the personal internet of the future."**
 
 Or:
 

@@ -35,6 +35,6 @@ echo
 
 echo "Mission"
 
-echo "Build the next-generation personal operating system."
+echo "Build the next-generation personal internet backbone."
 
 }

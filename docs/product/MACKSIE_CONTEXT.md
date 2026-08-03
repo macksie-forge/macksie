@@ -52,7 +52,7 @@ making a central cloud the owner of the user's digital life.
 The simplest product description is:
 
 > Macksie is a retro MySpace-inspired desktop application that functions
-> as a social operating system — combining communication, profiles, files,
+> as a personal internet backbone — combining communication, profiles, files,
 > photos, music, short video, publishing, payments, applications, backups,
 > AI, and devices into one coherent, user-owned system. Becoming an actual
 > operating system (the `os/` project) is the long-term goal, not the
@@ -692,7 +692,7 @@ tests, limitations, and Git status.
 
 ## Long-term destination
 
-Macksie becomes an operating system for a user-owned digital life: one owned
+Macksie becomes the backbone of a user-owned digital life: one owned
 identity for communication, photos, publishing, music, video, files, backups,
 games, cameras, commerce, creator support, local AI, and essential offline
 operation.
