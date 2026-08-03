@@ -19,6 +19,7 @@
 //! monolith and this composition — a pure route split.
 
 pub mod auth;
+pub mod bridge;
 pub mod com;
 pub mod governance;
 pub mod guild;

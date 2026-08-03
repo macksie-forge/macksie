@@ -1,5 +1,6 @@
 use crate::{
     auth::AuthState,
+    bridge::BridgeSessionStore,
     calendar::CalendarStore,
     com::KeyExchangeStore,
     config::CoreConfig,
@@ -115,6 +116,9 @@ pub(crate) struct AppState {
     pub(crate) auth: AuthState,
     pub(crate) lan_rate_limit: Arc<LanRateLimiter>,
     public_address: Option<String>,
+    /// Bridge session store — active game sessions authenticated via the
+    /// Macksie Bridge protocol.
+    pub(crate) bridge_sessions: Arc<BridgeSessionStore>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -267,6 +271,7 @@ pub async fn bind(
         auth,
         lan_rate_limit: Arc::new(LanRateLimiter::default()),
         public_address: config.public_address.clone(),
+        bridge_sessions: Arc::new(BridgeSessionStore::new()),
     });
 
     let local_listener = TcpListener::bind(&local_address)
@@ -511,6 +516,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
     public_routes
         .merge(routes::system::router(state.clone()))
         .merge(routes::auth::router(state.clone()))
+        .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::kin::router(state.clone()))
         .merge(routes::pic::router(state.clone()))
@@ -551,7 +557,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/federation/kin/responses"
             | "/api/v1/federation/kin/endings"
             | "/api/v1/federation/kin/pull"
-    )
+    ) || path.starts_with("/api/v1/bridge/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -907,6 +913,7 @@ mod tests {
             .expect("test auth state"),
             lan_rate_limit: Arc::new(LanRateLimiter::default()),
             public_address: None,
+            bridge_sessions: Arc::new(BridgeSessionStore::new()),
         })
     }
 
@@ -926,6 +933,17 @@ mod tests {
             "/api/v1/federation/kin/pull",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
+        }
+
+        // Bridge routes use their own Ed25519 session auth, not bearer tokens.
+        for path in [
+            "/api/v1/bridge/session",
+            "/api/v1/bridge/portrait",
+            "/api/v1/bridge/chronicle/publish",
+            "/api/v1/bridge/vault/save",
+            "/api/v1/bridge/beacon/list",
+        ] {
+            assert!(is_auth_exempt(path), "expected bridge exemption for {path}");
         }
 
         for path in [
