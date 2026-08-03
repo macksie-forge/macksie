@@ -256,6 +256,10 @@ else
     if [[ "$NO_START" == false ]]; then
         systemctl start macksie-node-unclaimed.service
     fi
+    # Re-enforce state directory permissions — systemd's StateDirectory=
+    # may reset mode to 755 when creating/managing the directory.
+    chmod 700 "$EFFECTIVE_STATE_DIR"
+    chown "$NODE_USER:$NODE_GROUP" "$EFFECTIVE_STATE_DIR"
 fi
 
 # ─── Step 7: Summary ───────────────────────────────────────────────────────
