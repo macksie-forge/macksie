@@ -1,7 +1,7 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-08-02 (founder network + value layer documentation pass)
-**Branch:** `cleanup/repository-checkup`
+**Last updated:** 2026-08-02 (canonical Linux node package consolidation)
+**Branch:** `infra/mimo-canonical-node-package`
 
 This document is the single source of truth for what Macksie actually does.
 Every component is marked with one of these exact categories:
@@ -227,6 +227,7 @@ Every component is marked with one of these exact categories:
 | Prime directive sweep | **WORKING AND TESTED** | `scripts/prime-directive.sh` |
 | VMs (libvirt) | **WORKING LOCALLY** | `macksie-scarlett-test`, `macksie-trinity-test` |
 | Docker Compose (maxwell-profile) | **WORKING LOCALLY** | `web/maxwell-profile/compose.yaml` — OBSOLETE, should be archived |
+| Canonical node package | **WORKING AND TESTED** | `infra/node-package/` — installer, uninstall, verify, hardened systemd units |
 
 ---
 
@@ -258,7 +259,7 @@ Every component is marked with one of these exact categories:
 | Component | Status | Evidence |
 |-----------|--------|----------|
 | Host audit (megadesk, server, laptop) | **WORKING AND TESTED** | `docs/founder-network/HOST_AUDIT.md` — all three hosts READY for their deployment type |
-| Identity-free node template | **DESIGN ONLY** | `docs/founder-network/VM_TEMPLATE.md` — spec written (VM for Maxwell, bare-metal for Scarlett/Trinity) |
+| Identity-free node template | **WORKING AND TESTED** | `infra/node-package/` — canonical bare-metal installer with dry-run, alternate-root, upgrade, and purge modes |
 | macksie-maxwell (VM on MegaDesk) | **DESIGN ONLY** | Not provisioned |
 | macksie-scarlett (bare-metal on home server) | **DESIGN ONLY** | Not provisioned |
 | macksie-trinity (bare-metal on laptop) | **DESIGN ONLY** | Macksie Core already running bare-metal, not yet configured as founder node |

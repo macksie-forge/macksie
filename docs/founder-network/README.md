@@ -1,8 +1,8 @@
 # Founder Network — Overview
 
-**Status: PROTOTYPE** — No founder nodes are provisioned yet. All documents in this
-directory describe the design and build plan for the first real three-person
-Macksie network.
+**Status: PROTOTYPE** — The canonical bare-metal node package is complete and
+tested. No founder nodes are provisioned yet. All founder-specific configuration
+(Maxwell's identity, Scarlett's identity, Trinity's identity) remains DESIGN ONLY.
 
 ---
 
