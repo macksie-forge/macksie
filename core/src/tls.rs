@@ -192,7 +192,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires TLS fixture files in core/tests/fixtures/"]
     fn loads_matching_material_and_derives_stable_lowercase_fingerprint() {
         let first = load(&fixture("tls-test-cert.pem"), &fixture("tls-test-key.pem"))
             .expect("load TLS fixture");
@@ -210,7 +209,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires TLS fixture files in core/tests/fixtures/"]
     fn invalid_private_key_fails_closed() {
         let error = load(&fixture("tls-test-cert.pem"), &fixture("tls-test-cert.pem"))
             .err()
@@ -219,7 +217,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires TLS fixture files in core/tests/fixtures/"]
     fn peer_client_requires_consistent_scheme_and_signed_pin() {
         let ordinary = reqwest::Client::new();
         let fingerprint = load(&fixture("tls-test-cert.pem"), &fixture("tls-test-key.pem"))
@@ -235,7 +232,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires TLS fixture files in core/tests/fixtures/"]
     fn certificate_verifier_accepts_only_the_exact_leaf_fingerprint() {
         let certificates = CertificateDer::pem_file_iter(fixture("tls-test-cert.pem"))
             .expect("open certificate")
