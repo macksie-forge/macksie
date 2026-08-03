@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# macksie-node — Management command for Macksie node instances.
+#
+# Usage:
+#   macksie-node status       Show node status (claimed/unclaimed, service state)
+#   macksie-node health       Query the local health endpoint
+#   macksie-node claim        Initialize identity and start the node (requires interaction)
+#   macksie-node start        Start the node service
+#   macksie-node stop         Stop the node service
+#   macksie-node restart      Restart the node service
+#   macksie-node logs         Show recent logs
+#   macksie-node backup       Create a backup of node state
+#   macksie-node remove       Completely remove the node installation
+
+set -euo pipefail
+
+STATE_DIR="/var/lib/macksie-node"
+CLAIMED_FILE="$STATE_DIR/claimed"
+
+usage() {
+    echo "Usage: macksie-node {status|health|claim|start|stop|restart|logs|backup|remove}"
+    exit 1
+}
+
+cmd_status() {
+    echo "=== Macksie Node Status ==="
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        echo "  State:     CLAIMED"
+        echo "  Service:   $(systemctl is-active macksie-core.service 2>/dev/null || echo 'unknown')"
+        systemctl status macksie-core.service --no-pager 2>/dev/null | head -10
+    else
+        echo "  State:     UNCLAIMED"
+        echo "  Service:   $(systemctl is-active macksie-node-unclaimed.service 2>/dev/null || echo 'unknown')"
+        systemctl status macksie-node-unclaimed.service --no-pager 2>/dev/null | head -10
+    fi
+    echo ""
+    echo "  Binary:    $(ls -la /usr/local/bin/macksie-core 2>/dev/null || echo 'not found')"
+    echo "  State dir: $STATE_DIR"
+    echo "  Identity:  $(cat "$STATE_DIR/.config/macksie/identity.json" 2>/dev/null || echo 'none')"
+}
+
+cmd_health() {
+    curl -s http://127.0.0.1:7331/health 2>/dev/null | python3 -m json.tool 2>/dev/null || \
+    curl -s http://127.0.0.1:7331/health 2>/dev/null || \
+    echo "Health endpoint not reachable"
+}
+
+cmd_claim() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        echo "ERROR: Node is already claimed."
+        echo "  To re-initialize, run: sudo macksie-node remove && sudo install-node.sh"
+        exit 1
+    fi
+
+    echo "=== Macksie Node Claim ==="
+    echo ""
+    echo "This will start Macksie Core, which will generate:"
+    echo "  - A starter identity (user.macksie.local)"
+    echo "  - Ed25519 device and signing keys"
+    echo "  - A device registration"
+    echo ""
+    echo "These will be stored in $STATE_DIR/.config/macksie/"
+    echo ""
+    read -r -p "Proceed? [y/N] " response
+    if [[ "$response" != "y" && "$response" != "Y" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    # Stop the unclaimed server
+    systemctl stop macksie-node-unclaimed.service
+
+    # Start macksie-core briefly to generate identity/keys
+    echo "Starting Macksie Core to generate identity and keys..."
+    systemctl start macksie-core.service
+    sleep 3
+
+    # Check if identity was created
+    if [[ -f "$STATE_DIR/.config/macksie/identity.json" ]]; then
+        touch "$CLAIMED_FILE"
+        chown macksie-node:macksie-node "$CLAIMED_FILE"
+        echo ""
+        echo "=== NODE CLAIMED ==="
+        echo "  Identity: $(cat "$STATE_DIR/.config/macksie/identity.json" | python3 -c 'import sys,json; print(json.load(sys.stdin)["identity"])' 2>/dev/null)"
+        echo "  Health:   curl http://127.0.0.1:7331/health"
+        echo ""
+        echo "The node is now running with a starter identity (.macksie.local)."
+        echo "Register with a Directory to get a federated name."
+    else
+        echo "WARNING: Identity was not created. Check logs:"
+        echo "  journalctl -u macksie-core -n 20"
+        systemctl start macksie-node-unclaimed.service
+        exit 1
+    fi
+}
+
+cmd_start() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        systemctl start macksie-core.service
+    else
+        systemctl start macksie-node-unclaimed.service
+    fi
+}
+
+cmd_stop() {
+    systemctl stop macksie-core.service 2>/dev/null || true
+    systemctl stop macksie-node-unclaimed.service 2>/dev/null || true
+}
+
+cmd_restart() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        systemctl restart macksie-core.service
+    else
+        systemctl restart macksie-node-unclaimed.service
+    fi
+}
+
+cmd_logs() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        journalctl -u macksie-core -n 50 --no-pager
+    else
+        journalctl -u macksie-node-unclaimed -n 50 --no-pager
+    fi
+}
+
+cmd_backup() {
+    local timestamp
+    timestamp=$(date +%Y%m%d-%H%M%S)
+    local backup_file="/tmp/macksie-node-backup-${timestamp}.tar.gz"
+
+    echo "Creating backup: $backup_file"
+    tar czf "$backup_file" \
+        --exclude='*.sock' \
+        --exclude='*.pid' \
+        -C / "$STATE_DIR" 2>/dev/null
+    echo "Backup created: $backup_file"
+    echo "Size: $(du -h "$backup_file" | cut -f1)"
+}
+
+cmd_remove() {
+    echo "=== WARNING: Complete Node Removal ==="
+    echo ""
+    echo "This will:"
+    echo "  - Stop all Macksie services"
+    echo "  - Remove systemd service files"
+    echo "  - Remove the binary"
+    echo "  - Remove the macksie-node user"
+    echo "  - DELETE all state: $STATE_DIR"
+    echo "  - DELETE all logs: /var/log/macksie-node"
+    echo ""
+    echo "This is DESTRUCTIVE and IRREVERSIBLE."
+    echo ""
+    read -r -p "Type 'REMOVE' to confirm: " response
+    if [[ "$response" != "REMOVE" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    cmd_stop
+    systemctl disable macksie-core.service 2>/dev/null || true
+    systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
+    rm -f /etc/systemd/system/macksie-core.service
+    rm -f /etc/systemd/system/macksie-node-unclaimed.service
+    rm -f /usr/local/bin/macksie-core
+    rm -rf /usr/local/lib/macksie-node
+    systemctl daemon-reload
+    userdel --remove "$NODE_USER" 2>/dev/null || true
+    rm -rf "$STATE_DIR" /var/log/macksie-node
+
+    echo "Node completely removed."
+}
+
+[[ $# -eq 0 ]] && usage
+
+case "$1" in
+    status)  cmd_status ;;
+    health)  cmd_health ;;
+    claim)   cmd_claim ;;
+    start)   cmd_start ;;
+    stop)    cmd_stop ;;
+    restart) cmd_restart ;;
+    logs)    cmd_logs ;;
+    backup)  cmd_backup ;;
+    remove)  cmd_remove ;;
+    *)       usage ;;
+esac
