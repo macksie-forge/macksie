@@ -1,7 +1,7 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-08-02 (founder network + value layer documentation pass)
-**Branch:** `cleanup/repository-checkup`
+**Last updated:** 2026-08-02 (canonical Linux node package consolidation)
+**Branch:** `integration/node-package-v1`
 
 This document is the single source of truth for what Macksie actually does.
 Every component is marked with one of these exact categories:
@@ -227,6 +227,7 @@ Every component is marked with one of these exact categories:
 | Prime directive sweep | **WORKING AND TESTED** | `scripts/prime-directive.sh` |
 | VMs (libvirt) | **WORKING LOCALLY** | `macksie-scarlett-test`, `macksie-trinity-test` |
 | Docker Compose (maxwell-profile) | **WORKING LOCALLY** | `web/maxwell-profile/compose.yaml` — OBSOLETE, should be archived |
+| Canonical node package | **WORKING AND TESTED** | `infra/node-package/` — installer, uninstall, verify, hardened systemd units |
 
 ---
 
@@ -258,8 +259,8 @@ Every component is marked with one of these exact categories:
 | Component | Status | Evidence |
 |-----------|--------|----------|
 | Host audit (megadesk, server, laptop) | **WORKING AND TESTED** | `docs/founder-network/HOST_AUDIT.md` — all three hosts READY for bare-metal |
-| Bare-metal node package | **WORKING LOCALLY** | `infra/node-package/` — install script, hardened systemd services, management CLI |
-| Hardened systemd service (claimed/unclaimed) | **WORKING AND TESTED** | Two services with ConditionPathExists gate, dedicated unprivileged user, ProtectSystem=strict |
+| Canonical node package | **WORKING AND TESTED** | `infra/node-package/` — installer with dry-run, alternate-root, upgrade preservation, purge safeguards, hardened systemd services, management CLI |
+| Hardened systemd service (claimed/unclaimed) | **WORKING AND TESTED** | Two services with ConditionPathExists gate, dedicated unprivileged user, ProtectSystem=strict, MemoryDenyWriteExecute=true |
 | Unclaimed node on MegaDesk | **WORKING LOCALLY** | macksie-node-unclaimed.service active, NODE_UNCLAIMED health check, no identity/keys |
 | Clean VM installation test | **WORKING AND TESTED** | Same package installed on clean Debian 12 VM, NODE_UNCLAIMED verified, VM destroyed |
 | Maxwell node (bare-metal on MegaDesk) | **WORKING LOCALLY** | Unclaimed node installed, not yet claimed with Maxwell's identity |

@@ -237,3 +237,120 @@ jobs:
           openssl pkey -in "$test_root/state/tls/key.pem" -noout -check
           openssl verify -CAfile "$test_root/state/tls/cert.pem" \
             "$test_root/state/tls/cert.pem"
+
+  node-package:
+    name: Canonical Linux node package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Shell syntax check
+        run: |
+          bash -n infra/node-package/install-node.sh
+          bash -n infra/node-package/uninstall-node.sh
+          bash -n infra/node-package/verify-package.sh
+          bash -n infra/node-package/macksie-node
+          python3 -m py_compile infra/node-package/unclaimed-server
+
+      - name: Build Core (release)
+        working-directory: core
+        run: cargo build --release
+
+      - name: Alternate-root install
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+
+      - name: Verify alternate-root installation
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          ./infra/node-package/verify-package.sh --root "$test_root"
+
+      - name: Installer dry-run
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --dry-run
+
+      - name: Installer refuses existing install without --upgrade
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          # Second install without --upgrade should fail
+          ! sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+
+      - name: Upgrade preserves state files
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          # Create a state file
+          sudo touch "$test_root/var/lib/macksie-node/.config/macksie/test-state"
+          sudo chown macksie-node:macksie-node "$test_root/var/lib/macksie-node/.config/macksie/test-state"
+          # Upgrade
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --upgrade \
+            --no-start
+          # State file should still exist
+          test -f "$test_root/var/lib/macksie-node/.config/macksie/test-state"
+
+      - name: Normal uninstall preserves state
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          sudo ./infra/node-package/uninstall-node.sh \
+            --root "$test_root" \
+            --yes
+          # State directory should still exist
+          test -d "$test_root/var/lib/macksie-node"
+
+      - name: Purge mode requires typed confirmation
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          # Purge with wrong confirmation should fail
+          echo "WRONG" | ! sudo ./infra/node-package/uninstall-node.sh \
+            --root "$test_root" \
+            --purge
+
+      - name: Secret pattern scan
+        run: |
+          ! grep -rl 'BEGIN.*PRIVATE KEY' infra/node-package/ 2>/dev/null
+          ! grep -rl 'CLOUDFLARE' infra/node-package/ 2>/dev/null
+          ! grep -rl 'maxwell@macksie.com' infra/node-package/ 2>/dev/null
+          ! grep -rl 'scarlett@macksie.com' infra/node-package/ 2>/dev/null
+          ! grep -rl 'trinity@macksie.com' infra/node-package/ 2>/dev/null
+
+      - name: No identity generated in package
+        run: |
+          ! grep -rl 'identity.json' infra/node-package/install-node.sh 2>/dev/null | head -1 | grep -q .
+          ! grep -rl 'keys.json' infra/node-package/install-node.sh 2>/dev/null | head -1 | grep -q .

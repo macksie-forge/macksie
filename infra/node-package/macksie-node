@@ -10,7 +10,8 @@
 #   macksie-node restart      Restart the node service
 #   macksie-node logs         Show recent logs
 #   macksie-node backup       Create a backup of node state
-#   macksie-node remove       Completely remove the node installation
+#   macksie-node remove       Remove software (preserves identity and state)
+#   macksie-node purge        Remove everything (requires typed confirmation)
 
 set -euo pipefail
 
@@ -18,7 +19,7 @@ STATE_DIR="/var/lib/macksie-node"
 CLAIMED_FILE="$STATE_DIR/claimed"
 
 usage() {
-    echo "Usage: macksie-node {status|health|claim|start|stop|restart|logs|backup|remove}"
+    echo "Usage: macksie-node {status|health|claim|start|stop|restart|logs|backup|remove|purge}"
     exit 1
 }
 
@@ -138,20 +139,20 @@ cmd_backup() {
 }
 
 cmd_remove() {
-    echo "=== WARNING: Complete Node Removal ==="
+    echo "=== Node Software Removal ==="
     echo ""
-    echo "This will:"
-    echo "  - Stop all Macksie services"
-    echo "  - Remove systemd service files"
-    echo "  - Remove the binary"
-    echo "  - Remove the macksie-node user"
-    echo "  - DELETE all state: $STATE_DIR"
-    echo "  - DELETE all logs: /var/log/macksie-node"
+    echo "This will remove:"
+    echo "  - All Macksie services"
+    echo "  - The binary"
+    echo "  - The management CLI"
     echo ""
-    echo "This is DESTRUCTIVE and IRREVERSIBLE."
+    echo "This will PRESERVE:"
+    echo "  - State directory: $STATE_DIR"
+    echo "  - Log directory: /var/log/macksie-node"
+    echo "  - Identity material and keys"
     echo ""
-    read -r -p "Type 'REMOVE' to confirm: " response
-    if [[ "$response" != "REMOVE" ]]; then
+    read -r -p "Proceed? [y/N] " response
+    if [[ "$response" != "y" && "$response" != "Y" ]]; then
         echo "Cancelled."
         exit 0
     fi
@@ -162,12 +163,47 @@ cmd_remove() {
     rm -f /etc/systemd/system/macksie-core.service
     rm -f /etc/systemd/system/macksie-node-unclaimed.service
     rm -f /usr/local/bin/macksie-core
+    rm -f /usr/local/bin/macksie-core.prev
+    rm -rf /usr/local/lib/macksie-node
+    systemctl daemon-reload
+
+    echo ""
+    echo "Node software removed. State preserved at $STATE_DIR"
+}
+
+cmd_purge() {
+    echo "=== WARNING: Complete Node Purge ==="
+    echo ""
+    echo "This will:"
+    echo "  - Stop all Macksie services"
+    echo "  - Remove systemd service files"
+    echo "  - Remove the binary"
+    echo "  - Remove the macksie-node user"
+    echo "  - DELETE all state: $STATE_DIR"
+    echo "  - DELETE all logs: /var/log/macksie-node"
+    echo ""
+    echo "This is DESTRUCTIVE and IRREVERSIBLE."
+    echo "All identity, keys, vault data, and configuration will be lost."
+    echo ""
+    read -r -p "Type 'PURGE' to confirm: " response
+    if [[ "$response" != "PURGE" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    cmd_stop
+    systemctl disable macksie-core.service 2>/dev/null || true
+    systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
+    rm -f /etc/systemd/system/macksie-core.service
+    rm -f /etc/systemd/system/macksie-node-unclaimed.service
+    rm -f /usr/local/bin/macksie-core
+    rm -f /usr/local/bin/macksie-core.prev
     rm -rf /usr/local/lib/macksie-node
     systemctl daemon-reload
     userdel --remove "$NODE_USER" 2>/dev/null || true
     rm -rf "$STATE_DIR" /var/log/macksie-node
 
-    echo "Node completely removed."
+    echo "Node completely purged."
 }
 
 [[ $# -eq 0 ]] && usage
@@ -182,5 +218,6 @@ case "$1" in
     logs)    cmd_logs ;;
     backup)  cmd_backup ;;
     remove)  cmd_remove ;;
+    purge)   cmd_purge ;;
     *)       usage ;;
 esac
