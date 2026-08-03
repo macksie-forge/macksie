@@ -1,7 +1,7 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-08-02 (stabilization pass)  
-**Branch:** `stabilize/repository-truth`
+**Last updated:** 2026-08-02 (founder network + value layer documentation pass)
+**Branch:** `cleanup/repository-checkup`
 
 This document is the single source of truth for what Macksie actually does.
 Every component is marked with one of these exact categories:
@@ -241,6 +241,69 @@ Every component is marked with one of these exact categories:
 
 ---
 
+## Communication
+
+| Component | Status | Evidence |
+|-----------|--------|----------|
+| Macksie-native messaging (Herald/Com) | **PROTOTYPE** | `core/src/com.rs`, `core/src/routes/com.rs` — E2EE key exchange, signed messages, but no real cross-node delivery tested |
+| Mail Bridge (SMTP ↔ Herald/Com) | **DESIGN ONLY** | `docs/communication/MAIL_BRIDGE.md` — architecture documented, no code |
+| Communication address (`name@macksie.com`) | **DESIGN ONLY** | No SMTP or messaging infrastructure exists for @macksie.com addresses |
+
+**Honest summary:** Com module has types and local routes. No real Macksie-to-Macksie message has been delivered between two separate nodes. Mail Bridge is a design document only.
+
+---
+
+## Founder Network
+
+| Component | Status | Evidence |
+|-----------|--------|----------|
+| Host audit (megadesk, server, laptop) | **WORKING AND TESTED** | `docs/founder-network/HOST_AUDIT.md` — megadesk READY, server BLOCKED (no KVM), laptop BLOCKED (low RAM) |
+| Identity-free VM template | **DESIGN ONLY** | `docs/founder-network/VM_TEMPLATE.md` — spec written, no template built |
+| macksie-maxwell VM | **DESIGN ONLY** | Not provisioned |
+| macksie-scarlett VM | **DESIGN ONLY** | Not provisioned |
+| macksie-trinity VM | **DESIGN ONLY** | Not provisioned |
+| Central address registry | **DESIGN ONLY** | `docs/founder-network/ADDRESS_REGISTRY.md` — spec written, no code |
+| NODE OFFLINE page (503) | **DESIGN ONLY** | `docs/founder-network/NODE_OFFLINE_PAGE.md` — spec and HTML mockup, not deployed |
+| ADDRESS NOT FOUND page (404) | **DESIGN ONLY** | `docs/founder-network/NODE_OFFLINE_PAGE.md` — spec and HTML mockup, not deployed |
+| Public hostname routing | **DESIGN ONLY** | `docs/founder-network/PUBLIC_ROUTING.md` — spec written, no ingress layer exists |
+| Beacon three-node WireGuard prototype | **DESIGN ONLY** | `docs/founder-network/PRIVATE_NETWORK.md` — spec written, WireGuard not installed on any host |
+| Three-node identity separation tests | **DESIGN ONLY** | Not provisioned — requires all three VMs |
+| Trinity offline/reconnection proof | **DESIGN ONLY** | Not provisioned — requires Trinity VM |
+| Scarlett protected-account privacy | **DESIGN ONLY** | `docs/founder-network/SCARLETT_NODE.md` — policy documented, not enforced in code |
+| Guardian/recovery authority separation | **DESIGN ONLY** | `docs/identity/RECOVERY_MODEL.md` — four recovery types documented, no code |
+| Recovery-kit generation | **DESIGN ONLY** | Shamir k-of-n described in vault design doc, no implementation |
+| Passkey authentication | **DESIGN ONLY** | Documented in identity spec, no WebAuthn code |
+| Backup and restore (per-node) | **DESIGN ONLY** | `docs/founder-network/BACKUP_AND_RECOVERY.md` — procedures documented, not tested |
+
+**Honest summary:** The founder network is fully designed and documented. No VMs have been provisioned. No WireGuard tunnels exist. No address registry code exists. The next real step is Phase 1: build the identity-free VM template on megadesk.
+
+---
+
+## Universal Value Layer
+
+| Component | Status | Evidence |
+|-----------|--------|----------|
+| ValueBlock (signed payment-split manifest) | **PROTOTYPE** | `core/src/value.rs` — 466 lines, Ed25519-signed, split validation, unit tests |
+| ValueEvent (payment claim record) | **PROTOTYPE** | `core/src/value.rs` — signed, verified, unit tests |
+| Universal Macksie Object manifest | **DESIGN ONLY** | `docs/architecture/MACKSIE_OBJECTS.md` — spec written, no type in code |
+| Lightning provider abstraction | **DESIGN ONLY** | `docs/architecture/PAYMENT_AND_ENTITLEMENT_BOUNDARY.md` — adapter pattern documented, no code |
+| Payment verification | **DESIGN ONLY** | No Lightning node connected, no invoice creation or settlement verification |
+| Kin paid entitlement | **DESIGN ONLY** | Entitlement flow documented but no entitlement type exists in code |
+| Encrypted paid delivery | **DESIGN ONLY** | Vault encryption works, but no paid-unlock delivery path exists |
+| Portrait paid unlock (first reference transaction) | **DESIGN ONLY** | 15 acceptance criteria documented in `docs/product/UNIVERSAL_VALUE_LAYER.md`, not implemented |
+| Creator splits (multi-recipient) | **PROTOTYPE** | `core/src/value.rs` ValueBlock supports up to 16 collaborators with split_percent; no Treasury to actually split payments |
+| Streaming value / boosts | **DESIGN ONLY** | Described in Value Layer vision, no code |
+| Patronage memberships | **STUB** | Ward listed as Foretold in protocol routes, no functional code |
+| Relics (editions, keepsakes, tradable) | **DESIGN ONLY** | `docs/architecture/RELICS.md` — three classes documented, no code |
+| Secondary sales / resale | **DESIGN ONLY** | Described in Relics doc, no code |
+| Public blockchain anchoring | **DESIGN ONLY** | Optional future adapter, not planned for v1 |
+| Faire marketplace | **STUB** | Ward listed as Foretold, no functional code |
+| Treasury Ward | **DESIGN ONLY** | Ward listed as Foretold, no functional code beyond value.rs primitives |
+
+**Honest summary:** The value.rs module has working signed ValueBlock and ValueEvent primitives with unit tests. Everything else — Lightning integration, entitlements, paid unlock, marketplace, Relics — is design documentation only. The first real milestone is Trinity buying one Portrait image from Maxwell through a real Lightning payment.
+
+---
+
 ## Known Security Gaps (from V1 plan)
 
 1. **Local bearer token in dashboard HTML** — any local process can read it (H-02)
@@ -254,17 +317,34 @@ Every component is marked with one of these exact categories:
 
 ---
 
-## Next Real Milestone
+## Next Real Milestones
+
+### Track A — Founder Network (next physical proof)
 
 The next acceptance test that matters is NOT another type definition or unit test.
 It is:
 
-1. Two Linux nodes (VMs on megadesk)
-2. Valid signed enrollment with Ed25519 verification
-3. Real WireGuard interface created on both nodes
-4. One private service request succeeds through the WireGuard tunnel
-5. Revoking one node immediately removes its access
-6. A replacement device requires a fresh signed authorization
-7. Rebooting a node restores valid state safely
+1. Build the identity-free VM template on megadesk
+2. Prove the template contains no identity, keys, or secrets
+3. Clone macksie-maxwell from the clean template
+4. Generate Maxwell's identity and keys inside the VM
+5. Register maxwell @macksie.com and maxwell.macksie.com
+6. Prove the node survives reboot with identity intact
+7. Prove NODE OFFLINE behavior when the VM is stopped
 
-Until this proof passes, Beacon is a **PROTOTYPE** and should be described as such.
+Until the first founder VM is provisioned and proven, the entire founder network is **DESIGN ONLY**.
+
+### Track B — Universal Value Layer (next physical proof)
+
+The first value milestone is:
+
+1. Maxwell publishes a signed Portrait object with a public preview
+2. Trinity selects Unlock Full Resolution
+3. Treasury creates a real Lightning invoice
+4. Trinity pays the invoice
+5. Payment settlement is verified
+6. Kin grants Trinity a narrowly scoped entitlement
+7. Trinity receives and decrypts the purchased image
+8. Trinity retains access after Maxwell's node goes offline
+
+Until this proof passes, the entire Value Layer beyond value.rs primitives is **DESIGN ONLY**.
