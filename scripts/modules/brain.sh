@@ -6,10 +6,10 @@ cat > .macksie/brain.md <<'BRAIN'
 # MACKSIE BRAIN
 
 ## Mission
-Build the world's best personal operating system.
+Build the world's best personal internet backbone.
 
 ## Long Term Vision
-A local-first AI operating system that manages devices,
+A local-first AI assistant system that manages devices,
 cloud services, automation, websites, and personal data.
 
 ## Immediate Priorities

@@ -22,7 +22,7 @@ release.
   `web/macksie-home`.
 - Remote host `macksie-server` (192.168.1.10, Ubuntu; ssh alias `macksie-server`)
   runs nginx-proxy-manager (80/443/81), Forgejo, Tailscale. Test VMs:
-  `macksie-scarlett-test`, `macksie-dick-test` (libvirt on megadesk, currently
+  `macksie-scarlett-test`, `macksie-trinity-test` (libvirt on megadesk, currently
   off).
 - Docs: `docs/GIT_ROUTING_V1.md`, `docs/PUBLIC_CODE_RELEASE.md`,
   `protocol/FEDERATION.md`, `protocol/SYNC.md`.
@@ -41,8 +41,8 @@ config on `macksie-server`, `scripts/deploy-*`, public docs/repo prep.
    DDoS-tolerant. Deploy via `scripts/deploy-directory.sh`.
 2. **Federation hardening.** Relay envelopes (com, kin, beacon) with quotas,
    spam bounds, backoff; delay-tolerant delivery; integration tests across the
-   three real nodes (maxwell / scarlett / dick). Bring up the two test VMs
-   (`virsh -c qemu:///system start macksie-scarlett-test macksie-dick-test`)
+   three real nodes (maxwell / scarlett / trinity). Bring up the two test VMs
+   (`virsh -c qemu:///system start macksie-scarlett-test macksie-trinity-test`)
    and wire them into the mesh.
 3. **Public surface.** Route `scarlett.macksie.com` through nginx-proxy-manager
    with a real cert; DNS records; Forgejo outbound mail for signup/recovery/

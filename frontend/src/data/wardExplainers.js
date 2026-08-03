@@ -1,6 +1,6 @@
 // Explanation content for Wards that have no working backend yet. Rendered
 // by WardPage.jsx instead of fabricated data. Keyed by the canonical slug
-// from web/maxwell-profile/site/assets/wards-data.js.
+// from web/shared/wards-data.js.
 
 export const WARD_EXPLAINERS = {
   herald: {

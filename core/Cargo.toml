@@ -32,3 +32,4 @@ async-trait = "0.1.91"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+tower = { version = "0.5", features = ["util"] }

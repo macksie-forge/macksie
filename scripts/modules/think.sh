@@ -7,7 +7,7 @@ echo "==============================================="
 echo
 
 echo "Mission:"
-echo "  Build the world's best personal operating system."
+echo "  Build the world's best personal internet backbone."
 
 echo
 echo "Current Goal:"

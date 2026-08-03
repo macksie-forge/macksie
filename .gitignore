@@ -1,21 +1,85 @@
+# ============================================================
+# Macksie Repository .gitignore
+# Last updated: 2026-08-02 (stabilization pass)
+# ============================================================
+
+# --- IDE and editor files ---
 .idea/
 .vscode/
 .claude/worktrees/
 .claude/settings.local.json
+.qwen/worktrees/
 .DS_Store
-*.log
-build/
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# --- Rust / Cargo ---
 target/
-**/build/
 **/target/
 
-web/maxwell-profile/data/
-web/maxwell-profile/.env
-directory/data/
+# --- Node.js / npm ---
+node_modules/
+**/node_modules/
+.npm/
+*.tsbuildinfo
+
+# --- Wrangler / Cloudflare ---
+.wrangler/
+.dev.vars
+
+# --- Build outputs ---
+build/
+**/build/
+out/
+**/out/
+dist/
+**/dist/
+
+# --- Compiled binaries and shared libraries ---
+*.so
+*.dylib
+*.dll
+*.exe
+
+# --- Python ---
 __pycache__/
 *.py[cod]
+*.egg-info/
+.venv/
+venv/
 
-# Local configuration, credentials, identity keys, and service state
+# --- Android ---
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/jniLibs/**/*.so
+
+# --- VM images ---
+*.qcow2
+*.img
+*.vmdk
+*.vdi
+*.vhd
+*.vhdx
+*.iso
+
+# --- Runtime state ---
+*.log
+*.pid
+*.sock
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+nohup.out
+mesh_peers.json
+
+# --- Local configuration and secrets ---
 .env
 .env.*
 !.env.example
@@ -25,29 +89,41 @@ __pycache__/
 *.pfx
 *.jks
 *.keystore
-*.sqlite
-*.sqlite3
-*.db
 id_rsa
 id_ed25519
 hwparam.json
+
+# --- Profile data directories ---
+web/maxwell-profile/data/
+web/maxwell-profile/.env
+web/scarlett-profile/data/
+web/scarlett-profile/.env
+directory/data/
 deploy/forgejo/data/
 deploy/forgejo/secrets/
 
-# Tauri auto-generated capability/schema files (regenerated on build)
+# --- Tauri auto-generated files ---
 linux-app/gen/
 
-# Aider working files
+# --- Agent and tool working files ---
 .aider*
 
-# Written by a Core launched from the repo root before the peer cache moved
-# into the state dir. Never belongs in version control.
-mesh_peers.json
-
-# Kotlin incremental build cache
-android/.kotlin/
-nohup.out
-
-# Fictional seed content — invented people and posts for development.
-# Local only, never committed.
+# --- Fictional seed content ---
 seed/
+
+# --- Archived old concept art ---
+web/macksie-com/assets/concepts/old/
+
+# --- OS files ---
+lost+found/
+.Trashes/
+.Spotlight-V100/
+.fseventsd/
+
+# --- Backup and temp files ---
+*.bak
+*.backup
+*.tmp
+
+# Machine-local runtime state (Dame, agent tools)
+.macksie/

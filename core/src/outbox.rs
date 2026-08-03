@@ -578,7 +578,7 @@ mod tests {
         store
             .enqueue(
                 OutboxEventKind::Grant,
-                "dick.macksie.com",
+                "trinity.macksie.com",
                 serde_json::json!({"grant": "other"}),
             )
             .expect("enqueue other");

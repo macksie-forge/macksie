@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The 18 Wards — Macksie</title>
+    <meta name="description" content="Eighteen Wards — each a module of the Macksie personal internet. Communication, storage, creativity, commerce, governance. All running on your node.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20260802b">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/>
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/>
+                <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation">
+            <a href="/#demo">Demo</a>
+            <a href="/build">Build</a>
+            <a href="/roadmap">Roadmap</a>
+            <a href="/story">Story</a>
+            <a href="/wards" aria-current="page">Wards</a>
+            <a href="https://git.macksie.com" target="_blank" rel="noopener">Source</a>
+            <a href="/#signal" class="signal-button signal-button--small signal-button--primary">Receive the Signal</a>
+        </nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" onclick="document.getElementById('main-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="page-hero">
+        <div class="container">
+            <p class="eyebrow">The Wards</p>
+            <h1>Eighteen Rooms in the Keep</h1>
+            <p>Each Ward is a module of the Macksie personal internet — communication, storage, creativity, commerce, governance. All running on your node, governed by your keys.</p>
+        </div>
+    </section>
+
+    <section class="page-content">
+        <div class="container">
+            <div class="grid grid--3">
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🏠</div>
+                    <h3>Manor</h3>
+                    <p>The launcher and dashboard. Your home in the Keep — see everything that matters, launch any Ward, check your node's health.</p>
+                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>LIVE</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🏛️</div>
+                    <h3>Plaza</h3>
+                    <p>The public forum. Open discussion, announcements, and community conversation — hosted on your terms.</p>
+                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>LIVE</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">📜</div>
+                    <h3>Herald</h3>
+                    <p>Publishing. Long-form writing, newsletters, announcements. Your words, your audience, your distribution.</p>
+                    <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>IN PROGRESS</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🖼️</div>
+                    <h3>Portrait</h3>
+                    <p>Your public profile. The face you show the world — controlled by you, verified by Kin, hosted on your node.</p>
+                    <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>IN PROGRESS</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🔒</div>
+                    <h3>Vault</h3>
+                    <p>Encrypted storage. Per-object AES-256-GCM encryption, Ed25519 key wrapping, erasure-coded fragments replicated to trusted devices that can store but never read.</p>
+                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>LIVE</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🛡️</div>
+                    <h3>Sanctuary</h3>
+                    <p>Protected accounts. Private child identities, vulnerable-person safeguards. Account policy stays private — never a public label.</p>
+                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>LIVE</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">📡</div>
+                    <h3>Beacon</h3>
+                    <p>Mesh networking. LAN discovery, Tailscale relay, UDP broadcast — your nodes find each other without a central server.</p>
+                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>LIVE</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🎵</div>
+                    <h3>Harp</h3>
+                    <p>Music. Create, share, and listen. Artists own their work; listeners support them directly via Lightning.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🎬</div>
+                    <h3>Ivy</h3>
+                    <p>Short video. Create and share short-form video content. No algorithm deciding what you see — your feed, your rules.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">⚡</div>
+                    <h3>Treasury</h3>
+                    <p>Lightning payments. Bitcoin-native value transfer across every Ward — tips, subscriptions, crowdfunding, revenue splits. No middleman takes a cut.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🤝</div>
+                    <h3>Patronage</h3>
+                    <p>Creator support. Direct patronage between supporters and creators. No platform fee, no algorithm gatekeeping.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🏪</div>
+                    <h3>Faire</h3>
+                    <p>Marketplace. Buy and sell goods and services directly. Lightning-settled, reputation-verified, no listing fees.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🏰</div>
+                    <h3>Guild</h3>
+                    <p>Groups and channels. Organize communities, teams, and collaborations with granular permissions.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">⚔️</div>
+                    <h3>Melee</h3>
+                    <p>Gaming and tournaments. Open-source games connected to the Macksie protocol — leaderboards, prizes, and reputation on Lightning.</p>
+                    <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>IN DEVELOPMENT</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🚨</div>
+                    <h3>Sentinel</h3>
+                    <p>Security dashboard. Monitor your node's health, review access grants, detect anomalies. Honest reporting — never shows "safe" when it isn't.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">📖</div>
+                    <h3>Chronicle</h3>
+                    <p>Memory and timeline. Every room, every event, every relationship — remembered. The continuity ledger that makes Macksie the Keeper of Time.</p>
+                    <span class="status-badge status-badge--prototype"><span class="status-badge__dot"></span>PROTOTYPE</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">🔧</div>
+                    <h3>Forge</h3>
+                    <p>Self-hosted git. Your code, your repositories, your CI — running on your own hardware with Kin-based access control.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-card__icon">⚖️</div>
+                    <h3>Court</h3>
+                    <p>Governance and disputes. When relationships break down or rules are violated, Court provides transparent, community-driven resolution.</p>
+                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
+                </div>
+
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="site-footer__grid">
+            <div class="site-footer__brand">
+                <a href="/" class="site-header__logo"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/><path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/></svg><span>Macksie</span></a>
+                <p>A personal internet that belongs to you. Open source, local first, no overlords.</p>
+            </div>
+            <div class="site-footer__col"><h4>Project</h4><a href="/roadmap">Roadmap</a><a href="/build">Build Log</a><a href="/wards">Wards</a><a href="/charter">Charter</a></div>
+            <div class="site-footer__col"><h4>Community</h4><a href="/story">Story</a><a href="/transmissions">Transmissions</a><a href="/join">Join</a><a href="/contact">Contact</a></div>
+            <div class="site-footer__col"><h4>Source</h4><a href="https://git.macksie.com" target="_blank" rel="noopener">Git</a><a href="/privacy">Privacy</a><a href="/source">License</a></div>
+        </div>
+        <div class="site-footer__bottom"><span>© 2026 Macksie Project · No overlords. Free people. Open code.</span><span>Build 2026.08.02</span></div>
+    </div>
+</footer>
+
+</body>
+</html>

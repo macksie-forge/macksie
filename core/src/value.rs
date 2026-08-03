@@ -348,7 +348,7 @@ mod tests {
                     split_percent: 60.0,
                 },
                 Collaborator {
-                    identity: "dick.macksie.com".to_string(),
+                    identity: "trinity.macksie.com".to_string(),
                     split_percent: 60.0,
                 },
             ],

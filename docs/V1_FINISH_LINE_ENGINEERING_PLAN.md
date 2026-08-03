@@ -26,7 +26,7 @@ The project is **not ready for v1.0 yet** because the remaining work is concentr
 
 The finish line should therefore be pursued in this order:
 
-> **Protect the current work → close privacy/security gaps → establish the identity-neutral boundary → make one shared protocol contract work on desktop and Android → prove it on Maxwell, Scarlett, and Dick → promote exactly eight Wards → cut a signed release.**
+> **Protect the current work → close privacy/security gaps → establish the identity-neutral boundary → make one shared protocol contract work on desktop and Android → prove it on Maxwell, Scarlett, and Trinity → promote exactly eight Wards → cut a signed release.**
 
 Do not spend the critical path on the OS image, Portal, Easter eggs, or thirteen simultaneous Ward launches.
 
@@ -212,7 +212,7 @@ This is not a code defect, but it is an immediate project-continuity risk. Befor
 Macksie v1.0 is shippable when all of the following are true:
 
 1. A packaged Linux desktop application and a signed Android APK use the same versioned Kin implementation.
-2. Maxwell, Scarlett, and Dick each run independent identities/nodes.
+2. Maxwell, Scarlett, and Trinity each run independent identities/nodes.
 3. Relationships, grants, E2EE messages, photos, files, continuity, revocation, and offline repair work across those nodes.
 4. Protected-child policy remains private and does not create a network-visible child flag or discovery fingerprint.
 5. Storage authority, content access, and recovery authority are independently granted and independently testable.
@@ -505,7 +505,7 @@ graph TD
 
 - The Keep starts with no `identity.json`, personal signing key, profile, message database, or Vault content.
 - Two identities can use one Keep transport without sharing identity authority or content keys.
-- Compromise of the Keep alone cannot sign as Maxwell, Scarlett, or Dick and cannot decrypt private Vault objects.
+- Compromise of the Keep alone cannot sign as Maxwell, Scarlett, or Trinity and cannot decrypt private Vault objects.
 - Each identity node has an independent state root and export/restore path.
 - Existing v1 API callers continue through a compatibility adapter during migration.
 - The hard constraint against a one-process monolith is reflected in process and authority boundaries, not just module names.
@@ -736,9 +736,9 @@ The app must clearly label features unavailable in remote mode instead of silent
 
 - **Maxwell:** flagship desktop application plus Android device.
 - **Scarlett:** independent protected identity node on the Debian VM; private policy, no public protection label.
-- **Dick:** independent adult identity on the low-powered Fedora laptop.
+- **Trinity:** independent adult identity on the low-powered Fedora laptop.
 
-This topology must not rely on family-only shortcuts. Scarlett’s protection is account policy; Dick proves arbitrary adult relationships.
+This topology must not rely on family-only shortcuts. Scarlett's protection is account policy; Trinity proves arbitrary adult relationships.
 
 ### Acceptance criteria
 
@@ -748,7 +748,7 @@ Run a written, recorded acceptance drill:
 2. Create/import identities without editing JSON by hand.
 3. Discover/pair through privacy-preserving flows.
 4. Maxwell and Scarlett establish only intended grants.
-5. Dick joins independently and cannot infer Scarlett’s protected status.
+5. Trinity joins independently and cannot infer Scarlett's protected status.
 6. Exchange E2EE messages, one photo, and one Vault file.
 7. Disconnect each node in turn; queue changes; reconnect and converge.
 8. Revoke a grant; prove future access is denied on every surface.
@@ -837,7 +837,7 @@ Create one versioned export format for identity-node state, signed metadata, enc
 
 **Acceptance:** clean-machine restore verifies hashes/signatures, preserves revocations/tombstones, and can be rolled back before destructive migration.
 
-## M-04 — Establish Dick’s low-resource performance budget
+## M-04 — Establish Trinity's low-resource performance budget
 
 Initial release targets:
 
@@ -850,7 +850,7 @@ Initial release targets:
 
 These are starting gates and should be measured, not guessed.
 
-**Acceptance:** a repeatable benchmark report from Dick’s laptop meets targets or documents an approved exception with a remediation task.
+**Acceptance:** a repeatable benchmark report from Trinity's laptop meets targets or documents an approved exception with a remediation task.
 
 ## M-05 — Make network and synchronization state observable without surveillance
 
@@ -1015,7 +1015,7 @@ The protocol result must match even when presentation differs.
 | Parallel agents corrupt shared work | High | separate worktrees, narrow staging, integration owner, remote backup |
 | Eight-Ward target creates shallow demos | High | evidence-based LIVE definition and readiness matrix |
 | CI cannot reproduce Android/Tauri builds | Medium | pinned toolchains, cached dependencies, documented offline build inputs |
-| Dick’s laptop cannot run full stack acceptably | Medium | performance budget, optional Ward loading, profile-guided optimization |
+| Trinity's laptop cannot run full stack acceptably | Medium | performance budget, optional Ward loading, profile-guided optimization |
 | Directory becomes a central identity provider | High | signed opt-in metadata only; identities and trust remain node-owned |
 | Lightning expands custody/privacy scope | High | conditional v1 feature, noncustodial adapter, no seed/key derivation |
 | Logs become surveillance data | High | local-only redacted structured logs, bounded retention, explicit export |
@@ -1101,11 +1101,11 @@ The protocol result must match even when presentation differs.
 
 - [ ] Maxwell desktop and Android run release candidates.
 - [ ] Scarlett runs an independent private node.
-- [ ] Dick runs an independent node on the 4 GB Celeron laptop.
+- [ ] Trinity runs an independent node on the 4 GB Celeron laptop.
 - [ ] Relationship, message, photo, file, offline/reconnect, and revocation drills pass.
 - [ ] Seven-day daily-driver soak completes without data loss.
 - [ ] Packet capture reveals no plaintext, child flag, private graph, or secrets.
-- [ ] Dick’s performance budget is met or formally accepted with remediation.
+- [ ] Trinity's performance budget is met or formally accepted with remediation.
 
 ## Wards
 
@@ -1155,6 +1155,6 @@ Ticket 10 is the first meaningful finish-line demonstration. It should run again
 
 Do not measure progress by line count, number of modules, or number of concept screens. Measure it by one increasingly complete proof:
 
-> Maxwell installs the desktop application, Scarlett and Dick run independent private nodes, Maxwell’s Android device joins through a fingerprint-verified flow, narrow Kin grants authorize real actions, encrypted data survives disconnection and repair, revocation behaves honestly, and no observer learns more than each person chose to reveal.
+> Maxwell installs the desktop application, Scarlett and Trinity run independent private nodes, Maxwell’s Android device joins through a fingerprint-verified flow, narrow Kin grants authorize real actions, encrypted data survives disconnection and repair, revocation behaves honestly, and no observer learns more than each person chose to reveal.
 
 When that proof works for eight genuinely LIVE Wards, under CI, from signed artifacts, Macksie v1.0 is ready.

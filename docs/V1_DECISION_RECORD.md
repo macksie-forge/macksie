@@ -16,7 +16,7 @@
 - Eight LIVE Wards: Manor, Herald, Portrait, Vault, Sanctuary, Beacon, Plaza, Harp
 - Six Preview/Beta Wards: Court, Guild, Melee, Sentinel, Chronicle, Forge
 - Cross-node relationships, grants, E2EE messages, photos, files, continuity,
-  revocation, offline repair across Maxwell + Scarlett + Dick
+  revocation, offline repair across Maxwell + Scarlett + Trinity
 
 ### Out of v1.0
 
@@ -148,7 +148,7 @@ recovery.guardian.participate
 - Existing v1 API callers continue through a compatibility adapter.
 - No big-bang rewrite. One domain per commit series.
 - Dual-run comparison before cutover.
-- Compromise of the Keep alone cannot sign as Maxwell/Scarlett/Dick
+- Compromise of the Keep alone cannot sign as Maxwell/Scarlett/Trinity
   or decrypt private Vault objects.
 
 ---
@@ -251,7 +251,7 @@ A backend module existing in Rust is not enough to call a Ward LIVE.
 
 1. Packaged Linux desktop app + signed Android APK use the same versioned
    Kin implementation.
-2. Maxwell, Scarlett, and Dick each run independent identities/nodes.
+2. Maxwell, Scarlett, and Trinity each run independent identities/nodes.
 3. Relationships, grants, E2EE messages, photos, files, continuity,
    revocation, offline repair work across those nodes.
 4. Protected-child policy remains private and does not create a
@@ -275,10 +275,10 @@ A backend module existing in Rust is not enough to call a Ward LIVE.
 |-----------|------------------------------------------|----------------------------------|
 | Maxwell   | Flagship desktop app + Android device    | megadesk (Dell OptiPlex 7010)    |
 | Scarlett  | Independent protected identity node      | Debian VM on megadesk            |
-| Dick      | Independent adult identity node          | Celeron N4120 / 4GB / 58GB eMMC laptop |
+| Trinity   | Independent adult identity node          | Celeron N4120 / 4GB / 58GB eMMC laptop |
 
 This topology must not rely on family-only shortcuts. Scarlett's
-protection is account policy; Dick proves arbitrary adult relationships.
+protection is account policy; Trinity proves arbitrary adult relationships.
 
 ---
 

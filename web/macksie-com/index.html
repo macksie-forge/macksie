@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Macksie — The Personal Internet</title>
+    <meta name="description" content="Your identity, your people, your files, your world. Macksie is a personal internet that belongs to you. Open source, local first, version 1.0 in development.">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:title" content="Macksie — The Personal Internet">
+    <meta property="og:description" content="Your identity, your people, your files, your world. A personal internet that belongs to you.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://macksie.com">
+    <meta property="og:image" content="https://macksie.com/assets/concepts/macksie-home-v2.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <meta name="x-macksie-origin" content="A code was sent from the future to start this. The brain is the node.">
+
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20260802b">
+</head>
+<body>
+
+<!-- ============================================================
+     HEADER
+     ============================================================ -->
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/>
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/>
+                <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation">
+            <a href="#demo">Demo</a>
+            <a href="/build">Build</a>
+            <a href="/roadmap">Roadmap</a>
+            <a href="/story">Story</a>
+            <a href="/wards">Wards</a>
+            <a href="https://git.macksie.com" target="_blank" rel="noopener">Source</a>
+            <a href="#signal" class="signal-button signal-button--small signal-button--primary">Receive the Signal</a>
+        </nav>
+
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" onclick="document.getElementById('main-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="3" y1="5" x2="17" y2="5"/>
+                <line x1="3" y1="10" x2="17" y2="10"/>
+                <line x1="3" y1="15" x2="17" y2="15"/>
+            </svg>
+        </button>
+    </div>
+</header>
+
+<!-- ============================================================
+     HERO
+     ============================================================ -->
+
+<section class="section section--hero hero">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="container">
+        <div class="hero__grid">
+            <div class="hero__content">
+                <p class="eyebrow">Open source · Local first · Version 1.0 in development</p>
+
+                <h1 class="hero__headline">Your internet<br>should belong<br>to <span class="text-signal">you.</span></h1>
+
+                <p class="hero__supporting">
+                    Macksie connects your identity, people, communication, files, and creations
+                    across your own devices — without renting your digital life from an empire.
+                </p>
+
+                <div class="hero__actions">
+                    <a href="#signal" class="signal-button signal-button--primary">Receive the Signal</a>
+                    <a href="#demo" class="signal-button signal-button--secondary">Explore Macksie</a>
+                </div>
+
+                <p class="hero__meta">
+                    Desktop <span>·</span> Android <span>·</span> No overlords <span>·</span> Free people <span>·</span> Open code
+                </p>
+            </div>
+
+            <div class="hero__visual">
+                <div class="product-window glow">
+                    <div class="product-window__titlebar">
+                        <div class="product-window__dots">
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                        </div>
+                        <span class="product-window__title">macksie — home</span>
+                        <span class="status-badge status-badge--development" style="font-size:0.6rem">
+                            <span class="status-badge__dot"></span> Dev
+                        </span>
+                    </div>
+                    <div class="product-window__content">
+                        <img src="/assets/concepts/macksie-home-v2.png"
+                             alt="Macksie Home — your personal internet dashboard showing identity, contacts, messages, and files"
+                             width="1448" height="1086"
+                             loading="eager" fetchpriority="high">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     PRODUCT SHOWCASE
+     ============================================================ -->
+
+<section class="section" id="demo">
+    <div class="container">
+        <div class="section-heading">
+            <p class="eyebrow">What Macksie Looks Like</p>
+            <h2>A personal operating system<br>you can walk around inside.</h2>
+            <p>Not a game. Not another app. A world that replaces the desktop — where your identity, your people, and your files all live in one place you control.</p>
+        </div>
+
+        <div class="showcase-grid">
+            <div class="product-window">
+                <div class="product-window__titlebar">
+                    <div class="product-window__dots">
+                        <div class="product-window__dot"></div>
+                        <div class="product-window__dot"></div>
+                        <div class="product-window__dot"></div>
+                    </div>
+                    <span class="product-window__title">macksie — home</span>
+                </div>
+                <div class="product-window__content">
+                    <img src="/assets/concepts/macksie-home-v2.png"
+                         alt="Macksie Home — Maxwell signed in, Scarlett connected as family, node online, Ward grid"
+                         width="1402" height="1122" loading="eager">
+                    <span class="product-window__label">
+                        <span class="status-badge status-badge--development">
+                            <span class="status-badge__dot"></span>
+                            In Development
+                        </span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="stack">
+                <div class="product-window">
+                    <div class="product-window__titlebar">
+                        <div class="product-window__dots">
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                        </div>
+                        <span class="product-window__title">macksie — vault</span>
+                    </div>
+                    <div class="product-window__content">
+                        <img src="/assets/concepts/macksie-vault-v2.png"
+                             alt="Macksie Vault — encrypted private storage with per-object keys"
+                             width="1341" height="1173" loading="lazy">
+                        <span class="product-window__label">
+                            <span class="status-badge status-badge--prototype">
+                                <span class="status-badge__dot"></span>
+                                Working Prototype
+                            </span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="product-window">
+                    <div class="product-window__titlebar">
+                        <div class="product-window__dots">
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                            <div class="product-window__dot"></div>
+                        </div>
+                        <span class="product-window__title">macksie — profile</span>
+                    </div>
+                    <div class="product-window__content">
+                        <img src="/assets/concepts/macksie-profile-v2.png"
+                             alt="Macksie profile — Maxwell's identity, Chronicle activity, connected devices"
+                             width="1536" height="1024" loading="lazy">
+                        <span class="product-window__label">
+                            <span class="status-badge status-badge--concept">
+                                <span class="status-badge__dot"></span>
+                                Concept
+                            </span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid--2 mt-6">
+            <div class="product-window">
+                <div class="product-window__titlebar">
+                    <div class="product-window__dots">
+                        <div class="product-window__dot"></div>
+                        <div class="product-window__dot"></div>
+                        <div class="product-window__dot"></div>
+                    </div>
+                    <span class="product-window__title">macksie — devices</span>
+                </div>
+                <div class="product-window__content">
+                    <img src="/assets/concepts/macksie-devices-v2.png"
+                         alt="Macksie device pairing — Maxwell's desktop and Scarlett's device connected, node health"
+                         width="1536" height="1024" loading="lazy">
+                    <span class="product-window__label">
+                        <span class="status-badge status-badge--prototype">
+                            <span class="status-badge__dot"></span>
+                            Prototype
+                        </span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="product-window">
+                <div class="product-window__titlebar">
+                    <div class="product-window__dots">
+                        <div class="product-window__dot"></div>
+                        <div class="product-window__dot"></div>
+                        <div class="product-window__dot"></div>
+                    </div>
+                    <span class="product-window__title">macksie — kart</span>
+                </div>
+                <div class="product-window__content">
+                    <img src="/assets/concepts/macksie-kart-v2.png"
+                         alt="Macksie Kart — multiplayer racing with real Macksie identities, Maxwell and Scarlett"
+                         width="1536" height="1024" loading="lazy">
+                    <span class="product-window__label">
+                        <span class="status-badge status-badge--development">
+                            <span class="status-badge__dot"></span>
+                            In Development
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     THREE CORE PROMISES
+     ============================================================ -->
+
+<section class="section">
+    <div class="container">
+        <div class="section-heading text-center">
+            <p class="eyebrow">The Macksie Promise</p>
+            <h2>Three things that will always be true.</h2>
+        </div>
+
+        <div class="grid grid--3">
+            <div class="promise-card">
+                <p class="promise-card__number">01</p>
+                <h3>Your Identity</h3>
+                <p>One identity that travels with you across devices and experiences. Not owned by a platform. Not rented from a corporation. Yours — signed, portable, and permanent.</p>
+            </div>
+
+            <div class="promise-card">
+                <p class="promise-card__number">02</p>
+                <h3>Your World</h3>
+                <p>Your communication, files, people, creations, and history stay connected in one place. No silos. No lock-in. Everything you make and share belongs to you.</p>
+            </div>
+
+            <div class="promise-card">
+                <p class="promise-card__number">03</p>
+                <h3>Your Rules</h3>
+                <p>Run it yourself on your own hardware. Inspect every line of code. Leave any time without losing who you are. No overlords. Free people. Open code.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     PERSONAL NODE DEMONSTRATION
+     ============================================================ -->
+
+<section class="section">
+    <div class="container">
+        <div class="section-heading">
+            <p class="eyebrow">How It Works</p>
+            <h2>Your profile is not a page on someone else's server.</h2>
+            <p>A Macksie profile is your own node — your own machine — speaking for you on the internet. When your node is online, your site is live. When it's offline, it simply isn't there. Nobody stands between you and your identity.</p>
+        </div>
+
+        <div class="grid grid--3">
+            <div class="node-diagram">
+                <span class="node-diagram__domain">maxwell.macksie.com</span>
+                <span class="node-diagram__arrow">↓</span>
+                <span class="node-diagram__node">Maxwell's authenticated node</span>
+                <span class="node-diagram__arrow">↓</span>
+                <span class="node-diagram__hardware">megadesk · Dell OptiPlex 7010</span>
+            </div>
+
+            <div class="node-diagram">
+                <span class="node-diagram__domain">scarlett.macksie.com</span>
+                <span class="node-diagram__arrow">↓</span>
+                <span class="node-diagram__node">Scarlett's authenticated node</span>
+                <span class="node-diagram__arrow">↓</span>
+                <span class="node-diagram__hardware">private hardware</span>
+            </div>
+
+            <div class="node-diagram">
+                <span class="node-diagram__domain">trinity.macksie.com</span>
+                <span class="node-diagram__arrow">↓</span>
+                <span class="node-diagram__node">Trinity's authenticated node</span>
+                <span class="node-diagram__arrow">↓</span>
+                <span class="node-diagram__hardware">laptop · Celeron N4120</span>
+            </div>
+        </div>
+
+        <p class="caption text-center mt-4">
+            Each domain is served only by its authorized node. No CDN cache. No fallback. No impersonation.<br>
+            When a node goes offline, its site stops. When it comes back, it resumes. The identity owns the domain, not the machine.
+        </p>
+    </div>
+</section>
+
+<!-- ============================================================
+     WORKING PROOF
+     ============================================================ -->
+
+<section class="section">
+    <div class="container">
+        <div class="section-heading">
+            <p class="eyebrow">What Actually Works Today</p>
+            <h2>Not a mockup. Not a promise. Working code.</h2>
+            <p>Every status below is verified from the source repository. No invented features.</p>
+        </div>
+
+        <div class="stack">
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>Live</span>
+                <span class="roadmap-item__label">Identity & Device Keys</span>
+                <span class="roadmap-item__description">Ed25519 signing keys, device identity, key envelope v3</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>Live</span>
+                <span class="roadmap-item__label">Kin Protocol</span>
+                <span class="roadmap-item__description">Grants, revocations, relationships, authorization — 431 tests</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>Live</span>
+                <span class="roadmap-item__label">Encrypted Vault</span>
+                <span class="roadmap-item__description">Per-object AES-256-GCM, VMK, transparent encrypt/decrypt</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>Live</span>
+                <span class="roadmap-item__label">Mesh Networking</span>
+                <span class="roadmap-item__description">LAN peer discovery, UDP relay, Tailscale integration</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>Live</span>
+                <span class="roadmap-item__label">Sanctuary</span>
+                <span class="roadmap-item__description">Protected account policy — Invisible mode, contact filtering</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--prototype"><span class="status-badge__dot"></span>Prototype</span>
+                <span class="roadmap-item__label">Continuity Ledger</span>
+                <span class="roadmap-item__description">Events, tombstones, checkpoints, Merkle roots</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--prototype"><span class="status-badge__dot"></span>Prototype</span>
+                <span class="roadmap-item__label">Fragment Replication</span>
+                <span class="roadmap-item__description">Compress → encrypt → XOR 2-of-3 erasure → opaque fragments</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>Dev</span>
+                <span class="roadmap-item__label">Desktop Application</span>
+                <span class="roadmap-item__description">Tauri shell, Rust core, React frontend</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>Dev</span>
+                <span class="roadmap-item__label">Android Application</span>
+                <span class="roadmap-item__description">UniFFI bridge, embedded Rust core, Keystore integration</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>Dev</span>
+                <span class="roadmap-item__label">Melee (Gaming)</span>
+                <span class="roadmap-item__description">Session management, match results, tournaments, leaderboards</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>Planned</span>
+                <span class="roadmap-item__label">Recovery Guardians</span>
+                <span class="roadmap-item__description">Shamir k-of-n key splitting for identity recovery</span>
+            </div>
+            <div class="roadmap-item">
+                <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>Planned</span>
+                <span class="roadmap-item__label">Treasury (Lightning)</span>
+                <span class="roadmap-item__description">Noncustodial Bitcoin/Lightning payments across all Wards</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     VERSION 1.0
+     ============================================================ -->
+
+<section class="section">
+    <div class="container">
+        <div class="section-heading text-center">
+            <p class="eyebrow">The Road to 1.0</p>
+            <h2>The usable foundation.</h2>
+            <p>Version 1.0 is a real product two people can use today — not a demo, not a preview.</p>
+        </div>
+
+        <div class="grid grid--4" style="text-align: center;">
+            <div class="feature-card">
+                <div class="feature-card__icon">⚿</div>
+                <h4>Identity</h4>
+                <p class="caption">Ed25519 keys that travel with you</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">📡</div>
+                <h4>Devices</h4>
+                <p class="caption">Pair, trust, sync, revoke</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">🤝</div>
+                <h4>Relationships</h4>
+                <p class="caption">Kin protocol — signed trust between people</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">💬</div>
+                <h4>Communication</h4>
+                <p class="caption">End-to-end encrypted messaging</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">🔒</div>
+                <h4>Private Storage</h4>
+                <p class="caption">AES-256-GCM encrypted Vault</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">🛡</div>
+                <h4>Recovery</h4>
+                <p class="caption">Guardian-assisted identity recovery</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">🖥</div>
+                <h4>Desktop</h4>
+                <p class="caption">Linux application (Tauri)</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-card__icon">📱</div>
+                <h4>Android</h4>
+                <p class="caption">Full Macksie node in your pocket</p>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="text-center">
+            <p class="eyebrow mb-4">What this foundation will make possible</p>
+            <p class="caption" style="max-width: 55ch; margin: 0 auto;">
+                Games with real identity and tournaments. Music with Lightning tips.
+                Encrypted family photo albums. A public profile you actually own.
+                A community that belongs to its members, not a corporation.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     TRANSMISSION 001
+     ============================================================ -->
+
+<section class="section" style="background: var(--surface);">
+    <div class="container">
+        <div class="transmission-card" style="max-width: 700px; margin: 0 auto;">
+            <p class="transmission-card__number">Transmission 001</p>
+            <h2>The First Identity</h2>
+            <p>
+                Before there was a network, there was one person with a vision and a machine.
+                Maxwell — an immortal knight who has carried this idea for twenty years —
+                booted the first Macksie node on an ordinary Dell OptiPlex running Fedora Linux.
+            </p>
+            <p style="margin-top: var(--s3);">
+                The Keep came online. Ed25519 keys were generated. A device was named.
+                An identity was claimed: <code class="mono text-signal">maxwell.macksie.com</code>.
+            </p>
+            <p style="margin-top: var(--s3);">
+                No corporation issued that identity. No platform approved it. No terms of service
+                were accepted. Maxwell simply declared it, signed it with his own keys, and the
+                network began with one node.
+            </p>
+            <p style="margin-top: var(--s3); color: var(--muted);">
+                The future is never written. It is only replicated, fragment by fragment,
+                across every brain in the mesh.
+            </p>
+            <a href="/transmissions/001" class="signal-button signal-button--secondary mt-4">Read the full transmission</a>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     FOUNDER STORY
+     ============================================================ -->
+
+<section class="section">
+    <div class="container">
+        <div class="founder">
+            <div>
+                <p class="eyebrow">The Origin</p>
+                <h2>A father, a daughter,<br>and a code from the future.</h2>
+                <p style="color: var(--paper-dim); margin-top: var(--s3);">
+                    Macksie began as Maxwell's long-held idea for a personal internet —
+                    not a platform you rent, but a world you own. It became a
+                    father-and-daughter project with Scarlett, the second identity on
+                    the network.
+                </p>
+                <p style="color: var(--paper-dim); margin-top: var(--s3);">
+                    Dame, Maxwell's personal AI assistant, helps carry the work forward.
+                    The code is open. The hardware is ordinary. The vision is twenty years old
+                    and finally becoming real.
+                </p>
+            </div>
+            <blockquote class="founder__quote">
+                "I have imagined Macksie for nearly twenty years. I sold my car to buy
+                back the time to build it. Now my daughter and I are creating a personal
+                internet that belongs to the people using it."
+                <p class="founder__attribution">— Maxwell, Director of Time</p>
+            </blockquote>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     RECEIVE THE SIGNAL
+     ============================================================ -->
+
+<section class="section" id="signal" style="background: var(--surface);">
+    <div class="container text-center">
+        <div class="section-heading" style="max-width: 500px; margin: 0 auto var(--s6);">
+            <p class="eyebrow">Join the Build</p>
+            <h2>Receive the Signal</h2>
+            <p>Follow the road to Macksie 1.0. Get major demonstrations, development updates, and early testing invitations.</p>
+        </div>
+
+        <div class="email-signup" style="margin: 0 auto;">
+            <form class="email-signup__form" action="/api/v1/signup" method="POST" id="signal-form">
+                <input type="email" name="email" class="email-signup__input" placeholder="your@email.com" required autocomplete="email" aria-label="Email address">
+                <button type="submit" class="signal-button signal-button--primary">Receive</button>
+            </form>
+            <p class="email-signup__status" id="signal-status" aria-live="polite"></p>
+            <p class="caption mt-4">No spam. No tracking. Unsubscribe any time. Your email is stored on Maxwell's own hardware — not a third-party service.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     FOOTER
+     ============================================================ -->
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="site-footer__grid">
+            <div class="site-footer__brand">
+                <a href="/" class="site-header__logo">
+                    <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
+                        <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/>
+                        <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/>
+                        <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/>
+                    </svg>
+                    <span>Macksie</span>
+                </a>
+                <p>A personal internet that belongs to you. Open source, local first, no overlords.</p>
+            </div>
+
+            <div class="site-footer__col">
+                <h4>Project</h4>
+                <a href="/roadmap">Roadmap</a>
+                <a href="/build">Build Log</a>
+                <a href="/wards">Wards</a>
+                <a href="/charter">Charter</a>
+            </div>
+
+            <div class="site-footer__col">
+                <h4>Community</h4>
+                <a href="/story">Story</a>
+                <a href="/transmissions">Transmissions</a>
+                <a href="/join">Join</a>
+                <a href="/contact">Contact</a>
+            </div>
+
+            <div class="site-footer__col">
+                <h4>Source</h4>
+                <a href="https://git.macksie.com" target="_blank" rel="noopener">Git</a>
+                <a href="https://github.com" target="_blank" rel="noopener">GitHub Mirror</a>
+                <a href="/privacy">Privacy</a>
+                <a href="/source">License</a>
+            </div>
+        </div>
+
+        <div class="site-footer__bottom">
+            <span>© 2026 Macksie Project · No overlords. Free people. Open code.</span>
+            <span>Build 2026.08.02</span>
+        </div>
+    </div>
+</footer>
+
+<!-- ============================================================
+     SCRIPTS
+     ============================================================ -->
+
+<script>
+// Email signup form handler
+document.getElementById('signal-form')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const status = document.getElementById('signal-status');
+    const email = this.email.value.trim();
+    status.className = 'email-signup__status';
+    status.textContent = '';
+
+    if (!email || !email.includes('@')) {
+        status.className = 'email-signup__status email-signup__status--error';
+        status.textContent = 'Please enter a valid email address.';
+        return;
+    }
+
+    try {
+        const resp = await fetch(this.action, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+
+        if (resp.ok) {
+            status.className = 'email-signup__status email-signup__status--success';
+            status.textContent = 'Signal received. Welcome to the build, Keeper.';
+            this.email.value = '';
+        } else {
+            status.className = 'email-signup__status email-signup__status--error';
+            status.textContent = 'Something went wrong. Try again or contact us directly.';
+        }
+    } catch {
+        status.className = 'email-signup__status email-signup__status--error';
+        status.textContent = 'Network error. Check your connection and try again.';
+    }
+});
+
+// Intersection Observer for fade-in animations
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.style.opacity = '1';
+                entry.target.style.transform = 'translateY(0)';
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.promise-card, .feature-card, .product-window, .roadmap-item, .node-diagram').forEach(el => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(20px)';
+        el.style.transition = 'opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
+        observer.observe(el);
+    });
+}
+</script>
+
+<!-- Service worker cleanup: unregister any old SW from previous deployments -->
+<script>
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(registrations) {
+        for (var reg of registrations) {
+            reg.unregister().then(function() {
+                console.log('Unregistered old service worker');
+            });
+        }
+    });
+    // Clear old caches from previous deployments
+    if ('caches' in window) {
+        caches.keys().then(function(names) {
+            for (var name of names) {
+                caches.delete(name);
+            }
+        });
+    }
+}
+</script>
+
+</body>
+</html>

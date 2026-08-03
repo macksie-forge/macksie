@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Macksie Charter — Macksie</title>
+    <meta name="description" content="The founding charter of the Macksie project — sovereignty, ownership, privacy, free speech, open code, federation, and honest state.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20260802b">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/>
+                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/>
+                <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation">
+            <a href="/#demo">Demo</a>
+            <a href="/build">Build</a>
+            <a href="/roadmap">Roadmap</a>
+            <a href="/story">Story</a>
+            <a href="/wards">Wards</a>
+            <a href="https://git.macksie.com" target="_blank" rel="noopener">Source</a>
+            <a href="/#signal" class="signal-button signal-button--small signal-button--primary">Receive the Signal</a>
+        </nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" onclick="document.getElementById('main-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="page-hero">
+        <div class="container container--narrow">
+            <p class="eyebrow">Founding Document</p>
+            <h1>The Macksie Charter</h1>
+            <p>The principles that govern Macksie. Immutable in genesis, amendable by the community. These are not aspirations — they are constraints the code must satisfy.</p>
+        </div>
+    </section>
+
+    <section class="page-content">
+        <div class="container container--narrow">
+
+            <div class="stack stack--lg">
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE I</p>
+                    <h3>Sovereignty</h3>
+                    <p>Your identity, your data, your rules. Macksie does not mediate who you are. You claim your identity with a cryptographic key, and no central authority can revoke it, suspend it, or speak on your behalf without your private key.</p>
+                </div>
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE II</p>
+                    <h3>Ownership</h3>
+                    <p>You own what you create. Every file, every message, every relationship, every creative work — stored on your hardware, encrypted with your keys, controlled by your permissions. Macksie never holds your content hostage.</p>
+                </div>
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE III</p>
+                    <h3>Privacy</h3>
+                    <p>Protected by cryptography, not policy. Your private data is encrypted before it leaves your machine. Trusted devices store fragments they cannot read. Privacy is a mathematical guarantee, not a promise in a terms-of-service agreement.</p>
+                </div>
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE IV</p>
+                    <h3>Free Speech</h3>
+                    <p>No central authority censors. Each node operator decides what they host and who they communicate with. Macksie provides the tools for communication; it does not police the content of that communication.</p>
+                </div>
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE V</p>
+                    <h3>Open Code</h3>
+                    <p>Inspect everything. Macksie is open source. The protocol, the implementation, the cryptographic choices — all visible, all auditable, all forkable. No security through obscurity. No hidden backdoors.</p>
+                </div>
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE VI</p>
+                    <h3>Federation</h3>
+                    <p>Nodes talk to nodes, not platforms to users. Macksie is a mesh of sovereign nodes that interoperate through the Kin protocol. No single node is a gatekeeper. No node can speak for another. The network is the sum of its connections, not the product of a central service.</p>
+                </div>
+
+                <div class="promise-card">
+                    <p class="promise-card__number">ARTICLE VII</p>
+                    <h3>Honest State</h3>
+                    <p>The interface never lies. It tells you what has synced, what is pending, what cannot be undone. It does not show "safe" when it is not. It does not pretend a revoked grant has been erased from a remote device. Honest state is the foundation of trust — if the interface lies, nothing else matters.</p>
+                </div>
+
+            </div>
+
+            <div class="divider"></div>
+
+            <p>The full charter document is maintained in the Macksie repository. It is the founding document — immutable in its genesis articles, amendable in its operational clauses by the community it serves.</p>
+
+            <a href="https://git.macksie.com" target="_blank" rel="noopener" class="signal-button signal-button--secondary">Read the full charter →</a>
+
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="site-footer__grid">
+            <div class="site-footer__brand">
+                <a href="/" class="site-header__logo"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/><path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/></svg><span>Macksie</span></a>
+                <p>A personal internet that belongs to you. Open source, local first, no overlords.</p>
+            </div>
+            <div class="site-footer__col"><h4>Project</h4><a href="/roadmap">Roadmap</a><a href="/build">Build Log</a><a href="/wards">Wards</a><a href="/charter">Charter</a></div>
+            <div class="site-footer__col"><h4>Community</h4><a href="/story">Story</a><a href="/transmissions">Transmissions</a><a href="/join">Join</a><a href="/contact">Contact</a></div>
+            <div class="site-footer__col"><h4>Source</h4><a href="https://git.macksie.com" target="_blank" rel="noopener">Git</a><a href="/privacy">Privacy</a><a href="/source">License</a></div>
+        </div>
+        <div class="site-footer__bottom"><span>© 2026 Macksie Project · No overlords. Free people. Open code.</span><span>Build 2026.08.02</span></div>
+    </div>
+</footer>
+
+</body>
+</html>

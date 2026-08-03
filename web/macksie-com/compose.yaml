@@ -1,0 +1,8 @@
+services:
+  macksie-com:
+    build:
+      context: .
+    container_name: macksie-com
+    restart: unless-stopped
+    ports:
+      - "8080:80"
