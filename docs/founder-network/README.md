@@ -1,0 +1,211 @@
+# Founder Network — Overview
+
+**Status: PROTOTYPE** — No founder VMs are provisioned yet. All documents in this
+directory describe the design and build plan for the first real three-person
+Macksie network.
+
+---
+
+## Purpose
+
+The founder network is the first real Macksie deployment: three independent
+personal nodes, each running Macksie Core on its own VM, communicating over
+the Kin protocol. It proves that the system works for real people on real
+hardware before anyone else joins.
+
+The three founders are:
+
+| Name | Address | Domain | VM | Physical Host | Role |
+|------|---------|--------|-----|---------------|------|
+| Maxwell | `maxwell @macksie.com` | `maxwell.macksie.com` | `macksie-maxwell` | MegaDesk (Dell OptiPlex 7010, Fedora 44 KDE, 16 GB RAM) | Creator, primary reference node |
+| Scarlett | `scarlett @macksie.com` | `scarlett.macksie.com` | `macksie-scarlett` | Home server (macksie-server, Ubuntu 26.04, AMD A4-5000) | Protected child identity, independent node |
+| Trinity | `trinity @macksie.com` | `trinity.macksie.com` | `macksie-trinity` | Laptop (Fedora 44 XFCE, Celeron N4120) | Ordinary adult identity, low-resource node |
+
+Each founder runs their own personal node VM. Each node is an independent
+Macksie Core instance with its own identity, keys, and state. No node depends
+on another node's hardware, filesystem, or private keys.
+
+---
+
+## Build Phases
+
+### Phase 1 — Audit and Template (current)
+
+- Audit all three physical hosts for virtualization readiness.
+- Design one identity-free VM template that can be cloned for each founder.
+- Document the address registry and offline-page specifications.
+
+**Status:** Host audit complete. Template and registry designs written.
+No VMs exist yet.
+
+### Phase 2 — Maxwell's Node
+
+- Clone the template to create `macksie-maxwell` on MegaDesk.
+- Generate identity, keys, and node enrollment on first boot.
+- Validate: Core starts, health checks pass, local API responds.
+
+### Phase 3 — Scarlett's Node
+
+- Clone the template to create `macksie-scarlett` on MegaDesk (temporary).
+- Independent identity generation — no shared state with Maxwell's node.
+- Validate: Kin relationship established, grants exchanged, E2EE messages flow.
+
+### Phase 4 — Trinity's Node
+
+- Clone the template to create `macksie-trinity` on MegaDesk (temporary).
+- Independent identity generation.
+- Validate: Trinity joins the network without inferring Scarlett's protected status.
+
+### Phase 5 — Mail, Recovery, and Full Validation
+
+- Native Macksie messages between all three nodes.
+- Mail bridge prototype (SMTP interop, secondary priority).
+- Recovery drill: export one identity, restore to a clean VM, prove continuity.
+- Run the 25 acceptance tests (see below).
+
+### Future — Migration to Permanent Hosts
+
+- Scarlett's node migrates to the home server once KVM/libvirt are installed.
+- Trinity's node migrates to the laptop once RAM is sufficient.
+- Both migrations require export/restore drills and continuity verification.
+
+---
+
+## Sibling Documents
+
+| Document | Purpose | Status |
+|----------|---------|--------|
+| [HOST_AUDIT.md](HOST_AUDIT.md) | Virtualization readiness of all three physical hosts | Complete |
+| [VM_TEMPLATE.md](VM_TEMPLATE.md) | Identity-free VM template specification | Design Only |
+| [ADDRESS_REGISTRY.md](ADDRESS_REGISTRY.md) | Central address registry design | Design Only |
+| [NODE_OFFLINE_PAGE.md](NODE_OFFLINE_PAGE.md) | Node offline and address-not-found page specification | Design Only |
+| [MAXWELL_NODE.md](MAXWELL_NODE.md) | Maxwell's personal node operations guide | Design Only |
+
+### Identity and Addressing
+
+| Document | Purpose |
+|----------|---------|
+| [IDENTITY_AND_ADDRESSING.md](../identity/IDENTITY_AND_ADDRESSING.md) | Kin identity creation, personal domains, address registration |
+| [RECOVERY_MODEL.md](../identity/RECOVERY_MODEL.md) | Recovery kit design, Shamir k-of-n, guardian roles |
+
+### Communication
+
+| Document | Purpose |
+|----------|---------|
+| [MACKSIE_NATIVE_MESSAGES.md](../communication/MACKSIE_NATIVE_MESSAGES.md) | Native E2EE message protocol between Macksie nodes |
+| [MAIL_BRIDGE.md](../communication/MAIL_BRIDGE.md) | SMTP mail bridge design (secondary priority) |
+
+---
+
+## Acceptance Tests
+
+The founder network is not complete until it passes the following 25 mandatory
+acceptance tests. These derive from the V1 Finish Line Engineering Plan
+(`docs/V1_FINISH_LINE_ENGINEERING_PLAN.md`), primarily H-11 (the three-person
+network drill) and the surrounding H-series acceptance criteria.
+
+### Node Provisioning and Identity
+
+1. **Install each node from release artifacts** — no hand-edited JSON, no
+   manual binary placement.
+2. **Create/import identities without editing JSON by hand** — first-boot
+   enrollment generates identity, keys, and node authorization automatically.
+3. **Discover and pair through privacy-preserving flows** — no plaintext
+   identity broadcast before pairing completes.
+4. **The Keep starts with no identity loaded** — the protocol engine boots
+   without `identity.json`, personal signing key, or Vault content.
+
+### Relationships and Grants
+
+5. **Maxwell and Scarlett establish only intended grants** — relationship
+   acceptance carries the exact authorized capabilities, nothing more.
+6. **Trinity joins independently** — Trinity's node cannot infer Scarlett's
+   protected status from any observable signal.
+7. **Protected-child policy remains private** — no child/protected flag appears
+   on the wire, in Directory, in logs, or in UI exports.
+8. **Storage, content access, and recovery remain separate permissions** — a
+   node authorized to store fragments cannot read content or initiate recovery.
+
+### Communication
+
+9. **Exchange E2EE messages** — at least one text message between each pair.
+10. **Exchange one photo** — upload on one node, download on another, integrity
+    verified.
+11. **Exchange one Vault file** — encrypted file transfer with grant-based
+    access control.
+
+### Resilience
+
+12. **Disconnect each node in turn** — queue changes while offline, reconnect,
+    and converge without data loss or ledger conflict.
+13. **Revoke a grant** — prove future access is denied on every surface after
+    revocation propagates.
+14. **Corrupt or remove one replica** — repair from continuity/replication
+    without resurrection of tombstoned objects.
+15. **Restore from backup cannot resurrect tombstoned grants** — continuity
+    ledger prevents resurrection after restore or peer repair.
+
+### Migration and Export
+
+16. **Export and restore one identity node to a clean VM** — identity
+    continuity verified through the Kin protocol, no ledger fork.
+17. **Maxwell's identity can move to a clean VM and roll back** — without
+    ledger resurrection or identity fork.
+
+### Security
+
+18. **Capture network traffic** — verify no plaintext content, child flag,
+    Troll-owner link, bearer token, or storage key appears.
+19. **Compromise of the Keep alone cannot sign as any founder** — the protocol
+    engine holds no identity authority.
+20. **No reusable private signing key appears in logs, crash reports, or
+    exported data** — keys remain encrypted at rest.
+21. **Unauthenticated LAN requests cannot enumerate identities or resources** —
+    error responses reveal nothing about the node's contents.
+
+### Addressing and Ingress
+
+22. **Registered and online node proxies to live node** — the ingress layer
+    verifies crypto, verifies authorization, and never serves a central copy.
+23. **Registered and offline node returns 503 with no cached content** — no
+    profile, no identity, no metadata leakage.
+24. **Never-registered address returns 404** — generic response, no
+    information about valid addresses.
+
+### Durability
+
+25. **Run for seven consecutive daily-driver days** — no data loss, no manual
+    database intervention, no silent state corruption.
+
+---
+
+## Existing Infrastructure
+
+Two test VMs already exist on MegaDesk and are preserved until founder VMs
+are proven:
+
+| VM | Disk | Purpose |
+|----|------|---------|
+| `macksie-scarlett-test` | `scarlett-node.qcow2` | Early Scarlett test node (Debian 12) |
+| `macksie-dick-test` | `dick-node.qcow2` | Early test node, replaced by Trinity (Debian 12) |
+
+These VMs are shut off, have autostart disabled, and are on Tailscale (offline).
+
+---
+
+## Constraints
+
+These derive from the Macksie Charter and are non-negotiable:
+
+- Identity is created locally. The registry records public keys; it never
+  generates them.
+- Private keys never travel unencrypted.
+- The registry is a phonebook, not a landlord.
+- Offline means offline — no cached pages, no archived profiles, no metadata
+  leakage.
+- Protected-child status is private account policy, never a public label.
+- No identity is a tenant. The user owns their identity, keys, and data.
+
+---
+
+*Last updated: 2026-08-02 · Status: PROTOTYPE*
