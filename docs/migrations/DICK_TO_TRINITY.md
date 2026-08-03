@@ -90,7 +90,7 @@ Legacy Dame project code (`mission.py`, `replicator.py`, `plan.py`). Dame is a s
 
 ## Existing VM Name
 
-The libvirt VM `macksie-dick-test` (with disk `dick-node.qcow2`) still exists on megadesk with its original name. The HOST_AUDIT.md references this VM by its actual name. The VM will be replaced by `macksie-trinity` during founder-network provisioning (Phase 4). The old VM is preserved until the new one is proven.
+The libvirt VM `macksie-dick-test` (with disk `dick-node.qcow2`) still exists on megadesk with its original name. The HOST_AUDIT.md references this VM by its actual name. Trinity's node will run as a bare-metal systemd user service on the laptop — the old test VM is a historical artifact, not a predecessor to be replaced.
 
 ---
 

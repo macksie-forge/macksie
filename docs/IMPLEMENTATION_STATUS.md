@@ -257,25 +257,25 @@ Every component is marked with one of these exact categories:
 
 | Component | Status | Evidence |
 |-----------|--------|----------|
-| Host audit (megadesk, server, laptop) | **WORKING AND TESTED** | `docs/founder-network/HOST_AUDIT.md` — megadesk READY, server BLOCKED (no KVM), laptop BLOCKED (low RAM) |
-| Identity-free VM template | **DESIGN ONLY** | `docs/founder-network/VM_TEMPLATE.md` — spec written, no template built |
-| macksie-maxwell VM | **DESIGN ONLY** | Not provisioned |
-| macksie-scarlett VM | **DESIGN ONLY** | Not provisioned |
-| macksie-trinity VM | **DESIGN ONLY** | Not provisioned |
+| Host audit (megadesk, server, laptop) | **WORKING AND TESTED** | `docs/founder-network/HOST_AUDIT.md` — all three hosts READY for their deployment type |
+| Identity-free node template | **DESIGN ONLY** | `docs/founder-network/VM_TEMPLATE.md` — spec written (VM for Maxwell, bare-metal for Scarlett/Trinity) |
+| macksie-maxwell (VM on MegaDesk) | **DESIGN ONLY** | Not provisioned |
+| macksie-scarlett (bare-metal on home server) | **DESIGN ONLY** | Not provisioned |
+| macksie-trinity (bare-metal on laptop) | **DESIGN ONLY** | Macksie Core already running bare-metal, not yet configured as founder node |
 | Central address registry | **DESIGN ONLY** | `docs/founder-network/ADDRESS_REGISTRY.md` — spec written, no code |
 | NODE OFFLINE page (503) | **DESIGN ONLY** | `docs/founder-network/NODE_OFFLINE_PAGE.md` — spec and HTML mockup, not deployed |
 | ADDRESS NOT FOUND page (404) | **DESIGN ONLY** | `docs/founder-network/NODE_OFFLINE_PAGE.md` — spec and HTML mockup, not deployed |
 | Public hostname routing | **DESIGN ONLY** | `docs/founder-network/PUBLIC_ROUTING.md` — spec written, no ingress layer exists |
 | Beacon three-node WireGuard prototype | **DESIGN ONLY** | `docs/founder-network/PRIVATE_NETWORK.md` — spec written, WireGuard not installed on any host |
-| Three-node identity separation tests | **DESIGN ONLY** | Not provisioned — requires all three VMs |
-| Trinity offline/reconnection proof | **DESIGN ONLY** | Not provisioned — requires Trinity VM |
+| Three-node identity separation tests | **DESIGN ONLY** | Not provisioned — requires all three nodes |
+| Trinity offline/reconnection proof | **DESIGN ONLY** | Not provisioned — requires Trinity node configuration |
 | Scarlett protected-account privacy | **DESIGN ONLY** | `docs/founder-network/SCARLETT_NODE.md` — policy documented, not enforced in code |
 | Guardian/recovery authority separation | **DESIGN ONLY** | `docs/identity/RECOVERY_MODEL.md` — four recovery types documented, no code |
 | Recovery-kit generation | **DESIGN ONLY** | Shamir k-of-n described in vault design doc, no implementation |
 | Passkey authentication | **DESIGN ONLY** | Documented in identity spec, no WebAuthn code |
 | Backup and restore (per-node) | **DESIGN ONLY** | `docs/founder-network/BACKUP_AND_RECOVERY.md` — procedures documented, not tested |
 
-**Honest summary:** The founder network is fully designed and documented. No VMs have been provisioned. No WireGuard tunnels exist. No address registry code exists. The next real step is Phase 1: build the identity-free VM template on megadesk.
+**Honest summary:** The founder network is fully designed and documented. Maxwell's VM is not provisioned. Scarlett's bare-metal service is not configured. Trinity's node is running but not yet configured as a founder node. No WireGuard tunnels exist. No address registry code exists. Virtualization is optional — only Maxwell uses a VM.
 
 ---
 
@@ -324,15 +324,16 @@ Every component is marked with one of these exact categories:
 The next acceptance test that matters is NOT another type definition or unit test.
 It is:
 
-1. Build the identity-free VM template on megadesk
-2. Prove the template contains no identity, keys, or secrets
-3. Clone macksie-maxwell from the clean template
-4. Generate Maxwell's identity and keys inside the VM
-5. Register maxwell @macksie.com and maxwell.macksie.com
-6. Prove the node survives reboot with identity intact
-7. Prove NODE OFFLINE behavior when the VM is stopped
+1. Build the macksie-maxwell VM on megadesk from the clean node template
+2. Prove the VM contains no identity, keys, or secrets before first boot
+3. Generate Maxwell's identity and keys inside the VM
+4. Register maxwell @macksie.com and maxwell.macksie.com
+5. Prove the node survives reboot with identity intact
+6. Prove NODE OFFLINE behavior when the VM is stopped
+7. Configure Scarlett's bare-metal service on the home server
+8. Configure Trinity's bare-metal service on the laptop
 
-Until the first founder VM is provisioned and proven, the entire founder network is **DESIGN ONLY**.
+Until the first founder node is provisioned and proven, the entire founder network is **DESIGN ONLY**.
 
 ### Track B — Universal Value Layer (next physical proof)
 

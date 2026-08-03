@@ -66,14 +66,15 @@ must exist).
 - Herald profile serving (maxwell.macksie.com)
 
 ### Phase 4: Scarlett's Node (next)
-- Provision Scarlett's node (test VM or dedicated hardware)
+- Provision Scarlett's bare-metal service on the home server (macksie-server)
+- Dedicated service account, storage, keys, config, backup
 - Kin relationship: Maxwell ↔ Scarlett (accept, grant, revoke)
 - Portrait Ward: Scarlett's photographs with Vault protection
 - Sanctuary Ward: private spaces for protected child account
 - Mail Bridge: email-compatible communication between nodes
 
 ### Phase 5: Trinity's Node (after Scarlett)
-- Provision Trinity's node
+- Configure Trinity's bare-metal service on the laptop (Macksie Core already running)
 - Kin relationship: Maxwell ↔ Trinity, Scarlett ↔ Trinity
 - Three-node mesh: Beacon discovery, message routing
 - Full three-person network operational

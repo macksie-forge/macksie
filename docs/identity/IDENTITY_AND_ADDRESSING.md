@@ -187,7 +187,7 @@ The three founder identities are the first real Macksie network. They exist to p
 | Scarlett | `scarlett @macksie.com` | `scarlett.macksie.com` | `macksie-scarlett` | Home server (macksie-server, Ubuntu 26.04) |
 | Trinity | `trinity @macksie.com` | `trinity.macksie.com` | `macksie-trinity` | Laptop (Fedora 44 Xfce, Celeron N4120) |
 
-**Current state (2026-08-02):** All three founder nodes are being built as VMs on MegaDesk (Phase 1 proof of concept). Scarlett's node will migrate to the home server and Trinity's node will migrate to the laptop once those hosts are prepared (KVM/libvirt installation, RAM assessment).
+**Current state (2026-08-02):** Mixed deployment — Maxwell's node will be a VM on MegaDesk (KVM/libvirt). Scarlett's node will be a bare-metal systemd service on the home server. Trinity's node will be a bare-metal systemd user service on the laptop (Macksie Core is already running there). Virtualization is optional — the required boundaries are independent keys, storage, and identity, not virtual hardware.
 
 The Kin milestone (complete 2026-07-31) proved that Maxwell and Scarlett can independently create identities, form a relationship, grant and revoke access, and detect continuity violations. The addressing and ingress layers described in this document are the next prerequisite for public personal domains.
 
