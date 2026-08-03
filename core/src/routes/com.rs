@@ -285,21 +285,25 @@ async fn com_send(
 
 // ===== Pairing handlers =====
 
-pub(crate) async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json<PairingInfo> {
+pub(crate) async fn get_pairing_info(State(state): State<Arc<AppState>>) -> ApiResult<PairingInfo> {
     let session_active = state.pairing.has_active_session().unwrap_or(false);
 
     if session_active {
-        Json(PairingInfo {
+        let public_key = state
+            .signing_public_key()
+            .await
+            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        Ok(Json(PairingInfo {
             protocol_version: 1,
             identity: state.identity.identity.clone(),
             display_name: state.identity.display_name.clone(),
             device_id: state.device.device_id.to_string(),
             device_name: state.device.device_name.clone(),
             device_type: state.device.device_type.clone(),
-            public_key: state.device_keys.public_key_base64(),
-        })
+            public_key,
+        }))
     } else {
-        Json(PairingInfo {
+        Ok(Json(PairingInfo {
             protocol_version: 1,
             identity: String::new(),
             display_name: String::new(),
@@ -307,7 +311,7 @@ pub(crate) async fn get_pairing_info(State(state): State<Arc<AppState>>) -> Json
             device_name: String::new(),
             device_type: String::new(),
             public_key: String::new(),
-        })
+        }))
     }
 }
 

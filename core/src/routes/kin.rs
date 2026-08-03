@@ -528,15 +528,22 @@ pub(crate) async fn issue_kin_grant(
         issued_at_unix: now,
         signature: "pending".to_string(),
     };
-    grant.signature = state.device_keys.sign_base64(
-        &grant
-            .proof_bytes()
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
-    );
+    grant.signature = state
+        .sign_bytes(
+            &grant
+                .proof_bytes()
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
+    let public_key = state
+        .signing_public_key()
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
-        .accept_grant_verified(grant.clone(), &state.device_keys.public_key_base64())
+        .accept_grant_verified(grant.clone(), &public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     if grant.audience_identity == state.identity.identity {
@@ -598,15 +605,22 @@ pub(crate) async fn revoke_kin_grant(
         revoked_at_unix: now,
         signature: "pending".to_string(),
     };
-    revocation.signature = state.device_keys.sign_base64(
-        &revocation
-            .proof_bytes()
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
-    );
+    revocation.signature = state
+        .sign_bytes(
+            &revocation
+                .proof_bytes()
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
+    let public_key = state
+        .signing_public_key()
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
-        .accept_revocation_verified(revocation.clone(), &state.device_keys.public_key_base64())
+        .accept_revocation_verified(revocation.clone(), &public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     if audience_identity == state.identity.identity {
@@ -680,17 +694,24 @@ async fn propose_kin_relationship(
         proposed_at_unix: now,
         signature: "pending".to_string(),
     };
-    proposal.signature = state.device_keys.sign_base64(
-        &proposal
-            .proof_bytes()
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
-    );
+    proposal.signature = state
+        .sign_bytes(
+            &proposal
+                .proof_bytes()
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
+    let public_key = state
+        .signing_public_key()
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
         .accept_relationship_proposal_verified(
             proposal.clone(),
-            &state.device_keys.public_key_base64(),
+            &public_key,
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
@@ -738,17 +759,24 @@ async fn respond_kin_relationship(
         responded_at_unix: now,
         signature: "pending".to_string(),
     };
-    response.signature = state.device_keys.sign_base64(
-        &response
-            .proof_bytes()
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
-    );
+    response.signature = state
+        .sign_bytes(
+            &response
+                .proof_bytes()
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
+    let public_key = state
+        .signing_public_key()
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
         .accept_relationship_response_verified(
             response.clone(),
-            &state.device_keys.public_key_base64(),
+            &public_key,
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
@@ -802,15 +830,22 @@ async fn end_kin_relationship(
         ended_at_unix: now,
         signature: "pending".to_string(),
     };
-    ending.signature = state.device_keys.sign_base64(
-        &ending
-            .proof_bytes()
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
-    );
+    ending.signature = state
+        .sign_bytes(
+            &ending
+                .proof_bytes()
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        )
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
 
+    let public_key = state
+        .signing_public_key()
+        .await
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
-        .accept_relationship_ending_verified(ending.clone(), &state.device_keys.public_key_base64())
+        .accept_relationship_ending_verified(ending.clone(), &public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     // The ending is delivered to the other party: whichever side of the

@@ -393,6 +393,45 @@ impl AppState {
     pub(crate) fn network_public_address(&self) -> Option<String> {
         self.public_address.clone()
     }
+
+    // H-05 Stage F: signing helpers that route handlers use instead of
+    // touching `device_keys` directly.  These delegate to the
+    // `identity_signer` trait so the Keep can later sign through a UDS
+    // boundary without changing any call site.
+
+    /// Sign raw bytes and return a base64-encoded Ed25519 signature.
+    pub(crate) async fn sign_bytes(
+        &self,
+        payload: &[u8],
+    ) -> Result<String, macksie_node_api::SignError> {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        let request = macksie_node_api::SignBytesRequest {
+            payload_base64: STANDARD.encode(payload),
+        };
+        let response = self.identity_signer.sign_bytes(request).await?;
+        Ok(response.signature_base64)
+    }
+
+    /// Return the base64-encoded Ed25519 public verifying key.
+    pub(crate) async fn signing_public_key(
+        &self,
+    ) -> Result<String, macksie_node_api::SignError> {
+        self.identity_signer.signing_public_key_base64().await
+    }
+
+    /// Return the node's stable identity string.
+    pub(crate) async fn identity_string(
+        &self,
+    ) -> Result<String, macksie_node_api::SignError> {
+        self.identity_signer.identity().await
+    }
+
+    /// Return the node's stable device id as a string.
+    pub(crate) async fn device_id_string(
+        &self,
+    ) -> Result<String, macksie_node_api::SignError> {
+        self.identity_signer.device_id().await
+    }
 }
 
 /// Serves the local API over the Unix socket, behind a peer-uid gate. The
@@ -1068,7 +1107,9 @@ mod tests {
     #[tokio::test]
     async fn pairing_info_returns_generic_info_when_no_session_is_active() {
         let state = test_state();
-        let Json(response) = com::get_pairing_info(State(state)).await;
+        let Ok(Json(response)) = com::get_pairing_info(State(state)).await else {
+            panic!("expected Ok");
+        };
 
         assert_eq!(response.protocol_version, 1);
         assert!(response.identity.is_empty());
@@ -1085,7 +1126,9 @@ mod tests {
         state.pairing.start().expect("start a pairing session");
 
         let expected_public_key = state.device_keys.public_key_base64();
-        let Json(response) = com::get_pairing_info(State(state)).await;
+        let Ok(Json(response)) = com::get_pairing_info(State(state)).await else {
+            panic!("expected Ok");
+        };
 
         assert_eq!(response.protocol_version, 1);
         assert_eq!(response.public_key, expected_public_key);
