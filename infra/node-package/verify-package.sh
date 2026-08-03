@@ -105,6 +105,31 @@ check "Claimed service file exists" \
 check "Unclaimed service file exists" \
     test -f "${ROOT_PREFIX}/etc/systemd/system/macksie-node-unclaimed.service"
 
+check "Bootstrap service file exists" \
+    test -f "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service"
+
+if [[ -f "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service" ]]; then
+    check "Bootstrap service uses anti-condition (only when unclaimed)" \
+        grep -q "^ConditionPathExists=!/var/lib/macksie-node/claimed" \
+            "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service"
+
+    check "Bootstrap service uses User=macksie-node" \
+        grep -q "^User=macksie-node" \
+            "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service"
+
+    check "Bootstrap service has ProtectSystem=strict" \
+        grep -q "^ProtectSystem=strict" \
+            "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service"
+
+    check "Bootstrap service has MemoryDenyWriteExecute=true" \
+        grep -q "^MemoryDenyWriteExecute=true" \
+            "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service"
+
+    check "Bootstrap service has Restart=no" \
+        grep -q "^Restart=no" \
+            "${ROOT_PREFIX}/etc/systemd/system/macksie-node-bootstrap.service"
+fi
+
 if [[ -f "${ROOT_PREFIX}/etc/systemd/system/macksie-core.service" ]]; then
     check "Claimed service uses User=macksie-node" \
         grep -q "^User=macksie-node" "${ROOT_PREFIX}/etc/systemd/system/macksie-core.service"
@@ -268,6 +293,9 @@ check "CLI has health command" \
 
 check "CLI has claim command" \
     grep -q "claim" "${SCRIPT_DIR}/macksie-node"
+
+check "CLI claim uses bootstrap service" \
+    grep -q "macksie-node-bootstrap" "${SCRIPT_DIR}/macksie-node"
 
 check "CLI has remove command" \
     grep -q "remove" "${SCRIPT_DIR}/macksie-node"

@@ -89,6 +89,7 @@ if [[ "$PURGE" == true ]]; then
     echo "  - Unclaimed srv:   ${EFFECTIVE_LIB_DIR}/unclaimed-server"
     echo "  - Service files:   ${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
     echo "                     ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+    echo "                     ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
     echo "  - State directory: $EFFECTIVE_STATE_DIR"
     echo "  - Log directory:   $EFFECTIVE_LOG_DIR"
     echo ""
@@ -103,6 +104,7 @@ else
     echo "  - Unclaimed srv:   ${EFFECTIVE_LIB_DIR}/unclaimed-server"
     echo "  - Service files:   ${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
     echo "                     ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+    echo "                     ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
     echo ""
     echo "This will PRESERVE:"
     echo "  - State directory: $EFFECTIVE_STATE_DIR"
@@ -137,6 +139,7 @@ echo "[1/4] Stopping services"
 
 run_or_dry systemctl stop macksie-core.service 2>/dev/null || true
 run_or_dry systemctl stop macksie-node-unclaimed.service 2>/dev/null || true
+run_or_dry systemctl stop macksie-node-bootstrap.service 2>/dev/null || true
 
 # ─── Disable and remove service files ──────────────────────────────────────
 
@@ -144,8 +147,10 @@ echo "[2/4] Removing service files"
 
 run_or_dry systemctl disable macksie-core.service 2>/dev/null || true
 run_or_dry systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
+run_or_dry systemctl disable macksie-node-bootstrap.service 2>/dev/null || true
 run_or_dry rm -f "${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
 run_or_dry rm -f "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+run_or_dry rm -f "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
 run_or_dry rm -f "${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service.d/"*.conf
 
 if [[ "$DRY_RUN" == false ]]; then

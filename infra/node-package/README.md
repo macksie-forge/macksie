@@ -42,6 +42,34 @@ sudo ./infra/node-package/install-node.sh \
 sudo ./infra/node-package/verify-package.sh
 ```
 
+## Claim (Bootstrap)
+
+After installation, the node runs in an unclaimed state with no identity or
+keys. Claiming generates a starter identity and transitions the node to the
+claimed service.
+
+```bash
+# Claim — generates identity, keys, device, config, and auth token
+sudo macksie-node claim
+```
+
+The claim process uses a dedicated **bootstrap service** (`macksie-node-bootstrap.service`)
+that runs `macksie-core` with the same systemd hardening as the claimed service
+(same user, filesystem isolation, MemoryDenyWriteExecute, capability drop, etc.).
+
+Bootstrap flow:
+1. Stops the unclaimed health server (frees port 7331)
+2. Starts `macksie-node-bootstrap.service` — generates identity, keys, device,
+   config, and auth token
+3. Verifies all required state files exist and are valid JSON
+4. Verifies the health endpoint responds
+5. Stops the bootstrap service
+6. Creates the `claimed` marker only after all verifications pass
+7. Starts the real `macksie-core.service`
+
+A failed or interrupted claim never leaves a false `claimed` marker. Re-running
+`macksie-node claim` on an already-claimed node is safe and idempotent.
+
 ## Operations
 
 ```bash
@@ -120,6 +148,7 @@ Do NOT back up:
 /etc/systemd/system/
   macksie-core.service                  Claimed node service
   macksie-node-unclaimed.service        Unclaimed node service
+  macksie-node-bootstrap.service        Bootstrap (identity generation, on-demand)
 
 /var/lib/macksie-node/                  HOME for service user
   .config/macksie/                      State directory

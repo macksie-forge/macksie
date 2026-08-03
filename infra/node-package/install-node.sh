@@ -161,8 +161,9 @@ echo "Target paths:"
 echo "  Binary:         ${EFFECTIVE_BIN_DIR}/macksie-core"
 echo "  CLI:            ${EFFECTIVE_BIN_DIR}/macksie-node"
 echo "  Unclaimed srv:  ${EFFECTIVE_LIB_DIR}/unclaimed-server"
-echo "  Service (claimed):    ${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
-echo "  Service (unclaimed):  ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+echo "  Service (claimed):     ${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
+echo "  Service (unclaimed):   ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+echo "  Service (bootstrap):   ${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
 echo "  State:          $EFFECTIVE_STATE_DIR"
 echo "  Logs:           $EFFECTIVE_LOG_DIR"
 echo ""
@@ -235,6 +236,8 @@ run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-core.service" \
     "${EFFECTIVE_SYSTEMD_DIR}/macksie-core.service"
 run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-unclaimed.service" \
     "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-unclaimed.service"
+run_or_dry install -m 644 -o root -g root "$SCRIPT_DIR/macksie-node-bootstrap.service" \
+    "${EFFECTIVE_SYSTEMD_DIR}/macksie-node-bootstrap.service"
 
 # ─── Step 6: Enable and start services ─────────────────────────────────────
 
