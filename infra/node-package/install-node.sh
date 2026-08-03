@@ -90,10 +90,12 @@ else
         "$PREFIX/bin/macksie-core"
 fi
 
-# 4. Install unclaimed health server
-echo "[4/6] Installing unclaimed health server"
+# 4. Install unclaimed health server and management command
+echo "[4/6] Installing support scripts"
 install -m 755 -o root -g root "$SCRIPT_DIR/unclaimed-server" \
     "$PREFIX/lib/macksie-node/unclaimed-server"
+install -m 755 -o root -g root "$SCRIPT_DIR/macksie-node" \
+    "$PREFIX/bin/macksie-node"
 
 # 5. Install systemd services
 echo "[5/6] Installing systemd services"
