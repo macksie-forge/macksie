@@ -1,5 +1,6 @@
 [Unit]
 Description=Macksie Core — Personal Internet Backbone (claimed node)
+Documentation=https://macksie.com
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/var/lib/macksie-node/claimed
@@ -14,6 +15,8 @@ Environment=XDG_DATA_HOME=/var/lib/macksie-node/.local/share
 ExecStart=/usr/local/bin/macksie-core
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=20
+UMask=0077
 
 # Filesystem isolation
 StateDirectory=macksie-node
@@ -25,17 +28,23 @@ ReadWritePaths=/var/lib/macksie-node /var/log/macksie-node
 # Security hardening
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectKernelLogs=true
 ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
 RestrictSUIDSGID=true
 LockPersonality=true
 RestrictRealtime=true
-PrivateDevices=true
+RestrictNamespaces=true
 CapabilityBoundingSet=
+AmbientCapabilities=
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-MemoryDenyWriteExecute=false
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
 
 [Install]
 WantedBy=multi-user.target
