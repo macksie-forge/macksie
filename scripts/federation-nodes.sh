@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Provision the two Debian test VMs (macksie-scarlett-test, macksie-dick-test)
+# Provision the two Debian test VMs (macksie-scarlett-test, macksie-trinity-test)
 # as Macksie federation nodes. Copies a static macksie-core binary, writes the
 # node's identity + federation config, installs a systemd service, and verifies
 # health + Directory registration.
@@ -15,7 +15,7 @@ directory_url="${MACKSIE_DIRECTORY_URL:-http://192.168.1.10:7400}"
 
 declare -A NODE_IP=(
     [macksie-scarlett-test]="100.70.187.40"
-    [macksie-dick-test]="100.101.147.94"
+    [macksie-trinity-test]="100.101.147.94"
 )
 
 provision_node() {
@@ -97,7 +97,7 @@ SVC
 
 main() {
     provision_node macksie-scarlett-test scarlett.macksie.com Scarlett
-    provision_node macksie-dick-test dick.macksie.com Dick
+    provision_node macksie-trinity-test trinity.macksie.com Trinity
 }
 
 main "$@"

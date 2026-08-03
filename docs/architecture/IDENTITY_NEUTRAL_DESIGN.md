@@ -63,7 +63,7 @@ The fix is a **strangler extraction** into two runtime components:
 - **Identity Node** — personal keys + content + policy.
 
 They remain colocated on the same machine for v1.0 (Maxwell's
-megadesk, Dick's laptop, Scarlett's VM) but are **authority-separated**
+megadesk, Trinity's laptop, Scarlett's VM) but are **authority-separated**
 — different state directories, different trust boundaries, different
 compromise blast radii.
 
@@ -476,7 +476,7 @@ The desktop app and Android FFI code are **unchanged**.
    (`macksie-core` + `macksie-node`) as separate binaries, or one
    binary with two subcommands?
 2. **UDS vs in-process fallback**: should the in-process fallback
-   remain available (e.g. for development, for Dick's laptop where
+   remain available (e.g. for development, for Trinity's laptop where
    process count may matter), or is it removed once the UDS path is
    stable?
 3. **Multi-identity on one Keep**: do we support two Nodes on one

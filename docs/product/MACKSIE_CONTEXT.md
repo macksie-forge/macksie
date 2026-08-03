@@ -121,7 +121,7 @@ manages the mesh.
 
 Maxwell's identity (keys, profile, data) will move to a virtual machine
 on megadesk running a lightweight Linux server. That VM becomes a regular
-Macksie node — a client of Core, same as Scarlett's nodes, Dick's nodes,
+Macksie node — a client of Core, same as Scarlett's nodes, Trinity's nodes,
 or anyone else's. The current architecture has identity baked into Core
 (`~/.config/macksie/identity.json`, `keys.json`, `device.json` sit next
 to `core.json`); this couples the protocol to its creator. The "no

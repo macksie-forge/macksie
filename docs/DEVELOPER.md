@@ -110,7 +110,7 @@ directory. A TLS-backed `public_address` must use `https://`.
 Two Debian 12 VMs are the standard multi-node Kin test targets:
 
 ```sh
-virsh -c qemu:///system list --all        # macksie-scarlett-test, macksie-dick-test
+virsh -c qemu:///system list --all        # macksie-scarlett-test, macksie-trinity-test
 virsh -c qemu:///system start macksie-scarlett-test
 virsh -c qemu:///system reboot macksie-scarlett-test
 ```

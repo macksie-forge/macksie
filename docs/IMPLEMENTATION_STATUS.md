@@ -141,7 +141,7 @@ Every component is marked with one of these exact categories:
 | Signed node proof | **NOT IMPLEMENTED** | `core/src/personal_node.rs` `/.well-known/macksie-node` returns JSON but includes no cryptographic proof |
 | Personal-node HTTP service | **PROTOTYPE** | `core/src/personal_node.rs` — serves HTML and JSON, but is not connected to any real connector or tunnel |
 | Cloudflare Pages deployment | **WORKING AND TESTED** | `web/macksie-com/` deployed at macksie.com via wrangler |
-| Cloudflare DNS management | **WORKING AND TESTED** | API calls verified, maxwell/scarlett/dick records deleted |
+| Cloudflare DNS management | **WORKING AND TESTED** | API calls verified, maxwell/scarlett/trinity records deleted |
 
 **Honest summary:** The connector types compile and have mock tests. No real tunnel has been created. No real hostname has been served through a connector. The personal-node HTTP service serves a page but is not reachable from the internet.
 
@@ -225,7 +225,7 @@ Every component is marked with one of these exact categories:
 | Git remote (macksie-server) | **WORKING AND TESTED** | Push verified |
 | CI pipeline (.github/workflows/ci.yml) | **WORKING AND TESTED** | 9 jobs |
 | Prime directive sweep | **WORKING AND TESTED** | `scripts/prime-directive.sh` |
-| VMs (libvirt) | **WORKING LOCALLY** | `macksie-scarlett-test`, `macksie-dick-test` |
+| VMs (libvirt) | **WORKING LOCALLY** | `macksie-scarlett-test`, `macksie-trinity-test` |
 | Docker Compose (maxwell-profile) | **WORKING LOCALLY** | `web/maxwell-profile/compose.yaml` — OBSOLETE, should be archived |
 
 ---
