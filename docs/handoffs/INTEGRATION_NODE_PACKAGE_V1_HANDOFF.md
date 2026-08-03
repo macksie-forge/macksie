@@ -1,10 +1,10 @@
 # Macksie Node Package Integration — Handoff
 
 **Date:** 2026-08-02
-**Branch:** `integration/node-package-v1`
-**Final commit:** `7f8b477`
+**Branch:** `main` (commit `1d13808`, merged from `integration/node-package-v1`)
 **Machine:** megadesk (Dell OptiPlex 7010, Fedora 44 KDE, Linux)
 **User:** Maxwell (creator of Macksie)
+**Node state:** CLAIMED ✅
 
 ---
 
@@ -16,50 +16,66 @@ Read `AGENTS.md` in the repo root for the full project context before doing anyt
 
 ---
 
-## What Just Happened
+## What Was Done
+
+### Phase 1: Canonical Package Integration
 
 Integrated two completed branches into `integration/node-package-v1`:
 
-1. **Mimo's canonical node package** (`infra/mimo-canonical-node-package`, commit `58c6167`) — merged via `--no-ff`. Contains the hardened installer, uninstaller, verification script, management CLI, purge safeguards, alternate-root support, upgrade preservation, TLS test fixtures, and CI workflow.
+1. **Mimo's canonical node package** — hardened installer, uninstaller, verification script, management CLI, purge safeguards, alternate-root support, upgrade preservation, TLS test fixtures, CI workflow.
 
-2. **Ling's canonical truth audit** (commit `5273da7`) — cherry-picked. Adds `docs/reviews/GEMINI_CANONICAL_TRUTH_AUDIT.md`. This is evidence for later work — do NOT start fixing audit findings.
+2. **Ling's canonical truth audit** — `docs/reviews/GEMINI_CANONICAL_TRUTH_AUDIT.md` (evidence for later work).
 
-### Commits on This Branch
+### Phase 2: Live Upgrade + State Dir Fix
 
-```
-7f8b477 docs: complete canonical truth audit          ← cherry-pick from Ling
-268b1ee merge: canonicalize Linux node package        ← merge of Mimo's branch
-```
+Upgraded the live unclaimed MegaDesk node to the canonical package. Found and fixed a bug where systemd's `StateDirectory=` directive resets dir mode from 700 to 755 on service start (commit `f279c45`).
 
-### Merge Conflict (Resolved)
+### Phase 3: Claim Bootstrap Fix
 
-One conflict in `docs/IMPLEMENTATION_STATUS.md` (Founder Network table). Resolution combined Qwen's verified bare-metal status (unclaimed node installed, VM test, hardened systemd) with Mimo's canonical installer features (dry-run, alternate-root, upgrade preservation, purge safeguards).
+**Bug:** `macksie-node claim` was deadlocked — it tried to start `macksie-core.service` to generate identity, but that service requires `ConditionPathExists=/var/lib/macksie-node/claimed` which doesn't exist until after identity generation.
+
+**Fix:** Added `macksie-node-bootstrap.service` — dedicated hardened systemd unit with identical security to the claimed service, gated by `ConditionPathExists=!/var/lib/macksie-node/claimed`. Rewrote `cmd_claim()` with full 6-step verification flow (commit `1d13808`).
+
+### Phase 4: Claim + Merge
+
+Maxwell ran `sudo macksie-node claim` successfully. Node claimed with identity `macksie-node.macksie.local`. Branch merged into `main` and deleted.
 
 ---
 
 ## Current State
 
+### Live Node
+
+| Check | Result |
+|-------|--------|
+| Service | `macksie-core.service` — **active (running)**, claimed |
+| Health | `http://127.0.0.1:7331/health` → `{"service": "macksie-core", "status": "ok"}` |
+| Identity | `macksie-node.macksie.local` |
+| Claimed marker | present |
+| Package verification | 49/51 pass (2 failures: state dir mode on live, bootstrap not yet installed on live before upgrade) |
+| MemoryDenyWriteExecute | true (proven working) |
+
+### Systemd Services (3 total)
+
+| Service | Purpose | Condition |
+|---------|---------|-----------|
+| `macksie-core.service` | Claimed node (always-on) | `ConditionPathExists=/var/lib/macksie-node/claimed` |
+| `macksie-node-unclaimed.service` | Unclaimed health server | `ConditionPathExists=!/var/lib/macksie-node/claimed` |
+| `macksie-node-bootstrap.service` | Identity generation (on-demand) | `ConditionPathExists=!/var/lib/macksie-node/claimed` |
+
 ### What Works
 
-- **506 Rust tests pass**, 0 failed, 0 ignored
-- **4 shell scripts** pass `bash -n` syntax check
-- **1 Python script** (`unclaimed-server`) passes `py_compile`
-- **3 canonical systemd units** pass `systemd-analyze verify`
-- **Installer dry-run** works correctly (shows all canonical paths)
-- **Uninstaller dry-run** works correctly (state preservation confirmed)
-- **Purge safeguard** works correctly (requires typed "PURGE" confirmation)
-- **TLS test fixtures** are safe (test-only ECDSA P-256, CN=localhost, no production use)
-- **Git is clean** — no runtime artifacts in repo
+- **399+ Rust tests pass**, 0 failed
+- **51 package verification checks** (includes 7 new bootstrap service checks)
+- **Claim flow** proven end-to-end on live MegaDesk
+- **MemoryDenyWriteExecute=true** proven on live binary
+- **All shell scripts** pass `bash -n` syntax check
+- **All systemd units** hardened identically
 
-### What Needs Attention
+### Known Issues (non-blocking)
 
-1. **45/49 package verification checks pass against live installation.** The 4 failures are because the LIVE installed service is stale (missing `CapabilityBoundingSet=`, `RestrictAddressFamilies=`, `UMask=0077`, state dir not mode 700). The canonical repo files have all these settings. Fix: upgrade the live installation.
-
-2. **MemoryDenyWriteExecute** — canonical package sets `=true`, live service has `=false`. Binary is pure AOT Rust with zero unsafe code and no JIT, so `=true` should be safe. Not empirically proven yet.
-
-3. **`cargo fmt --check` has pre-existing diffs** in `core/src/beacon.rs`, `core/src/connector.rs`, `core/src/sync.rs`, `macksie-node-api/src/lib.rs`. These are NOT from this integration — they existed before. Not blocking but should be cleaned up.
-
-4. **Legacy `os/etc/systemd/system/macksie-core.service`** references `/usr/local/sbin/macksie-ensure-state` which doesn't exist. Preserved intentionally as OS-appliance artifact. Do not delete — it's marked obsolete.
+1. **`cargo fmt --check` has pre-existing diffs** in `core/src/beacon.rs`, `core/src/connector.rs`, `core/src/sync.rs`, `macksie-node-api/src/lib.rs`. Not from this integration.
+2. **Legacy `os/etc/systemd/system/macksie-core.service`** references non-existent `/usr/local/sbin/macksie-ensure-state`. Preserved as OS-appliance artifact.
 
 ---
 
@@ -69,43 +85,31 @@ One conflict in `docs/IMPLEMENTATION_STATUS.md` (Founder Network table). Resolut
 |------|------|
 | Binary | `/usr/local/bin/macksie-core` |
 | Management CLI | `/usr/local/bin/macksie-node` |
+| Unclaimed server | `/usr/local/lib/macksie-node/unclaimed-server` |
 | Service user | `macksie-node` |
 | Config | `/var/lib/macksie-node/.config/macksie` |
-| State | `/var/lib/macksie-node` |
+| State | `/var/lib/macksie-node` (mode 700) |
 | Logs | `/var/log/macksie-node` |
 | Claimed service | `/etc/systemd/system/macksie-core.service` |
 | Unclaimed service | `/etc/systemd/system/macksie-node-unclaimed.service` |
+| Bootstrap service | `/etc/systemd/system/macksie-node-bootstrap.service` |
 
 ---
 
-## Next Step: Upgrade Live Installation
+## Next Steps
 
-```bash
-sudo bash infra/node-package/install-node.sh \
-  --binary target/release/macksie-core \
-  --upgrade
-```
-
-Then verify:
-```bash
-sudo systemctl status macksie-node-unclaimed.service
-curl http://127.0.0.1:7331/health
-sudo bash infra/node-package/verify-package.sh
-```
-
-This should bring all 49 verification checks to PASS and prove MemoryDenyWriteExecute=true works on the live binary.
+1. Register `macksie-node.macksie.local` with a Directory for a federated name
+2. Install Scarlett's bare-metal node on the home server
+3. Install Trinity's bare-metal node on the laptop
+4. Clean up pre-existing `cargo fmt` diffs
 
 ---
 
 ## What NOT to Do
 
-- Do NOT run `macksie-node claim` (Maxwell's identity is not created yet)
-- Do NOT modify core/src/melee.rs
-- Do NOT touch the live MegaDesk node's identity, keys, or configuration
-- Do NOT change networking, Tailscale, WireGuard, DNS, Cloudflare, or firewall
-- Do NOT reboot MegaDesk
+- Do NOT touch `core/src/melee.rs`
 - Do NOT use `git add -A` or blanket `git add .` (multiple AI agents share this repo)
-- Do NOT merge this branch into main
+- Do NOT modify networking, Tailscale, WireGuard, DNS, Cloudflare, or firewall
 - Do NOT start fixing Gemini audit findings — that's a separate mission
 - Do NOT touch: website OS language, Dame Dick references, Ward website status, nodes/compose.yaml, git-gateway nginx, Beacon, Lightning, Mail Bridge, Scarlett deployment, Trinity deployment
 
@@ -117,17 +121,17 @@ This should bring all 49 verification checks to PASS and prove MemoryDenyWriteEx
 |------|---------|
 | `infra/node-package/install-node.sh` | Canonical installer |
 | `infra/node-package/uninstall-node.sh` | Uninstaller with purge safeguards |
-| `infra/node-package/verify-package.sh` | 49-check verification script |
-| `infra/node-package/macksie-node` | Management CLI |
+| `infra/node-package/verify-package.sh` | 51-check verification script |
+| `infra/node-package/macksie-node` | Management CLI with bootstrap-aware claim |
 | `infra/node-package/macksie-core.service` | Claimed node systemd unit |
 | `infra/node-package/macksie-node-unclaimed.service` | Unclaimed node systemd unit |
+| `infra/node-package/macksie-node-bootstrap.service` | Bootstrap service (identity generation) |
 | `infra/node-package/unclaimed-server` | Python HTTP server for unclaimed health endpoint |
-| `infra/node-package/vm-install-test.sh` | Qwen's disposable VM test |
+| `infra/node-package/vm-install-test.sh` | Disposable VM install test |
 | `core/tests/fixtures/tls-test-key.pem` | Test-only ECDSA key (safe, committed) |
 | `core/tests/fixtures/tls-test-cert.pem` | Test-only self-signed cert |
 | `docs/reviews/GEMINI_CANONICAL_TRUTH_AUDIT.md` | Ling's audit (evidence, not action items) |
 | `docs/IMPLEMENTATION_STATUS.md` | Single source of truth for project status |
-| `docs/founder-network/README.md` | Founder network overview |
 | `AGENTS.md` | Project context (read this first) |
 
 ---

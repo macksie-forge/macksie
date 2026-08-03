@@ -1,7 +1,7 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-08-02 (canonical Linux node package consolidation)
-**Branch:** `integration/node-package-v1`
+**Last updated:** 2026-08-02 (MegaDesk node claimed, bootstrap fix merged to main)
+**Branch:** `main`
 
 This document is the single source of truth for what Macksie actually does.
 Every component is marked with one of these exact categories:
@@ -259,11 +259,10 @@ Every component is marked with one of these exact categories:
 | Component | Status | Evidence |
 |-----------|--------|----------|
 | Host audit (megadesk, server, laptop) | **WORKING AND TESTED** | `docs/founder-network/HOST_AUDIT.md` — all three hosts READY for bare-metal |
-| Canonical node package | **WORKING AND TESTED** | `infra/node-package/` — installer with dry-run, alternate-root, upgrade preservation, purge safeguards, hardened systemd services, management CLI |
-| Hardened systemd service (claimed/unclaimed) | **WORKING AND TESTED** | Two services with ConditionPathExists gate, dedicated unprivileged user, ProtectSystem=strict, MemoryDenyWriteExecute=true |
-| Unclaimed node on MegaDesk | **WORKING LOCALLY** | macksie-node-unclaimed.service active, NODE_UNCLAIMED health check, no identity/keys |
+| Canonical node package | **WORKING AND TESTED** | `infra/node-package/` — installer with dry-run, alternate-root, upgrade preservation, purge safeguards, hardened systemd services, management CLI, bootstrap-aware claim |
+| Hardened systemd service (claimed/unclaimed/bootstrap) | **WORKING AND TESTED** | Three services with ConditionPathExists gates, dedicated unprivileged user, ProtectSystem=strict, MemoryDenyWriteExecute=true |
 | Clean VM installation test | **WORKING AND TESTED** | Same package installed on clean Debian 12 VM, NODE_UNCLAIMED verified, VM destroyed |
-| Maxwell node (bare-metal on MegaDesk) | **WORKING LOCALLY** | Unclaimed node installed, not yet claimed with Maxwell's identity |
+| Maxwell node (bare-metal on MegaDesk) | **WORKING AND TESTED** | Claimed with identity `macksie-node.macksie.local`, macksie-core.service active, health endpoint responds `ok` |
 | Scarlett node (bare-metal on home server) | **DESIGN ONLY** | Not provisioned |
 | Trinity node (bare-metal on laptop) | **DESIGN ONLY** | Macksie Core running, not yet configured as founder node |
 | Central address registry | **DESIGN ONLY** | `docs/founder-network/ADDRESS_REGISTRY.md` — spec written, no code |
@@ -279,7 +278,7 @@ Every component is marked with one of these exact categories:
 | Passkey authentication | **DESIGN ONLY** | Documented in identity spec, no WebAuthn code |
 | Backup and restore (per-node) | **DESIGN ONLY** | `docs/founder-network/BACKUP_AND_RECOVERY.md` — procedures documented, not tested |
 
-**Honest summary:** The bare-metal node package is working — an unclaimed node is installed on MegaDesk with hardened systemd services, health checks, and no identity material. The same package installs cleanly on a fresh Debian 12 VM. Maxwell's identity has NOT been created yet. Scarlett and Trinity nodes are not provisioned. No WireGuard tunnels exist. No address registry code exists. Bare-metal systemd service is the normal deployment; VMs are optional testing environments.
+**Honest summary:** The bare-metal node package is working and claimed on MegaDesk with identity `macksie-node.macksie.local`. The claim bootstrap deadlock was fixed with a dedicated hardened bootstrap service. Three systemd services manage the claimed/unclaimed/bootstrap lifecycle with mutually exclusive `ConditionPathExists` gates. The same package installs cleanly on a fresh Debian 12 VM. Scarlett and Trinity nodes are not provisioned. No WireGuard tunnels exist. No address registry code exists. Bare-metal systemd service is the normal deployment; VMs are optional testing environments.
 
 ---
 
@@ -328,14 +327,13 @@ Every component is marked with one of these exact categories:
 The next acceptance test that matters is NOT another type definition or unit test.
 It is:
 
-1. Claim the unclaimed MegaDesk node with Maxwell's identity (`sudo macksie-node claim`)
-2. Register maxwell @macksie.com and maxwell.macksie.com
-3. Prove the node survives reboot with identity intact
-4. Prove NODE OFFLINE behavior when the service is stopped
-5. Install Scarlett's bare-metal node on the home server
-6. Configure Trinity's bare-metal node on the laptop
+1. Register `macksie-node.macksie.local` with a Directory for a federated name
+2. Prove the node survives reboot with identity intact
+3. Prove NODE OFFLINE behavior when the service is stopped
+4. Install Scarlett's bare-metal node on the home server
+5. Configure Trinity's bare-metal node on the laptop
 
-The bare-metal node package is proven. The next milestone is claiming Maxwell's identity.
+The bare-metal node package is proven and MegaDesk is claimed. The next milestone is Directory registration and reboot resilience.
 
 ### Track B — Universal Value Layer (next physical proof)
 

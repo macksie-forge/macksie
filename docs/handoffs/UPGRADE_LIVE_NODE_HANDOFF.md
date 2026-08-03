@@ -1,35 +1,60 @@
 # Macksie Live Node Upgrade — Handoff
 
 **Date:** 2026-08-02
-**Branch:** `integration/node-package-v1`
-**Final commit:** `f279c45`
+**Branch:** `main` (commit `1d13808`, merged from `integration/node-package-v1`)
 **Machine:** megadesk (Dell OptiPlex 7010, Fedora 44 KDE, Linux)
 **User:** Maxwell (creator of Macksie)
+**Node state:** CLAIMED ✅
 
 ---
 
-## What Just Happened
+## Summary
 
-The live unclaimed Macksie node on MegaDesk was upgraded from Qwen's earlier bare-metal package to Mimo's canonical hardened package. Everything worked.
+The live Macksie node on MegaDesk was upgraded from an earlier bare-metal package to the canonical hardened package, the claim bootstrap deadlock was fixed, and the node was successfully claimed. The node is now running with identity `macksie-node.macksie.local` under full systemd hardening.
 
-### What Was Done
+---
 
-1. **Preflight** — confirmed branch `integration/node-package-v1`, clean git tree, node UNCLAIMED, no identity/keys, service previously failed (stopped externally 33 min earlier)
-2. **Backup** — timestamped backup at `/home/maxwell/macksie-backup-20260802-220137` (binary, both service files, management CLI, with SHA256 checksums)
-3. **Build** — release binary already existed (18 MB, SHA256 `eefc5468...`), 506 tests pass, 0 failed, 0 ignored
-4. **Dry run** — installer showed all canonical paths, upgrade mode, UNCLAIMED state
-5. **Live upgrade** — `sudo bash infra/node-package/install-node.sh --binary target/release/macksie-core --upgrade` — binary backed up to `.prev`, new service files installed with full hardening, systemd reloaded, unclaimed service started
+## Timeline
+
+### Phase 1: Upgrade (Qwen)
+
+1. **Preflight** — confirmed branch, clean git tree, node UNCLAIMED, no identity/keys
+2. **Backup** — timestamped backup at `/home/maxwell/macksie-backup-20260802-220137`
+3. **Build** — release binary, 506 tests pass
+4. **Dry run** — installer showed all canonical paths, upgrade mode
+5. **Live upgrade** — canonical installer with `--upgrade`, systemd reloaded
 6. **Verification** — 49/49 package checks pass
-7. **MemoryDenyWriteExecute** — **PROVEN** working on live MegaDesk under `=true`. Service stayed healthy throughout 60-second observation and beyond.
-8. **Bug found and fixed** — installer set `chmod 700` on state dir in step 2, but systemd's `StateDirectory=` directive reset it to 755 when starting the service. Fix: re-enforce permissions after service start (commit `f279c45`)
+7. **MemoryDenyWriteExecute** — proven working on live MegaDesk (60-second observation)
+8. **Bug found** — systemd's `StateDirectory=` resets dir mode to 755; fix: re-enforce 700 after service start (commit `f279c45`)
 
-### Commits on This Branch
+### Phase 2: Claim Bootstrap Fix (Qwen)
+
+**Bug:** `macksie-node claim` tried to start `macksie-core.service` to generate identity, but that service has `ConditionPathExists=/var/lib/macksie-node/claimed` — a deadlock where the claimed marker could never be created.
+
+**Fix:** Added `macksie-node-bootstrap.service` — a dedicated hardened systemd unit with identical hardening to the claimed service but with `ConditionPathExists=!/var/lib/macksie-node/claimed` (anti-condition). Rewrote `cmd_claim()` to use the bootstrap service with full verification:
+
+- Waits up to 30s for all 5 required state files (identity, keys, device, config, auth-token)
+- Verifies health endpoint responds
+- Validates JSON structure (without exposing private keys)
+- Creates claimed marker only after all checks pass
+- trap-based cleanup on interruption (no false markers)
+- Idempotent on re-run
+
+Commit `1d13808`.
+
+### Phase 3: Claim (Maxwell)
 
 ```
-f279c45 fix: enforce state dir mode 700 after service start during upgrade
-0a654c6 docs: add node package integration handoff for ChatGPT desktop
-7f8b477 docs: complete canonical truth audit          ← cherry-pick from Ling
-268b1ee merge: canonicalize Linux node package        ← merge of Mimo's branch
+[1/6] Stopping unclaimed service...
+[2/6] Starting bootstrap service to generate identity...
+[3/6] Waiting for identity, keys, device, config, and auth token...
+[4/6] Verifying health endpoint...
+[5/6] Stopping bootstrap service...
+[6/6] Starting claimed-node service...
+
+=== NODE CLAIMED ===
+  Identity: macksie-node.macksie.local
+  Service:  active
 ```
 
 ---
@@ -38,14 +63,12 @@ f279c45 fix: enforce state dir mode 700 after service start during upgrade
 
 | Check | Result |
 |-------|--------|
-| Service | `macksie-node-unclaimed.service` — **active (running)**, enabled for auto-start |
-| Health | `http://127.0.0.1:7331/health` → `{"status": "NODE_UNCLAIMED", "claimed": false}` |
-| Listener | `127.0.0.1:7331` only (no public listener) |
-| identity.json | **absent** |
-| keys.json | **absent** |
-| claimed marker | **absent** |
+| Service | `macksie-core.service` — **active (running)**, claimed |
+| Health | `http://127.0.0.1:7331/health` → `{"service": "macksie-core", "status": "ok", "version": "0.0.1"}` |
+| Identity | `macksie-node.macksie.local` (starter identity) |
+| Claimed marker | **present** (`/var/lib/macksie-node/claimed`) |
 | MemoryDenyWriteExecute | **true** (proven working) |
-| Package verification | **49/49 PASS** |
+| Bootstrap service | installed, inactive (anti-condition prevents start when claimed) |
 
 ### Canonical Hardening (all live)
 
@@ -57,8 +80,16 @@ ProtectSystem=strict
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
-MemoryDenyWriteExecute=true  ← NEW, proven
+MemoryDenyWriteExecute=true  ← proven
 ```
+
+### Systemd Services
+
+| Service | Purpose | Condition | Status |
+|---------|---------|-----------|--------|
+| `macksie-core.service` | Claimed node | `ConditionPathExists=/var/lib/macksie-node/claimed` | active |
+| `macksie-node-unclaimed.service` | Unclaimed health server | `ConditionPathExists=!/var/lib/macksie-node/claimed` | inactive (condition fails) |
+| `macksie-node-bootstrap.service` | Identity generation (on-demand) | `ConditionPathExists=!/var/lib/macksie-node/claimed` | inactive (condition fails) |
 
 ### Canonical Paths
 
@@ -74,6 +105,7 @@ MemoryDenyWriteExecute=true  ← NEW, proven
 | Logs | `/var/log/macksie-node` |
 | Claimed service | `/etc/systemd/system/macksie-core.service` |
 | Unclaimed service | `/etc/systemd/system/macksie-node-unclaimed.service` |
+| Bootstrap service | `/etc/systemd/system/macksie-node-bootstrap.service` |
 
 ---
 
@@ -96,7 +128,7 @@ sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-node-unclaimed.serv
 sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-core /usr/local/bin/
 sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-node /usr/local/bin/
 sudo systemctl daemon-reload
-sudo systemctl restart macksie-node-unclaimed.service
+sudo systemctl restart macksie-core.service
 ```
 
 ---
@@ -107,41 +139,17 @@ Read `AGENTS.md` in the repo root for full project context. Quick version: Macks
 
 ---
 
-## Next Milestone: Reboot MegaDesk
+## Next Steps
 
-**The node is enabled for auto-start.** The next test is to reboot MegaDesk and verify the unclaimed node returns automatically.
-
-After reboot, confirm:
-
-```bash
-# 1. Service is active
-systemctl is-active macksie-node-unclaimed.service
-# Expected: active
-
-# 2. Health responds
-curl http://127.0.0.1:7331/health
-# Expected: {"status": "NODE_UNCLAIMED", "claimed": false, ...}
-
-# 3. No identity created
-ls /var/lib/macksie-node/claimed 2>&1
-# Expected: No such file or directory
-
-# 4. Package verification still passes
-sudo bash infra/node-package/verify-package.sh
-# Expected: 49/49 PASS
-
-# 5. Listener is localhost only
-ss -ltnp | grep 7331
-# Expected: 127.0.0.1:7331 only
-```
+1. Register `macksie-node.macksie.local` with a Directory for a federated name
+2. Install Scarlett's bare-metal node on the home server
+3. Install Trinity's bare-metal node on the laptop
 
 ---
 
 ## What NOT to Do
 
-- Do NOT run `macksie-node claim` (Maxwell's identity is not created yet)
 - Do NOT touch `core/src/melee.rs`
-- Do NOT merge this branch into main
 - Do NOT use `git add -A` or blanket `git add .` (multiple AI agents share this repo)
 - Do NOT modify networking, Tailscale, WireGuard, DNS, Cloudflare, or firewall
 - Do NOT start fixing Gemini audit findings — that's a separate mission
@@ -153,15 +161,15 @@ ss -ltnp | grep 7331
 
 | File | Purpose |
 |------|---------|
-| `infra/node-package/install-node.sh` | Canonical installer (now fixes state dir perms on upgrade) |
+| `infra/node-package/install-node.sh` | Canonical installer (fixes state dir perms on upgrade) |
 | `infra/node-package/uninstall-node.sh` | Uninstaller with purge safeguards |
-| `infra/node-package/verify-package.sh` | 49-check verification script |
-| `infra/node-package/macksie-node` | Management CLI |
+| `infra/node-package/verify-package.sh` | 51-check verification script (includes bootstrap checks) |
+| `infra/node-package/macksie-node` | Management CLI with bootstrap-aware claim |
 | `infra/node-package/macksie-core.service` | Claimed node systemd unit |
 | `infra/node-package/macksie-node-unclaimed.service` | Unclaimed node systemd unit |
+| `infra/node-package/macksie-node-bootstrap.service` | Bootstrap service (identity generation) |
 | `scripts/upgrade-live-node.sh` | Full upgrade workflow script |
 | `scripts/fix-state-perms.sh` | Standalone state dir permission fix |
-| `docs/reviews/GEMINI_CANONICAL_TRUTH_AUDIT.md` | Ling's audit (evidence, not action items) |
 | `docs/IMPLEMENTATION_STATUS.md` | Single source of truth for project status |
 | `AGENTS.md` | Project context (read this first) |
 
