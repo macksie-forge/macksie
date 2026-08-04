@@ -221,6 +221,11 @@ pub struct StoredFile {
     /// Algorithm identifier when encrypted (e.g. `"aes-256-gcm-v1"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub encryption_algorithm: Option<String>,
+    /// `true` when the file is marked for the Manor wall display in
+    /// the killer demo's Beat 5 (photos on the walls). Defaults to
+    /// `false` so existing files are unaffected.
+    #[serde(default)]
+    pub gallery_worthy: bool,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -396,6 +401,7 @@ impl FileStore {
             uploaded_at_unix: now_unix()?,
             is_encrypted,
             encryption_algorithm,
+            gallery_worthy: false,
         };
 
         let mut index = self
@@ -407,6 +413,56 @@ impl FileStore {
         save_index(&self.index_path, &index)?;
 
         Ok(stored)
+    }
+
+    /// Like `save()`, but also sets the `gallery_worthy` flag on the
+    /// stored file. Used by the Bridge vault/save route when a game
+    /// client marks an upload as destined for the Manor wall display.
+    pub fn save_gallery(
+        &self,
+        file_name: String,
+        content_type: String,
+        bytes: &[u8],
+        claimed_hash: Option<&str>,
+        visibility: Visibility,
+        uploaded_by_device_id: String,
+        gallery_worthy: bool,
+    ) -> AppResult<StoredFile> {
+        let mut stored = self.save(
+            file_name,
+            content_type,
+            bytes,
+            claimed_hash,
+            visibility,
+            uploaded_by_device_id,
+        )?;
+
+        if gallery_worthy {
+            stored.gallery_worthy = true;
+
+            let mut index = self
+                .index
+                .lock()
+                .map_err(|_| "Vault index lock failed".to_string())?;
+
+            if let Some(entry) = index.iter_mut().find(|f| f.file_id == stored.file_id) {
+                entry.gallery_worthy = true;
+            }
+            save_index(&self.index_path, &index)?;
+        }
+
+        Ok(stored)
+    }
+
+    /// Returns only files where `gallery_worthy == true` — used by the
+    /// Manor wall display (killer demo Beat 5) to filter photos.
+    pub fn list_gallery_worthy(&self) -> AppResult<Vec<StoredFile>> {
+        let index = self
+            .index
+            .lock()
+            .map_err(|_| "Vault index lock failed".to_string())?;
+
+        Ok(index.iter().filter(|f| f.gallery_worthy).cloned().collect())
     }
 
     /// One-time migration: encrypts every private plaintext object on
@@ -1090,5 +1146,161 @@ mod tests {
         // Migration should be a no-op — everything is already encrypted.
         let migrated = store.migrate_to_encrypted().expect("migrate");
         assert_eq!(migrated, 0, "already-encrypted files are skipped");
+    }
+
+    // -------------------------------------------------------------------
+    // P0-6: gallery_worthy filter tests
+    // -------------------------------------------------------------------
+
+    #[test]
+    fn gallery_worthy_defaults_to_false() {
+        let (_directory, store) = test_store();
+
+        let stored = store
+            .save(
+                "ordinary.txt".into(),
+                "text/plain".into(),
+                b"not gallery material",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        assert!(
+            !stored.gallery_worthy,
+            "gallery_worthy must default to false"
+        );
+    }
+
+    #[test]
+    fn save_gallery_marks_file_as_gallery_worthy() {
+        let (_directory, store) = test_store();
+
+        let stored = store
+            .save_gallery(
+                "sunset.jpg".into(),
+                "image/jpeg".into(),
+                b"beautiful sunset",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+                true,
+            )
+            .expect("save_gallery");
+
+        assert!(stored.gallery_worthy, "gallery_worthy must be true");
+    }
+
+    #[test]
+    fn save_gallery_false_keeps_default() {
+        let (_directory, store) = test_store();
+
+        let stored = store
+            .save_gallery(
+                "notes.txt".into(),
+                "text/plain".into(),
+                b"just notes",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+                false,
+            )
+            .expect("save_gallery false");
+
+        assert!(!stored.gallery_worthy, "gallery_worthy must stay false");
+    }
+
+    #[test]
+    fn list_gallery_worthy_returns_only_tagged_files() {
+        let (_directory, store) = test_store();
+
+        store
+            .save(
+                "receipt.pdf".into(),
+                "application/pdf".into(),
+                b"boring receipt",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save non-gallery");
+
+        let gallery_file = store
+            .save_gallery(
+                "family.jpg".into(),
+                "image/jpeg".into(),
+                b"family photo",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+                true,
+            )
+            .expect("save gallery");
+
+        store
+            .save_gallery(
+                "notes.txt".into(),
+                "text/plain".into(),
+                b"not worthy",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+                false,
+            )
+            .expect("save non-gallery via save_gallery");
+
+        let worthy = store.list_gallery_worthy().expect("list gallery");
+        assert_eq!(worthy.len(), 1, "only one file should be gallery worthy");
+        assert_eq!(worthy[0].file_id, gallery_file.file_id);
+        assert_eq!(worthy[0].file_name, "family.jpg");
+    }
+
+    #[test]
+    fn list_gallery_worthy_empty_when_none_tagged() {
+        let (_directory, store) = test_store();
+
+        store
+            .save(
+                "plain.txt".into(),
+                "text/plain".into(),
+                b"plain content",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+            )
+            .expect("save");
+
+        let worthy = store.list_gallery_worthy().expect("list gallery");
+        assert!(worthy.is_empty(), "no files should be gallery worthy");
+    }
+
+    #[test]
+    fn gallery_worthy_persists_across_reload() {
+        let directory = tempdir().expect("temporary directory");
+        let index_path = directory.path().join("vault_index.json");
+        let files_dir = directory.path().join("vault_files");
+
+        let stored = FileStore::load_from_paths(index_path.clone(), files_dir.clone())
+            .expect("file store")
+            .save_gallery(
+                "wall.jpg".into(),
+                "image/jpeg".into(),
+                b"wall photo",
+                None,
+                Visibility::Private,
+                "desktop".into(),
+                true,
+            )
+            .expect("save gallery");
+
+        let reloaded = FileStore::load_from_paths(index_path, files_dir)
+            .expect("reload file store")
+            .list_gallery_worthy()
+            .expect("list gallery after reload");
+
+        assert_eq!(reloaded.len(), 1);
+        assert_eq!(reloaded[0].file_id, stored.file_id);
+        assert!(reloaded[0].gallery_worthy, "gallery_worthy must survive reload");
     }
 }

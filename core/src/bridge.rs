@@ -185,6 +185,9 @@ pub struct VaultSaveRequest {
     pub visibility: VaultVisibility,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub overwrite_file_id: Option<String>,
+    /// When `true`, the file is marked for the Manor wall display.
+    #[serde(default)]
+    pub gallery_worthy: bool,
     pub uploaded_at_unix: u64,
     pub signature: String,
 }
@@ -229,7 +232,18 @@ pub struct VaultFileRecord {
     pub content_type: String,
     pub size_bytes: u64,
     pub visibility: VaultVisibility,
+    /// `true` when the file is marked for the Manor wall display.
+    #[serde(default)]
+    pub gallery_worthy: bool,
     pub uploaded_at_unix: u64,
+}
+
+/// Request payload for the `/vault/gallery` endpoint — returns only
+/// files tagged as gallery-worthy.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct VaultGalleryRequest {
+    #[serde(default = "default_vault_limit")]
+    pub limit: u32,
 }
 
 // ---------------------------------------------------------------------------

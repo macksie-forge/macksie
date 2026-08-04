@@ -863,6 +863,181 @@ async fn chronicle_read_rejected_without_session() {
     );
 }
 
+/// P0-6: Vault gallery endpoint returns only gallery_worthy files.
+#[tokio::test]
+async fn vault_gallery_returns_only_gallery_worthy_files() {
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+    let session_id = establish_real_session(&core, &client).await;
+
+    // Upload a gallery-worthy photo.
+    let gallery_content = b"beautiful sunset photo";
+    let gallery_hash = {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(gallery_content);
+        format!("sha256:{}", {
+            let bytes = hasher.finalize();
+            bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        })
+    };
+    let gallery_base64 = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        gallery_content,
+    );
+
+    let save_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": session_id,
+        "game": "kingdom",
+        "payload": {
+            "file_name": "sunset.jpg",
+            "content_type": "image/jpeg",
+            "content_base64": gallery_base64,
+            "content_hash": gallery_hash,
+            "visibility": "private",
+            "gallery_worthy": true,
+            "uploaded_at_unix": 1719900000,
+            "signature": "game-sig"
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/vault/save", core.url))
+        .json(&save_envelope)
+        .send()
+        .await
+        .expect("vault save gallery-worthy");
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::OK,
+        "gallery-worthy upload must succeed"
+    );
+
+    // Upload a non-gallery file.
+    let boring_content = b"tax receipt 2024";
+    let boring_hash = {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(boring_content);
+        format!("sha256:{}", {
+            let bytes = hasher.finalize();
+            bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        })
+    };
+    let boring_base64 = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        boring_content,
+    );
+
+    let save_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": session_id,
+        "game": "kingdom",
+        "payload": {
+            "file_name": "receipt.pdf",
+            "content_type": "application/pdf",
+            "content_base64": boring_base64,
+            "content_hash": boring_hash,
+            "visibility": "private",
+            "gallery_worthy": false,
+            "uploaded_at_unix": 1719900001,
+            "signature": "game-sig"
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/vault/save", core.url))
+        .json(&save_envelope)
+        .send()
+        .await
+        .expect("vault save non-gallery");
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::OK,
+        "non-gallery upload must succeed"
+    );
+
+    // Call the gallery endpoint — only the gallery-worthy file should appear.
+    let gallery_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": session_id,
+        "game": "kingdom",
+        "payload": {
+            "limit": 50
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/vault/gallery", core.url))
+        .json(&gallery_envelope)
+        .send()
+        .await
+        .expect("vault gallery");
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::OK,
+        "gallery endpoint must succeed"
+    );
+
+    let body: Value = response.json().await.expect("gallery JSON");
+    assert_eq!(body["type"], "bridge/vault/gallery");
+
+    let files = body["payload"].as_array().expect("files array");
+    assert_eq!(
+        files.len(),
+        1,
+        "only gallery-worthy files should be returned, got: {files:?}"
+    );
+    assert_eq!(files[0]["file_name"], "sunset.jpg");
+    assert_eq!(files[0]["gallery_worthy"], true);
+
+    // Also verify vault/load returns both files (gallery_worthy doesn't filter load).
+    let load_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": session_id,
+        "game": "kingdom",
+        "payload": {
+            "limit": 50
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/vault/load", core.url))
+        .json(&load_envelope)
+        .send()
+        .await
+        .expect("vault load");
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+
+    let body: Value = response.json().await.expect("load JSON");
+    let all_files = body["payload"].as_array().expect("all files array");
+    assert_eq!(all_files.len(), 2, "vault/load should return all files");
+}
+
+/// P0-6: Gallery endpoint rejects unauthenticated requests.
+#[tokio::test]
+async fn bridge_vault_gallery_rejects_missing_session() {
+    let core = common::TestCore::spawn().await;
+
+    let envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "game": "kingdom",
+        "payload": {
+            "limit": 10
+        }
+    });
+
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/bridge/vault/gallery", core.url))
+        .json(&envelope)
+        .send()
+        .await
+        .expect("POST /api/v1/bridge/vault/gallery");
+
+    assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+}
+
 /// Multiple Chronicle events published through Bridge must all be
 /// readable, newest first, and filtered by event_type.
 #[tokio::test]

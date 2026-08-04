@@ -50,6 +50,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/bridge/chronicle/read", post(chronicle_read))
         .route("/api/v1/bridge/vault/save", post(vault_save))
         .route("/api/v1/bridge/vault/load", post(vault_load))
+        .route("/api/v1/bridge/vault/gallery", post(vault_gallery))
         .route("/api/v1/bridge/guild/read", post(guild_read))
         .route(
             "/api/v1/bridge/guild/party/temporary",
@@ -472,13 +473,14 @@ async fn vault_save(
 
     let stored = state
         .files
-        .save(
+        .save_gallery(
             save.file_name.clone(),
             save.content_type.clone(),
             &content_bytes,
             None,
             visibility,
             session.device_id.clone(),
+            save.gallery_worthy,
         )
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("vault save: {e}")))?;
     let file_id = stored.file_id;
@@ -543,6 +545,7 @@ async fn vault_load(
                 FileVisibility::Public => VaultVisibility::Public,
                 FileVisibility::Private => VaultVisibility::Private,
             },
+            gallery_worthy: f.gallery_worthy,
             uploaded_at_unix: f.uploaded_at_unix,
         })
         .collect();
@@ -550,6 +553,54 @@ async fn vault_load(
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
         message_type: "bridge/vault/files".into(),
+        session_id: envelope.session_id,
+        game: envelope.game,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        payload: records,
+    };
+
+    Ok(Json(response))
+}
+
+#[derive(Deserialize)]
+struct VaultGalleryEnvelope {
+    bridge_version: u32,
+    session_id: Option<String>,
+    game: BridgeGame,
+    payload: crate::bridge::VaultGalleryRequest,
+}
+
+async fn vault_gallery(
+    State(state): State<Arc<AppState>>,
+    Json(envelope): Json<VaultGalleryEnvelope>,
+) -> ApiResult<BridgeEnvelope<Vec<VaultFileRecord>>> {
+    let _session = require_session(&state, envelope.session_id.as_deref(), "vault.load")?;
+
+    let stored_files = state
+        .files
+        .list_gallery_worthy()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("vault gallery: {e}")))?;
+
+    let records: Vec<VaultFileRecord> = stored_files
+        .into_iter()
+        .take(envelope.payload.limit as usize)
+        .map(|f| VaultFileRecord {
+            file_id: f.file_id,
+            file_name: f.file_name,
+            content_type: f.content_type,
+            size_bytes: f.size_bytes,
+            visibility: match f.visibility {
+                FileVisibility::Public => VaultVisibility::Public,
+                FileVisibility::Private => VaultVisibility::Private,
+            },
+            gallery_worthy: f.gallery_worthy,
+            uploaded_at_unix: f.uploaded_at_unix,
+        })
+        .collect();
+
+    let response = BridgeEnvelope {
+        bridge_version: BRIDGE_VERSION,
+        message_type: "bridge/vault/gallery".into(),
         session_id: envelope.session_id,
         game: envelope.game,
         issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
