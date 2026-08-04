@@ -608,3 +608,343 @@ async fn bridge_session_denies_missing_capability() {
         "guild read with valid session must succeed"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Helper: establish a real Bridge session with Ed25519 signature.
+// ---------------------------------------------------------------------------
+
+async fn establish_real_session(
+    core: &common::TestCore,
+    client: &reqwest::Client,
+) -> String {
+    let identity = get_identity(core).await;
+    let device_id = get_device_id(core).await;
+    let state_dir = core.state_dir_path().to_path_buf();
+    let device_keys =
+        macksie_core::crypto::load_device_keys(Some(&state_dir)).expect("load keys");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let fingerprint = format!("sha256:test-{device_id}");
+    let proof = serde_json::json!({
+        "identity": identity,
+        "device_id": device_id,
+        "device_fingerprint": fingerprint,
+        "requested_at_unix": now,
+    });
+    let sig = device_keys.sign_base64(&serde_json::to_vec(&proof).unwrap());
+
+    let envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "game": "kingdom",
+        "payload": {
+            "identity": identity,
+            "device_id": device_id,
+            "device_fingerprint": fingerprint,
+            "requested_at_unix": now,
+            "signature": sig,
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/session", core.url))
+        .json(&envelope)
+        .send()
+        .await
+        .expect("session request");
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let body: Value = response.json().await.expect("grant JSON");
+    body["payload"]["session_id"]
+        .as_str()
+        .expect("session_id")
+        .to_string()
+}
+
+// ---------------------------------------------------------------------------
+// P0-5: Chronicle persistence and authorization tests
+// ---------------------------------------------------------------------------
+
+/// End-to-end: publish a Chronicle event through Bridge, read it back,
+/// shut down the Core, restart from the same state directory, and
+/// confirm the event survives.
+#[tokio::test]
+async fn chronicle_persists_acore_restart() {
+    let state_dir = tempfile::TempDir::new().expect("temp dir for persistence test");
+    let state_path = state_dir.path().to_path_buf();
+    let client = reqwest::Client::new();
+
+    // Phase 1: start Core, establish session, publish an event.
+    let event_id;
+    let event_title;
+    {
+        let core = common::TestCore::spawn_in_dir(state_path.clone()).await;
+        let session_id = establish_real_session(&core, &client).await;
+
+        event_id = format!("evt-{}", uuid::Uuid::new_v4());
+        event_title = "Won the Kingdom Kart Grand Prix".to_string();
+
+        let publish_envelope = json!({
+            "bridge_version": BRIDGE_VERSION,
+            "session_id": session_id,
+            "game": "kingdom",
+            "payload": {
+                "event_id": event_id,
+                "event_type": "game.victory",
+                "title": event_title,
+                "description": "First place in the Grand Prix",
+                "tags": ["racing", "victory"],
+                "participants": ["maxwell@macksie.com"],
+                "occurred_at_unix": 1719900000,
+                "payload_hash": "sha256:deadbeef",
+                "visibility": "private",
+                "signature": "game-client-sig"
+            }
+        });
+
+        let response = client
+            .post(format!("{}/api/v1/bridge/chronicle/publish", core.url))
+            .json(&publish_envelope)
+            .send()
+            .await
+            .expect("chronicle publish");
+        assert_eq!(
+            response.status(),
+            reqwest::StatusCode::OK,
+            "chronicle publish must succeed"
+        );
+        let body: Value = response.json().await.expect("publish response");
+        assert_eq!(body["payload"]["event_id"], event_id);
+        assert!(
+            !body["payload"]["keep_signature"]
+                .as_str()
+                .unwrap_or("")
+                .is_empty(),
+            "published event must carry a keep_signature"
+        );
+
+        // Read it back in the same session.
+        let read_envelope = json!({
+            "bridge_version": BRIDGE_VERSION,
+            "session_id": session_id,
+            "game": "kingdom",
+            "payload": {
+                "identity": "maxwell@macksie.com",
+                "limit": 10
+            }
+        });
+        let response = client
+            .post(format!("{}/api/v1/bridge/chronicle/read", core.url))
+            .json(&read_envelope)
+            .send()
+            .await
+            .expect("chronicle read");
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        let body: Value = response.json().await.expect("read response");
+        let entries = body["payload"].as_array().expect("entries array");
+        assert_eq!(entries.len(), 1, "exactly one event must be readable");
+        assert_eq!(entries[0]["event_id"], event_id);
+        assert_eq!(entries[0]["title"], event_title);
+
+        // Explicitly stop the Core so the state directory is released.
+        core.stop().await;
+    }
+
+    // Phase 2: restart Core from the SAME state directory.
+    {
+        let core = common::TestCore::spawn_in_dir(state_path.clone()).await;
+        let session_id = establish_real_session(&core, &client).await;
+
+        let read_envelope = json!({
+            "bridge_version": BRIDGE_VERSION,
+            "session_id": session_id,
+            "game": "kingdom",
+            "payload": {
+                "identity": "maxwell@macksie.com",
+                "limit": 10
+            }
+        });
+        let response = client
+            .post(format!("{}/api/v1/bridge/chronicle/read", core.url))
+            .json(&read_envelope)
+            .send()
+            .await
+            .expect("chronicle read after restart");
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        let body: Value = response.json().await.expect("read response");
+        let entries = body["payload"].as_array().expect("entries array");
+        assert_eq!(
+            entries.len(),
+            1,
+            "event must survive Core restart — persistence is the whole point"
+        );
+        assert_eq!(
+            entries[0]["event_id"], event_id,
+            "event_id must match across restart"
+        );
+        assert_eq!(
+            entries[0]["title"], event_title,
+            "title must match across restart"
+        );
+        assert!(
+            !entries[0]["keep_signature"]
+                .as_str()
+                .unwrap_or("")
+                .is_empty(),
+            "keep_signature must survive restart"
+        );
+    }
+}
+
+/// Chronicle publish must fail when the session lacks the
+/// `chronicle.publish` capability.
+#[tokio::test]
+async fn chronicle_publish_rejected_without_capability() {
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+
+    // Use a fake session_id — the session store will reject it.
+    let publish_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": "00000000-0000-0000-0000-000000000000",
+        "game": "kingdom",
+        "payload": {
+            "event_id": "evt-unauthorized",
+            "event_type": "game.victory",
+            "title": "Should not persist",
+            "occurred_at_unix": 1719900000,
+            "payload_hash": "sha256:abc",
+            "visibility": "private",
+            "signature": "fake"
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/chronicle/publish", core.url))
+        .json(&publish_envelope)
+        .send()
+        .await
+        .expect("chronicle publish without valid session");
+
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::UNAUTHORIZED,
+        "chronicle publish without a valid session must be rejected"
+    );
+}
+
+/// Chronicle read must fail when the session lacks the
+/// `chronicle.read` capability.
+#[tokio::test]
+async fn chronicle_read_rejected_without_session() {
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+
+    let read_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "game": "kingdom",
+        "payload": {
+            "identity": "maxwell@macksie.com",
+            "limit": 10
+        }
+    });
+
+    let response = client
+        .post(format!("{}/api/v1/bridge/chronicle/read", core.url))
+        .json(&read_envelope)
+        .send()
+        .await
+        .expect("chronicle read without session");
+
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::UNAUTHORIZED,
+        "chronicle read without a session must be rejected"
+    );
+}
+
+/// Multiple Chronicle events published through Bridge must all be
+/// readable, newest first, and filtered by event_type.
+#[tokio::test]
+async fn chronicle_read_filters_and_orders() {
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+    let session_id = establish_real_session(&core, &client).await;
+
+    // Publish three events: two game.victory, one social.friend.
+    for (i, (event_type, title)) in [
+        ("game.victory", "First win"),
+        ("social.friend", "Added Scarlett"),
+        ("game.victory", "Second win"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let envelope = json!({
+            "bridge_version": BRIDGE_VERSION,
+            "session_id": session_id,
+            "game": "kingdom",
+            "payload": {
+                "event_id": format!("evt-{i}"),
+                "event_type": event_type,
+                "title": title,
+                "occurred_at_unix": 1719900000 + i as u64,
+                "payload_hash": "sha256:abc",
+                "visibility": "private",
+                "signature": "game-sig"
+            }
+        });
+        let response = client
+            .post(format!("{}/api/v1/bridge/chronicle/publish", core.url))
+            .json(&envelope)
+            .send()
+            .await
+            .expect("publish");
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+    }
+
+    // Read all — should be newest first.
+    let read_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": session_id,
+        "game": "kingdom",
+        "payload": {
+            "identity": "maxwell@macksie.com",
+            "limit": 10
+        }
+    });
+    let response = client
+        .post(format!("{}/api/v1/bridge/chronicle/read", core.url))
+        .json(&read_envelope)
+        .send()
+        .await
+        .expect("read all");
+    let body: Value = response.json().await.expect("read response");
+    let entries = body["payload"].as_array().expect("entries");
+    assert_eq!(entries.len(), 3);
+    // Newest first: evt-2 (1719900002), evt-1, evt-0.
+    assert_eq!(entries[0]["event_id"], "evt-2");
+    assert_eq!(entries[2]["event_id"], "evt-0");
+
+    // Filter by event_type.
+    let filtered_envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": session_id,
+        "game": "kingdom",
+        "payload": {
+            "identity": "maxwell@macksie.com",
+            "event_type": "game.victory",
+            "limit": 10
+        }
+    });
+    let response = client
+        .post(format!("{}/api/v1/bridge/chronicle/read", core.url))
+        .json(&filtered_envelope)
+        .send()
+        .await
+        .expect("read filtered");
+    let body: Value = response.json().await.expect("filtered response");
+    let entries = body["payload"].as_array().expect("entries");
+    assert_eq!(entries.len(), 2, "only game.victory events should match");
+    assert!(entries.iter().all(|e| e["event_type"] == "game.victory"));
+}

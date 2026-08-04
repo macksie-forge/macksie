@@ -339,7 +339,7 @@ The slice requires:
 
 **Dependencies:** Beat 6.
 
-**Status: PARTIAL** — Ledger exists. Bridge returns empty. Game UI missing.
+**Status: PARTIAL** — Ledger exists. Bridge publishes persist to `chronicle.json` and can be read back (P0-5 DONE). Game UI missing.
 
 ---
 
@@ -477,7 +477,7 @@ Only work required for the 15-beat walk.
 | P0-2 | **Bridge session with real Ed25519 signature** — The current integration test (`http_bridge.rs`) uses a dummy signature and expects rejection. Add a test that generates a real keypair, signs the session request, and gets a valid grant back. | `core/tests/http_bridge.rs`, `core/src/bridge.rs` | None | Test passes: signed session request → valid session grant with signed keep_signature | New integration test | Low | SMALL |
 | P0-3 | **Demo identity fixtures** — Two test identities (Maxwell + Scarlett) with pre-configured Kin relationship, device keys, and Vault photos. Loadable via a setup script for repeatable demo runs. | `core/tests/fixtures/demo-identities/` (new), `scripts/setup-demo.sh` (new) | None | `scripts/setup-demo.sh` creates two throwaway Keeps with Kin relationship and sample Vault photos | Integration test that spawns both nodes | Medium — must not pollute real `~/.config/macksie/` | MEDIUM |
 | P0-4 | **Tauri Kingdom launcher** — When the user clicks Kingdom in the ward rail, the Tauri app spawns a child process (initially the mock client from P0-1) with the Bridge session credentials. | `linux-app/dist/app.js`, `linux-app/src/main.rs` | P0-1 | Clicking Kingdom spawns the mock client, which authenticates via Bridge and logs its session grant | Manual + Tauri command test | Low | SMALL |
-| P0-5 | **Chronicle persistent store** — The Bridge `chronicle/read` currently returns empty. Wire it to the continuity ledger so published events persist and can be read back. | `core/src/routes/bridge.rs`, `core/src/continuity.rs` | None | `bridge/chronicle/publish` → `bridge/chronicle/read` round-trip returns the published event | Integration test | Low | SMALL |
+| P0-5 | **Chronicle persistent store** — Bridge `chronicle/publish` writes through `ChronicleStore` (`core/src/chronicle.rs`), persisted to `chronicle.json` in the state directory. `chronicle/read` returns stored events filtered by type, time, and limit. Publisher identity comes from the authenticated session (not the game-supplied payload). Events survive Core restarts. Proven by `chronicle_persists_acore_restart` integration test (write → stop → restart → read). | `core/src/chronicle.rs`, `core/src/routes/bridge.rs`, `core/src/server.rs`, `core/src/lib.rs`, `core/tests/http_bridge.rs` | None | Publish via Bridge → read back → restart → still present. Unauthorized sessions rejected (401). | 6 unit + 4 integration | Low | SMALL | **DONE** |
 | P0-6 | **Gallery-worthy Vault tag** — Add a `gallery_worthy` boolean field to Vault file metadata so Beat 5 can filter photos for the wall. | `core/src/files.rs`, `core/src/routes/bridge.rs` | None | Vault save with `gallery_worthy: true` → Bridge vault/load with gallery filter returns only tagged files | Unit + integration test | Low | SMALL |
 
 ### P1 — Demo Reliability

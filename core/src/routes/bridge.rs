@@ -17,6 +17,11 @@ use crate::{
         VaultVisibility, SentinelReport, GuildReadRequest,
         BRIDGE_VERSION,
     },
+    chronicle::{
+        ChronicleEvent,
+        ChronicleFilter,
+        ChronicleVisibility as StoreVisibility,
+    },
     files::Visibility as FileVisibility,
     server::{
         AppState,
@@ -254,7 +259,7 @@ async fn chronicle_publish(
     State(state): State<Arc<AppState>>,
     Json(envelope): Json<ChroniclePublishEnvelope>,
 ) -> ApiResult<BridgeEnvelope<ChronicleEntry>> {
-    let _session = require_session(&state, envelope.session_id.as_deref(), "chronicle.publish")?;
+    let session = require_session(&state, envelope.session_id.as_deref(), "chronicle.publish")?;
     let publish = &envelope.payload;
 
     if publish.title.len() > 128 {
@@ -275,7 +280,39 @@ async fn chronicle_publish(
         ));
     }
 
-    let mut entry = ChronicleEntry {
+    // The publisher identity and device come from the authenticated
+    // session, not from the game-supplied payload. This prevents a
+    // compromised game client from publishing events under a different
+    // identity.
+    let publisher_identity = session.identity.clone();
+    let publisher_device = session.device_id.clone();
+
+    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    // Sign the event proof with the Keep's device key.
+    let proof = serde_json::json!({
+        "event_id": publish.event_id,
+        "event_type": publish.event_type,
+        "title": publish.title,
+        "occurred_at_unix": publish.occurred_at_unix,
+        "payload_hash": publish.payload_hash,
+        "visibility": publish.visibility,
+        "publisher_identity": publisher_identity,
+        "publisher_device": publisher_device,
+    });
+    let proof_bytes =
+        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let keep_signature = state.sign_bytes(&proof_bytes).await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let visibility = match publish.visibility {
+        crate::bridge::ChronicleVisibility::Private => StoreVisibility::Private,
+        crate::bridge::ChronicleVisibility::Friends => StoreVisibility::Friends,
+        crate::bridge::ChronicleVisibility::Guild => StoreVisibility::Guild,
+        crate::bridge::ChronicleVisibility::Public => StoreVisibility::Public,
+    };
+
+    let event = ChronicleEvent {
         event_id: publish.event_id.clone(),
         event_type: publish.event_type.clone(),
         title: publish.title.clone(),
@@ -283,28 +320,43 @@ async fn chronicle_publish(
         tags: publish.tags.clone(),
         participants: publish.participants.clone(),
         occurred_at_unix: publish.occurred_at_unix,
-        visibility: publish.visibility.clone(),
-        keep_signature: String::new(),
+        published_at_unix: now,
+        publisher_identity,
+        publisher_device,
+        visibility,
+        payload_hash: publish.payload_hash.clone(),
+        keep_signature,
     };
 
-    let proof = serde_json::json!({
-        "event_id": entry.event_id,
-        "event_type": entry.event_type,
-        "title": entry.title,
-        "occurred_at_unix": entry.occurred_at_unix,
-        "payload_hash": publish.payload_hash,
-        "visibility": entry.visibility,
-    });
-    let proof_bytes =
-        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    entry.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    // Persist to disk. If this fails, the error propagates — we never
+    // report success before the event is durable.
+    let stored = state.chronicle.publish(event)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("chronicle persist: {e}")))?;
+
+    // Convert back to Bridge wire format for the response.
+    let entry = ChronicleEntry {
+        event_id: stored.event_id,
+        event_type: stored.event_type,
+        title: stored.title,
+        description: stored.description,
+        tags: stored.tags,
+        participants: stored.participants,
+        occurred_at_unix: stored.occurred_at_unix,
+        visibility: match stored.visibility {
+            StoreVisibility::Private => crate::bridge::ChronicleVisibility::Private,
+            StoreVisibility::Friends => crate::bridge::ChronicleVisibility::Friends,
+            StoreVisibility::Guild => crate::bridge::ChronicleVisibility::Guild,
+            StoreVisibility::Public => crate::bridge::ChronicleVisibility::Public,
+        },
+        keep_signature: stored.keep_signature,
+    };
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
         message_type: "bridge/chronicle/published".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now,
         payload: entry,
     };
 
@@ -325,7 +377,35 @@ async fn chronicle_read(
 ) -> ApiResult<BridgeEnvelope<Vec<ChronicleEntry>>> {
     let _session = require_session(&state, envelope.session_id.as_deref(), "chronicle.read")?;
 
-    let entries: Vec<ChronicleEntry> = Vec::new();
+    let filter = ChronicleFilter {
+        event_type: envelope.payload.event_type.clone(),
+        identity: None,
+        since_unix: envelope.payload.since_unix,
+        limit: envelope.payload.limit as usize,
+    };
+
+    let events = state.chronicle.events(&filter)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("chronicle read: {e}")))?;
+
+    let entries: Vec<ChronicleEntry> = events
+        .into_iter()
+        .map(|e| ChronicleEntry {
+            event_id: e.event_id,
+            event_type: e.event_type,
+            title: e.title,
+            description: e.description,
+            tags: e.tags,
+            participants: e.participants,
+            occurred_at_unix: e.occurred_at_unix,
+            visibility: match e.visibility {
+                StoreVisibility::Private => crate::bridge::ChronicleVisibility::Private,
+                StoreVisibility::Friends => crate::bridge::ChronicleVisibility::Friends,
+                StoreVisibility::Guild => crate::bridge::ChronicleVisibility::Guild,
+                StoreVisibility::Public => crate::bridge::ChronicleVisibility::Public,
+            },
+            keep_signature: e.keep_signature,
+        })
+        .collect();
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,

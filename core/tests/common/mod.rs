@@ -18,7 +18,8 @@ pub struct TestCore {
     pub url: String,
     pub lan_url: Option<String>,
     handle: macksie_core::CoreHandle,
-    _state_dir: TempDir,
+    _state_dir: Option<TempDir>,
+    state_path: std::path::PathBuf,
 }
 
 impl TestCore {
@@ -53,6 +54,76 @@ impl TestCore {
             .await
             .expect("start Core")
             .0
+    }
+
+    /// Boots a Core using an existing state directory path so the caller
+    /// controls its lifetime — useful for restart-persistence tests
+    /// where state must survive across Core instances. The caller is
+    /// responsible for cleaning up the directory.
+    pub async fn spawn_in_dir(state_path: std::path::PathBuf) -> Self {
+        Self::spawn_inner_with_dir(false, false, false, state_path, None)
+            .await
+            .expect("start Core in existing dir")
+            .0
+    }
+
+    async fn spawn_inner_with_dir(
+        lan_enabled: bool,
+        tls_enabled: bool,
+        dev_dashboard: bool,
+        state_path: std::path::PathBuf,
+        temp_dir: Option<TempDir>,
+    ) -> Result<(Self, Option<String>), String> {
+        let port = free_port().await;
+        let lan_port = free_port().await;
+
+        let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let mut config = serde_json::json!({
+            "listen_address": "127.0.0.1",
+            "listen_port": port,
+            "lan_enabled": lan_enabled,
+            "lan_address": "127.0.0.1",
+            "lan_port": lan_port,
+            "mesh_enabled": false,
+        });
+        if tls_enabled {
+            config["lan_tls_certificate_path"] = serde_json::Value::String(
+                fixture_dir
+                    .join("tls-test-cert.pem")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+            config["lan_tls_private_key_path"] = serde_json::Value::String(
+                fixture_dir
+                    .join("tls-test-key.pem")
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        std::fs::write(state_path.join("core.json"), config.to_string())
+            .expect("write test core.json");
+
+        let base_dir = Some(state_path.clone());
+        let handle = if dev_dashboard {
+            macksie_core::start_with_dev_dashboard(base_dir, "linux-desktop").await?
+        } else {
+            macksie_core::start(base_dir, "linux-desktop").await?
+        };
+        let launch = handle.dev_launch_token().map(str::to_string);
+
+        Ok((
+            TestCore {
+                url: format!("http://127.0.0.1:{port}"),
+                lan_url: lan_enabled.then(|| {
+                    let scheme = if tls_enabled { "https" } else { "http" };
+                    format!("{scheme}://127.0.0.1:{lan_port}")
+                }),
+                handle,
+                _state_dir: temp_dir,
+                state_path,
+            },
+            launch,
+        ))
     }
 
     async fn spawn_inner(
@@ -90,7 +161,8 @@ impl TestCore {
         std::fs::write(state_dir.path().join("core.json"), config.to_string())
             .expect("write test core.json");
 
-        let base_dir = Some(state_dir.path().to_path_buf());
+        let state_path = state_dir.path().to_path_buf();
+        let base_dir = Some(state_path.clone());
         let handle = if dev_dashboard {
             macksie_core::start_with_dev_dashboard(base_dir, "linux-desktop").await?
         } else {
@@ -106,7 +178,8 @@ impl TestCore {
                     format!("{scheme}://127.0.0.1:{lan_port}")
                 }),
                 handle,
-                _state_dir: state_dir,
+                _state_dir: Some(state_dir),
+                state_path,
             },
             launch,
         ))
@@ -121,7 +194,7 @@ impl TestCore {
     /// request to a protected local route must carry it as
     /// `Authorization: Bearer <token>` (see `core/src/auth.rs`).
     pub fn token(&self) -> String {
-        std::fs::read_to_string(self._state_dir.path().join("auth-token"))
+        std::fs::read_to_string(self.state_path.join("auth-token"))
             .expect("read the Core's auth token")
             .trim()
             .to_string()
@@ -129,7 +202,7 @@ impl TestCore {
 
     /// The throwaway state directory this Core runs from.
     pub fn state_dir_path(&self) -> &std::path::Path {
-        self._state_dir.path()
+        &self.state_path
     }
 }
 

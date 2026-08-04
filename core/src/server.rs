@@ -11,6 +11,7 @@ use crate::{
     files::FileStore,
     governance::{AppealStore, BlockStore, CharterStore, GovernanceStore, ModerationStore},
     guild::GuildStore,
+    chronicle::ChronicleStore,
     harp::HarpStore,
     identity::Identity,
     kin::KinStore,
@@ -76,6 +77,7 @@ pub(crate) struct AppState {
     pub(crate) files: Arc<FileStore>,
     pub(crate) governance: GovernanceStore,
     pub(crate) guild: GuildStore,
+    pub(crate) chronicle: ChronicleStore,
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
     /// H-05 Stage C: authorization queries go through this trait so the
@@ -156,6 +158,7 @@ pub async fn bind(
     files: FileStore,
     governance: GovernanceStore,
     guild: GuildStore,
+    chronicle: ChronicleStore,
     key_exchange: KeyExchangeStore,
     kin: KinStore,
     melee: MeleeStore,
@@ -245,6 +248,7 @@ pub async fn bind(
         files,
         governance,
         guild,
+        chronicle,
         key_exchange,
         kin,
         authorization_query,
@@ -861,6 +865,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-guild-test-{suffix}.json")),
             )
             .expect("test Guild store"),
+            chronicle: ChronicleStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-chronicle-test-{suffix}.json")),
+            )
+            .expect("test Chronicle store"),
             key_exchange: KeyExchangeStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-key-exchange-test-{suffix}.json")),
             )

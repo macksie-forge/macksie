@@ -4,6 +4,7 @@ pub mod backup;
 pub mod beacon;
 pub mod bridge;
 pub mod calendar;
+pub mod chronicle;
 pub mod com;
 pub mod compress;
 pub mod compute;
@@ -179,6 +180,7 @@ async fn start_inner(
     };
     let governance = governance::load_governance_store(base_dir_ref)?;
     let guild = guild::load_guild_store(base_dir_ref)?;
+    let chronicle = chronicle::load_chronicle_store(base_dir_ref)?;
     let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
     let kin = kin::load_kin_store(base_dir_ref)?;
     let melee = melee::load_melee_store(base_dir_ref)?;
@@ -257,6 +259,7 @@ async fn start_inner(
         files,
         governance,
         guild,
+        chronicle,
         key_exchange,
         kin,
         melee,
