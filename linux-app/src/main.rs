@@ -170,6 +170,39 @@ fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     Ok(!fullscreen)
 }
 
+/// Launch Kingdom — spawns mock-bridge-client as a child process with the
+/// Keep URL. Returns the child PID immediately without blocking.
+#[tauri::command]
+async fn launch_kingdom() -> Result<u32, String> {
+    use std::process::Command;
+
+    // Look for mock-bridge-client in the same directory as the Tauri binary,
+    // then fall back to PATH.
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()));
+
+    let binary_path = exe_dir
+        .as_ref()
+        .map(|dir| dir.join("mock-bridge-client"))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| PathBuf::from("mock-bridge-client"));
+
+    let child = Command::new(&binary_path)
+        .arg("--keep-url")
+        .arg(CORE_URL)
+        .spawn()
+        .map_err(|error| format!("Failed to launch Kingdom: {error}"))?;
+
+    let pid = child.id();
+
+    // Don't wait on the child — it runs independently and the OS cleans
+    // up when the parent exits. The UI tracks the process by PID.
+    drop(child);
+
+    Ok(pid)
+}
+
 /// Shows a desktop notification when the platform supports it. The build
 /// without the optional plugin still compiles and the window + tray remain
 /// the notification surface (the UI also polls the same endpoint).
@@ -249,7 +282,8 @@ async fn main() {
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
         core_request,
         quit_app,
-        toggle_fullscreen
+        toggle_fullscreen,
+        launch_kingdom
     ]);
     #[cfg(feature = "notifications")]
     let builder = builder.plugin(tauri_plugin_notification::init());

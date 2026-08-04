@@ -75,10 +75,6 @@ const DOOR_PITCHES = {
     pitch: "Video on the viewer's time. Short, medium, long, or an evening.",
     vision: "docs/MACKSIE_CANONICAL_VISION.md",
   },
-  kingdom: {
-    pitch: "A living medieval-fantasy world built from Veloren, connected through Macksie.",
-    vision: "docs/MACKSIE_CANONICAL_VISION.md",
-  },
   "kingdom-kart": {
     pitch: "An open-world social racing universe where your identity, your vehicle, and your creations travel with you.",
     vision: "kingdom-kart/docs/PRIOR_VISION_SUPERTUXKART.md",
@@ -647,10 +643,60 @@ function renderForetoldDoor(slug, name, sigil) {
     </section>`;
 }
 
+/* Kingdom — the living world. Clicking the door spawns mock-bridge-client
+ * as a child process and connects to the Keep via Bridge protocol. */
+const kingdomState = { launching: false, pid: null, error: null };
+
+function renderKingdom(slug, name, sigil) {
+  const { pitch } = { pitch: "A living medieval-fantasy world built from Veloren, connected through Macksie." };
+  const vision = "docs/MACKSIE_CANONICAL_VISION.md";
+
+  let actionHtml;
+  if (kingdomState.launching) {
+    actionHtml = `<button class="btn" disabled><span class="loader-inline"></span> Launching Kingdom…</button>`;
+  } else if (kingdomState.pid) {
+    actionHtml = `<button class="btn secondary" disabled>Kingdom running (PID ${kingdomState.pid})</button>`;
+  } else if (kingdomState.error) {
+    actionHtml = `<button class="btn" onclick="launchKingdom()">Retry launch</button><p class="item-error">${escapeHtml(kingdomState.error)}</p>`;
+  } else {
+    actionHtml = `<button class="btn" onclick="launchKingdom()">Enter the Kingdom &rarr;</button>`;
+  }
+
+  return `<section class="kingdom-room">
+      <div class="kingdom-sigil" aria-hidden="true">${textGlyph(sigil)}</div>
+      <h1 class="kingdom-name">${escapeHtml(name)}</h1>
+      <p class="kingdom-pitch">${escapeHtml(pitch)}</p>
+      <div class="kingdom-action">${actionHtml}</div>
+      <div class="kingdom-links">
+        <a class="btn secondary" href="${escapeHtml(vision)}" target="_blank" rel="noreferrer">Read the vision &rarr;</a>
+      </div>
+    </section>`;
+}
+
+async function launchKingdom() {
+  kingdomState.launching = true;
+  kingdomState.error = null;
+  render();
+
+  try {
+    const pid = await shellInvoke("launch_kingdom");
+    kingdomState.launching = false;
+    kingdomState.pid = pid;
+    render();
+    toast("Kingdom", `Launched with PID ${pid}`, "ok");
+  } catch (error) {
+    kingdomState.launching = false;
+    kingdomState.error = error.message || String(error);
+    render();
+    toast("Kingdom", kingdomState.error, "bad");
+  }
+}
+
 function renderWard(slug) {
   const ward = WARDS.find(([candidate]) => candidate === slug);
   if (!ward) return `<h1 class="page-title">Unknown module</h1><p class="page-sub">No canonical Ward uses that address.</p><a class="btn" href="#/modules">Return to Modules</a>`;
   const [, name, subtitle, sigil] = ward;
+  if (slug === "kingdom") return renderKingdom(slug, name, sigil);
   if (DOOR_PITCHES[slug]) return renderForetoldDoor(slug, name, sigil);
   const [label, tone, evidence] = wardState(slug);
   return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
