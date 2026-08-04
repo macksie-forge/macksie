@@ -1,0 +1,538 @@
+# KILLER DEMO EXECUTION PLAN
+
+**Date:** 2026-08-04
+**Repository:** `~/macksie` — branch `main`, HEAD `bb05b87`
+**Test baseline:** 417 tests passing
+**Canonical reference:** `docs/product/THE_KILLER_DEMO.md`
+
+---
+
+## Part 1: Repository-Grounded Assessment
+
+### 1.1 Relevant files and directories
+
+| Path | Role |
+|------|------|
+| `docs/product/THE_KILLER_DEMO.md` | Canonical 15-beat spec with per-beat technical requirements |
+| `macksie-games/kingdom/docs/KILLER_DEMO_WORLD.md` | World design for beats 3–15 (Crownhollow, Manor, Harp, etc.) |
+| `macksie-games/bridge/spec/SCHEMAS.md` | Bridge message schemas (all 12 message types) |
+| `macksie-games/bridge/spec/INDEX.md` | Bridge protocol index and design principles |
+| `macksie-games/VISION.md` | Six-game anthology vision |
+| `core/src/bridge.rs` | Bridge session store + message types (implemented) |
+| `core/src/routes/bridge.rs` | 12 Bridge HTTP endpoints (implemented) |
+| `core/src/kin.rs` | Kin protocol — grants, revocations, relationships |
+| `core/src/files.rs` | Vault file storage — save, list, read, delete |
+| `core/src/continuity.rs` | Continuity ledger — events, tombstones, checkpoints |
+| `core/src/melee.rs` | Melee Ward — tournaments, match results, replays |
+| `core/src/identity.rs` | Identity store |
+| `core/src/server.rs` | HTTP server — route composition, auth middleware |
+| `core/src/lib.rs` | Public API: `start()`, `CoreHandle` |
+| `core/tests/killer_demo_data_flow.rs` | Integration test for beat 5 photo-wall data flow |
+| `core/tests/http_bridge.rs` | 13 Bridge integration tests |
+| `core/tests/http_health.rs` | Health endpoint tests |
+| `core/tests/common/mod.rs` | Test infrastructure — `TestCore::spawn()` |
+| `linux-app/dist/index.html` | Tauri frontend — system bar, ward rail, dock |
+| `linux-app/dist/app.js` | Frontend logic — 20 WARDS, 9 DOORS, ward routing |
+| `linux-app/dist/core-state.js` | Core API state management (`applyCoreResults`) |
+| `linux-app/dist/styles.css` | Dark theme styles |
+| `linux-app/dist/shared/palette.css` | Shared Macksie color palette |
+| `linux-app/src/main.rs` | Tauri shell — embeds Core, tray icon, notification poller |
+| `linux-app/src/transport.rs` | Unix socket + TCP transport for Core API |
+| `linux-app/tauri.conf.json` | Tauri config — fullscreen, frameless, dark background |
+| `scripts/prime-directive.sh` | End-to-end protocol sweep |
+
+### 1.2 Existing implementation that can be reused
+
+**Fully working (tested, in HEAD):**
+- Keep HTTP API on ports 7331 (local) / 7332 (LAN) — `core/src/server.rs`
+- Kin protocol: grants, revocations, relationships, proposals — `core/src/kin.rs`
+- Vault file storage: upload, list, download, delete — `core/src/files.rs`
+- Continuity ledger: events, tombstones, Merkle roots — `core/src/continuity.rs`
+- Identity endpoint: `GET /api/v1/identity` — `core/src/routes/`
+- Health endpoint: `GET /health`, `GET /api/v1/health` — `core/src/routes/system.rs`
+- Bridge protocol: session lifecycle + 12 endpoints — `core/src/bridge.rs`, `core/src/routes/bridge.rs`
+- Melee Ward: tournaments, match results, replays — `core/src/melee.rs`
+- Auth middleware: bearer token + auth-exempt routes — `core/src/server.rs`
+- Federation: message relay, Kin event exchange — `core/src/routes/protocol.rs`
+- Unix socket transport with `SO_PEERCRED` — `linux-app/src/transport.rs`
+- Tauri app shell: embeds Core, tray icon, fullscreen, notifications — `linux-app/src/main.rs`
+- Frontend: 20 wards, 9 doors, system bar, dock, ward rail — `linux-app/dist/`
+- Photo-wall data flow: upload → list → retrieve — `core/tests/killer_demo_data_flow.rs`
+- Test infrastructure: `TestCore::spawn()` — `core/tests/common/mod.rs`
+
+**Partially working (code exists, needs integration):**
+- Plaza feed endpoint — `core/src/routes/plaza.rs`
+- Herald publishing — `core/src/routes/`
+- Guild CRUD — `core/src/routes/guild.rs`
+- Harp track listing — `core/src/routes/harp.rs`
+- Mesh peer discovery — `core/src/mesh.rs`
+
+**Design only (spec exists, no code):**
+- Kingdom (Veloren fork) — `macksie-games/kingdom/` has docs only
+- Kingdom Kart (SuperTuxKart fork) — `macksie-games/` has README only
+- Bridge game client library — spec defined, no client SDK
+- Demo orchestration scripts — none exist
+- Demo identity fixtures — none exist (test fixtures only have TLS certs)
+- Landing page mirroring the demo — none exists
+
+### 1.3 Missing pieces required for the 15-beat demo
+
+| # | Missing piece | Category |
+|---|---------------|----------|
+| 1 | Kingdom game client (Veloren fork or mock) | Game-side |
+| 2 | Bridge session handshake from game client | Game-side + Bridge-side |
+| 3 | Plaza world zone (Crownhollow) | Game-side |
+| 4 | Manor private instance + manifest loading | Game-side + Macksie Core-side |
+| 5 | Photo wall rendering (Vault → texture) | Game-side |
+| 6 | Chest UI for Vault browsing | Game-side |
+| 7 | Book UI for Chronicle reading | Game-side |
+| 8 | Harp Tavern zone + music player | Game-side |
+| 9 | Multiplayer character rendering (beat 11) | Game-side |
+| 10 | In-world Kin relationship proposal UI (beat 12) | Game-side + Macksie Core-side |
+| 11 | Herald bulletin board 3D object (beat 13) | Game-side |
+| 12 | Faire marketplace stalls (beat 14) | Game-side |
+| 13 | Kingdom Kart cross-game transition (beat 15) | Game-side |
+| 14 | Demo orchestration: launch sequence, fixtures | Deployment/orchestration |
+| 15 | Demo identity pair (two nodes with Kin relationship) | Deployment/orchestration |
+| 16 | Tauri → Kingdom process spawning | UI-side |
+| 17 | Bridge client library (for Kingdom to call Keep) | Bridge-side |
+
+### 1.4 Contradictions between documentation and implementation
+
+1. **`THE_KILLER_DEMO.md` says `docs/THE_KILLER_DEMO.md`** but the actual file is at `docs/product/THE_KILLER_DEMO.md`. Multiple docs reference the wrong path.
+
+2. **Beat 7 chest opening** — the demo doc says "open a chest (Vault)" but the current Vault implementation (`core/src/files.rs`) uses a REST API (`POST /api/v1/files`, `GET /api/v1/files`), not the Bridge vault endpoints. The Bridge vault endpoints exist but are separate from the direct Keep API. Both work, but the demo doc doesn't specify which path the game should use.
+
+3. **Beat 12 (add friend)** — the demo doc describes an in-world Kin relationship proposal, but the current Kin relationship endpoints are on the Keep HTTP API (`POST /api/v1/kin/relationships/propose`), not through the Bridge. The Bridge doesn't have a `bridge/kin/relationship/*` message type — the demo doc notes this and says Kingdom would call the Keep HTTP API directly.
+
+4. **Nine doors vs twenty wards** — `linux-app/dist/app.js` defines 20 WARDS and 9 DOORS. The killer demo doc references "nine doors" but the desktop app exposes all 20 in the sidebar rail. The 9 doors are the "front of house" subset.
+
+5. **`KILLER_DEMO_WORLD.md` references specific Veloren APIs** (e.g., "Veloren's zone transition system", "server authoritative tick") but no Kingdom fork code exists. These are design-time references, not implementation.
+
+### 1.5 Smallest viable vertical slice
+
+**Beat 1 → Beat 5: "Open Macksie → see your photos on the wall."**
+
+This proves the entire demo architecture end-to-end:
+- Tauri app launches and connects to Core (Beat 1) ✅ works
+- Core serves identity (Beat 2) ✅ works
+- A game-like surface renders Vault photos (Beats 4-5) — needs a mock game client
+
+The slice requires:
+1. A mock game client that opens a Bridge session, calls `bridge/vault/load`, and renders the result
+2. No Veloren fork needed — a simple Rust binary or even a browser page that speaks Bridge
+3. Proves: Bridge session lifecycle → Vault read → content rendering
+
+---
+
+## Part 2: Per-Beat Execution Plan
+
+### Beat 1: Open Macksie
+
+**Audience sees:** Macksie launches fullscreen. Dark UI, gold accents, ward rail on the left, system bar on top. The Keep is running.
+
+**User does:** Double-clicks the Macksie desktop icon.
+
+**Identity/node/device:** Maxwell's identity on megadesk. Keep running as `macksie-core.service` on port 7331.
+
+**Required components:**
+- `linux-app/src/main.rs` — Tauri shell ✅ EXISTS
+- `linux-app/dist/index.html` — Frontend ✅ EXISTS
+- `core/src/lib.rs::start()` — Core startup ✅ EXISTS
+- `macksie-core.service` — systemd unit ✅ EXISTS
+
+**Required protocol/Bridge:** None — Tauri talks to Core directly via HTTP.
+
+**Required game engineering:** None.
+
+**Required UI work:** Manor dashboard content (currently shows ward rail but no dashboard content for the "Manor" ward).
+
+**Required fixtures:** Identity + keys in `~/.config/macksie/` ✅ EXISTS on megadesk.
+
+**Success condition:** App launches, connects to Core, shows identity name in the sidebar, all 20 wards visible in the rail.
+
+**Failure behavior:** App shows "CORE offline" pill, identity shows "checking Core…".
+
+**Automated test:** `core/tests/http_health.rs` — health endpoint responds 200.
+
+**Manual verification:** `curl -s http://127.0.0.1:7331/health | jq .status` → `"ok"`.
+
+**Dependencies:** None.
+
+**Status: READY** — The app launches and connects. Dashboard content is cosmetic.
+
+---
+
+### Beat 2: Click Kingdom
+
+**Audience sees:** Player clicks "Kingdom" in the ward rail. A game world loads. No launcher, no login.
+
+**User does:** Clicks the Kingdom ward (♞) in the sidebar rail.
+
+**Identity/node/device:** Same as Beat 1. A Bridge session is issued for the game.
+
+**Required components:**
+- `linux-app/dist/app.js` — Kingdom door handler (currently shows foretold placeholder)
+- `core/src/bridge.rs` — Session issuance ✅ EXISTS
+- `core/src/routes/bridge.rs` — `/bridge/session` endpoint ✅ EXISTS
+- Game client binary — ❌ MISSING
+
+**Required protocol/Bridge:**
+- `bridge/session/request` → `bridge/session/grant` ✅ IMPLEMENTED in Keep
+- Game client must call `POST /api/v1/bridge/session` with Ed25519 signature ❌ NO CLIENT
+
+**Required game engineering:** A game client (Kingdom or mock) that accepts a Bridge session and renders a world. This is the largest missing piece.
+
+**Required UI work:** Replace the Kingdom foretold door with a "launch Kingdom" action that spawns the game process.
+
+**Required fixtures:** Device signing key accessible to the game process.
+
+**Success condition:** Clicking Kingdom spawns a game process that authenticates via Bridge and renders a world.
+
+**Failure behavior:** Kingdom door shows "This room is foretold" placeholder text.
+
+**Automated test:** `core/tests/http_bridge.rs` — session request with valid signature returns grant. ❌ No test for invalid signature rejection (the test uses a dummy signature and expects 401).
+
+**Manual verification:** Launch mock client → session grant received → world renders.
+
+**Dependencies:** Beat 1.
+
+**Status: BLOCKED** — No game client exists. A mock client is the minimum viable path.
+
+---
+
+### Beat 3: Spawn in Plaza (Crownhollow)
+
+**Audience sees:** Character materializes in a medieval town square. Cobblestones, lanterns, a fountain, a bulletin board. Other players may be visible.
+
+**User does:** Nothing — spawning is automatic after Beat 2.
+
+**Required components:**
+- Plaza zone (Crownhollow) — ❌ MISSING (design exists in `KILLER_DEMO_WORLD.md`)
+- Bridge `portrait/read` call for nameplate — ✅ KEEP-SIDE IMPLEMENTED
+- Bridge `beacon/list` for server discovery — ✅ KEEP-SIDE IMPLEMENTED
+- Bridge `sanctuary/policy` for safety restrictions — ✅ KEEP-SIDE IMPLEMENTED
+
+**Required game engineering:** Veloren (or mock) server with a Plaza zone. Character spawning with Macksie nameplate.
+
+**Required UI work:** Nameplate rendering with Macksie display name + crest.
+
+**Required fixtures:** Plaza zone assets (3D models, textures).
+
+**Success condition:** Player character stands in Crownhollow with their real Macksie name above their head.
+
+**Failure behavior:** No world renders (Beat 2 blocker).
+
+**Dependencies:** Beat 2.
+
+**Status: BLOCKED** — Requires game client from Beat 2.
+
+---
+
+### Beat 4: Walk to your Manor
+
+**Audience sees:** Player walks from the Plaza to a building with their crest. Inside is a persistent personal home with photos, furniture, and doorways to other Wards.
+
+**User does:** Walks the character through the Manor door.
+
+**Required components:**
+- Manor private instance — ❌ MISSING
+- Manor manifest format (furniture/decoration config) — ❌ MISSING (DESIGN only)
+- Bridge `vault/load` for manifest — ✅ KEEP-SIDE IMPLEMENTED
+- Bridge `chronicle/read` for trophy display — ✅ KEEP-SIDE IMPLEMENTED
+
+**Required game engineering:** Zone transition from Plaza to Manor. Private instance system (only owner + granted visitors).
+
+**Required UI work:** Manor interior rendering with configurable furniture/decoration.
+
+**Required fixtures:** Manor manifest JSON in Vault.
+
+**Success condition:** Player enters their Manor and sees their personalized space.
+
+**Dependencies:** Beat 3.
+
+**Status: BLOCKED** — Requires game client + Manor instance system.
+
+---
+
+### Beat 5: Desktop photos on the walls
+
+**Audience sees:** Framed photographs on the Manor walls. Real photos from the player's Vault, rendered as textures in-world.
+
+**User does:** Walks around the Manor, approaches photos.
+
+**Required components:**
+- Vault file listing — ✅ `core/src/files.rs::list()`
+- Vault file download — ✅ `core/src/files.rs::read()`
+- Bridge `vault/load` with visibility filter — ✅ KEEP-SIDE IMPLEMENTED
+- Photo → texture rendering in game — ❌ MISSING (game-side)
+- Gallery-worthy visibility tag — ❌ MISSING (needs Vault metadata field)
+
+**Required game engineering:** Photo frames as 3D objects. Texture mapping from Vault content bytes.
+
+**Required UI work:** Frame styling (gold on black, Macksie visual language). Caption display on approach.
+
+**Required fixtures:** Test photos uploaded to Vault. ✅ Test exists in `core/tests/killer_demo_data_flow.rs`.
+
+**Success condition:** Player sees their real uploaded photos as framed images on the Manor walls.
+
+**Automated test:** `core/tests/killer_demo_data_flow.rs::signup_then_identity_then_vault_round_trip` ✅ PASSES — proves upload → list → retrieve works.
+
+**Dependencies:** Beat 4.
+
+**Status: PARTIAL** — Keep-side data flow proven by test. Game-side rendering missing.
+
+---
+
+### Beat 6: Walk upstairs
+
+**Audience sees:** Player walks up a staircase within the Manor. Upper floor has labeled doors for each Ward.
+
+**User does:** Walks up stairs, approaches Ward doors.
+
+**Required components:** Manor upper floor zone — ❌ MISSING.
+
+**Required game engineering:** Zone transition (ground floor → upper floor). Door objects with Ward sigils.
+
+**Dependencies:** Beat 4.
+
+**Status: BLOCKED** — Requires game client.
+
+---
+
+### Beat 7: Open a chest — it's your Vault
+
+**Audience sees:** Player opens a chest. Inside are documents, photos, files — real Vault contents, browsable as objects.
+
+**User does:** Clicks/interacts with the chest.
+
+**Required components:**
+- Vault file listing — ✅ `core/src/files.rs::list()`
+- Vault file download — ✅ `core/src/files.rs::read()`
+- Bridge `vault/load` — ✅ KEEP-SIDE IMPLEMENTED
+- Chest 3D UI — ❌ MISSING (game-side)
+- In-world file viewer — ❌ MISSING (game-side)
+
+**Success condition:** Player sees their real Vault files inside a medieval chest UI.
+
+**Automated test:** `killer_demo_data_flow.rs` covers the data flow.
+
+**Dependencies:** Beat 6.
+
+**Status: PARTIAL** — Keep-side proven. Game-side missing.
+
+---
+
+### Beat 8: Open a book — it's Chronicle
+
+**Audience sees:** Player opens a book. Pages show their real history — signed events, achievements, milestones.
+
+**User does:** Clicks/interacts with the book.
+
+**Required components:**
+- Chronicle ledger — ✅ `core/src/continuity.rs` (10-step drill tested)
+- Bridge `chronicle/read` — ✅ KEEP-SIDE IMPLEMENTED (returns empty list, no persistent store)
+- Book UI — ❌ MISSING (game-side)
+- Persistent Chronicle store — ❌ MISSING (ledger exists, but no Bridge-connected store)
+
+**Success condition:** Player sees their real Chronicle events in a medieval book UI.
+
+**Dependencies:** Beat 6.
+
+**Status: PARTIAL** — Ledger exists. Bridge returns empty. Game UI missing.
+
+---
+
+### Beat 9: Walk to a music room — it's Harp
+
+**Audience sees:** A room with instruments and a music player. Real tracks from the Harp Ward play.
+
+**User does:** Enters the room, interacts with the jukebox.
+
+**Required components:**
+- Harp HTTP routes — ✅ PARTIAL (`core/src/routes/harp.rs`)
+- Music streaming from Vault — ❌ MISSING
+- Music room zone — ❌ MISSING (game-side)
+
+**Dependencies:** Beat 6.
+
+**Status: BLOCKED** — No music streaming, no game zone.
+
+---
+
+### Beat 10: Walk outside
+
+**Audience sees:** Player exits the Manor back to the shared world. Other players visible.
+
+**User does:** Walks through the Manor exit.
+
+**Required components:** Shared world server — ❌ MISSING.
+
+**Dependencies:** Beat 3 (shared world must exist first).
+
+**Status: BLOCKED**.
+
+---
+
+### Beat 11: Meet another player
+
+**Audience sees:** Another character approaches with a real Macksie identity nameplate.
+
+**User does:** Walks toward the other player.
+
+**Required components:**
+- Kin presence events — ✅ `core/src/kin.rs`
+- Multiplayer server — ✅ Veloren has native multiplayer
+- Macksie portrait integration on nameplates — ❌ MISSING (game-side)
+
+**Required fixtures:** Second node with Kin relationship to the first.
+
+**Success condition:** Both players see each other's real Macksie names and crests.
+
+**Dependencies:** Beat 10.
+
+**Status: PARTIAL** — Protocol works. Game integration missing.
+
+---
+
+### Beat 12: Add them as a Macksie friend
+
+**Audience sees:** In-world friend request. Kin-styled proposal UI. On acceptance, crests exchange.
+
+**User does:** Clicks "Add Friend" on the other player.
+
+**Required components:**
+- Kin relationship proposal — ✅ `core/src/kin.rs`, tested with real Keeps
+- In-world proposal UI — ❌ MISSING (game-side)
+- In-world acceptance notification — ❌ MISSING (game-side)
+
+**Success condition:** Two players form a real Kin relationship through the game world.
+
+**Dependencies:** Beat 11.
+
+**Status: PARTIAL** — Protocol proven. Game UI missing.
+
+---
+
+### Beat 13: Walk to a bulletin board — it's Herald
+
+**Audience sees:** A town bulletin board with pinned notices — real Herald posts.
+
+**User does:** Reads posts, optionally writes one.
+
+**Required components:**
+- Herald routes — ✅ PARTIAL
+- Bulletin board 3D object — ❌ MISSING (game-side)
+- In-world text reader — ❌ MISSING (game-side)
+
+**Dependencies:** Beat 10.
+
+**Status: BLOCKED** — Game UI missing.
+
+---
+
+### Beat 14: Walk into a marketplace — it's Faire
+
+**Audience sees:** Market stalls with sellers, prices in sats.
+
+**User does:** Browses stalls, optionally purchases.
+
+**Required components:**
+- Faire routes — ✅ PARTIAL (spec)
+- Treasury/Lightning — ❌ DESIGN only (no real Lightning channel)
+- Market 3D zone — ❌ MISSING (game-side)
+
+**Dependencies:** Beat 10.
+
+**Status: BLOCKED**.
+
+---
+
+### Beat 15: Walk into a garage — drive away in Kingdom Kart
+
+**Audience sees:** Garage with a kart. Player gets in, transitions to Kingdom Kart seamlessly.
+
+**User does:** Enters the kart.
+
+**Required components:**
+- Kingdom Kart (SuperTuxKart fork) — ❌ NOT STARTED
+- Cross-game session handoff — ❌ DESIGN only
+- Garage zone — ❌ MISSING (game-side)
+
+**Dependencies:** Beat 4 (garage is in Manor).
+
+**Status: BLOCKED**.
+
+---
+
+## Part 3: Execution Backlog
+
+### P0 — Demo Blockers
+
+Only work required for the 15-beat walk.
+
+| ID | Task | Files | Dependencies | Acceptance | Tests | Risk | Complexity |
+|----|------|-------|--------------|------------|-------|------|------------|
+| P0-1 | **Mock Bridge game client** — A standalone Rust binary that opens a Bridge session, calls portrait/vault/chronicle/beacon endpoints, and logs results. Proves the Bridge protocol works end-to-end without a game engine. | `core/tests/mock_game_client.rs` or `tools/mock-bridge-client/src/main.rs` | None | `mock-bridge-client` binary runs, opens session, retrieves portrait, lists vault files, exits cleanly | Integration test that runs the binary against TestCore | Low — uses existing Bridge routes | MEDIUM |
+| P0-2 | **Bridge session with real Ed25519 signature** — The current integration test (`http_bridge.rs`) uses a dummy signature and expects rejection. Add a test that generates a real keypair, signs the session request, and gets a valid grant back. | `core/tests/http_bridge.rs`, `core/src/bridge.rs` | None | Test passes: signed session request → valid session grant with signed keep_signature | New integration test | Low | SMALL |
+| P0-3 | **Demo identity fixtures** — Two test identities (Maxwell + Scarlett) with pre-configured Kin relationship, device keys, and Vault photos. Loadable via a setup script for repeatable demo runs. | `core/tests/fixtures/demo-identities/` (new), `scripts/setup-demo.sh` (new) | None | `scripts/setup-demo.sh` creates two throwaway Keeps with Kin relationship and sample Vault photos | Integration test that spawns both nodes | Medium — must not pollute real `~/.config/macksie/` | MEDIUM |
+| P0-4 | **Tauri Kingdom launcher** — When the user clicks Kingdom in the ward rail, the Tauri app spawns a child process (initially the mock client from P0-1) with the Bridge session credentials. | `linux-app/dist/app.js`, `linux-app/src/main.rs` | P0-1 | Clicking Kingdom spawns the mock client, which authenticates via Bridge and logs its session grant | Manual + Tauri command test | Low | SMALL |
+| P0-5 | **Chronicle persistent store** — The Bridge `chronicle/read` currently returns empty. Wire it to the continuity ledger so published events persist and can be read back. | `core/src/routes/bridge.rs`, `core/src/continuity.rs` | None | `bridge/chronicle/publish` → `bridge/chronicle/read` round-trip returns the published event | Integration test | Low | SMALL |
+| P0-6 | **Gallery-worthy Vault tag** — Add a `gallery_worthy` boolean field to Vault file metadata so Beat 5 can filter photos for the wall. | `core/src/files.rs`, `core/src/routes/bridge.rs` | None | Vault save with `gallery_worthy: true` → Bridge vault/load with gallery filter returns only tagged files | Unit + integration test | Low | SMALL |
+
+### P1 — Demo Reliability
+
+Work required to make the demo repeatable, recoverable, and easy to run.
+
+| ID | Task | Files | Dependencies | Acceptance | Tests | Risk | Complexity |
+|----|------|-------|--------------|------------|-------|------|------------|
+| P1-1 | **Demo orchestration script** — A single `scripts/run-demo.sh` that starts two throwaway Keeps, establishes their Kin relationship, uploads fixture photos, launches the Tauri app, and runs the mock game client. | `scripts/run-demo.sh` (new) | P0-1, P0-3 | One command produces a working demo environment | Script exits 0 on success, non-zero on failure | Low | MEDIUM |
+| P1-2 | **Demo teardown script** — Clean up throwaway Keeps, temp state dirs, and running processes after the demo. | `scripts/teardown-demo.sh` (new) | P1-1 | After teardown, no demo artifacts remain on disk | Script test | Low | SMALL |
+| P1-3 | **Bridge session renewal** — Sessions currently expire after 2 hours with no renewal path. Add a `bridge/session/renew` endpoint. | `core/src/routes/bridge.rs`, `core/src/bridge.rs` | None | Renewing a valid session extends its TTL; renewing an expired session fails | Integration test | Low | SMALL |
+| P1-4 | **Bridge client library** — A Rust crate (`bridge-client`) that wraps the HTTP calls + envelope construction so game clients don't reimplement the protocol. | `bridge-client/` (new workspace member) | P0-1 | `BridgeClient::new(url).open_session(keys)` returns a valid grant | Unit tests with mock HTTP | Low | MEDIUM |
+| P1-5 | **Tauri GPU fallback** — The WebKit renderer fails on some displays (GBM buffer errors). Add a `WEBKIT_DISABLE_COMPOSITING_MODE=1` environment variable to the Tauri launch config, or detect the failure and fall back to browser mode. | `linux-app/tauri.conf.json`, `linux-app/src/main.rs` | None | App launches on displays that previously showed black screen | Manual test on megadesk | Low | SMALL |
+
+### P2 — Demo Presentation
+
+Visual polish, landing-page mirroring, narration support.
+
+| ID | Task | Files | Dependencies | Acceptance | Tests | Risk | Complexity |
+|----|------|-------|--------------|------------|-------|------|------------|
+| P2-1 | **Manor dashboard content** — The Tauri app's Manor ward currently shows an empty page. Add a dashboard with identity card, device status, recent Chronicle events, and the Kingdom launch button. | `linux-app/dist/app.js`, `linux-app/dist/styles.css` | None | Manor ward shows meaningful content on launch | Manual | Low | MEDIUM |
+| P2-2 | **Landing page** — A static HTML page at `web/` that mirrors the demo: the 15-beat walk as numbered cards, each linking to the relevant Ward. Serves as the public-facing conversion page. | `web/landing/` (new) | None | Page loads, shows all 15 beats, links to macksie.com | HTML validation | Low | MEDIUM |
+| P2-3 | **Demo recording script** — Automate the screen recording of the 15-beat walk for the demo reel. | `scripts/record-demo.sh` (new) | P1-1 | Script starts recording, runs the demo, stops recording, outputs MP4 | Manual | Medium — depends on screen capture tooling | MEDIUM |
+| P2-4 | **Kingdom world prototype** — A minimal Veloren server with Crownhollow Plaza zone, one Manor entrance, and one Ward room. Not the full game — just enough geometry to walk the first 6 beats. | `macksie-games/kingdom/` | P0-4 | Player can spawn in Crownhollow and walk to the Manor door | Manual | High — Veloren fork engineering | LARGE |
+
+### Deferred
+
+Not required for the killer demo.
+
+| Item | Reason |
+|------|--------|
+| Nine-door Home app (Priority 3) | Complementary surface, not the demo |
+| H-05 Stage F completion | Architecture improvement, not demo-blocking |
+| H-06 Vault encryption per-object | Protocol hardening, demo works without it |
+| Android app | Demo is desktop-first |
+| Macksie OS (bootable ISO) | Separate project, out of v1.0 scope |
+| Treasury Lightning integration | Beat 14 uses stub; real Lightning is post-demo |
+| All 18 Wards at full maturity | Demo needs 6 real + 12 placeholder |
+| Dame integration | Separate project |
+
+---
+
+## Part 4: Recommended First Task
+
+**P0-2: Bridge session with real Ed25519 signature.**
+
+This is the smallest, safest, most impactful first task:
+- It's a single test file change
+- It proves the Bridge session handshake works end-to-end with real crypto
+- It unlocks P0-1 (mock client needs to know the signature flow works)
+- It doesn't touch Kin, Melee, or any other protocol
+- It runs in the existing test infrastructure
+
+**What it does:** Generate an Ed25519 keypair in the test, add the public key as a trusted device, sign a `bridge/session/request` with the private key, send it to the Keep, and verify the returned `bridge/session/grant` has a valid `keep_signature`.
+
+**Files changed:** `core/tests/http_bridge.rs` (add test), possibly `core/tests/common/mod.rs` (helper for device key setup).
+
+**No risk to existing code.** Purely additive.
