@@ -174,7 +174,7 @@ function toDate(unix) {
 async function apiGet(path) {
   const invoke = window.__TAURI_INTERNALS__?.invoke;
   if (invoke) {
-    return invoke("core_request", { method: "GET", path, body: null });
+    return invoke("core_request", { method: "GET", path: `/api/v1${path}`, body: null });
   }
   const r = await fetch(`${API}${path}`);
   const text = await r.text();
@@ -193,7 +193,7 @@ async function apiGet(path) {
 async function apiPost(path, body) {
   const invoke = window.__TAURI_INTERNALS__?.invoke;
   if (invoke) {
-    return invoke("core_request", { method: "POST", path, body: body || {} });
+    return invoke("core_request", { method: "POST", path: `/api/v1${path}`, body: body || {} });
   }
   const r = await fetch(`${API}${path}`, {
     method: "POST",
