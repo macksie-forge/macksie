@@ -153,6 +153,159 @@ h1 {
 .badge-progress { background: rgba(196,138,42,0.15); color: var(--progress); border: 1px solid rgba(196,138,42,0.3); }
 .badge-foretold { background: rgba(90,93,86,0.15); color: var(--muted); border: 1px solid rgba(90,93,86,0.3); }
 
+/* ── The Wall (Plaza feed) ──────────────────────── */
+.wall { margin-top: 2.5rem; margin-bottom: 2.5rem; }
+.wall-title {
+  color: var(--signal);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.wall-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 2rem 0;
+  font-style: italic;
+}
+.topic-group { margin-bottom: 1.5rem; }
+.topic-header {
+  font-size: 0.8rem;
+  color: var(--signal-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.topic-header::before { content: "⬢"; font-size: 0.7rem; }
+.post-card {
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.post-card:hover { border-color: rgba(242,194,48,0.35); }
+.post-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.post-author { color: var(--signal-dim); font-weight: 600; }
+.post-body {
+  font-size: 0.85rem;
+  color: var(--paper);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.post-footer {
+  margin-top: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+  display: flex;
+  gap: 1rem;
+}
+.comment-section {
+  display: none;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.comment-section.open { display: block; }
+.comment {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(242,194,48,0.07);
+  font-size: 0.8rem;
+}
+.comment:last-child { border-bottom: none; }
+.comment-meta {
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+.comment-author { color: var(--signal-dim); }
+.comment-body { color: var(--paper); line-height: 1.4; }
+.comments-loading {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-style: italic;
+  padding: 0.5rem 0;
+}
+
+/* ── Chronicle timeline ────────────────────────── */
+.chronicle { margin-top: 2.5rem; margin-bottom: 2.5rem; }
+.chronicle-title {
+  color: var(--signal);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.chronicle-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 2rem 0;
+  font-style: italic;
+}
+.chronicle-event {
+  padding: 0.75rem 1.25rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.chronicle-icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+.chronicle-info { flex: 1; }
+.chronicle-event-title {
+  font-size: 0.85rem;
+  color: var(--paper);
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+}
+.chronicle-event-desc {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 0.15rem;
+}
+.chronicle-event-time {
+  font-size: 0.65rem;
+  color: var(--foretold);
+}
+.chronicle-tags {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+  flex-wrap: wrap;
+}
+.chronicle-tag {
+  font-size: 0.6rem;
+  color: var(--signal-dim);
+  background: rgba(242,194,48,0.08);
+  padding: 0.1rem 0.4rem;
+  border-radius: 2px;
+}
+
 /* ── Footer ─────────────────────────────────────── */
 footer {
   margin-top: 3rem;
@@ -252,11 +405,233 @@ footer p { margin-bottom: 0.5rem; }
   <span class="ward-badge badge-foretold">Coming Soon</span>
 </div>
 
+<!-- ── The Wall (Plaza feed) ──────────────────────────── -->
+<section class="wall" id="wall-section">
+  <div class="wall-title">The Wall</div>
+  <div id="wall-content">
+    <div class="wall-empty">Loading…</div>
+  </div>
+</section>
+
+<!-- ── Chronicle ──────────────────────────────────────── -->
+<section class="chronicle" id="chronicle-section">
+  <div class="chronicle-title">Chronicle</div>
+  <div id="chronicle-content">
+    <div class="chronicle-empty">Loading…</div>
+  </div>
+</section>
+
 <footer>
   <p>Served from {{DISPLAY_NAME}}'s personal Macksie node · {{HOSTNAME}}</p>
   <p class="footer-rule">The Keeper does not depend on the internet.</p>
 </footer>
 
 </div>
+
+<script>
+(function() {
+  "use strict";
+
+  // ── Helpers ──────────────────────────────────────────────────
+  function fmtTime(unix) {
+    if (!unix) return "";
+    var d = new Date(unix * 1000);
+    return d.toLocaleDateString(undefined, {
+      year: "numeric", month: "short", day: "numeric"
+    }) + " · " + d.toLocaleTimeString(undefined, {
+      hour: "2-digit", minute: "2-digit"
+    });
+  }
+
+  function fmtRelative(unix) {
+    if (!unix) return "";
+    var now = Math.floor(Date.now() / 1000);
+    var diff = now - unix;
+    if (diff < 60) return "just now";
+    if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+    if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+    if (diff < 2592000) return Math.floor(diff / 86400) + "d ago";
+    return fmtTime(unix);
+  }
+
+  function escHtml(s) {
+    var d = document.createElement("div");
+    d.appendChild(document.createTextNode(s || ""));
+    return d.innerHTML;
+  }
+
+  function eventIcon(type) {
+    if (!type) return "•";
+    if (type.indexOf("game") === 0) return "⚔";
+    if (type.indexOf("social") === 0) return "🤝";
+    if (type.indexOf("media") === 0) return "🎵";
+    if (type.indexOf("forge") === 0) return "🔨";
+    if (type.indexOf("vault") === 0) return "🔒";
+    if (type.indexOf("melee") === 0) return "⚡";
+    return "◈";
+  }
+
+  // ── Fetch wrapper with graceful degradation ──────────────────
+  function apiFetch(url) {
+    return fetch(url, { headers: { "Accept": "application/json" } })
+      .then(function(r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      });
+  }
+
+  // ── The Wall ─────────────────────────────────────────────────
+  var wallEl = document.getElementById("wall-content");
+
+  function loadWall() {
+    apiFetch("/api/plaza/topics")
+      .then(function(topics) {
+        if (!Array.isArray(topics) || topics.length === 0) {
+          wallEl.innerHTML = '<div class="wall-empty">The Wall is quiet.</div>';
+          return;
+        }
+        // Build topic groups
+        var html = "";
+        var pending = topics.length;
+        var groups = [];
+
+        topics.forEach(function(topic, idx) {
+          apiFetch("/api/plaza/topics/" + encodeURIComponent(topic.topic_id) + "/posts")
+            .then(function(posts) {
+              groups[idx] = { topic: topic, posts: Array.isArray(posts) ? posts : [] };
+            })
+            .catch(function() {
+              groups[idx] = { topic: topic, posts: [] };
+            })
+            .finally(function() {
+              pending--;
+              if (pending === 0) renderWall(groups);
+            });
+        });
+      })
+      .catch(function() {
+        wallEl.innerHTML = '<div class="wall-empty">The Wall is quiet.</div>';
+      });
+  }
+
+  function renderWall(groups) {
+    var html = "";
+    var hasPosts = false;
+
+    groups.forEach(function(g) {
+      if (!g || !g.posts.length) return;
+      hasPosts = true;
+      html += '<div class="topic-group">';
+      html += '<div class="topic-header">' + escHtml(g.topic.name) + "</div>";
+
+      g.posts.forEach(function(post) {
+        html += '<div class="post-card" data-post-id="' + escHtml(post.post_id) + '">';
+        html += '<div class="post-meta">';
+        html += '<span class="post-author">' + escHtml(post.author_identity) + "</span>";
+        html += "<span>" + fmtRelative(post.created_at_unix) + "</span>";
+        html += "</div>";
+        html += '<div class="post-body">' + escHtml(post.body) + "</div>";
+        html += '<div class="post-footer">';
+        html += "<span>💬 comments</span>";
+        html += "</div>";
+        html += '<div class="comment-section" id="comments-' + escHtml(post.post_id) + '">';
+        html += '<div class="comments-loading">Click to load comments</div>';
+        html += "</div>";
+        html += "</div>";
+      });
+
+      html += "</div>";
+    });
+
+    if (!hasPosts) {
+      wallEl.innerHTML = '<div class="wall-empty">The Wall is quiet.</div>';
+      return;
+    }
+
+    wallEl.innerHTML = html;
+
+    // Bind click handlers for post cards
+    wallEl.querySelectorAll(".post-card").forEach(function(card) {
+      var postId = card.getAttribute("data-post-id");
+      var section = document.getElementById("comments-" + postId);
+      var loaded = false;
+
+      card.addEventListener("click", function(e) {
+        if (section.classList.contains("open")) {
+          section.classList.remove("open");
+          return;
+        }
+        section.classList.add("open");
+
+        if (!loaded) {
+          loaded = true;
+          section.innerHTML = '<div class="comments-loading">Loading comments…</div>';
+          apiFetch("/api/plaza/posts/" + encodeURIComponent(postId) + "/comments")
+            .then(function(comments) {
+              if (!Array.isArray(comments) || comments.length === 0) {
+                section.innerHTML = '<div class="comments-loading">No comments yet.</div>';
+                return;
+              }
+              var chtml = "";
+              comments.forEach(function(c) {
+                chtml += '<div class="comment">';
+                chtml += '<div class="comment-meta"><span class="comment-author">' +
+                  escHtml(c.author_identity) + "</span> · " +
+                  fmtRelative(c.created_at_unix) + "</div>";
+                chtml += '<div class="comment-body">' + escHtml(c.body) + "</div>";
+                chtml += "</div>";
+              });
+              section.innerHTML = chtml;
+            })
+            .catch(function() {
+              section.innerHTML = '<div class="comments-loading">Could not load comments.</div>';
+            });
+        }
+      });
+    });
+  }
+
+  // ── Chronicle ────────────────────────────────────────────────
+  var chronEl = document.getElementById("chronicle-content");
+
+  function loadChronicle() {
+    apiFetch("/api/chronicle?visibility=public")
+      .then(function(events) {
+        if (!Array.isArray(events) || events.length === 0) {
+          chronEl.innerHTML = '<div class="chronicle-empty">No public chronicle entries.</div>';
+          return;
+        }
+        var html = "";
+        events.forEach(function(evt) {
+          html += '<div class="chronicle-event">';
+          html += '<div class="chronicle-icon">' + eventIcon(evt.event_type) + "</div>";
+          html += '<div class="chronicle-info">';
+          html += '<div class="chronicle-event-title">' + escHtml(evt.title) + "</div>";
+          if (evt.description) {
+            html += '<div class="chronicle-event-desc">' + escHtml(evt.description) + "</div>";
+          }
+          html += '<div class="chronicle-event-time">' + fmtTime(evt.occurred_at_unix) + "</div>";
+          if (evt.tags && evt.tags.length) {
+            html += '<div class="chronicle-tags">';
+            evt.tags.forEach(function(tag) {
+              html += '<span class="chronicle-tag">' + escHtml(tag) + "</span>";
+            });
+            html += "</div>";
+          }
+          html += "</div>";
+          html += "</div>";
+        });
+        chronEl.innerHTML = html;
+      })
+      .catch(function() {
+        chronEl.innerHTML = '<div class="chronicle-empty">No public chronicle entries.</div>';
+      });
+  }
+
+  // ── Init ─────────────────────────────────────────────────────
+  loadWall();
+  loadChronicle();
+})();
+</script>
 </body>
 </html>

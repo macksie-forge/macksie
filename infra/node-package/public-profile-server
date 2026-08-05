@@ -14,11 +14,15 @@ Identity is configured via environment variables:
   MACKSIE_IDENTITY_FILE   Path to identity.json
 
 Routes:
-  GET /                          Profile HTML (node status injected)
-  GET /health                    Legacy service health check
-  GET /healthz                   Liveness probe (process running)
-  GET /readyz                    Readiness probe (can serve profile)
-  GET /.well-known/macksie-node  Safe public node metadata
+  GET /                              Profile HTML (node status injected)
+  GET /health                        Legacy service health check
+  GET /healthz                       Liveness probe (process running)
+  GET /readyz                        Readiness probe (can serve profile)
+  GET /.well-known/macksie-node      Safe public node metadata
+  GET /api/plaza/topics              Proxy → Keep Plaza topics
+  GET /api/plaza/topics/{id}/posts   Proxy → Keep Plaza posts
+  GET /api/plaza/posts/{id}/comments Proxy → Keep Plaza comments
+  GET /api/chronicle                 Public chronicle events (from disk)
 
 Does NOT expose: bearer tokens, private keys, filesystem paths,
 LAN addresses, auth tokens, or internal diagnostics.
@@ -26,6 +30,7 @@ LAN addresses, auth tokens, or internal diagnostics.
 
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -38,6 +43,8 @@ LISTEN_HOST = "127.0.0.1"
 LISTEN_PORT = int(os.environ.get("MACKSIE_PROFILE_PORT", "8080"))
 CORE_HEALTH_URL = os.environ.get("MACKSIE_CORE_HEALTH_URL",
                                  "http://127.0.0.1:7331/health")
+CORE_BASE_URL = os.environ.get("MACKSIE_CORE_BASE_URL",
+                               "http://127.0.0.1:7331")
 PROFILE_DIR = os.environ.get("MACKSIE_PROFILE_DIR",
                              "/usr/local/lib/macksie-node/public-profile")
 STATE_DIR = os.environ.get("MACKSIE_STATE_DIR",
@@ -47,10 +54,97 @@ IDENTITY_FILE = os.environ.get("MACKSIE_IDENTITY_FILE",
 HOSTNAME = os.environ.get("MACKSIE_HOSTNAME", "localhost")
 DISPLAY_NAME = os.environ.get("MACKSIE_DISPLAY_NAME", "Macksie Node")
 HANDLE = os.environ.get("MACKSIE_HANDLE", "")
-BUILD_VERSION = "0.2.0"
+BUILD_VERSION = "0.3.0"
 
 STARTED_AT = int(time.time())
 NO_CACHE = "no-store, private, max-age=0, must-revalidate"
+
+# ── Plaza / Chronicle proxy config ────────────────────────────────
+AUTH_TOKEN_PATH = Path(STATE_DIR) / ".config" / "macksie" / "auth-token"
+CHRONICLE_PATH = Path(STATE_DIR) / ".config" / "macksie" / "chronicle.json"
+PROXY_TIMEOUT = 5  # seconds
+
+_cached_auth_token = None
+
+
+def load_auth_token():
+    """Read the Keep bearer token from disk. Cached; re-reads on 401."""
+    global _cached_auth_token
+    try:
+        _cached_auth_token = AUTH_TOKEN_PATH.read_text(encoding="utf-8").strip()
+    except Exception:
+        _cached_auth_token = None
+    return _cached_auth_token
+
+
+def get_auth_token():
+    """Return the cached bearer token, loading from disk if needed."""
+    if _cached_auth_token is None:
+        load_auth_token()
+    return _cached_auth_token
+
+
+def proxy_keep_request(path):
+    """GET a path from the local Keep with bearer auth. Returns (ok, data)."""
+    url = f"{CORE_BASE_URL}{path}"
+    token = get_auth_token()
+    try:
+        req = urllib.request.Request(url, method="GET")
+        req.add_header("Accept", "application/json")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=PROXY_TIMEOUT) as resp:
+            data = json.loads(resp.read().decode())
+            return True, data
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            # Token stale — re-read and retry once
+            load_auth_token()
+            token = get_auth_token()
+            if token:
+                try:
+                    req2 = urllib.request.Request(url, method="GET")
+                    req2.add_header("Accept", "application/json")
+                    req2.add_header("Authorization", f"Bearer {token}")
+                    with urllib.request.urlopen(req2, timeout=PROXY_TIMEOUT) as resp2:
+                        data = json.loads(resp2.read().decode())
+                        return True, data
+                except Exception:
+                    pass
+        return False, []
+    except Exception:
+        return False, []
+
+
+def read_chronicle_public():
+    """Read chronicle.json directly and return only public events."""
+    try:
+        if not CHRONICLE_PATH.exists():
+            return []
+        raw = json.loads(CHRONICLE_PATH.read_text(encoding="utf-8"))
+        events = raw.get("events", [])
+        return [
+            {
+                "event_id": e.get("event_id", ""),
+                "event_type": e.get("event_type", ""),
+                "title": e.get("title", ""),
+                "description": e.get("description"),
+                "tags": e.get("tags", []),
+                "participants": e.get("participants", []),
+                "occurred_at_unix": e.get("occurred_at_unix", 0),
+                "visibility": e.get("visibility", "private"),
+            }
+            for e in events
+            if e.get("visibility") == "public"
+        ]
+    except Exception:
+        return []
+
+
+# ── Plaza route regex patterns ────────────────────────────────────
+_RE_PLAZA_TOPICS = re.compile(r"^/api/plaza/topics$")
+_RE_PLAZA_POSTS = re.compile(r"^/api/plaza/topics/([^/]+)/posts$")
+_RE_PLAZA_COMMENTS = re.compile(r"^/api/plaza/posts/([^/]+)/comments$")
 
 
 def is_node_claimed():
@@ -111,16 +205,27 @@ class ProfileHandler(BaseHTTPRequestHandler):
     profile_template = None
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        # Strip query string for route matching
+        path = self.path.split("?", 1)[0]
+
+        if path in ("/", "/index.html"):
             self.serve_profile()
-        elif self.path == "/health":
+        elif path == "/health":
             self.serve_health()
-        elif self.path == "/healthz":
+        elif path == "/healthz":
             self.serve_healthz()
-        elif self.path == "/readyz":
+        elif path == "/readyz":
             self.serve_readyz()
-        elif self.path == "/.well-known/macksie-node":
+        elif path == "/.well-known/macksie-node":
             self.serve_well_known()
+        elif _RE_PLAZA_TOPICS.match(path):
+            self.serve_plaza_topics()
+        elif (m := _RE_PLAZA_POSTS.match(path)):
+            self.serve_plaza_posts(m.group(1))
+        elif (m := _RE_PLAZA_COMMENTS.match(path)):
+            self.serve_plaza_comments(m.group(1))
+        elif path == "/api/chronicle":
+            self.serve_chronicle()
         else:
             self.send_error(404, "Not Found")
 
@@ -212,8 +317,62 @@ class ProfileHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # ── Plaza proxy routes ────────────────────────────────────────
+
+    def _send_json(self, status, data):
+        """Helper: send a JSON response with standard headers."""
+        body = json.dumps(data, indent=2).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_plaza_topics(self):
+        """Proxy GET /api/plaza/topics → Keep's Plaza topics list."""
+        ok, data = proxy_keep_request("/api/v1/plaza/topics")
+        self._send_json(200, data if ok else [])
+
+    def serve_plaza_posts(self, topic_id):
+        """Proxy GET /api/plaza/topics/{id}/posts → Keep's posts list."""
+        ok, data = proxy_keep_request(
+            f"/api/v1/plaza/topics/{topic_id}/posts"
+        )
+        self._send_json(200, data if ok else [])
+
+    def serve_plaza_comments(self, post_id):
+        """Proxy GET /api/plaza/posts/{id}/comments → Keep's comments."""
+        ok, data = proxy_keep_request(
+            f"/api/v1/plaza/posts/{post_id}/comments"
+        )
+        self._send_json(200, data if ok else [])
+
+    def serve_chronicle(self):
+        """Read chronicle.json directly and return public events."""
+        events = read_chronicle_public()
+        self._send_json(200, events)
+
     def serve_well_known(self):
         online, _ = query_core_health()
+
+        # Gather Plaza stats for the well-known response
+        topic_count = 0
+        recent_post_count = 0
+        ok, topics = proxy_keep_request("/api/v1/plaza/topics")
+        if ok and isinstance(topics, list):
+            topic_count = len(topics)
+            # Count posts from the first few topics (limit to avoid storms)
+            for t in topics[:10]:
+                tid = t.get("topic_id", "")
+                if tid:
+                    pok, posts = proxy_keep_request(
+                        f"/api/v1/plaza/topics/{tid}/posts"
+                    )
+                    if pok and isinstance(posts, list):
+                        recent_post_count += len(posts)
+
         body = json.dumps({
             "protocol": "macksie-node",
             "identity": DISPLAY_NAME,
@@ -224,6 +383,10 @@ class ProfileHandler(BaseHTTPRequestHandler):
             "online_since_unix": STARTED_AT,
             "cache_control": NO_CACHE,
             "hostname_proof": "unimplemented",
+            "plaza": {
+                "topic_count": topic_count,
+                "recent_post_count": recent_post_count,
+            },
         }, indent=2).encode("utf-8")
 
         self.send_response(200)
@@ -240,6 +403,7 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
 def main():
     ProfileHandler.profile_template = load_profile_template()
+    load_auth_token()
 
     server = HTTPServer((LISTEN_HOST, LISTEN_PORT), ProfileHandler)
 
