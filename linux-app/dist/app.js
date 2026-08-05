@@ -450,7 +450,7 @@ function render() {
     : route === "ward/vault" ? "vault"
     : route === "messages" ? "com"
     : route;
-  if (["manor", "modules", "kin", "portrait", "vault", "com"].includes(binding)) bindPage(binding);
+  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza"].includes(binding)) bindPage(binding);
   el.scrollTop = 0;
   playWardEnter(el);
 }
@@ -692,11 +692,161 @@ async function launchKingdom() {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ *  Plaza — the public forum. Topics → posts → threaded comments, all
+ *  served from the Keep at /api/v1/plaza/* and rendered without any
+ *  ranking, recommendation, or attention-maximising chrome.
+ * ------------------------------------------------------------------ */
+
+const plazaState = {
+  view: "list",          // "list" | "topic" | "post"
+  topicId: null,
+  postId: null,
+  topics: null,
+  posts: null,
+  comments: null,
+  error: null,
+};
+
+function renderPlaza() {
+  const [, , subtitle, sigil] = WARDS.find(([c]) => c === "plaza");
+  const [label, tone, evidence] = wardState("plaza");
+  const head = `<header class="module-head"><div><span class="eyebrow">MACKSIE / PLAZA</span><h1 class="page-title ward-title">Plaza</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>${renderCoreBanner()}`;
+  if (state.errors.health) {
+    return `${head}<div class="banner bad"><strong>Plaza is unreachable.</strong> The Keep is not answering on 127.0.0.1:7331.</div>`;
+  }
+  if (plazaState.error) {
+    return `${head}<div class="banner bad">${escapeHtml(plazaState.error)}</div><a class="btn" href="#/ward/plaza" onclick="plazaState.view='list';plazaState.error=null;">Back to topics</a>`;
+  }
+  let body = "";
+  if (plazaState.view === "list") body = renderPlazaTopics();
+  else if (plazaState.view === "topic") body = renderPlazaTopic();
+  else if (plazaState.view === "post") body = renderPlazaPost();
+  return `${head}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
+}
+
+function plazaCrumbs() {
+  const parts = [`<a href="#" data-plaza-nav="list">Topics</a>`];
+  if (plazaState.view !== "list") {
+    const t = (plazaState.topics || []).find((x) => x.topic_id === plazaState.topicId);
+    parts.push(`<span>›</span><a href="#" data-plaza-nav="topic" data-id="${escapeHtml(plazaState.topicId)}">${escapeHtml(t?.name || "Topic")}</a>`);
+  }
+  if (plazaState.view === "post") {
+    const p = (plazaState.posts || []).find((x) => x.post_id === plazaState.postId);
+    parts.push(`<span>›</span><span>${escapeHtml(short(p?.post_id, 10))}</span>`);
+  }
+  return parts.join("");
+}
+
+function renderPlazaTopics() {
+  const topics = plazaState.topics;
+  const list = topics == null
+    ? `<div class="loader">Loading topics…</div>`
+    : topics.length === 0
+      ? `<div class="empty">No topics yet. Open one below.</div>`
+      : `<div class="plaza-topic-list">` + topics.map((t) => `
+          <button class="plaza-topic-card" data-plaza-nav="topic" data-id="${escapeHtml(t.topic_id)}">
+            <div class="plaza-topic-head"><strong>${escapeHtml(t.name)}</strong><span class="badge neutral">${escapeHtml(String(t.post_count ?? ""))}</span></div>
+            <div class="plaza-topic-meta">founded by ${escapeHtml((t.founder_identity || "").split(".")[0] || "?")} · ${toLocal(t.created_at_unix)}</div>
+            ${t.rules ? `<div class="plaza-topic-rules">${escapeHtml(t.rules)}</div>` : ""}
+          </button>`).join("") + `</div>`;
+  return `<section class="plaza-section">
+    <h2 class="section-title">Topics ${topics ? `<span class="count">${topics.length}</span>` : ""}</h2>
+    ${list}
+    <div class="card plaza-form-card">
+      <h3>Open a new topic</h3>
+      <div class="form-row"><label for="plaza-topic-name">Name</label><input id="plaza-topic-name" type="text" placeholder="The Hearth" /></div>
+      <div class="form-row"><label for="plaza-topic-rules">Rules (optional)</label><textarea id="plaza-topic-rules" rows="2" placeholder="Be honest. Be kind."></textarea></div>
+      <button class="btn primary" id="plaza-create-topic">Open topic</button>
+      <div class="form-note" id="plaza-topic-note"></div>
+    </div>
+  </section>`;
+}
+
+function renderPlazaTopic() {
+  const posts = plazaState.posts;
+  const topic = (plazaState.topics || []).find((t) => t.topic_id === plazaState.topicId);
+  const list = posts == null
+    ? `<div class="loader">Loading posts…</div>`
+    : posts.length === 0
+      ? `<div class="empty">No posts in this topic yet.</div>`
+      : `<div class="plaza-post-list">` + posts.map((p) => `
+          <button class="plaza-post-card" data-plaza-nav="post" data-id="${escapeHtml(p.post_id)}">
+            <div class="plaza-post-head"><strong>${escapeHtml((p.author_identity || "").split(".")[0])}</strong><span class="plaza-post-date">${toLocal(p.created_at_unix)}</span></div>
+            <div class="plaza-post-body">${escapeHtml(p.body)}</div>
+            <div class="plaza-post-foot">post ${short(p.post_id, 8)}${p.comment_count != null ? ` · ${p.comment_count} comment${p.comment_count === 1 ? "" : "s"}` : ""}</div>
+          </button>`).join("") + `</div>`;
+  return `<section class="plaza-section">
+    <h2 class="section-title">${escapeHtml(topic?.name || "Topic")}</h2>
+    ${topic?.rules ? `<p class="plaza-rules-line">Rules: ${escapeHtml(topic.rules)}</p>` : ""}
+    ${list}
+    <div class="card plaza-form-card">
+      <h3>Write a post</h3>
+      <div class="form-row"><textarea id="plaza-post-body" rows="3" placeholder="What is on your mind?"></textarea></div>
+      <button class="btn primary" id="plaza-create-post">Post</button>
+      <div class="form-note" id="plaza-post-note"></div>
+    </div>
+  </section>`;
+}
+
+function renderPlazaPost() {
+  const post = (plazaState.posts || []).find((p) => p.post_id === plazaState.postId);
+  const comments = plazaState.comments || [];
+  const byParent = new Map();
+  comments.forEach((c) => {
+    const k = c.parent_comment_id || "";
+    if (!byParent.has(k)) byParent.set(k, []);
+    byParent.get(k).push(c);
+  });
+  const tree = (parentId, depth) => {
+    const kids = byParent.get(parentId) || [];
+    if (kids.length === 0) return "";
+    return `<ul class="plaza-comment-thread${depth ? "" : " plaza-comment-root"}">` + kids.map((c) => `
+      <li class="plaza-comment" data-id="${escapeHtml(c.comment_id)}">
+        <div class="plaza-comment-head"><strong>${escapeHtml((c.author_identity || "").split(".")[0])}</strong><span class="plaza-comment-date">${toLocal(c.created_at_unix)}</span></div>
+        <div class="plaza-comment-body">${escapeHtml(c.body)}</div>
+        <button class="btn small" data-plaza-reply="${escapeHtml(c.comment_id)}">Reply</button>
+        ${tree(c.comment_id, depth + 1)}
+      </li>`).join("") + `</ul>`;
+  };
+  const body = post == null
+    ? `<div class="loader">Loading post…</div>`
+    : `<article class="plaza-post-full">
+        <div class="plaza-post-head"><strong>${escapeHtml((post.author_identity || "").split(".")[0])}</strong><span class="plaza-post-date">${toLocal(post.created_at_unix)}</span></div>
+        <div class="plaza-post-body">${escapeHtml(post.body)}</div>
+        <div class="plaza-post-foot">post ${short(post.post_id, 10)}</div>
+      </article>
+      <h2 class="section-title">Replies <span class="count">${comments.length}</span></h2>
+      ${comments.length === 0 ? `<div class="empty">No replies yet.</div>` : tree("", 0)}
+      <div class="card plaza-form-card">
+        <h3 id="plaza-reply-title">Write a reply</h3>
+        <div class="form-row"><textarea id="plaza-comment-body" rows="3" placeholder="Your reply…"></textarea></div>
+        <input id="plaza-comment-parent" type="hidden" value="" />
+        <button class="btn primary" id="plaza-create-comment">Reply</button>
+        <div class="form-note" id="plaza-comment-note"></div>
+      </div>`;
+  return `<section class="plaza-section">${body}</section>`;
+}
+
+async function plazaGo(view, id) {
+  plazaState.error = null;
+  Object.assign(plazaState, { view, topicId: view === "topic" || view === "post" ? (plazaState.topicId || id) : null, postId: view === "post" ? id : null });
+  try {
+    if (view === "list") plazaState.topics = await apiGet("/plaza/topics");
+    else if (view === "topic") plazaState.posts = await apiGet(`/plaza/topics/${encodeURIComponent(id)}/posts`);
+    else if (view === "post") plazaState.comments = await apiGet(`/plaza/posts/${encodeURIComponent(id)}/comments`);
+  } catch (err) {
+    plazaState.error = err.message || String(err);
+  }
+  render();
+}
+
 function renderWard(slug) {
   const ward = WARDS.find(([candidate]) => candidate === slug);
   if (!ward) return `<h1 class="page-title">Unknown module</h1><p class="page-sub">No canonical Ward uses that address.</p><a class="btn" href="#/modules">Return to Modules</a>`;
   const [, name, subtitle, sigil] = ward;
   if (slug === "kingdom") return renderKingdom(slug, name, sigil);
+  if (slug === "plaza") return renderPlaza();
   if (DOOR_PITCHES[slug]) return renderForetoldDoor(slug, name, sigil);
   const [label, tone, evidence] = wardState(slug);
   return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
@@ -1346,10 +1496,86 @@ async function bindPage(page) {
     document.getElementById("com-publish")?.addEventListener("click", publishComKey);
     document.getElementById("com-send")?.addEventListener("click", sendComMessage);
   }
+  if (page === "plaza") {
+    // Initial load: only the topic index is fetched on entry; deeper views
+    // are pulled on demand by plazaGo() so navigating back is cheap.
+    if (plazaState.topics === null && plazaState.view === "list") plazaGo("list");
+    const pageEl = document.getElementById("page");
+    // Delegated clicks for in-page navigation (topic → post → comment reply).
+    pageEl?.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-plaza-nav]");
+      if (nav) {
+        // A click on a child control (the reply button inside a comment)
+        // should not also fire the card's navigation.
+        if (nav !== e.target && nav.contains(e.target)) return;
+        e.preventDefault();
+        plazaGo(nav.dataset.plazaNav, nav.dataset.id || null);
+        return;
+      }
+      const reply = e.target.closest("[data-plaza-reply]");
+      if (reply) {
+        e.preventDefault();
+        const parent = reply.dataset.plazaReply;
+        const hidden = document.getElementById("plaza-comment-parent");
+        const title = document.getElementById("plaza-reply-title");
+        if (hidden) hidden.value = parent;
+        if (title) title.textContent = `Reply to ${short(parent, 8)}`;
+        document.getElementById("plaza-comment-body")?.focus();
+      }
+    });
+    document.getElementById("plaza-create-topic")?.addEventListener("click", plazaCreateTopic);
+    document.getElementById("plaza-create-post")?.addEventListener("click", plazaCreatePost);
+    document.getElementById("plaza-create-comment")?.addEventListener("click", plazaCreateComment);
+  }
 
   document.querySelectorAll("[data-action]").forEach((el) => {
     el.addEventListener("click", onAction);
   });
+}
+
+// One helper for all three Plaza create flows: validate the field, post to
+// the Keep, report back through the in-page note, then refresh the view.
+async function plazaSubmit(noteEl, fieldValue, path, body, okMsg, refresh) {
+  if (!fieldValue) { noteEl.className = "form-note err"; noteEl.textContent = "Required."; return; }
+  noteEl.className = "form-note"; noteEl.textContent = "Submitting…";
+  try {
+    await apiPost(path, body);
+    noteEl.className = "form-note ok"; noteEl.textContent = okMsg;
+    await refresh();
+  } catch (err) {
+    noteEl.className = "form-note err"; noteEl.textContent = err.message || String(err);
+  }
+}
+
+function plazaCreateTopic() {
+  plazaSubmit(
+    document.getElementById("plaza-topic-note"),
+    document.getElementById("plaza-topic-name").value.trim(),
+    "/plaza/topics",
+    { name: document.getElementById("plaza-topic-name").value.trim(), rules: document.getElementById("plaza-topic-rules").value.trim() },
+    "Topic opened.", () => plazaGo("list"));
+}
+
+function plazaCreatePost() {
+  const body = document.getElementById("plaza-post-body").value.trim();
+  plazaSubmit(
+    document.getElementById("plaza-post-note"), body,
+    `/plaza/topics/${encodeURIComponent(plazaState.topicId)}/posts`,
+    { body }, "Posted.", () => plazaGo("topic", plazaState.topicId));
+}
+
+function plazaCreateComment() {
+  const body = document.getElementById("plaza-comment-body").value.trim();
+  const parent = document.getElementById("plaza-comment-parent")?.value || null;
+  plazaSubmit(
+    document.getElementById("plaza-comment-note"), body,
+    `/plaza/posts/${encodeURIComponent(plazaState.postId)}/comments`,
+    { body, parent_comment_id: parent }, "Reply posted.", async () => {
+      document.getElementById("plaza-comment-body").value = "";
+      document.getElementById("plaza-comment-parent").value = "";
+      const t = document.getElementById("plaza-reply-title"); if (t) t.textContent = "Write a reply";
+      await plazaGo("post", plazaState.postId);
+    });
 }
 
 function filterModules(event) {

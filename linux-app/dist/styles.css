@@ -1870,3 +1870,220 @@ body::before {
   .kingdom-sigil { text-shadow: 0 0 20px rgba(212, 154, 60, 0.3); }
   .loader-inline { animation: none; }
 }
+
+/* ---------- Plaza — the public forum ----------
+ *
+ * A forum, not a feed: topics, posts, and threaded replies. No ranking,
+ * no recommendation, no attention-maximising chrome. The Plaza is the
+ * village square, and what happens here is signed by the people who
+ * said it — author_identity is the honest source, not a handle chosen
+ * for branding.
+ */
+
+.plaza-section {
+  margin-top: 8px;
+}
+
+.plaza-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-faint);
+  margin: 6px 0 14px;
+  letter-spacing: 0.05em;
+}
+
+.plaza-crumbs a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.plaza-crumbs a:hover { text-decoration: underline; }
+
+.plaza-rules-line {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-style: italic;
+  margin: 0 0 12px;
+  border-left: 2px solid var(--border-2);
+  padding-left: 10px;
+}
+
+/* Topic list */
+
+.plaza-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plaza-topic-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.plaza-topic-card:hover {
+  border-color: var(--gold-mid);
+  background: rgba(245, 185, 22, 0.04);
+  text-decoration: none;
+}
+
+.plaza-topic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.plaza-topic-head strong { color: var(--gold); }
+
+.plaza-topic-meta {
+  color: var(--text-faint);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.plaza-topic-rules {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* Post list */
+
+.plaza-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plaza-post-card,
+.plaza-post-full {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.plaza-post-card:hover {
+  border-color: var(--gold-mid);
+  text-decoration: none;
+}
+
+.plaza-post-full {
+  cursor: default;
+  border-color: var(--gold-dim);
+}
+
+.plaza-post-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+
+.plaza-post-date {
+  color: var(--text-faint);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.plaza-post-body {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.plaza-post-foot {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+/* Comment threads — nested lists with gold hairline on the left so the
+   reader can see the conversation shape at a glance. */
+
+.plaza-comment-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plaza-comment-thread .plaza-comment-thread {
+  margin-left: 18px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.plaza-comment {
+  padding: 8px 0;
+}
+
+.plaza-comment-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.plaza-comment-date {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.plaza-comment-body {
+  font-size: 13px;
+  color: var(--text);
+  margin: 4px 0 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.plaza-comment .btn.small {
+  font-size: 10px;
+  padding: 3px 8px;
+}
+
+/* Form cards — the same panel as the rest of the app, a hair brighter
+   so the call to action is unambiguous. */
+
+.plaza-form-card {
+  margin-top: 16px;
+}
+
+.plaza-form-card h3 {
+  color: var(--gold);
+  font-size: 13px;
+  margin: 0 0 10px;
+  letter-spacing: 0.08em;
+}
+
+.plaza-form-card textarea,
+.plaza-form-card input[type="text"] {
+  margin-bottom: 8px;
+}
