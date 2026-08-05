@@ -69,3 +69,95 @@ agreed TTL, whichever is first.
 This file is the index only. Each message type will gain its own
 file under `spec/messages/` once the schema is locked. No schema is
 locked at bridge_version 0.
+
+---
+
+## Macksie City — Bridge client architecture
+
+*Added 2026-08-04. See `MACKSIE_CITY_ENGINEERING_PLAN.md` for the
+full integration plan.*
+
+Maxwell City is the first playable Macksie world, built with the
+Luanti engine. It connects to Macksie Core through the Bridge
+protocol using a sidecar architecture.
+
+### Architecture
+
+```
+Luanti client and server mods
+        │
+        │ restricted local protocol (HTTP to localhost:7340)
+        ▼
+Macksie City Bridge sidecar
+        │
+        │ signed Bridge session (Ed25519)
+        ▼
+Macksie Core / Keep
+        │
+        ├── Kin
+        ├── Portrait
+        ├── Vault
+        ├── Chronicle
+        ├── Guild
+        ├── Melee
+        ├── Treasury
+        └── MRCP
+```
+
+### Security constraints
+
+1. The Luanti Lua environment **must not** contain Macksie identity
+   private keys.
+2. The Luanti mod **must not** receive unrestricted Core access.
+3. The sidecar **must** use narrowly scoped Bridge capabilities.
+4. The sidecar holds the Bridge session token and signs requests
+   with the device key — Lua never touches either.
+5. No arbitrary process execution, filesystem access, or wallet
+   access from Lua mods.
+
+### Capabilities used by Maxwell City
+
+The first vertical slice uses only existing Bridge capabilities:
+
+| Capability | City location | Bridge message type |
+|------------|---------------|---------------------|
+| `portrait.read` | Portrait Studio | `bridge/portrait/read` |
+| `vault.load` | Vault Gallery | `bridge/vault/load` |
+| `chronicle.publish` | Chronicle Museum | `bridge/chronicle/publish` |
+| `chronicle.read` | Chronicle Museum | `bridge/chronicle/read` |
+| `beacon.list` | Arrival Plaza | `bridge/beacon/list` |
+| `sanctuary.policy` | All locations | `bridge/sanctuary/policy` |
+| `guild.read` | Guild Hall (future) | `bridge/guild/read` |
+| `sentinel.report` | Sentinel (future) | `bridge/sentinel/report` |
+
+No new capability strings are required for the first vertical slice.
+
+### Implementation status
+
+| Component | File | Status |
+|-----------|------|--------|
+| Bridge session store | `core/src/bridge.rs` | Implemented (705 lines) |
+| 12 Bridge HTTP endpoints | `core/src/routes/bridge.rs` | Implemented, tested |
+| Mock Bridge client | `core/src/bin/mock-bridge-client.rs` | Working (~430 lines) |
+| Bridge spec + schemas | `macksie-games/bridge/spec/` | Written (1,793 lines) |
+| Macksie City game package | `macksie-city/` | NOT STARTED |
+| Bridge sidecar | `city-bridge/` | NOT STARTED |
+| Luanti mods | `macksie-city/mods/` | NOT STARTED |
+
+The sidecar extracts client-side logic from `mock-bridge-client.rs`
+and wraps it in a persistent HTTP server. No protocol changes are
+required.
+
+### Relationship to other Bridge clients
+
+The same Bridge protocol serves all six games in the anthology
+(`macksie-games/VISION.md`). Each game may use a different client
+integration:
+
+- **Luanti games** (Maxwell City, Forge): sidecar with Lua HTTP calls
+- **Rust games** (Kingdom/Veloren): native Rust Bridge client library
+- **Other engines**: sidecar or language-specific client SDK
+
+The protocol is engine-agnostic. The sidecar pattern is the first
+concrete client implementation and serves as the reference for
+future SDKs.

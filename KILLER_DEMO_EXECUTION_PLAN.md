@@ -1,9 +1,11 @@
 # KILLER DEMO EXECUTION PLAN
 
-**Date:** 2026-08-04
-**Repository:** `~/macksie` — branch `main`, HEAD `bb05b87`
-**Test baseline:** 417 tests passing
+**Date:** 2026-08-04 (updated)
+**Repository:** `~/macksie` — branch `main`, HEAD `b4c51a5`
+**Test baseline:** 585 tests passing (465 unit + 120 integration)
 **Canonical reference:** `docs/product/THE_KILLER_DEMO.md`
+**Companion plan:** `MACKSIE_CITY_ENGINEERING_PLAN.md`
+**Game engine:** Luanti (Maxwell City) — see Section 5
 
 ---
 
@@ -40,6 +42,14 @@
 | `linux-app/src/transport.rs` | Unix socket + TCP transport for Core API |
 | `linux-app/tauri.conf.json` | Tauri config — fullscreen, frameless, dark background |
 | `scripts/prime-directive.sh` | End-to-end protocol sweep |
+| `core/src/mrcp.rs` | MRCP resolver — signed reachability records (1,142 lines) |
+| `core/src/routes/mrcp.rs` | MRCP HTTP routes |
+| `core/src/chronicle.rs` | Chronicle persistent store (326 lines) |
+| `core/src/bin/mock-bridge-client.rs` | Mock Bridge client — proves protocol end-to-end |
+| `scripts/setup-demo.sh` | Demo fixtures — two-node Keep lab with Kin + Vault |
+| `scripts/teardown-demo.sh` | Demo teardown |
+| `core/tests/demo_fixtures.rs` | Demo fixture integration tests |
+| `MACKSIE_CITY_ENGINEERING_PLAN.md` | Maxwell City integration plan (this companion) |
 
 ### 1.2 Existing implementation that can be reused
 
@@ -70,10 +80,19 @@
 **Design only (spec exists, no code):**
 - Kingdom (Veloren fork) — `macksie-games/kingdom/` has docs only
 - Kingdom Kart (SuperTuxKart fork) — `macksie-games/` has README only
-- Bridge game client library — spec defined, no client SDK
-- Demo orchestration scripts — none exist
-- Demo identity fixtures — none exist (test fixtures only have TLS certs)
+- Bridge game client library — spec defined, mock client exists but no reusable SDK
+- Demo orchestration scripts — `setup-demo.sh`/`teardown-demo.sh` exist, no full `run-demo.sh`
 - Landing page mirroring the demo — none exists
+
+**Now exists (since last plan update):**
+- Mock Bridge client binary — `core/src/bin/mock-bridge-client.rs` ✅ (P0-1 DONE)
+- Demo identity fixtures — `scripts/setup-demo.sh`, `core/tests/demo_fixtures.rs` ✅ (P0-3 DONE)
+- Tauri Kingdom launcher — spawns mock-bridge-client on Kingdom click ✅ (P0-4 DONE)
+- Chronicle persistent store — `core/src/chronicle.rs`, survives restarts ✅ (P0-5 DONE)
+- Gallery-worthy Vault tag — `gallery_worthy` field + Bridge endpoint ✅ (P0-6 DONE)
+- MRCP resolver — signed reachability records + HTTP API ✅
+- Plaza social feed — live feed in desktop app ✅
+- Public profile posts — Plaza write proxy + compose UI ✅
 
 ### 1.3 Missing pieces required for the 15-beat demo
 
@@ -122,6 +141,79 @@ The slice requires:
 1. A mock game client that opens a Bridge session, calls `bridge/vault/load`, and renders the result
 2. No Veloren fork needed — a simple Rust binary or even a browser page that speaks Bridge
 3. Proves: Bridge session lifecycle → Vault read → content rendering
+
+**This slice is now fully implementable through Maxwell City.** The mock
+Bridge client (P0-1) proves the protocol. Maxwell City provides the
+walkable world. See Section 5 below.
+
+---
+
+## Part 1.5: Maxwell City — The Concrete Game Implementation
+
+**Decision (2026-08-04):** Luanti is the initial world engine for the
+killer demo. Maxwell City is a handcrafted Luanti city connected to
+Macksie Core through the Bridge protocol. Full details in
+`MACKSIE_CITY_ENGINEERING_PLAN.md`.
+
+### Why Luanti instead of Veloren
+
+- Lighter dependency (~20 MB vs multi-GB Veloren build)
+- Voxel-native for handcrafted environments
+- Lua modding with sandboxed, well-documented API
+- Working Android client
+- Already allocated in the six-game vision (Macksie Forge)
+- Veloren remains the future Kingdom RPG path
+
+### Beat-to-technology mapping
+
+| Beat | Where it happens | Engine | Uses Bridge | Uses Vault | Uses Chronicle | Needs Luanti | Needs Mock/Sidecar | Engine-independent |
+|------|-----------------|--------|-------------|-----------|----------------|-------------|-------------------|-------------------|
+| 1 | Tauri app | Tauri | — | — | — | — | — | ✅ |
+| 2 | Click Kingdom | Tauri → Luanti | ✅ session | — | — | ✅ | ✅ sidecar | — |
+| 3 | Spawn in Plaza | Maxwell City | ✅ portrait, beacon | — | — | ✅ | — | — |
+| 4 | Walk to Manor | Maxwell City | ✅ vault/load | ✅ | — | ✅ | — | — |
+| 5 | Photos on walls | Maxwell City | ✅ vault/gallery | ✅ | — | ✅ | — | — |
+| 6 | Walk upstairs | Maxwell City | — | — | — | ✅ | — | — |
+| 7 | Open chest | Maxwell City | ✅ vault/load | ✅ | — | ✅ | — | — |
+| 8 | Open book | Maxwell City | ✅ chronicle | — | ✅ | ✅ | — | — |
+| 9 | Music room | Deferred | — | — | — | — | — | — |
+| 10 | Walk outside | Maxwell City | — | — | — | ✅ | — | — |
+| 11 | Meet player | Deferred (multiplayer) | ✅ portrait | — | — | ✅ | — | — |
+| 12 | Add friend | Deferred (Kin UI) | ✅ kin API | — | — | ✅ | — | ✅ (Keep API) |
+| 13 | Bulletin board | Deferred | — | — | — | — | — | — |
+| 14 | Marketplace | Deferred | — | — | — | — | — | — |
+| 15 | Kingdom Kart | Melee Arcade gate | ✅ session grant | — | ✅ | ✅ | — | — |
+
+### Six Maxwell City locations = Beats 1–5 vertical slice
+
+| # | Location | Beat | Ward |
+|---|----------|------|------|
+| 1 | City Gate / Arrival Plaza | 3 | Plaza |
+| 2 | Maxwell Manor | 4 | Manor |
+| 3 | Portrait Studio | 4 | Portrait |
+| 4 | Vault Gallery | 5 | Vault |
+| 5 | Chronicle Museum | 8 | Chronicle |
+| 6 | Melee Arcade & World Gate | 15 | Melee |
+
+### Demo identity fixtures required
+
+- Two-node Keep lab (demo-maxwell + demo-scarlett) — **DONE** (P0-3, `be4461b`)
+- Kin relationship established between nodes — **DONE**
+- Sample Vault photos uploaded — **DONE**
+- PicAlbumRead grant issued — **DONE**
+- Gallery-worthy tag on demo photos — **DONE** (P0-6, `c7e60a8`)
+
+### What still needs building
+
+1. **Luanti installation** on megadesk (not yet installed)
+2. **macksie-city game package** — the Luanti game directory
+3. **Bridge sidecar** — mediates Lua ↔ Keep with session auth
+4. **Photo wall rendering** — map Vault bytes to Luanti textures
+5. **City map** — handcrafted six-location layout
+6. **Demo orchestration** — one-command launch script
+
+The protocol, session auth, Vault, Chronicle, and demo fixtures are
+all complete. The remaining work is game engineering.
 
 ---
 
@@ -181,9 +273,9 @@ The slice requires:
 - `bridge/session/request` → `bridge/session/grant` ✅ IMPLEMENTED in Keep
 - Game client must call `POST /api/v1/bridge/session` with Ed25519 signature ❌ NO CLIENT
 
-**Required game engineering:** A game client (Kingdom or mock) that accepts a Bridge session and renders a world. This is the largest missing piece.
+**Required game engineering:** Luanti with the macksie-city game package. The Tauri `launch_kingdom` command (P0-4 DONE) already spawns `mock-bridge-client` — this will be extended to launch the Luanti client instead. The Bridge sidecar mediates between Luanti Lua mods and the Keep. See `MACKSIE_CITY_ENGINEERING_PLAN.md` Section 9 for the full architecture.
 
-**Required UI work:** Replace the Kingdom foretold door with a "launch Kingdom" action that spawns the game process.
+**Required UI work:** Replace the mock-bridge-client launch with a Luanti client launch. The Kingdom door in `app.js` calls the Tauri command which spawns Luanti with the macksie-city game.
 
 **Required fixtures:** Device signing key accessible to the game process.
 
@@ -520,19 +612,35 @@ Not required for the killer demo.
 
 ---
 
-## Part 4: Recommended First Task
+## Part 4: Recommended Next Tasks
 
-**P0-2: Bridge session with real Ed25519 signature.**
+**All P0 demo blockers are resolved.** The protocol is ready. The game
+engineering is the primary blocker.
 
-This is the smallest, safest, most impactful first task:
-- It's a single test file change
-- It proves the Bridge session handshake works end-to-end with real crypto
-- It unlocks P0-1 (mock client needs to know the signature flow works)
-- It doesn't touch Kin, Melee, or any other protocol
-- It runs in the existing test infrastructure
+### Immediate next: CITY-002 — Minimal Luanti development package
 
-**What it does:** Generate an Ed25519 keypair in the test, add the public key as a trusted device, sign a `bridge/session/request` with the private key, send it to the Keep, and verify the returned `bridge/session/grant` has a valid `keep_signature`.
+1. Install Luanti 5.9+ on megadesk (`dnf install luanti` or build from source).
+2. Create the `macksie-city/` game directory with `game.conf` and the mod skeleton.
+3. Verify the game loads in Luanti with six placeholder locations.
+4. No secrets, no copyrighted assets, no backend access yet.
 
-**Files changed:** `core/tests/http_bridge.rs` (add test), possibly `core/tests/common/mod.rs` (helper for device key setup).
+**This unlocks the entire CITY-003 through CITY-012 pipeline.**
 
-**No risk to existing code.** Purely additive.
+### After CITY-002: CITY-004 — Bridge sidecar
+
+Build the sidecar that mediates between Luanti and the Keep:
+- Extract client-side logic from `mock-bridge-client.rs`
+- Persistent HTTP server on localhost:7340
+- Holds Bridge session token, signs requests with Ed25519
+- Returns simplified JSON to Lua mods
+
+### Full vertical slice: CITY-005 through CITY-007
+
+Prove the Beat 1–5 walk end-to-end:
+- Real Bridge session from Luanti through sidecar to Keep
+- Portrait data rendered in the Portrait Studio
+- Gallery-worthy Vault photos on the walls
+
+**No risk to existing code.** The city is additive — a new game
+package and a new sidecar binary. The Core, Bridge, and test suite
+remain unchanged.
