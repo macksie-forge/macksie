@@ -183,6 +183,7 @@ async fn start_inner(
     let governance = governance::load_governance_store(base_dir_ref)?;
     let guild = guild::load_guild_store(base_dir_ref)?;
     let chronicle = chronicle::load_chronicle_store(base_dir_ref)?;
+    let mrcp_resolver = mrcp_resolver::load_mrcp_resolver(base_dir_ref)?;
     let key_exchange = com::load_key_exchange_store(base_dir_ref)?;
     let kin = kin::load_kin_store(base_dir_ref)?;
     let melee = melee::load_melee_store(base_dir_ref)?;
@@ -262,6 +263,7 @@ async fn start_inner(
         governance,
         guild,
         chronicle,
+        mrcp_resolver,
         key_exchange,
         kin,
         melee,

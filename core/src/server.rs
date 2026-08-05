@@ -18,6 +18,7 @@ use crate::{
     melee::MeleeStore,
     mesh::MeshPeerTable,
     message::MessageStore,
+    mrcp_resolver::MrcpResolver,
     notification::NotificationStore,
     outbox::OutboxStore,
     pairing::PairingManager,
@@ -78,6 +79,7 @@ pub(crate) struct AppState {
     pub(crate) governance: GovernanceStore,
     pub(crate) guild: GuildStore,
     pub(crate) chronicle: ChronicleStore,
+    pub(crate) mrcp_resolver: MrcpResolver,
     pub(crate) key_exchange: KeyExchangeStore,
     pub(crate) kin: KinStore,
     /// H-05 Stage C: authorization queries go through this trait so the
@@ -159,6 +161,7 @@ pub async fn bind(
     governance: GovernanceStore,
     guild: GuildStore,
     chronicle: ChronicleStore,
+    mrcp_resolver: MrcpResolver,
     key_exchange: KeyExchangeStore,
     kin: KinStore,
     melee: MeleeStore,
@@ -249,6 +252,7 @@ pub async fn bind(
         governance,
         guild,
         chronicle,
+        mrcp_resolver,
         key_exchange,
         kin,
         authorization_query,
@@ -570,6 +574,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::mesh::router(state.clone()))
         .merge(routes::melee::router(state.clone()))
+        .merge(routes::mrcp::router(state.clone()))
         .merge(routes::protocol::router(state.clone()))
         .layer(middleware::from_fn_with_state(state, require_local_auth))
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
@@ -869,6 +874,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-chronicle-test-{suffix}.json")),
             )
             .expect("test Chronicle store"),
+            mrcp_resolver: MrcpResolver::load_from_path(
+                std::env::temp_dir().join(format!("macksie-mrcp-resolver-test-{suffix}.json")),
+            )
+            .expect("test MRCP resolver"),
             key_exchange: KeyExchangeStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-key-exchange-test-{suffix}.json")),
             )

@@ -27,6 +27,7 @@ pub mod harp;
 pub mod kin;
 pub mod melee;
 pub mod mesh;
+pub mod mrcp;
 pub mod pic;
 pub mod plaza;
 pub mod protocol;
