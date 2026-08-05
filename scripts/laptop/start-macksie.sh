@@ -54,6 +54,13 @@ fi
 if pgrep -f "macksie-app/macksie" >/dev/null 2>&1; then
     echo "  App: already running"
 else
+    # Wait for Core to be fully ready (health + auth token) before launching
+    for i in $(seq 1 15); do
+        if curl -s http://127.0.0.1:7331/health >/dev/null 2>&1 && [ -f "$HOME/.config/macksie/auth-token" ]; then
+            break
+        fi
+        sleep 1
+    done
     DISPLAY=:0 nohup "$APP_DIR/macksie" > "$LOG_DIR/macksie-app.log" 2>&1 &
     echo "  App: starting (PID $!)"
 fi
