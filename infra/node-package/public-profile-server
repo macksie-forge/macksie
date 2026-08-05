@@ -23,6 +23,12 @@ Routes:
   GET /api/plaza/topics/{id}/posts   Proxy → Keep Plaza posts
   GET /api/plaza/posts/{id}/comments Proxy → Keep Plaza comments
   GET /api/chronicle                 Public chronicle events (from disk)
+  POST /api/plaza/topics             Create topic (admin token required)
+  POST /api/plaza/topics/{id}/posts  Create post (admin token required)
+  POST /api/plaza/posts/{id}/comments Add comment (admin token required)
+
+Admin auth: POST routes require X-Admin-Token header.
+Token is read from MACKSIE_ADMIN_TOKEN env var or auto-generated on startup.
 
 Does NOT expose: bearer tokens, private keys, filesystem paths,
 LAN addresses, auth tokens, or internal diagnostics.
@@ -31,6 +37,7 @@ LAN addresses, auth tokens, or internal diagnostics.
 import json
 import os
 import re
+import secrets
 import signal
 import sys
 import time
@@ -55,6 +62,10 @@ HOSTNAME = os.environ.get("MACKSIE_HOSTNAME", "localhost")
 DISPLAY_NAME = os.environ.get("MACKSIE_DISPLAY_NAME", "Macksie Node")
 HANDLE = os.environ.get("MACKSIE_HANDLE", "")
 BUILD_VERSION = "0.3.0"
+
+# ── Admin token for write operations ──────────────────────────────
+# Set MACKSIE_ADMIN_TOKEN env var, or one is generated on startup.
+ADMIN_TOKEN = os.environ.get("MACKSIE_ADMIN_TOKEN", "")
 
 STARTED_AT = int(time.time())
 NO_CACHE = "no-store, private, max-age=0, must-revalidate"
@@ -114,6 +125,64 @@ def proxy_keep_request(path):
         return False, []
     except Exception:
         return False, []
+
+
+def proxy_keep_post(path, payload):
+    """POST a JSON payload to the local Keep with bearer auth.
+
+    Returns (ok, status_code, data).
+    """
+    url = f"{CORE_BASE_URL}{path}"
+    token = get_auth_token()
+    body = json.dumps(payload).encode("utf-8")
+    try:
+        req = urllib.request.Request(url, data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Accept", "application/json")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=PROXY_TIMEOUT) as resp:
+            resp_body = resp.read().decode()
+            try:
+                data = json.loads(resp_body)
+            except Exception:
+                data = {"raw": resp_body}
+            return True, resp.status, data
+    except urllib.error.HTTPError as e:
+        resp_body = e.read().decode() if e.fp else ""
+        try:
+            data = json.loads(resp_body)
+        except Exception:
+            data = {"error": resp_body or str(e)}
+        # On 401, re-read token and retry once
+        if e.code == 401:
+            load_auth_token()
+            token = get_auth_token()
+            if token:
+                try:
+                    req2 = urllib.request.Request(url, data=body, method="POST")
+                    req2.add_header("Content-Type", "application/json")
+                    req2.add_header("Accept", "application/json")
+                    req2.add_header("Authorization", f"Bearer {token}")
+                    with urllib.request.urlopen(req2, timeout=PROXY_TIMEOUT) as resp2:
+                        resp_body2 = resp2.read().decode()
+                        try:
+                            data2 = json.loads(resp_body2)
+                        except Exception:
+                            data2 = {"raw": resp_body2}
+                        return True, resp2.status, data2
+                except urllib.error.HTTPError as e2:
+                    resp_body2 = e2.read().decode() if e2.fp else ""
+                    try:
+                        data2 = json.loads(resp_body2)
+                    except Exception:
+                        data2 = {"error": resp_body2 or str(e2)}
+                    return False, e2.code, data2
+                except Exception as ex:
+                    return False, 502, {"error": f"Keep unreachable: {ex}"}
+        return False, e.code, data
+    except Exception as ex:
+        return False, 502, {"error": f"Keep unreachable: {ex}"}
 
 
 def read_chronicle_public():
@@ -228,6 +297,43 @@ class ProfileHandler(BaseHTTPRequestHandler):
             self.serve_chronicle()
         else:
             self.send_error(404, "Not Found")
+
+    def do_POST(self):
+        """Handle POST requests — admin-authenticated Plaza writes."""
+        path = self.path.split("?", 1)[0]
+
+        # Check admin token on all POST requests
+        presented = self.headers.get("X-Admin-Token", "")
+        if not presented or presented != ADMIN_TOKEN:
+            self._send_json(403, {"error": "Forbidden: invalid or missing X-Admin-Token header"})
+            return
+
+        # Read request body
+        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            raw = self.rfile.read(content_length) if content_length else b"{}"
+            payload = json.loads(raw.decode("utf-8"))
+        except Exception:
+            self._send_json(400, {"error": "Invalid JSON body"})
+            return
+
+        if _RE_PLAZA_TOPICS.match(path):
+            self._post_plaza_topics(payload)
+        elif (m := _RE_PLAZA_POSTS.match(path)):
+            self._post_plaza_post(m.group(1), payload)
+        elif (m := _RE_PLAZA_COMMENTS.match(path)):
+            self._post_plaza_comment(m.group(1), payload)
+        else:
+            self.send_error(404, "Not Found")
+
+    def do_OPTIONS(self):
+        """CORS preflight for POST routes."""
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.end_headers()
 
     def serve_profile(self):
         online, core_data = query_core_health()
@@ -349,6 +455,54 @@ class ProfileHandler(BaseHTTPRequestHandler):
         )
         self._send_json(200, data if ok else [])
 
+    # ── Plaza write proxy routes ──────────────────────────────────
+
+    def _post_plaza_topics(self, payload):
+        """Proxy POST /api/plaza/topics → create a new topic."""
+        name = payload.get("name", "").strip()
+        if not name:
+            self._send_json(400, {"error": "name is required"})
+            return
+        body = {"name": name}
+        rules = payload.get("rules", "").strip()
+        if rules:
+            body["rules"] = rules
+        ok, status, data = proxy_keep_post("/api/v1/plaza/topics", body)
+        if ok:
+            self._send_json(status, data)
+        else:
+            self._send_json(status if status != 502 else 502, data)
+
+    def _post_plaza_post(self, topic_id, payload):
+        """Proxy POST /api/plaza/topics/{id}/posts → create a post."""
+        post_body = payload.get("body", "").strip()
+        if not post_body:
+            self._send_json(400, {"error": "body is required"})
+            return
+        ok, status, data = proxy_keep_post(
+            f"/api/v1/plaza/topics/{topic_id}/posts",
+            {"body": post_body},
+        )
+        if ok:
+            self._send_json(status, data)
+        else:
+            self._send_json(status if status != 502 else 502, data)
+
+    def _post_plaza_comment(self, post_id, payload):
+        """Proxy POST /api/plaza/posts/{id}/comments → add a comment."""
+        comment_body = payload.get("body", "").strip()
+        if not comment_body:
+            self._send_json(400, {"error": "body is required"})
+            return
+        ok, status, data = proxy_keep_post(
+            f"/api/v1/plaza/posts/{post_id}/comments",
+            {"body": comment_body},
+        )
+        if ok:
+            self._send_json(status, data)
+        else:
+            self._send_json(status if status != 502 else 502, data)
+
     def serve_chronicle(self):
         """Read chronicle.json directly and return public events."""
         events = read_chronicle_public()
@@ -402,6 +556,15 @@ class ProfileHandler(BaseHTTPRequestHandler):
 
 
 def main():
+    global ADMIN_TOKEN
+    if not ADMIN_TOKEN:
+        ADMIN_TOKEN = secrets.token_urlsafe(32)
+        sys.stdout.write(
+            f"[public-profile] Generated admin token (set MACKSIE_ADMIN_TOKEN to reuse): "
+            f"{ADMIN_TOKEN}\n"
+        )
+        sys.stdout.flush()
+
     ProfileHandler.profile_template = load_profile_template()
     load_auth_token()
 
