@@ -32,6 +32,7 @@ pub mod melee;
 pub mod mesh;
 pub mod message;
 pub mod mrcp;
+pub mod mrcp_resolver;
 /// Keep / Identity Node boundary traits (H-05).
 ///
 /// Pure trait definitions + request/response types. Today they are
