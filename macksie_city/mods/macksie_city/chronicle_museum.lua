@@ -2,11 +2,9 @@
 --
 -- Records approved world visits and achievements through Bridge.
 -- Persists through the canonical Chronicle path.
--- Displays after restart. Preserves capability and revocation.
+-- Building placement is handled by buildings.lua.
 
-local MUSEUM_POS = {x = 0, y = 1, z = 20}
-
--- Chronicle inscription node — shows recent events
+-- Chronicle inscription node
 minetest.register_node("macksie_city:chronicle_pedestal", {
     description = "Chronicle Pedestal",
     tiles = {"default_sandstone_brick.png"},
@@ -61,13 +59,12 @@ minetest.register_node("macksie_city:chronicle_pedestal", {
                 "[Chronicle] Chronicle Museum — your signed history, persisted.")
             minetest.chat_send_player(name,
                 "[Chronicle] Bridge session required to record and read events.")
-            minetest.chat_send_player(name,
-                "[Chronicle] Events survive Core restarts via chronicle.json.")
         end
     end,
 })
 
--- Record a visit when a player walks near the museum
+-- Proximity visit recording
+local MUSEUM_POS = {x = 0, y = 1, z = 28}
 local visit_cooldown = {}
 
 minetest.register_globalstep(function(dtime)
@@ -76,7 +73,7 @@ minetest.register_globalstep(function(dtime)
         local dist = vector.distance(pos, MUSEUM_POS)
         local name = player:get_player_name()
 
-        if dist < 5 and macksie._session and not visit_cooldown[name] then
+        if dist < 8 and macksie._session and not visit_cooldown[name] then
             visit_cooldown[name] = true
             macksie.bridge_call("chronicle/publish", {
                 event_type = "world_visit",
@@ -84,26 +81,9 @@ minetest.register_globalstep(function(dtime)
                 tags = {"maxwell-city", "museum"},
                 visibility = "public",
             })
-            -- 60-second cooldown
             minetest.after(60, function()
                 visit_cooldown[name] = nil
             end)
         end
     end
-end)
-
--- Place the Chronicle Museum marker
-minetest.register_on_generated(function(minp, maxp)
-    if minp.y > 5 or maxp.y < -5 then return end
-    local pos = MUSEUM_POS
-    local existing = minetest.get_node(pos)
-    if existing.name ~= "air" and existing.name ~= "ignore" then return end
-
-    for x = -3, 3 do
-        for z = -3, 3 do
-            minetest.set_node({x = MUSEUM_POS.x + x, y = 0, z = MUSEUM_POS.z + z},
-                {name = "default:sandstone_brick"})
-        end
-    end
-    minetest.set_node(pos, {name = "macksie_city:chronicle_pedestal"})
 end)
