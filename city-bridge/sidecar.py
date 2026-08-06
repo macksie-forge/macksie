@@ -328,13 +328,13 @@ def photo_wall():
                 "photos": [],
             }), 403
 
-    data, err = bridge_call("vault/gallery", {"limit": 20})
+    data, err = bridge_call("vault/load", {"limit": 20})
     if err:
         # Session expired — try reopening
         if "session" in err.lower() and "not found" in err.lower():
             ok, reopen_err = open_bridge_session()
             if ok:
-                data, err = bridge_call("vault/gallery", {"limit": 20})
+                data, err = bridge_call("vault/load", {"limit": 20})
 
     if err:
         return jsonify({
@@ -343,10 +343,29 @@ def photo_wall():
             "photos": [],
         }), 502
 
-    # Normalize Bridge response into photo-wall records
+    # Normalize Bridge response into photo-wall records.
+    # Filter: only gallery-worthy photos appear on the Manor wall.
+    # Read gallery file IDs from the seed manifest if available.
+    gallery_ids = None
+    manifest_path = os.environ.get("MACKSIE_DEMO_MANIFEST", "")
+    if manifest_path and os.path.exists(manifest_path):
+        try:
+            with open(manifest_path) as f:
+                manifest = json.load(f)
+            gallery_ids = set(manifest.get("gallery_file_ids", []))
+        except Exception:
+            pass
+
     raw_photos = data.get("payload", [])
     photos = []
     for p in raw_photos:
+        # Filter: if manifest gallery IDs are available, use them.
+        # Otherwise fall back to the gallery_worthy field from the Keep.
+        if gallery_ids is not None:
+            if p.get("file_id", "") not in gallery_ids:
+                continue
+        elif not p.get("gallery_worthy", False):
+            continue
         photos.append({
             "file_id": p.get("file_id", ""),
             "file_name": p.get("file_name", "Untitled"),
