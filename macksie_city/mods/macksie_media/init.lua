@@ -6,5 +6,6 @@
 local MODPATH = minetest.get_modpath("macksie_media")
 
 dofile(MODPATH .. "/photo_frame.lua")
+dofile(MODPATH .. "/photo_wall.lua")
 
 minetest.log("action", "[macksie_media] Media rendering mod loaded")

@@ -239,39 +239,80 @@ end
 local function build_manor()
     local origin = {x = MANOR_POS.x, y = MANOR_POS.y, z = MANOR_POS.z}
 
-    -- Exterior: stone brick with wood accents
-    local door = build_room(origin, 4, 5, 5,
-        "default:stonebrick", "default:wood", "default:stonebrick", "west")
+    -- Exterior: dark stone with gold accents — Macksie black-and-gold identity
+    local door = build_room(origin, 5, 6, 5,
+        "default:obsidianbrick", "default:wood", "default:obsidianbrick", "west")
 
-    -- Manor sign
-    place_sign({x = origin.x - 5, y = 3, z = origin.z},
-        "MAXWELL MANOR\n\nThe owner's space.\nYour identity,\nyour node,\nyour world.")
+    -- Gold trim along all wall bases (Macksie brand)
+    for x = origin.x - 5, origin.x + 5 do
+        set({x = x, y = 1, z = origin.z - 6}, "default:goldblock")
+        set({x = x, y = 1, z = origin.z + 6}, "default:goldblock")
+    end
+    for z = origin.z - 5, origin.z + 5 do
+        set({x = origin.x - 5, y = 1, z = z}, "default:goldblock")
+        set({x = origin.x + 5, y = 1, z = z}, "default:goldblock")
+    end
 
-    -- Interior: dashboard-style room
-    -- Large table in center
+    -- Gold crown above the door (east-facing entrance)
+    set({x = origin.x + 5, y = 4, z = origin.z}, "default:goldblock")
+    set({x = origin.x + 5, y = 4, z = origin.z + 1}, "default:goldblock")
+
+    -- Manor entrance sign
+    place_sign({x = origin.x + 5, y = 3, z = origin.z - 2},
+        "MAXWELL MANOR\n\nThe Keeper's home.\n\n" ..
+        "No overlords.\nSmall Crowns.\nFree people.\nOpen code.\n\n" ..
+        "Walk inside to see the\nBridge-backed photo wall.")
+
+    -- Interior: central table
     fill_box(
         {x = origin.x - 1, y = 1, z = origin.z - 1},
         {x = origin.x + 1, y = 1, z = origin.z + 1},
         "default:wood"
     )
 
-    -- Manor marker (interactive node)
+    -- Manor marker on the table
     set({x = origin.x, y = 2, z = origin.z}, "macksie_city:manor_marker")
 
-    -- Torches
-    set({x = origin.x - 3, y = 3, z = origin.z - 4}, "default:torch")
-    set({x = origin.x + 3, y = 3, z = origin.z - 4}, "default:torch")
-    set({x = origin.x - 3, y = 3, z = origin.z + 4}, "default:torch")
-    set({x = origin.x + 3, y = 3, z = origin.z + 4}, "default:torch")
+    -- Photo wall frames on the NORTH wall (z-)
+    -- Three frames at eye level with gold borders
+    -- Frame 1 (left)
+    set({x = origin.x - 2, y = 3, z = origin.z - 5}, "macksie_media:photo_frame_1")
+    set({x = origin.x - 2, y = 3, z = origin.z - 6}, "default:goldblock")
+    -- Frame 2 (center)
+    set({x = origin.x, y = 3, z = origin.z - 5}, "macksie_media:photo_frame_2")
+    set({x = origin.x, y = 3, z = origin.z - 6}, "default:goldblock")
+    -- Frame 3 (right)
+    set({x = origin.x + 2, y = 3, z = origin.z - 5}, "macksie_media:photo_frame_3")
+    set({x = origin.x + 2, y = 3, z = origin.z - 6}, "default:goldblock")
 
-    -- Bookshelf on back wall
+    -- Gold trim strip below the photo frames
+    for x = origin.x - 3, origin.x + 3 do
+        set({x = x, y = 2, z = origin.z - 5}, "default:goldblock")
+    end
+
+    -- "PHOTO WALL" sign above frames
+    place_sign({x = origin.x, y = 4, z = origin.z - 5},
+        "MANOR PHOTO WALL\n\nGallery-worthy photos\nfrom your Vault.\n" ..
+        "Right-click a frame\nto view + record.")
+
+    -- Bookshelves on back wall
     fill_box(
-        {x = origin.x - 3, y = 1, z = origin.z + 4},
-        {x = origin.x + 3, y = 3, z = origin.z + 4},
+        {x = origin.x - 4, y = 1, z = origin.z + 5},
+        {x = origin.x + 4, y = 3, z = origin.z + 5},
         "default:bookshelf"
     )
 
-    minetest.log("action", "[macksie_city] Maxwell Manor built")
+    -- Torches (warm interior lighting)
+    set({x = origin.x - 4, y = 4, z = origin.z - 4}, "default:torch")
+    set({x = origin.x + 4, y = 4, z = origin.z - 4}, "default:torch")
+    set({x = origin.x - 4, y = 4, z = origin.z + 4}, "default:torch")
+    set({x = origin.x + 4, y = 4, z = origin.z + 4}, "default:torch")
+    -- Torch above each photo frame
+    set({x = origin.x - 2, y = 4, z = origin.z - 5}, "default:torch")
+    set({x = origin.x, y = 4, z = origin.z - 5}, "default:torch")
+    set({x = origin.x + 2, y = 4, z = origin.z - 5}, "default:torch")
+
+    minetest.log("action", "[macksie_city] Maxwell Manor built with photo wall")
 end
 
 -- ---------------------------------------------------------------------------
