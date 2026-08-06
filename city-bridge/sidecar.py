@@ -300,6 +300,111 @@ def bridge_proxy(endpoint):
     return jsonify(response_payload)
 
 
+@app.route("/photo-wall", methods=["GET"])
+def photo_wall():
+    """Return normalized photo-wall records for the Manor display.
+
+    Queries the Keep's vault/gallery endpoint through the Bridge
+    session and returns records suitable for Luanti photo frames.
+    Private photos are excluded by the Keep — only gallery-worthy
+    photos are returned.
+
+    Lua mods call: GET http://127.0.0.1:7340/photo-wall
+    """
+    if not state.session_id:
+        # Try to open a session
+        if not check_keep_health():
+            return jsonify({
+                "status": "offline",
+                "reason": "Macksie Core is not reachable",
+                "photos": [],
+            }), 503
+
+        ok, err = open_bridge_session()
+        if not ok:
+            return jsonify({
+                "status": "denied",
+                "reason": err,
+                "photos": [],
+            }), 403
+
+    data, err = bridge_call("vault/gallery", {"limit": 20})
+    if err:
+        # Session expired — try reopening
+        if "session" in err.lower() and "not found" in err.lower():
+            ok, reopen_err = open_bridge_session()
+            if ok:
+                data, err = bridge_call("vault/gallery", {"limit": 20})
+
+    if err:
+        return jsonify({
+            "status": "error",
+            "reason": err,
+            "photos": [],
+        }), 502
+
+    # Normalize Bridge response into photo-wall records
+    raw_photos = data.get("payload", [])
+    photos = []
+    for p in raw_photos:
+        photos.append({
+            "file_id": p.get("file_id", ""),
+            "file_name": p.get("file_name", "Untitled"),
+            "content_type": p.get("content_type", "image/png"),
+            "size_bytes": p.get("size_bytes", 0),
+            "gallery_worthy": p.get("gallery_worthy", False),
+            "uploaded_at_unix": p.get("uploaded_at_unix", 0),
+            "creator": state.identity,
+        })
+
+    return jsonify({
+        "status": "ok",
+        "identity": state.identity,
+        "photo_count": len(photos),
+        "photos": photos,
+    })
+
+
+@app.route("/photo-wall/interact", methods=["POST"])
+def photo_wall_interact():
+    """Publish a Chronicle event when a player interacts with a photo.
+
+    Lua mods POST: {"file_id": "...", "file_name": "...", "action": "viewed"}
+    """
+    body = flask_request.get_json(silent=True) or {}
+    file_id = body.get("file_id", "unknown")
+    file_name = body.get("file_name", "Untitled")
+    action = body.get("action", "viewed")
+
+    if not state.session_id:
+        return jsonify({"status": "error", "reason": "no active session"}), 403
+
+    import time as _time
+    event_id = f"photo-{action}-{file_id}-{int(_time.time())}"
+    title = f"{action.capitalize()} '{file_name}' on the Manor wall"
+
+    data, err = bridge_call("chronicle/publish", {
+        "event_id": event_id,
+        "event_type": f"kingdom.photo.{action}",
+        "title": title,
+        "occurred_at_unix": int(_time.time()),
+        "payload_hash": f"sha256:{file_id}",
+        "visibility": "public",
+        "tags": ["photo-wall", "killer-demo"],
+        "participants": [],
+        "signature": "city-sidecar",
+    })
+
+    if err:
+        return jsonify({"status": "error", "reason": err}), 502
+
+    return jsonify({
+        "status": "ok",
+        "event_id": event_id,
+        "title": title,
+    })
+
+
 # ---------------------------------------------------------------------------
 # Health check loop (background thread)
 # ---------------------------------------------------------------------------
