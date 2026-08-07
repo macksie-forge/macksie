@@ -53,6 +53,7 @@ function macksie.check_connection()
     local data, err = macksie.sidecar_request("GET", "/status")
     if err then
         macksie._connected = false
+        minetest.log("warning", "[macksie_core] Bridge sidecar check failed: " .. (err or "unknown"))
         return false, err
     end
     macksie._connected = true

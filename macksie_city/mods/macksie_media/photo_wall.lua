@@ -197,7 +197,7 @@ local function place_manor_frames()
 
     -- Sign above the frames
     local sign_pos = {x = 30, y = 4, z = -4}
-    minetest.set_node(sign_pos, "default:sign_wall_wood")
+    minetest.set_node(sign_pos, {name = "default:sign_wall_wood"})
     local meta = minetest.get_meta(sign_pos)
     meta:set_string("text",
         "MANOR PHOTO WALL\n\n" ..
@@ -214,6 +214,11 @@ end
 -- Register to run after city build
 minetest.register_on_joinplayer(function(player)
     local storage = minetest.get_mod_storage()
+    if not storage then
+        minetest.log("warning", "[photo_wall] mod storage unavailable, placing frames unconditionally")
+        minetest.after(3, place_manor_frames)
+        return
+    end
     if storage:get_int("frames_placed") ~= 1 then
         minetest.after(3, function()
             place_manor_frames()

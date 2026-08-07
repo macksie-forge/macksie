@@ -25,10 +25,12 @@ function macksie.update_nameplate(player)
 end
 
 minetest.register_on_joinplayer(function(player)
-    -- Defer to let session establish
+    local name = player:get_player_name()
+    -- Defer to let session establish; look up by name (references go stale)
     minetest.after(2, function()
-        if player and player:is_player_connected() then
-            macksie.update_nameplate(player)
+        local p = minetest.get_player_by_name(name)
+        if p then
+            macksie.update_nameplate(p)
         end
     end)
 end)
