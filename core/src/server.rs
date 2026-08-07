@@ -95,6 +95,7 @@ pub(crate) struct AppState {
     pub(crate) sanctuary: crate::sanctuary::SanctuaryStore,
     pub(crate) harp: HarpStore,
     pub(crate) plaza: PlazaStore,
+    pub(crate) ivy: crate::ivy::IvyStore,
     pub(crate) pic_albums: PrivateAlbumStore,
     pub(crate) notifications: NotificationStore,
     pub(crate) calendar_store: CalendarStore,
@@ -168,6 +169,7 @@ pub async fn bind(
     sanctuary: crate::sanctuary::SanctuaryStore,
     harp: HarpStore,
     plaza: PlazaStore,
+    ivy: crate::ivy::IvyStore,
     pic_albums: PrivateAlbumStore,
     notifications: NotificationStore,
     calendar_store: CalendarStore,
@@ -262,6 +264,7 @@ pub async fn bind(
         sanctuary,
         harp,
         plaza,
+        ivy,
         pic_albums,
         notifications,
         calendar_store,
@@ -568,6 +571,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::kin::router(state.clone()))
         .merge(routes::pic::router(state.clone()))
         .merge(routes::plaza::router(state.clone()))
+        .merge(routes::ivy::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
         .merge(routes::harp::router(state.clone()))
@@ -704,6 +708,7 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .merge(routes::kin::lan_router(state.clone()))
         .merge(routes::pic::lan_router(state.clone()))
         .merge(routes::plaza::lan_router(state.clone()))
+        .merge(routes::ivy::lan_router(state.clone()))
         .merge(routes::sanctuary::lan_router(state.clone()))
         .merge(routes::mesh::lan_router(state.clone()))
         .merge(routes::melee::lan_router(state.clone()))
@@ -911,6 +916,11 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-comments-test-{suffix}.json")),
             )
             .expect("test plaza store"),
+            ivy: crate::ivy::IvyStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-ivy-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-ivy-videos-test-{suffix}")),
+            )
+            .expect("test ivy store"),
             pic_albums: PrivateAlbumStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-pic-albums-test-{suffix}.json")),
             )

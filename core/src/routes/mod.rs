@@ -24,6 +24,7 @@ pub mod com;
 pub mod governance;
 pub mod guild;
 pub mod harp;
+pub mod ivy;
 pub mod kin;
 pub mod melee;
 pub mod mesh;

@@ -26,6 +26,7 @@ pub mod harp;
 pub mod identity;
 pub mod identity_signer;
 pub mod iptv;
+pub mod ivy;
 mod key_derivation;
 pub mod kin;
 pub mod melee;
@@ -190,6 +191,7 @@ async fn start_inner(
     let sanctuary = sanctuary::load_sanctuary_store(base_dir_ref)?;
     let harp = harp::load_harp_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
+    let ivy = ivy::load_ivy_store(base_dir_ref)?;
     let pic_albums = pic::load_private_album_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
     let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
@@ -270,6 +272,7 @@ async fn start_inner(
         sanctuary,
         harp,
         plaza,
+        ivy,
         pic_albums,
         notifications,
         calendar_store,

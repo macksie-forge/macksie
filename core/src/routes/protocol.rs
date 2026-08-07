@@ -54,7 +54,7 @@ fn ward_capabilities() -> Vec<WardCapability> {
         ("sanctuary", WardStatus::Progress),
         ("beacon", WardStatus::Progress),
         ("harp", WardStatus::Progress),
-        ("ivy", WardStatus::Foretold),
+        ("ivy", WardStatus::Progress),
         ("treasury", WardStatus::Foretold),
         ("patronage", WardStatus::Foretold),
         ("faire", WardStatus::Foretold),
