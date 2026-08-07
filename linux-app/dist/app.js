@@ -722,7 +722,44 @@ function renderPlaza() {
   if (plazaState.view === "list") body = renderPlazaTopics();
   else if (plazaState.view === "topic") body = renderPlazaTopic();
   else if (plazaState.view === "post") body = renderPlazaPost();
-  return `${head}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
+
+  const topics = plazaState.topics || [];
+  const topicOptions = topics.map((t) => `<option value="${escapeHtml(t.topic_id)}">${escapeHtml(t.name)}</option>`).join("");
+  const composePanel = `
+    <div class="plaza-compose">
+      <button class="btn plaza-compose-toggle" id="plaza-compose-toggle">✏ New Post</button>
+      <div class="plaza-compose-panel" id="plaza-compose-panel">
+        <div class="card plaza-form-card">
+          <h3>Compose a post</h3>
+          <div class="form-row">
+            <label for="plaza-compose-topic">Topic</label>
+            <select id="plaza-compose-topic">
+              <option value="">— Select a topic —</option>
+              ${topicOptions}
+              <option value="__new__">＋ New Topic</option>
+            </select>
+          </div>
+          <div class="plaza-compose-new-topic" id="plaza-compose-new-topic">
+            <div class="form-row">
+              <label for="plaza-compose-topic-name">Topic name</label>
+              <input id="plaza-compose-topic-name" type="text" placeholder="The Hearth" />
+            </div>
+            <div class="form-row">
+              <label for="plaza-compose-topic-rules">Rules (optional)</label>
+              <textarea id="plaza-compose-topic-rules" rows="2" placeholder="Be honest. Be kind."></textarea>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="plaza-compose-body">Post</label>
+            <textarea id="plaza-compose-body" rows="4" placeholder="What is on your mind?"></textarea>
+          </div>
+          <button class="btn primary" id="plaza-compose-submit">Post</button>
+          <div class="form-note" id="plaza-compose-note"></div>
+        </div>
+      </div>
+    </div>`;
+
+  return `${head}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
 }
 
 function plazaCrumbs() {
@@ -1529,6 +1566,14 @@ async function bindPage(page) {
     document.getElementById("plaza-create-topic")?.addEventListener("click", plazaCreateTopic);
     document.getElementById("plaza-create-post")?.addEventListener("click", plazaCreatePost);
     document.getElementById("plaza-create-comment")?.addEventListener("click", plazaCreateComment);
+    document.getElementById("plaza-compose-toggle")?.addEventListener("click", () => {
+      document.getElementById("plaza-compose-panel")?.classList.toggle("open");
+    });
+    document.getElementById("plaza-compose-topic")?.addEventListener("change", (e) => {
+      const newTopicDiv = document.getElementById("plaza-compose-new-topic");
+      if (newTopicDiv) newTopicDiv.classList.toggle("visible", e.target.value === "__new__");
+    });
+    document.getElementById("plaza-compose-submit")?.addEventListener("click", plazaComposeSubmit);
   }
 
   document.querySelectorAll("[data-action]").forEach((el) => {
@@ -1579,6 +1624,39 @@ function plazaCreateComment() {
       const t = document.getElementById("plaza-reply-title"); if (t) t.textContent = "Write a reply";
       await plazaGo("post", plazaState.postId);
     });
+}
+
+async function plazaComposeSubmit() {
+  const note = document.getElementById("plaza-compose-note");
+  const topicSelect = document.getElementById("plaza-compose-topic");
+  const bodyEl = document.getElementById("plaza-compose-body");
+  const body = bodyEl?.value.trim();
+  const topicId = topicSelect?.value;
+
+  if (!topicId) { note.className = "form-note err"; note.textContent = "Select a topic."; return; }
+  if (!body) { note.className = "form-note err"; note.textContent = "Write something first."; return; }
+
+  note.className = "form-note"; note.textContent = "Submitting…";
+
+  try {
+    let targetTopicId = topicId;
+
+    if (topicId === "__new__") {
+      const name = document.getElementById("plaza-compose-topic-name")?.value.trim();
+      const rules = document.getElementById("plaza-compose-topic-rules")?.value.trim() || "";
+      if (!name) { note.className = "form-note err"; note.textContent = "Topic name is required."; return; }
+      const result = await apiPost("/plaza/topics", { name, rules });
+      targetTopicId = result.topic_id;
+    }
+
+    await apiPost(`/plaza/topics/${encodeURIComponent(targetTopicId)}/posts`, { body });
+    note.className = "form-note ok"; note.textContent = "Posted.";
+    bodyEl.value = "";
+    document.getElementById("plaza-compose-panel")?.classList.remove("open");
+    await plazaGo("topic", targetTopicId);
+  } catch (err) {
+    note.className = "form-note err"; note.textContent = err.message || String(err);
+  }
 }
 
 function filterModules(event) {

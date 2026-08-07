@@ -2087,3 +2087,48 @@ body::before {
 .plaza-form-card input[type="text"] {
   margin-bottom: 8px;
 }
+
+/* ---------- Plaza compose panel ---------- */
+
+.plaza-compose {
+  margin: 12px 0;
+}
+
+.plaza-compose-toggle {
+  margin-bottom: 0;
+}
+
+.plaza-compose-panel {
+  display: none;
+  margin-top: 12px;
+}
+
+.plaza-compose-panel.open {
+  display: block;
+}
+
+.plaza-compose-panel select {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: var(--font-sans);
+  margin-bottom: 8px;
+  appearance: auto;
+}
+
+.plaza-compose-panel select:focus {
+  outline: none;
+  border-color: var(--gold-mid);
+}
+
+.plaza-compose-new-topic {
+  display: none;
+}
+
+.plaza-compose-new-topic.visible {
+  display: block;
+}
