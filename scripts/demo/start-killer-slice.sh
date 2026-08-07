@@ -81,12 +81,14 @@ echo ""
 echo "[3/6] Starting Bridge sidecar..."
 
 SIDECAR_LOG="$LOG_DIR/sidecar.log"
-MACKSIE_STATE_DIR="$DEMO_MAXWELL_HOME/.config/macksie" \
+nohup env MACKSIE_STATE_DIR="$DEMO_MAXWELL_HOME/.config/macksie" \
+  MACKSIE_DEMO_MANIFEST="$LAB_DIR/seed-manifest.json" \
   python3 "$REPO_ROOT/city-bridge/sidecar.py" \
     --port 7340 \
     --keep-url "http://127.0.0.1:$DEMO_MAXWELL_PORT" \
   > "$SIDECAR_LOG" 2>&1 &
 SIDECAR_PID=$!
+disown "$SIDECAR_PID" 2>/dev/null
 echo "$SIDECAR_PID" > "$LAB_DIR/sidecar.pid"
 
 # Wait for sidecar to be ready
@@ -140,7 +142,7 @@ EOF
   # Launch Luanti server
   LUANTI_LOG="$LOG_DIR/luanti.log"
   export LUANTI_USER_PATH="$LUANTI_DATA"
-  flatpak run \
+  setsid flatpak run \
     --env=LUANTI_USER_PATH="$LUANTI_DATA" \
     "$LUANTI_FLATPAK" \
     --gameid minetest \
@@ -149,6 +151,7 @@ EOF
     --port 30000 \
     > "$LUANTI_LOG" 2>&1 &
   LUANTI_PID=$!
+  disown "$LUANTI_PID" 2>/dev/null
   echo "$LUANTI_PID" > "$LAB_DIR/luanti.pid"
 
   # Wait for server to start
@@ -175,8 +178,9 @@ BROWSER_PORT=3000
 DIST_DIR="$REPO_ROOT/linux-app/dist"
 if [ -d "$DIST_DIR" ]; then
   BROWSER_LOG="$LOG_DIR/browser-server.log"
-  ( cd "$DIST_DIR" && python3 -m http.server "$BROWSER_PORT" > "$BROWSER_LOG" 2>&1 ) &
+  nohup bash -c "cd '$DIST_DIR' && python3 -m http.server '$BROWSER_PORT'" > "$BROWSER_LOG" 2>&1 &
   BROWSER_PID=$!
+  disown "$BROWSER_PID" 2>/dev/null
   echo "$BROWSER_PID" > "$LAB_DIR/browser.pid"
   sleep 0.5
   echo "    ✓ Macksie Home at http://localhost:$BROWSER_PORT (PID $BROWSER_PID)"
@@ -204,7 +208,6 @@ echo "════════════════════════�
 echo ""
 echo "  Processes:"
 echo "    Maxwell Core:   PID $DEMO_MAXWELL_PID  http://127.0.0.1:$DEMO_MAXWELL_PORT"
-echo "    Trinity Core:   PID $DEMO_TRINITY_PID  http://127.0.0.1:$DEMO_TRINITY_PORT"
 echo "    Bridge Sidecar:  PID $SIDECAR_PID    http://127.0.0.1:7340"
 [ -n "${LUANTI_PID:-}" ] && echo "    Luanti Server:   PID $LUANTI_PID    UDP :30000"
 [ -n "${BROWSER_PID:-}" ] && echo "    Browser Home:    PID $BROWSER_PID    http://localhost:$BROWSER_PORT"
