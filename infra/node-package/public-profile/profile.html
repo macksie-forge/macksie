@@ -243,6 +243,126 @@ h1 {
   padding: 0.5rem 0;
 }
 
+/* ── Ivy (video) ─────────────────────────────────── */
+.ivy-section { margin-top: 2.5rem; margin-bottom: 2.5rem; }
+.ivy-title {
+  color: var(--signal);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.ivy-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 1rem;
+}
+.ivy-tab {
+  font-family: inherit;
+  font-size: 0.75rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ivy-tab:first-child { border-radius: 4px 0 0 4px; }
+.ivy-tab:last-child { border-radius: 0 4px 4px 0; }
+.ivy-tab:not(:first-child) { border-left: none; }
+.ivy-tab.active {
+  background: rgba(242,194,48,0.1);
+  color: var(--signal);
+  border-color: var(--signal-dim);
+}
+.ivy-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 2rem 0;
+  font-style: italic;
+}
+.ivy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.75rem;
+}
+.ivy-card {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.ivy-card:hover { border-color: rgba(242,194,48,0.35); }
+.ivy-card-title {
+  font-size: 0.85rem;
+  color: var(--paper);
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.ivy-card-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ivy-format-badge {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  background: rgba(242,194,48,0.1);
+  color: var(--signal-dim);
+  border: 1px solid rgba(242,194,48,0.2);
+}
+.ivy-player {
+  display: none;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.ivy-player.open { display: block; }
+.ivy-player-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.ivy-player-title {
+  font-size: 0.85rem;
+  color: var(--signal);
+  font-weight: 600;
+}
+.ivy-player-close {
+  font-family: inherit;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+}
+.ivy-player-close:hover { color: var(--paper); border-color: rgba(242,194,48,0.4); }
+.ivy-player video {
+  width: 100%;
+  border-radius: 4px;
+  background: #000;
+}
+
 /* ── Chronicle timeline ────────────────────────── */
 .chronicle { margin-top: 2.5rem; margin-bottom: 2.5rem; }
 .chronicle-title {
@@ -577,6 +697,27 @@ footer p { margin-bottom: 0.5rem; }
   </div>
 </section>
 
+<!-- ── Ivy (video) ──────────────────────────────────────── -->
+<section class="ivy-section" id="ivy-section">
+  <div class="ivy-title">Ivy — Video</div>
+  <div class="ivy-tabs" id="ivy-tabs">
+    <button class="ivy-tab active" data-format="all" type="button">All</button>
+    <button class="ivy-tab" data-format="short" type="button">Short</button>
+    <button class="ivy-tab" data-format="medium" type="button">Medium</button>
+    <button class="ivy-tab" data-format="long" type="button">Long</button>
+  </div>
+  <div id="ivy-content">
+    <div class="ivy-empty">Loading…</div>
+  </div>
+  <div class="ivy-player" id="ivy-player">
+    <div class="ivy-player-header">
+      <span class="ivy-player-title" id="ivy-player-title"></span>
+      <button class="ivy-player-close" id="ivy-player-close" type="button">✕ Close</button>
+    </div>
+    <video id="ivy-video" controls preload="metadata"></video>
+  </div>
+</section>
+
 <!-- ── Chronicle ──────────────────────────────────────── -->
 <section class="chronicle" id="chronicle-section">
   <div class="chronicle-title">Chronicle</div>
@@ -754,6 +895,100 @@ footer p { margin-bottom: 0.5rem; }
       });
     });
   }
+
+  // ── Ivy (video) ──────────────────────────────────────────────
+  var ivyContentEl = document.getElementById("ivy-content");
+  var ivyPlayerEl = document.getElementById("ivy-player");
+  var ivyPlayerTitle = document.getElementById("ivy-player-title");
+  var ivyVideoEl = document.getElementById("ivy-video");
+  var ivyVideos = [];
+  var ivyActiveFilter = "all";
+
+  function fmtDuration(seconds) {
+    if (!seconds && seconds !== 0) return "";
+    var m = Math.floor(seconds / 60);
+    var s = Math.floor(seconds % 60);
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function loadIvy() {
+    apiFetch("/api/ivy/videos")
+      .then(function(videos) {
+        if (!Array.isArray(videos) || videos.length === 0) {
+          ivyContentEl.innerHTML = '<div class="ivy-empty">No videos yet.</div>';
+          ivyVideos = [];
+          return;
+        }
+        ivyVideos = videos;
+        renderIvy();
+      })
+      .catch(function() {
+        ivyContentEl.innerHTML = '<div class="ivy-empty">No videos yet.</div>';
+        ivyVideos = [];
+      });
+  }
+
+  function renderIvy() {
+    var filtered = ivyVideos;
+    if (ivyActiveFilter !== "all") {
+      filtered = ivyVideos.filter(function(v) {
+        return v.format === ivyActiveFilter;
+      });
+    }
+
+    if (filtered.length === 0) {
+      ivyContentEl.innerHTML = '<div class="ivy-empty">No ' +
+        (ivyActiveFilter === "all" ? "" : ivyActiveFilter + " ") +
+        'videos.</div>';
+      return;
+    }
+
+    var html = '<div class="ivy-grid">';
+    filtered.forEach(function(v) {
+      html += '<div class="ivy-card" data-video-id="' + escHtml(v.video_id) + '" data-title="' + escHtml(v.title || "") + '">';
+      html += '<div class="ivy-card-title">' + escHtml(v.title || "Untitled") + '</div>';
+      html += '<div class="ivy-card-meta">';
+      html += '<span>' + fmtDuration(v.duration_seconds) + '</span>';
+      html += '<span class="ivy-format-badge">' + escHtml(v.format || "unknown") + '</span>';
+      html += '</div>';
+      html += '<div class="ivy-card-meta">';
+      html += '<span>' + fmtTime(v.created_at_unix) + '</span>';
+      html += '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+    ivyContentEl.innerHTML = html;
+
+    // Bind click handlers
+    ivyContentEl.querySelectorAll(".ivy-card").forEach(function(card) {
+      card.addEventListener("click", function() {
+        var videoId = card.getAttribute("data-video-id");
+        var title = card.getAttribute("data-title");
+        ivyPlayerTitle.textContent = title || "Untitled";
+        ivyVideoEl.src = "/api/ivy/videos/" + encodeURIComponent(videoId) + "/stream";
+        ivyPlayerEl.classList.add("open");
+        ivyVideoEl.play().catch(function() {});
+        ivyPlayerEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
+  }
+
+  // Ivy tab switching
+  document.querySelectorAll(".ivy-tab").forEach(function(tab) {
+    tab.addEventListener("click", function() {
+      document.querySelectorAll(".ivy-tab").forEach(function(t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      ivyActiveFilter = tab.getAttribute("data-format");
+      renderIvy();
+    });
+  });
+
+  // Ivy player close
+  document.getElementById("ivy-player-close").addEventListener("click", function() {
+    ivyVideoEl.pause();
+    ivyVideoEl.src = "";
+    ivyPlayerEl.classList.remove("open");
+  });
 
   // ── Chronicle ────────────────────────────────────────────────
   var chronEl = document.getElementById("chronicle-content");
@@ -934,6 +1169,7 @@ footer p { margin-bottom: 0.5rem; }
 
   // ── Init ─────────────────────────────────────────────────────
   loadWall();
+  loadIvy();
   loadChronicle();
 })();
 </script>
