@@ -27,7 +27,7 @@ const WARDS = [
   ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost.", "⚓", "Backup & Continuity"],
   ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
   ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫", "Create & Share"],
-  ["ivy", "Ivy", "Short moving pictures, thirty seconds at a time.", "▶", "Clips & Culture"],
+  ["ivy", "Ivy", "Short, medium, and long video — your moving pictures.", "▶", "Clips & Culture"],
   ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all.", "⚡", "Funds & Balance"],
   ["patronage", "Patronage", "Crowdfunding and bounties, person to person.", "♥", "Support Creators"],
   ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑", "Market & Auctions"],
