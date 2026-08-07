@@ -329,9 +329,20 @@ async fn main() {
                 if core_already_running().await {
                     println!("Reusing already-running Macksie Core at {CORE_URL}");
                 } else {
+                    // Use ~/.config/macksie/ as the state directory so the
+                    // embedded Core shares identity, keys, and auth token
+                    // with the profile server and any CLI tools.
+                    let state_dir = std::env::var_os("HOME")
+                        .map(|home| {
+                            PathBuf::from(home)
+                                .join(".config")
+                                .join("macksie")
+                        })
+                        .unwrap_or(base_dir.clone());
+
                     if let Err(error) =
                         macksie_core::crypto::protect_device_keys_with_platform_store(Some(
-                            &base_dir,
+                            &state_dir,
                         ))
                     {
                         eprintln!(
@@ -339,7 +350,7 @@ async fn main() {
                         );
                         return;
                     }
-                    match macksie_core::start(Some(base_dir), "linux-desktop").await {
+                    match macksie_core::start(Some(state_dir), "linux-desktop").await {
                         Ok(handle) => {
                             *CORE_HANDLE.lock().expect("Core handle lock poisoned") = Some(handle);
                         }

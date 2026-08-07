@@ -864,6 +864,9 @@ function renderCoreBanner() {
   if (state.errors.health) {
     return `<div class="banner bad"><strong>Core unreachable.</strong> This app embeds macksie-core; if you are seeing this, the embedded or system Core is not answering on 127.0.0.1:7331. Retrying automatically.</div>`;
   }
+  if (state.health?.status === "ok") {
+    return `<div class="banner ok"><strong>⬢ Core online</strong> — this node is live. <strong>⬢ maxwell.macksie.com</strong> — serving from this machine.</div>`;
+  }
   return "";
 }
 
