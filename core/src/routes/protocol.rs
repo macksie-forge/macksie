@@ -354,7 +354,8 @@ mod tests {
         assert_eq!(names.iter().copied().collect::<HashSet<_>>().len(), 18);
         assert_eq!(capabilities[0].status, WardStatus::Live);
         assert_eq!(capabilities[1].status, WardStatus::Live);
-        assert_eq!(capabilities[9].status, WardStatus::Foretold);
+        assert_eq!(capabilities[9].status, WardStatus::Progress);
+        assert_eq!(capabilities[10].status, WardStatus::Foretold);
         assert_eq!(capabilities[17].status, WardStatus::Progress);
     }
 }
