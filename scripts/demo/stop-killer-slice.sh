@@ -33,35 +33,40 @@ if [ -f "$LAB_DIR/demo.env" ]; then
   . "$LAB_DIR/demo.env"
 fi
 
+# stop_pid <pid> <label> — terminate, wait up to 5s, then force kill.
+stop_pid() {
+  local pid="$1" label="$2" tries=0
+  [ -n "$pid" ] || return 0
+  kill -0 "$pid" 2>/dev/null || return 0
+  echo "    Stopping $label PID $pid..."
+  kill "$pid" 2>/dev/null || true
+  while kill -0 "$pid" 2>/dev/null && [ "$tries" -lt 50 ]; do
+    sleep 0.1; tries=$((tries+1))
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -9 "$pid" 2>/dev/null || true
+  fi
+}
+
 # Kill Keep processes
 for pid_var in DEMO_MAXWELL_PID DEMO_TRINITY_PID; do
-  pid="${!pid_var:-}"
-  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-    echo "    Stopping PID $pid..."
-    kill "$pid" 2>/dev/null || true
-    # Wait up to 5 seconds
-    tries=0
-    while kill -0 "$pid" 2>/dev/null && [ "$tries" -lt 50 ]; do
-      sleep 0.1; tries=$((tries+1))
-    done
-    # Force kill if still alive
-    if kill -0 "$pid" 2>/dev/null; then
-      kill -9 "$pid" 2>/dev/null || true
-    fi
-  fi
+  stop_pid "${!pid_var:-}" "Keep"
 done
 
-# Kill any sidecar processes
-pkill -f "sidecar.py.*$LAB_DIR" 2>/dev/null || true
+# Kill the browser host and sidecar by recorded PID first.
+for pid_file in browser.pid sidecar.pid luanti.pid; do
+  [ -f "$LAB_DIR/$pid_file" ] || continue
+  stop_pid "$(cat "$LAB_DIR/$pid_file" 2>/dev/null)" "${pid_file%.pid}"
+done
 
-# Kill any Luanti processes started by the demo
-if [ -f "$LAB_DIR/luanti.pid" ]; then
-  pid=$(cat "$LAB_DIR/luanti.pid")
-  if kill -0 "$pid" 2>/dev/null; then
-    echo "    Stopping Luanti PID $pid..."
-    kill "$pid" 2>/dev/null || true
-  fi
-fi
+# The recorded PIDs are not always the surviving process: the sidecar is
+# re-forked by Flask's reloader, and Luanti is launched through
+# `setsid flatpak run`, so $! is the wrapper rather than the real child.
+# Sweep for the orphans by their actual command lines. Both patterns are
+# specific to this demo so a Luanti client the user started by hand, or an
+# unrelated http.server, is left alone.
+pkill -f "python3 .*city-bridge/sidecar\.py" 2>/dev/null || true
+pkill -f "luanti.*--server.*--port 30000" 2>/dev/null || true
 
 # Remove marker
 rm -f "$DEMO_MARKER"
