@@ -27,7 +27,8 @@ continues to come from that user's node. Never route the wildcard to the Ward
 website. Reserve these 18 names for Macksie services so personal identity
 registration cannot claim a Ward hostname.
 
-Each page uses sample content and remains readable without JavaScript. A
-signed-in Ward experience can appear on the same hostname once Macksie's
-session is available to the Ward application; public visitors continue to see
-the landing page and preview.
+The Ward hostname shows its public landing and sample preview. The node-hosted
+Ward application is available under the signed-in person's own identity
+hostname, for example `scarlett.macksie.com/sentinel`. There is no shared login
+session on the public Ward hosts yet, so those hosts must not imply access to a
+person's private data.
