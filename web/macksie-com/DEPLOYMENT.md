@@ -1,13 +1,21 @@
-# Public site deployment
+# Public site
 
-The deployable static artifact is generated from this directory:
+Build the static website with:
 
 ```sh
 npm run build
 ```
 
-The build produces `build/`, the static directory configured for the Macksie Site project. It contains only the 18 public Ward previews, the Ward directory, supporting public pages, and the assets those pages use. It excludes Docker and Nginx configuration, internal routing notes, and source metadata.
+The output is `build/`. It includes the main public website, 18 standalone
+Ward previews, and the supporting assets.
 
-For public hosting, use Cloudflare Pages Direct Upload. The build includes a Pages `_worker.js` that sends each Ward hostname to its own page at the edge, including when browser JavaScript is unavailable. Add `macksie.com`, `www.macksie.com`, and the 18 project-owned Ward hostnames listed in `wards/DOMAIN-ROUTING.md` as custom domains on the Pages project. Preserve personal identity subdomains for owner routing.
+Each Ward has a public subdomain such as `herald.macksie.com` and
+`vault.macksie.com`. Route only the 18 explicit Ward hostnames listed in
+`wards/DOMAIN-ROUTING.md` to this site. All other identity subdomains continue
+to route to the corresponding user's own node; do not use a wildcard route for
+the website.
 
-The shared root detects a Ward hostname and sends its root path to that Ward's public preview under `/wards/<ward>/`. The Ward pages also work from the main domain.
+Visitors see the public preview at the Ward hostname. A person's connected
+Ward experience stays on that person's identity node at
+`<identity>.macksie.com/<ward>`, where the node-hosted frontend can use their
+local Macksie state.

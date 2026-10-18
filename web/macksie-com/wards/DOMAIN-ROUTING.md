@@ -1,15 +1,6 @@
-# Ward preview routing
+# Ward hostnames
 
-The preview app is static and shared. Each `/wards/<slug>/` page gives crawlers
-and direct visitors a Ward-specific title and description; the shared browser
-app selects the matching Ward from the URL path or hostname. Its controls use
-sample data and never claim to publish, upload, collect payments, or create an
-account.
-
-## Public hostnames
-
-Add each of these as a custom hostname on the existing Macksie Cloudflare Pages
-project, then let Pages provision HTTPS and the required DNS record:
+These 18 public Ward hostnames are reserved product routes:
 
 - manor.macksie.com
 - plaza.macksie.com
@@ -30,17 +21,13 @@ project, then let Pages provision HTTPS and the required DNS record:
 - forge.macksie.com
 - court.macksie.com
 
-Cloudflare requires every hostname to be attached to the Pages project as a
-custom domain. If the DNS zone is managed by the same Cloudflare account, Pages
-can create the matching record. Otherwise, each DNS record must point to the
-project's `*.pages.dev` hostname. A CNAME alone is not enough; the hostname also
-has to be registered on the Pages project.
+Route these exact names to their public Ward previews. Keep wildcard identity
+routing for every other subdomain so each user's `<identity>.macksie.com` page
+continues to come from that user's node. Never route the wildcard to the Ward
+website. Reserve these 18 names for Macksie services so personal identity
+registration cannot claim a Ward hostname.
 
-Do not use a wildcard `*.macksie.com` route: personal identity hostnames such
-as `maxwell.macksie.com` must continue to route to their owner's node. Keep the
-Ward hostnames explicit and reserve them for the project site.
-
-The hostname check in the main site's `index.html` sends Ward roots to their
-matching `/wards/<slug>/` page when the host is attached to Pages. The Nginx
-configuration also routes the explicit Ward hostnames directly when the
-container deployment is used. The `/wards/` page remains the Ward directory.
+Each page uses sample content and remains readable without JavaScript. A
+signed-in Ward experience can appear on the same hostname once Macksie's
+session is available to the Ward application; public visitors continue to see
+the landing page and preview.
