@@ -22,7 +22,7 @@ import TreasuryPage from "./pages/TreasuryPage";
 import WardPage from "./pages/WardPage";
 import { WARDS } from "./data/wards";
 
-const MANOR_URL = "https://maxwell.macksie.com";
+const MANOR_URL = window.location.origin;
 const SIGNUP_ENDPOINT = "https://maxwell.macksie.com/api/signup";
 
 function CrestMark({ size = 34 }) {
