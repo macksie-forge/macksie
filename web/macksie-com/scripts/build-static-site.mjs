@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = path.resolve(here, '..');
 const output = path.join(source, 'build');
-const rootFiles = ['_headers', 'index.html', 'offline.html', 'robots.txt', 'site.js', 'sitemap.xml', 'styles.css'];
+const rootFiles = ['_headers', '_worker.js', 'index.html', 'offline.html', 'robots.txt', 'site.js', 'sitemap.xml', 'styles.css'];
 const directories = ['charter', 'contact', 'join', 'privacy', 'roadmap', 'source', 'store', 'story', 'transmissions'];
 
 await rm(output, { recursive: true, force: true });
