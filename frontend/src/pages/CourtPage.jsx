@@ -18,6 +18,25 @@ export default function CourtPage() {
   const [draft, setDraft] = useState({ title: "", body: "", choices: "Yes\nNo", durationHours: 24, secret: false });
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [myNotices, setMyNotices] = useState([]);
+  const [myAppeals, setMyAppeals] = useState([]);
+  const [appealDrafts, setAppealDrafts] = useState({});
+
+  const refreshAppeals = useCallback(async () => {
+    const identity = manor.data.identity?.identity;
+    if (!identity) return;
+    try {
+      const [notices, appeals] = await Promise.all([
+        coreRequest(`/api/v1/governance/moderation/${encodeURIComponent(identity)}`),
+        coreRequest("/api/v1/governance/appeals"),
+      ]);
+      setMyNotices(notices);
+      setMyAppeals(appeals.filter((appeal) => appeal.appellant_identity === identity));
+    } catch {
+      setMyNotices([]);
+      setMyAppeals([]);
+    }
+  }, [manor.data.identity?.identity]);
 
   const refresh = useCallback(async () => {
     try {
@@ -34,6 +53,8 @@ export default function CourtPage() {
     document.title = "Court — Macksie";
     refresh();
   }, [refresh]);
+
+  useEffect(() => { refreshAppeals(); }, [refreshAppeals]);
 
   useEffect(() => {
     if (!selected) { setResult(null); return; }
@@ -84,6 +105,26 @@ export default function CourtPage() {
     }
   }
 
+  async function submitAppeal(eventId) {
+    const statement = (appealDrafts[eventId] || "").trim();
+    if (!statement || busy) return;
+    setBusy(true);
+    try {
+      await coreRequest("/api/v1/governance/appeals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_id: eventId, statement }),
+      });
+      setAppealDrafts((drafts) => ({ ...drafts, [eventId]: "" }));
+      setNotice({ type: "ok", text: "Appeal submitted to this Core." });
+      await refreshAppeals();
+    } catch (error) {
+      setNotice({ type: "error", text: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <MacksieShell activeWard="court" className="court-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Court">
       <div className="court-heading"><div><span>Signed local governance</span><h1>Court</h1><p>Proposals, ballots, results, and appeals—recorded as evidence, never platform decree.</p></div><button type="button" onClick={() => setCreating((value) => !value)}><FiPlus />New proposal</button></div>
@@ -94,6 +135,17 @@ export default function CourtPage() {
         <main className="court-detail">{active ? <><header><div><span>{active.status} · {active.secret ? "Secret ballot" : "Public tally"}</span><h2>{active.title}</h2><p>{active.body}</p></div><small><FiClock />Closes {new Date(active.closes_at_unix * 1000).toLocaleString()}</small></header><section className="court-choices"><h3><FiUsers />Cast a signed vote</h3>{active.choices.map((choice) => <button type="button" disabled={active.status !== "open" || busy} onClick={() => castVote(choice)} key={choice}><span>{choice}</span><b>{result?.choices?.[choice] ?? "—"} votes</b></button>)}<p>A signed vote is bound to your identity and device. Eligibility, quorum, and threshold are not claimed unless the ballot supplies and Core evaluates them.</p></section></> : <CourtEmpty available={Array.isArray(ballots)} />}</main>
         <aside className="court-evidence"><header><strong><FiShield />Evidence</strong><small>Live result</small></header><div className="court-result"><FiBarChart2 /><span>Total votes</span><strong>{result?.total_votes ?? "—"}</strong></div><dl><div><dt>Status</dt><dd>{result?.status || "Unknown"}</dd></div><div><dt>Outcome</dt><dd>{result?.outcome || "Not decided"}</dd></div><div><dt>Signature</dt><dd>{active?.signature ? `${active.signature.slice(0, 12)}…` : "Unavailable"}</dd></div><div><dt>Appeals</dt><dd>Separate signed record</dd></div></dl></aside>
       </div>
+      <section className="court-appeals">
+        <header><div><span>Private to this Core</span><h2>Your moderation notices</h2><p>File an appeal against a notice addressed to your identity. Submission is stored locally; it does not automatically suspend or reverse an action.</p></div><button type="button" onClick={refreshAppeals}>Refresh</button></header>
+        {!myNotices.length && <p className="court-appeals-empty">No moderation notices are recorded for this identity on this Core.</p>}
+        {myNotices.map((item) => {
+          const filed = myAppeals.find((appeal) => appeal.event_id === item.event_id);
+          return <article key={item.event_id}>
+            <div className="court-appeal-notice"><strong>{item.action} · {item.rule}</strong><p>{item.public_explanation}</p><small>Issued {new Date(item.issued_at_unix * 1000).toLocaleString()} · appeal deadline {new Date(item.appeal_deadline_unix * 1000).toLocaleString()}</small></div>
+            {filed ? <div className="court-appeal-filed"><strong>Appeal {filed.result ? `reviewed: ${filed.result}` : "filed"}</strong><p>{filed.statement}</p><small>Filed {new Date(filed.submitted_at_unix * 1000).toLocaleString()} · submission signed by {filed.appellant_device_id || "an older device record"}.</small>{filed.result && <small>Local review by {filed.reviewed_by_identity} · signature {filed.review_signature ? `${filed.review_signature.slice(0, 12)}…` : "unavailable on older records"}. Device keys are self-asserted here; cross-node verification and enforcement are not connected.</small>}</div> : <form onSubmit={(event) => { event.preventDefault(); submitAppeal(item.event_id); }}><label htmlFor={`appeal-${item.event_id}`}>Your statement</label><textarea id={`appeal-${item.event_id}`} rows={3} maxLength={4000} required value={appealDrafts[item.event_id] || ""} onChange={(event) => setAppealDrafts((drafts) => ({ ...drafts, [item.event_id]: event.target.value }))} /><button type="submit" disabled={busy}>Submit appeal</button></form>}
+          </article>;
+        })}
+      </section>
     </MacksieShell>
   );
 }

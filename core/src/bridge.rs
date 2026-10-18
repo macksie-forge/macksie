@@ -305,7 +305,7 @@ pub struct PartyMemberStatus {
 }
 
 // ---------------------------------------------------------------------------
-// Beacon, Sanctuary, Treasury, Sentinel stubs
+// Additional Bridge contracts (some Ward integrations remain incomplete)
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

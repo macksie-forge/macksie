@@ -14,7 +14,7 @@
 import {
   FiActivity, FiArchive, FiBell, FiBookOpen, FiBriefcase,
   FiCode, FiCompass, FiDollarSign, FiFileText, FiFolder, FiGrid, FiHeart,
-  FiHome, FiLock, FiMessageCircle, FiMusic, FiRadio, FiRefreshCw, FiSearch,
+  FiHome, FiMessageCircle, FiMusic, FiRadio, FiRefreshCw, FiSearch,
   FiShield, FiShoppingBag, FiUsers, FiVideo, FiWifi, FiZap, FiAlertTriangle,
 } from "react-icons/fi";
 import { WARDS } from "../data/wards";
@@ -35,24 +35,20 @@ export function CrestMark({ size = 32, className = "" }) {
       width={size}
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Shield shape */}
+      {/* Macksie portal: a doorway shaped like a lowercase m */}
+      <rect x="5" y="5" width="54" height="54" rx="18" fill="#111625" stroke="#92e8ca" strokeWidth="2.5" />
       <path
-        d="M32 4 L58 12 L58 30 C58 47 46 57 32 62 C18 57 6 47 6 30 L6 12 Z"
-        fill="#080704"
-        stroke="#f5b916"
-        strokeWidth="3"
-      />
-      {/* M letterform in gold */}
-      <path
-        d="M14 18 L22 18 L32 32 L42 18 L50 18 L50 48 L42 48 L42 26 L32 40 L22 26 L22 48 L14 48 Z"
-        fill="#f5b916"
+        d="M18 46 V27 C18 14 32 14 32 27 V46 M32 46 V31 C32 19 46 19 46 31 V46"
+        fill="none"
+        stroke="#92e8ca"
+        strokeWidth="5"
+        strokeLinecap="round"
       />
     </svg>
   );
 }
 
-/* Keep SmileyMark exported for any callers that haven't migrated yet,
-   but it now renders the crest. */
+/* Compatibility alias for existing home-screen callers. */
 export function SmileyMark({ compact = false }) {
   return <CrestMark size={compact ? 28 : 48} className={compact ? "compact" : ""} />;
 }
@@ -67,7 +63,7 @@ const ICONS = {
   portrait:   FiActivity,
   court:      FiMessageCircle,
   vault:      FiFolder,
-  sanctuary:  FiLock,
+  sanctuary:  FiHeart,
   beacon:     FiRadio,
   harp:       FiMusic,
   ivy:        FiVideo,
@@ -93,12 +89,12 @@ export function WardIcon({ ward }) {
 const LOCAL_ROUTES = {
   manor:    "/",
   plaza:    "/plaza",
-  herald:   "/com",
+  herald:   "/herald",
   portrait: "/portrait",
   court:    "/court",
   guild:    "/guild",
   modules:  "/modules",
-  forge:    "/git",
+  forge:    "/forge",
 };
 
 function wardHref(slug) {
@@ -132,7 +128,7 @@ function WardRail({ activeWard }) {
         <CrestMark size={30} />
         <span className="m-wordmark-text">
           <strong>MACKSIE</strong>
-          <small>PERSONAL INTERNET</small>
+          <small>PERSONAL COMPUTER</small>
         </span>
       </a>
 
@@ -145,7 +141,7 @@ function WardRail({ activeWard }) {
               ? "Live"
               : ward.status === "progress"
               ? "In development"
-              : "Foretold";
+              : "Planned";
           return (
             <a
               aria-current={isActive ? "page" : undefined}
@@ -237,7 +233,7 @@ function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }
 
 /* ──────────────────────────────────────────────────────────
    Five-destination mobile dock (phone / tablet < 900 px)
-   Exactly: Home | Modules | [Crest mark] | Messages | Profile
+   Exactly: Home | Apps | [Crest mark] | Messages | Profile
    ────────────────────────────────────────────────────────── */
 function MobileDock({ activeWard }) {
   const items = [
@@ -250,7 +246,7 @@ function MobileDock({ activeWard }) {
     },
     {
       slug: "modules",
-      label: "Modules",
+      label: "Apps",
       href: "/modules",
       icon: FiGrid,
       active: activeWard === "modules",
@@ -267,7 +263,7 @@ function MobileDock({ activeWard }) {
       label: "Messages",
       href: "/com",
       icon: FiMessageCircle,
-      active: activeWard === "herald",
+      active: activeWard === "com",
     },
     {
       slug: "profile",

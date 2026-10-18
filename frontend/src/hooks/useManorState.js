@@ -15,7 +15,7 @@ const ENDPOINTS = {
   files: "/api/v1/files",
   kinDelivery: "/api/v1/kin/delivery-status",
   relationships: "/api/v1/kin/relationships",
-  sanctuary: "/api/v1/sanctuary/status",
+  continuity: "/api/v1/continuity/status",
 };
 
 const EMPTY_DATA = Object.fromEntries(Object.keys(ENDPOINTS).map((key) => [key, null]));

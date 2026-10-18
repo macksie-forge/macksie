@@ -30,8 +30,8 @@
   pointer-events: none;
   opacity: 0.27;
   background-image:
-    linear-gradient(rgba(245, 185, 22, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 185, 22, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(146, 232, 202, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(146, 232, 202, 0.025) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -47,7 +47,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--m-gold-dim);
-  background: rgba(5, 6, 6, 0.97);
+  background: rgba(8, 11, 19, 0.97);
   overflow: hidden;
 }
 
@@ -112,7 +112,7 @@
   padding: 6px 9px;
   border: 1px solid transparent;
   border-radius: var(--m-radius);
-  color: #a09585;
+  color: var(--m-muted);
   text-decoration: none;
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
@@ -144,7 +144,7 @@
 /* Status badge — monospace per spec */
 .m-shell-rail nav small {
   margin-top: 3px;
-  color: #5a5248;
+  color: var(--m-muted);
   font: 400 0.42rem / 1 var(--m-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -153,10 +153,10 @@
 /* Hover / active state */
 .m-shell-rail nav a:hover,
 .m-shell-rail nav a.active {
-  color: #140e00;
-  border-color: #b87c0a;
-  background: linear-gradient(90deg, #f0b415, #c58705);
-  box-shadow: 0 0 16px rgba(245, 185, 22, 0.14);
+  color: var(--m-ink);
+  border-color: var(--m-gold-mid);
+  background: linear-gradient(110deg, var(--m-gold-bright), var(--m-gold));
+  box-shadow: 0 0 20px rgba(146, 232, 202, 0.12);
 }
 
 .m-shell-rail nav a:hover > svg,

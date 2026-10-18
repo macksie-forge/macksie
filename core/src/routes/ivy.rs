@@ -1,18 +1,18 @@
 //! Ivy — video sharing routes (short, medium, long).
 
 use crate::server::AppState;
-use crate::ivy::SignedVideo;
+use crate::ivy::{MAX_VIDEO_BYTES, SignedVideo, VideoAudience};
 use crate::server::util::{ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
     body::Body,
-    extract::{Path, Query, State},
+    extract::{DefaultBodyLimit, Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::sync::Arc;
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -20,15 +20,16 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos", get(list_ivy_videos).post(create_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}", get(get_ivy_video).delete(delete_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_ivy_video))
+        .layer(DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 1024 * 1024))
         .with_state(state)
 }
 
 /// LAN visitors may list and stream public videos, but not upload or delete.
 pub fn lan_router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route("/api/v1/ivy/videos", get(list_ivy_videos))
-        .route("/api/v1/ivy/videos/{video_id}", get(get_ivy_video))
-        .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_ivy_video))
+        .route("/api/v1/ivy/videos", get(list_public_ivy_videos))
+        .route("/api/v1/ivy/videos/{video_id}", get(get_public_ivy_video))
+        .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_public_ivy_video))
         .with_state(state)
 }
 
@@ -43,14 +44,14 @@ struct CreateVideoRequest {
     description: String,
     format: String,
     duration_seconds: u64,
+    #[serde(default)]
+    audience: VideoAudience,
+    #[serde(default)]
+    rights_attested: bool,
+    #[serde(default)]
+    adult_content: bool,
     file_name: String,
     file_base64: String,
-}
-
-#[derive(Serialize)]
-struct VideoResponse {
-    #[serde(flatten)]
-    video: SignedVideo,
 }
 
 async fn list_ivy_videos(
@@ -60,6 +61,15 @@ async fn list_ivy_videos(
     state
         .ivy
         .list_videos(query.format.as_deref())
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn list_public_ivy_videos(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<ListQuery>,
+) -> ApiResult<Vec<SignedVideo>> {
+    state.ivy.list_public_videos(query.format.as_deref())
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
@@ -75,10 +85,22 @@ async fn get_ivy_video(
         .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
 }
 
+async fn get_public_ivy_video(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+) -> ApiResult<SignedVideo> {
+    state.ivy.get_public_video(&video_id)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
 async fn create_ivy_video(
     State(state): State<Arc<AppState>>,
     Json(request): Json<CreateVideoRequest>,
 ) -> ApiResult<SignedVideo> {
+    if request.file_base64.len() > MAX_VIDEO_BYTES * 4 / 3 + 8 {
+        return Err(api_error(StatusCode::PAYLOAD_TOO_LARGE, "Video exceeds the 64 MiB upload limit"));
+    }
     let file_bytes = STANDARD
         .decode(&request.file_base64)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid base64: {error}")))?;
@@ -91,6 +113,9 @@ async fn create_ivy_video(
             request.description,
             request.format,
             request.duration_seconds,
+            request.audience,
+            request.rights_attested,
+            request.adult_content,
             file_bytes,
             &request.file_name,
             &state.identity.identity,
@@ -105,7 +130,11 @@ async fn stream_ivy_video(
     State(state): State<Arc<AppState>>,
     Path(video_id): Path<String>,
 ) -> Response {
-    let video = match state.ivy.get_video(&video_id) {
+    stream_video_bytes(&state, &video_id)
+}
+
+fn stream_video_bytes(state: &AppState, video_id: &str) -> Response {
+    let video = match state.ivy.get_video(video_id) {
         Ok(v) => v,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
@@ -131,6 +160,16 @@ async fn stream_ivy_video(
         .header(header::CONTENT_LENGTH, bytes.len())
         .body(Body::from(bytes))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn stream_public_ivy_video(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+) -> Response {
+    match state.ivy.get_public_video(&video_id) {
+        Ok(_) => stream_video_bytes(&state, &video_id),
+        Err(error) => api_error(StatusCode::NOT_FOUND, error).into_response(),
+    }
 }
 
 async fn delete_ivy_video(

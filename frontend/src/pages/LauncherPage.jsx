@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  FiActivity, FiBell, FiBookOpen, FiChevronDown, FiChevronRight, FiChevronUp,
+  FiActivity, FiBell, FiChevronDown, FiChevronRight, FiChevronUp,
   FiFolder, FiGrid, FiHeart, FiMessageCircle, FiPlus, FiRadio, FiSettings,
   FiShield, FiUsers, FiWifi, FiX,
 } from "react-icons/fi";
@@ -20,7 +20,7 @@ function relativeTime(epochSeconds) {
 
 const WIDGET_NAMES = {
   activity: "Activity", network: "Beacon", sentinel: "Sentinel", com: "Com",
-  chronicle: "Chronicle", vault: "Vault", kin: "Kin",
+  chronicle: "Recovery", vault: "Vault", kin: "Kin",
 };
 
 function WidgetFrame({ id, customizing, onMove, onHide, children }) {
@@ -134,7 +134,7 @@ export default function LauncherPage() {
   const [customizing, setCustomizing] = useState(false);
 
   useEffect(() => {
-    document.title = "Macksie — Your Personal Internet";
+    document.title = "Manor — Your Personal Computer · Macksie";
   }, []);
 
   const online = data.health?.status === "ok";
@@ -154,9 +154,9 @@ export default function LauncherPage() {
       </ModuleCard>
     ),
     chronicle: (
-      <ModuleCard icon={FiBookOpen} title="Chronicle" label="Continuity">
-        <p><strong>{data.sanctuary ? `${data.sanctuary.sibling_count} continuity peers` : "Continuity unknown"}</strong><span>No silent resurrection.</span></p>
-        <p><strong>{data.sanctuary?.sibling_count >= 2 ? "Redundancy available" : "Redundancy not proven"}</strong><span>Recovery requires independent evidence.</span></p>
+      <ModuleCard icon={FiShield} title="Recovery" label="Device continuity">
+        <p><strong>{data.continuity ? `${data.continuity.sibling_count} known sibling Cores` : "Continuity unknown"}</strong><span>Known peers are not proof of a backup copy.</span></p>
+        <p><strong>Restore not verified</strong><span>Recovery requires independent evidence.</span></p>
       </ModuleCard>
     ),
     vault: (

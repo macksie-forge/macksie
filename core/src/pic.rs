@@ -24,6 +24,106 @@ use uuid::Uuid;
 const MAX_ALBUM_ID_BYTES: usize = 128;
 pub const TEST_ALBUM_ID: &str = "maxwell-scarlett-test";
 
+/// Owner-controlled Portrait biography stored by the local Core. Audience is
+/// a saved preference only; it does not publish data or create Kin grants.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct PortraitProfile {
+    pub display_name: String,
+    pub headline: String,
+    pub about: String,
+    pub location: String,
+    pub audience: String,
+}
+
+impl PortraitProfile {
+    pub fn empty(display_name: &str) -> Self {
+        Self {
+            display_name: display_name.to_string(),
+            headline: String::new(),
+            about: String::new(),
+            location: String::new(),
+            audience: "kin".to_string(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, value, max) in [
+            ("display name", &self.display_name, 80),
+            ("headline", &self.headline, 160),
+            ("about", &self.about, 1200),
+            ("location", &self.location, 120),
+        ] {
+            if value.trim().chars().count() > max {
+                return Err(format!("Portrait {name} exceeds {max} characters"));
+            }
+        }
+        if !["public", "kin", "private"].contains(&self.audience.as_str()) {
+            return Err("Portrait audience must be public, kin, or private".to_string());
+        }
+        Ok(())
+    }
+}
+
+pub struct PortraitProfileStore {
+    path: PathBuf,
+    profile: Mutex<Option<PortraitProfile>>,
+}
+
+pub fn load_portrait_profile_store(base_dir: Option<&Path>) -> AppResult<PortraitProfileStore> {
+    PortraitProfileStore::load_from_path(state_dir(base_dir)?.join("pic-profile.json"))
+}
+
+impl PortraitProfileStore {
+    pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
+        let profile = if path.exists() {
+            Some(
+                serde_json::from_str::<PortraitProfile>(
+                    &std::fs::read_to_string(&path)
+                        .map_err(|e| format!("Could not read {}: {e}", path.display()))?,
+                )
+                .map_err(|e| format!("Invalid Portrait profile {}: {e}", path.display()))?,
+            )
+        } else {
+            None
+        };
+        if let Some(profile) = &profile {
+            profile.validate().map_err(|error| {
+                format!("Invalid Portrait profile {}: {error}", path.display())
+            })?;
+        }
+        Ok(Self {
+            path,
+            profile: Mutex::new(profile),
+        })
+    }
+    pub fn get(&self, fallback_name: &str) -> AppResult<PortraitProfile> {
+        self.profile
+            .lock()
+            .map_err(|_| "Portrait profile lock failed".to_string())
+            .map(|p| {
+                p.clone()
+                    .unwrap_or_else(|| PortraitProfile::empty(fallback_name))
+            })
+    }
+    pub fn save(&self, profile: PortraitProfile) -> AppResult<PortraitProfile> {
+        profile.validate()?;
+        let mut current = self
+            .profile
+            .lock()
+            .map_err(|_| "Portrait profile lock failed".to_string())?;
+        write_private_file(
+            &self.path,
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&profile)
+                    .map_err(|e| format!("Could not serialize Portrait profile: {e}"))?
+            ),
+        )?;
+        *current = Some(profile.clone());
+        Ok(profile)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PrivateAlbum {
     pub album_id: String,

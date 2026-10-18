@@ -30,7 +30,7 @@ function Brand() {
       <span className="dash-brand-mark">M</span>
       <span>
         <strong>MACKSIE</strong>
-        <small>PERSONAL INTERNET</small>
+        <small>PERSONAL COMPUTER</small>
       </span>
     </a>
   );

@@ -26,14 +26,23 @@ future access and cannot erase plaintext already received.
 The dashboard HTML and health probes are public to the local machine. Every
 other route requires the bearer token stored in the Core state directory.
 Tokens are generated randomly, stored at `0600`, compared exactly, rotatable,
-and invalidated without a grace period. The dashboard injects the token into
-its own same-origin JavaScript. Before exemptions are evaluated, the listener
+and invalidated without a grace period. Production HTML does not embed the
+long-lived token. Before exemptions are evaluated, the listener
 rejects every `Host` except a literal loopback address or `localhost`, closing
 the DNS-rebinding path to that token. Token-bearing HTML is `no-store`. Each
 HTML response receives a fresh CSP nonce; only nonce-bearing scripts and styles
 execute, framing and base-tag rewriting are denied, and MIME sniffing and
 referrer propagation are disabled. LAN HTML uses a separate handler and never
 receives the local token bootstrap.
+
+The IPTV page is authenticated and receives a separate, random, 30-minute
+HttpOnly/SameSite cookie scoped only to the catalog POST route. It does not
+authorize other Core APIs. Provider credentials are submitted for the catalog
+request and are not persisted by Core; the browser remembers only the server
+and username. A chosen stream URL necessarily includes provider credentials
+for playback and is handed to the browser or Android player only after the
+user selects a stream. Provider CORS and stream-format restrictions can still
+prevent browser playback.
 
 An exact allowlist of federation inbox routes remains token-exempt because
 their objects carry independent signatures verified against Directory

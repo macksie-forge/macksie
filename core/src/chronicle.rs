@@ -1,9 +1,8 @@
 //! Chronicle — persistent signed event history.
 //!
-//! Records events published by game clients through the Bridge protocol.
-//! Each event is signed by the Keep and persisted to `chronicle.json` in
-//! the state directory. Events survive Core restarts and can be filtered
-//! by type, identity, tag, or time range.
+//! Records personal memories and application events published by local Ward
+//! clients or game clients through the Bridge protocol. Each event is signed
+//! by the Keep and persisted to `chronicle.json` in the state directory.
 //!
 //! This store is the canonical persistence path for Bridge Chronicle
 //! events. The continuity ledger (`continuity.rs`) defines the lower-level
@@ -12,7 +11,7 @@
 
 use crate::{
     error::AppResult,
-    paths::{state_dir, write_private_file},
+    paths::{state_dir, write_private_file_atomic},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -68,6 +67,8 @@ pub struct ChronicleFilter {
 struct ChronicleFile {
     #[serde(default)]
     events: Vec<ChronicleEvent>,
+    #[serde(default)]
+    deleted_event_ids: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -103,9 +104,63 @@ impl ChronicleStore {
     /// Publish a new event. Persists to disk before returning.
     pub fn publish(&self, event: ChronicleEvent) -> AppResult<ChronicleEvent> {
         let mut state = self.lock()?;
-        state.events.push(event.clone());
-        self.persist(&state)?;
+        if state.deleted_event_ids.contains(&event.event_id) {
+            return Err("Chronicle event was deleted and cannot be restored".to_string());
+        }
+        if let Some(existing) = state
+            .events
+            .iter()
+            .find(|existing| existing.event_id == event.event_id)
+        {
+            return if existing == &event {
+                Ok(existing.clone())
+            } else {
+                Err("Chronicle event ID already exists with different content".to_string())
+            };
+        }
+        let mut next = state.clone();
+        next.events.push(event.clone());
+        self.persist(&next)?;
+        *state = next;
         Ok(event)
+    }
+
+    /// Permanently remove an event from this Core and retain a tombstone so a
+    /// retry with the same event ID cannot silently restore it.
+    pub fn delete(&self, event_id: &str) -> AppResult<()> {
+        let mut state = self.lock()?;
+        let mut next = state.clone();
+        let before = next.events.len();
+        next.events.retain(|event| event.event_id != event_id);
+        if next.events.len() == before {
+            return Err("Chronicle event not found".to_string());
+        }
+        if !next
+            .deleted_event_ids
+            .iter()
+            .any(|deleted| deleted == event_id)
+        {
+            next.deleted_event_ids.push(event_id.to_string());
+        }
+        self.persist(&next)?;
+        *state = next;
+        Ok(())
+    }
+
+    /// Owner export includes deletion tombstones to prevent same-ID
+    /// resurrection if imported into another Chronicle-aware service.
+    pub fn export(&self, identity: &str) -> AppResult<(Vec<ChronicleEvent>, Vec<String>)> {
+        let state = self.lock()?;
+        let mut events: Vec<_> = state
+            .events
+            .iter()
+            .filter(|event| event.publisher_identity == identity)
+            .cloned()
+            .collect();
+        events.sort_by(|a, b| b.occurred_at_unix.cmp(&a.occurred_at_unix));
+        let mut deleted_event_ids = state.deleted_event_ids.clone();
+        deleted_event_ids.sort();
+        Ok((events, deleted_event_ids))
     }
 
     /// List events matching the filter, newest first.
@@ -159,14 +214,9 @@ impl ChronicleStore {
     }
 
     fn persist(&self, state: &ChronicleFile) -> AppResult<()> {
-        write_private_file(
-            &self.path,
-            format!(
-                "{}\n",
-                serde_json::to_string_pretty(state)
-                    .map_err(|error| format!("Could not serialize Chronicle state: {error}"))?
-            ),
-        )
+        let encoded = serde_json::to_vec_pretty(state)
+            .map_err(|error| format!("Could not serialize Chronicle state: {error}"))?;
+        write_private_file_atomic(&self.path, [encoded.as_slice(), b"\n"].concat())
     }
 }
 
@@ -230,7 +280,12 @@ mod tests {
                 .publish(sample_event("evt-1", "game.match", "Won", 1000))
                 .expect("publish");
             store
-                .publish(sample_event("evt-2", "social.friend", "Added Scarlett", 2000))
+                .publish(sample_event(
+                    "evt-2",
+                    "social.friend",
+                    "Added Scarlett",
+                    2000,
+                ))
                 .expect("publish");
             assert_eq!(store.count().unwrap(), 2);
         }

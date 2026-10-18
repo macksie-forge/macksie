@@ -40,6 +40,20 @@ const WARDS = [
   ["kingdom-kart", "Kingdom Kart", "Open-world social racing where your identity travels with you.", "⚑", "The Racing Universe"],
 ];
 
+/* What's actually functioning today. Everything else in WARDS is real
+ * vision, honestly labeled IN DEV/COMING on the Modules page — but the
+ * standing rail is primary navigation, not a roadmap, so it only leads
+ * with what a person can actually use right now. [slug, name, tag, sigil,
+ * href, external] — `external` means "open in the system browser" rather
+ * than navigate the app's own router (used for capabilities, like IPTV
+ * playback and Syncthing's own UI, that already have a complete working
+ * page elsewhere and don't need to be rebuilt inside this shell yet). */
+const FUNCTIONING_NODES = [
+  ["games", "Games", "Your Library, Launched Locally", "▶", "#/games", false],
+  ["iptv", "IPTV", "Live TV, Bring Your Own Provider", "▤", "http://127.0.0.1:7331/iptv", true],
+  ["filesync", "File Sync", "Syncthing, Running On This Machine", "⟲", "http://127.0.0.1:8384", true],
+];
+
 /* The nine doors the Home app leads with. The other Wards stay reachable
  * from the launcher — this is the front of the house, not the whole Keep.
  *
@@ -429,7 +443,7 @@ function currentPage() {
 
 function render() {
   const route = currentPage();
-  const destination = route === "modules" || route.startsWith("ward/") || route === "kin"
+  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games"
     ? "modules"
     : route === "messages" ? "messages" : route === "profile" ? "profile" : "home";
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
@@ -442,6 +456,7 @@ function render() {
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
   else if (route === "kin") el.innerHTML = renderKin();
+  else if (route === "games") el.innerHTML = renderGames();
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
@@ -454,7 +469,7 @@ function render() {
     : route === "ward/ivy" ? "ivy"
     : route === "messages" ? "com"
     : route;
-  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
+  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy", "games"].includes(binding)) bindPage(binding);
   el.scrollTop = 0;
   playWardEnter(el);
 }
@@ -471,6 +486,7 @@ function wardEntry(slug) {
 function activeWardSlug(route) {
   if (route === "home") return "manor";
   if (route === "profile") return "portrait";
+  if (route === "games") return "games";
   if (route.startsWith("ward/")) return route.slice(5);
   return null;
 }
@@ -478,6 +494,7 @@ function activeWardSlug(route) {
 function setSystemWard(route) {
   const label = route === "modules" ? "All Modules"
     : route === "kin" ? "Kin Access"
+    : route === "games" ? "Games"
     : route === "messages" ? "Messages"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
@@ -583,26 +600,26 @@ function renderWardRail(route) {
   const here = activeWardSlug(route);
   const href = (slug) => (slug === "manor" ? "#/" : `#/ward/${slug}`);
 
-  // The standing rail leads with the nine doors — the front of the house.
-  // Every other Ward stays one click away behind ALL MODULES, so nothing
-  // was removed, only ordered.
-  const railWards = DOORS.map((slug) => WARDS.find(([candidate]) => candidate === slug))
-    .filter(Boolean);
+  // The standing rail is primary navigation, not the roadmap — it leads
+  // with only what's functioning today (see FUNCTIONING_NODES). The full
+  // eighteen-Ward vision, honestly labeled by status, stays one click away
+  // behind ALL MODULES.
+  const nodeLink = ([slug, name, tag, sigil, target, external]) =>
+    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`;
 
   if (rail) {
     rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>Launcher &amp; Status</small></span></a>` +
-      railWards.map(([slug, name, subtitle, sigil, tag]) =>
-      `<a class="side-ward${slug === here ? " active" : ""}" href="${href(slug)}" title="${escapeHtml(subtitle)}"><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`
-    ).join("") +
+      FUNCTIONING_NODES.map(nodeLink).join("") +
       `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN ACCESS</b><small>Grants &amp; Revocations</small></span></a>`;
   }
 
   // The same rail, folded into tiles for the drawer.
   const drawer = document.getElementById("drawer-rail");
   if (drawer) {
-    drawer.innerHTML = WARDS.map(([slug, name, subtitle, sigil]) =>
-      `<a class="rail-ward${slug === here ? " active" : ""}" href="${href(slug)}" title="${escapeHtml(subtitle)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`
-    ).join("") + `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS &mdash; GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
+    const drawerNodeLink = ([slug, name, tag, sigil, target, external]) =>
+      `<a class="rail-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""} title="${escapeHtml(tag)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`;
+    drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
+      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS &mdash; GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
   }
 }
 
@@ -614,6 +631,70 @@ function renderModules() {
       const [label, tone] = wardState(slug);
       return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-sigil" aria-hidden="true">${textGlyph(sigil)}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
     }).join("")}</div>`;
+}
+
+/* Games — a local convenience, not a Ward: browse and launch whatever is
+ * already in the RetroDeck ROM library on this machine. No Core involved,
+ * no identity-scoped state, nothing synced. See linux-app/src/games.rs. */
+let gamesState = { games: null, error: null };
+
+function renderGames() {
+  return `<header class="module-head"><div><span class="eyebrow">LOCAL LIBRARY</span><h1 class="page-title">Games</h1><p class="page-sub">Whatever RetroDeck already has installed on this machine, launched with one click.</p></div></header>
+    <label class="module-search"><span>SEARCH GAMES</span><input id="games-search" type="search" autocomplete="off" placeholder="Title or system" /><small id="games-search-count"></small></label>
+    <p id="games-status" class="hint">Scanning your library…</p>
+    <div class="module-grid" id="games-grid"></div>`;
+}
+
+async function loadGames() {
+  const statusEl = document.getElementById("games-status");
+  if (!window.__TAURI_INTERNALS__?.invoke) {
+    gamesState = { games: [], error: "Games are only available in the Macksie desktop app." };
+    renderGamesGrid();
+    return;
+  }
+  try {
+    const games = await shellInvoke("list_games");
+    gamesState = { games: games || [], error: null };
+  } catch (error) {
+    gamesState = { games: [], error: String(error) };
+  }
+  renderGamesGrid();
+}
+
+function renderGamesGrid() {
+  const statusEl = document.getElementById("games-status");
+  const gridEl = document.getElementById("games-grid");
+  const countEl = document.getElementById("games-search-count");
+  if (!gridEl) return;
+
+  if (gamesState.error) {
+    if (statusEl) statusEl.textContent = gamesState.error;
+    gridEl.innerHTML = "";
+    return;
+  }
+
+  const query = (document.getElementById("games-search")?.value || "").trim().toLowerCase();
+  const games = (gamesState.games || []).filter((g) => `${g.title} ${g.system}`.toLowerCase().includes(query));
+  if (statusEl) statusEl.textContent = `${gamesState.games.length} game${gamesState.games.length === 1 ? "" : "s"} in your library.`;
+  if (countEl) countEl.textContent = `${games.length} shown`;
+
+  gridEl.innerHTML = games.slice(0, 400).map((g) =>
+    `<button class="module-card" data-launch-system="${escapeHtml(g.system)}" data-launch-path="${escapeHtml(g.path)}"><span class="module-sigil" aria-hidden="true">${textGlyph("▶")}</span><span class="module-name">${escapeHtml(g.title)}</span><span class="module-subtitle">${escapeHtml(g.system)}</span></button>`
+  ).join("");
+}
+
+async function launchGameCard(card) {
+  const statusEl = document.getElementById("games-status");
+  const system = card.dataset.launchSystem;
+  const path = card.dataset.launchPath;
+  const title = card.querySelector(".module-name")?.textContent || "game";
+  if (statusEl) statusEl.textContent = `Launching ${title}…`;
+  try {
+    await shellInvoke("launch_game", { system, path });
+    if (statusEl) statusEl.textContent = `Launched ${title}.`;
+  } catch (error) {
+    if (statusEl) statusEl.textContent = String(error);
+  }
 }
 
 /* A foretold door: the sigil, the name, the one sentence, and two ways in
@@ -1800,6 +1881,14 @@ function renderCom() {
 async function bindPage(page) {
   if (page === "modules") {
     document.getElementById("module-search")?.addEventListener("input", filterModules);
+  }
+  if (page === "games") {
+    document.getElementById("games-search")?.addEventListener("input", renderGamesGrid);
+    document.getElementById("games-grid")?.addEventListener("click", (event) => {
+      const card = event.target.closest("[data-launch-path]");
+      if (card) launchGameCard(card);
+    });
+    loadGames();
   }
   if (page === "kin") {
     document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);

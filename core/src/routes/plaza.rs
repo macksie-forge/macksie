@@ -71,6 +71,10 @@ struct CreateTopicRequest {
 #[derive(Deserialize)]
 struct CreatePostRequest {
     body: String,
+    #[serde(default)]
+    language: Option<String>,
+    #[serde(default)]
+    adult_content: bool,
 }
 
 #[derive(Deserialize)]
@@ -124,10 +128,12 @@ async fn create_plaza_post(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     state
         .plaza
-        .create_post(
+        .create_post_labeled(
             topic_id,
             &state.identity.identity,
             request.body,
+            request.language,
+            request.adult_content,
             now,
             &state.device_keys,
         )

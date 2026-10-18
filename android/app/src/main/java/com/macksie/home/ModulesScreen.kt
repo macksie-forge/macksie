@@ -41,7 +41,7 @@ fun ModulesScreen(onOpen: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = "MODULE LAUNCHER",
+            text = "YOUR MACKSIE APPS · 18 WARDS",
             color = MacksieMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,

@@ -1,4 +1,6 @@
 use crate::{crypto::DeviceKeys, error::AppResult, paths::state_dir};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -240,8 +242,6 @@ pub struct SubmitAppealRequest {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AppealReviewRequest {
     pub result: AppealResult,
-    pub reviewer_identity: String,
-    pub reviewer_title: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -249,12 +249,151 @@ pub struct SignedAppeal {
     pub appeal_id: String,
     pub event_id: String,
     pub appellant_identity: String,
+    #[serde(default)]
+    pub appellant_device_id: String,
+    #[serde(default)]
+    pub appellant_public_key: String,
     pub statement: String,
     pub submitted_at_unix: u64,
+    #[serde(default)]
+    pub signature_version: u8,
     pub result: Option<AppealResult>,
     pub reviewed_by_identity: Option<String>,
+    #[serde(default)]
+    pub reviewed_by_title: Option<String>,
+    #[serde(default)]
+    pub review_device_id: Option<String>,
+    #[serde(default)]
+    pub review_public_key: Option<String>,
     pub reviewed_at_unix: Option<u64>,
+    #[serde(default)]
+    pub review_signature: Option<String>,
     pub signature: String,
+}
+
+#[derive(Serialize)]
+struct AppealReviewProof<'a> {
+    protocol_version: u8,
+    appeal_id: &'a str,
+    event_id: &'a str,
+    result: &'a AppealResult,
+    reviewer_identity: &'a str,
+    reviewer_title: &'a str,
+    reviewer_device_id: &'a str,
+    reviewer_public_key: &'a str,
+    reviewed_at_unix: u64,
+}
+
+#[derive(Serialize)]
+struct AppealSubmissionProof<'a> {
+    protocol_version: u8,
+    appeal_id: &'a str,
+    event_id: &'a str,
+    appellant_identity: &'a str,
+    appellant_device_id: &'a str,
+    appellant_public_key: &'a str,
+    statement: &'a str,
+    submitted_at_unix: u64,
+}
+
+impl SignedAppeal {
+    /// Verify the signed filing and, when present, its signed local review.
+    /// The embedded keys prove record integrity only; identity certification
+    /// and authority checks belong to the node's trust and governance layers.
+    pub fn verify(&self) -> AppResult<()> {
+        if self.signature_version == 2 {
+            let submission_proof = AppealSubmissionProof {
+                protocol_version: self.signature_version,
+                appeal_id: &self.appeal_id,
+                event_id: &self.event_id,
+                appellant_identity: &self.appellant_identity,
+                appellant_device_id: &self.appellant_device_id,
+                appellant_public_key: &self.appellant_public_key,
+                statement: &self.statement,
+                submitted_at_unix: self.submitted_at_unix,
+            };
+            verify_appeal_proof(
+                &self.appellant_public_key,
+                &self.signature,
+                &serde_json::to_vec(&submission_proof)
+                    .map_err(|error| format!("Appeal serialization error: {error}"))?,
+            )?;
+        }
+
+        if let Some(result) = &self.result {
+            let reviewer_identity = self
+                .reviewed_by_identity
+                .as_deref()
+                .ok_or_else(|| "Appeal review is missing reviewer identity".to_string())?;
+            let reviewer_title = self
+                .reviewed_by_title
+                .as_deref()
+                .ok_or_else(|| "Appeal review is missing reviewer title".to_string())?;
+            let reviewer_device_id = self
+                .review_device_id
+                .as_deref()
+                .ok_or_else(|| "Appeal review is missing reviewer device".to_string())?;
+            let reviewer_public_key = self
+                .review_public_key
+                .as_deref()
+                .ok_or_else(|| "Appeal review is missing reviewer key".to_string())?;
+            let reviewed_at_unix = self
+                .reviewed_at_unix
+                .ok_or_else(|| "Appeal review is missing review time".to_string())?;
+            let Some(review_signature) = self.review_signature.as_deref() else {
+                if self.signature_version == 2 {
+                    return Err("Appeal review is missing signature".to_string());
+                }
+                return Ok(());
+            };
+            let review_proof = AppealReviewProof {
+                protocol_version: 1,
+                appeal_id: &self.appeal_id,
+                event_id: &self.event_id,
+                result,
+                reviewer_identity,
+                reviewer_title,
+                reviewer_device_id,
+                reviewer_public_key,
+                reviewed_at_unix,
+            };
+            verify_appeal_proof(
+                reviewer_public_key,
+                review_signature,
+                &serde_json::to_vec(&review_proof)
+                    .map_err(|error| format!("Appeal review serialization error: {error}"))?,
+            )?;
+        } else if self.signature_version == 2
+            && (self.reviewed_by_identity.is_some()
+                || self.reviewed_by_title.is_some()
+                || self.review_device_id.is_some()
+                || self.review_public_key.is_some()
+                || self.reviewed_at_unix.is_some()
+                || self.review_signature.is_some())
+        {
+            return Err("Unreviewed appeal contains review metadata".to_string());
+        }
+        Ok(())
+    }
+}
+
+fn verify_appeal_proof(public_key: &str, signature: &str, proof: &[u8]) -> AppResult<()> {
+    let key_bytes: [u8; 32] = STANDARD
+        .decode(public_key)
+        .map_err(|error| format!("Invalid appeal public key: {error}"))?
+        .try_into()
+        .map_err(|_| "Appeal public key must contain 32 bytes".to_string())?;
+    let verifying_key = VerifyingKey::from_bytes(&key_bytes)
+        .map_err(|error| format!("Invalid appeal public key: {error}"))?;
+    let signature = Signature::from_slice(
+        &STANDARD
+            .decode(signature)
+            .map_err(|error| format!("Invalid appeal signature encoding: {error}"))?,
+    )
+    .map_err(|error| format!("Invalid appeal signature: {error}"))?;
+    verifying_key
+        .verify_strict(proof, &signature)
+        .map_err(|_| "Appeal signature verification failed".to_string())
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -907,6 +1046,11 @@ impl AppealStore {
         } else {
             Vec::new()
         };
+        for appeal in &appeals {
+            if appeal.signature_version == 2 || appeal.review_signature.is_some() {
+                appeal.verify()?;
+            }
+        }
         Ok(Self {
             path,
             appeals: Mutex::new(appeals),
@@ -917,8 +1061,15 @@ impl AppealStore {
         &self,
         request: SubmitAppealRequest,
         identity: &str,
+        device_id: &str,
         keys: &DeviceKeys,
     ) -> AppResult<SignedAppeal> {
+        if request.event_id.trim().is_empty() {
+            return Err("A moderation event ID is required".to_string());
+        }
+        if request.statement.trim().is_empty() || request.statement.len() > 16 * 1024 {
+            return Err("Appeal statements must contain 1 to 16384 UTF-8 bytes".to_string());
+        }
         let now = now_unix()?;
         let appeal_id = Uuid::new_v4().to_string();
 
@@ -926,17 +1077,34 @@ impl AppealStore {
             appeal_id,
             event_id: request.event_id,
             appellant_identity: identity.to_string(),
+            appellant_device_id: device_id.to_string(),
+            appellant_public_key: keys.public_key_base64(),
             statement: request.statement,
             submitted_at_unix: now,
+            signature_version: 2,
             result: None,
             reviewed_by_identity: None,
+            reviewed_by_title: None,
+            review_device_id: None,
+            review_public_key: None,
             reviewed_at_unix: None,
+            review_signature: None,
             signature: String::new(),
         };
 
-        let appeal_bytes =
-            serde_json::to_vec(&appeal).map_err(|e| format!("Serialization error: {e}"))?;
-        let signature = keys.sign_base64(&appeal_bytes);
+        let proof = AppealSubmissionProof {
+            protocol_version: 2,
+            appeal_id: &appeal.appeal_id,
+            event_id: &appeal.event_id,
+            appellant_identity: &appeal.appellant_identity,
+            appellant_device_id: &appeal.appellant_device_id,
+            appellant_public_key: &appeal.appellant_public_key,
+            statement: &appeal.statement,
+            submitted_at_unix: appeal.submitted_at_unix,
+        };
+        let proof_bytes = serde_json::to_vec(&proof)
+            .map_err(|error| format!("Appeal serialization error: {error}"))?;
+        let signature = keys.sign_base64(&proof_bytes);
 
         let signed = SignedAppeal {
             signature,
@@ -947,12 +1115,26 @@ impl AppealStore {
             .appeals
             .lock()
             .map_err(|_| "Appeals lock failed".to_string())?;
+        if appeals.iter().any(|existing| {
+            existing.event_id == signed.event_id
+                && existing.appellant_identity == signed.appellant_identity
+        }) {
+            return Err("An appeal has already been filed for this notice".to_string());
+        }
         appeals.push(signed.clone());
         save_appeals(&self.path, &appeals)?;
         Ok(signed)
     }
 
-    pub fn review(&self, appeal_id: &str, request: AppealReviewRequest) -> AppResult<SignedAppeal> {
+    pub fn review(
+        &self,
+        appeal_id: &str,
+        request: AppealReviewRequest,
+        reviewer_identity: &str,
+        reviewer_title: &str,
+        reviewer_device_id: &str,
+        keys: &DeviceKeys,
+    ) -> AppResult<SignedAppeal> {
         let now = now_unix()?;
         let mut appeals = self
             .appeals
@@ -968,12 +1150,34 @@ impl AppealStore {
             return Err("Appeal already reviewed".to_string());
         }
 
-        appeals[index].result = Some(request.result);
-        appeals[index].reviewed_by_identity = Some(request.reviewer_identity);
-        appeals[index].reviewed_at_unix = Some(now);
-        let result = appeals[index].clone();
-        save_appeals(&self.path, &appeals)?;
-        Ok(result)
+        let mut reviewed = appeals[index].clone();
+        reviewed.result = Some(request.result.clone());
+        reviewed.reviewed_by_identity = Some(reviewer_identity.to_string());
+        reviewed.reviewed_by_title = Some(reviewer_title.to_string());
+        reviewed.review_device_id = Some(reviewer_device_id.to_string());
+        let reviewer_public_key = keys.public_key_base64();
+        reviewed.review_public_key = Some(reviewer_public_key.clone());
+        reviewed.reviewed_at_unix = Some(now);
+        let proof = AppealReviewProof {
+            protocol_version: 1,
+            appeal_id: &reviewed.appeal_id,
+            event_id: &reviewed.event_id,
+            result: &request.result,
+            reviewer_identity,
+            reviewer_title,
+            reviewer_device_id,
+            reviewer_public_key: &reviewer_public_key,
+            reviewed_at_unix: now,
+        };
+        let proof_bytes = serde_json::to_vec(&proof)
+            .map_err(|error| format!("Appeal review serialization error: {error}"))?;
+        reviewed.review_signature = Some(keys.sign_base64(&proof_bytes));
+
+        let mut next = appeals.clone();
+        next[index] = reviewed.clone();
+        save_appeals(&self.path, &next)?;
+        *appeals = next;
+        Ok(reviewed)
     }
 
     pub fn list(&self) -> AppResult<Vec<SignedAppeal>> {
@@ -1728,6 +1932,7 @@ mod tests {
                     statement: "I did not spam".to_string(),
                 },
                 "spammer.macksie.com",
+                "appeal-device",
                 &keys,
             )
             .expect("submit appeal");
@@ -1741,9 +1946,11 @@ mod tests {
                 &appeal.appeal_id,
                 AppealReviewRequest {
                     result: AppealResult::Overturned,
-                    reviewer_identity: "maxwell.macksie.com".to_string(),
-                    reviewer_title: "Crown".to_string(),
                 },
+                "maxwell.macksie.com",
+                "Local Court reviewer",
+                "test-device",
+                &keys,
             )
             .expect("review appeal");
 
@@ -1766,6 +1973,7 @@ mod tests {
                     statement: "Appeal".to_string(),
                 },
                 "alice.macksie.com",
+                "appeal-device",
                 &keys,
             )
             .expect("submit");
@@ -1775,9 +1983,11 @@ mod tests {
                 &appeal.appeal_id,
                 AppealReviewRequest {
                     result: AppealResult::Upheld,
-                    reviewer_identity: "maxwell.macksie.com".to_string(),
-                    reviewer_title: "Crown".to_string(),
                 },
+                "maxwell.macksie.com",
+                "Local Court reviewer",
+                "test-device",
+                &keys,
             )
             .expect("first review");
 
@@ -1786,9 +1996,11 @@ mod tests {
                 &appeal.appeal_id,
                 AppealReviewRequest {
                     result: AppealResult::Overturned,
-                    reviewer_identity: "maxwell.macksie.com".to_string(),
-                    reviewer_title: "Crown".to_string(),
                 },
+                "maxwell.macksie.com",
+                "Local Court reviewer",
+                "test-device",
+                &keys,
             )
             .expect_err("second review must fail");
 
@@ -1816,6 +2028,7 @@ mod tests {
                     statement: "Persist test".to_string(),
                 },
                 "alice.macksie.com",
+                "appeal-device",
                 &keys,
             )
             .expect("submit");

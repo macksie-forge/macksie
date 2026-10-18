@@ -5,6 +5,9 @@ This repository contains the technical documentation for the Macksie protocol, a
 ## Start here
 - [MACKSIE_CONTEXT.md](MACKSIE_CONTEXT.md) - Project context, Ward list, AI strategy, and architecture overview.
 - [MACKSIE_CHARTER.md](MACKSIE_CHARTER.md) - Founding Charter — immutable genesis.
+- [MACKSIE_CONTENT_AND_COMMUNITY_RULES.md](MACKSIE_CONTENT_AND_COMMUNITY_RULES.md) - Private content, publishing, rights reports, and community moderation boundaries.
+- [MACKSIE_CREATOR_AND_ADULT_MEDIA_PLAN.md](MACKSIE_CREATOR_AND_ADULT_MEDIA_PLAN.md) - Creator-owned media, language/adult filters, adult publishing safeguards, and payment gates.
+- [MACKSIE_VALUE_EXCHANGE_PLAN.md](MACKSIE_VALUE_EXCHANGE_PLAN.md) - Creator pricing, payment architecture, release order, and dependencies.
 - [DEVELOPER.md](DEVELOPER.md) - Developer setup, workflows, and core principles.
 
 ## Protocol

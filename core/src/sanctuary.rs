@@ -1,5 +1,5 @@
 use crate::error::AppResult;
-use crate::paths::{state_dir, write_private_file};
+use crate::paths::{state_dir, write_private_file, write_private_file_atomic};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -74,9 +74,68 @@ struct SanctuaryFile {
     policies: Vec<SanctuaryPolicy>,
 }
 
+#[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
+pub struct SanctuaryFeedPreferences {
+    /// Empty means all Plaza topics; otherwise the feed is limited to these IDs.
+    pub included_topic_ids: Vec<String>,
+    pub muted_authors: Vec<String>,
+    pub muted_phrases: Vec<String>,
+    /// Restrict the private view to these author-selected language labels.
+    /// Empty means all languages, including unlabeled posts.
+    #[serde(default)]
+    pub included_languages: Vec<String>,
+    /// Content warnings are hidden by default in the personal view.
+    #[serde(default = "default_hide_adult_content")]
+    pub hide_adult_content: bool,
+}
+
+fn default_hide_adult_content() -> bool { true }
+
+impl Default for SanctuaryFeedPreferences {
+    fn default() -> Self {
+        Self {
+            included_topic_ids: Vec::new(),
+            muted_authors: Vec::new(),
+            muted_phrases: Vec::new(),
+            included_languages: Vec::new(),
+            hide_adult_content: true,
+        }
+    }
+}
+
+impl SanctuaryFeedPreferences {
+    pub fn validate(&self) -> AppResult<()> {
+        if self.included_topic_ids.len() > 100
+            || self.included_languages.len() > 30
+            || self.muted_authors.len() > 500
+            || self.muted_phrases.len() > 100
+        {
+            return Err("Sanctuary feed preference limit exceeded".to_string());
+        }
+        for (label, values, max_bytes) in [
+            ("topic ID", &self.included_topic_ids, 256usize),
+            ("muted author", &self.muted_authors, 256usize),
+            ("muted phrase", &self.muted_phrases, 200usize),
+            ("language", &self.included_languages, 35usize),
+        ] {
+            if values
+                .iter()
+                .any(|value| value.trim().is_empty() || value.len() > max_bytes)
+            {
+                return Err(format!(
+                    "Sanctuary {label} must be nonempty and at most {max_bytes} bytes"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 pub struct SanctuaryStore {
     path: PathBuf,
+    feed_path: PathBuf,
     policies: Mutex<Vec<SanctuaryPolicy>>,
+    feed_preferences: Mutex<SanctuaryFeedPreferences>,
 }
 
 pub fn load_sanctuary_store(base_dir: Option<&Path>) -> AppResult<SanctuaryStore> {
@@ -94,11 +153,51 @@ impl SanctuaryStore {
         } else {
             SanctuaryFile::default()
         };
+        let feed_path = path.with_file_name(format!(
+            "{}.feed.json",
+            path.file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or("sanctuary")
+        ));
+        let feed_preferences = if feed_path.exists() {
+            let data = std::fs::read_to_string(&feed_path)
+                .map_err(|error| format!("Could not read {}: {error}", feed_path.display()))?;
+            serde_json::from_str::<SanctuaryFeedPreferences>(&data)
+                .map_err(|error| format!("Could not parse {}: {error}", feed_path.display()))?
+        } else {
+            SanctuaryFeedPreferences::default()
+        };
+        feed_preferences.validate()?;
 
         Ok(Self {
             path,
+            feed_path,
             policies: Mutex::new(file.policies),
+            feed_preferences: Mutex::new(feed_preferences),
         })
+    }
+
+    pub fn feed_preferences(&self) -> AppResult<SanctuaryFeedPreferences> {
+        self.feed_preferences
+            .lock()
+            .map(|preferences| preferences.clone())
+            .map_err(|_| "Sanctuary feed preference lock failed".to_string())
+    }
+
+    pub fn set_feed_preferences(
+        &self,
+        preferences: SanctuaryFeedPreferences,
+    ) -> AppResult<SanctuaryFeedPreferences> {
+        preferences.validate()?;
+        let encoded = serde_json::to_vec_pretty(&preferences)
+            .map_err(|error| format!("Could not serialize Sanctuary feed preferences: {error}"))?;
+        let mut current = self
+            .feed_preferences
+            .lock()
+            .map_err(|_| "Sanctuary feed preference lock failed".to_string())?;
+        write_private_file_atomic(&self.feed_path, [encoded.as_slice(), b"\n"].concat())?;
+        *current = preferences.clone();
+        Ok(preferences)
     }
 
     fn save(&self) -> AppResult<()> {

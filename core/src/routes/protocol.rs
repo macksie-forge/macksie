@@ -55,16 +55,16 @@ fn ward_capabilities() -> Vec<WardCapability> {
         ("beacon", WardStatus::Progress),
         ("harp", WardStatus::Progress),
         ("ivy", WardStatus::Progress),
-        ("treasury", WardStatus::Foretold),
+        ("treasury", WardStatus::Progress),
         ("patronage", WardStatus::Foretold),
         ("faire", WardStatus::Foretold),
         ("guild", WardStatus::Progress),
         ("melee", WardStatus::Progress),
         ("sentinel", WardStatus::Progress),
         ("chronicle", WardStatus::Progress),
-        // The external git service is real; this node's Forge integration is
-        // not complete, so a signed node manifest must not call it live.
-        ("forge", WardStatus::Progress),
+        // Git hosting is a separate service, not an installed extension or
+        // package catalog. This node has no Forge extension runtime yet.
+        ("forge", WardStatus::Foretold),
     ]
     .into_iter()
     .map(|(ward, status)| WardCapability {
@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(capabilities[0].status, WardStatus::Live);
         assert_eq!(capabilities[1].status, WardStatus::Live);
         assert_eq!(capabilities[9].status, WardStatus::Progress);
-        assert_eq!(capabilities[10].status, WardStatus::Foretold);
-        assert_eq!(capabilities[17].status, WardStatus::Progress);
+        assert_eq!(capabilities[10].status, WardStatus::Progress);
+        assert_eq!(capabilities[17].status, WardStatus::Foretold);
     }
 }

@@ -125,10 +125,10 @@ export default function ComPage() {
   const currentKey = contacts.find((entry) => entry.identity === selected);
 
   return (
-    <MacksieShell activeWard="herald" className="com-page" identity={state.identity} nodeName={state.identity?.node_name || state.device?.device_name} online={online} peerCount={Array.isArray(state.mesh) ? state.mesh.length : 0} onRefresh={refresh} title="Com">
+    <MacksieShell activeWard="com" className="com-page" identity={state.identity} nodeName={state.identity?.node_name || state.device?.device_name} online={online} peerCount={Array.isArray(state.mesh) ? state.mesh.length : 0} onRefresh={refresh} title="Com">
       <div className="com-workspace">
         <aside className="com-conversations">
-          <header><div><small>HERALD / COM</small><h1>Messages</h1></div><button type="button" aria-label="New conversation" onClick={() => setSelected("")}><FiPlus /></button></header>
+          <header><div><small>COM · SHARED COMMUNICATION</small><h1>Messages</h1></div><button type="button" aria-label="New conversation" onClick={() => setSelected("")}><FiPlus /></button></header>
           <label className="com-search"><FiSearch /><input type="search" placeholder="Find a person" disabled aria-label="Conversation search is in development" /></label>
           <div className="com-key-state">
             <FiKey /><span><strong>Device exchange key</strong><small>{Array.isArray(state.keys) && state.keys.some((key) => key.identity === state.identity?.identity) ? "Published" : "Not published"}</small></span>

@@ -21,7 +21,7 @@ use getrandom::{
     SysRng,
     rand_core::{Rng, UnwrapErr},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     net::{IpAddr, UdpSocket},
@@ -44,6 +44,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/identity", get(get_identity))
         .route("/api/v1/device", get(get_device))
         .route("/api/v1/network", get(get_network))
+        .route("/api/v1/continuity/status", get(get_continuity_status))
         .route("/api/v1/node/status", get(get_node_status))
         .route("/api/v1/notifications", get(list_notifications))
         .route(
@@ -67,6 +68,34 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/iptv", get(iptv_root))
         .route("/api/v1/iptv/catalog", post(iptv_catalog))
         .with_state(state)
+}
+
+#[derive(Debug, Serialize)]
+struct ContinuityStatus {
+    sibling_count: usize,
+    siblings: Vec<ContinuitySibling>,
+}
+
+#[derive(Debug, Serialize)]
+struct ContinuitySibling {
+    device_id: String,
+    address: String,
+}
+
+async fn get_continuity_status(State(state): State<Arc<AppState>>) -> Json<ContinuityStatus> {
+    let siblings: Vec<ContinuitySibling> = state
+        .sibling_cache
+        .snapshot()
+        .into_iter()
+        .map(|sibling| ContinuitySibling {
+            device_id: sibling.device_id,
+            address: sibling.address,
+        })
+        .collect();
+    Json(ContinuityStatus {
+        sibling_count: siblings.len(),
+        siblings,
+    })
 }
 
 /// The deliberately small subset of this module's routes reachable from the
@@ -118,6 +147,10 @@ async fn lan_root() -> Response {
 /// crosses into JavaScript. The only path that still injects a token is the
 /// debug-only `--dev-dashboard` launch flow (see `auth::AuthState`).
 fn secured_html(page: &str, token: Option<&str>) -> Response {
+    secured_html_with_media(page, token, false)
+}
+
+fn secured_html_with_media(page: &str, token: Option<&str>, provider_media: bool) -> Response {
     let mut nonce_bytes = [0_u8; 18];
     UnwrapErr(SysRng).fill_bytes(&mut nonce_bytes);
     let nonce = STANDARD.encode(nonce_bytes);
@@ -134,10 +167,14 @@ fn secured_html(page: &str, token: Option<&str>) -> Response {
         .replace("<script>", &format!("<script nonce=\"{nonce}\">"))
         .replace("<style>", &format!("<style nonce=\"{nonce}\">"));
 
+    let media_src = if provider_media { "'self' blob: http: https:" } else { "'self' blob:" };
+    let image_src = if provider_media { "'self' data: blob: http: https:" } else { "'self' data: blob:" };
+    let connect_src = if provider_media { "'self' http: https:" } else { "'self'" };
+    let script_src = if provider_media { format!("'nonce-{nonce}' https://cdn.jsdelivr.net") } else { format!("'nonce-{nonce}'") };
     let policy = format!(
-        "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; \
-         img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; \
-         media-src 'self' blob:; object-src 'none'; base-uri 'none'; \
+        "default-src 'none'; script-src {script_src}; style-src 'nonce-{nonce}'; \
+         img-src {image_src}; connect-src {connect_src}; font-src 'self'; \
+         media-src {media_src}; object-src 'none'; base-uri 'none'; \
          form-action 'self'; frame-ancestors 'none'"
     );
     let mut headers = HeaderMap::new();
@@ -277,7 +314,22 @@ async fn iptv_root(
         .filter(|presented| state.auth.consume_dev_launch(presented))
         .map(|_| state.auth.token());
 
-    secured_html(IPTV_HTML, bearer.as_ref().map(AuthToken::as_str))
+    let mut response = secured_html_with_media(IPTV_HTML, bearer.as_ref().map(AuthToken::as_str), true);
+    // Browser playback needs a cookie because exposing the long-lived Core
+    // bearer token to page JavaScript would weaken the local API boundary.
+    // This random credential is HttpOnly, SameSite strict, short-lived, and
+    // accepted only on /api/v1/iptv/catalog.
+    match state.auth.create_iptv_session() {
+        Ok(session) => {
+            if let Ok(value) = HeaderValue::from_str(&format!(
+                "macksie_iptv_session={session}; HttpOnly; SameSite=Strict; Path=/api/v1/iptv; Max-Age=1800"
+            )) {
+                response.headers_mut().insert(header::SET_COOKIE, value);
+            }
+        }
+        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response(),
+    }
+    response
 }
 
 async fn iptv_catalog(

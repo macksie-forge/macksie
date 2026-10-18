@@ -25,6 +25,7 @@ use crate::{error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use getrandom::fill;
 use std::{
+    collections::HashMap,
     fs,
     fs::OpenOptions,
     io::Write,
@@ -123,6 +124,9 @@ pub struct AuthState {
     /// run. `None` in every production process: only a debug build can put
     /// a value here (see [`AuthState::enable_dev_dashboard`]).
     dev_launch: Mutex<Option<DevLaunch>>,
+    /// Short-lived, route-scoped sessions for the IPTV WebView. These do not
+    /// authorize the rest of the local API.
+    iptv_sessions: Mutex<HashMap<String, u64>>,
 }
 
 /// A single-use, short-lived credential that lets the browser dashboard
@@ -186,6 +190,7 @@ impl AuthState {
                 recent_failures: AtomicU64::new(0),
                 window_start: Mutex::new(now_seconds()),
                 dev_launch: Mutex::new(None),
+                iptv_sessions: Mutex::new(HashMap::new()),
             });
         }
 
@@ -203,6 +208,7 @@ impl AuthState {
             recent_failures: AtomicU64::new(0),
             window_start: Mutex::new(now_seconds()),
             dev_launch: Mutex::new(None),
+            iptv_sessions: Mutex::new(HashMap::new()),
         })
     }
 
@@ -264,6 +270,30 @@ impl AuthState {
     /// Verifies a request's `Authorization` header against the current token.
     pub fn verify_header(&self, header: Option<&str>) -> bool {
         self.token().verify_header(header)
+    }
+
+    /// Creates a 30-minute browser credential scoped only to the IPTV
+    /// catalog route. Call only from the bearer-authenticated IPTV page.
+    pub fn create_iptv_session(&self) -> AppResult<String> {
+        let token = AuthToken::generate()?.value;
+        let now = now_seconds();
+        let mut sessions = self.iptv_sessions.lock().expect("IPTV session lock");
+        sessions.retain(|_, expires| *expires > now);
+        if sessions.len() >= 512
+            && let Some(oldest) = sessions.iter().min_by_key(|(_, expires)| *expires).map(|(token, _)| token.clone())
+        {
+            sessions.remove(&oldest);
+        }
+        sessions.insert(token.clone(), now.saturating_add(30 * 60));
+        Ok(token)
+    }
+
+    /// Accepts a scoped IPTV session only while its short expiry is valid.
+    pub fn verify_iptv_session(&self, token: &str) -> bool {
+        let now = now_seconds();
+        let mut sessions = self.iptv_sessions.lock().expect("IPTV session lock");
+        sessions.retain(|_, expires| *expires > now);
+        sessions.get(token).is_some_and(|expires| *expires > now)
     }
 
     /// Replaces the token with a fresh one and persists it at 0600. The old

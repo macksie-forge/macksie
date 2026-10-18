@@ -23,6 +23,7 @@ use std::{
 use uuid::Uuid;
 
 pub const PLAZA_PROTOCOL_VERSION: u8 = 1;
+pub const PLAZA_POST_PROTOCOL_VERSION: u8 = 2;
 const MAX_TOPIC_NAME_BYTES: usize = 128;
 const MAX_TOPIC_RULES_BYTES: usize = 8 * 1024;
 const MAX_POST_BODY_BYTES: usize = 16 * 1024;
@@ -104,6 +105,13 @@ pub struct SignedPost {
     pub topic_id: String,
     pub author_identity: String,
     pub body: String,
+    /// Author-selected BCP-47 language label; absent means unlabelled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// Explicit adult-content label. This is a user-facing content warning,
+    /// not an age-verification or legal-compliance signal.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub adult_content: bool,
     pub created_at_unix: u64,
     pub signature: String,
 }
@@ -115,6 +123,10 @@ struct PostProof<'a> {
     topic_id: &'a str,
     author_identity: &'a str,
     body: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<&'a str>,
+    #[serde(skip_serializing_if = "is_false")]
+    adult_content: bool,
     created_at_unix: u64,
 }
 
@@ -126,17 +138,41 @@ impl SignedPost {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<Self> {
+        Self::signed_labeled(topic_id, author_identity, body, None, false, created_at_unix, keys)
+    }
+
+    pub fn signed_labeled(
+        topic_id: String,
+        author_identity: String,
+        body: String,
+        language: Option<String>,
+        adult_content: bool,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<Self> {
         if body.trim().is_empty() || body.len() > MAX_POST_BODY_BYTES {
             return Err(format!(
                 "Post body must be between 1 and {MAX_POST_BODY_BYTES} bytes"
             ));
         }
+        let language = language.map(|value| value.trim().to_ascii_lowercase());
+        if language.as_deref().is_some_and(|value| {
+            value.is_empty()
+                || value.len() > 35
+                || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                || value.starts_with('-')
+                || value.ends_with('-')
+        }) {
+            return Err("Language must be a valid short BCP-47-style label".to_string());
+        }
         let mut post = Self {
-            protocol_version: PLAZA_PROTOCOL_VERSION,
+            protocol_version: if language.is_some() || adult_content { PLAZA_POST_PROTOCOL_VERSION } else { PLAZA_PROTOCOL_VERSION },
             post_id: Uuid::new_v4().to_string(),
             topic_id,
             author_identity,
             body,
+            language,
+            adult_content,
             created_at_unix,
             signature: String::new(),
         };
@@ -160,11 +196,15 @@ impl SignedPost {
             topic_id: &self.topic_id,
             author_identity: &self.author_identity,
             body: &self.body,
+            language: if self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION { self.language.as_deref() } else { None },
+            adult_content: self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION && self.adult_content,
             created_at_unix: self.created_at_unix,
         })
         .map_err(|error| format!("Could not serialize post proof: {error}"))
     }
 }
+
+fn is_false(value: &bool) -> bool { !*value }
 
 /// A distinct "this is trolling" signal — separate from an ordinary
 /// downvote, tracked publicly, played for fun rather than punishment (per
@@ -443,6 +483,19 @@ impl PlazaStore {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<SignedPost> {
+        self.create_post_labeled(topic_id, author_identity, body, None, false, created_at_unix, keys)
+    }
+
+    pub fn create_post_labeled(
+        &self,
+        topic_id: String,
+        author_identity: &str,
+        body: String,
+        language: Option<String>,
+        adult_content: bool,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<SignedPost> {
         {
             let topics = self
                 .topics
@@ -452,10 +505,12 @@ impl PlazaStore {
                 return Err("Topic not found".to_string());
             }
         }
-        let post = SignedPost::signed(
+        let post = SignedPost::signed_labeled(
             topic_id,
             author_identity.to_string(),
             body,
+            language,
+            adult_content,
             created_at_unix,
             keys,
         )?;

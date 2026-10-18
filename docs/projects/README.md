@@ -23,7 +23,7 @@ relay, a fresh opencode session — can pick up a brief cold and execute it.
 | 1 | [01-core-foundation.md](01-core-foundation.md) | coder-1 | 1 | Recovery, CI, shared plumbing, route split |
 | 2 | [02-kin-works.md](02-kin-works.md) | coder-2 | 1 | The 7-step "Kin Works" proof |
 | 3 | [03-core-security.md](03-core-security.md) | coder-3 | 2 | Auth, TLS, filesystem + service hardening |
-| 4 | [04-android-app.md](04-android-app.md) | coder-4 | 1 | Android Companion app |
+| 4 | [04-android-app.md](04-android-app.md) | coder-4 | 1 | Android Macksie Home and Node |
 | 5 | [05-linux-desktop.md](05-linux-desktop.md) | coder-5 | 1 | Tauri Linux desktop app |
 | 6 | [06-macksie-os.md](06-macksie-os.md) | coder-6 | 1 | Macksie OS (Linux ISO) |
 | 7 | [07-continuity-ledger.md](07-continuity-ledger.md) | coder-7 | 3 | Continuity ledger + recovery plane |

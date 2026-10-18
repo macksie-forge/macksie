@@ -14,7 +14,15 @@ She is not another cloud landlord.
 
 She is not a cryptocurrency pretending to be a community.
 
-Macksie is a **personal internet backbone**: one user-owned system for communication, identity, profiles, files, photographs, music, videos, books, payments, applications, backups, relationships, communities, and devices.
+Macksie is a **personal computing environment and cloud**: a home you control for communication, identity, profiles, files, photographs, music, video, publishing, apps, games, relationships, communities, and devices. Manor is the home screen. The eighteen Wards are the apps and workspaces inside it. Your personal internet is the part of that home you choose to share.
+
+On Android, Macksie can be selected as the phone's Home app so Manor becomes
+the launch surface for Macksie and the apps already installed on the phone.
+Android continues to manage those apps, Google Play, permissions, and system
+services. A launcher is Macksie's way into the phone, not a claim that an
+ordinary Android app replaces its operating system. See
+`docs/product/MACKSIE_PERSONAL_COMPUTING_VISION.md` for the product boundary
+and rollout recommendation.
 
 Your identity belongs to you.
 
@@ -296,9 +304,11 @@ The relationship remains between people.
 
 ### Your Home on the Internet
 
-Manor is your private home and public identity.
+Manor is your private home, app launcher, and public identity.
 
-It contains your profile, devices, relationships, work, storefront, memberships, security state, and entrances to every other Ward.
+It contains your profile, devices, relationships, work, storefront,
+memberships, security state, phone and desktop app entry points, and entrances
+to every other Ward.
 
 A Manor can be simple or completely customized. It can feel like a personal website, a creator headquarters, a family home, a studio, or a business.
 
@@ -362,9 +372,9 @@ Creators can privately store unfinished work and publish selected files without 
 
 ### Safety Without Surveillance
 
-Sanctuary provides spaces with stronger protections against harassment, abuse, intimidation, and cruelty.
+Sanctuary is a user-controlled kindness feed and a home for communities that want stronger protections against harassment, abuse, intimidation, and cruelty.
 
-Each Sanctuary can define its purpose and governance without imposing those rules on every other Ward.
+The feed can show posts people mark for Sanctuary, opted-in accounts, and selected good-news sources. A post flagged as unkind leaves the Sanctuary view; it is not automatically deleted from Macksie. Each community can set its own purpose and governance without imposing those rules on every other Ward.
 
 **Lightning in Sanctuary:** Communities can voluntarily fund trained moderators, support workers, private groups, accessibility services, and protective infrastructure. Distress itself is never turned into a product.
 
@@ -512,7 +522,7 @@ Melee is built around play and skill—not predatory gambling mechanics.
 
 Sentinel protects identities, devices, permissions, communities, and the Keep itself.
 
-It handles security alerts, moderation systems, trust reviews, abuse reports, access logs, and defensive tools.
+It handles security alerts, moderation systems, trust reviews, abuse reports, access logs, and defensive tools. Reports lead to a review queue and scoped actions with an audit trail. Sentinel does not monitor ordinary people or turn home cameras into a Macksie feature.
 
 Sentinel watches the system—not ordinary people.
 
@@ -642,7 +652,9 @@ Both can participate in relationships, grants, payments, content, and continuity
 
 Public profiles remain accessible through ordinary web browsers.
 
-The future Macksie OS will allow an entire computer to become the Keep, but the desktop application comes first.
+The desktop home and optional Android launcher bring Macksie into the
+computers people already use. The dedicated Linux Macksie OS image extends
+that idea into a system designed to run the Keep as its own service.
 
 Everything must work on one device before it works on two.
 

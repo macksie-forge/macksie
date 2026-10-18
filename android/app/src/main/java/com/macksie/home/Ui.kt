@@ -197,7 +197,7 @@ fun SyncChip(label: String, state: SyncStateKind = syncStateKind(label)) {
 
 /**
  * The five permanent shell destinations, per MACKSIE_FINAL_VISION_V1.md:
- *   Home (Manor) | Modules | Macksie mark | Messages (Com) | Profile (Portrait)
+ *   Home (Manor) | Apps (Wards) | Macksie mark | Messages (Com) | Profile (Portrait)
  *
  * Uses Material3 NavigationBar instead of raw Text glyphs so it gains
  * proper accessibility semantics, touch targets, and ripple behaviour.
@@ -213,9 +213,9 @@ enum class MacksieDestination(
         contentDescription = "Home — Manor",
     ),
     MODULES(
-        label = "Modules",
+        label = "Apps",
         icon = Icons.Filled.Apps,
-        contentDescription = "All 18 Wards",
+        contentDescription = "Apps — all 18 Macksie Wards",
     ),
     MACKSIE(
         label = "",           // no label — crest icon only in centre

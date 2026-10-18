@@ -1,76 +1,78 @@
 /* ============================================================
    Macksie Design Tokens — canonical source of truth
-   Matches: docs/MACKSIE_FINAL_VISION_V1.md visual contract
+   Midnight surfaces, a mint portal mark, and clear state colors
    All surfaces (web, linux-app, OS) must import or copy these
    ============================================================ */
 
 :root {
   color-scheme: dark;
+  --m-violet: #aaa0ff;
+  --m-glow: 0 18px 50px rgba(0,0,0,.28);
 
   /* --- canvas --- */
-  --m-black:         #050606;   /* base canvas, everywhere */
-  --m-ink:           #080704;   /* deepest ink (text on light) */
-  --m-panel:         #0b0d0d;   /* raised cards, rail, topbar */
-  --m-panel-raised:  #141412;   /* double-raised panels */
+  --m-black:         #080b13;   /* base canvas, everywhere */
+  --m-ink:           #111625;   /* deepest ink (text on light) */
+  --m-panel:         #101624;   /* raised cards, rail, topbar */
+  --m-panel-raised:  #182134;   /* double-raised panels */
 
-  /* --- gold (only primary action color) --- */
-  --m-gold:          #f5b916;   /* flag gold — borders, active, actions */
-  --m-gold-bright:   #ffd44a;   /* hover, focus ring, pressed */
-  --m-gold-dim:      rgba(245, 185, 22, 0.25);  /* hairline borders */
-  --m-gold-mid:      rgba(245, 185, 22, 0.58);  /* stronger borders */
+  /* --- portal mint (legacy token names retained for compatibility) --- */
+  --m-gold:          #92e8ca;   /* borders, active states, primary actions */
+  --m-gold-bright:   #c1ffe9;   /* hover, focus ring, pressed */
+  --m-gold-dim:      rgba(146, 232, 202, 0.19);  /* hairline borders */
+  --m-gold-mid:      rgba(146, 232, 202, 0.52);  /* stronger borders */
 
   /* --- aliases kept for CSS var compatibility --- */
   --m-line:          var(--m-gold-dim);
   --m-line-strong:   var(--m-gold-mid);
 
   /* --- text --- */
-  --m-parchment:     #eee4ca;   /* primary body text (spec: warm parchment) */
-  --m-cream:         #eee4ca;   /* alias — same value, keep both names */
-  --m-paper-ink:     #17140e;   /* text rendered on parchment surfaces */
-  --m-muted:         #8d8674;   /* secondary labels, timestamps, metadata */
+  --m-parchment:     #edf2fb;   /* primary body text */
+  --m-cream:         #edf2fb;   /* alias — same value, keep both names */
+  --m-paper-ink:     #111625;   /* text rendered on parchment surfaces */
+  --m-muted:         #9aa8bc;   /* secondary labels, timestamps, metadata */
 
   /* --- state colors — always paired with text, never color-only --- */
-  --m-green:         #68d477;   /* verified / healthy / online */
-  --m-amber:         #dc922a;   /* pending / degraded / queued */
-  --m-red:           #b7594b;   /* failed / revoked / error */
-  --m-wax:           #9d2418;   /* deep danger / wax seal */
+  --m-green:         #92e8ca;   /* verified / healthy / online */
+  --m-amber:         #f5bd78;   /* pending / degraded / queued */
+  --m-red:           #ff8e9b;   /* failed / revoked / error */
+  --m-wax:           #c84c68;   /* deep danger / wax seal */
 
   /* --- typography --- */
-  /* Serif: Ward names, proclamation headers ONLY */
-  --m-serif: Georgia, "Times New Roman", serif;
+  /* Display face */
+  --m-serif: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   /* Mono: protocol data, addresses, timestamps, status labels, control labels */
   --m-mono:  "IBM Plex Mono", "Roboto Mono", "DejaVu Sans Mono", monospace;
   /* Sans: conversational content, body copy */
   --m-sans:  Inter, ui-sans-serif, system-ui, sans-serif;
 
   /* --- geometry --- */
-  --m-radius:        4px;       /* panels, cards, buttons — small, never soft */
-  --m-radius-lg:     6px;       /* only for large focal panels */
+  --m-radius:        12px;       /* panels, cards, buttons — small, never soft */
+  --m-radius-lg:     20px;       /* only for large focal panels */
 
   /* --- shell dimensions --- */
   --m-rail-width:    204px;
   --m-topbar-height: 64px;
   --m-dock-height:   66px;
 
-  /* --- Ward accent palette (subordinate to gold, never replace brand) --- */
-  --m-accent-manor:     #7d6fa0;  /* violet */
-  --m-accent-plaza:     #69a87f;  /* green */
-  --m-accent-herald:    #c99b62;  /* ochre */
-  --m-accent-portrait:  #ba7987;  /* rose */
-  --m-accent-court:     #85869b;  /* steel/lilac */
-  --m-accent-vault:     #4c7fa7;  /* blue */
-  --m-accent-sanctuary: #709271;  /* teal */
-  --m-accent-beacon:    #72a3cd;  /* cyan */
-  --m-accent-harp:      #a07a5a;  /* amber-brown */
-  --m-accent-ivy:       #6a9a6a;  /* forest */
-  --m-accent-treasury:  #c7a765;  /* gold */
-  --m-accent-patronage: #a07090;  /* mauve */
-  --m-accent-faire:     #b08060;  /* terracotta */
-  --m-accent-guild:     #5e9690;  /* teal */
-  --m-accent-melee:     #8a6a3a;  /* bronze */
-  --m-accent-sentinel:  #7a7a8a;  /* grey-blue */
-  --m-accent-chronicle: #6a8a7a;  /* sage */
-  --m-accent-forge:     #8a7a5a;  /* iron */
+  /* --- Ward accent palette, subordinate to the portal mint --- */
+  --m-accent-manor:     #a89bff;  /* violet */
+  --m-accent-plaza:     #8de0bd;  /* green */
+  --m-accent-herald:    #ffc18a;  /* ochre */
+  --m-accent-portrait:  #ff9eb4;  /* rose */
+  --m-accent-court:     #b6b7ff;  /* steel/lilac */
+  --m-accent-vault:     #83c8ff;  /* blue */
+  --m-accent-sanctuary: #7ee2d0;  /* teal */
+  --m-accent-beacon:    #77d8ef;  /* cyan */
+  --m-accent-harp:      #d9adff;  /* amber-brown */
+  --m-accent-ivy:       #9cdda0;  /* forest */
+  --m-accent-treasury:  #ffd274;  /* gold */
+  --m-accent-patronage: #f2a8d5;  /* mauve */
+  --m-accent-faire:     #ffad8e;  /* terracotta */
+  --m-accent-guild:     #78ddd0;  /* teal */
+  --m-accent-melee:     #ffa77f;  /* bronze */
+  --m-accent-sentinel:  #aebbe2;  /* grey-blue */
+  --m-accent-chronicle: #a8d5bc;  /* sage */
+  --m-accent-forge:     #bdadff;  /* iron */
 
   /* --- focus ring --- */
   --m-focus: 0 0 0 2px var(--m-black), 0 0 0 4px var(--m-gold-bright);
@@ -95,7 +97,7 @@ body {
   margin: 0;
   background: var(--m-black);
   color: var(--m-parchment);
-  font-family: var(--m-mono);
+  font-family: var(--m-sans);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;

@@ -1,7 +1,14 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-08-02 (MegaDesk node claimed, bootstrap fix merged to main)
+**Last updated:** 2026-10-18 (Ward scope reconciliation; Portrait profile persistence added)
 **Branch:** `main`
+
+**Ward scope note (2026-10-18):** Product boundaries follow
+`docs/ALL_WARDS_COMPLETION_PLAN.md`. This is a partial source audit; deploy
+state and end-to-end behavior have not been re-verified. Ward status is about
+the selected Ward purpose, so adjacent Core capabilities do not make an
+unfinished Ward LIVE (for example, Sanctuary account policy is not the
+Sanctuary kindness feed; Com messaging is not Herald publishing).
 
 This document is the single source of truth for what Macksie actually does.
 Every component is marked with one of these exact categories:
@@ -10,7 +17,7 @@ Every component is marked with one of these exact categories:
 |--------|---------|
 | **WORKING AND TESTED** | Code is deployed, exercised in production or realistic tests, and verified by a human |
 | **WORKING LOCALLY** | Code runs on a developer machine but has not been integration-tested or deployed |
-| **PROTOTYPE** | Code compiles, has unit tests, but does not perform real-world operations |
+| **PROTOTYPE** | A substantial feature path exists, but it is incomplete or lacks verified integration/release evidence |
 | **INTERFACE ONLY** | Trait or type definitions exist; no functional implementation |
 | **STUB** | Function signatures exist but return errors or placeholder values |
 | **DESIGN ONLY** | Architecture documents or specs exist; no code |
@@ -107,22 +114,23 @@ Every component is marked with one of these exact categories:
 |------|--------|----------|
 | Manor (dashboard/launcher) | **PROTOTYPE** | Routes exist, basic state reporting |
 | Plaza (public forum) | **WORKING LOCALLY** | `core/src/plaza.rs`, `core/src/routes/plaza.rs` |
-| Herald (publishing) | **STUB** | No functional implementation |
-| Portrait (public profile) | **STUB** | No functional implementation |
+| Herald (publishing, newsletters, RSS) | **PROTOTYPE** | `core/src/herald.rs`, `core/src/routes/herald.rs`, `frontend/src/pages/HeraldPage.jsx` — owner-only signed drafts, publish/unpublish, LAN published records, RSS export, JSON export, and in-app reader for four fixed BBC/Guardian starter feeds through a bounded Core proxy; custom feed subscriptions, public hosting, delivery, payments, moderation, and federation are not connected |
+| Portrait (private/shared photos, biographies, memorials) | **PROTOTYPE** | `frontend/src/pages/PortraitPage.jsx`, `core/src/routes/pic.rs`, `core/src/pic.rs`: public Vault gallery uploads, private albums with exact Kin grants, and locally persisted owner profile; profile audience preference does not publish or share the biography |
 | Vault (encrypted storage) | **WORKING LOCALLY** | `core/src/files.rs` with H-06 encryption |
-| Sanctuary (protected accounts) | **WORKING LOCALLY** | `core/src/sanctuary.rs`, 13 unit tests + HTTP tests (Mimo) |
+| Sanctuary (kindness feed) | **PROTOTYPE** | `frontend/src/pages/SanctuaryPage.jsx`, `core/src/routes/sanctuary.rs`, `core/src/sanctuary.rs` — owner-authenticated local view over signed Plaza posts, with separately persisted topic/author/literal-phrase filters; source posts are not altered; tone detection, sync, reporting/moderation, and release verification remain open |
+| Plaza language/adult labels and personal feed filters | **PROTOTYPE** | Plaza protocol v2 signs author-selected language and adult-content labels; Plaza shows a reveal warning; Sanctuary can hide labeled adult posts and restrict a private feed to selected language tags. Labels are self-reported, not age or rights checks; public adult distribution and payments remain gated |
 | Beacon (mesh discovery) | **PROTOTYPE** | `core/src/mesh.rs` — LAN discovery works, full Beacon network does not |
-| Harp (music) | **WORKING LOCALLY** | `core/src/harp.rs`, `core/src/routes/harp.rs` |
-| Ivy (short video) | **STUB** | No functional implementation |
-| Treasury (Lightning) | **DESIGN ONLY** | No code |
+| Harp (music and podcasts) | **PROTOTYPE** | `core/src/harp.rs`, `core/src/routes/harp.rs`, `frontend/src/pages/HarpPage.jsx` — local signed-track catalog/queue, private Vault audio playback, Podcast Index show/episode discovery and browser player, published value-recipient metadata, and optional attachment to a matching Treasury value block; Podcast Index credentials must be configured on Core; public creator feeds, value payments, and feed rights/reporting operations are not connected |
+| Ivy (video) | **PROTOTYPE** | `core/src/ivy.rs`, `core/src/routes/ivy.rs`, `frontend/src/pages/IvyPage.jsx` — signed v2 video metadata, local upload/playback, 64 MiB per-file, 500-video/4 GiB library, format/duration limits, private-by-default visibility, signed adult label, and explicit LAN publication requiring rights/permission attestation; unknown/adult-labeled items are hidden in the local UI by default; legacy v1 videos without attestation remain locally accessible but are excluded from LAN publishing; attestations and labels do not verify ownership, consent, or age; transcoding, captions, community moderation, formal rights/takedown operations, configurable quota controls, federation, and release proof remain open |
+| Treasury (Lightning and value terms) | **PROTOTYPE** | `core/src/value.rs`, `core/src/routes/treasury.rs`, `frontend/src/pages/TreasuryPage.jsx` — signed v2 creator/collaborator manifests, private/public visibility, persistent local catalog, LAN read surface for explicitly public blocks; embedded key is self-asserted and not identity-certified; no Lightning wallet connection, invoice/payment execution, settlement verification, receipts, cards, or refund flow |
 | Patronage (crowdfunding) | **STUB** | No functional implementation |
 | Faire (marketplace) | **STUB** | No functional implementation |
 | Guild (groups) | **WORKING LOCALLY** | `core/src/guild.rs`, `core/src/routes/guild.rs` |
 | Melee (gaming) | **PROTOTYPE** | `core/src/melee.rs`, sessions + match results + tournaments (Mimo), LAN routes |
-| Sentinel (security) | **STUB** | No functional implementation |
-| Chronicle (timeline) | **PROTOTYPE** | Continuity ledger exists, no Chronicle UI or API |
-| Forge (self-hosted git) | **DESIGN ONLY** | No code |
-| Court (governance) | **PROTOTYPE** | `core/src/governance.rs` — basic proposals/voting |
+| Sentinel (reports and safety review) | **PROTOTYPE** | `core/src/sentinel.rs`, `core/src/routes/sentinel.rs`, `frontend/src/pages/SentinelPage.jsx`, and Bridge report intake — owner-local private report inbox with signed receipt/decision records; no cross-node enforcement, reporter notifications, access review, or release proof. Court accepts appeals against governance notices and records a device-signed local review; keys are self-asserted, moderation authority is not separated by role, and decisions are not propagated across nodes |
+| Chronicle (private, exportable timelines) | **PROTOTYPE** | `frontend/src/pages/ChroniclePage.jsx`, `core/src/routes/chronicle.rs`, `core/src/chronicle.rs` — owner-only signed memories, timeline, JSON export, deletion tombstones; cross-device sync, import/restore, independent signature verification, and release proof remain open |
+| Forge (extension, app, and theme ecosystem) | **DESIGN ONLY** | `frontend/src/pages/ForgePage.jsx` is a truthful catalog preview of the built-in Wards; separate Git hosting is linked distinctly; no extension manifest API, package signing, capability enforcement, sandbox, install/update/rollback, or user-submitted catalog exists |
+| Court (governance) | **PROTOTYPE** | `core/src/governance.rs`, `core/src/routes/governance.rs`, `frontend/src/pages/CourtPage.jsx` — local signed proposals/ballots and appeals restricted to notices for the current identity; new appeal filing and review signatures carry self-asserted device keys and are checked on Core load, while legacy appeal records remain readable without signature verification. Review identity is taken from the Core rather than the request. Key certification, role-separated reviewers, voting eligibility/quorum, a complete secret ballot protocol, and cross-node verification/propagation remain open |
 
 ---
 
@@ -169,7 +177,7 @@ Every component is marked with one of these exact categories:
 
 ---
 
-## Sentinel (Internet Privacy Exit)
+## Privacy Exit (Separate Future Service)
 
 | Component | Status | Evidence |
 |-----------|--------|----------|
@@ -203,7 +211,7 @@ Every component is marked with one of these exact categories:
 | Kotlin MacksieClient | **WORKING LOCALLY** | `android/app/src/main/java/` |
 | Android Keystore integration | **WORKING LOCALLY** | `AndroidKeySecretStore.kt` |
 | Network Security Config | **WORKING LOCALLY** | `android/app/src/main/res/xml/network_security_config.xml` |
-| Full Android UI | **PROTOTYPE** | Basic activity, not feature-complete |
+| Full Android UI | **PROTOTYPE** | `android/app/src/main/java/com/macksie/home/`: Manor, Ward list, messaging/profile screens, and optional HOME intent plus app-drawer implementation; Android app build/device behavior not re-verified in this audit |
 | VpnService (Beacon + Sentinel) | **NOT IMPLEMENTED** | No code |
 
 ## Website (macksie.com)

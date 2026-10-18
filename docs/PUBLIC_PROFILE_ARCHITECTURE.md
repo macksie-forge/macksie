@@ -23,8 +23,48 @@ directly from the identity owner's node.
   infrastructure that owns personal profiles.
 - The central `macksie.com` site may remain online for public information,
   discovery, and node connection instructions — it never hosts personal profiles.
+- Project-owned Ward addresses such as `herald.macksie.com` and
+  `vault.macksie.com` host public product previews from the central site. They
+  are not personal profiles and must be registered as explicit hostnames; do
+  not route them through an identity owner's profile service.
 - The node may run inside a virtual machine or directly on physical hardware.
   In either case, it remains the owner's node.
+
+## Two Views at the Owner's Address
+
+**Product requirement recorded 2026-10-18:** Visiting `name.macksie.com` without
+an owner session shows that person's intentionally public profile. The owner
+signs in at the same address and gets the private home for drafts, personal
+albums, relationships, orders, and controls. Sign-in does not change the page
+seen by other visitors.
+
+This is a requirement, not an implementation claim. The profile API/service
+must enforce it before serving private bytes:
+
+1. Resolve the request to the hostname owner and verify that owner's session.
+   A visitor signed into their own unrelated Macksie identity is still an
+   outside visitor at this hostname.
+2. Without a valid owner session, return only records explicitly marked
+   public. Do not include private data in HTML, JSON boot payloads, preload
+   data, search snippets, or client-side state.
+3. With a valid owner session, serve the owner's private view from the owner's
+   node. Treat logout, session expiry, and revocation as immediate returns to
+   the public view.
+4. If Kin sharing is enabled, a trusted person receives only the exact
+   separately authorized resource. A Kin relationship alone never unlocks
+   the owner's whole private view.
+5. Set `Cache-Control: private, no-store` and `Vary: Cookie` on authenticated
+   responses; configure the edge to bypass cache for every personal hostname
+   and authenticated request. Do not rely on `Vary` alone if the proxy can
+   ignore it. Purge old cached profile pages before enabling private sessions.
+6. Enforce authorization server-side on every API, media, download, order, and
+   preview route. Hiding a button or DOM panel is not access control.
+
+The public profile can display creator-owned offers: free items, tips,
+pay-what-you-want, fixed-price goods, memberships, and commissions. Payment
+status must be verified by the configured rail before any paid item is
+unlocked. See `docs/MACKSIE_VALUE_EXCHANGE_PLAN.md`; payment UI shown on the
+main site is only a preview until those flows exist.
 
 ## Architecture
 
@@ -48,7 +88,8 @@ Macksie Core (Rust, the Keep)
 |-----------|------|------|------|
 | Macksie Core | `core/src/` | 7331 (local), 7332 (LAN) | Protocol engine, identity, health |
 | Public Profile Server | `infra/node-package/public-profile-server` | 8080 (localhost only) | Serves profile HTML + health endpoints |
-| Cloudflare Tunnel | `infra/node-package/cloudflare/` | 443 (public) | Routes `*.macksie.com` to localhost:8080 |
+| Cloudflare Tunnel | `infra/node-package/cloudflare/` | 443 (public) | Routes the owner's explicitly configured identity hostname to localhost:8080 |
+| Ward previews | `web/macksie-com/wards/` | Cloudflare Pages | Serves project-owned public previews from explicit Ward hostnames |
 
 ### Systemd Services
 
@@ -67,15 +108,16 @@ All services:
 - Respect `StartLimitBurst=5` within a 300-second window
 - Depend on `network-online.target` for reliable startup after reboot
 
-## Central vs. Personal Nodes
+## Project and Personal Addresses
 
-| Aspect | Central (`macksie.com`) | Personal (`*.macksie.com`) |
-|--------|------------------------|---------------------------|
-| Hosting | Cloud infrastructure | Owner's physical node |
-| Availability | High (cloud) | Honest (only when node is online) |
-| Content | Project info, discovery | Owner's profile, Wards, identity |
-| Ownership | Macksie project | Individual identity owner |
-| Fallback | N/A | None — intentional |
+| Aspect | Central (`macksie.com`) | Ward (`herald.macksie.com`) | Personal (`name.macksie.com`) |
+|--------|------------------------|----------------------------|-------------------------------|
+| Hosting | Cloudflare Pages | Cloudflare Pages | Owner's physical node |
+| Availability | High (cloud) | High (cloud) | Honest (only when node is online) |
+| Content | Project info and discovery | Public Ward product preview | Owner's public profile and identity |
+| Ownership | Macksie project | Macksie project | Individual identity owner |
+| Routing | Exact project domain | Explicit Ward hostname list | Owner-specific route; never wildcard-hosted by the project site |
+| Fallback | N/A | Central static preview | None — intentional |
 
 ## Profile Server Configuration
 

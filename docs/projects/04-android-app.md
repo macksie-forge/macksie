@@ -1,26 +1,30 @@
-# Project 4 — Android Companion App
+# Project 4 — Android Macksie Home and Node
 
 **Window:** coder-4 · **Wave:** 1 · **Depends on:** P1 (CI job only)
-**Status:** IN PROGRESS (embedded Core scaffolded; UI flows open)
+**Status:** IN PROGRESS (embedded Core scaffolded; optional HOME intent and app-drawer code present, build/device behavior not verified)
 
 ## Mission
 
-A full Android app (`com.macksie.home`) that behaves identically to the Linux
-desktop app and Macksie OS: same identity, same Kin grants, same honest sync
-state. Embedded Core runs in-process via `core-ffi` (uniffi); the app works
-offline and syncs when it can. Optionally selectable as a HOME launcher.
+A full Android node app (`com.macksie.home`) and optional Home-screen
+launcher. Manor is the phone's Macksie home when the owner selects it as
+Android's default HOME app; its app drawer launches other Android apps through
+platform APIs. The Keep/Core runs in-process via `core-ffi` (uniffi), uses the
+same identity and Kin protocols as desktop, and synchronizes when connected.
+Android continues to manage installed apps, updates, permissions, Google Play,
+and Play Services. Macksie does not claim system-level OS control.
 
 ## Where to look
 
 - `android/` — Compose app. Already present: `MainActivity.kt` (launcher +
-  HOME intent-filter), `IptvActivity.kt`, `MacksieClient.kt`, `MacksieCoreForegroundService.kt`, `NearbyDiscovery.kt`,
+  HOME intent-filter), `AndroidAppDrawer.kt` (uses Android LauncherApps),
+  `IptvActivity.kt`, `MacksieClient.kt`, `MacksieCoreForegroundService.kt`, `NearbyDiscovery.kt`,
   `uniffi/macksie_core_ffi/...kt` bindings, `jniLibs` .so for arm64-v8a +
   x86_64, `PairingInstrumentedTest.kt`, `androidTest` harness.
 - `core-ffi/` — `start_core(base_dir, device_type)` / stop; `build-android.sh`
   rebuilds .so + bindings after any `core/` change.
 - API surface: the Core HTTP API on 127.0.0.1:7331 (see
   `docs/DEVELOPER.md` once P1 lands; currently `core/src/server.rs` routes).
-- Vision: `docs/MACKSIE_ONE_APP_OS_V1.md` (Companion section, Proof 1).
+- Vision: `docs/product/MACKSIE_PERSONAL_COMPUTING_VISION.md`.
 
 ## File ownership
 
@@ -43,9 +47,10 @@ offline and syncs when it can. Optionally selectable as a HOME launcher.
 4. **Com messaging.** Encrypted chat with offline outbox, delivery status,
    push notifications (POST_NOTIFICATIONS is already declared) for pending
    requests and revocations.
-5. **Launcher mode + packaging.** HOME-app configuration screen; capability
-   screen ("what this host can do"); `PairingInstrumentedTest.kt` green on an
-   emulator; APK built in CI and a signed release build.
+5. **Launcher mode + packaging.** Provide an explicit path to Android's Home
+   app settings; app discovery, search, icon grid, launch, app-list refresh,
+   and switch-back to the previous launcher; capability screen ("what this
+   host can do"); build/install/device proof across supported Android versions.
 
 ## Acceptance
 

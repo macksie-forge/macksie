@@ -4,13 +4,13 @@ package com.macksie.home
  * MacksieTokens — canonical design tokens for the Android surface.
  *
  * Mirror of frontend/src/styles/tokens.css.
- * Visual contract: docs/MACKSIE_FINAL_VISION_V1.md
+ * Shared visual system: midnight surfaces, portal mint, clear status colors.
  *
  * Rules:
  * - No raw color literals elsewhere in the app. Import from here.
- * - Gold is the only primary action color.
+ * - Portal mint is the brand and primary action color.
  * - State colors are always accompanied by text — never color alone.
- * - MGoldDim is the standard border — semi-transparent, never opaque dark gold.
+ * - MGoldDim is retained as a compatibility name for the mint hairline border.
  */
 
 import androidx.compose.material3.Typography
@@ -26,76 +26,76 @@ import androidx.compose.ui.unit.sp
 // ── Canvas ───────────────────────────────────────────────────────────────────
 
 /** Base black canvas — #050606 */
-val MBlack = Color(0xFF050606)
+val MBlack = Color(0xFF080B13)
 
 /** Deepest ink, text on light surfaces — #080704 */
-val MInk = Color(0xFF080704)
+val MInk = Color(0xFF111625)
 
 /** Raised card / panel — #0b0d0d */
-val MPanel = Color(0xFF0B0D0D)
+val MPanel = Color(0xFF101624)
 
 /** Double-raised panel — #141412 */
-val MPanelRaised = Color(0xFF141412)
+val MPanelRaised = Color(0xFF182134)
 
 // ── Gold (only primary action color) ────────────────────────────────────────
 
-/** Flag gold — borders, active states, primary actions — #f5b916 */
-val MGold = Color(0xFFF5B916)
+/** Portal mint — borders, active states, primary actions. */
+val MGold = Color(0xFF92E8CA)
 
-/** Bright gold — hover, focus ring, pressed — #ffd44a */
-val MGoldBright = Color(0xFFFFD44A)
+/** Bright mint — hover, focus ring, pressed. */
+val MGoldBright = Color(0xFFC1FFE9)
 
-/** Hairline border gold — 25% opacity. Use for panel borders. */
-val MGoldDim = Color(0x40F5B916)
+/** Hairline mint border — use for panel edges. */
+val MGoldDim = Color(0x3092E8CA)
 
-/** Stronger border gold — 58% opacity. Use for active/focus borders. */
-val MGoldMid = Color(0x94F5B916)
+/** Stronger mint border — use for active/focus borders. */
+val MGoldMid = Color(0x8592E8CA)
 
 // ── Text ─────────────────────────────────────────────────────────────────────
 
-/** Primary body text — warm parchment — #eee4ca */
-val MParchment = Color(0xFFEEE4CA)
+/** Primary body text. */
+val MParchment = Color(0xFFEDF2FB)
 
-/** Text on parchment/light surfaces — #17140e */
-val MPaperInk = Color(0xFF17140E)
+/** Text on light surfaces. */
+val MPaperInk = Color(0xFF111625)
 
 /** Secondary labels, timestamps, metadata — #8d8674 */
-val MMuted = Color(0xFF8D8674)
+val MMuted = Color(0xFF9AA8BC)
 
 // ── State colors — always paired with plain-language text ────────────────────
 
 /** Verified / healthy / online — #68d477 */
-val MGreen = Color(0xFF68D477)
+val MGreen = Color(0xFF92E8CA)
 
 /** Pending / degraded / queued — #dc922a */
-val MAmber = Color(0xFFDC922A)
+val MAmber = Color(0xFFF5BD78)
 
 /** Failed / revoked / error — #b7594b */
-val MRed = Color(0xFFB7594B)
+val MRed = Color(0xFFFF8E9B)
 
 /** Deep danger / wax seal — #9d2418 */
-val MWax = Color(0xFF9D2418)
+val MWax = Color(0xFFC84C68)
 
-// ── Ward accent palette (subordinate; gold stays primary) ────────────────────
+// ── Ward accent palette (subordinate to the portal mint) ─────────────────────
 
-val MAccentManor     = Color(0xFF7D6FA0)
-val MAccentPlaza     = Color(0xFF69A87F)
-val MAccentHerald    = Color(0xFFC99B62)
-val MAccentPortrait  = Color(0xFFBA7987)
-val MAccentCourt     = Color(0xFF85869B)
-val MAccentVault     = Color(0xFF4C7FA7)
-val MAccentSanctuary = Color(0xFF709271)
-val MAccentBeacon    = Color(0xFF72A3CD)
-val MAccentHarp      = Color(0xFFA07A5A)
-val MAccentIvy       = Color(0xFF6A9A6A)
-val MAccentTreasury  = Color(0xFFC7A765)
-val MAccentPatronage = Color(0xFFA07090)
-val MAccentFaire     = Color(0xFFB08060)
-val MAccentGuild     = Color(0xFF5E9690)
-val MAccentMelee     = Color(0xFF8A6A3A)
-val MAccentSentinel  = Color(0xFF7A7A8A)
-val MAccentChronicle = Color(0xFF6A8A7A)
-val MAccentForge     = Color(0xFF8A7A5A)
+val MAccentManor     = Color(0xFFA89BFF)
+val MAccentPlaza     = Color(0xFF8DE0BD)
+val MAccentHerald    = Color(0xFFFFC18A)
+val MAccentPortrait  = Color(0xFFFF9EB4)
+val MAccentCourt     = Color(0xFFB6B7FF)
+val MAccentVault     = Color(0xFF83C8FF)
+val MAccentSanctuary = Color(0xFF7EE2D0)
+val MAccentBeacon    = Color(0xFF77D8EF)
+val MAccentHarp      = Color(0xFFD9ADFF)
+val MAccentIvy       = Color(0xFF9CDDA0)
+val MAccentTreasury  = Color(0xFFFFD274)
+val MAccentPatronage = Color(0xFFF2A8D5)
+val MAccentFaire     = Color(0xFFFFAD8E)
+val MAccentGuild     = Color(0xFF78DDD0)
+val MAccentMelee     = Color(0xFFFFA77F)
+val MAccentSentinel  = Color(0xFFAEBBE2)
+val MAccentChronicle = Color(0xFFA8D5BC)
+val MAccentForge     = Color(0xFFBDADFF)
 
 // ── Typography ───────────────────────────────────────────────────────────────
 
@@ -190,7 +190,7 @@ val MMacksieTypography = Typography(
 val MMacksieColorScheme = darkColorScheme(
     primary            = MGold,
     onPrimary          = MInk,
-    primaryContainer   = Color(0xFF2A1E00),
+    primaryContainer   = Color(0xFF17332E),
     onPrimaryContainer = MGoldBright,
 
     secondary          = MMuted,

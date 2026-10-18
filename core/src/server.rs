@@ -12,6 +12,7 @@ use crate::{
     governance::{AppealStore, BlockStore, CharterStore, GovernanceStore, ModerationStore},
     guild::GuildStore,
     chronicle::ChronicleStore,
+    herald::HeraldStore,
     harp::HarpStore,
     identity::Identity,
     kin::KinStore,
@@ -22,9 +23,10 @@ use crate::{
     notification::NotificationStore,
     outbox::OutboxStore,
     pairing::PairingManager,
-    pic::PrivateAlbumStore,
+    pic::{PortraitProfileStore, PrivateAlbumStore},
     plaza::PlazaStore,
     rate_limit::{LanRateLimiter, classify_path},
+    sentinel::SentinelStore,
     sync::SiblingCache,
     tls::LanTls,
 };
@@ -94,15 +96,19 @@ pub(crate) struct AppState {
     pub(crate) melee: MeleeStore,
     pub(crate) sanctuary: crate::sanctuary::SanctuaryStore,
     pub(crate) harp: HarpStore,
+    pub(crate) treasury: crate::value::ValueStore,
+    pub(crate) herald: HeraldStore,
     pub(crate) plaza: PlazaStore,
     pub(crate) ivy: crate::ivy::IvyStore,
     pub(crate) pic_albums: PrivateAlbumStore,
+    pub(crate) pic_profile: PortraitProfileStore,
     pub(crate) notifications: NotificationStore,
     pub(crate) calendar_store: CalendarStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
     pub(crate) moderation: ModerationStore,
     pub(crate) appeals: AppealStore,
+    pub(crate) sentinel: SentinelStore,
     pub(crate) outbox: OutboxStore,
     /// The signup queue. Appended to by the public /api/v1/signup
     /// route (no auth required, see `is_auth_exempt`); read by
@@ -168,15 +174,18 @@ pub async fn bind(
     melee: MeleeStore,
     sanctuary: crate::sanctuary::SanctuaryStore,
     harp: HarpStore,
+    herald: HeraldStore,
     plaza: PlazaStore,
     ivy: crate::ivy::IvyStore,
     pic_albums: PrivateAlbumStore,
+    pic_profile: PortraitProfileStore,
     notifications: NotificationStore,
     calendar_store: CalendarStore,
     blocks: BlockStore,
     charters: CharterStore,
     moderation: ModerationStore,
     appeals: AppealStore,
+    sentinel: SentinelStore,
     outbox: OutboxStore,
     config: CoreConfig,
     federation: Option<FederationClient>,
@@ -207,6 +216,8 @@ pub async fn bind(
     // state, not a cross-cutting concern.
     let signup = routes::signup::SignupStore::load(state_dir.as_deref())
         .map_err(|error| format!("Could not load signup queue: {error}"))?;
+    let treasury = crate::value::load_value_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
 
     let network = NetworkInfo {
         local_url: format!("http://{local_address}"),
@@ -263,15 +274,19 @@ pub async fn bind(
         melee,
         sanctuary,
         harp,
+        treasury,
+        herald,
         plaza,
         ivy,
         pic_albums,
+        pic_profile,
         notifications,
         calendar_store,
         blocks,
         charters,
         moderation,
         appeals,
+        sentinel,
         outbox,
         signup,
         network,
@@ -568,6 +583,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::auth::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
+        .merge(routes::chronicle::router(state.clone()))
         .merge(routes::kin::router(state.clone()))
         .merge(routes::pic::router(state.clone()))
         .merge(routes::plaza::router(state.clone()))
@@ -575,7 +591,10 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
         .merge(routes::harp::router(state.clone()))
+        .merge(routes::treasury::router(state.clone()))
+        .merge(routes::herald::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
+        .merge(routes::sentinel::router(state.clone()))
         .merge(routes::mesh::router(state.clone()))
         .merge(routes::melee::router(state.clone()))
         .merge(routes::mrcp::router(state.clone()))
@@ -661,7 +680,19 @@ async fn require_local_auth(
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok());
 
-    if state.auth.verify_header(header) {
+    let iptv_cookie_valid = request.uri().path() == "/api/v1/iptv/catalog"
+        && request
+            .headers()
+            .get(header::COOKIE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|cookies| {
+                cookies.split(';').find_map(|cookie| {
+                    cookie.trim().strip_prefix("macksie_iptv_session=")
+                })
+            })
+            .is_some_and(|token| state.auth.verify_iptv_session(token));
+
+    if state.auth.verify_header(header) || iptv_cookie_valid {
         state.auth.record_success();
         return next.run(request).await;
     }
@@ -708,7 +739,9 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .merge(routes::kin::lan_router(state.clone()))
         .merge(routes::pic::lan_router(state.clone()))
         .merge(routes::plaza::lan_router(state.clone()))
+        .merge(routes::herald::lan_router(state.clone()))
         .merge(routes::ivy::lan_router(state.clone()))
+        .merge(routes::treasury::lan_router(state.clone()))
         .merge(routes::sanctuary::lan_router(state.clone()))
         .merge(routes::mesh::lan_router(state.clone()))
         .merge(routes::melee::lan_router(state.clone()))
@@ -909,6 +942,13 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-harp-queues-test-{suffix}.json")),
             )
             .expect("test harp store"),
+            treasury: crate::value::ValueStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-value-blocks-test-{suffix}.json")),
+            ).expect("test Treasury store"),
+            herald: crate::herald::HeraldStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-herald-test-{suffix}.json")),
+            )
+            .expect("test Herald store"),
             plaza: PlazaStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-topics-test-{suffix}.json")),
                 std::env::temp_dir().join(format!("macksie-posts-test-{suffix}.json")),
@@ -925,6 +965,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-pic-albums-test-{suffix}.json")),
             )
             .expect("test private album store"),
+            pic_profile: PortraitProfileStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-pic-profile-test-{suffix}.json")),
+            )
+            .expect("test Portrait profile store"),
             notifications: NotificationStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-notifications-test-{suffix}.json")),
             )
@@ -945,6 +989,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-appeals-test-{suffix}.json")),
             )
             .expect("test appeal store"),
+            sentinel: SentinelStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-sentinel-test-{suffix}.json")),
+            )
+            .expect("test Sentinel store"),
             outbox: OutboxStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-outbox-test-{suffix}.json")),
             )

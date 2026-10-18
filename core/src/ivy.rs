@@ -1,8 +1,8 @@
 //! Ivy — short, medium, and long video sharing.
 //!
-//! Public videos are visible to anyone who reaches the profile.
-//! Video files live in a `videos/` subdirectory of the state directory;
-//! metadata is a signed JSON ledger, same posture as Plaza.
+//! Private videos stay on the owner's local routes. Publishing explicitly
+//! marks a video visible on the LAN surface. Video files live in a `videos/`
+//! subdirectory of the state directory; metadata is a signed JSON ledger.
 
 use crate::{crypto::DeviceKeys, error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -18,9 +18,22 @@ use std::{
 };
 use uuid::Uuid;
 
-pub const IVY_PROTOCOL_VERSION: u8 = 1;
+pub const IVY_PROTOCOL_VERSION: u8 = 2;
 const MAX_TITLE_BYTES: usize = 256;
 const MAX_DESCRIPTION_BYTES: usize = 4 * 1024;
+pub const MAX_VIDEO_BYTES: usize = 64 * 1024 * 1024;
+const MAX_VIDEO_COUNT: usize = 500;
+const MAX_VIDEO_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VideoAudience {
+    #[default]
+    Private,
+    Public,
+}
+
+fn legacy_public() -> VideoAudience { VideoAudience::Public }
 
 /// Maximum duration in seconds per format.
 pub fn max_duration_for_format(format: &str) -> Option<u64> {
@@ -42,6 +55,12 @@ pub struct SignedVideo {
     pub duration_seconds: u64,
     pub file_name: String,
     pub file_size_bytes: u64,
+    #[serde(default = "legacy_public")]
+    pub audience: VideoAudience,
+    #[serde(default)]
+    pub rights_attested: bool,
+    #[serde(default)]
+    pub adult_content: Option<bool>,
     pub author_identity: String,
     pub created_at_unix: u64,
     pub signature: String,
@@ -49,7 +68,7 @@ pub struct SignedVideo {
 
 impl SignedVideo {
     pub fn verify_signature(&self, public_key_base64: &str) -> AppResult<()> {
-        if self.protocol_version != IVY_PROTOCOL_VERSION {
+        if self.protocol_version != 1 && self.protocol_version != IVY_PROTOCOL_VERSION {
             return Err("Unsupported ivy protocol version".to_string());
         }
         let key_bytes = STANDARD
@@ -80,6 +99,9 @@ impl SignedVideo {
             file_size_bytes: self.file_size_bytes,
             author_identity: &self.author_identity,
             created_at_unix: self.created_at_unix,
+            audience: (self.protocol_version >= 2).then_some(self.audience),
+            rights_attested: (self.protocol_version >= 2).then_some(self.rights_attested),
+            adult_content: if self.protocol_version >= 2 { self.adult_content } else { None },
         })
         .map_err(|error| format!("Could not serialize video proof: {error}"))?;
         use ed25519_dalek::Verifier;
@@ -101,6 +123,12 @@ struct VideoProof<'a> {
     file_size_bytes: u64,
     author_identity: &'a str,
     created_at_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    audience: Option<VideoAudience>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rights_attested: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    adult_content: Option<bool>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -139,6 +167,11 @@ impl IvyStore {
         })
     }
 
+    pub fn list_public_videos(&self, format_filter: Option<&str>) -> AppResult<Vec<SignedVideo>> {
+        Ok(self.list_videos(format_filter)?.into_iter()
+            .filter(|video| video.audience == VideoAudience::Public && video.rights_attested).collect())
+    }
+
     pub fn get_video(&self, video_id: &str) -> AppResult<SignedVideo> {
         let videos = self
             .videos
@@ -149,6 +182,14 @@ impl IvyStore {
             .find(|v| v.video_id == video_id)
             .cloned()
             .ok_or_else(|| "Unknown video".to_string())
+    }
+
+    pub fn get_public_video(&self, video_id: &str) -> AppResult<SignedVideo> {
+        let video = self.get_video(video_id)?;
+        if video.audience != VideoAudience::Public || !video.rights_attested {
+            return Err("Video is private".to_string());
+        }
+        Ok(video)
     }
 
     pub fn video_file_path(&self, video_id: &str) -> AppResult<PathBuf> {
@@ -166,6 +207,9 @@ impl IvyStore {
         description: String,
         format: String,
         duration_seconds: u64,
+        audience: VideoAudience,
+        rights_attested: bool,
+        adult_content: bool,
         file_bytes: Vec<u8>,
         original_file_name: &str,
         author_identity: &str,
@@ -174,6 +218,9 @@ impl IvyStore {
     ) -> AppResult<SignedVideo> {
         if title.is_empty() {
             return Err("Title is required".to_string());
+        }
+        if duration_seconds == 0 {
+            return Err("Duration must be greater than zero seconds".to_string());
         }
         if title.len() > MAX_TITLE_BYTES {
             return Err(format!(
@@ -194,6 +241,16 @@ impl IvyStore {
             return Err(format!(
                 "Duration {duration_seconds}s exceeds {format} limit of {max}s"
             ));
+        }
+        if file_bytes.is_empty() || file_bytes.len() > MAX_VIDEO_BYTES {
+            return Err(format!("Video must be between 1 byte and {MAX_VIDEO_BYTES} bytes"));
+        }
+        let extension = Path::new(original_file_name).extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !matches!(extension.as_str(), "mp4" | "webm" | "ogv" | "ogg") {
+            return Err("Video format must be MP4, WebM, or Ogg video".to_string());
+        }
+        if audience == VideoAudience::Public && !rights_attested {
+            return Err("Confirm that you have the rights or permission to share a public video".to_string());
         }
 
         let video_id = Uuid::new_v4().to_string();
@@ -223,6 +280,9 @@ impl IvyStore {
             duration_seconds,
             file_name: &file_name,
             file_size_bytes,
+            audience: Some(audience),
+            rights_attested: Some(rights_attested),
+            adult_content: Some(adult_content),
             author_identity,
             created_at_unix,
         })
@@ -238,6 +298,9 @@ impl IvyStore {
             duration_seconds,
             file_name,
             file_size_bytes,
+            audience,
+            rights_attested,
+            adult_content: Some(adult_content),
             author_identity: author_identity.to_string(),
             created_at_unix,
             signature,
@@ -247,10 +310,20 @@ impl IvyStore {
             .videos
             .lock()
             .map_err(|error| format!("Lock poisoned: {error}"))?;
-        videos.push(video.clone());
-        let sorted = videos.clone();
-        drop(videos);
-        save_json(&self.metadata_path, &VideoFile { items: sorted })?;
+        let library_bytes = videos.iter().map(|item| item.file_size_bytes).sum::<u64>();
+        if videos.len() >= MAX_VIDEO_COUNT || library_bytes.saturating_add(file_size_bytes) > MAX_VIDEO_LIBRARY_BYTES {
+            drop(videos);
+            let _ = fs::remove_file(&file_path);
+            return Err(format!("Ivy library limit reached ({MAX_VIDEO_COUNT} videos or 4 GiB)"));
+        }
+        let mut next = videos.clone();
+        next.push(video.clone());
+        if let Err(error) = save_json(&self.metadata_path, &VideoFile { items: next.clone() }) {
+            drop(videos);
+            let _ = fs::remove_file(&file_path);
+            return Err(error);
+        }
+        *videos = next;
 
         Ok(video)
     }
@@ -264,7 +337,7 @@ impl IvyStore {
             .iter()
             .position(|v| v.video_id == video_id)
             .ok_or_else(|| "Unknown video".to_string())?;
-        let removed = videos.remove(pos);
+        let removed = videos[pos].clone();
 
         removed
             .verify_signature(&device_keys.public_key_base64())
@@ -274,14 +347,12 @@ impl IvyStore {
                 Ok::<(), String>(())
             })?;
 
+        let mut next = videos.clone();
+        next.remove(pos);
+        save_json(&self.metadata_path, &VideoFile { items: next.clone() })?;
+        *videos = next;
         let file_path = self.videos_dir.join(&removed.file_name);
-        if file_path.exists() {
-            let _ = fs::remove_file(&file_path);
-        }
-
-        let sorted = videos.clone();
-        drop(videos);
-        save_json(&self.metadata_path, &VideoFile { items: sorted })?;
+        if file_path.exists() { fs::remove_file(&file_path).map_err(|error| format!("Video metadata was deleted but its file could not be removed: {error}"))?; }
 
         Ok(removed)
     }

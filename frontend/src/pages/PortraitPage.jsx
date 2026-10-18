@@ -35,8 +35,8 @@ function ProfileEditor({ initial, onSave, onClose }) {
       <label>About<textarea value={draft.about} onChange={update("about")} maxLength={1200} rows={5} placeholder="Write in your own words" /></label>
       <label>Location<input value={draft.location} onChange={update("location")} maxLength={120} placeholder="Optional" /></label>
       <label>Default audience<select value={draft.audience} onChange={update("audience")}><option value="public">Public profile</option><option value="kin">Trusted Kin</option><option value="private">Only me</option></select></label>
-      <p><FiShield /> Saving changes this device’s local Portrait draft. Publishing and Kin grants remain separate actions.</p>
-      <button className="portrait-save" type="submit"><FiCheck />Save locally</button>
+      <p><FiShield /> Saves to this identity’s local Core. The audience is a preference; publication and Kin grants remain separate actions.</p>
+      <button className="portrait-save" type="submit"><FiCheck />Save to Core</button>
     </form>
   );
 }
@@ -130,7 +130,7 @@ function PrivateAlbumsPanel({ gallery, relationships, ownerIdentity }) {
 
 export default function PortraitPage() {
   const { data, errors, refresh } = useManorState();
-  const { profile, save, savedAt } = usePortraitProfile(data.identity);
+  const { profile, save, savedAt, error: profileError, loading: profileLoading } = usePortraitProfile(data.identity);
   const gallery = usePortraitGallery();
   const [editing, setEditing] = useState(false);
   const online = data.health?.status === "ok";
@@ -156,10 +156,12 @@ export default function PortraitPage() {
       {editing && <ProfileEditor initial={profile} onSave={save} onClose={() => setEditing(false)} />}
 
       <div className="portrait-grid">
-        <PortraitPanel icon={FiHeart} title="About" meta={profile.audience === "public" ? "Visible publicly" : `Visible to ${AUDIENCE_LABELS[profile.audience].toLowerCase()}`} className="portrait-about">
+        <PortraitPanel icon={FiHeart} title="About" meta={`Audience preference: ${AUDIENCE_LABELS[profile.audience]}`} className="portrait-about">
           <p>{profile.about || "No biography has been written yet."}</p>
-          <dl><div><dt><FiMapPin />Location</dt><dd>{profile.location || "Not shared"}</dd></div><div><dt><FiEye />Audience</dt><dd>{AUDIENCE_LABELS[profile.audience]}</dd></div><div><dt><FiLock />Publication</dt><dd>Local draft only</dd></div></dl>
-          {savedAt && <small className="portrait-saved"><FiCheck />Saved locally this session</small>}
+          <dl><div><dt><FiMapPin />Location</dt><dd>{profile.location || "Not shared"}</dd></div><div><dt><FiEye />Audience</dt><dd>{AUDIENCE_LABELS[profile.audience]}</dd></div><div><dt><FiLock />Publication</dt><dd>Not published</dd></div></dl>
+          {profileLoading && <small className="portrait-saved">Loading saved profile from Core…</small>}
+          {savedAt && <small className="portrait-saved"><FiCheck />Saved to local Core</small>}
+          {profileError && <small role="alert" className="portrait-saved">Profile save unavailable: {profileError}</small>}
         </PortraitPanel>
 
         <GalleryPanel gallery={gallery} />

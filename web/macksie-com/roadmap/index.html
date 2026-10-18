@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roadmap — Macksie</title>
-    <meta name="description" content="The v1.0 engineering plan for Macksie — from identity-neutral architecture to the eight-Ward release candidate.">
+    <title>The Roadmap — Macksie</title>
+    <meta name="description" content="The Macksie roadmap: an owner-controlled personal computer and cloud, with useful Wards built in dependency order.">
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/styles.css?v=20260802b">
+    <link rel="stylesheet" href="/styles.css?v=20261018-home2">
+  <script src="/site.js?v=1" defer></script>
 </head>
 <body>
 
@@ -14,22 +15,14 @@
     <div class="site-header__inner">
         <a href="/" class="site-header__logo" aria-label="Macksie home">
             <svg viewBox="0 0 64 64" aria-hidden="true">
-                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/>
-                <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/>
-                <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/>
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="var(--signal)" stroke-width="5" stroke-linecap="round"/>
             </svg>
             <span>Macksie</span>
         </a>
-        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation">
-            <a href="/#demo">Demo</a>
-            <a href="/build">Build</a>
-            <a href="/roadmap" aria-current="page">Roadmap</a>
-            <a href="/story">Story</a>
-            <a href="/wards">Wards</a>
-            <a href="https://git.macksie.com" target="_blank" rel="noopener">Source</a>
-            <a href="/#signal" class="signal-button signal-button--small signal-button--primary">Receive the Signal</a>
-        </nav>
-        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" onclick="document.getElementById('main-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')">
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation"><a href="/#what-it-is">What it is</a><a href="/wards/">The Wards</a><a href="/roadmap/">How it works</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" data-menu-toggle>
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
         </button>
     </div>
@@ -39,114 +32,63 @@
     <section class="page-hero">
         <div class="container container--narrow">
             <p class="eyebrow">Engineering Plan</p>
-            <h1>Roadmap to v1.0</h1>
-            <p>Twelve milestones from protocol foundation to release candidate. Each step builds on the last. No step ships until it is honest.</p>
+            <h1>A roadmap to your personal computer</h1>
+            <p>Finish useful, reliable Wards in dependency order. We will set dates after the product scope and current baseline are verified.</p>
         </div>
     </section>
 
-    <section class="page-content">
+    <section class="page-content" id="current-work">
         <div class="container container--narrow">
-            <div class="stack">
+            <p class="eyebrow">No artificial launch dates</p>
+            <p>Macksie is built in public, one useful path at a time. The order below follows shared dependencies: identity, permissions, privacy, recovery, then the Wards that depend on them. A Ward is ready when people can use it reliably across the supported devices—not when a demo screen or backend route exists.</p>
 
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-01</span>
-                    <span class="roadmap-item__description">Node API boundary — separate Keep logic from identity</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
+            <div class="stack mt-6">
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 0 · In progress</p>
+                    <h2>One product, one honest map</h2>
+                    <p>Document the selected Ward boundaries, audit the code and deployment, remove conflicting claims, and publish one readiness record for each Ward. Direct messaging stays a shared Com capability; it is not counted as a separate Ward.</p>
+                </article>
 
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-02</span>
-                    <span class="roadmap-item__description">Node storage abstraction — pluggable backends</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 1 · Foundations</p>
+                    <h2>Identity you can carry</h2>
+                    <p>Finish identity-neutral nodes, trusted-device pairing, narrow Kin grants, reliable revocation, portable export and restore, authenticated APIs, and honest offline and sync states. Every Ward depends on these foundations.</p>
+                </article>
 
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-03</span>
-                    <span class="roadmap-item__description">Node configuration isolation — per-node config, no global state</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 2 · Everyday Wards</p>
+                    <h2>Make your personal computer useful</h2>
+                    <p>Complete Manor, Vault, Portrait, Plaza, and the shared Com communication capability. The first full user journey is: create an identity, connect a trusted person or device, send a private message, share a photo or file, revoke access, and export and restore.</p>
+                </article>
 
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-04</span>
-                    <span class="roadmap-item__description">Node identity routing — any identity can run on any node</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 3 · Safety and resilience</p>
+                    <h2>Keep people and data safe</h2>
+                    <p>Complete Sentinel moderation, Beacon nearby and offline communication, Sanctuary's optional kindness feed, and Chronicle's private timelines. Prove that deletion, revocation, backup, and recovery remain correct through offline periods.</p>
+                </article>
 
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-05</span>
-                    <span class="roadmap-item__description">Identity-neutral integration — full sweep passes with multiple identities</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 4 · Creation and collaboration</p>
+                    <h2>Publish, make, and work together</h2>
+                    <p>Complete Herald publishing, Harp music, Guild groups and projects, Court governance, Forge extensions, and free-play Melee. Rights, permissions, export, and abuse handling are part of the feature—not launch-day follow-ups.</p>
+                </article>
 
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-06</span>
-                    <span class="roadmap-item__description">Encrypted Vault — per-object AES-256-GCM encryption with Ed25519 key wrapping</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-07</span>
-                    <span class="roadmap-item__description">Authoritative revocation sync — revocations propagate and converge across offline/online nodes</span>
-                    <span class="status-badge status-badge--development"><span class="status-badge__dot"></span>IN PROGRESS</span>
-                </div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-08</span>
-                    <span class="roadmap-item__description">Desktop production integration — Tauri app with real Keep backend</span>
-                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
-                </div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-09</span>
-                    <span class="roadmap-item__description">Android production integration — Kotlin app with UniFFI bindings</span>
-                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
-                </div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-10</span>
-                    <span class="roadmap-item__description">CI, artifacts, supply-chain — automated builds, signed releases</span>
-                    <span class="status-badge status-badge--live"><span class="status-badge__dot"></span>DONE</span>
-                </div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-11</span>
-                    <span class="roadmap-item__description">Three-person real-network deployment — Maxwell, Scarlett, and a third node in the wild</span>
-                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
-                </div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono">H-12</span>
-                    <span class="roadmap-item__description">Eight-Ward release candidate — Manor, Plaza, Herald, Portrait, Vault, Sanctuary, Beacon, and one more live</span>
-                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
-                </div>
-
-                <div class="divider"></div>
-
-                <div class="roadmap-item">
-                    <span class="roadmap-item__label mono" style="color: var(--signal); font-weight: 700;">v1.0</span>
-                    <span class="roadmap-item__description" style="color: var(--paper); font-weight: 600;">Release — Linux desktop + Android, full Kin protocol, eight Wards, Lightning payments</span>
-                    <span class="status-badge status-badge--planned"><span class="status-badge__dot"></span>PLANNED</span>
-                </div>
-
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 5 · New media and money</p>
+                    <h2>Grow only when the costs are clear</h2>
+                    <p>Build noncustodial Treasury connections before Faire and Patronage payments. Add Ivy video after storage, transcoding, moderation, and delivery costs have real limits. No custody or paid-entry competition is in the first release.</p>
+                </article>
             </div>
+
+            <div class="divider mt-6"></div>
+            <h2>What “ready” means</h2>
+            <p>A ready Ward has a real user experience and API, scoped permissions, offline and error behavior, privacy review, export and recovery, documentation, and evidence from independent identities and devices. The October 18, 2026 repository inventory is a partial source audit; it does not prove deployment or cross-device behavior. Ward labels stay conservative until each release gate has its own evidence.</p>
+            <p class="mt-4">Try the <a href="/wards/">public Ward previews</a> or explore the <a href="https://git.macksie.com" target="_blank" rel="noopener">source code</a>.</p>
         </div>
     </section>
 </main>
 
-<footer class="site-footer">
-    <div class="container">
-        <div class="site-footer__grid">
-            <div class="site-footer__brand">
-                <a href="/" class="site-header__logo"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="var(--void)"/><path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="var(--signal)" stroke-width="3"/><path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="var(--signal)"/></svg><span>Macksie</span></a>
-                <p>A personal internet that belongs to you. Open source, local first, no overlords.</p>
-            </div>
-            <div class="site-footer__col"><h4>Project</h4><a href="/roadmap">Roadmap</a><a href="/build">Build Log</a><a href="/wards">Wards</a><a href="/charter">Charter</a></div>
-            <div class="site-footer__col"><h4>Community</h4><a href="/story">Story</a><a href="/transmissions">Transmissions</a><a href="/join">Join</a><a href="/contact">Contact</a></div>
-            <div class="site-footer__col"><h4>Source</h4><a href="https://git.macksie.com" target="_blank" rel="noopener">Git</a><a href="/privacy">Privacy</a><a href="/source">License</a></div>
-        </div>
-        <div class="site-footer__bottom"><span>© 2026 Macksie Project · No overlords. Free people. Open code.</span><span>Build 2026.08.02</span></div>
-    </div>
-</footer>
+<footer class="site-footer"><div class="container footer-inner"><a class="wordmark wordmark--footer" href="/"><span class="wordmark-icon">m</span><span>Macksie</span></a><p>Your space. Your people. Your internet.</p><nav><a href="/story/">Story</a><a href="/roadmap/">Roadmap</a><a href="/wards/">The Wards</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav><small>Built in the open. Still growing.</small></div></footer>
 
 </body>
 </html>

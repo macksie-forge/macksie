@@ -13,7 +13,7 @@ as deb + AppImage.
 ## Where to look
 
 - `linux-app/` — Tauri 2 shell, authenticated localhost bridge, embedded-Core
-  reuse, tray/notifications, exact 18-Ward launcher, Home/Modules/Macksie/
+  reuse, tray/notifications, exact 18-Ward personal-computing home, Home/Modules/Macksie/
   Messages/Profile destinations, and deb/AppImage targets.
 - `frontend/` — the React prototype (Vite + MUI) that already has
   Charter/Dashboard/Com/Git/Launcher pages and a Ward grid. Decide: reuse it
@@ -30,8 +30,9 @@ in (never edit `frontend/` if coder-9 owns it — check the brief log).
 
 ## The five steps
 
-1. **Full Tauri UI.** Manor dashboard: identity, devices, Wards grid, honest
-   sync state per person. Replace the bare `dist/index.html` with a real UI
+1. **Full Tauri UI.** Manor is the desktop home and launcher: identity,
+   devices, Wards grid, personal apps, and honest sync state per person.
+   Replace the bare `dist/index.html` with a real UI
    (navigate to a bundled SPA, not a redirect-only window).
 2. **Kin management.** Relationships, requests, grants with plain-language
    permission sentences, device trust list, review/end relationship — same

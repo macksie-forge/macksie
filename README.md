@@ -87,37 +87,36 @@ The creator chooses the business model. The money follows the work. The relation
 
 Macksie is in an early, active development phase.
 
-- **Core Protocol (the Keep):** Functional. The Rust codebase is ~12,700 lines with 342 unit tests and zero `unsafe` code.
-- **Wards:** Most Wards are placeholders; a few are live.
-- **Readiness:** The system readiness sweep (`scripts/prime-directive.sh`) reports 27 passed, 0 failed, 0 gaps, 1 skipped (cross-surface runtime interop).
+- **Core and Wards:** Implementation ranges from working locally to prototypes and design-only work. Code presence does not mean a feature is released or verified across devices.
+- **Current evidence:** See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for the dated component inventory and known gaps. The older readiness score and test-count snapshot are retired; they are not current release evidence.
 - **Architecture:** The Keep HTTP API runs on port 7331 (loopback) and 7332 (LAN/Tailscale). Local API requires a bearer token; LAN listener uses TLS; a Unix-domain socket with `SO_PEERCRED` peer-uid verification is the preferred local transport on Linux.
 
 ---
 
 ## The Eighteen Wards
 
-| # | Ward | Tagline | Status |
+| # | Ward | Tagline | Current implementation |
 |---|------|---------|--------|
-| 1 | **Manor** | Your home on the internet | LIVE |
-| 2 | **Plaza** | The public square | LIVE |
-| 3 | **Herald** | Publishing, news, and announcements | IN DEVELOPMENT |
-| 4 | **Portrait** | The people and stories worth remembering | IN DEVELOPMENT |
-| 5 | **Vault** | Files without surrender | IN DEVELOPMENT |
-| 6 | **Sanctuary** | Safety without surveillance | IN DEVELOPMENT |
-| 7 | **Beacon** | The light in the dark | IN DEVELOPMENT |
-| 8 | **Harp** | Music belongs to musicians | IN DEVELOPMENT |
-| 9 | **Ivy** | Video on the viewer's time | COMING SOON |
-| 10 | **Treasury** | Your money, your keys | COMING SOON |
-| 11 | **Patronage** | Support what you want to exist | COMING SOON |
-| 12 | **Faire** | A marketplace owned by its people | COMING SOON |
-| 13 | **Guild** | Build together and get paid together | IN DEVELOPMENT |
-| 14 | **Melee** | Games, competition, and skill | IN DEVELOPMENT |
-| 15 | **Sentinel** | Guard the doors | IN DEVELOPMENT |
-| 16 | **Chronicle** | The memory of every room | IN DEVELOPMENT |
-| 17 | **Forge** | Build more Macksie | INTEGRATION IN DEVELOPMENT |
-| 18 | **Court** | Justice without a hidden emperor | IN DEVELOPMENT |
+| 1 | **Manor** | Your home on the internet | PROTOTYPE |
+| 2 | **Plaza** | The public square | WORKING LOCALLY |
+| 3 | **Herald** | Publishing, news, and announcements | PROTOTYPE |
+| 4 | **Portrait** | The people and stories worth remembering | PROTOTYPE |
+| 5 | **Vault** | Files without surrender | WORKING LOCALLY |
+| 6 | **Sanctuary** | Safety without surveillance | PROTOTYPE |
+| 7 | **Beacon** | The light in the dark | PROTOTYPE |
+| 8 | **Harp** | Music belongs to musicians | PROTOTYPE |
+| 9 | **Ivy** | Video on the viewer's time | PROTOTYPE |
+| 10 | **Treasury** | Your money, your keys | PROTOTYPE |
+| 11 | **Patronage** | Support what you want to exist | STUB |
+| 12 | **Faire** | A marketplace owned by its people | STUB |
+| 13 | **Guild** | Build together and get paid together | WORKING LOCALLY |
+| 14 | **Melee** | Games, competition, and skill | PROTOTYPE |
+| 15 | **Sentinel** | Guard the doors | PROTOTYPE |
+| 16 | **Chronicle** | The memory of every room | PROTOTYPE |
+| 17 | **Forge** | Build more Macksie | DESIGN ONLY |
+| 18 | **Court** | Justice without a hidden emperor | PROTOTYPE |
 
-Each Ward has a Lightning story. See the canonical vision document for the payment use cases that belong to each Ward.
+These are current code-evidence labels, not release or deployment claims. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for details and gaps. Payment use cases in the canonical vision are plans; Treasury does not yet execute payments.
 
 ---
 

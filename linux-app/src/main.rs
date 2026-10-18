@@ -20,6 +20,7 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
+mod games;
 mod transport;
 
 #[derive(Clone)]
@@ -283,7 +284,9 @@ async fn main() {
         core_request,
         quit_app,
         toggle_fullscreen,
-        launch_kingdom
+        launch_kingdom,
+        games::list_games,
+        games::launch_game
     ]);
     #[cfg(feature = "notifications")]
     let builder = builder.plugin(tauri_plugin_notification::init());

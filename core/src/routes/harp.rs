@@ -20,9 +20,9 @@
 use crate::{
     harp::{SignedTrack, TrackKind},
     server::AppState,
-    server::util::{ApiResult, api_error, now_unix},
+    server::util::{ApiError, ApiResult, api_error, now_unix},
 };
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use axum::{Json, Router, extract::{Query, State}, http::StatusCode, routing::get};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -30,7 +30,128 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/harp/tracks", get(list_tracks).post(create_track))
         .route("/api/v1/harp/queue", get(get_queue).post(append_to_queue))
+        .route("/api/v1/harp/discover", get(search_podcasts))
+        .route("/api/v1/harp/episodes", get(list_episodes))
         .with_state(state)
+}
+
+const PODCAST_INDEX_API: &str = "https://api.podcastindex.org/api/1.0";
+const MAX_INDEX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(Deserialize)]
+struct SearchQuery { q: String }
+
+#[derive(Deserialize)]
+struct PodcastIndexSearchResponse {
+    #[serde(default)] feeds: Vec<PodcastIndexFeed>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PodcastIndexFeed {
+    id: u64,
+    title: String,
+    #[serde(default)] author: String,
+    #[serde(default)] description: String,
+    #[serde(default)] image: Option<String>,
+    #[serde(default)] artwork: Option<String>,
+    #[serde(default)] url: String,
+    #[serde(default)] link: Option<String>,
+    #[serde(default)] episode_count: u64,
+}
+
+#[derive(Deserialize)]
+struct EpisodeQuery { feed_id: u64 }
+
+#[derive(Deserialize)]
+struct PodcastIndexEpisodeResponse {
+    #[serde(default)] items: Vec<PodcastIndexEpisode>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PodcastIndexEpisode {
+    id: u64,
+    title: String,
+    #[serde(default)] description: String,
+    #[serde(default)] enclosure_url: String,
+    #[serde(default)] date_published: u64,
+    #[serde(default)] duration: u64,
+    #[serde(default)] image: Option<String>,
+    #[serde(default)] value: Option<serde_json::Value>,
+}
+
+async fn search_podcasts(
+    Query(query): Query<SearchQuery>,
+) -> ApiResult<Vec<PodcastIndexFeed>> {
+    let term = query.q.trim();
+    if term.is_empty() || term.len() > 160 {
+        return Err(api_error(StatusCode::BAD_REQUEST, "Search must be between 1 and 160 characters"));
+    }
+    let response: PodcastIndexSearchResponse = podcast_index_get("search/byterm", &[ ("q", term.to_string()) ]).await?;
+    Ok(Json(response.feeds.into_iter().take(30).collect()))
+}
+
+async fn list_episodes(
+    Query(query): Query<EpisodeQuery>,
+) -> ApiResult<Vec<PodcastIndexEpisode>> {
+    if query.feed_id == 0 {
+        return Err(api_error(StatusCode::BAD_REQUEST, "Feed ID must be greater than zero"));
+    }
+    let response: PodcastIndexEpisodeResponse = podcast_index_get("episodes/byfeedid", &[ ("id", query.feed_id.to_string()), ("max", "30".to_string()) ]).await?;
+    Ok(Json(response.items.into_iter().take(30).collect()))
+}
+
+async fn podcast_index_get<T: for<'de> Deserialize<'de>>(
+    path: &str,
+    query: &[(&str, String)],
+) -> Result<T, ApiError> {
+    let key = std::env::var("PODCAST_INDEX_API_KEY").ok().filter(|value| !value.trim().is_empty());
+    let secret = std::env::var("PODCAST_INDEX_API_SECRET").ok().filter(|value| !value.trim().is_empty());
+    let (Some(key), Some(secret)) = (key, secret) else {
+        return Err(api_error(StatusCode::SERVICE_UNAVAILABLE, "Podcast Index is not configured on this Core. Set PODCAST_INDEX_API_KEY and PODCAST_INDEX_API_SECRET in the Core service environment."));
+    };
+    let timestamp = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let auth_input = format!("{key}{secret}{timestamp}");
+    let auth_hash = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, auth_input.as_bytes());
+    let authorization = auth_hash.as_ref().iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let query_string = query.iter().map(|(name, value)| format!("{}={}", encode_query(name), encode_query(value))).collect::<Vec<_>>().join("&");
+    let url = format!("{PODCAST_INDEX_API}/{path}?{query_string}");
+    let mut response = reqwest::Client::new()
+        .get(url)
+        .header("User-Agent", "Macksie-Harp/0.1 (podcast discovery)")
+        .header("X-Auth-Date", timestamp.to_string())
+        .header("X-Auth-Key", key)
+        .header("Authorization", authorization)
+        .send().await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Podcast Index request failed: {error}")))?;
+    if !response.status().is_success() {
+        return Err(api_error(StatusCode::BAD_GATEWAY, format!("Podcast Index returned {}", response.status())));
+    }
+    if response.content_length().is_some_and(|length| length > MAX_INDEX_RESPONSE_BYTES as u64) {
+        return Err(api_error(StatusCode::BAD_GATEWAY, "Podcast Index response exceeded the size limit"));
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Could not read Podcast Index response: {error}")))? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_INDEX_RESPONSE_BYTES {
+            return Err(api_error(StatusCode::BAD_GATEWAY, "Podcast Index response exceeded the size limit"));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Podcast Index response was not valid JSON: {error}")))
+}
+
+fn encode_query(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push('%');
+            encoded.push_str(&format!("{byte:02X}"));
+        }
+    }
+    encoded
 }
 
 #[derive(Deserialize)]

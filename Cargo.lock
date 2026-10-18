@@ -2447,6 +2447,7 @@ dependencies = [
  "hyper-util",
  "macksie-node-api",
  "reqwest",
+ "ring",
  "rustls",
  "rustls-pki-types",
  "serde",

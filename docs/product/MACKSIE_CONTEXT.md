@@ -34,8 +34,8 @@ this is the public-facing product vocabulary:
   "Macksie Core" where that literally names the executable/crate.
 
 The canonical, always-current Ward list lives in code at
-`web/maxwell-profile/site/assets/wards-data.js` (name, tagline, description,
-status per Ward) — treat that file as authoritative over the prose list
+`web/shared/wards-data.js` (name, tagline, description, status per Ward) — treat
+that file as authoritative over UI projections and generated prose
 below if they ever drift apart again.
 
 ## Founding constraint
@@ -49,14 +49,25 @@ small enough to run on ordinary personal devices. Larger modules and stronger
 AI can attach to this backbone without turning it into a heavy monolith or
 making a central cloud the owner of the user's digital life.
 
+The product frame, updated 2026-10-18, is a personal computing environment:
+
+> Macksie is a personal computer and cloud built around the person who owns
+> it. Manor is home and launcher; the eighteen Wards are its apps and
+> workspaces; the Keep holds identity, storage, permissions, and continuity.
+> On Android, Macksie can be the optional Home app and launch existing apps
+> through Android. It does not replace Android or Google Play services.
+
+The fuller product and platform boundary is in
+`docs/product/MACKSIE_PERSONAL_COMPUTING_VISION.md`. This updates the older
+description below, which treated an actual Macksie OS as only a long-term goal.
+
 The simplest product description is:
 
-> Macksie is a retro MySpace-inspired desktop application that functions
-> as a personal internet backbone — combining communication, profiles, files,
-> photos, music, short video, publishing, payments, applications, backups,
-> AI, and devices into one coherent, user-owned system. Becoming an actual
-> operating system (the `os/` project) is the long-term goal, not the
-> current state.
+> Macksie is a personal computing environment that combines communication,
+> profiles, files, photos, music, publishing, apps, games, backups, and
+> devices into one coherent, user-owned system. The desktop app and Android
+> Home launcher are the first way into it; the `os/` project provides deeper
+> control for dedicated Macksie hardware.
 
 The `com` in `macksie.com` means communication.
 
@@ -330,66 +341,16 @@ customization. Do not make it look like a generic enterprise dashboard.
 
 ## The eighteen Wards
 
-Replaces the stale module list below (kept only as a mapping reference to
-older sessions' language). Superseded by the medieval naming pass locked in
-2026-07-29 and reconciled with actual site content on 2026-07-30. The
-canonical source is `web/maxwell-profile/site/assets/wards-data.js`; treat
-this prose as a summary of that file, not the other way around.
+Use [`docs/product/WARD_REFERENCE.md`](WARD_REFERENCE.md) for the current
+product boundary of each Ward, and `web/shared/wards-data.js` for the ordered
+catalog and public-facing data. The October 2026 completion plan reconciles
+older, conflicting names and scopes. The former list in this document is
+retired; do not use it to implement or describe a Ward.
 
-- **Manor** *(was Home + Profile + Studio)*: dashboard, launcher, personal
-  homepage, identity, themes, and the Ward directory itself. Live.
-- **Plaza** *(was Wall)*: public forum; today one shared wall, in time
-  sovereign per-Topic self-governance (Small Crowns, Article VI). Live.
-- **Herald** *(was Com)*: calls, messages, video, meetings, unified. Foretold.
-- **Portrait** *(was Pic)*: photos, albums, camera backup, per-photo
-  visibility. Foretold; feeds from Vault's public-visibility files.
-- **Vault** *(was Files)*: personal cloud/file store. Its engine (signed
-  uploads, camera-roll backup, private/public visibility) already runs
-  inside the Keep — see naming note above — not yet wired to the public
-  site. In progress.
-- **Sanctuary** *(was Backup and Continuity)*: local and encrypted off-site
-  backup, failover, recovery. Foretold.
-- **Beacon** *(was Relay, Beacon, and SOS)*: offline/emergency comms, also
-  reused as an identity access tier (see Priority network direction
-  sections below). Foretold.
-- **Harp** *(was Jam, with News and Podcasts' podcast half merged in)*:
-  music, podcasts, internet radio, value-block streaming sats. In progress
-  (player UI built, not wired to a real feed).
-- **Ivy**: unchanged, short video, tied to Harp for attribution and splits.
-  Foretold.
-- **Treasury** *(half of Pay and Support)*: the one noncustodial Lightning
-  payment layer threaded through every other Ward. Foretold.
-- **Patronage** *(the other half of Pay and Support)*: crowdfunding and
-  bounties. Foretold.
-- **Faire** *(was Sites, Shop, Marketplace, and Auctions — "Sites" itself
-  was cut, see below)*: commerce/marketplace/auctions, Lightning-first.
-  Foretold.
-- **Guild** *(was Software)*: discovery, publishing, and funding for
-  third-party modules and adapters — this is the one place "module" remains
-  correct, describing what Guild manages, not what Guild itself is.
-  Foretold.
-- **Melee** *(was Arcade)*: games, emulation, netplay, invites via Herald.
-  Foretold.
-- **Sentinel** *(was Cameras)*: home camera monitoring, ties into Herald,
-  Manor, Sanctuary, Beacon. Foretold.
-- **Chronicle** *(was News and Podcasts' news half)*: news aggregation,
-  community-ranked search. Foretold.
-- **Forge** *(was Git, an existing near-term milestone above)*: self-hosted
-  git per identity. Live at `git.macksie.com`, linked from
-  `maxwell.macksie.com/forge/`.
-- **Court** *(new, 2026-07-30)*: a dating Ward run on courtly rules rather
-  than an engagement algorithm — real signed identities, mutual interest
-  required before contact. Foretold, freshly named.
-
-**Cut, not forgotten:** *Friends* (Top Friends/trusted contacts) is not a
-separate Ward — it lives as a cross-cutting identity feature on Manor (the
-"Round Table of Eight"). *Publish and Library* (canonical releases,
-public-domain/Creative Commons collections) and *Sites* (user-built
-websites) were explicitly decided against on 2026-07-29 — do not resurrect
-under those names without a fresh product decision. **Macksie Commons /
-The Commons** is not a Ward either — it's protocol-level infrastructure
-Vault/Sanctuary are meant to sit on top of; see "Priority network
-direction: The Commons" below, which still applies unchanged.
+Wards are built-in apps and workspaces within the Macksie home. Each Ward has
+its own purpose and permission boundary; initially they share one desktop or
+Android installation. Optional, independently installed extensions are a
+future Forge capability, not a prerequisite for using the eighteen Wards.
 
 ## Personal AI boundary
 
@@ -409,34 +370,36 @@ effort on Dame integration.
 
 ## Architecture
 
-### v1.0 scope: Linux + Android node apps
+### v1.0 scope: Linux home + Android home launcher and node
 
-Macksie v1.0 is a **Linux desktop app** and an **Android app**. Both are full
-Macksie nodes: they run the Core, participate in Kin, and interoperate with
-other nodes on the network. Anything else — including the Macksie OS bootable
-ISO and the Dame AI — is a **separate project** and out of scope for v1.0.
-Hardware is not a v1 constraint; the node apps must run on ordinary Linux
-laptops/desktops and Android phones, and any machine in the lab can act as a
-node.
+Macksie v1.0 is a **Linux desktop home** and an **Android home launcher and
+node app**. Both run the Keep/Core, participate in Kin, and interoperate with
+other nodes. On Android the owner may choose Macksie as the default Home app;
+the app drawer launches apps through Android, which continues to manage their
+installation, updates, permissions, Google Play, and Play Services. Macksie
+does not claim privileged control of Android. The dedicated Macksie OS image
+and the Dame AI remain separate projects. Hardware is not a v1 constraint;
+the app must run on ordinary Linux computers and Android phones.
 
-Preserve three honest tiers for the future (see
-`docs/MACKSIE_ONE_APP_OS_V1.md`, which describes the later OS project):
+Preserve three honest tiers:
 
-- **Macksie OS:** the complete launcher, always-available Core, owned update
-  path, Beacon, services, and optional attached modules on minimal Android or
-  Linux. **Separate project, out of v1.0 scope.**
+- **Macksie OS:** the dedicated Linux image with its own launcher, always-on
+  Core, signed update path, Beacon, and recovery. This is the `os/` project.
+- **Macksie Android Home:** the optional Android HOME role, with the Macksie
+  home screen, Ward apps, and an app drawer for Android-launchable apps. It
+  works alongside Android and Play Services; it is not a custom Android ROM.
 - **Macksie Companion:** the normal Android, iOS, Windows, macOS, or Linux app,
-  using every capability the host grants without falsely promising background
-  hosting or system control.
+  using host capabilities where Macksie Home is unavailable and without
+  falsely promising background hosting or system control.
 - **Macksie Beacon:** a bounded client/bridge for vintage or constrained
   machines, including Windows 95/98 and Commodore 64. It discovers, displays,
   and exchanges short messages through a modern trusted Bridge; it never holds
   identity roots, recovery shares, Bitcoin signing keys, or private media.
 
-v1.0 delivers the Linux and Android Companion apps as full interoperable
-nodes; the Beacon is a later tier. iPhone is explicitly a Companion-only
-future surface because background execution and local network access are
-platform-controlled.
+v1.0 delivers the Linux home and the Android Home/Node as interoperable
+surfaces; the dedicated OS image remains a separate deployment. Beacon is a
+later tier. iPhone is Companion-only because background execution and local
+network access remain platform-controlled.
 
 Beacon is a transport-independent, signed, expiring capability manifest. It
 degrades across paired addresses, mDNS/DNS-SD, BLE, platform peer-to-peer,

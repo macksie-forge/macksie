@@ -4,12 +4,21 @@ import CharterPage from "./pages/CharterPage";
 import DashboardPage from "./pages/DashboardPage";
 import ComPage from "./pages/ComPage";
 import CourtPage from "./pages/CourtPage";
+import ChroniclePage from "./pages/ChroniclePage";
 import GitPage from "./pages/GitPage";
 import LauncherPage from "./pages/LauncherPage";
 import ModulesPage from "./pages/ModulesPage";
 import PortraitPage from "./pages/PortraitPage";
+import SanctuaryPage from "./pages/SanctuaryPage";
+import SentinelPage from "./pages/SentinelPage";
 import PlazaPage from "./pages/PlazaPage";
 import GuildPage from "./pages/GuildPage";
+import HeraldPage from "./pages/HeraldPage";
+import MeleePage from "./pages/MeleePage";
+import HarpPage from "./pages/HarpPage";
+import IvyPage from "./pages/IvyPage";
+import ForgePage from "./pages/ForgePage";
+import TreasuryPage from "./pages/TreasuryPage";
 import WardPage from "./pages/WardPage";
 import { WARDS } from "./data/wards";
 
@@ -19,9 +28,8 @@ const SIGNUP_ENDPOINT = "https://maxwell.macksie.com/api/signup";
 function CrestMark({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="#080704" />
-      <path d="M32 4 58 12 58 30C58 47 46 57 32 62 18 57 6 47 6 30L6 12Z" fill="none" stroke="#f5c518" strokeWidth="3" />
-      <path d="M14 18 22 18 32 32 42 18 50 18 50 48 42 48 42 26 32 40 22 26 22 48 14 48Z" fill="#f5c518" />
+      <rect x="5" y="5" width="54" height="54" rx="18" fill="#111625" stroke="#92e8ca" strokeWidth="2.5" />
+      <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="#92e8ca" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -70,13 +78,13 @@ function EmailSignup({ source }) {
       <input
         type="email"
         required
-        placeholder="thy@email.here"
+        placeholder="you@example.com"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
         aria-label="Email address"
       />
       <button className="button primary-button" type="submit" disabled={state.status === "sending"}>
-        {state.status === "sending" ? "Joining…" : "Join the rolls"}
+        {state.status === "sending" ? "Signing you up…" : "Get early access"}
       </button>
       {state.message && (
         <p className={`form-note ${state.status === "error" ? "err" : "ok"}`}>{state.message}</p>
@@ -104,7 +112,7 @@ function HomePage() {
           <a href={`${MANOR_URL}/maxi/`}>Protocol</a>
         </nav>
         <a className="header-action" href={MANOR_URL}>
-          Enter the Keep <span>↗</span>
+          Open your workspace <span>↗</span>
         </a>
       </header>
 
@@ -127,7 +135,7 @@ function HomePage() {
       </section>
 
       <section className="wards-section" id="wards">
-        <h2>Eighteen modules. One realm.</h2>
+        <h2>Eighteen apps. One personal world.</h2>
         <div className="ward-grid">
           {WARDS.map((ward) => (
             <a key={ward.slug} className="ward-card" href={`${MANOR_URL}/${ward.slug}/`}>
@@ -153,12 +161,21 @@ export default function App() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   if (path === "/charter") return <CharterPage />;
   if (path === "/dashboard") return <DashboardPage />;
-  if (path === "/com" || path === "/herald") return <ComPage />;
+  if (path === "/com") return <ComPage />;
   if (path === "/court") return <CourtPage />;
-  if (path === "/git" || path === "/forge") return <GitPage />;
+  if (path === "/chronicle") return <ChroniclePage />;
+  if (path === "/git") return <GitPage />;
+  if (path === "/forge") return <ForgePage />;
+  if (path === "/treasury") return <TreasuryPage />;
   if (path === "/portrait") return <PortraitPage />;
+  if (path === "/sanctuary") return <SanctuaryPage />;
+  if (path === "/sentinel") return <SentinelPage />;
   if (path === "/plaza") return <PlazaPage />;
   if (path === "/guild") return <GuildPage />;
+  if (path === "/herald") return <HeraldPage />;
+  if (path === "/melee") return <MeleePage />;
+  if (path === "/harp") return <HarpPage />;
+  if (path === "/ivy") return <IvyPage />;
   if (path === "/modules") return <ModulesPage />;
   if (path === "/" || path === "/manor") return <LauncherPage />;
   const ward = WARDS.find((item) => path === `/${item.slug}`);

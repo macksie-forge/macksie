@@ -4,7 +4,8 @@ use crate::{
         FileDownloadRequest, FileDownloadResponse, FileListRequest, FileUploadRequest, StoredFile,
         Visibility, decode_base64, encode_base64,
     },
-    sanctuary::DiscoveryPolicy,
+    plaza::{SignedPost, SignedTopic},
+    sanctuary::{DiscoveryPolicy, SanctuaryFeedPreferences},
     server::util::{ApiError, ApiResult, api_error, now_unix, trusted_device_public_key},
     sync::{SyncPullRequest, SyncPullResponse, handle_pull},
 };
@@ -19,30 +20,121 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-/// Answers the vision's "how well-backed-up am I" question directly: how
-/// many of this identity's other Cores are currently known and reachable
-/// via the sibling-sync mechanism (see `sync.rs`). Redundancy is meant to
-/// be visible to the person, not hidden infrastructure — this is Sanctuary
-/// surfacing that.
 #[derive(Debug, Serialize)]
-struct SanctuaryStatus {
-    sibling_count: usize,
-    siblings: Vec<SanctuarySibling>,
+struct SanctuaryFeedPost {
+    post: SignedPost,
+    topic_name: String,
 }
 
 #[derive(Debug, Serialize)]
-struct SanctuarySibling {
-    device_id: String,
-    address: String,
+struct SanctuaryFeedResponse {
+    preferences: SanctuaryFeedPreferences,
+    topics: Vec<SignedTopic>,
+    posts: Vec<SanctuaryFeedPost>,
 }
 
-/// Sanctuary (backup/continuity) and Vault (files) routes. The status and
-/// local-file routes stay on the dashboard; the signed sibling-sync and
-/// file routes are reachable on the LAN because that's how a trusted device
-/// of the same identity syncs.
+async fn get_sanctuary_feed(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<SanctuaryFeedResponse> {
+    sanctuary_feed_response(&state)
+}
+
+async fn update_sanctuary_feed(
+    State(state): State<Arc<AppState>>,
+    Json(preferences): Json<SanctuaryFeedPreferences>,
+) -> ApiResult<SanctuaryFeedResponse> {
+    state
+        .sanctuary
+        .set_feed_preferences(preferences)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    sanctuary_feed_response(&state)
+}
+
+fn sanctuary_feed_response(state: &AppState) -> ApiResult<SanctuaryFeedResponse> {
+    let preferences = state
+        .sanctuary
+        .feed_preferences()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let topics = state
+        .plaza
+        .list_topics()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let topic_names: std::collections::HashMap<String, String> = topics
+        .iter()
+        .map(|topic| (topic.topic_id.clone(), topic.name.clone()))
+        .collect();
+    let included_topics: std::collections::HashSet<&str> = preferences
+        .included_topic_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let muted_authors: std::collections::HashSet<String> = preferences
+        .muted_authors
+        .iter()
+        .map(|author| author.to_lowercase())
+        .collect();
+    let muted_phrases: Vec<String> = preferences
+        .muted_phrases
+        .iter()
+        .map(|phrase| phrase.to_lowercase())
+        .collect();
+    let included_languages: std::collections::HashSet<String> = preferences
+        .included_languages
+        .iter()
+        .map(|language| language.to_ascii_lowercase())
+        .collect();
+    let mut posts = state
+        .plaza
+        .list_all_posts()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .into_iter()
+        .filter(|post| {
+            if !included_topics.is_empty() && !included_topics.contains(post.topic_id.as_str()) {
+                return false;
+            }
+            if muted_authors.contains(&post.author_identity.to_lowercase()) {
+                return false;
+            }
+            if preferences.hide_adult_content && post.adult_content {
+                return false;
+            }
+            if !included_languages.is_empty()
+                && !post
+                    .language
+                    .as_ref()
+                    .is_some_and(|language| included_languages.contains(&language.to_ascii_lowercase()))
+            {
+                return false;
+            }
+            let body = post.body.to_lowercase();
+            !muted_phrases.iter().any(|phrase| body.contains(phrase))
+        })
+        .filter_map(|post| {
+            topic_names
+                .get(&post.topic_id)
+                .map(|topic_name| SanctuaryFeedPost {
+                    post,
+                    topic_name: topic_name.clone(),
+                })
+        })
+        .collect::<Vec<_>>();
+    posts.sort_by(|a, b| b.post.created_at_unix.cmp(&a.post.created_at_unix));
+    Ok(Json(SanctuaryFeedResponse {
+        preferences,
+        topics,
+        posts,
+    }))
+}
+
+/// Sanctuary feed and private policy plus Vault file routes. Private feed
+/// preferences and status stay on the authenticated local dashboard; signed
+/// sibling-sync and file routes are reachable on the LAN for trusted devices.
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route("/api/v1/sanctuary/status", get(get_sanctuary_status))
+        .route(
+            "/api/v1/sanctuary/feed",
+            get(get_sanctuary_feed).put(update_sanctuary_feed),
+        )
         .route(
             "/api/v1/sanctuary/policy",
             get(get_policy).put(update_policy),
@@ -68,27 +160,6 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/files/upload", post(upload_file_signed))
         .route("/api/v1/files/download", post(download_file_signed))
         .with_state(state)
-}
-
-/// Identities currently reachable on the local network, discovered with no
-/// Directory involved at all (see `mesh.rs`). Read-only, same sensitivity
-/// tier as `/api/v1/network` — anyone who can already reach this Core's LAN
-/// port can see this.
-async fn get_sanctuary_status(State(state): State<Arc<AppState>>) -> Json<SanctuaryStatus> {
-    let siblings: Vec<SanctuarySibling> = state
-        .sibling_cache
-        .snapshot()
-        .into_iter()
-        .map(|sibling| SanctuarySibling {
-            device_id: sibling.device_id,
-            address: sibling.address,
-        })
-        .collect();
-
-    Json(SanctuaryStatus {
-        sibling_count: siblings.len(),
-        siblings,
-    })
 }
 
 /// A sibling device of the same identity asks for everything it doesn't

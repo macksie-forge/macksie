@@ -22,6 +22,7 @@ pub mod files;
 pub mod glass;
 pub mod governance;
 pub mod guild;
+pub mod herald;
 pub mod harp;
 pub mod identity;
 pub mod identity_signer;
@@ -54,6 +55,7 @@ pub mod rate_limit;
 pub mod replicator;
 pub mod resource;
 pub mod sanctuary;
+pub mod sentinel;
 pub mod security_log;
 pub mod server;
 /// The local API's Unix-domain socket. Linux only: the peer-credential check
@@ -190,15 +192,18 @@ async fn start_inner(
     let melee = melee::load_melee_store(base_dir_ref)?;
     let sanctuary = sanctuary::load_sanctuary_store(base_dir_ref)?;
     let harp = harp::load_harp_store(base_dir_ref)?;
+    let herald = herald::load_herald_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
     let ivy = ivy::load_ivy_store(base_dir_ref)?;
     let pic_albums = pic::load_private_album_store(base_dir_ref)?;
+    let pic_profile = pic::load_portrait_profile_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
     let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
     let charters = governance::load_charter_store(base_dir_ref)?;
     let moderation = governance::load_moderation_store(base_dir_ref)?;
     let appeals = governance::load_appeal_store(base_dir_ref)?;
+    let sentinel = sentinel::load_sentinel_store(base_dir_ref)?;
     let outbox = outbox::load_outbox_store(base_dir_ref)?;
     let config = config::load_core_config(base_dir_ref)?;
     let auth = auth::AuthState::load_or_create(base_dir_ref)?;
@@ -271,15 +276,18 @@ async fn start_inner(
         melee,
         sanctuary,
         harp,
+        herald,
         plaza,
         ivy,
         pic_albums,
+        pic_profile,
         notifications,
         calendar_store,
         blocks,
         charters,
         moderation,
         appeals,
+        sentinel,
         outbox,
         config,
         federation,

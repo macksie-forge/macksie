@@ -7,15 +7,25 @@
 //! records that a payment claim was made against a specific signed
 //! `ValueBlock`; it does not itself move money.
 
-use crate::{crypto::DeviceKeys, error::AppResult};
+use crate::{crypto::DeviceKeys, error::AppResult, paths::write_private_file_atomic};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
+use std::{fs, path::{Path, PathBuf}, sync::Mutex};
 use uuid::Uuid;
 
-pub const VALUE_PROTOCOL_VERSION: u8 = 1;
+pub const VALUE_PROTOCOL_VERSION: u8 = 2;
 pub const MAX_COLLABORATORS: usize = 16;
 pub const MAX_CONTENT_ID_BYTES: usize = 256;
+const MAX_VALUE_BLOCKS: usize = 10_000;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueBlockVisibility {
+    #[default]
+    Private,
+    Public,
+}
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Collaborator {
@@ -29,8 +39,12 @@ pub struct ValueBlock {
     pub block_id: String,
     pub content_id: String,
     pub creator_identity: String,
+    #[serde(default)]
+    pub creator_public_key: String,
     pub collaborators: Vec<Collaborator>,
     pub suggested_amount_msat: Option<u64>,
+    #[serde(default)]
+    pub visibility: ValueBlockVisibility,
     pub created_at_unix: u64,
     pub signature: String,
 }
@@ -41,9 +55,13 @@ struct ValueBlockProof<'a> {
     block_id: &'a str,
     content_id: &'a str,
     creator_identity: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    creator_public_key: Option<&'a str>,
     collaborators: &'a [Collaborator],
     suggested_amount_msat: Option<u64>,
     created_at_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    visibility: Option<ValueBlockVisibility>,
 }
 
 impl ValueBlock {
@@ -55,13 +73,28 @@ impl ValueBlock {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<Self> {
+        Self::signed_with_visibility(content_id, creator_identity, collaborators, suggested_amount_msat,
+            ValueBlockVisibility::Private, created_at_unix, keys)
+    }
+
+    pub fn signed_with_visibility(
+        content_id: String,
+        creator_identity: String,
+        collaborators: Vec<Collaborator>,
+        suggested_amount_msat: Option<u64>,
+        visibility: ValueBlockVisibility,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<Self> {
         let mut block = Self {
             protocol_version: VALUE_PROTOCOL_VERSION,
             block_id: Uuid::new_v4().to_string(),
             content_id,
             creator_identity,
+            creator_public_key: keys.public_key_base64(),
             collaborators,
             suggested_amount_msat,
+            visibility,
             created_at_unix,
             signature: String::new(),
         };
@@ -71,7 +104,7 @@ impl ValueBlock {
     }
 
     pub fn validate(&self) -> AppResult<()> {
-        if self.protocol_version != VALUE_PROTOCOL_VERSION {
+        if self.protocol_version != 1 && self.protocol_version != VALUE_PROTOCOL_VERSION {
             return Err("Unsupported value-block protocol version".to_string());
         }
         Uuid::parse_str(&self.block_id)
@@ -134,15 +167,24 @@ impl ValueBlock {
         )
     }
 
+    pub fn verify_embedded_key(&self) -> AppResult<()> {
+        if self.creator_public_key.is_empty() {
+            return Err("Value block does not carry a creator device key".to_string());
+        }
+        self.verify(&self.creator_public_key)
+    }
+
     fn proof_bytes(&self) -> AppResult<Vec<u8>> {
         serde_json::to_vec(&ValueBlockProof {
             protocol_version: self.protocol_version,
             block_id: &self.block_id,
             content_id: &self.content_id,
             creator_identity: &self.creator_identity,
+            creator_public_key: (self.protocol_version >= 2).then_some(&self.creator_public_key),
             collaborators: &self.collaborators,
             suggested_amount_msat: self.suggested_amount_msat,
             created_at_unix: self.created_at_unix,
+            visibility: (self.protocol_version >= 2).then_some(self.visibility),
         })
         .map_err(|error| format!("Could not serialize value block proof: {error}"))
     }
@@ -228,7 +270,7 @@ impl ValueEvent {
     }
 
     pub fn verify(&self, payer_public_key_base64: &str) -> AppResult<()> {
-        if self.protocol_version != VALUE_PROTOCOL_VERSION {
+        if self.protocol_version != 1 && self.protocol_version != VALUE_PROTOCOL_VERSION {
             return Err("Unsupported value-event protocol version".to_string());
         }
         verify_signature(
@@ -251,6 +293,77 @@ impl ValueEvent {
             occurred_at_unix: self.occurred_at_unix,
         })
         .map_err(|error| format!("Could not serialize value event proof: {error}"))
+    }
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct ValueBlockFile {
+    #[serde(default)]
+    blocks: Vec<ValueBlock>,
+}
+
+pub fn load_value_store(base_dir: Option<&Path>) -> AppResult<ValueStore> {
+    let path = crate::paths::state_dir(base_dir)?.join("value-blocks.json");
+    ValueStore::load_from_path(path)
+}
+
+/// Persistent local catalog of creator-authored value manifests. The Core
+/// stores terms and attribution only; it does not store payment credentials
+/// or claim that a payment settled.
+pub struct ValueStore {
+    path: PathBuf,
+    blocks: Mutex<Vec<ValueBlock>>,
+}
+
+impl ValueStore {
+    pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
+        let blocks = if path.exists() {
+            let text = fs::read_to_string(&path)
+                .map_err(|error| format!("Could not read value-block catalog: {error}"))?;
+            serde_json::from_str::<ValueBlockFile>(&text)
+                .map_err(|error| format!("Invalid value-block catalog: {error}"))?.blocks
+        } else { Vec::new() };
+        if blocks.len() > MAX_VALUE_BLOCKS {
+            return Err(format!("Value-block catalog exceeds {MAX_VALUE_BLOCKS} entries"));
+        }
+        for block in &blocks {
+            block.validate()?;
+            if block.protocol_version >= 2 { block.verify_embedded_key()?; }
+        }
+        Ok(Self { path, blocks: Mutex::new(blocks) })
+    }
+
+    pub fn list(&self) -> AppResult<Vec<ValueBlock>> {
+        let blocks = self.blocks.lock().map_err(|error| format!("Value catalog lock poisoned: {error}"))?;
+        Ok(blocks.clone())
+    }
+
+    pub fn list_public(&self) -> AppResult<Vec<ValueBlock>> {
+        Ok(self.list()?.into_iter().filter(|block| block.visibility == ValueBlockVisibility::Public).collect())
+    }
+
+    pub fn get(&self, block_id: &str) -> AppResult<ValueBlock> {
+        self.blocks.lock().map_err(|error| format!("Value catalog lock poisoned: {error}"))?
+            .iter().find(|block| block.block_id == block_id).cloned()
+            .ok_or_else(|| "Value block not found".to_string())
+    }
+
+    pub fn add(&self, block: ValueBlock, owner_identity: &str) -> AppResult<ValueBlock> {
+        block.validate()?;
+        block.verify_embedded_key()?;
+        if block.creator_identity != owner_identity {
+            return Err("A Core can only publish value terms for its own identity".to_string());
+        }
+        let mut blocks = self.blocks.lock().map_err(|error| format!("Value catalog lock poisoned: {error}"))?;
+        if blocks.len() >= MAX_VALUE_BLOCKS { return Err(format!("Value catalog limit is {MAX_VALUE_BLOCKS} entries")); }
+        if blocks.iter().any(|item| item.block_id == block.block_id) { return Err("Value block ID already exists".to_string()); }
+        let mut next = blocks.clone();
+        next.push(block.clone());
+        let bytes = serde_json::to_vec_pretty(&ValueBlockFile { blocks: next.clone() })
+            .map_err(|error| format!("Could not serialize value-block catalog: {error}"))?;
+        write_private_file_atomic(&self.path, bytes)?;
+        *blocks = next;
+        Ok(block)
     }
 }
 

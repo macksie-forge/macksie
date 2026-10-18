@@ -21,8 +21,10 @@
 pub mod auth;
 pub mod bridge;
 pub mod com;
+pub mod chronicle;
 pub mod governance;
 pub mod guild;
+pub mod herald;
 pub mod harp;
 pub mod ivy;
 pub mod kin;
@@ -33,5 +35,7 @@ pub mod pic;
 pub mod plaza;
 pub mod protocol;
 pub mod sanctuary;
+pub mod sentinel;
+pub mod treasury;
 pub mod signup;
 pub mod system;

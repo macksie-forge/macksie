@@ -295,7 +295,11 @@ async fn chronicle_publish(
         "event_id": publish.event_id,
         "event_type": publish.event_type,
         "title": publish.title,
+        "description": publish.description,
+        "tags": publish.tags,
+        "participants": publish.participants,
         "occurred_at_unix": publish.occurred_at_unix,
+        "published_at_unix": now,
         "payload_hash": publish.payload_hash,
         "visibility": publish.visibility,
         "publisher_identity": publisher_identity,
@@ -376,11 +380,14 @@ async fn chronicle_read(
     State(state): State<Arc<AppState>>,
     Json(envelope): Json<ChronicleReadEnvelope>,
 ) -> ApiResult<BridgeEnvelope<Vec<ChronicleEntry>>> {
-    let _session = require_session(&state, envelope.session_id.as_deref(), "chronicle.read")?;
+    let session = require_session(&state, envelope.session_id.as_deref(), "chronicle.read")?;
+    if envelope.payload.identity != session.identity {
+        return Err(api_error(StatusCode::FORBIDDEN, "Chronicle access is limited to the identity authenticated by this Bridge session"));
+    }
 
     let filter = ChronicleFilter {
         event_type: envelope.payload.event_type.clone(),
-        identity: None,
+        identity: Some(session.identity.clone()),
         since_unix: envelope.payload.since_unix,
         limit: envelope.payload.limit as usize,
     };
@@ -899,13 +906,20 @@ async fn sentinel_report(
     State(state): State<Arc<AppState>>,
     Json(envelope): Json<SentinelReportEnvelope>,
 ) -> ApiResult<BridgeEnvelope<serde_json::Value>> {
-    let _session = require_session(&state, envelope.session_id.as_deref(), "sentinel.report")?;
-
+    let session = require_session(&state, envelope.session_id.as_deref(), "sentinel.report")?;
     let report = &envelope.payload;
-    eprintln!(
-        "Bridge sentinel report: {} against {} — {}",
-        report.reported_at_unix, report.target_identity, report.reason
-    );
+    let received_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+    let stored = state.sentinel.record_report(
+        &session.identity,
+        report.target_identity.clone(),
+        format!("bridge:{:?}", envelope.game).to_lowercase(),
+        None,
+        report.reason.clone(),
+        report.evidence.clone(),
+        received_at_unix,
+        &state.device_keys,
+    ).map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -915,7 +929,8 @@ async fn sentinel_report(
         issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: serde_json::json!({
             "status": "received",
-            "report_id": uuid::Uuid::new_v4().to_string(),
+            "report_id": stored.report_id,
+            "stored_at_unix": stored.received_at_unix,
         }),
     };
 

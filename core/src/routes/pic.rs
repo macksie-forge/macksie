@@ -3,7 +3,10 @@ use crate::{
     crypto::EncryptedPayload,
     files::Visibility,
     kin::{Capability, Grant, KIN_PROTOCOL_VERSION},
-    pic::{PrivateAlbumView, SignedAlbumReadRequest, SignedKinAlbumReadRequest, test_album},
+    pic::{
+        PortraitProfile, PrivateAlbumView, SignedAlbumReadRequest, SignedKinAlbumReadRequest,
+        test_album,
+    },
     server::util::{ApiResult, api_error, now_unix, trusted_device_public_key},
 };
 use axum::{
@@ -21,6 +24,10 @@ use std::{collections::BTreeMap, sync::Arc};
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route(
+            "/api/v1/pic/profile",
+            get(get_profile_local).put(save_profile_local),
+        )
+        .route(
             "/api/v1/pic/albums",
             get(list_albums_local).post(create_album_local),
         )
@@ -33,6 +40,25 @@ pub fn router(state: Arc<AppState>) -> Router {
             post(grant_test_album_access),
         )
         .with_state(state)
+}
+
+async fn get_profile_local(State(state): State<Arc<AppState>>) -> ApiResult<PortraitProfile> {
+    state
+        .pic_profile
+        .get(&state.identity.display_name)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn save_profile_local(
+    State(state): State<Arc<AppState>>,
+    Json(profile): Json<PortraitProfile>,
+) -> ApiResult<PortraitProfile> {
+    state
+        .pic_profile
+        .save(profile)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
 #[derive(Debug, Deserialize)]

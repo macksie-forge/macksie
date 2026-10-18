@@ -11,6 +11,14 @@
     <!-- minSdk is 33, so READ_MEDIA_IMAGES alone covers every supported version. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
+    <!-- Only query apps that publish an Android launcher activity. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -28,14 +36,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Makes Macksie selectable as an Android Home app (Settings ->
-                 Apps -> Default apps -> Home app), per the vision's
-                 "Manor becomes the launcher, eventually a full desktop
-                 shell" framing. This alone doesn't make MainActivity behave
-                 like a real home screen (app drawer, widget hosting,
-                 wallpaper) — see [[project-macksie-vision]] "Launcher-to-OS
-                 strategic framing" — it only makes the OS offer Macksie as
-                 a Home option; the person still has to pick it. -->
+            <!-- Optional HOME role: the owner chooses Macksie in Android's
+                 Home-app settings. Android keeps managing apps, permissions,
+                 updates, and Play Services. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

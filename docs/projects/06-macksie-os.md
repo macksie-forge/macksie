@@ -43,7 +43,7 @@ site content.
    the node over Beacon/mesh (P8). Escape into system recovery is explicit.
 4. **Update + recovery.** Signed OTA updates with rollback; recovery screen;
    encrypted identity export/import; honest redundancy reporting
-   (`/api/v1/sanctuary/status`).
+   (`/api/v1/continuity/status`, shared platform service).
 5. **VM acceptance suite.** Automate: boot → first-boot provisioning →
    pairing → message → album sync between the OS node and a desktop node.
    Produce the ISO artifact for P10.

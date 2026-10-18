@@ -1,167 +1,54 @@
-# Ward Reference
-
-This document is the canonical reference for Macksie's 18 Wards. Information is generated directly from `web/maxwell-profile/site/assets/wards-data.js`. If this document and the JavaScript file disagree, the JavaScript file is authoritative.
-
----
-
-## 1. Manor
-
-**Status:** LIVE
-**Tagline:** Your digital home and front door.
-
-The owner-controlled launcher for identity, devices, Kin, and all eighteen Wards. Manor reports local Core state honestly and keeps optional heavy tools outside the lightweight backbone.
-
-**What exists today:** Dashboard and launcher functionality are implemented and active.
-
-## 2. Plaza
-
-**Status:** LIVE
-**Tagline:** The public forum — no platform, no algorithm.
-
-A public square, built into every Macksie profile. Anyone can start a Topic and set the rules for it, instead of one central admin deciding for everyone. Every post is signed with a real portable identity, never a throwaway. A public “troll score” flags bad-faith posting for fun, not punishment.
-
-**What exists today:** Core route and UI page are implemented.
-
-## 3. Herald
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Calls, messages, video and meetings, unified.
-
-One place for every way of reaching someone — calls, messages, video, meetings — each with its own link, all running on the same signed identity that powers every other Ward.
-
-**What exists today:** Route and UI page entry points exist, but functionality is in development.
-
-## 4. Portrait
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Photos, albums, and a gallery worth keeping.
-
-Camera uploads, albums, and per-photo permissions. Portrait is the public face of Vault's file store — photos marked public here become gallery-worthy, and may eventually carry a value block so people can tip the creator directly through Treasury.
-
-**What exists today:** Route and UI page entry points exist, but functionality is in development.
-
-## 5. Court
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Signed proposals, voting, results, and appeals.
-
-Owner-controlled governance built from signed proposals, votes, results, blocks, and appeals. Authority remains scoped, reviewable, and revocable rather than becoming a central court.
-
-**What exists today:** Route and UI page entry points exist, but functionality is in development.
-
-## 6. Vault
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Your own cloud, synced across your own devices.
-
-A private, signed file store — documents, camera backups, anything worth keeping — that never leaves your own trusted devices unless you mark it public. The underlying engine (signed uploads, camera-roll backup, private/public visibility) is real and running today; it just isn't wired into this public profile yet.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 7. Sanctuary
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Backup and continuity, so nothing is ever truly lost.
-
-Local and encrypted off-site backup, with a secondary node standing ready to cover the essentials if the primary one goes down. Part of the resilience trio with Beacon and Sentinel.
-
-**What exists today:** Core route for sanctuary exists; full integration is in development.
-
-## 8. Beacon
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Offline and emergency communication, when all else fails.
-
-LAN, hotspot, and store-and-forward communication today; mesh and radio later. Beacon is also the name of the SOS identity mode — a way to reach and be reached when the wider internet is unreachable.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 9. Harp
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Music, podcasts and radio, owned by the makers.
-
-One unified music module for music, podcasts, and internet radio — a channel that's simply always on. Every piece of content carries a value block of creator and collaborators, so listeners can stream sats directly through Treasury while they listen.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 10. Ivy
-
-**Status:** COMING SOON
-**Tagline:** Short moving pictures, thirty seconds at a time.
-
-A short-video network for quick, thirty-second clips, tied into Harp for music attribution and splits.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 11. Treasury
-
-**Status:** COMING SOON
-**Tagline:** Noncustodial Lightning payments, threaded through all.
-
-The one payment layer beneath Harp's streaming sats, Patronage's bounties, Faire's purchases, and Manor's monetized embeds. Macksie never holds your money — it only carries the signed content and the payment rail.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 12. Patronage
-
-**Status:** COMING SOON
-**Tagline:** Crowdfunding and bounties, person to person.
-
-Fund the work you believe in directly, and post bounties for the work you wish existed — no platform standing between supporter and maker.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 13. Faire
-
-**Status:** COMING SOON
-**Tagline:** Commerce, marketplace and auctions, Lightning-first.
-
-A marketplace for goods and services between real, portable identities, settled instantly and directly over Lightning.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 14. Guild
-
-**Status:** IN DEVELOPMENT
-**Tagline:** The plugin and extension system for the whole platform.
-
-Software discovery, publishing, and funding — the open space where new modules and extensions are built, shared, and kept alive by the community that uses them.
-
-**What exists today:** Route and UI page entry points exist, but functionality is in development.
-
-## 15. Melee
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Gaming, emulation and the arcade of old.
-
-Games, emulators, and automatic netplay, with friend invites flowing through Herald so a match is never more than a message away.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 16. Sentinel
-
-**Status:** IN DEVELOPMENT
-**Tagline:** Home cameras, watching over your place.
-
-Home camera monitoring tied into Herald for live calls, Manor for alerts, and Sanctuary and Beacon for the resilience trio — watching your space even when the wider internet is offline.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 17. Chronicle
-
-**Status:** IN DEVELOPMENT
-**Tagline:** News, aggregated and ranked by the community.
-
-A news feed aggregator and community-ranked search, answering to its readers rather than an algorithm built for someone else's advertisers.
-
-**What exists today:** Nothing beyond the launcher entry.
-
-## 18. Forge
-
-**Status:** INTEGRATION IN DEVELOPMENT
-**Tagline:** Self-hosted git, one repo per identity.
-
-A self-hostable git service. Everyone hosts their own repositories under their own domain — same ownership model as everything else on Macksie.
-
-**What exists today:** UI page for git exists; integration is in development.
+# The Eighteen Wards
+
+This is the product boundary reference for Macksie's built-in apps. Each Ward
+has its own job and data boundary inside the Macksie personal-computing home.
+Wards ship together initially; a Ward does not need a separate installer to
+feel like an app. Future independent packages belong to Forge and must use
+reviewed capability contracts.
+
+The ordered catalog and public display labels live in
+[`web/shared/wards-data.js`](../../web/shared/wards-data.js). The frontend
+projection lives in `frontend/src/data/wards.js`. Actual code status and
+evidence live in [`IMPLEMENTATION_STATUS.md`](../IMPLEMENTATION_STATUS.md).
+Do not mark a Ward live based on its name, screen, route, or design alone.
+The release bar and current sequence are in
+[`ALL_WARDS_COMPLETION_PLAN.md`](../ALL_WARDS_COMPLETION_PLAN.md).
+
+| Ward | Product boundary | Keep this elsewhere |
+|------|------------------|---------------------|
+| **Manor** | Personal home, launcher, settings, identity front door, and entry to the other Wards. | System-level device management belongs to Android or the Macksie OS image. |
+| **Plaza** | Public posts, topics, replies, and community discussion. | Private direct messages are shared Com; scoped safety decisions belong to Sentinel and community governance. |
+| **Herald** | Publishing articles, newsletters, books, and RSS under the author's identity. | Direct messages remain shared Com. News aggregation and recommendation are not Herald's job. |
+| **Portrait** | Private and shared photos, albums, biographies, and memorials. | A public profile is Manor's front door; it does not publish every Portrait record. |
+| **Court** | Scoped proposals, ballots, results, disputes, and appeals for groups that choose to use them. | Court has no legal authority and does not silently moderate all of Macksie. |
+| **Vault** | Owner-controlled files, folders, storage, explicit sharing, and portable export. | Recovery authority and encrypted backup are separate platform capabilities. |
+| **Sanctuary** | An optional kindness-focused feed that changes a person's view without deleting the source post. | Private account-protection rules stay in Core; backup/recovery are shared platform services. |
+| **Beacon** | Nearby/offline discovery and authenticated store-and-forward communication. | No VPN exits, camera surveillance, or trust granted merely because a device was discovered. |
+| **Harp** | Personal music library, creator-authorized releases, podcasts, and radio. | Payment settlement belongs to Treasury; public music hosting requires rights, takedowns, and storage controls. |
+| **Ivy** | Short-video upload, sharing, captions, moderation, and an understandable feed. | Attribution may reference Harp; rights and moderation are required before broad public hosting. |
+| **Treasury** | Noncustodial payment connections, invoices, verification, receipts, and value settlement. | Macksie must not hold customer balances or reuse identity keys as wallet keys. |
+| **Patronage** | One-time support, crowdfunding, memberships, and bounties with explicit goals and terms. | The payment rail belongs to Treasury; project updates, fulfillment, and refunds remain visible. |
+| **Faire** | Person-to-person listings, offers, purchases, and fulfillment for goods and services. | Payment processing belongs to Treasury/provider integrations; disputes and seller duties must be explicit. |
+| **Guild** | Groups and shared projects with membership, roles, discussion, tasks, and shared files. | Extension and application discovery belongs to Forge; personal Git hosting is a separate service. |
+| **Melee** | Game discovery, free-play sessions, invitations, confirmed results, and tournaments. | No paid entry, prizes, ROM hosting, or real-money competition before rights and legal review. |
+| **Sentinel** | Reports, moderation queues, scoped safety actions, access reviews, security alerts, and review trails. | Camera monitoring and VPN/privacy exit services are out of scope. |
+| **Chronicle** | An owner's private, exportable timeline of events and memories they can access. | News feeds and community-ranked search belong outside Chronicle. |
+| **Forge** | Discovery and distribution of apps, extensions, and themes with narrow, reviewable permissions. | Existing Git hosting can hold source; Forge is not another Git server and must not run arbitrary code without sandboxing. |
+
+## Shared product contracts
+
+- The Keep/Core provides identity, cryptographic signing, authorization, local
+  APIs, sync, and continuity; it does not become a monolith that owns each
+  Ward's product behavior.
+- Com provides private person-to-person communication across the shell and
+  Ward apps. Com is not a nineteenth Ward and is not a synonym for Herald.
+- Manor can present public information and private owner tools at one address;
+  the server must enforce the distinction after sign-in. Hiding private data
+  with client styling is never an access-control boundary.
+- Each Ward has a separate persistence/API boundary and explicit capabilities.
+  A broken optional Ward must not compromise identity, Kin, or another Ward.
+- Payments are opt-in per object and cannot determine a person's right to
+  communicate or participate. No payment UI is live until a provider actually
+  verifies and settles the payment.
+- “Built-in app” describes the experience and navigation. It does not mean
+  every Ward is implemented, production-ready, or separately installable.

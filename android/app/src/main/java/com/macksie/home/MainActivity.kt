@@ -1,7 +1,9 @@
 package com.macksie.home
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +78,7 @@ private fun MacksieApp(repository: MacksieRepository) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
     var selectedDest by remember { mutableStateOf(MacksieDestination.HOME) }
+    var showingPhoneApps by remember { mutableStateOf(false) }
     var openedWardSlug by remember { mutableStateOf<String?>(null) }
     var status by remember {
         mutableStateOf(
@@ -106,9 +110,10 @@ private fun MacksieApp(repository: MacksieRepository) {
     }
 
     val pageTitle: String = when {
+        showingPhoneApps -> "Phone Apps"
         openedWard != null -> openedWard.name
         selectedDest == MacksieDestination.HOME || selectedDest == MacksieDestination.MACKSIE -> "Manor"
-        selectedDest == MacksieDestination.MODULES -> "Modules"
+        selectedDest == MacksieDestination.MODULES -> "Apps"
         selectedDest == MacksieDestination.MESSAGES -> "Messages"
         selectedDest == MacksieDestination.PROFILE -> "Profile"
         else -> "Macksie"
@@ -138,6 +143,16 @@ private fun MacksieApp(repository: MacksieRepository) {
                 },
                 actions = {
                     IconButton(onClick = {
+                        openedWardSlug = null
+                        showingPhoneApps = !showingPhoneApps
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Apps,
+                            contentDescription = if (showingPhoneApps) "Return to Macksie home" else "Open phone apps",
+                            tint = MGold,
+                        )
+                    }
+                    IconButton(onClick = {
                         status = "Search is not connected yet."
                     }) {
                         Icon(
@@ -160,7 +175,12 @@ private fun MacksieApp(repository: MacksieRepository) {
                         )
                     }
                     IconButton(onClick = {
-                        status = "Settings are not connected yet."
+                        try {
+                            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                            status = "Choose Macksie under Android’s Home app setting to use it as your launcher."
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            status = "Open Android Settings → Apps → Default apps → Home app to choose Macksie."
+                        }
                     }) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
@@ -207,7 +227,9 @@ private fun MacksieApp(repository: MacksieRepository) {
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                when (selectedDest) {
+                if (showingPhoneApps) {
+                    AndroidAppDrawer { status = it }
+                } else when (selectedDest) {
                     MacksieDestination.HOME,
                     MacksieDestination.MACKSIE -> ManorScreen(repository) { status = it }
 
@@ -222,7 +244,6 @@ private fun MacksieApp(repository: MacksieRepository) {
                                 when (slug) {
                                     "manor"   -> selectedDest = MacksieDestination.HOME
                                     "portrait" -> selectedDest = MacksieDestination.PROFILE
-                                    "herald"  -> selectedDest = MacksieDestination.MESSAGES
                                     else -> {
                                         openedWardSlug = slug
                                         val ward = MACKSIE_WARDS.first { it.slug == slug }
@@ -254,6 +275,7 @@ private fun MacksieApp(repository: MacksieRepository) {
             MacksieNavigationBar(
                 selected = selectedDest,
                 onSelect = { dest ->
+                    showingPhoneApps = false
                     openedWardSlug = null
                     selectedDest = if (dest == MacksieDestination.MACKSIE) {
                         MacksieDestination.HOME

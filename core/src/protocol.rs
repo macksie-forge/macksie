@@ -109,7 +109,7 @@ pub enum MessageType {
     Plaza,
 
     /// A Vault file operation (upload metadata, download request,
-    /// fragment store for Sanctuary).
+    /// continuity fragment storage).
     Vault,
 
     /// "Who out there can do X?" Capability-based discovery. Nodes

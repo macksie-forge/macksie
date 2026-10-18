@@ -19,17 +19,6 @@ const CONTRACTS = {
     missing: ["General per-file Kin grant editor", "Encrypted-at-rest Vault object keys", "Portable selective export UI"],
     action: ["Open working Vault", "/dashboard"],
   },
-  sanctuary: {
-    eyebrow: "CONTINUITY · BACKUP · RECOVERY",
-    summary: "Continuity evidence for this identity without treating a storage peer as a content reader.",
-    facts: (data) => [
-      ["Known sibling Cores", data.sanctuary?.sibling_count ?? "Unknown"],
-      ["Continuity ledger", "Implemented"],
-      ["Recovery authority", "Separate grant"],
-    ],
-    available: ["Signed continuity events", "Tombstones and repair", "Sibling sync status"],
-    missing: ["Multi-host recovery ceremony UI", "Scheduled encrypted export", "Restore rehearsal dashboard"],
-  },
   beacon: {
     eyebrow: "LOCAL NETWORK · DISCOVERY · SYNC",
     summary: "The visible edge of the local mesh: peers are observations, not automatic trust.",
@@ -40,18 +29,6 @@ const CONTRACTS = {
     ],
     available: ["UDP peer discovery", "Signed announcements", "Mesh relay with bounded TTL"],
     missing: ["Topology canvas", "Peer trust ceremony in this surface", "Cross-host runtime proof"],
-  },
-  sentinel: {
-    eyebrow: "SECURITY · HEALTH · HONEST EVIDENCE",
-    summary: "Security posture without a false green badge. Unknown and unresolved findings stay visible.",
-    facts: (data, errors) => [
-      ["Core health", data.health?.status === "ok" ? "Responding" : "Unavailable"],
-      ["State permissions", "Startup repair enabled"],
-      ["Checks unavailable", Object.keys(errors).length],
-    ],
-    available: ["Owner-only state repair", "Signed security ledger", "Bearer-authenticated local mutations"],
-    missing: ["Independent security review", "Hardware-bound key guarantee on every platform", "Operator-facing audit and incident workflow"],
-    action: ["Read security evidence", "/dashboard"],
   },
   chronicle: {
     eyebrow: "HISTORY · MEMORY · PORTABILITY",
@@ -74,29 +51,29 @@ const CONTRACTS = {
   ivy: {
     eyebrow: "SHORT VIDEO · SHARE · DISCOVER",
     summary: "Short video without an opaque global recommendation machine.",
-    facts: () => [["Publishing", "Not connected"], ["Audience", "Must be explicit"], ["Feed ranking", "Not implemented"]],
-    available: ["Ward route and shared identity shell"],
-    missing: ["Video ingest", "Local-first feed", "Explicit audience and moderation controls"],
+    facts: () => [["Upload and stream", "Local prototype"], ["Audience", "Private by default; LAN opt-in"], ["Moderation", "Not connected"]],
+    available: ["Signed video metadata", "Private-by-default local library", "Explicit LAN publishing", "64 MiB upload and duration limits"],
+    missing: ["Transcoding and captions", "Rights and takedown flow", "Community moderation, configurable storage policy, and federation"],
   },
   treasury: {
-    eyebrow: "VALUE · WALLET · PAYMENTS",
-    summary: "Noncustodial value tools must never derive money keys from identity keys.",
-    facts: () => [["Custody", "None"], ["Wallet", "Not implemented"], ["Identity key reuse", "Forbidden"]],
-    available: ["Signed value-split model"],
-    missing: ["Independent wallet key ceremony", "Transaction engine", "Recovery and payment UI"],
+    eyebrow: "VALUE · CREATOR TERMS · ATTRIBUTION",
+    summary: "Signed value blocks record creator-selected attribution and suggested amounts. This prototype does not move money.",
+    facts: () => [["Creator terms", "Signed and stored locally"], ["Wallet connection", "Not connected"], ["Identity key reuse", "Forbidden"]],
+    available: ["Private/public value manifests", "Collaborator split validation", "LAN read route for public terms"],
+    missing: ["Noncustodial wallet connection", "Invoice and settlement verification", "Refunds, receipts, and payment UX"],
   },
   patronage: {
     eyebrow: "SUPPORT · MEMBERSHIP · CAMPAIGNS",
     summary: "Direct support relationships built on explicit terms and portable identity.",
     facts: () => [["Campaigns", "Not implemented"], ["Payments", "Not connected"], ["Terms", "Must be signed"]],
-    available: ["Ward route and shared identity shell"],
+    available: ["No functional Patronage backend yet"],
     missing: ["Campaign records", "Membership grants", "Independent payment integration"],
   },
   faire: {
     eyebrow: "MARKET · EXCHANGE · PEOPLE",
     summary: "Person-to-person exchange without a central marketplace owning the relationship.",
     facts: () => [["Listings", "Not implemented"], ["Escrow", "None"], ["Reputation", "Must be contextual"]],
-    available: ["Ward route and shared identity shell"],
+    available: ["Macksie Goods interest page only; it does not take orders"],
     missing: ["Signed listings", "Offers and fulfillment", "Dispute connection to Court"],
   },
   melee: {
@@ -116,11 +93,11 @@ function EvidenceIcon({ ward }) {
 }
 
 export default function WardPage({ ward }) {
-  const { data, errors, refresh } = useManorState();
+  const { data, refresh } = useManorState();
   const contract = CONTRACTS[ward.slug];
   const explainer = WARD_EXPLAINERS[ward.slug];
   const online = data.health?.status === "ok";
-  const facts = contract ? contract.facts(data, errors) : [];
+  const facts = contract ? contract.facts(data) : [];
 
   useEffect(() => { document.title = `${ward.name} — Macksie`; }, [ward.name]);
 

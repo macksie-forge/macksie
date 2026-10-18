@@ -65,6 +65,7 @@ export default function GitPage() {
           <strong>MACKSIE</strong>
         </a>
         <div className="git-nav-links">
+          <a href="/forge">Forge catalog</a>
           <a href="/charter">The Charter</a>
           <a href="https://git.macksie.com/explore/repos">Explore code</a>
           <a href="https://git.macksie.com/user/login">Sign in</a>
@@ -76,7 +77,7 @@ export default function GitPage() {
 
       <section className="git-hero">
         <div className="git-hero-copy">
-          <p className="git-kicker">MACKSIE MODULE 07 // GIT</p>
+          <p className="git-kicker">MACKSIE GIT · CODE HOSTING</p>
           <h1>
             Code in public.
             <span>Keep your name.</span>
@@ -107,7 +108,7 @@ export default function GitPage() {
           <div className="terminal-bar">
             <div><i /><i /><i /></div>
             <span>macksie://git</span>
-            <b>PUBLIC FORGE ONLINE</b>
+            <b>GIT HOST · FORGEJO</b>
           </div>
           <div className="terminal-body">
             <p><em>$</em> git clone</p>
@@ -164,8 +165,7 @@ export default function GitPage() {
           <span>01</span>
           <h3>Make an account</h3>
           <p>
-            Choose a 3–20 character username. During this first hosted phase,
-            your secure account is created by Macksie Forge.
+            Choose a 3–20 character username for the shared Forgejo Git service.
           </p>
           <a href="https://git.macksie.com/user/sign_up">Open signup →</a>
         </article>
@@ -194,11 +194,11 @@ export default function GitPage() {
           <p className="git-kicker">BUILD ON THE PROTOCOL</p>
           <h2>Macksie Modules — apps that speak the protocol.</h2>
           <p>
-            A Macksie Module is any app that integrates into the Macksie
-            Protocol. Games, tools, music players, marketplaces, AI agents —
-            anything that uses Kin for authorization and the Macksie Protocol
-            for transport. Publish here, distribute through Guild, get paid
-            through Lightning value-for-value or set-price sales.
+            Forge is planned as a catalog for apps that integrate with
+            Macksie. Its extension registry, package signing, and install
+            flow are not connected yet. Built-in Wards are available from
+            the <a href="/modules">Macksie app launcher</a>; Git hosting is
+            a separate service.
           </p>
         </div>
         <div className="git-grid" style={{ marginTop: 24 }}>
@@ -206,24 +206,25 @@ export default function GitPage() {
             <span>⚡</span>
             <h3>Value for Value</h3>
             <p>
-              Developers earn through Lightning streaming sats and tips.
-              Users pay what they think your module is worth, in real time.
+              Planned through Treasury. Lightning tips and value-for-value
+              payments are not connected to Git or app packages today.
             </p>
           </article>
           <article>
             <span>🏪</span>
             <h3>Set-Price Sales</h3>
             <p>
-              Sell modules, content, or services for fixed prices through
-              Faire — the Lightning-first marketplace built into the protocol.
+              Planned through Faire. Macksie checkout and package sales are
+              not available yet.
             </p>
           </article>
           <article>
             <span>🛡️</span>
             <h3>Protocol-Native</h3>
             <p>
-              Every module uses Kin grants for authorization, mesh routing for
-              discovery, and signed envelopes for integrity. No platform lock-in.
+              The target is visible permissions, signed releases, and exportable
+              packages. The extension security and distribution pipeline is
+              still being built.
             </p>
           </article>
         </div>
@@ -260,7 +261,7 @@ export default function GitPage() {
           <strong>MACKSIE</strong>
         </a>
         <p>One lightweight app for a person&apos;s own internet.</p>
-        <a href="https://git.macksie.com">Open Macksie Forge ↗</a>
+        <a href="https://git.macksie.com">Open Macksie Git ↗</a>
       </footer>
     </main>
   );

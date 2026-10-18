@@ -230,9 +230,39 @@ async fn submit_appeal(
     State(state): State<Arc<AppState>>,
     Json(request): Json<SubmitAppealRequest>,
 ) -> ApiResult<SignedAppeal> {
+    let notices = state
+        .moderation
+        .for_identity(&state.identity.identity)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if !notices
+        .iter()
+        .any(|notice| notice.event_id == request.event_id)
+    {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "Moderation notice not found for this identity".to_string(),
+        ));
+    }
+    let existing = state
+        .appeals
+        .list()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if existing.iter().any(|appeal| {
+        appeal.event_id == request.event_id && appeal.appellant_identity == state.identity.identity
+    }) {
+        return Err(api_error(
+            StatusCode::CONFLICT,
+            "An appeal has already been filed for this notice".to_string(),
+        ));
+    }
     state
         .appeals
-        .submit(request, &state.identity.identity, &state.device_keys)
+        .submit(
+            request,
+            &state.identity.identity,
+            &state.device.device_id.to_string(),
+            &state.device_keys,
+        )
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
@@ -255,7 +285,14 @@ async fn review_appeal(
 ) -> ApiResult<SignedAppeal> {
     state
         .appeals
-        .review(&appeal_id, request)
+        .review(
+            &appeal_id,
+            request,
+            &state.identity.identity,
+            "Local Court reviewer",
+            &state.device.device_id.to_string(),
+            &state.device_keys,
+        )
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }

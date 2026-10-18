@@ -4,8 +4,8 @@
  * The single source of truth for Macksie's 18 Wards — a Ward being one
  * self-contained section of the product (never call these "modules" in
  * anything user-facing). Manor is the launcher/dashboard and remains a Ward.
- * status: "live" (real and working), "progress" (real work exists, not
- * public yet), or "foretold" (not built).
+ * status: "live" (real and working), "progress" (prototype or local work, not
+ * a complete public release), or "foretold" (stub/design only).
  */
 
 const MACKSIE_WARDS = [
@@ -23,8 +23,8 @@ const MACKSIE_WARDS = [
             "The owner-controlled launcher for identity, devices, Kin, and " +
             "all eighteen Wards. Manor reports local Core state honestly " +
             "and keeps optional heavy tools outside the lightweight backbone.",
-        status: "live",
-        statusLabel: "LIVE"
+        status: "progress",
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "plaza",
@@ -36,32 +36,31 @@ const MACKSIE_WARDS = [
             "admin deciding for everyone. Every post is signed with a real " +
             "portable identity, never a throwaway. A public “troll " +
             "score” flags bad-faith posting for fun, not punishment.",
-        status: "live",
-        statusLabel: "LIVE"
+        status: "progress",
+        statusLabel: "WORKING LOCALLY"
     },
     {
         slug: "herald",
         name: "Herald",
-        tagline: "Calls, messages, video and meetings, unified.",
+        tagline: "Publishing that stays connected to its author.",
         description:
-            "One place for every way of reaching someone — calls, " +
-            "messages, video, meetings — each with its own link, all " +
-            "running on the same signed identity that powers every other " +
-            "Ward.",
+            "Long-form writing, newsletters, books, and RSS feeds, " +
+            "published under an identity the author can take anywhere. " +
+            "Direct messages are a shared Com capability.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "portrait",
         name: "Portrait",
-        tagline: "Photos, albums, and a gallery worth keeping.",
+        tagline: "Photos, albums, profiles, and a gallery worth keeping.",
         description:
             "Camera uploads, albums, and per-photo permissions. Portrait is " +
             "the public face of Vault's file store — photos marked public " +
             "here become gallery-worthy, and may eventually carry a value " +
             "block so people can tip the creator directly through Treasury.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "court",
@@ -72,7 +71,7 @@ const MACKSIE_WARDS = [
             "results, blocks, and appeals. Authority remains scoped, " +
             "reviewable, and revocable rather than becoming a central court.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "vault",
@@ -86,19 +85,18 @@ const MACKSIE_WARDS = [
             "visibility) is real and running today; it just isn't wired " +
             "into this public profile yet.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "WORKING LOCALLY"
     },
     {
         slug: "sanctuary",
         name: "Sanctuary",
-        tagline: "Backup and continuity, so nothing is ever truly lost.",
+        tagline: "A kinder corner of the internet, on your terms.",
         description:
-            "Local and encrypted off-site backup, with a secondary node " +
-            "standing ready to cover the essentials if the primary one " +
-            "goes down. Part of the resilience trio with Beacon and " +
-            "Sentinel.",
+            "A personal view over Plaza. Choose topics and mute authors or " +
+            "literal phrases; those choices change only your view and never " +
+            "hide or delete the original post for anyone else.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
     /*
      * Beacon — the neon humming through the mesh.
@@ -116,7 +114,7 @@ const MACKSIE_WARDS = [
             "identity mode — a way to reach and be reached when the wider " +
             "internet is unreachable.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
     /*
      * Harp — the Podfather's instrument.
@@ -136,29 +134,27 @@ const MACKSIE_WARDS = [
             "so listeners can stream sats directly through Treasury while " +
             "they listen.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "WORKING LOCALLY"
     },
     {
         slug: "ivy",
         name: "Ivy",
-        tagline: "Short moving pictures, thirty seconds at a time.",
+        tagline: "Video for your people. No opaque feed.",
         description:
-            "A short-video network for quick, thirty-second clips, tied " +
-            "into Harp for music attribution and splits.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+            "A local video library with explicit private or LAN sharing. " +
+            "New uploads stay private unless the owner chooses to publish.",
+        status: "progress",
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "treasury",
         name: "Treasury",
-        tagline: "Noncustodial Lightning payments, threaded through all.",
+        tagline: "Creator terms and collaborator splits. Payments are next.",
         description:
-            "The one payment layer beneath Harp's streaming sats, " +
-            "Patronage's bounties, Faire's purchases, and Manor's " +
-            "monetized embeds. Macksie never holds your money — it only " +
-            "carries the signed content and the payment rail.",
-        status: "foretold",
-        statusLabel: "COMING SOON"
+            "Signs creator terms and collaborator splits. Wallet connections " +
+            "and payment settlement are not connected yet.",
+        status: "progress",
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "patronage",
@@ -169,7 +165,7 @@ const MACKSIE_WARDS = [
             "the work you wish existed — no platform standing between " +
             "supporter and maker.",
         status: "foretold",
-        statusLabel: "COMING SOON"
+        statusLabel: "STUB"
     },
     {
         slug: "faire",
@@ -179,70 +175,60 @@ const MACKSIE_WARDS = [
             "A marketplace for goods and services between real, portable " +
             "identities, settled instantly and directly over Lightning.",
         status: "foretold",
-        statusLabel: "COMING SOON"
+        statusLabel: "STUB"
     },
     {
         slug: "guild",
         name: "Guild",
-        tagline: "The plugin and extension system for the whole platform.",
+        tagline: "Groups and shared projects that stay under members' control.",
         description:
-            "Software discovery, publishing, and funding — the open space " +
-            "where new modules and extensions are built, shared, and kept " +
-            "alive by the community that uses them.",
+            "Shared spaces for teams, families, and communities, with " +
+            "members, scoped roles, discussions, tasks, and files.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "WORKING LOCALLY"
     },
     {
         slug: "melee",
         name: "Melee",
-        tagline: "Gaming, emulation and the arcade of old.",
+        tagline: "Bring your game files. Play in your own arcade.",
         description:
-            "Games, emulators, and automatic netplay, with friend invites " +
-            "flowing through Herald so a match is never more than a " +
-            "message away.",
+            "An in-browser emulator for user-supplied game files, with " +
+            "social play and game sessions as the next step.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "LOCAL PLAY PROTOTYPE"
     },
     {
         slug: "sentinel",
         name: "Sentinel",
-        tagline: "Home cameras, watching over your place.",
+        tagline: "Safety tools for people and public spaces.",
         description:
-            "Home camera monitoring tied into Herald for live calls, Manor " +
-            "for alerts, and Sanctuary and Beacon for the resilience trio " +
-            "— watching your space even when the wider internet is " +
-            "offline.",
+            "Local and Bridge reports enter a private owner queue. The host " +
+            "can record signed dismiss, follow-up, or referral notes; those " +
+            "decisions do not enforce actions on other nodes.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
-    /*
-     * Chronicle — the future is never written.
-     * There are infinite possible outcomes, infinite branches of the story.
-     * No algorithm chooses which one you see. The community ranks, the
-     * community decides, and tomorrow's headline is unwritten until it
-     * arrives. Every entry is signed; every reader is sovereign.
-     */
     {
         slug: "chronicle",
         name: "Chronicle",
-        tagline: "News, aggregated and ranked by the community.",
+        tagline: "A private timeline of the people and things you keep.",
         description:
-            "A news feed aggregator and community-ranked search, " +
-            "answering to its readers rather than an algorithm built for " +
-            "someone else's advertisers.",
+            "A private, owner-controlled timeline of events and memories. " +
+            "Add signed memories, remove entries with tombstones, and export " +
+            "the record from this Core.",
         status: "progress",
-        statusLabel: "IN DEVELOPMENT"
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "forge",
         name: "Forge",
-        tagline: "Self-hosted git, one repo per identity.",
+        tagline: "An open home for apps, extensions, and themes.",
         description:
-            "A self-hostable git service. Everyone hosts their own " +
-            "repositories under their own domain — same ownership model " +
-            "as everything else on Macksie.",
-        status: "progress",
-        statusLabel: "INTEGRATION IN DEVELOPMENT",
+            "Discover and publish extensions with narrow, reviewable " +
+            "permissions. Existing Git hosting can power source code; " +
+            "Macksie does not need to build another git service.",
+        status: "foretold",
+        statusLabel: "DESIGN ONLY",
         externalHref: "https://git.macksie.com"
     }
 ];

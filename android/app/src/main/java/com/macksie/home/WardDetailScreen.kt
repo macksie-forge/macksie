@@ -71,7 +71,7 @@ fun WardDetailScreen(ward: Ward, onBack: () -> Unit) {
             title = "AVAILABLE ON THIS PHONE",
             lines = listOf(
                 "The shared Macksie identity and five-destination shell",
-                "This Ward's canonical place in the 18-module launcher",
+                "This Ward's place in the 18-app Macksie home",
                 "Local-first navigation while Core state is unavailable",
             ),
             color = MacksieGood,
@@ -109,7 +109,7 @@ fun WardDetailScreen(ward: Ward, onBack: () -> Unit) {
             shape = RoundedCornerShape(3.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("BACK TO ALL MODULES", fontWeight = FontWeight.Black)
+            Text("BACK TO ALL APPS", fontWeight = FontWeight.Black)
         }
     }
 }
