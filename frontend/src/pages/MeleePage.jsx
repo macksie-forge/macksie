@@ -13,54 +13,47 @@ const SYSTEMS = [
 export default function MeleePage() {
   const manor = useManorState();
   const gameHost = useRef(null);
-  const objectUrl = useRef(null);
-  const script = useRef(null);
+  const session = useRef(0);
   const [system, setSystem] = useState("nes");
   const [game, setGame] = useState(null);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     document.title = "Melee Arcade — Macksie";
-    return () => {
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-      script.current?.remove();
-    };
+    function receive(event) {
+      if (event.origin !== window.location.origin || event.source !== gameHost.current?.contentWindow) return;
+      if (["melee-error", "melee-ready"].includes(event.data?.type)) setMessage(event.data.message);
+      if (event.data?.type === "melee-started") setMessage("");
+    }
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
   }, []);
 
   function loadGame(file) {
-    if (!file || !gameHost.current) return;
-    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    script.current?.remove();
-    const url = URL.createObjectURL(file);
-    objectUrl.current = url;
-    setGame({ name: file.name, url, system });
-    setMessage("");
-    gameHost.current.innerHTML = '<div id="melee-emulator-screen"></div>';
-    window.EJS_player = "#melee-emulator-screen";
-    window.EJS_core = system;
-    window.EJS_gameUrl = url;
-    window.EJS_gameName = file.name.replace(/\.[^.]+$/, "");
-    window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
-    window.EJS_startOnLoaded = true;
-    const loader = document.createElement("script");
-    loader.src = `${window.EJS_pathtodata}loader.js`;
-    loader.async = true;
-    loader.onerror = () => setMessage("The emulator runtime could not load. Check the browser connection to emulatorjs.org's CDN.");
-    script.current = loader;
-    document.body.appendChild(loader);
+    if (!file) return;
+    if (!file.size) { setMessage("This file is empty. Choose a game file from your device."); return; }
+    const extension = file.name.split(".").pop().toLowerCase();
+    if (["nsp", "xci", "iso", "gcm", "rvz", "wbfs"].includes(extension)) {
+      setMessage("This game needs a native emulator. See the GameCube and Switch options below.");
+      return;
+    }
+    session.current += 1;
+    setGame({ name: file.name, file, system, id: session.current });
+    setMessage("Loading the emulator runtime. Large games may take a while; use the player’s Start button when ready.");
   }
 
   const online = manor.data.health?.status === "ok";
   return <MacksieShell activeWard="melee" className="melee-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={manor.refresh} title="Melee">
-    <header className="melee-heading"><div><span>YOUR GAMES · YOUR DEVICE · YOUR CHOICE</span><h1>Melee Arcade</h1><p>Bring a game file you own. Play it in this browser; the ROM is never uploaded to Macksie.</p></div><FiGamepad /></header>
+    <header className="melee-heading"><div><span>YOUR GAMES · YOUR DEVICE · YOUR CHOICE</span><h1>Melee Arcade</h1><p>Bring a game file you own. Play it in this browser; your game file stays on this device.</p></div><FiGamepad /></header>
     <section className="melee-console" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); loadGame(event.dataTransfer.files?.[0]); }}>
-      <div className="melee-controls"><label>System<select value={system} onChange={(event) => setSystem(event.target.value)}>{SYSTEMS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label className="melee-file"><FiUpload />Choose a game file<input type="file" onChange={(event) => loadGame(event.target.files?.[0])} /></label></div>
-      {message && <p className="melee-message"><FiAlertCircle />{message}</p>}
-      <div className={`melee-screen ${game ? "playing" : ""}`} ref={gameHost}>
-        {!game && <div><FiGamepad /><strong>Insert your own game</strong><p>Choose a system, then select a ROM file from your device. Compatible files vary by system.</p></div>}
+      <div className="melee-controls"><label>System<select value={system} onChange={(event) => setSystem(event.target.value)}>{SYSTEMS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label className="melee-file"><FiUpload />Choose a game file<input type="file" aria-label="Choose a game file" onChange={(event) => { loadGame(event.target.files?.[0]); event.target.value = ""; }} /></label></div>
+      {message && <p className="melee-message" role="status"><FiAlertCircle />{message}</p>}
+      <div className={`melee-screen ${game ? "playing" : ""}`}>
+        {game ? <iframe key={game.id} ref={gameHost} title={`Playing ${game.name}`} src={`${import.meta.env.BASE_URL}melee-runtime.html`} allow="autoplay; fullscreen; gamepad" allowFullScreen onLoad={() => gameHost.current?.contentWindow?.postMessage({ type: "melee-load", file: game.file, system: game.system }, window.location.origin)} /> : <div><FiGamepad /><strong>Insert your own game</strong><p>Choose a system, then select or drop a ROM file. Use the player menu for controllers, graphics, and saves.</p></div>}
       </div>
-      <footer>{game ? <><strong>{game.name}</strong><span>{SYSTEMS.find(([id]) => id === game.system)?.[1]}</span><button type="button" onClick={() => { setGame(null); setMessage(""); if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); objectUrl.current = null; script.current?.remove(); script.current = null; if (gameHost.current) gameHost.current.innerHTML = ""; }}>Close game</button></> : <span>Game data stays in this tab’s memory. Save data behavior depends on the selected emulator core and browser.</span>}</footer>
+      <footer>{game ? <><strong>{game.name}</strong><span>{SYSTEMS.find(([id]) => id === game.system)?.[1]}</span><button type="button" onClick={() => { setGame(null); setMessage(""); }}>Close game</button></> : <span>Export your saves from the player menu before closing a game. Save data behavior depends on the selected emulator core and browser.</span>}</footer>
     </section>
-    <aside className="melee-note"><strong><FiAlertCircle />Bring games you have the right to use.</strong><p>Macksie does not provide ROMs, BIOS files, or copyrighted game downloads. EmulatorJS supplies the browser emulator runtime from its CDN; the selected game file stays on your device. The first launch needs an internet connection to load the emulator core.</p><a href="https://emulatorjs.org/docs/" target="_blank" rel="noreferrer">EmulatorJS documentation ↗</a></aside>
+    <aside className="melee-note"><strong>GameCube, Wii & Switch · Native play</strong><p>These systems are not supported by this browser player. Native emulators run as installed apps and can use your device’s graphics hardware directly. A powerful phone alone does not add a missing browser core.</p><p>For GameCube and Wii, install Dolphin on your computer or Android device, then open your own game file in Dolphin. Switch needs a separate compatible native emulator and may require files from your own console. Automatic native installation and launch from Melee are not connected yet.</p><a href="https://dolphin-emu.org/download/" target="_blank" rel="noreferrer">Get Dolphin for your device ↗</a></aside>
+    <aside className="melee-note"><strong><FiAlertCircle />Bring games you have the right to use.</strong><p>Macksie does not provide ROMs, BIOS files, or copyrighted game downloads. EmulatorJS supplies the browser emulator runtime from its CDN; the selected game file stays on your device. Export saves before closing; browser storage can be cleared. The first launch needs an internet connection to load the emulator core.</p><a href="https://emulatorjs.org/docs/" target="_blank" rel="noreferrer">EmulatorJS documentation ↗</a></aside>
   </MacksieShell>;
 }
