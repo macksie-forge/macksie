@@ -17,6 +17,9 @@ use std::sync::Arc;
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
+        .route("/api/v1/ivy/public/videos", get(list_public_ivy_videos))
+        .route("/api/v1/ivy/public/videos/{video_id}", get(get_public_ivy_video))
+        .route("/api/v1/ivy/public/videos/{video_id}/stream", get(stream_public_ivy_video))
         .route("/api/v1/ivy/videos", get(list_ivy_videos).post(create_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}", get(get_ivy_video).delete(delete_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_ivy_video))
