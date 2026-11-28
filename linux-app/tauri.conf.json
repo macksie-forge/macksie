@@ -5,9 +5,13 @@
   "identifier": "com.macksie.desktop",
   "build": {
     "frontendDist": "dist",
-    "beforeBuildCommand": "npm --prefix ../frontend run build:desktop",
+    "beforeBuildCommand": {
+      "script": "npm run build:desktop",
+      "cwd": "../frontend"
+    },
     "beforeDevCommand": {
-      "script": "npm --prefix ../frontend run build:desktop",
+      "script": "npm run build:desktop",
+      "cwd": "../frontend",
       "wait": true
     }
   },
