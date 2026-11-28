@@ -21,7 +21,7 @@ use crate::{
     accounts::{AccountsError, IssuedSession},
     server::{
         AppState,
-        util::{ApiResult, api_error, now_unix},
+        util::{ApiError, ApiResult, api_error, now_unix},
     },
 };
 use axum::{
@@ -43,6 +43,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/refresh", post(refresh))
         .route("/api/v1/accounts/logout", post(logout))
         .route("/api/v1/accounts/me", get(me))
+        .route("/api/v1/accounts/tongue", post(set_tongue))
         .with_state(state)
 }
 
@@ -93,6 +94,11 @@ struct RefreshRequest {
 #[derive(Debug, Deserialize)]
 struct LogoutRequest {
     refresh_token: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct TongueRequest {
+    tongue: String,
 }
 
 /// The session shape the app's `SessionTokens` mirrors.
@@ -228,21 +234,58 @@ async fn logout(
     Ok(Json(json!({ "ok": true })))
 }
 
-/// Who the presented access token belongs to — the smallest possible
-/// authenticated read, so clients (and tests) can prove a token works.
-async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+/// The member behind the presented access token — the same
+/// resolution the seeds routes perform. One vague 401 for every
+/// failure: this door must not become an oracle for which tokens
+/// or names are real.
+fn session_member(
+    state: &AppState,
+    headers: &HeaderMap,
+    now: u64,
+) -> Result<(String, String), ApiError> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
-    let (account_name, family_id) = state
+    state
         .accounts
         .authenticate_access(token, now)
-        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))
+}
+
+/// Who the presented access token belongs to — the smallest possible
+/// authenticated read, so clients (and tests) can prove a token works.
+/// The tongue rides along: `null` until the member has answered the
+/// entry ritual's first question.
+async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, family_id) = session_member(&state, &headers, now)?;
+    let tongue = state.accounts.tongue(&account_name).flatten();
     Ok(Json(json!({
         "account_name": account_name,
         "family_id": family_id,
+        "tongue": tongue,
+    })))
+}
+
+/// The first question of the entry ritual — "How do you speak?"
+/// The member answers it for their own account only: the session
+/// names the member, and no name travels in the body, so there is
+/// no way to speak for anyone else.
+async fn set_tongue(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<TongueRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .set_tongue(&account_name, &request.tongue, now)
+        .map_err(fail)?;
+    Ok(Json(json!({
+        "account_name": account_name,
+        "tongue": state.accounts.tongue(&account_name).flatten(),
     })))
 }

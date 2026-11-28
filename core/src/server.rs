@@ -673,6 +673,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/refresh"
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
+            | "/api/v1/accounts/tongue"
             | "/api/v1/talk"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
@@ -1372,6 +1373,7 @@ mod tests {
             "/api/v1/accounts/refresh",
             "/api/v1/accounts/logout",
             "/api/v1/accounts/me",
+            "/api/v1/accounts/tongue",
             "/api/v1/seeds/plant",
             "/api/v1/seeds/entry-state",
             "/api/v1/seeds/pending",
@@ -1411,6 +1413,8 @@ mod tests {
             "/api/v1/seedsx/plant",
             "/api/v1/talk/extra",
             "/api/v1/talkx",
+            "/api/v1/accounts/tongue/extra",
+            "/api/v1/accounts/tonguex",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
