@@ -85,6 +85,34 @@ pub struct CoreConfig {
 
     #[serde(default = "default_mesh_announce_port")]
     pub mesh_announce_port: u16,
+
+    /// Member backup (the invite tree is the backup tree): this Core
+    /// seals its world and stores the boxes with its inviter's Core.
+    /// Off by default; `member-backup set-holder` turns it on.
+    #[serde(default)]
+    pub backup_enabled: bool,
+
+    /// Base URL (http://host:port in v1) of the holder's backup
+    /// listener — normally the inviter's Core.
+    #[serde(default)]
+    pub backup_holder_address: Option<String>,
+
+    /// The trickle: maximum backup bytes this Core will SEND per day.
+    /// Restores are never limited. One value, deliberately boring.
+    #[serde(default = "default_backup_daily_limit_bytes")]
+    pub backup_daily_limit_bytes: u64,
+
+    /// Holder side: accept sealed boxes from paired invitees.
+    #[serde(default)]
+    pub backup_holder_enabled: bool,
+
+    /// Port the holder listener binds when `member-backup serve` runs.
+    #[serde(default = "default_backup_holder_port")]
+    pub backup_holder_port: u16,
+
+    /// Holder side: storage ceiling per member whose boxes we hold.
+    #[serde(default = "default_backup_quota_bytes_per_member")]
+    pub backup_quota_bytes_per_member: u64,
 }
 
 fn default_listen_address() -> String {
@@ -119,6 +147,18 @@ fn default_mesh_announce_port() -> u16 {
     crate::mesh::MESH_ANNOUNCE_PORT
 }
 
+fn default_backup_daily_limit_bytes() -> u64 {
+    crate::member_backup::DEFAULT_DAILY_LIMIT_BYTES
+}
+
+fn default_backup_holder_port() -> u16 {
+    crate::member_backup::DEFAULT_HOLDER_PORT
+}
+
+fn default_backup_quota_bytes_per_member() -> u64 {
+    crate::member_backup::DEFAULT_QUOTA_BYTES_PER_MEMBER
+}
+
 impl Default for CoreConfig {
     fn default() -> Self {
         Self {
@@ -137,6 +177,12 @@ impl Default for CoreConfig {
             mesh_relay_port: default_mesh_relay_port(),
             mesh_announce_address: default_mesh_announce_address(),
             mesh_announce_port: default_mesh_announce_port(),
+            backup_enabled: false,
+            backup_holder_address: None,
+            backup_daily_limit_bytes: default_backup_daily_limit_bytes(),
+            backup_holder_enabled: false,
+            backup_holder_port: default_backup_holder_port(),
+            backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
         }
     }
 }

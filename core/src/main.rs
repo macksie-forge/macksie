@@ -18,6 +18,7 @@ async fn main() {
         Some("backup") => run_backup_command(&arguments[1..]),
         Some("keys") => run_keys_command(&arguments[1..]),
         Some("accounts") => run_accounts_command(&arguments[1..]),
+        Some("member-backup") => run_member_backup_command(&arguments[1..]),
         Some("seeds") => run_seeds_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
     };
@@ -179,6 +180,112 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
             }
         }
         _ => Err("Usage: macksie-core seeds <plant|entry-state|pending> [args]".to_string()),
+    }
+}
+
+const RECOVERY_CODE_ENV: &str = "MACKSIE_BACKUP_RECOVERY_CODE";
+
+fn run_member_backup_command(arguments: &[String]) -> AppResult<()> {
+    use macksie_core::member_backup;
+    match arguments.first().map(String::as_str) {
+        Some("setup") => {
+            let reset = arguments.iter().any(|a| a == "--reset");
+            match member_backup::setup_backup(None, reset)? {
+                Some(code) => {
+                    println!("Member backup is set up.");
+                    println!();
+                    println!("Your recovery code — shown ONCE, never stored in plain words:");
+                    println!();
+                    println!("    {code}");
+                    println!();
+                    println!("Write it down with two more facts: your backup holder's");
+                    println!("address and your pairing token. Those three written facts");
+                    println!("are the whole way back if every device you own dies.");
+                    println!("Lose the code and lose every device, and no one — not the");
+                    println!("holder, not the founder — can open your boxes. That is the");
+                    println!("price of the holder never being able to read them.");
+                }
+                None => println!("Member backup was already set up; the recovery code cannot be shown again. Use --reset to start over (old boxes become unreadable)."),
+            }
+            Ok(())
+        }
+        Some("set-holder") => {
+            let address = arguments.get(1).ok_or_else(|| {
+                "Usage: macksie-core member-backup set-holder <http://host:port> <token>".to_string()
+            })?;
+            let token = arguments.get(2).ok_or_else(|| {
+                "Usage: macksie-core member-backup set-holder <http://host:port> <token>".to_string()
+            })?;
+            member_backup::set_holder(None, address, token)?;
+            println!("Backup holder set to {address}; member backup is on.");
+            Ok(())
+        }
+        Some("run") => {
+            let report = member_backup::run_backup(None)?;
+            println!(
+                "Snapshot {} — {} files, {} chunks",
+                report.snapshot_id, report.files, report.chunks_total
+            );
+            println!(
+                "Sent {} chunks ({} bytes) this run",
+                report.chunks_sent, report.bytes_sent
+            );
+            if report.complete {
+                println!("Backup complete: the holder has this whole world, sealed.");
+            } else {
+                println!(
+                    "Trickle limit reached: {} chunks ({} bytes) deferred to a later run",
+                    report.chunks_deferred, report.bytes_deferred
+                );
+            }
+            Ok(())
+        }
+        Some("restore") => {
+            let force = arguments.iter().any(|a| a == "--force");
+            let holder = arguments.get(1).ok_or_else(|| {
+                "Usage: macksie-core member-backup restore <http://host:port> <token> [--force]".to_string()
+            })?;
+            let token = arguments.get(2).ok_or_else(|| {
+                "Usage: macksie-core member-backup restore <http://host:port> <token> [--force]".to_string()
+            })?;
+            let code = match std::env::var(RECOVERY_CODE_ENV) {
+                Ok(value) if !value.is_empty() => Zeroizing::new(value),
+                _ => read_hidden_secret("Recovery code")?,
+            };
+            let manifest = member_backup::restore_backup(None, holder, token, code.as_str(), force)?;
+            println!(
+                "Restored snapshot {} — {} files, member {}",
+                manifest.snapshot_id,
+                manifest.files.len(),
+                manifest.member
+            );
+            println!("This world is whole again. The backup key is back in place; runs can resume.");
+            Ok(())
+        }
+        Some("pair") => {
+            let member = arguments.get(1).ok_or_else(|| {
+                "Usage: macksie-core member-backup pair <member>".to_string()
+            })?;
+            let token = member_backup::pair_member(None, member)?;
+            println!("Pairing token for {member} — shown ONCE:");
+            println!();
+            println!("    {token}");
+            println!();
+            println!("Give it to {member} out of band; they set it with `member-backup set-holder`.");
+            Ok(())
+        }
+        Some("serve") => member_backup::serve_holder(None),
+        Some("held") => {
+            let held = member_backup::list_held(None)?;
+            if held.is_empty() {
+                println!("Holding no one's boxes.");
+            }
+            for (member, snapshots, bytes) in held {
+                println!("{member}: {snapshots} snapshots, {bytes} bytes held");
+            }
+            Ok(())
+        }
+        _ => Err("Usage: macksie-core member-backup <setup|set-holder|run|restore|pair|serve|held> [args]".to_string()),
     }
 }
 
