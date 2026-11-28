@@ -76,6 +76,15 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             println!("All sessions for '{name}' revoked.");
             Ok(())
         }
+        Some("founding") => {
+            let name = need_name("Usage: macksie-core accounts founding <name>")?;
+            if store.mark_founding(name, now)? {
+                println!("Account '{name}' marked founding: its invites have no number.");
+            } else {
+                println!("Account '{name}' is already founding; nothing changed.");
+            }
+            Ok(())
+        }
         Some("list") => {
             let accounts = store.list_accounts();
             if accounts.is_empty() {
@@ -89,7 +98,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
-        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|list> [name]".to_string()),
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|list> [name]".to_string()),
     }
 }
 

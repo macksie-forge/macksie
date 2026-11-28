@@ -266,7 +266,8 @@ fn session_member(
 /// entry ritual's first question. So does the member's giving:
 /// `invites_used` / `invites_left`, counted from the same record
 /// the invite path enforces, so the phone can speak the count
-/// plainly before an invite is ever attempted.
+/// plainly before an invite is ever attempted. `invites_left` is
+/// `null` for a founding member — their giving has no number.
 async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let (account_name, family_id) = session_member(&state, &headers, now)?;
@@ -274,7 +275,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
     let (invites_used, invites_left) = state
         .accounts
         .invite_counts(&account_name)
-        .unwrap_or((0, 0));
+        .unwrap_or((0, Some(0)));
     Ok(Json(json!({
         "account_name": account_name,
         "family_id": family_id,
@@ -284,13 +285,14 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
     })))
 }
 
-/// A member gives one of their two invites. The session names the
+/// A member gives one of their three invites. The session names the
 /// inviter — no inviter name travels in the body, so nobody can
 /// spend another member's invites — and the answer carries the
 /// invitee's single-use activation code exactly once, for the
 /// inviter's hand to carry to the invitee. The store enforces the
 /// rest: only the entered may invite, names must be free and
-/// well-formed, and two invites is the whole of a member's giving.
+/// well-formed, and three invites is the whole of a member's
+/// giving — a founding member's giving is unnumbered.
 async fn invite(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
