@@ -71,10 +71,13 @@ const REFRESH_IDLE_SECONDS: u64 = 7 * 24 * 60 * 60;
 const CODE_TTL_SECONDS: u64 = 72 * 60 * 60;
 
 /// How many members one member may invite, ever. Growth is slow
-/// and between friends (PLAN.md): two invites per member is the
-/// founder's figure. Counted by the `invited_by` record; the
-/// founder's own CLI seeding is not an invite and never counts.
-pub const MAX_MEMBER_INVITES: usize = 2;
+/// and between friends (PLAN.md): three invites per member is the
+/// founder's figure (2026-11-28, superseding the original two).
+/// Counted by the `invited_by` record; the founder's own CLI
+/// seeding is not an invite and never counts. Founding accounts
+/// (knight and dame) are not counted against this cap at all —
+/// their giving has no number.
+pub const MAX_MEMBER_INVITES: usize = 3;
 const TICKET_TTL_SECONDS: u64 = 15 * 60;
 const CHALLENGE_TTL_SECONDS: u64 = 120;
 const TOKEN_BYTES: usize = 32;
@@ -259,6 +262,13 @@ struct Account {
     /// written before invites existed.
     #[serde(default)]
     invited_by: Option<String>,
+    /// A founding account — knight, dame. Founding members hold
+    /// unnumbered invites; everyone else is counted against
+    /// [`MAX_MEMBER_INVITES`]. Set only by the founder CLI
+    /// (`accounts founding <name>`); `false` for every account
+    /// written before founding existed.
+    #[serde(default)]
+    founding: bool,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -469,10 +479,32 @@ impl AccountsStore {
             device_pubkey: None,
             tongue: None,
             invited_by: None,
+            founding: false,
             created_at: now,
             throttle: Throttle::default(),
         });
         data.audit(now, "account.seeded", &name, "founder", "created");
+        self.save(&data)?;
+        Ok(true)
+    }
+
+    /// Marks an existing account as a founding account — knight,
+    /// dame. Founding members hold unnumbered invites. Deliberate
+    /// and narrow: one named account per invocation, set only from
+    /// the founder CLI. Returns `true` when the mark was newly
+    /// made; `false` when the account was already founding, in
+    /// which case nothing changed and nothing was audited.
+    pub fn mark_founding(&self, name: &str, now: u64) -> AppResult<bool> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data
+            .account_mut(&name)
+            .ok_or_else(|| format!("No account named '{name}'"))?;
+        if account.founding {
+            return Ok(false);
+        }
+        account.founding = true;
+        data.audit(now, "account.founding", &name, "founder", "marked");
         self.save(&data)?;
         Ok(true)
     }
@@ -507,7 +539,9 @@ impl AccountsStore {
     /// account — a pending account has not finished walking through
     /// the door itself — and the invitee's name must be well-formed
     /// and unspoken-for. Each member holds exactly
-    /// [`MAX_MEMBER_INVITES`] invites, counted by `invited_by`.
+    /// [`MAX_MEMBER_INVITES`] invites, counted by `invited_by`;
+    /// a founding member's giving is unnumbered and is never
+    /// refused for count.
     ///
     /// On success the invitee exists as `Pending` with `invited_by`
     /// set, a standard single-use activation code has been issued
@@ -538,9 +572,9 @@ impl AccountsStore {
             )));
         }
         let given = data.invites_given(&inviter);
-        if given >= MAX_MEMBER_INVITES {
+        if !inviter_account.founding && given >= MAX_MEMBER_INVITES {
             return Err(AccountsError::Policy(
-                "Both of your invites are already given.".to_string(),
+                "All three of your invites are already given.".to_string(),
             ));
         }
         data.accounts.push(Account {
@@ -551,6 +585,7 @@ impl AccountsStore {
             device_pubkey: None,
             tongue: None,
             invited_by: Some(inviter.clone()),
+            founding: false,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -576,17 +611,24 @@ impl AccountsStore {
 
     /// How much of the member's giving is spent and how much
     /// remains: `Some((used, left))`, or `None` if the account does
-    /// not exist. Counted from the same `invited_by` record
+    /// not exist. `left` is itself `None` for a founding member —
+    /// their giving has no number, so there is no remainder to
+    /// speak of. Counted from the same `invited_by` record
     /// [`AccountsStore::issue_invite`] enforces, against the same
     /// [`MAX_MEMBER_INVITES`] cap — what a member is told is exactly
     /// what an invite would find. The founder's CLI seeding carries
     /// no inviter and spends nothing of anyone's giving.
-    pub fn invite_counts(&self, name: &str) -> Option<(usize, usize)> {
+    pub fn invite_counts(&self, name: &str) -> Option<(usize, Option<usize>)> {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name)?;
+        let account = data.account(&name)?;
         let used = data.invites_given(&name);
-        Some((used, MAX_MEMBER_INVITES.saturating_sub(used)))
+        let left = if account.founding {
+            None
+        } else {
+            Some(MAX_MEMBER_INVITES.saturating_sub(used))
+        };
+        Some((used, left))
     }
 
     /// Founder-assisted reset (brief §4.3): every session dies, the
@@ -1386,7 +1428,7 @@ mod tests {
     }
 
     #[test]
-    fn two_invites_is_the_whole_of_a_members_giving() {
+    fn three_invites_is_the_whole_of_a_members_giving() {
         let (_dir, store) = temp_store();
         let now = 3_100_000;
         // The inviter himself was founder-seeded: that seeding is
@@ -1394,8 +1436,9 @@ mod tests {
         activate_named(&store, "knight", now);
         store.issue_invite("knight", "one", now).expect("first");
         store.issue_invite("knight", "two", now).expect("second");
+        store.issue_invite("knight", "three", now).expect("third");
         assert!(matches!(
-            store.issue_invite("knight", "three", now),
+            store.issue_invite("knight", "four", now),
             Err(AccountsError::Policy(_))
         ));
     }
@@ -1405,16 +1448,24 @@ mod tests {
         let (_dir, store) = temp_store();
         let now = 3_150_000;
         activate_named(&store, "knight", now);
-        assert_eq!(store.invite_counts("knight"), Some((0, MAX_MEMBER_INVITES)));
+        assert_eq!(
+            store.invite_counts("knight"),
+            Some((0, Some(MAX_MEMBER_INVITES)))
+        );
         store.issue_invite("knight", "one", now).expect("first");
-        assert_eq!(store.invite_counts("knight"), Some((1, 1)));
+        assert_eq!(store.invite_counts("knight"), Some((1, Some(2))));
         store.issue_invite("knight", "two", now).expect("second");
-        assert_eq!(store.invite_counts("knight"), Some((2, 0)));
-        // A refused third invite spends nothing further.
-        assert!(store.issue_invite("knight", "three", now).is_err());
-        assert_eq!(store.invite_counts("knight"), Some((2, 0)));
+        assert_eq!(store.invite_counts("knight"), Some((2, Some(1))));
+        store.issue_invite("knight", "three", now).expect("third");
+        assert_eq!(store.invite_counts("knight"), Some((3, Some(0))));
+        // A refused fourth invite spends nothing further.
+        assert!(store.issue_invite("knight", "four", now).is_err());
+        assert_eq!(store.invite_counts("knight"), Some((3, Some(0))));
         // The count is the inviter's own: the invitee has given none.
-        assert_eq!(store.invite_counts("one"), Some((0, MAX_MEMBER_INVITES)));
+        assert_eq!(
+            store.invite_counts("one"),
+            Some((0, Some(MAX_MEMBER_INVITES)))
+        );
     }
 
     #[test]
@@ -1426,14 +1477,56 @@ mod tests {
         // the seeding is not an invite, so it is counted for no one —
         // not as knight's giving, and dame's own giving is untouched.
         store.seed_account("dame", now).expect("seed");
-        assert_eq!(store.invite_counts("knight"), Some((0, MAX_MEMBER_INVITES)));
-        assert_eq!(store.invite_counts("dame"), Some((0, MAX_MEMBER_INVITES)));
+        assert_eq!(
+            store.invite_counts("knight"),
+            Some((0, Some(MAX_MEMBER_INVITES)))
+        );
+        assert_eq!(
+            store.invite_counts("dame"),
+            Some((0, Some(MAX_MEMBER_INVITES)))
+        );
     }
 
     #[test]
     fn invite_counts_for_a_stranger_are_none() {
         let (_dir, store) = temp_store();
         assert_eq!(store.invite_counts("ghost"), None);
+    }
+
+    #[test]
+    fn a_founding_members_giving_has_no_number() {
+        let (_dir, store) = temp_store();
+        let now = 3_170_000;
+        activate_named(&store, "knight", now);
+        assert!(store.mark_founding("knight", now).expect("mark"));
+        assert_eq!(store.invite_counts("knight"), Some((0, None)));
+        // Past the member cap, and then some: no refusal for count.
+        for name in ["one", "two", "three", "four", "five"] {
+            store
+                .issue_invite("knight", name, now)
+                .expect("founding invite");
+        }
+        assert_eq!(store.invite_counts("knight"), Some((5, None)));
+    }
+
+    #[test]
+    fn marking_founding_is_deliberate_and_audited() {
+        let (_dir, store) = temp_store();
+        let now = 3_180_000;
+        store.seed_account("knight", now).expect("seed");
+        assert!(store.mark_founding("knight", now).expect("first mark"));
+        // A second mark changes nothing and claims nothing.
+        assert!(!store.mark_founding("knight", now).expect("second mark"));
+        assert!(store.mark_founding("ghost", now).is_err());
+        let data = store.inner.lock().expect("lock");
+        let marks: Vec<_> = data
+            .audit
+            .iter()
+            .filter(|entry| entry.event == "account.founding")
+            .collect();
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].account, "knight");
+        assert_eq!(marks[0].actor, "founder");
     }
 
     #[test]
@@ -1469,6 +1562,7 @@ mod tests {
         )
         .expect("old account loads");
         assert_eq!(account.invited_by, None);
+        assert!(!account.founding);
     }
 
     #[test]
