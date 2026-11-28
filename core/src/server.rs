@@ -128,6 +128,10 @@ pub(crate) struct AppState {
     /// member entry (the antechamber) until answered; completion
     /// founds the gift boards in the Plaza. See `seeds.rs`.
     pub(crate) seeds: SeedStore,
+    /// The Talk store: direct messages between the world's two
+    /// members (see `crate::messages`). Loaded here, beside accounts
+    /// and seeds — the third piece of the door's runtime state.
+    pub(crate) talk_messages: crate::messages::MessageStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -231,6 +235,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load accounts store: {error}"))?;
     let seeds = crate::seeds::load_seeds_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load seeds store: {error}"))?;
+    let talk_messages = crate::messages::load_message_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load Talk messages store: {error}"))?;
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
     let treasury = crate::value::load_value_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
@@ -308,6 +314,7 @@ pub async fn bind(
         signup,
         accounts,
         seeds,
+        talk_messages,
         network,
         federation,
         sibling_cache,
@@ -608,6 +615,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::pic::router(state.clone()))
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::seeds::router(state.clone()))
+        .merge(routes::messages::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
@@ -644,6 +652,12 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   member from the accounts access token and acts only on that
 ///   member's own seed sets (see `routes::seeds`), so these routes
 ///   carry their own credential too.
+/// - `/api/v1/talk` — Talk: sending and listing resolve the
+///   member from the accounts access token and act only on that
+///   member's own conversation (see `routes::messages`), so these
+///   routes carry their own credential too. The path is exact, not
+///   a prefix: any sub-path stays behind the dashboard token,
+///   fail-closed.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -659,6 +673,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/refresh"
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
+            | "/api/v1/talk"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -1055,6 +1070,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )
             .expect("test seeds store"),
+            talk_messages: crate::messages::MessageStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-talk-test-{suffix}.json")),
+            )
+            .expect("test talk messages store"),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )
@@ -1358,6 +1377,7 @@ mod tests {
             "/api/v1/seeds/pending",
             "/api/v1/seeds/boards",
             "/api/v1/seeds/some-seed-id/answer",
+            "/api/v1/talk",
             "/api/v1/federation/messages",
             "/api/v1/federation/kin/grants",
             "/api/v1/federation/kin/revocations",
@@ -1389,6 +1409,8 @@ mod tests {
             "/api/v1/identity",
             "/api/v1/seeds",
             "/api/v1/seedsx/plant",
+            "/api/v1/talk/extra",
+            "/api/v1/talkx",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
