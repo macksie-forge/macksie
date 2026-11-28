@@ -698,6 +698,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
             | "/api/v1/accounts/tongue"
+            | "/api/v1/accounts/invite"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
             | "/api/v1/table"
@@ -1412,6 +1413,7 @@ mod tests {
             "/api/v1/accounts/logout",
             "/api/v1/accounts/me",
             "/api/v1/accounts/tongue",
+            "/api/v1/accounts/invite",
             "/api/v1/seeds/plant",
             "/api/v1/seeds/entry-state",
             "/api/v1/seeds/pending",
@@ -1458,6 +1460,8 @@ mod tests {
             "/api/v1/talkx",
             "/api/v1/accounts/tongue/extra",
             "/api/v1/accounts/tonguex",
+            "/api/v1/accounts/invite/extra",
+            "/api/v1/accounts/invitex",
             "/api/v1/talk/media/extra",
             "/api/v1/talk/mediax",
             "/api/v1/table/extra",
