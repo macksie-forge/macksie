@@ -118,6 +118,11 @@ pub(crate) struct AppState {
     /// from the Keeper; recovery is guardian-only per the locked
     /// decision in `docs/GUARDIAN_CEREMONY_DESIGN.md` §10.
     pub(crate) signup: routes::signup::SignupStore,
+    /// App accounts (activation codes, passwords, session families)
+    /// for the phone app's door — see `crate::accounts`. Loaded here,
+    /// beside the signup queue, for the same reason: it is part of
+    /// the Keep's runtime state, keyed off the state directory.
+    pub(crate) accounts: crate::accounts::AccountsStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -217,6 +222,8 @@ pub async fn bind(
     // state, not a cross-cutting concern.
     let signup = routes::signup::SignupStore::load(state_dir.as_deref())
         .map_err(|error| format!("Could not load signup queue: {error}"))?;
+    let accounts = crate::accounts::load_accounts_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load accounts store: {error}"))?;
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
     let treasury = crate::value::load_value_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
@@ -292,6 +299,7 @@ pub async fn bind(
         sentinel,
         outbox,
         signup,
+        accounts,
         network,
         federation,
         sibling_cache,
@@ -584,6 +592,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
     public_routes
         .merge(routes::system::router(state.clone()))
         .merge(routes::auth::router(state.clone()))
+        .merge(routes::accounts::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -617,6 +626,11 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 /// - `/health`, `/api/v1/health` — used by systemd and lab harnesses before
 ///   any token is available.
 /// - `/api/v1/signup` — public waitlist endpoint.
+/// - `/api/v1/accounts/*` — the app's credential door (activation,
+///   login, refresh, logout, and the access-token check): these
+///   routes ARE authentication and carry their own per-account
+///   throttling (see `crate::accounts`); the dashboard token would
+///   make the app's first-run flow impossible.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -625,6 +639,13 @@ fn is_auth_exempt(path: &str) -> bool {
         "/" | "/health"
             | "/api/v1/health"
             | "/api/v1/signup"
+            | "/api/v1/accounts/activate"
+            | "/api/v1/accounts/activate/complete"
+            | "/api/v1/accounts/login"
+            | "/api/v1/accounts/refresh/challenge"
+            | "/api/v1/accounts/refresh"
+            | "/api/v1/accounts/logout"
+            | "/api/v1/accounts/me"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -1011,6 +1032,12 @@ mod tests {
                     .as_path(),
             ))
             .expect("test signup store"),
+            accounts: crate::accounts::load_accounts_store(Some(
+                std::env::temp_dir()
+                    .join(format!("macksie-accounts-test-{suffix}"))
+                    .as_path(),
+            ))
+            .expect("test accounts store"),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )
@@ -1046,6 +1073,13 @@ mod tests {
             "/health",
             "/api/v1/health",
             "/api/v1/signup",
+            "/api/v1/accounts/activate",
+            "/api/v1/accounts/activate/complete",
+            "/api/v1/accounts/login",
+            "/api/v1/accounts/refresh/challenge",
+            "/api/v1/accounts/refresh",
+            "/api/v1/accounts/logout",
+            "/api/v1/accounts/me",
             "/api/v1/federation/messages",
             "/api/v1/federation/kin/grants",
             "/api/v1/federation/kin/revocations",

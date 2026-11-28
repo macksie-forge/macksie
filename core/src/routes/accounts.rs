@@ -1,0 +1,248 @@
+//! App account routes (RESEARCH-REFRESH §4): the activation / login /
+//! refresh door the phone app talks to. The domain logic lives in
+//! `crate::accounts`; this module is only the HTTP shape.
+//!
+//! Two deliberate placement decisions, per the contract in
+//! `routes/mod.rs`:
+//!
+//! - **Local router only, no `lan_router`.** These routes exist to be
+//!   reached by the account owner's own devices; until the mesh
+//!   transport step lands, the dev app reaches this API on loopback
+//!   (the Android emulator via 10.0.2.2). Exposing a credential door on
+//!   the raw LAN listener is a separate decision, not a default.
+//! - **Auth-exempt from the dashboard bearer token** (see
+//!   `is_auth_exempt` in `server.rs`). These routes ARE authentication;
+//!   each carries its own credentials and the store's per-account
+//!   throttling. Requiring the local dashboard token here would make
+//!   the app's first-run flow impossible, which is the same reasoning
+//!   as the public signup route.
+
+use crate::{
+    accounts::{AccountsError, IssuedSession},
+    server::{
+        AppState,
+        util::{ApiResult, api_error, now_unix},
+    },
+};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderMap, StatusCode, header},
+    routing::{get, post},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+pub fn router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/api/v1/accounts/activate", post(activate))
+        .route("/api/v1/accounts/activate/complete", post(complete))
+        .route("/api/v1/accounts/login", post(login))
+        .route("/api/v1/accounts/refresh/challenge", post(challenge))
+        .route("/api/v1/accounts/refresh", post(refresh))
+        .route("/api/v1/accounts/logout", post(logout))
+        .route("/api/v1/accounts/me", get(me))
+        .with_state(state)
+}
+
+#[derive(Debug, Deserialize)]
+struct ActivateRequest {
+    username: String,
+    code: String,
+}
+
+#[derive(Debug, Serialize)]
+struct ActivateResponse {
+    account_name: String,
+    ticket: String,
+    ticket_expires_at_ms: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct CompleteRequest {
+    ticket: String,
+    password: String,
+    backup_email: String,
+    device_pubkey: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct LoginRequest {
+    username: String,
+    password: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RefreshChallengeRequest {
+    refresh_token: String,
+}
+
+#[derive(Debug, Serialize)]
+struct RefreshChallengeResponse {
+    nonce: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RefreshRequest {
+    refresh_token: String,
+    nonce: String,
+    signature: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct LogoutRequest {
+    refresh_token: String,
+}
+
+/// The session shape the app's `SessionTokens` mirrors.
+#[derive(Debug, Serialize)]
+struct SessionResponse {
+    account_name: String,
+    access_token: String,
+    refresh_token: String,
+    family_id: String,
+    access_expires_at_ms: u64,
+    refresh_expires_at_ms: u64,
+}
+
+impl From<IssuedSession> for SessionResponse {
+    fn from(session: IssuedSession) -> Self {
+        SessionResponse {
+            account_name: session.account_name,
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+            family_id: session.family_id,
+            access_expires_at_ms: session.access_expires_at_ms,
+            refresh_expires_at_ms: session.refresh_expires_at_ms,
+        }
+    }
+}
+
+/// One error face per failure class (see `AccountsError`). Credential
+/// failures share a single generic message on purpose.
+fn fail(error: AccountsError) -> (StatusCode, Json<Value>) {
+    match error {
+        AccountsError::Rejected => {
+            api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted.")
+        }
+        AccountsError::Throttled {
+            retry_after_seconds,
+        } => api_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            format!("Too many attempts. Wait {retry_after_seconds} seconds and try again."),
+        ),
+        AccountsError::Disabled => api_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "This door is closed for now. Ask the founder to re-arm it.",
+        ),
+        AccountsError::Policy(message) => api_error(StatusCode::BAD_REQUEST, message),
+        AccountsError::Internal(message) => api_error(StatusCode::INTERNAL_SERVER_ERROR, message),
+    }
+}
+
+async fn activate(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ActivateRequest>,
+) -> ApiResult<ActivateResponse> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let ticket = state
+        .accounts
+        .begin_activation(&request.username, &request.code, now)
+        .map_err(fail)?;
+    Ok(Json(ActivateResponse {
+        account_name: request.username.trim().to_lowercase(),
+        ticket,
+        ticket_expires_at_ms: (now + 15 * 60).saturating_mul(1_000),
+    }))
+}
+
+async fn complete(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CompleteRequest>,
+) -> ApiResult<SessionResponse> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let session = state
+        .accounts
+        .complete_activation(
+            &request.ticket,
+            &request.password,
+            &request.backup_email,
+            &request.device_pubkey,
+            now,
+        )
+        .map_err(fail)?;
+    Ok(Json(session.into()))
+}
+
+async fn login(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<LoginRequest>,
+) -> ApiResult<SessionResponse> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let session = state
+        .accounts
+        .login(&request.username, &request.password, now)
+        .map_err(fail)?;
+    Ok(Json(session.into()))
+}
+
+async fn challenge(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<RefreshChallengeRequest>,
+) -> ApiResult<RefreshChallengeResponse> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let nonce = state
+        .accounts
+        .refresh_challenge(&request.refresh_token, now)
+        .map_err(fail)?;
+    Ok(Json(RefreshChallengeResponse { nonce }))
+}
+
+async fn refresh(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<RefreshRequest>,
+) -> ApiResult<SessionResponse> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let session = state
+        .accounts
+        .refresh(
+            &request.refresh_token,
+            &request.nonce,
+            &request.signature,
+            now,
+        )
+        .map_err(fail)?;
+    Ok(Json(session.into()))
+}
+
+async fn logout(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<LogoutRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .accounts
+        .logout(&request.refresh_token, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Who the presented access token belongs to — the smallest possible
+/// authenticated read, so clients (and tests) can prove a token works.
+async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    let (account_name, family_id) = state
+        .accounts
+        .authenticate_access(token, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    Ok(Json(json!({
+        "account_name": account_name,
+        "family_id": family_id,
+    })))
+}

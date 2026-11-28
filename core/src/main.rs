@@ -17,12 +17,77 @@ async fn main() {
         Some("federate") => run_federate_command(&arguments[1..]).await,
         Some("backup") => run_backup_command(&arguments[1..]),
         Some("keys") => run_keys_command(&arguments[1..]),
+        Some("accounts") => run_accounts_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
     };
 
     if let Err(error) = result {
         eprintln!("Macksie Core failed: {error}");
         std::process::exit(1);
+    }
+}
+
+fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
+    let store = macksie_core::accounts::load_accounts_store(None)?;
+    let now = macksie_core::accounts::now_seconds();
+    let name = arguments.get(1).map(String::as_str);
+    let need_name = |usage: &str| -> AppResult<&str> {
+        name.ok_or_else(|| usage.to_string())
+    };
+    match arguments.first().map(String::as_str) {
+        Some("seed") => {
+            let name = need_name("Usage: macksie-core accounts seed <name>")?;
+            if store.seed_account(name, now)? {
+                let code = store.issue_code(name, now)?;
+                println!("Account '{name}' seeded (pending activation).");
+                println!("Activation code - single-use, expires in 72 h, hand it over in person:");
+                println!("{code}");
+            } else {
+                println!("Account '{name}' already exists; nothing seeded.");
+            }
+            Ok(())
+        }
+        Some("issue-code") => {
+            let name = need_name("Usage: macksie-core accounts issue-code <name>")?;
+            let code = store.issue_code(name, now)?;
+            println!("Fresh activation code for '{name}' - single-use, expires in 72 h:");
+            println!("{code}");
+            Ok(())
+        }
+        Some("reset") => {
+            let name = need_name("Usage: macksie-core accounts reset <name>")?;
+            let code = store.reset_account(name, now)?;
+            println!("Account '{name}' reset: sessions revoked, password wiped, pending activation.");
+            println!("Fresh activation code - single-use, expires in 72 h:");
+            println!("{code}");
+            Ok(())
+        }
+        Some("rearm") => {
+            let name = need_name("Usage: macksie-core accounts rearm <name>")?;
+            store.rearm(name, now)?;
+            println!("Account '{name}' re-armed: failure throttle cleared.");
+            Ok(())
+        }
+        Some("revoke-all") => {
+            let name = need_name("Usage: macksie-core accounts revoke-all <name>")?;
+            store.revoke_all_families(name, now)?;
+            println!("All sessions for '{name}' revoked.");
+            Ok(())
+        }
+        Some("list") => {
+            let accounts = store.list_accounts();
+            if accounts.is_empty() {
+                println!("No accounts.");
+            }
+            for (name, state, has_password) in accounts {
+                println!(
+                    "{name}\t{state}\tpassword: {}",
+                    if has_password { "set" } else { "unset" }
+                );
+            }
+            Ok(())
+        }
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|list> [name]".to_string()),
     }
 }
 

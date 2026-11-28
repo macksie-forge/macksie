@@ -1,0 +1,1277 @@
+//! App accounts: activation, passwords, and sessions (RESEARCH-REFRESH §4).
+//!
+//! This is the server half of the phone app's door. The model, from the
+//! brief:
+//!
+//! - The founder seeds an account (`macksie-core accounts seed <name>`).
+//!   There is no public signup; the account exists before its owner ever
+//!   touches it, in the `Pending` state.
+//! - The founder hands the owner a **single-use activation code** (32
+//!   CSPRNG bytes, stored only as its SHA-256, 72 h expiry). The code
+//!   redeems only at activation: presenting it burns it and mints a
+//!   short-lived activation ticket; completing with that ticket sets the
+//!   first real password (Argon2id, ≥12 chars + blocklist), records the
+//!   backup email, registers the device's EC public key, and marks the
+//!   account active. The code never works as a login password, and it
+//!   never yields a session on its own — the session issued at the end of
+//!   activation belongs to the password set in that same step, exactly as
+//!   if the owner had immediately logged in with it.
+//! - Sessions are opaque server-side tokens, not JWTs: a 15-minute access
+//!   token and a refresh token in a family with a 30-day absolute / 7-day
+//!   idle life. Only SHA-256 hashes are stored. Every refresh burns the
+//!   presented token and issues a successor in the same family; presenting
+//!   a burned token is treated as theft and revokes the whole family.
+//! - Refresh is sender-constrained to the device key registered at
+//!   activation: the server issues a nonce and the device must sign it
+//!   (ECDSA P-256 over SHA-256) before the exchange is honored, so a
+//!   copied refresh token is useless off-device.
+//! - Failed credential attempts are throttled per account (the Klaus
+//!   machinery of brief §2.3, in basic form): 5 failures start an
+//!   exponential delay capped at 1 h, 10 lock the account for 1 h, 20
+//!   disable it until the founder re-arms it (`accounts rearm <name>`).
+//!
+//! State lives in one JSON snapshot (`accounts.json`, mode 0600, atomic
+//! replace) in the Core state directory — the same storage pattern as the
+//! Kin ledger. An append-only audit trail rides inside the snapshot
+//! (brief §4.3): event, account, actor, timestamp, outcome.
+
+use crate::{error::AppResult, paths};
+use argon2::{
+    Algorithm, Argon2, Params, PasswordHash, PasswordHasher, PasswordVerifier, Version,
+    password_hash::SaltString,
+};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD},
+};
+use getrandom::fill;
+use ring::signature::{ECDSA_P256_SHA256_ASN1, UnparsedPublicKey};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, OpenOptions},
+    io::Write,
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+pub const ACCOUNTS_FILE: &str = "accounts.json";
+
+const ACCESS_TTL_SECONDS: u64 = 15 * 60;
+const REFRESH_ABSOLUTE_SECONDS: u64 = 30 * 24 * 60 * 60;
+const REFRESH_IDLE_SECONDS: u64 = 7 * 24 * 60 * 60;
+const CODE_TTL_SECONDS: u64 = 72 * 60 * 60;
+const TICKET_TTL_SECONDS: u64 = 15 * 60;
+const CHALLENGE_TTL_SECONDS: u64 = 120;
+const TOKEN_BYTES: usize = 32;
+const AUDIT_CAP: usize = 1_000;
+
+// Klaus throttling (brief §2.3), basic form.
+const FREE_FAILURES: u32 = 5;
+const LOCK_FAILURES: u32 = 10;
+const DISABLE_FAILURES: u32 = 20;
+const LOCK_SECONDS: u64 = 60 * 60;
+const MAX_DELAY_SECONDS: u64 = 60 * 60;
+
+// Argon2id password hashing at the OWASP minimum parameters (brief §2.3).
+const ARGON_MEMORY_KIB: u32 = 19_456;
+const ARGON_ITERATIONS: u32 = 2;
+const ARGON_PARALLELISM: u32 = 1;
+
+const PASSWORD_MIN_CHARS: usize = 12;
+const PASSWORD_MAX_CHARS: usize = 128;
+
+/// Words no password may be, however capitalized (brief §4.2: a bundled
+/// common-password list plus the context words — the service name, the
+/// gate word, the test world's account names). Mirrors the app's local
+/// `PasswordPolicy` list; this server copy is the authoritative one.
+const PASSWORD_BLOCKLIST: &[&str] = &[
+    "password",
+    "password123",
+    "123456789012",
+    "qwertyuiop12",
+    "letmein12345",
+    "macksie",
+    "macksie.com",
+    "klaus",
+    "knight",
+    "dame",
+    "butterfly",
+];
+
+/// Why an accounts operation failed. `Rejected` is deliberately generic:
+/// the caller must not learn which part of the credential was wrong.
+#[derive(Debug)]
+pub enum AccountsError {
+    /// Unknown name, wrong secret, expired/burned token — one face for all.
+    Rejected,
+    /// Too many failures; wait this long before trying again.
+    Throttled { retry_after_seconds: u64 },
+    /// Disabled after repeated failures until the founder re-arms it.
+    Disabled,
+    /// The request itself is malformed (password policy, email shape,
+    /// device key). Safe to show the owner verbatim: it leaks nothing
+    /// about any other account.
+    Policy(String),
+    /// Server-side failure (storage, hashing). The message is for logs.
+    Internal(String),
+}
+
+pub type AccountsResult<T> = Result<T, AccountsError>;
+
+impl From<String> for AccountsError {
+    fn from(message: String) -> Self {
+        AccountsError::Internal(message)
+    }
+}
+
+/// A freshly issued session, as the app consumes it. Token values are
+/// plaintext exactly once — here, on their way to the owner; at rest the
+/// store keeps only their SHA-256 hashes.
+#[derive(Clone, Debug)]
+pub struct IssuedSession {
+    pub account_name: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    pub family_id: String,
+    pub access_expires_at_ms: u64,
+    pub refresh_expires_at_ms: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum AccountState {
+    #[default]
+    Pending,
+    Active,
+}
+
+impl AccountState {
+    fn label(self) -> &'static str {
+        match self {
+            AccountState::Pending => "pending",
+            AccountState::Active => "active",
+        }
+    }
+}
+
+/// Per-account credential throttle (brief §2.3 in basic form).
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+struct Throttle {
+    failures: u32,
+    next_allowed_at: u64,
+    locked_until: u64,
+    disabled: bool,
+}
+
+impl Throttle {
+    /// The gate every credential attempt passes through first.
+    fn check(&self, now: u64) -> AccountsResult<()> {
+        if self.disabled {
+            return Err(AccountsError::Disabled);
+        }
+        if now < self.locked_until {
+            return Err(AccountsError::Throttled {
+                retry_after_seconds: self.locked_until - now,
+            });
+        }
+        if now < self.next_allowed_at {
+            return Err(AccountsError::Throttled {
+                retry_after_seconds: self.next_allowed_at - now,
+            });
+        }
+        Ok(())
+    }
+
+    fn record_failure(&mut self, now: u64) {
+        self.failures = self.failures.saturating_add(1);
+        if self.failures >= DISABLE_FAILURES {
+            self.disabled = true;
+        } else if self.failures >= LOCK_FAILURES {
+            self.locked_until = now.saturating_add(LOCK_SECONDS);
+        } else if self.failures >= FREE_FAILURES {
+            let exponent = self.failures - FREE_FAILURES;
+            let delay = 1_u64
+                .checked_shl(exponent)
+                .unwrap_or(MAX_DELAY_SECONDS)
+                .min(MAX_DELAY_SECONDS);
+            self.next_allowed_at = now.saturating_add(delay);
+        }
+    }
+
+    fn record_success(&mut self) {
+        self.failures = 0;
+        self.next_allowed_at = 0;
+        self.locked_until = 0;
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct Account {
+    name: String,
+    state: AccountState,
+    /// Argon2id PHC string; `None` until activation sets the first one.
+    password_hash: Option<String>,
+    backup_email: Option<String>,
+    /// Base64 X.509 SubjectPublicKeyInfo of the device EC key, as the app
+    /// sent it at activation. Refresh signatures verify against this.
+    device_pubkey: Option<String>,
+    created_at: u64,
+    #[serde(default)]
+    throttle: Throttle,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct ActivationCode {
+    account: String,
+    code_hash: String,
+    issued_at: u64,
+    expires_at: u64,
+    consumed_at: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct ActivationTicket {
+    account: String,
+    ticket_hash: String,
+    expires_at: u64,
+    consumed_at: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct SessionFamily {
+    family_id: String,
+    account: String,
+    created_at: u64,
+    last_used_at: u64,
+    absolute_expires_at: u64,
+    revoked_at: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct RefreshTokenRecord {
+    token_hash: String,
+    family_id: String,
+    issued_at: u64,
+    burned_at: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct AccessTokenRecord {
+    token_hash: String,
+    family_id: String,
+    account: String,
+    expires_at: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct RefreshChallenge {
+    refresh_token_hash: String,
+    nonce_hash: String,
+    expires_at: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct AuditEntry {
+    at: u64,
+    event: String,
+    account: String,
+    actor: String,
+    outcome: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+struct AccountsData {
+    #[serde(default)]
+    accounts: Vec<Account>,
+    #[serde(default)]
+    codes: Vec<ActivationCode>,
+    #[serde(default)]
+    tickets: Vec<ActivationTicket>,
+    #[serde(default)]
+    families: Vec<SessionFamily>,
+    #[serde(default)]
+    refresh_tokens: Vec<RefreshTokenRecord>,
+    #[serde(default)]
+    access_tokens: Vec<AccessTokenRecord>,
+    #[serde(default)]
+    challenges: Vec<RefreshChallenge>,
+    #[serde(default)]
+    audit: Vec<AuditEntry>,
+}
+
+impl AccountsData {
+    fn account(&self, name: &str) -> Option<&Account> {
+        self.accounts.iter().find(|account| account.name == name)
+    }
+
+    fn account_mut(&mut self, name: &str) -> Option<&mut Account> {
+        self.accounts.iter_mut().find(|account| account.name == name)
+    }
+
+    fn family(&self, family_id: &str) -> Option<&SessionFamily> {
+        self.families
+            .iter()
+            .find(|family| family.family_id == family_id)
+    }
+
+    fn audit(&mut self, now: u64, event: &str, account: &str, actor: &str, outcome: &str) {
+        self.audit.push(AuditEntry {
+            at: now,
+            event: event.to_string(),
+            account: account.to_string(),
+            actor: actor.to_string(),
+            outcome: outcome.to_string(),
+        });
+        if self.audit.len() > AUDIT_CAP {
+            let excess = self.audit.len() - AUDIT_CAP;
+            self.audit.drain(..excess);
+        }
+    }
+
+    /// Drops records that can never be honored again, so the snapshot
+    /// does not grow on dead challenges and access tokens forever.
+    fn prune(&mut self, now: u64) {
+        self.access_tokens.retain(|token| token.expires_at > now);
+        self.challenges.retain(|challenge| challenge.expires_at > now);
+    }
+}
+
+/// The accounts store: one Mutex-guarded snapshot, written through to
+/// disk on every mutation (the Kin ledger's pattern).
+pub struct AccountsStore {
+    path: PathBuf,
+    inner: Mutex<AccountsData>,
+    /// A real Argon2id hash of a throwaway password, verified against
+    /// when the named account does not exist (or has no password yet),
+    /// so login timing does not leak which accounts are real.
+    dummy_hash: String,
+}
+
+pub fn load_accounts_store(base_dir: Option<&Path>) -> AppResult<AccountsStore> {
+    let dir = paths::state_dir(base_dir)?;
+    fs::create_dir_all(&dir)
+        .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
+    let path = dir.join(ACCOUNTS_FILE);
+    let data = if path.exists() {
+        let bytes = fs::read(&path)
+            .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+        serde_json::from_slice::<AccountsData>(&bytes)
+            .map_err(|error| format!("Could not parse {}: {error}", path.display()))?
+    } else {
+        AccountsData::default()
+    };
+    let dummy_hash = hash_password("macksie-timing-equalizer-not-a-credential")
+        .map_err(|error| format!("Could not prepare timing equalizer: {error}"))?;
+    Ok(AccountsStore {
+        path,
+        inner: Mutex::new(data),
+        dummy_hash,
+    })
+}
+
+impl AccountsStore {
+    fn save(&self, data: &AccountsData) -> AppResult<()> {
+        let parent = self
+            .path
+            .parent()
+            .ok_or_else(|| format!("Invalid accounts store path: {}", self.path.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+        let bytes = serde_json::to_vec_pretty(data)
+            .map_err(|error| format!("Could not serialize accounts store: {error}"))?;
+        let temporary = self.path.with_extension("json.tmp");
+        let mut file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(&temporary)
+            .map_err(|error| format!("Could not open {}: {error}", temporary.display()))?;
+        file.write_all(&bytes)
+            .and_then(|_| file.write_all(b"\n"))
+            .and_then(|_| file.sync_all())
+            .map_err(|error| format!("Could not write {}: {error}", temporary.display()))?;
+        fs::rename(&temporary, &self.path)
+            .map_err(|error| format!("Could not replace {}: {error}", self.path.display()))?;
+        fs::set_permissions(&self.path, fs::Permissions::from_mode(0o600))
+            .map_err(|error| format!("Could not secure {}: {error}", self.path.display()))
+    }
+
+    // ---- Founder administration (the `accounts` CLI) ----
+
+    /// Creates a `Pending` account. Returns false if the name is taken.
+    pub fn seed_account(&self, name: &str, now: u64) -> AppResult<bool> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        if data.account(&name).is_some() {
+            return Ok(false);
+        }
+        data.accounts.push(Account {
+            name: name.clone(),
+            state: AccountState::Pending,
+            password_hash: None,
+            backup_email: None,
+            device_pubkey: None,
+            created_at: now,
+            throttle: Throttle::default(),
+        });
+        data.audit(now, "account.seeded", &name, "founder", "created");
+        self.save(&data)?;
+        Ok(true)
+    }
+
+    /// Issues a fresh activation code for an existing account, replacing
+    /// any unconsumed one. The plaintext is returned exactly once, for
+    /// the founder to hand over; only its SHA-256 is kept.
+    pub fn issue_code(&self, name: &str, now: u64) -> AppResult<String> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        if data.account(&name).is_none() {
+            return Err(format!("No account named '{name}'"));
+        }
+        data.codes
+            .retain(|code| code.account != name || code.consumed_at.is_some());
+        let code = random_token()?;
+        data.codes.push(ActivationCode {
+            account: name.clone(),
+            code_hash: sha256_hex(code.as_bytes()),
+            issued_at: now,
+            expires_at: now.saturating_add(CODE_TTL_SECONDS),
+            consumed_at: None,
+        });
+        data.audit(now, "activation.code_issued", &name, "founder", "issued");
+        self.save(&data)?;
+        Ok(code)
+    }
+
+    /// Founder-assisted reset (brief §4.3): every session dies, the
+    /// password is wiped, the account returns to `Pending`, and a fresh
+    /// activation code is issued.
+    pub fn reset_account(&self, name: &str, now: u64) -> AppResult<String> {
+        let name = normalize_name(name);
+        {
+            let mut data = self.inner.lock().expect("accounts store lock");
+            let account = data
+                .account_mut(&name)
+                .ok_or_else(|| format!("No account named '{name}'"))?;
+            account.password_hash = None;
+            account.state = AccountState::Pending;
+            account.throttle = Throttle::default();
+            for family in data
+                .families
+                .iter_mut()
+                .filter(|family| family.account == name && family.revoked_at.is_none())
+            {
+                family.revoked_at = Some(now);
+            }
+            data.audit(now, "account.reset", &name, "founder", "sessions revoked");
+            self.save(&data)?;
+        }
+        self.issue_code(&name, now)
+    }
+
+    /// Clears the failure throttle, including a disable.
+    pub fn rearm(&self, name: &str, now: u64) -> AppResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data
+            .account_mut(&name)
+            .ok_or_else(|| format!("No account named '{name}'"))?;
+        account.throttle = Throttle::default();
+        data.audit(now, "account.rearmed", &name, "founder", "throttle cleared");
+        self.save(&data)
+    }
+
+    /// Revokes every live session family for the account.
+    pub fn revoke_all_families(&self, name: &str, now: u64) -> AppResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        if data.account(&name).is_none() {
+            return Err(format!("No account named '{name}'"));
+        }
+        for family in data
+            .families
+            .iter_mut()
+            .filter(|family| family.account == name && family.revoked_at.is_none())
+        {
+            family.revoked_at = Some(now);
+        }
+        data.audit(now, "sessions.revoked_all", &name, "founder", "revoked");
+        self.save(&data)
+    }
+
+    /// (name, state, has_password) for every account, for the CLI list.
+    pub fn list_accounts(&self) -> Vec<(String, &'static str, bool)> {
+        let data = self.inner.lock().expect("accounts store lock");
+        data.accounts
+            .iter()
+            .map(|account| {
+                (
+                    account.name.clone(),
+                    account.state.label(),
+                    account.password_hash.is_some(),
+                )
+            })
+            .collect()
+    }
+
+    // ---- The door itself ----
+
+    /// Step 1 of activation: present a name + activation code. On success
+    /// the code is burned and a 15-minute activation ticket is returned.
+    /// The ticket — never the code — is what step 2 presents.
+    pub fn begin_activation(
+        &self,
+        name: &str,
+        code: &str,
+        now: u64,
+    ) -> AccountsResult<String> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let Some(account) = data.account(&name) else {
+            return Err(AccountsError::Rejected);
+        };
+        account.throttle.check(now)?;
+
+        let code_hash = sha256_hex(code.trim().as_bytes());
+        let valid = data.codes.iter().any(|record| {
+            record.account == name
+                && record.code_hash == code_hash
+                && record.consumed_at.is_none()
+                && record.expires_at > now
+        });
+        if !valid {
+            if let Some(account) = data.account_mut(&name) {
+                account.throttle.record_failure(now);
+            }
+            data.audit(now, "activation.rejected", &name, "self", "bad code");
+            self.save(&data).map_err(AccountsError::from)?;
+            return Err(AccountsError::Rejected);
+        }
+
+        for record in data
+            .codes
+            .iter_mut()
+            .filter(|record| record.account == name && record.consumed_at.is_none())
+        {
+            record.consumed_at = Some(now);
+        }
+        if let Some(account) = data.account_mut(&name) {
+            account.throttle.record_success();
+        }
+        let ticket = random_token().map_err(AccountsError::from)?;
+        data.tickets.push(ActivationTicket {
+            account: name.clone(),
+            ticket_hash: sha256_hex(ticket.as_bytes()),
+            expires_at: now.saturating_add(TICKET_TTL_SECONDS),
+            consumed_at: None,
+        });
+        data.audit(now, "activation.code_redeemed", &name, "self", "ticket issued");
+        data.prune(now);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(ticket)
+    }
+
+    /// Step 2 of activation: with the ticket, set the first password,
+    /// record the backup email, register the device key. Issues the first
+    /// session — the password just set is what it belongs to.
+    pub fn complete_activation(
+        &self,
+        ticket: &str,
+        password: &str,
+        backup_email: &str,
+        device_pubkey: &str,
+        now: u64,
+    ) -> AccountsResult<IssuedSession> {
+        let ticket_hash = sha256_hex(ticket.trim().as_bytes());
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let Some(record) = data
+            .tickets
+            .iter()
+            .find(|record| record.ticket_hash == ticket_hash && record.consumed_at.is_none())
+        else {
+            return Err(AccountsError::Rejected);
+        };
+        if record.expires_at <= now {
+            return Err(AccountsError::Rejected);
+        }
+        let name = record.account.clone();
+
+        check_password_policy(password, &name).map_err(AccountsError::Policy)?;
+        let email = backup_email.trim().to_string();
+        if !looks_like_email(&email) {
+            return Err(AccountsError::Policy(
+                "That email address does not read true.".to_string(),
+            ));
+        }
+        let pubkey = device_pubkey.trim().to_string();
+        if decode_b64_lenient(&pubkey).is_none_or(|bytes| bytes.len() < 32) {
+            return Err(AccountsError::Policy(
+                "That device key does not read true.".to_string(),
+            ));
+        }
+        let password_hash = hash_password(password).map_err(AccountsError::from)?;
+
+        for record in data
+            .tickets
+            .iter_mut()
+            .filter(|record| record.ticket_hash == ticket_hash)
+        {
+            record.consumed_at = Some(now);
+        }
+        let account = data
+            .account_mut(&name)
+            .ok_or(AccountsError::Rejected)?;
+        account.password_hash = Some(password_hash);
+        account.backup_email = Some(email);
+        account.device_pubkey = Some(pubkey);
+        account.state = AccountState::Active;
+        data.audit(now, "activation.completed", &name, "self", "account active");
+        let session = issue_session(&mut data, &name, None, now)?;
+        data.prune(now);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(session)
+    }
+
+    /// Password login. Issues a fresh session family.
+    pub fn login(&self, name: &str, password: &str, now: u64) -> AccountsResult<IssuedSession> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let stored_hash = data
+            .account(&name)
+            .filter(|account| account.state == AccountState::Active)
+            .and_then(|account| account.password_hash.clone());
+        if let Some(account) = data.account(&name) {
+            account.throttle.check(now)?;
+        }
+        let verified = verify_password(password, stored_hash.as_deref().unwrap_or(&self.dummy_hash));
+        if stored_hash.is_none() || !verified {
+            if let Some(account) = data.account_mut(&name) {
+                account.throttle.record_failure(now);
+            }
+            data.audit(now, "login.rejected", &name, "self", "bad credentials");
+            self.save(&data).map_err(AccountsError::from)?;
+            return Err(AccountsError::Rejected);
+        }
+        if let Some(account) = data.account_mut(&name) {
+            account.throttle.record_success();
+        }
+        data.audit(now, "login.success", &name, "self", "session issued");
+        let session = issue_session(&mut data, &name, None, now)?;
+        data.prune(now);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(session)
+    }
+
+    /// Refresh, step 1: present the refresh token, receive a nonce to
+    /// sign with the device key. A burned token presented here is reuse —
+    /// the family dies on the spot.
+    pub fn refresh_challenge(&self, refresh_token: &str, now: u64) -> AccountsResult<String> {
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let token_hash = sha256_hex(refresh_token.trim().as_bytes());
+        let (family_id, account_name) =
+            self.check_refresh_token(&mut data, &token_hash, now, "challenge")?;
+        let _ = (family_id, account_name);
+        let nonce = random_token().map_err(AccountsError::from)?;
+        let nonce_bytes = decode_b64_lenient(&nonce).ok_or(AccountsError::Internal(
+            "nonce did not round-trip".to_string(),
+        ))?;
+        data.challenges.retain(|c| c.refresh_token_hash != token_hash);
+        data.challenges.push(RefreshChallenge {
+            refresh_token_hash: token_hash,
+            nonce_hash: sha256_hex(&nonce_bytes),
+            expires_at: now.saturating_add(CHALLENGE_TTL_SECONDS),
+        });
+        data.prune(now);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(nonce)
+    }
+
+    /// Refresh, step 2: present the token again with the device key's
+    /// signature over the nonce. On success the presented token burns
+    /// and its successor is issued in the same family.
+    pub fn refresh(
+        &self,
+        refresh_token: &str,
+        nonce: &str,
+        signature: &str,
+        now: u64,
+    ) -> AccountsResult<IssuedSession> {
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let token_hash = sha256_hex(refresh_token.trim().as_bytes());
+        let (family_id, account_name) =
+            self.check_refresh_token(&mut data, &token_hash, now, "refresh")?;
+
+        // One challenge, one shot: it is consumed whatever happens next.
+        let challenge = data
+            .challenges
+            .iter()
+            .find(|c| c.refresh_token_hash == token_hash)
+            .cloned();
+        data.challenges.retain(|c| c.refresh_token_hash != token_hash);
+        let Some(challenge) = challenge else {
+            return Err(AccountsError::Rejected);
+        };
+        if challenge.expires_at <= now {
+            return Err(AccountsError::Rejected);
+        }
+        let nonce_bytes = decode_b64_lenient(nonce).ok_or(AccountsError::Rejected)?;
+        if sha256_hex(&nonce_bytes) != challenge.nonce_hash {
+            return Err(AccountsError::Rejected);
+        }
+        let signature_bytes = decode_b64_lenient(signature).ok_or(AccountsError::Rejected)?;
+        let pubkey = data
+            .account(&account_name)
+            .and_then(|account| account.device_pubkey.clone())
+            .ok_or(AccountsError::Rejected)?;
+        if !verify_device_signature(&pubkey, &nonce_bytes, &signature_bytes) {
+            data.audit(
+                now,
+                "refresh.bad_signature",
+                &account_name,
+                "self",
+                "signature rejected",
+            );
+            self.save(&data).map_err(AccountsError::from)?;
+            return Err(AccountsError::Rejected);
+        }
+
+        if let Some(record) = data
+            .refresh_tokens
+            .iter_mut()
+            .find(|record| record.token_hash == token_hash)
+        {
+            record.burned_at = Some(now);
+        }
+        if let Some(family) = data
+            .families
+            .iter_mut()
+            .find(|family| family.family_id == family_id)
+        {
+            family.last_used_at = now;
+        }
+        data.audit(now, "refresh.rotated", &account_name, "self", "rotated");
+        let session = issue_session(&mut data, &account_name, Some(&family_id), now)?;
+        data.prune(now);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(session)
+    }
+
+    /// Logout: revoke the family the presented refresh token belongs to.
+    /// Idempotent and quiet — an unknown token is not an oracle.
+    pub fn logout(&self, refresh_token: &str, now: u64) -> AccountsResult<()> {
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let token_hash = sha256_hex(refresh_token.trim().as_bytes());
+        if let Some(record) = data
+            .refresh_tokens
+            .iter()
+            .find(|record| record.token_hash == token_hash)
+            .cloned()
+        {
+            if let Some(family) = data
+                .families
+                .iter_mut()
+                .find(|family| family.family_id == record.family_id)
+            {
+                if family.revoked_at.is_none() {
+                    family.revoked_at = Some(now);
+                    let account = family.account.clone();
+                    data.audit(now, "logout", &account, "self", "family revoked");
+                }
+            }
+        }
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(())
+    }
+
+    /// Validates an access token for the routes that take one.
+    /// Returns (account name, family id).
+    pub fn authenticate_access(&self, access_token: &str, now: u64) -> Option<(String, String)> {
+        let data = self.inner.lock().expect("accounts store lock");
+        let token_hash = sha256_hex(access_token.trim().as_bytes());
+        let record = data
+            .access_tokens
+            .iter()
+            .find(|record| record.token_hash == token_hash && record.expires_at > now)?;
+        let family = data.family(&record.family_id)?;
+        if family.revoked_at.is_some() || family.absolute_expires_at <= now {
+            return None;
+        }
+        Some((record.account.clone(), record.family_id.clone()))
+    }
+
+    /// Shared refresh-token gate for both refresh steps. A burned token
+    /// is reuse (probable theft): the whole family is revoked before the
+    /// rejection is returned.
+    fn check_refresh_token(
+        &self,
+        data: &mut AccountsData,
+        token_hash: &str,
+        now: u64,
+        step: &str,
+    ) -> AccountsResult<(String, String)> {
+        let Some(record) = data
+            .refresh_tokens
+            .iter()
+            .find(|record| record.token_hash == token_hash)
+            .cloned()
+        else {
+            return Err(AccountsError::Rejected);
+        };
+        let family = data
+            .family(&record.family_id)
+            .cloned()
+            .ok_or(AccountsError::Rejected)?;
+        if record.burned_at.is_some() {
+            if let Some(family) = data
+                .families
+                .iter_mut()
+                .find(|f| f.family_id == record.family_id)
+            {
+                family.revoked_at = Some(now);
+            }
+            data.audit(
+                now,
+                "refresh.reuse_detected",
+                &family.account,
+                "system",
+                &format!("burned token presented at {step}; family revoked"),
+            );
+            self.save(data).map_err(AccountsError::from)?;
+            return Err(AccountsError::Rejected);
+        }
+        if family.revoked_at.is_some() || family.absolute_expires_at <= now {
+            return Err(AccountsError::Rejected);
+        }
+        if now > family.last_used_at.saturating_add(REFRESH_IDLE_SECONDS) {
+            if let Some(family) = data
+                .families
+                .iter_mut()
+                .find(|f| f.family_id == record.family_id)
+            {
+                family.revoked_at = Some(now);
+            }
+            data.audit(
+                now,
+                "refresh.idle_expired",
+                &family.account,
+                "system",
+                "family revoked",
+            );
+            self.save(data).map_err(AccountsError::from)?;
+            return Err(AccountsError::Rejected);
+        }
+        Ok((record.family_id, family.account))
+    }
+}
+
+/// Mints an access + refresh pair. With `family_id: None` a new family
+/// opens (login / activation); with `Some`, the pair continues that
+/// family and inherits its absolute expiry (rotation).
+fn issue_session(
+    data: &mut AccountsData,
+    account_name: &str,
+    family_id: Option<&str>,
+    now: u64,
+) -> AccountsResult<IssuedSession> {
+    let (family_id, absolute_expires_at) = match family_id {
+        Some(existing) => {
+            let family = data
+                .family(existing)
+                .ok_or(AccountsError::Rejected)?;
+            (existing.to_string(), family.absolute_expires_at)
+        }
+        None => {
+            let family_id = uuid::Uuid::new_v4().to_string();
+            let absolute_expires_at = now.saturating_add(REFRESH_ABSOLUTE_SECONDS);
+            data.families.push(SessionFamily {
+                family_id: family_id.clone(),
+                account: account_name.to_string(),
+                created_at: now,
+                last_used_at: now,
+                absolute_expires_at,
+                revoked_at: None,
+            });
+            (family_id, absolute_expires_at)
+        }
+    };
+    let access_token = random_token().map_err(AccountsError::from)?;
+    let refresh_token = random_token().map_err(AccountsError::from)?;
+    let access_expires_at = now.saturating_add(ACCESS_TTL_SECONDS);
+    data.access_tokens.push(AccessTokenRecord {
+        token_hash: sha256_hex(access_token.as_bytes()),
+        family_id: family_id.clone(),
+        account: account_name.to_string(),
+        expires_at: access_expires_at,
+    });
+    data.refresh_tokens.push(RefreshTokenRecord {
+        token_hash: sha256_hex(refresh_token.as_bytes()),
+        family_id: family_id.clone(),
+        issued_at: now,
+        burned_at: None,
+    });
+    Ok(IssuedSession {
+        account_name: account_name.to_string(),
+        access_token,
+        refresh_token,
+        family_id,
+        access_expires_at_ms: access_expires_at.saturating_mul(1_000),
+        refresh_expires_at_ms: absolute_expires_at.saturating_mul(1_000),
+    })
+}
+
+/// Account names are case-insensitive and trimmed, everywhere, always —
+/// the same normalization the app applies before sending.
+fn normalize_name(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+/// 32 CSPRNG bytes, base64url — the one shape every secret in this
+/// module (codes, tickets, tokens, nonces) takes.
+fn random_token() -> AppResult<String> {
+    let mut bytes = [0_u8; TOKEN_BYTES];
+    fill(&mut bytes).map_err(|error| format!("Could not draw randomness: {error}"))?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+fn argon2() -> AppResult<Argon2<'static>> {
+    let params = Params::new(ARGON_MEMORY_KIB, ARGON_ITERATIONS, ARGON_PARALLELISM, None)
+        .map_err(|error| format!("Invalid Argon2id parameters: {error}"))?;
+    Ok(Argon2::new(Algorithm::Argon2id, Version::V0x13, params))
+}
+
+fn hash_password(password: &str) -> AppResult<String> {
+    let mut salt_bytes = [0_u8; 16];
+    fill(&mut salt_bytes).map_err(|error| format!("Could not draw salt: {error}"))?;
+    let salt = SaltString::encode_b64(&salt_bytes)
+        .map_err(|error| format!("Could not encode salt: {error}"))?;
+    let hash = argon2()?
+        .hash_password(password.as_bytes(), &salt)
+        .map_err(|error| format!("Argon2id hashing failed: {error}"))?;
+    Ok(hash.to_string())
+}
+
+fn verify_password(password: &str, phc: &str) -> bool {
+    let Ok(parsed) = PasswordHash::new(phc) else {
+        return false;
+    };
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed)
+        .is_ok()
+}
+
+/// The one password rule (brief §4.2), enforced server-side; the app's
+/// local copy of the same rule is a courtesy, this one is the wall.
+/// Messages mirror the app's wording.
+pub fn check_password_policy(candidate: &str, account_name: &str) -> Result<(), String> {
+    let folded = candidate.to_lowercase();
+    if candidate.chars().count() < PASSWORD_MIN_CHARS {
+        return Err(format!("At least {PASSWORD_MIN_CHARS} characters."));
+    }
+    if candidate.chars().count() > PASSWORD_MAX_CHARS {
+        return Err(format!("At most {PASSWORD_MAX_CHARS} characters."));
+    }
+    if PASSWORD_BLOCKLIST.contains(&folded.as_str()) {
+        return Err("That word is too well known. Choose another.".to_string());
+    }
+    if folded == account_name {
+        return Err("Not your own name. Choose another.".to_string());
+    }
+    Ok(())
+}
+
+/// Deliberately small RFC-5322-ish shape check — the same one the signup
+/// queue uses; the backup mailbox's own provider bounces the truly
+/// broken.
+fn looks_like_email(candidate: &str) -> bool {
+    let trimmed = candidate.trim();
+    if trimmed.is_empty() || trimmed.len() > 320 || trimmed.contains(' ') {
+        return false;
+    }
+    let Some((local, domain)) = trimmed.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !domain.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+}
+
+/// Base64 in any of the alphabets/paddings the app and CLI produce
+/// (Android's default Base64 for the device key and signature,
+/// base64url-no-pad for tokens and nonces). Strictness lives in the
+/// hashes and signatures checked afterwards, not in the alphabet.
+fn decode_b64_lenient(value: &str) -> Option<Vec<u8>> {
+    let cleaned: String = value.chars().filter(|c| !c.is_whitespace()).collect();
+    URL_SAFE_NO_PAD
+        .decode(&cleaned)
+        .or_else(|_| URL_SAFE.decode(&cleaned))
+        .or_else(|_| STANDARD_NO_PAD.decode(&cleaned))
+        .or_else(|_| STANDARD.decode(&cleaned))
+        .ok()
+}
+
+/// Verifies an ECDSA P-256 / SHA-256 signature (ASN.1 DER, as Android's
+/// `SHA256withECDSA` produces) against the device key the app
+/// registered at activation. The app sends the X.509
+/// SubjectPublicKeyInfo; ring's ECDSA verification wants the raw
+/// uncompressed point, so the fixed 26-byte P-256 SPKI header is
+/// stripped first (a bare 65-byte point is also accepted).
+fn verify_device_signature(pubkey_b64: &str, message: &[u8], signature: &[u8]) -> bool {
+    let Some(pubkey_bytes) = decode_b64_lenient(pubkey_b64) else {
+        return false;
+    };
+    let Some(point) = ec_point_from_public_key(&pubkey_bytes) else {
+        return false;
+    };
+    let key = UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, point);
+    key.verify(message, signature).is_ok()
+}
+
+/// Extracts the 65-byte uncompressed EC point (0x04 || X || Y) from a
+/// P-256 SubjectPublicKeyInfo, or returns a bare point unchanged.
+fn ec_point_from_public_key(key: &[u8]) -> Option<&[u8]> {
+    // 30 59 | 30 13 06 07 2a8648ce3d0201 06 08 2a8648ce3d030107 |
+    // 03 42 00 -- everything before the point itself.
+    const SPKI_P256_HEADER: [u8; 26] = [
+        0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08,
+        0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+    ];
+    if key.len() == 65 && key[0] == 0x04 {
+        return Some(key);
+    }
+    if key.len() == SPKI_P256_HEADER.len() + 65 && key[..26] == SPKI_P256_HEADER {
+        return Some(&key[26..]);
+    }
+    None
+}
+
+/// Current Unix time in seconds; the store's clock, kept separate from
+/// the routes' so the CLI and tests share it.
+pub fn now_seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ring::{
+        rand::SystemRandom,
+        signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair},
+    };
+
+    // A throwaway P-256 keypair for the device-binding tests, generated
+    // for this test suite only (openssl, 2026-11-28). PKCS8 for signing
+    // with ring; SPKI is what the store registers as the device key.
+    const TEST_PKCS8_B64: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg/H2+k0t1d9tmG8LocDQuHZWYmoDLElv2EwwPbiVH8lyhRANCAASkKYKVlAKKw0OR1wpBslgASon+JivFouppLqjf0IVAJjqFajuefGw0urLkPzJQXpxCiObmMuEz7nKI/F6FpdaL";
+    const TEST_SPKI_B64: &str =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+
+    fn temp_store() -> (tempfile::TempDir, AccountsStore) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let store = load_accounts_store(Some(dir.path())).expect("store loads");
+        (dir, store)
+    }
+
+    fn sign(nonce_b64: &str) -> String {
+        let pkcs8 = STANDARD.decode(TEST_PKCS8_B64).expect("pkcs8");
+        let nonce = URL_SAFE_NO_PAD.decode(nonce_b64).expect("nonce");
+        let rng = SystemRandom::new();
+        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng)
+            .expect("keypair");
+        let signature = pair.sign(&rng, &nonce).expect("sign");
+        URL_SAFE_NO_PAD.encode(signature.as_ref())
+    }
+
+    fn activate_fully(store: &AccountsStore, now: u64) -> IssuedSession {
+        store.seed_account("dame", now).expect("seed");
+        let code = store.issue_code("dame", now).expect("code");
+        let ticket = store.begin_activation("dame", &code, now).expect("ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "dame@example.com",
+                TEST_SPKI_B64,
+                now,
+            )
+            .expect("complete")
+    }
+
+    #[test]
+    fn activation_code_is_single_use_and_never_a_password() {
+        let (_dir, store) = temp_store();
+        let now = 1_000_000;
+        store.seed_account("dame", now).expect("seed");
+        let code = store.issue_code("dame", now).expect("code");
+
+        let ticket = store
+            .begin_activation("dame", &code, now)
+            .expect("first use redeems");
+        // Second use of the same code: rejected.
+        assert!(matches!(
+            store.begin_activation("dame", &code, now),
+            Err(AccountsError::Rejected)
+        ));
+        // The code is not a login password, before or after activation.
+        assert!(matches!(
+            store.login("dame", &code, now),
+            Err(AccountsError::Rejected)
+        ));
+        let session = store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "dame@example.com",
+                TEST_SPKI_B64,
+                now,
+            )
+            .expect("completion");
+        assert!(store.authenticate_access(&session.access_token, now).is_some());
+        // The ticket is single-use too.
+        assert!(matches!(
+            store.complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "dame@example.com",
+                TEST_SPKI_B64,
+                now,
+            ),
+            Err(AccountsError::Rejected)
+        ));
+    }
+
+    #[test]
+    fn refresh_rotates_and_burned_token_reuse_kills_the_family() {
+        let (_dir, store) = temp_store();
+        let now = 2_000_000;
+        let first = activate_fully(&store, now);
+
+        let nonce = store
+            .refresh_challenge(&first.refresh_token, now)
+            .expect("challenge");
+        let second = store
+            .refresh(&first.refresh_token, &nonce, &sign(&nonce), now)
+            .expect("refresh");
+        assert_eq!(first.family_id, second.family_id);
+        assert_ne!(first.refresh_token, second.refresh_token);
+
+        // The successor works...
+        let nonce = store
+            .refresh_challenge(&second.refresh_token, now)
+            .expect("challenge 2");
+        let third = store
+            .refresh(&second.refresh_token, &nonce, &sign(&nonce), now)
+            .expect("refresh 2");
+
+        // ...but replaying a burned token revokes the whole family,
+        // including the freshest token.
+        assert!(matches!(
+            store.refresh_challenge(&first.refresh_token, now),
+            Err(AccountsError::Rejected)
+        ));
+        assert!(matches!(
+            store.refresh_challenge(&third.refresh_token, now),
+            Err(AccountsError::Rejected)
+        ));
+        assert!(
+            store
+                .authenticate_access(&third.access_token, now)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn refresh_requires_the_device_signature() {
+        let (_dir, store) = temp_store();
+        let now = 3_000_000;
+        let session = activate_fully(&store, now);
+        let nonce = store
+            .refresh_challenge(&session.refresh_token, now)
+            .expect("challenge");
+        // A signature over the wrong bytes does not open the door, and
+        // the challenge is spent: a fresh one must be requested.
+        let wrong = sign("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        assert!(matches!(
+            store.refresh(&session.refresh_token, &nonce, &wrong, now),
+            Err(AccountsError::Rejected)
+        ));
+        assert!(matches!(
+            store.refresh(&session.refresh_token, &nonce, &sign(&nonce), now),
+            Err(AccountsError::Rejected)
+        ));
+        let nonce = store
+            .refresh_challenge(&session.refresh_token, now)
+            .expect("fresh challenge");
+        assert!(
+            store
+                .refresh(&session.refresh_token, &nonce, &sign(&nonce), now)
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn login_throttle_locks_and_founder_rearm_restores() {
+        let (_dir, store) = temp_store();
+        let now = 4_000_000;
+        let _ = activate_fully(&store, now);
+        // Attempts spaced past every delay/lock window, so each one is a
+        // fresh recorded failure: the tenth locks the account for 1 h.
+        let mut last = now;
+        for attempt in 0..LOCK_FAILURES {
+            last = now + u64::from(attempt) * 4_000;
+            assert!(matches!(
+                store.login("dame", "wrong password entirely", last),
+                Err(AccountsError::Rejected)
+            ));
+        }
+        // Locked now: even the right password waits.
+        assert!(matches!(
+            store.login("dame", "a long and winding passphrase", last + 100),
+            Err(AccountsError::Throttled { .. })
+        ));
+        store.rearm("dame", last + 101).expect("rearm");
+        assert!(
+            store
+                .login("dame", "a long and winding passphrase", last + 101)
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn device_signature_roundtrip() {
+        let nonce = random_token().expect("nonce");
+        let sig = sign(&nonce);
+        let nonce_bytes = decode_b64_lenient(&nonce).expect("nonce bytes");
+        let sig_bytes = decode_b64_lenient(&sig).expect("sig bytes");
+        assert!(
+            verify_device_signature(TEST_SPKI_B64, &nonce_bytes, &sig_bytes),
+            "roundtrip failed: nonce={nonce} sig={sig}"
+        );
+    }
+
+    #[test]
+    fn password_policy_matches_the_brief() {
+        assert!(check_password_policy("short", "dame").is_err());
+        assert!(check_password_policy("klaus", "dame").is_err());
+        assert!(check_password_policy("Klaus", "dame").is_err());
+        assert!(check_password_policy("dame", "dame").is_err());
+        assert!(check_password_policy("a long and winding passphrase", "dame").is_ok());
+    }
+}
