@@ -18,6 +18,7 @@ import MeleePage from "./pages/MeleePage";
 import HarpPage from "./pages/HarpPage";
 import IvyPage from "./pages/IvyPage";
 import ForgePage from "./pages/ForgePage";
+import PatronagePage from "./pages/PatronagePage";
 import TreasuryPage from "./pages/TreasuryPage";
 import WardPage from "./pages/WardPage";
 import { WARDS } from "./data/wards";
@@ -158,7 +159,34 @@ function HomePage() {
 }
 
 export default function App() {
-  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const [desktopPath, setDesktopPath] = useState(() => window.location.hash.slice(1) || "/");
+  useEffect(() => {
+    if (!window.__TAURI_INTERNALS__) return;
+    const updatePath = () => setDesktopPath(window.location.hash.slice(1) || "/");
+    const keys = (event) => {
+      const invoke = window.__TAURI_INTERNALS__.invoke;
+      if (event.ctrlKey && event.key.toLowerCase() === "q") { event.preventDefault(); invoke("quit_app"); }
+      if (event.key === "F11") { event.preventDefault(); invoke("toggle_fullscreen"); }
+    };
+    window.addEventListener("hashchange", updatePath);
+    document.addEventListener("keydown", keys);
+    const navigate = (event) => {
+      const anchor = event.target.closest("a[href]");
+      if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const url = new URL(anchor.href, location.href);
+      if (url.origin !== location.origin || !anchor.getAttribute("href").startsWith("/")) return;
+      event.preventDefault();
+      const legacy = { "/vault": "ward/vault", "/kin": "kin", "/games": "games" };
+      location.href = legacy[url.pathname.replace(/\/$/, "")] ? `/index.html#/${legacy[url.pathname.replace(/\/$/, "")]}` : `/ui/index.html#${url.pathname}`;
+    };
+    document.addEventListener("click", navigate);
+    return () => {
+      document.removeEventListener("click", navigate);
+      window.removeEventListener("hashchange", updatePath);
+      document.removeEventListener("keydown", keys);
+    };
+  }, []);
+  const path = (window.__TAURI_INTERNALS__ ? desktopPath : window.location.pathname).replace(/\/+$/, "") || "/";
   if (path === "/charter") return <CharterPage />;
   if (path === "/dashboard") return <DashboardPage />;
   if (path === "/com") return <ComPage />;
@@ -166,6 +194,7 @@ export default function App() {
   if (path === "/chronicle") return <ChroniclePage />;
   if (path === "/git") return <GitPage />;
   if (path === "/forge") return <ForgePage />;
+  if (path === "/patronage") return <PatronagePage />;
   if (path === "/treasury") return <TreasuryPage />;
   if (path === "/portrait") return <PortraitPage />;
   if (path === "/sanctuary") return <SanctuaryPage />;

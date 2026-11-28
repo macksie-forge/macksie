@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:desktop": "vite build --base ./ --outDir ../linux-app/dist/ui --emptyOutDir",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "axios": "^1.18.1",

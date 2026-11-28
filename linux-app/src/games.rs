@@ -67,15 +67,17 @@ fn retrodeck_roms_dir() -> Result<PathBuf, String> {
 /// real directory, which `fs::read_dir` follows transparently).
 #[tauri::command]
 pub async fn list_games() -> Result<Vec<GameEntry>, String> {
-    let roms_dir = retrodeck_roms_dir()?;
+    scan_games(&retrodeck_roms_dir()?)
+}
 
+fn scan_games(roms_dir: &Path) -> Result<Vec<GameEntry>, String> {
     let system_dirs = fs::read_dir(&roms_dir)
         .map_err(|error| format!("Could not read {}: {error}", roms_dir.display()))?;
 
     let mut games = Vec::new();
     for system_dir in system_dirs {
         let Ok(system_dir) = system_dir else { continue };
-        if !system_dir.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+        if !system_dir.path().is_dir() {
             continue;
         }
         let system = system_dir.file_name().to_string_lossy().into_owned();
@@ -84,7 +86,7 @@ pub async fn list_games() -> Result<Vec<GameEntry>, String> {
             continue;
         };
         for entry in entries.flatten() {
-            if !entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
+            if !entry.path().is_file() {
                 continue;
             }
             let path = entry.path();
@@ -134,13 +136,16 @@ pub async fn launch_game(system: String, path: String) -> Result<u32, String> {
     // The library only ever offers paths under RetroDeck's own ROM
     // directory (see `list_games`); refuse anything else rather than trust
     // whatever the caller happened to send.
-    let canonical_roms_dir = fs::canonicalize(&roms_dir)
-        .map_err(|error| format!("Could not resolve {}: {error}", roms_dir.display()))?;
+    // Authorize the exact entry offered by the scanner. Canonicalizing the
+    // library root alone would reject supported external system/file symlinks.
+    if !scan_games(&roms_dir)?
+        .iter()
+        .any(|game| game.system == system && Path::new(&game.path) == requested)
+    {
+        return Err("That file is not part of the selected RetroDeck system library".to_string());
+    }
     let canonical_requested = fs::canonicalize(&requested)
         .map_err(|error| format!("Could not find {}: {error}", requested.display()))?;
-    if !canonical_requested.starts_with(&canonical_roms_dir) {
-        return Err("That file is not part of the RetroDeck library".to_string());
-    }
 
     if !system
         .chars()
@@ -158,4 +163,34 @@ pub async fn launch_game(system: String, path: String) -> Result<u32, String> {
     let pid = child.id();
     drop(child);
     Ok(pid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn scanning_follows_system_and_rom_symlinks() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join(format!(
+            "macksie-games-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let roms = base.join("roms");
+        let external = base.join("external");
+        fs::create_dir_all(&roms).unwrap();
+        fs::create_dir_all(&external).unwrap();
+        fs::write(external.join("game.nes"), b"game").unwrap();
+        fs::write(external.join("cover.png"), b"image").unwrap();
+        symlink(external.join("game.nes"), external.join("linked.nes")).unwrap();
+        symlink(&external, roms.join("nes")).unwrap();
+        let games = scan_games(&roms).unwrap();
+        assert_eq!(games.len(), 2);
+        assert!(games.iter().all(|game| game.system == "nes"));
+        assert!(games.iter().any(|game| game.title == "linked"));
+        fs::remove_dir_all(base).unwrap();
+    }
 }

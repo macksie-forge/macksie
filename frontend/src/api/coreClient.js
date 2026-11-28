@@ -5,6 +5,15 @@ export function coreBaseUrl() {
 }
 
 export async function coreRequest(path, options = {}) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    try {
+      return await invoke("core_request", {
+        method: options.method || "GET", path,
+        body: options.body ? JSON.parse(options.body) : null,
+      });
+    } catch (error) { throw new Error(String(error)); }
+  }
   const token = window.MACKSIE_AUTH_TOKEN;
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -32,6 +41,13 @@ export async function optionalCoreRequest(path, options = {}) {
 }
 
 export async function coreBlobRequest(path, options = {}) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    try {
+      const response = await invoke("core_binary_request", { path });
+      return new Blob([new Uint8Array(response.bytes)], { type: response.content_type });
+    } catch (error) { throw new Error(String(error)); }
+  }
   const token = window.MACKSIE_AUTH_TOKEN;
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);

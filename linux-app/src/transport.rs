@@ -90,7 +90,11 @@ pub fn inspect_socket(path: &Path, expected_uid: u32) -> Result<(), SocketReject
 
 /// Picks the transport for this request. Socket candidates are tried in
 /// order; TCP is returned only when explicitly forced.
-pub fn choose(candidates: &[PathBuf], forced_tcp: bool, expected_uid: u32) -> Result<Transport, String> {
+pub fn choose(
+    candidates: &[PathBuf],
+    forced_tcp: bool,
+    expected_uid: u32,
+) -> Result<Transport, String> {
     if forced_tcp {
         return Ok(Transport::Tcp);
     }
@@ -140,7 +144,7 @@ pub async fn socket_request(
     path: &str,
     token: &str,
     body: Option<&serde_json::Value>,
-) -> Result<(u16, String), String> {
+) -> Result<(u16, String, Vec<u8>), String> {
     let stream = UnixStream::connect(socket)
         .await
         .map_err(|error| format!("Could not reach the Macksie socket: {error}"))?;
@@ -183,6 +187,12 @@ pub async fn socket_request(
         .map_err(|error| format!("Core request over the socket failed: {error}"))?;
 
     let status = response.status().as_u16();
+    let content_type = response
+        .headers()
+        .get(hyper::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream")
+        .to_string();
     let bytes = response
         .into_body()
         .collect()
@@ -190,7 +200,7 @@ pub async fn socket_request(
         .map_err(|error| format!("Could not read the Core response: {error}"))?
         .to_bytes();
 
-    Ok((status, String::from_utf8_lossy(&bytes).into_owned()))
+    Ok((status, content_type, bytes.to_vec()))
 }
 
 #[cfg(test)]
@@ -222,10 +232,7 @@ mod tests {
         std::fs::write(&path, b"impostor").expect("write decoy");
 
         let uid = current_uid().expect("uid");
-        assert_eq!(
-            inspect_socket(&path, uid),
-            Err(SocketRejection::NotASocket)
-        );
+        assert_eq!(inspect_socket(&path, uid), Err(SocketRejection::NotASocket));
 
         let _ = std::fs::remove_file(&path);
     }

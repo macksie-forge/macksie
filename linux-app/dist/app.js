@@ -20,22 +20,22 @@ const API = `${CORE_BASE}/api/v1`;
 const WARDS = [
   ["manor", "Manor", "Your digital home and front door.", "⌂", "Digital Estate"],
   ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰", "Social Square"],
-  ["herald", "Herald", "Calls, messages, video and meetings, unified.", "☎", "Calls & Meetings"],
-  ["portrait", "Portrait", "Photos, albums, and a gallery worth keeping.", "☺", "Identity & Gallery"],
+  ["herald", "Herald", "Publishing that stays connected to its author.", "☎", "Calls & Meetings"],
+  ["portrait", "Portrait", "Photos, albums, profiles, and a gallery worth keeping.", "☺", "Identity & Gallery"],
   ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖", "Governance"],
   ["vault", "Vault", "Your own cloud, synced across your own devices.", "♜", "Assets & Keys"],
-  ["sanctuary", "Sanctuary", "Backup and continuity, so nothing is ever truly lost.", "⚓", "Backup & Continuity"],
+  ["sanctuary", "Sanctuary", "A kinder corner of the internet, on your terms.", "⚓", "Backup & Continuity"],
   ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
   ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫", "Create & Share"],
-  ["ivy", "Ivy", "Short, medium, and long video — your moving pictures.", "▶", "Clips & Culture"],
-  ["treasury", "Treasury", "Noncustodial Lightning payments, threaded through all.", "⚡", "Funds & Balance"],
-  ["patronage", "Patronage", "Crowdfunding and bounties, person to person.", "♥", "Support Creators"],
+  ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
+  ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
+  ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
   ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑", "Market & Auctions"],
-  ["guild", "Guild", "The plugin and extension system for the whole platform.", "⚙", "Plugins & Extensions"],
-  ["melee", "Melee", "Gaming, emulation and the arcade of old.", "⚔", "Games & Arcade"],
-  ["sentinel", "Sentinel", "Home cameras, watching over your place.", "◉", "Security & Trust"],
-  ["chronicle", "Chronicle", "News, aggregated and ranked by the community.", "▤", "News & Ranking"],
-  ["forge", "Forge", "Self-hosted git, one repo per identity.", "⚒", "Code & Repos"],
+  ["guild", "Guild", "Groups and shared projects that stay under members' control.", "⚙", "Plugins & Extensions"],
+  ["melee", "Melee", "Bring your game files. Play in your own arcade.", "⚔", "Games & Arcade"],
+  ["sentinel", "Sentinel", "Safety tools for people and public spaces.", "◉", "Security & Trust"],
+  ["chronicle", "Chronicle", "A private timeline of the people and things you keep.", "▤", "News & Ranking"],
+  ["forge", "Forge", "An open home for apps, extensions, and themes.", "⚒", "Code & Repos"],
   ["kingdom", "Kingdom", "A living world, built from Veloren, joined through Macksie.", "♞", "The Living World"],
   ["kingdom-kart", "Kingdom Kart", "Open-world social racing where your identity travels with you.", "⚑", "The Racing Universe"],
 ];
@@ -49,6 +49,9 @@ const WARDS = [
  * playback and Syncthing's own UI, that already have a complete working
  * page elsewhere and don't need to be rebuilt inside this shell yet). */
 const FUNCTIONING_NODES = [
+  ["melee", "Melee Arcade", "Your ROMs, Local Browser Play", "⚔", "#/ward/melee", false],
+  ["herald", "Herald", "Signed Drafts, Publishing & RSS", "▤", "#/ward/herald", false],
+  ["patronage", "Patronage", "Campaign Terms & Updates · No Payments", "♥", "#/ward/patronage", false],
   ["games", "Games", "Your Library, Launched Locally", "▶", "#/games", false],
   ["iptv", "IPTV", "Live TV, Bring Your Own Provider", "▤", "http://127.0.0.1:7331/iptv", true],
   ["filesync", "File Sync", "Syncthing, Running On This Machine", "⟲", "http://127.0.0.1:8384", true],
@@ -443,6 +446,11 @@ function currentPage() {
 
 function render() {
   const route = currentPage();
+  const integratedWards = ["patronage", "herald", "chronicle", "court", "forge", "treasury", "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee"];
+  if (integratedWards.some(slug => route === `ward/${slug}`)) {
+    window.location.href = `/ui/index.html#/${route.slice(5)}`;
+    return;
+  }
   const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games"
     ? "modules"
     : route === "messages" ? "messages" : route === "profile" ? "profile" : "home";

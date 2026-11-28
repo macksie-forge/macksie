@@ -26,6 +26,11 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+      - name: Test desktop Core client
+        working-directory: frontend
+        run: npm test
+      - name: Test public profile privacy contract
+        run: python3 infra/node-package/test-profile-ivy-privacy.py
       - name: Lint frontend
         working-directory: frontend
         run: npm run lint
@@ -162,6 +167,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: linux-app
+      - name: Install and build desktop Ward screens
+        run: npm --prefix frontend ci && npm --prefix frontend run build:desktop
       - name: Install Tauri system dependencies
         run: |
           sudo apt-get update

@@ -15,11 +15,15 @@ as deb + AppImage.
 - `linux-app/` — Tauri 2 shell, authenticated localhost bridge, embedded-Core
   reuse, tray/notifications, exact 18-Ward personal-computing home, Home/Modules/Macksie/
   Messages/Profile destinations, and deb/AppImage targets.
-- `frontend/` — the React prototype (Vite + MUI) that already has
-  Charter/Dashboard/Com/Git/Launcher pages and a Ward grid. Decide: reuse it
-  as the Tauri `frontendDist` (port it into `linux-app/dist`) or build a
-  fresh thin UI. Either way, the UI must render P2's honest sync states.
-- API surface: Core HTTP on 127.0.0.1:7331.
+- `frontend/` — React Ward screens. `npm --prefix frontend run build:desktop`
+  bundles them into `linux-app/dist/ui/`; the established desktop shell routes
+  implemented Ward entries to `/ui/index.html#/<ward>`. The regular web build
+  still produces `frontend/dist/`. Tauri build/dev hooks run the desktop build;
+  install frontend dependencies first.
+- API surface: Rust `core_request` and `core_binary_request` commands. Both
+  prefer the verified owner-only Unix socket and keep bearer tokens outside
+  JavaScript. PUT/DELETE, encoded IDs, query parameters, and binary media are
+  supported. TCP remains explicit development opt-in only.
 - Vision: `docs/MACKSIE_ONE_APP_OS_V1.md` (modern desktop section).
 
 ## File ownership

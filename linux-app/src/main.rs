@@ -45,16 +45,25 @@ async fn core_already_running() -> bool {
 }
 
 fn validate_api_path(path: &str) -> Result<(), String> {
-    if !path.starts_with("/api/v1/")
-        || path.contains("..")
-        || path.contains(['?', '#'])
-        || !path
+    let (route, query) = path.split_once('?').unwrap_or((path, ""));
+    if !route.starts_with("/api/v1/")
+        || route.contains("..")
+        || !route
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"/-_.".contains(&byte))
+            .all(|b| b.is_ascii_alphanumeric() || b"/-_.%".contains(&b))
+        || !query
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"%-_.~=&+".contains(&b))
     {
-        return Err("Desktop Core requests must use a literal /api/v1/* path".to_string());
+        return Err("Desktop Core requests must use a versioned API path".to_string());
     }
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+struct CoreResponse {
+    content_type: String,
+    bytes: Vec<u8>,
 }
 
 async fn core_json_request(
@@ -63,9 +72,20 @@ async fn core_json_request(
     path: &str,
     body: Option<&serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
+    let response = core_bytes_request(api, method, path, body).await?;
+    serde_json::from_slice(&response.bytes)
+        .map_err(|error| format!("Core returned invalid JSON: {error}"))
+}
+
+async fn core_bytes_request(
+    api: &CoreApi,
+    method: &str,
+    path: &str,
+    body: Option<&serde_json::Value>,
+) -> Result<CoreResponse, String> {
     validate_api_path(path)?;
-    if !matches!(method, "GET" | "POST") {
-        return Err("Desktop Core requests allow only GET and POST".to_string());
+    if !matches!(method, "GET" | "POST" | "PUT" | "DELETE") {
+        return Err("Desktop Core requests allow only GET, POST, PUT and DELETE".to_string());
     }
 
     let mut tokens = Vec::new();
@@ -90,7 +110,7 @@ async fn core_json_request(
     let url = format!("{CORE_URL}{path}");
     let mut unauthorized = false;
     for token in tokens {
-        let (status, text) = match &route {
+        let (status, content_type, bytes) = match &route {
             transport::Transport::Socket(socket) => {
                 transport::socket_request(socket, method, path, &token, body).await?
             }
@@ -98,6 +118,8 @@ async fn core_json_request(
                 let mut request = match method {
                     "GET" => api.client.get(&url),
                     "POST" => api.client.post(&url),
+                    "PUT" => api.client.put(&url),
+                    "DELETE" => api.client.delete(&url),
                     _ => unreachable!("method checked above"),
                 }
                 .bearer_auth(&token);
@@ -109,11 +131,17 @@ async fn core_json_request(
                     .await
                     .map_err(|error| format!("Core request failed: {error}"))?;
                 let status = response.status().as_u16();
-                let text = response
-                    .text()
+                let content_type = response
+                    .headers()
+                    .get(reqwest::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("application/octet-stream")
+                    .to_string();
+                let bytes = response
+                    .bytes()
                     .await
                     .map_err(|error| format!("Could not read Core response: {error}"))?;
-                (status, text)
+                (status, content_type, bytes.to_vec())
             }
         };
 
@@ -122,10 +150,15 @@ async fn core_json_request(
             continue;
         }
         if !(200..300).contains(&status) {
-            return Err(format!("Core returned HTTP {status}: {text}"));
+            return Err(format!(
+                "Core returned HTTP {status}: {}",
+                String::from_utf8_lossy(&bytes)
+            ));
         }
-        return serde_json::from_str(&text)
-            .map_err(|error| format!("Core returned invalid JSON: {error}"));
+        return Ok(CoreResponse {
+            content_type,
+            bytes,
+        });
     }
     if unauthorized {
         Err("Core rejected every local desktop credential".to_string())
@@ -142,6 +175,14 @@ async fn core_request(
     api: State<'_, CoreApi>,
 ) -> Result<serde_json::Value, String> {
     core_json_request(api.inner(), &method, &path, body.as_ref()).await
+}
+
+#[tauri::command]
+async fn core_binary_request(
+    path: String,
+    api: State<'_, CoreApi>,
+) -> Result<CoreResponse, String> {
+    core_bytes_request(api.inner(), "GET", &path, None).await
 }
 
 /// The shell is frameless, so there is no window button to close it — the UI
@@ -282,6 +323,7 @@ async fn poll_notifications(
 async fn main() {
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
         core_request,
+        core_binary_request,
         quit_app,
         toggle_fullscreen,
         launch_kingdom,
@@ -372,6 +414,16 @@ async fn main() {
                 poll_notifications(handle, seen, poll_api).await;
             });
 
+            tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .on_web_resource_request(|request, response| {
+                    if request.uri().path() == "/ui/melee-runtime.html" {
+                        // The sandboxed arcade frame gets runtime-only CDN/WASM
+                        // permissions. The desktop shell retains its stricter policy.
+                        response.headers_mut().insert("Content-Security-Policy", "default-src 'self' blob: data: https://cdn.emulatorjs.org; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.emulatorjs.org; style-src 'self' 'unsafe-inline' https://cdn.emulatorjs.org; connect-src 'self' blob: https://cdn.emulatorjs.org; worker-src blob:; media-src blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'".parse().expect("static arcade CSP"));
+                    }
+                })
+                .build()?;
+
             let open_item = MenuItem::with_id(app, "open", "Open Macksie", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Macksie", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
@@ -431,7 +483,8 @@ mod tests {
         assert!(validate_api_path("/api/v1/pic/albums/test").is_ok());
         assert!(validate_api_path("/").is_err());
         assert!(validate_api_path("/api/v1/../auth-token").is_err());
-        assert!(validate_api_path("/api/v1/files?path=/etc/passwd").is_err());
+        assert!(validate_api_path("/api/v1/harp/discover?q=hello%20world").is_ok());
+        assert!(validate_api_path("/api/v1/files?x=bad\r\nHost").is_err());
         assert!(validate_api_path("https://example.com/api/v1/identity").is_err());
     }
 }
