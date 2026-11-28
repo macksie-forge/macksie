@@ -268,6 +268,14 @@ fn session_member(
 /// the invite path enforces, so the phone can speak the count
 /// plainly before an invite is ever attempted. `invites_left` is
 /// `null` for a founding member — their giving has no number.
+/// And the wake: `wake_secret` (drawn on this very call if it is
+/// the first), the `wake_topic` derived from it, and the
+/// `wake_base_url` the Core knocks on — the phone's whole
+/// subscription in one answer, given to the member's own session
+/// and no one else. All three are `null` only in the shapes
+/// where wakes do not exist for this house (no secret drawn is
+/// impossible here — the call itself draws it; a null base
+/// means the house publishes no wakes).
 async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let (account_name, family_id) = session_member(&state, &headers, now)?;
@@ -276,12 +284,16 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         .accounts
         .invite_counts(&account_name)
         .unwrap_or((0, Some(0)));
+    let wake_secret = state.accounts.wake_secret(&account_name);
     Ok(Json(json!({
         "account_name": account_name,
         "family_id": family_id,
         "tongue": tongue,
         "invites_used": invites_used,
         "invites_left": invites_left,
+        "wake_secret": wake_secret,
+        "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
+        "wake_base_url": state.wake.base_url(),
     })))
 }
 

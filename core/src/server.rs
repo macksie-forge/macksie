@@ -140,6 +140,10 @@ pub(crate) struct AppState {
     /// beside the Talk stores — the court sits next to the
     /// conversation it judges.
     pub(crate) table: crate::table::TableStore,
+    /// The Talk wake publisher (see `crate::wake`): knocks on the
+    /// configured ntfy when a Talk message lands. Built from
+    /// `CoreConfig::wake_base_url` at bind; disabled when unset.
+    pub(crate) wake: crate::wake::WakePublisher,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -329,6 +333,7 @@ pub async fn bind(
         talk_messages,
         talk_media,
         table,
+        wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
         sibling_cache,
@@ -1126,6 +1131,7 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-table-test-{suffix}.json")),
             )
             .expect("test table store"),
+            wake: crate::wake::WakePublisher::disabled(),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )

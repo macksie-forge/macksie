@@ -121,6 +121,17 @@ pub struct CoreConfig {
     /// Holder side: storage ceiling per member whose boxes we hold.
     #[serde(default = "default_backup_quota_bytes_per_member")]
     pub backup_quota_bytes_per_member: u64,
+
+    /// Push/wake (the second wake channel of RESEARCH-REFRESH
+    /// §1.4): base URL of the self-hosted ntfy this Core knocks on
+    /// whenever a Talk message lands, so the recipient's phone —
+    /// which holds a subscription there — wakes and comes to fetch
+    /// the words itself (see `crate::wake`). The wake carries no
+    /// content and no names. Unset (the default) means no wakes
+    /// are published at all; Talk then reaches the phone only
+    /// while the phone is already looking, exactly as before.
+    #[serde(default)]
+    pub wake_base_url: Option<String>,
 }
 
 fn default_listen_address() -> String {
@@ -192,6 +203,7 @@ impl Default for CoreConfig {
             backup_holder_enabled: false,
             backup_holder_port: default_backup_holder_port(),
             backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
+            wake_base_url: None,
         }
     }
 }
@@ -297,6 +309,9 @@ impl CoreConfig {
         }
         if let Some(address) = &self.directory_url {
             validate_base_url(address, true, "directory_url")?;
+        }
+        if let Some(address) = &self.wake_base_url {
+            validate_base_url(address, true, "wake_base_url")?;
         }
         Ok(())
     }
