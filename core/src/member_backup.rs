@@ -1,4 +1,11 @@
-//! Member backup protocol v1 — the invite tree is the backup tree.
+//! Member backup protocol — the invite tree is the backup tree.
+//!
+//! v2 (2026-11-28): the world is the whole state directory, not just
+//! its top level. The walk is recursive and the manifest (version 2)
+//! names files by relative path, so the voice notes in `talk-media/`
+//! travel with everything else. Restores read manifest versions 1
+//! and 2. The crypto, the envelope, and the trickle are unchanged
+//! from v1 — only the world's shape grew.
 //!
 //! A member's Core seals its world into encrypted boxes and stores them
 //! with its inviter's Core (the "holder"). The holder stores ciphertext
@@ -84,9 +91,13 @@ const LAST_RUN_FILE: &str = "backup-last-run.json";
 /// State files that never travel: the MBK itself (it travels only in
 /// wrapped form), the daily ledger (local bookkeeping), the door
 /// credential (device-bound; a restored member re-provisions the door),
-/// and the live socket. Subdirectories never travel in v1 — held boxes
-/// (we are someone else's holder, not a source) and media (`videos/`)
-/// are later problems, named as such in the design note.
+/// and the live socket. Since v2 the walk is recursive — the world's
+/// subdirectories travel with it, `talk-media/` (the voice notes)
+/// first among them — under three standing refusals: `held-backups/`
+/// never travels (those boxes are another member's sealed copies;
+/// this member is their holder, never their source), hidden entries
+/// never travel at any depth, and symlinks never travel (the walk
+/// follows only real files in real directories).
 const EXCLUDED_FILES: &[&str] = &[
     BACKUP_KEY_FILE,
     LEDGER_FILE,
@@ -434,26 +445,68 @@ struct BuiltSnapshot {
     chunks: Vec<BuiltChunk>,
 }
 
+/// The member's world, as the manifest names it: every real file
+/// under the state dir, named by its `/`-separated relative path,
+/// sorted. Top-level names are unchanged from v1, so a v1 manifest
+/// and a v2 manifest describe the same top of the world.
 fn member_world_files(state: &Path) -> AppResult<Vec<String>> {
     let mut names = Vec::new();
-    for entry in fs::read_dir(state)
-        .map_err(|e| format!("Could not inspect {}: {e}", state.display()))?
+    collect_world_files(state, state, &mut names)?;
+    names.sort();
+    Ok(names)
+}
+
+fn collect_world_files(root: &Path, dir: &Path, names: &mut Vec<String>) -> AppResult<()> {
+    for entry in fs::read_dir(dir)
+        .map_err(|e| format!("Could not inspect {}: {e}", dir.display()))?
     {
         let entry = entry.map_err(|e| format!("Could not inspect a state entry: {e}"))?;
+        // DirEntry::file_type does not follow symlinks, so a symlink
+        // is neither file nor dir here and never travels.
         let file_type = entry
             .file_type()
             .map_err(|e| format!("Could not inspect {}: {e}", entry.path().display()))?;
-        if !file_type.is_file() {
-            continue;
-        }
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || EXCLUDED_FILES.contains(&name.as_str()) {
+        if name.starts_with('.') {
             continue;
         }
-        names.push(name);
+        if file_type.is_dir() {
+            // Held boxes are another member's sealed copies. This
+            // member holds them; they are never a source.
+            if dir == root && name == HELD_DIR {
+                continue;
+            }
+            collect_world_files(root, &entry.path(), names)?;
+        } else if file_type.is_file() {
+            if dir == root && EXCLUDED_FILES.contains(&name.as_str()) {
+                continue;
+            }
+            let relative = entry
+                .path()
+                .strip_prefix(root)
+                .map_err(|_| "A world file escaped its root".to_string())?
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            names.push(relative);
+        }
     }
-    names.sort();
-    Ok(names)
+    Ok(())
+}
+
+/// A manifest name the restore will write: a safe relative path in
+/// exactly the shape the walk produces — `/`-separated, never
+/// absolute, no backslashes, and no empty, `.`, `..`, or hidden
+/// component at any depth. Anything else is a tampered manifest
+/// trying to write outside the member's world, or into its hidden
+/// corners, and the restore refuses the whole snapshot for it.
+fn safe_relative_path(name: &str) -> bool {
+    if name.is_empty() || name.starts_with('/') || name.contains('\\') {
+        return false;
+    }
+    name.split('/')
+        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.starts_with('.'))
 }
 
 fn build_snapshot(base_dir: Option<&Path>, mbk: &[u8; 32]) -> AppResult<BuiltSnapshot> {
@@ -487,7 +540,7 @@ fn build_snapshot(base_dir: Option<&Path>, mbk: &[u8; 32]) -> AppResult<BuiltSna
     }
     Ok(BuiltSnapshot {
         manifest: Manifest {
-            version: 1,
+            version: 2,
             member: identity.identity.clone(),
             snapshot_id,
             created_at_unix: now_unix(),
@@ -886,6 +939,15 @@ pub fn restore_backup(
     if manifest.snapshot_id != envelope.snapshot_id || manifest.member != envelope.member {
         return Err("The decrypted manifest does not match its envelope — refusing to restore".to_string());
     }
+    // Manifest v1 named top-level files only; v2 names the whole
+    // world by relative path. Both read. Anything else is a tongue
+    // this Core does not speak.
+    if manifest.version != 1 && manifest.version != 2 {
+        return Err(format!(
+            "This backup speaks manifest version {}, which this Core does not read — refusing to restore",
+            manifest.version
+        ));
+    }
 
     // Restores are never rate-limited: fetch everything, verify each
     // chunk's content address BEFORE decrypting, then verify each
@@ -919,10 +981,14 @@ pub fn restore_backup(
         restored.push((file.name.clone(), data));
     }
 
-    for (name, data) in &restored {
-        if name.contains('/') || name.contains('\\') || name.starts_with('.') {
+    // Every name is judged before anything is written — the same
+    // nothing-until-all-verified discipline as the chunk hashes.
+    for (name, _) in &restored {
+        if !safe_relative_path(name) {
             return Err(format!("Manifest names an unsafe file path: {name}"));
         }
+    }
+    for (name, data) in &restored {
         write_private_file_atomic(&state.join(name), data)?;
     }
     write_private_file(&state.join(BACKUP_KEY_FILE), &*mbk)?;
@@ -1288,6 +1354,64 @@ mod tests {
         assert_eq!(back.files[0].name, "seeds.json");
         let other = random_bytes::<32>();
         assert!(decrypt_manifest(&other, &blob).is_err());
+    }
+
+    #[test]
+    fn the_walk_takes_the_whole_world_but_never_the_held_boxes() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = dir.path();
+        let put = |relative: &str| {
+            let path = state.join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"x").unwrap();
+        };
+        put("accounts.json");
+        put("talk-media/note-one.m4a");
+        put("talk-media/clips/note-two.ogg");
+        put("videos/intro.mp4");
+        // Another member's sealed boxes: held, never a source.
+        put("held-backups/dame/chunks/deadbeef");
+        // Hidden entries never travel, at any depth.
+        put(".hidden");
+        put("talk-media/.hidden-note");
+        // The never-travel files stay home.
+        put(BACKUP_KEY_FILE);
+        put(LEDGER_FILE);
+        put("door-credential");
+
+        let names = member_world_files(state).expect("walk");
+        assert_eq!(
+            names,
+            vec![
+                "accounts.json".to_string(),
+                "talk-media/clips/note-two.ogg".to_string(),
+                "talk-media/note-one.m4a".to_string(),
+                "videos/intro.mp4".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn restore_paths_are_judged_strictly() {
+        for good in ["accounts.json", "talk-media/note.m4a", "a/b/c.txt"] {
+            assert!(safe_relative_path(good), "should accept {good}");
+        }
+        for bad in [
+            "",
+            "/absolute",
+            "..",
+            "../up",
+            "a/../b",
+            "a/./b",
+            "a//b",
+            "a/",
+            ".hidden",
+            "a/.hidden",
+            "a\\b",
+            "talk-media/../../escape",
+        ] {
+            assert!(!safe_relative_path(bad), "should refuse {bad}");
+        }
     }
 
     #[test]
