@@ -1,6 +1,6 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-10-18 (Ward scope reconciliation; Portrait profile persistence added)
+**Last updated:** 2026-10-25 (privacy, desktop integration, and Patronage completion pass)
 **Branch:** `main`
 
 **Ward scope note (2026-10-18):** Product boundaries follow
@@ -123,7 +123,7 @@ Every component is marked with one of these exact categories:
 | Harp (music and podcasts) | **PROTOTYPE** | `core/src/harp.rs`, `core/src/routes/harp.rs`, `frontend/src/pages/HarpPage.jsx` — local signed-track catalog/queue, private Vault audio playback, Podcast Index show/episode discovery and browser player, published value-recipient metadata, and optional attachment to a matching Treasury value block; Podcast Index credentials must be configured on Core; public creator feeds, value payments, and feed rights/reporting operations are not connected |
 | Ivy (video) | **PROTOTYPE** | `core/src/ivy.rs`, `core/src/routes/ivy.rs`, `frontend/src/pages/IvyPage.jsx` — signed v2 video metadata, local upload/playback, 64 MiB per-file, 500-video/4 GiB library, format/duration limits, private-by-default visibility, signed adult label, and explicit LAN publication requiring rights/permission attestation; unknown/adult-labeled items are hidden in the local UI by default; legacy v1 videos without attestation remain locally accessible but are excluded from LAN publishing; attestations and labels do not verify ownership, consent, or age; transcoding, captions, community moderation, formal rights/takedown operations, configurable quota controls, federation, and release proof remain open |
 | Treasury (Lightning and value terms) | **PROTOTYPE** | `core/src/value.rs`, `core/src/routes/treasury.rs`, `frontend/src/pages/TreasuryPage.jsx` — signed v2 creator/collaborator manifests, private/public visibility, persistent local catalog, LAN read surface for explicitly public blocks; embedded key is self-asserted and not identity-certified; no Lightning wallet connection, invoice/payment execution, settlement verification, receipts, cards, or refund flow |
-| Patronage (crowdfunding) | **STUB** | No functional implementation |
+| Patronage (crowdfunding) | **PROTOTYPE** | Signed, persisted campaign drafts, editing, LAN publication, pause/close, signed updates, and owner export are connected through Core routes and the desktop React surface. Store/lifecycle/privacy regression tests pass. Payments, organizer verification, federation, and GUI release proof remain open. |
 | Faire (marketplace) | **STUB** | No functional implementation |
 | Guild (groups) | **WORKING LOCALLY** | `core/src/guild.rs`, `core/src/routes/guild.rs` |
 | Melee (gaming) | **PROTOTYPE** | `core/src/melee.rs`, sessions + match results + tournaments (Mimo), LAN routes |
@@ -199,8 +199,8 @@ Every component is marked with one of these exact categories:
 | Component | Status | Evidence |
 |-----------|--------|----------|
 | Tauri shell | **WORKING LOCALLY** | `linux-app/` — builds and runs |
-| Core proxy (Tauri commands → Core API) | **WORKING LOCALLY** | `linux-app/src-tauri/` |
-| React frontend | **PROTOTYPE** | `linux-app/src/` — basic UI, not feature-complete |
+| Core proxy (Tauri commands → Core API) | **WORKING LOCALLY** | `linux-app/src/main.rs` + `linux-app/src/transport.rs` (`core_request` / `core_binary_request` Tauri commands) |
+| React frontend | **PROTOTYPE** | `frontend/src/` (React + Vite) bundled to `linux-app/dist/` (`tauri.conf.json` `frontendDist: "dist"`) — basic UI, not feature-complete |
 | Packaging (deb, AppImage) | **WORKING LOCALLY** | CI workflow exists |
 
 ## Android Application
@@ -304,12 +304,12 @@ Every component is marked with one of these exact categories:
 | Portrait paid unlock (first reference transaction) | **DESIGN ONLY** | 15 acceptance criteria documented in `docs/product/UNIVERSAL_VALUE_LAYER.md`, not implemented |
 | Creator splits (multi-recipient) | **PROTOTYPE** | `core/src/value.rs` ValueBlock supports up to 16 collaborators with split_percent; no Treasury to actually split payments |
 | Streaming value / boosts | **DESIGN ONLY** | Described in Value Layer vision, no code |
-| Patronage memberships | **STUB** | Ward listed as Foretold in protocol routes, no functional code |
+| Patronage campaigns | **PROTOTYPE** | Local signed campaign terms, updates, export, and LAN publication; memberships and payments are not implemented |
 | Relics (editions, keepsakes, tradable) | **DESIGN ONLY** | `docs/architecture/RELICS.md` — three classes documented, no code |
 | Secondary sales / resale | **DESIGN ONLY** | Described in Relics doc, no code |
 | Public blockchain anchoring | **DESIGN ONLY** | Optional future adapter, not planned for v1 |
 | Faire marketplace | **STUB** | Ward listed as Foretold, no functional code |
-| Treasury Ward | **DESIGN ONLY** | Ward listed as Foretold, no functional code beyond value.rs primitives |
+| Treasury Ward | **PROTOTYPE** | Signed value blocks and local catalog are implemented; wallet and payment settlement remain unimplemented |
 
 **Honest summary:** The value.rs module has working signed ValueBlock and ValueEvent primitives with unit tests. Everything else — Lightning integration, entitlements, paid unlock, marketplace, Relics — is design documentation only. The first real milestone is Trinity buying one Portrait image from Maxwell through a real Lightning payment.
 
