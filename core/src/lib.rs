@@ -46,6 +46,7 @@ pub mod node_api;
 pub mod notification;
 pub mod outbox;
 pub mod pairing;
+pub mod patronage;
 mod paths;
 pub mod pic;
 mod platform_secret;

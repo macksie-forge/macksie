@@ -45,8 +45,8 @@ fn protocol_routes() -> Router<Arc<AppState>> {
 /// not enough to move a Ward out of `Foretold`.
 fn ward_capabilities() -> Vec<WardCapability> {
     [
-        ("manor", WardStatus::Live),
-        ("plaza", WardStatus::Live),
+        ("manor", WardStatus::Progress),
+        ("plaza", WardStatus::Progress),
         ("herald", WardStatus::Progress),
         ("portrait", WardStatus::Progress),
         ("court", WardStatus::Progress),
@@ -56,7 +56,7 @@ fn ward_capabilities() -> Vec<WardCapability> {
         ("harp", WardStatus::Progress),
         ("ivy", WardStatus::Progress),
         ("treasury", WardStatus::Progress),
-        ("patronage", WardStatus::Foretold),
+        ("patronage", WardStatus::Progress),
         ("faire", WardStatus::Foretold),
         ("guild", WardStatus::Progress),
         ("melee", WardStatus::Progress),
@@ -352,8 +352,8 @@ mod tests {
             ]
         );
         assert_eq!(names.iter().copied().collect::<HashSet<_>>().len(), 18);
-        assert_eq!(capabilities[0].status, WardStatus::Live);
-        assert_eq!(capabilities[1].status, WardStatus::Live);
+        assert_eq!(capabilities[0].status, WardStatus::Progress);
+        assert_eq!(capabilities[1].status, WardStatus::Progress);
         assert_eq!(capabilities[9].status, WardStatus::Progress);
         assert_eq!(capabilities[10].status, WardStatus::Progress);
         assert_eq!(capabilities[17].status, WardStatus::Foretold);

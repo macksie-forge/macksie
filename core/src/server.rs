@@ -96,6 +96,7 @@ pub(crate) struct AppState {
     pub(crate) melee: MeleeStore,
     pub(crate) sanctuary: crate::sanctuary::SanctuaryStore,
     pub(crate) harp: HarpStore,
+    pub(crate) patronage: crate::patronage::PatronageStore,
     pub(crate) treasury: crate::value::ValueStore,
     pub(crate) herald: HeraldStore,
     pub(crate) plaza: PlazaStore,
@@ -216,6 +217,7 @@ pub async fn bind(
     // state, not a cross-cutting concern.
     let signup = routes::signup::SignupStore::load(state_dir.as_deref())
         .map_err(|error| format!("Could not load signup queue: {error}"))?;
+    let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
     let treasury = crate::value::load_value_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
 
@@ -275,6 +277,7 @@ pub async fn bind(
         sanctuary,
         harp,
         treasury,
+        patronage,
         herald,
         plaza,
         ivy,
@@ -592,6 +595,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::guild::router(state.clone()))
         .merge(routes::harp::router(state.clone()))
         .merge(routes::treasury::router(state.clone()))
+        .merge(routes::patronage::router(state.clone()))
         .merge(routes::herald::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::sentinel::router(state.clone()))
@@ -742,6 +746,7 @@ fn build_lan_router(state: Arc<AppState>) -> Router {
         .merge(routes::herald::lan_router(state.clone()))
         .merge(routes::ivy::lan_router(state.clone()))
         .merge(routes::treasury::lan_router(state.clone()))
+        .merge(routes::patronage::lan_router(state.clone()))
         .merge(routes::sanctuary::lan_router(state.clone()))
         .merge(routes::mesh::lan_router(state.clone()))
         .merge(routes::melee::lan_router(state.clone()))
@@ -942,6 +947,9 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-harp-queues-test-{suffix}.json")),
             )
             .expect("test harp store"),
+            patronage: crate::patronage::PatronageStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-patronage-test-{suffix}.json")),
+            ).expect("test Patronage store"),
             treasury: crate::value::ValueStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-value-blocks-test-{suffix}.json")),
             ).expect("test Treasury store"),
@@ -1099,6 +1107,69 @@ mod tests {
             assert!(!is_loopback_host(Some(host)), "accepted unsafe Host {host}");
         }
         assert!(!is_loopback_host(None));
+    }
+
+    #[tokio::test]
+    async fn public_profile_ivy_routes_hide_private_metadata_and_bytes() {
+        use axum::{body::{Body, to_bytes}, http::Request};
+        use tower::ServiceExt;
+        let state = test_state();
+        let private = state.ivy.create_video(
+            "Private".into(), "Secret".into(), "short".into(), 1,
+            crate::ivy::VideoAudience::Private, false, false, b"private bytes".to_vec(),
+            "private.mp4", &state.identity.identity, 1, &state.device_keys,
+        ).unwrap();
+        let public = state.ivy.create_video(
+            "Public".into(), "Published".into(), "short".into(), 1,
+            crate::ivy::VideoAudience::Public, true, false, b"public bytes".to_vec(),
+            "public.mp4", &state.identity.identity, 2, &state.device_keys,
+        ).unwrap();
+        let router = routes::ivy::router(state);
+        for suffix in ["", "/stream"] {
+            let response = router.clone().oneshot(Request::builder()
+                .uri(format!("/api/v1/ivy/public/videos/{}{suffix}", private.video_id))
+                .body(Body::empty()).unwrap()).await.unwrap();
+            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        }
+        let list = router.clone().oneshot(Request::builder().uri("/api/v1/ivy/public/videos")
+            .body(Body::empty()).unwrap()).await.unwrap();
+        let videos: Vec<crate::ivy::SignedVideo> = serde_json::from_slice(&to_bytes(list.into_body(), 65536).await.unwrap()).unwrap();
+        assert_eq!(videos.len(), 1);
+        assert_eq!(videos[0].video_id, public.video_id);
+        let stream = router.oneshot(Request::builder()
+            .uri(format!("/api/v1/ivy/public/videos/{}/stream", public.video_id))
+            .body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(stream.status(), StatusCode::OK);
+        assert_eq!(&to_bytes(stream.into_body(), 65536).await.unwrap()[..], b"public bytes");
+    }
+
+    #[tokio::test]
+    async fn patronage_campaign_lifecycle_preserves_lan_privacy() {
+        use axum::{body::{Body, to_bytes}, http::Request};
+        use tower::ServiceExt;
+        let state = test_state();
+        let owner = routes::patronage::router(state.clone());
+        let lan = routes::patronage::lan_router(state.clone());
+        let draft = serde_json::json!({"title":"Build a garden", "description":"Community garden", "refund_terms":"No funds collected", "goal_sats":1000});
+        let response = owner.clone().oneshot(Request::builder().method("POST").uri("/api/v1/patronage/campaigns")
+            .header("Content-Type", "application/json").body(Body::from(draft.to_string())).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let campaign: crate::patronage::Campaign = serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
+        campaign.verify().unwrap();
+        let path = format!("/api/v1/patronage/campaigns/{}", campaign.campaign_id);
+        let response = lan.clone().oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        for status in ["open", "paused", "open", "closed"] {
+            let response = owner.clone().oneshot(Request::builder().method("POST").uri(format!("{path}/status"))
+                .header("Content-Type", "application/json").body(Body::from(serde_json::json!({"status":status}).to_string())).unwrap()).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let response = lan.clone().oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap()).await.unwrap();
+            assert_eq!(response.status(), if status == "open" { StatusCode::OK } else { StatusCode::NOT_FOUND });
+        }
+        let response = lan.oneshot(Request::builder().method("POST").uri("/api/v1/patronage/campaigns")
+            .header("Content-Type", "application/json").body(Body::from(draft.to_string())).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+        state.patronage.get(&campaign.campaign_id).unwrap().verify().unwrap();
     }
 
     #[tokio::test]
