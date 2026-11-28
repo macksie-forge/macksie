@@ -25,6 +25,7 @@ use crate::{
     pairing::PairingManager,
     pic::{PortraitProfileStore, PrivateAlbumStore},
     plaza::PlazaStore,
+    seeds::SeedStore,
     rate_limit::{LanRateLimiter, classify_path},
     sentinel::SentinelStore,
     sync::SiblingCache,
@@ -123,6 +124,10 @@ pub(crate) struct AppState {
     /// beside the signup queue, for the same reason: it is part of
     /// the Keep's runtime state, keyed off the state directory.
     pub(crate) accounts: crate::accounts::AccountsStore,
+    /// The seeds store: three planted seeds per invite gate a new
+    /// member entry (the antechamber) until answered; completion
+    /// founds the gift boards in the Plaza. See `seeds.rs`.
+    pub(crate) seeds: SeedStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -224,6 +229,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load signup queue: {error}"))?;
     let accounts = crate::accounts::load_accounts_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load accounts store: {error}"))?;
+    let seeds = crate::seeds::load_seeds_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load seeds store: {error}"))?;
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
     let treasury = crate::value::load_value_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
@@ -300,6 +307,7 @@ pub async fn bind(
         outbox,
         signup,
         accounts,
+        seeds,
         network,
         federation,
         sibling_cache,
@@ -599,6 +607,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::kin::router(state.clone()))
         .merge(routes::pic::router(state.clone()))
         .merge(routes::plaza::router(state.clone()))
+        .merge(routes::seeds::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
@@ -1038,6 +1047,10 @@ mod tests {
                     .as_path(),
             ))
             .expect("test accounts store"),
+            seeds: SeedStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
+            )
+            .expect("test seeds store"),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )
@@ -1064,6 +1077,157 @@ mod tests {
             public_address: None,
             bridge_sessions: Arc::new(BridgeSessionStore::new()),
         })
+    }
+
+    /// The seeding door, end to end over HTTP: knight plants the three
+    /// founding seeds for dame, her entry state stays `seeded` (the
+    /// antechamber) through the first two answers, and the third answer
+    /// flips her to `entered` and founds the three gift boards in the
+    /// Plaza with the seed as first post and the answer as second.
+    #[tokio::test]
+    async fn seeds_gate_entry_until_the_third_answer() {
+        let state = test_state();
+        let token = state.auth.token().as_str().to_string();
+        let (address, handle) = spawn_node(state).await;
+        let http = reqwest::Client::new();
+
+        let entry = |member: &str| {
+            let http = http.clone();
+            let token = token.clone();
+            let url = format!("{address}/api/v1/seeds/entry-state/{member}");
+            async move {
+                http.get(url)
+                    .bearer_auth(token.clone())
+                    .send()
+                    .await
+                    .expect("entry state request")
+                    .json::<serde_json::Value>()
+                    .await
+                    .expect("entry state JSON")
+            }
+        };
+
+        // Nobody has planted for dame: no gate.
+        assert_eq!(entry("dame").await["state"], "unseeded");
+
+        // Knight plants the three founding seeds.
+        let plant_response = http
+            .post(format!("{address}/api/v1/seeds/plant"))
+            .bearer_auth(token.clone())
+            .json(&serde_json::json!({
+                "inviter": "knight",
+                "invitee": "dame",
+                "seeds": [
+                    {"gift": "time", "declaration": "I give my hours.", "question": "Where will your hours go?"},
+                    {"gift": "talent", "declaration": "I give my craft.", "question": "What can your hands do?"},
+                    {"gift": "treasure", "declaration": "I give my coin.", "question": "What is your treasure?"}
+                ]
+            }))
+            .send()
+            .await
+            .expect("plant request");
+        assert_eq!(plant_response.status(), StatusCode::OK);
+        let set: serde_json::Value = plant_response.json().await.expect("plant JSON");
+        let seed_ids: Vec<String> = set["seeds"]
+            .as_array()
+            .expect("seeds array")
+            .iter()
+            .map(|seed| seed["seed_id"].as_str().expect("seed id").to_string())
+            .collect();
+        assert_eq!(seed_ids.len(), 3);
+
+        // The gate is up: dame is in the antechamber, 0 of 3 answered.
+        let gated = entry("dame").await;
+        assert_eq!(gated["state"], "seeded");
+        assert_eq!(gated["answered"], 0);
+        assert_eq!(gated["total"], 3);
+
+        let answer = |seed_id: &str, body: &str| {
+            let http = http.clone();
+            let token = token.clone();
+            let url = format!("{address}/api/v1/seeds/{seed_id}/answer");
+            let body = body.to_string();
+            async move {
+                http.post(url)
+                    .bearer_auth(token.clone())
+                    .json(&serde_json::json!({"member": "dame", "kind": "text", "body": body}))
+                    .send()
+                    .await
+                    .expect("answer request")
+                    .json::<serde_json::Value>()
+                    .await
+                    .expect("answer JSON")
+            }
+        };
+
+        // First two answers: still seeded, and no boards exist yet.
+        let first = answer(&seed_ids[0], "My hours go to the garden.").await;
+        assert_eq!(first["state"], "seeded");
+        let second = answer(&seed_ids[1], "My hands mend fences.").await;
+        assert_eq!(second["state"], "seeded");
+        assert_eq!(second["answered"], 2);
+        let topics: serde_json::Value = http
+            .get(format!("{address}/api/v1/plaza/topics"))
+            .bearer_auth(token.clone())
+            .send()
+            .await
+            .expect("topics request")
+            .json()
+            .await
+            .expect("topics JSON");
+        assert_eq!(topics.as_array().expect("topics array").len(), 0);
+
+        // The third answer opens the door and founds the boards.
+        let third = answer(&seed_ids[2], "My treasure is my grandmother's songs.").await;
+        assert_eq!(third["state"], "entered");
+        assert_eq!(third["boards"].as_array().expect("boards array").len(), 3);
+        assert_eq!(entry("dame").await["state"], "entered");
+
+        // The pending set is gone; the boards stand in the Plaza.
+        let pending_response = http
+            .get(format!("{address}/api/v1/seeds/pending/dame"))
+            .bearer_auth(token.clone())
+            .send()
+            .await
+            .expect("pending request");
+        assert_eq!(pending_response.status(), StatusCode::NOT_FOUND);
+
+        let topics: serde_json::Value = http
+            .get(format!("{address}/api/v1/plaza/topics"))
+            .bearer_auth(token.clone())
+            .send()
+            .await
+            .expect("topics request")
+            .json()
+            .await
+            .expect("topics JSON");
+        let topics = topics.as_array().expect("topics array");
+        assert_eq!(topics.len(), 3);
+        let names: Vec<&str> = topics
+            .iter()
+            .map(|topic| topic["name"].as_str().expect("topic name"))
+            .collect();
+        assert_eq!(names, vec!["TIME", "TALENT", "TREASURE"]);
+
+        let time_id = topics[0]["topic_id"].as_str().expect("topic id");
+        let posts: serde_json::Value = http
+            .get(format!("{address}/api/v1/plaza/topics/{time_id}/posts"))
+            .bearer_auth(token.clone())
+            .send()
+            .await
+            .expect("posts request")
+            .json()
+            .await
+            .expect("posts JSON");
+        let posts = posts.as_array().expect("posts array");
+        assert_eq!(posts.len(), 2);
+        assert!(posts[0]["body"]
+            .as_str()
+            .expect("seed post body")
+            .contains("Where will your hours go?"));
+        assert_eq!(posts[1]["body"], "My hours go to the garden.");
+
+        handle.abort();
     }
 
     #[test]
