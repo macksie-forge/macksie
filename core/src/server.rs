@@ -629,6 +629,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::pic::router(state.clone()))
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::seeds::router(state.clone()))
+        .merge(routes::boards::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
         .merge(routes::table::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
@@ -676,6 +677,14 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   and download — is the same shape: one exact path (the media
 ///   id rides as a query parameter), its own credential, and the
 ///   same fail-closed rule for anything longer.
+/// - `/api/v1/boards` and `/api/v1/boards/<topic_id>` — the seed
+///   boards, the commons reading space: every handler resolves the
+///   member from the accounts access token and serves only boards a
+///   seed founded (see `routes::boards`), so these routes carry
+///   their own credential too. The list path is exact; the read-one
+///   path rides the `/api/v1/boards/` prefix because the topic id
+///   is part of it — everything under that prefix still lands in
+///   the boards handlers and still needs a member session.
 /// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
 ///   `/api/v1/table/vote` — the Round Table: every handler
 ///   resolves the member from the accounts access token and acts
@@ -700,6 +709,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/tongue"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
+            | "/api/v1/boards"
             | "/api/v1/table"
             | "/api/v1/table/seat"
             | "/api/v1/table/flag"
@@ -711,7 +721,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/federation/kin/responses"
             | "/api/v1/federation/kin/endings"
             | "/api/v1/federation/kin/pull"
-    ) || path.starts_with("/api/v1/bridge/") || path.starts_with("/api/v1/seeds/")
+    ) || path.starts_with("/api/v1/bridge/")
+        || path.starts_with("/api/v1/seeds/")
+        || path.starts_with("/api/v1/boards/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1419,6 +1431,8 @@ mod tests {
             "/api/v1/seeds/some-seed-id/answer",
             "/api/v1/talk",
             "/api/v1/talk/media",
+            "/api/v1/boards",
+            "/api/v1/boards/some-topic-id",
             "/api/v1/table",
             "/api/v1/table/seat",
             "/api/v1/table/flag",
@@ -1460,6 +1474,7 @@ mod tests {
             "/api/v1/accounts/tonguex",
             "/api/v1/talk/media/extra",
             "/api/v1/talk/mediax",
+            "/api/v1/boardsx",
             "/api/v1/table/extra",
             "/api/v1/tablex",
             "/api/v1/table/seat/extra",
