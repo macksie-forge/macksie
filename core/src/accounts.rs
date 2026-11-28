@@ -69,6 +69,12 @@ const ACCESS_TTL_SECONDS: u64 = 15 * 60;
 const REFRESH_ABSOLUTE_SECONDS: u64 = 30 * 24 * 60 * 60;
 const REFRESH_IDLE_SECONDS: u64 = 7 * 24 * 60 * 60;
 const CODE_TTL_SECONDS: u64 = 72 * 60 * 60;
+
+/// How many members one member may invite, ever. Growth is slow
+/// and between friends (PLAN.md): two invites per member is the
+/// founder's figure. Counted by the `invited_by` record; the
+/// founder's own CLI seeding is not an invite and never counts.
+pub const MAX_MEMBER_INVITES: usize = 2;
 const TICKET_TTL_SECONDS: u64 = 15 * 60;
 const CHALLENGE_TTL_SECONDS: u64 = 120;
 const TOKEN_BYTES: usize = 32;
@@ -147,6 +153,15 @@ impl From<String> for AccountsError {
 /// plaintext exactly once — here, on their way to the owner; at rest the
 /// store keeps only their SHA-256 hashes.
 #[derive(Clone, Debug)]
+/// What a successful invite hands back: the invitee's name as
+/// recorded, the single-use activation code (plaintext, shown
+/// exactly once), and when the code dies.
+pub struct IssuedInvite {
+    pub invitee: String,
+    pub code: String,
+    pub expires_at: u64,
+}
+
 pub struct IssuedSession {
     pub account_name: String,
     pub access_token: String,
@@ -238,6 +253,12 @@ struct Account {
     /// `None` until the entry ritual's first question is answered.
     #[serde(default)]
     tongue: Option<String>,
+    /// Who invited this member — the invite tree is the backup
+    /// tree, so the invitation is structural, not decoration.
+    /// `None` for founder-seeded accounts, and for every account
+    /// written before invites existed.
+    #[serde(default)]
+    invited_by: Option<String>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -436,6 +457,7 @@ impl AccountsStore {
             backup_email: None,
             device_pubkey: None,
             tongue: None,
+            invited_by: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -466,6 +488,83 @@ impl AccountsStore {
         data.audit(now, "activation.code_issued", &name, "founder", "issued");
         self.save(&data)?;
         Ok(code)
+    }
+
+    // ---- Member invites (the growth engine) ----
+
+    /// A member invites a new member. The inviter must be an ACTIVE
+    /// account — a pending account has not finished walking through
+    /// the door itself — and the invitee's name must be well-formed
+    /// and unspoken-for. Each member holds exactly
+    /// [`MAX_MEMBER_INVITES`] invites, counted by `invited_by`.
+    ///
+    /// On success the invitee exists as `Pending` with `invited_by`
+    /// set, a standard single-use activation code has been issued
+    /// (SHA-256 at rest, the usual 72 hours), and its plaintext is
+    /// returned exactly once — to the inviter, whose hand carries
+    /// it to the invitee, the same hand-off as the founder CLI
+    /// print. The audit records `account.invited` with the inviter
+    /// as actor.
+    pub fn issue_invite(
+        &self,
+        inviter: &str,
+        invitee: &str,
+        now: u64,
+    ) -> Result<IssuedInvite, AccountsError> {
+        let inviter = normalize_name(inviter);
+        let invitee = normalize_name(invitee);
+        validate_invitee_name(&invitee)?;
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let inviter_account = data.account(&inviter).ok_or(AccountsError::Rejected)?;
+        if inviter_account.state != AccountState::Active {
+            return Err(AccountsError::Policy(
+                "Only a member who has entered may invite.".to_string(),
+            ));
+        }
+        if data.account(&invitee).is_some() {
+            return Err(AccountsError::Policy(format!(
+                "The name '{invitee}' is already spoken for."
+            )));
+        }
+        let given = data
+            .accounts
+            .iter()
+            .filter(|account| account.invited_by.as_deref() == Some(inviter.as_str()))
+            .count();
+        if given >= MAX_MEMBER_INVITES {
+            return Err(AccountsError::Policy(
+                "Both of your invites are already given.".to_string(),
+            ));
+        }
+        data.accounts.push(Account {
+            name: invitee.clone(),
+            state: AccountState::Pending,
+            password_hash: None,
+            backup_email: None,
+            device_pubkey: None,
+            tongue: None,
+            invited_by: Some(inviter.clone()),
+            created_at: now,
+            throttle: Throttle::default(),
+        });
+        let code = random_token().map_err(AccountsError::Internal)?;
+        data.codes
+            .retain(|existing| existing.account != invitee || existing.consumed_at.is_some());
+        data.codes.push(ActivationCode {
+            account: invitee.clone(),
+            code_hash: sha256_hex(code.as_bytes()),
+            issued_at: now,
+            expires_at: now.saturating_add(CODE_TTL_SECONDS),
+            consumed_at: None,
+        });
+        data.audit(now, "account.invited", &invitee, &inviter, "invited");
+        data.audit(now, "activation.code_issued", &invitee, &inviter, "issued");
+        self.save(&data).map_err(AccountsError::Internal)?;
+        Ok(IssuedInvite {
+            invitee,
+            code,
+            expires_at: now.saturating_add(CODE_TTL_SECONDS),
+        })
     }
 
     /// Founder-assisted reset (brief §4.3): every session dies, the
@@ -981,6 +1080,23 @@ fn normalize_name(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
+/// The shape of a name a member may give an invite to: after
+/// normalization, non-empty, at most 64 bytes, and one word — no
+/// whitespace or control characters inside it. (Founder seeding
+/// via the CLI keeps its own counsel; this rule guards the
+/// member-facing surface.)
+fn validate_invitee_name(name: &str) -> Result<(), AccountsError> {
+    if name.is_empty()
+        || name.len() > 64
+        || name.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(AccountsError::Policy(
+            "A name is one word, and a short one.".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// 32 CSPRNG bytes, base64url — the one shape every secret in this
 /// module (codes, tickets, tokens, nonces) takes.
 fn random_token() -> AppResult<String> {
@@ -1207,6 +1323,94 @@ mod tests {
             ),
             Err(AccountsError::Rejected)
         ));
+    }
+
+    fn activate_named(store: &AccountsStore, name: &str, now: u64) -> IssuedSession {
+        store.seed_account(name, now).expect("seed");
+        let code = store.issue_code(name, now).expect("code");
+        let ticket = store.begin_activation(name, &code, now).expect("ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                &format!("{name}@example.com"),
+                TEST_SPKI_B64,
+                now,
+            )
+            .expect("complete")
+    }
+
+    #[test]
+    fn a_member_invite_plants_a_pending_account_whose_code_opens_the_door() {
+        let (_dir, store) = temp_store();
+        let now = 3_000_000;
+        activate_named(&store, "knight", now);
+
+        let issued = store.issue_invite("knight", "Alyssa", now).expect("invite");
+        assert_eq!(issued.invitee, "alyssa");
+        {
+            let data = store.inner.lock().expect("lock");
+            let invitee = data.account("alyssa").expect("invitee exists");
+            assert_eq!(invitee.state, AccountState::Pending);
+            assert_eq!(invitee.invited_by.as_deref(), Some("knight"));
+            assert!(data.audit.iter().any(|entry| {
+                entry.event == "account.invited"
+                    && entry.account == "alyssa"
+                    && entry.actor == "knight"
+            }));
+        }
+        // Her code opens the door like any other.
+        assert!(store.begin_activation("alyssa", &issued.code, now).is_ok());
+    }
+
+    #[test]
+    fn two_invites_is_the_whole_of_a_members_giving() {
+        let (_dir, store) = temp_store();
+        let now = 3_100_000;
+        // The inviter himself was founder-seeded: that seeding is
+        // not an invite and spends nothing of anyone's giving.
+        activate_named(&store, "knight", now);
+        store.issue_invite("knight", "one", now).expect("first");
+        store.issue_invite("knight", "two", now).expect("second");
+        assert!(matches!(
+            store.issue_invite("knight", "three", now),
+            Err(AccountsError::Policy(_))
+        ));
+    }
+
+    #[test]
+    fn only_the_entered_may_invite_and_names_must_be_free_and_well_formed() {
+        let (_dir, store) = temp_store();
+        let now = 3_200_000;
+        store.seed_account("pending-pete", now).expect("seed");
+        assert!(matches!(
+            store.issue_invite("pending-pete", "newcomer", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.issue_invite("ghost", "newcomer", now),
+            Err(AccountsError::Rejected)
+        ));
+        activate_named(&store, "knight", now);
+        for bad in ["", "  ", "two words", "knight"] {
+            assert!(
+                matches!(
+                    store.issue_invite("knight", bad, now),
+                    Err(AccountsError::Policy(_))
+                ),
+                "invite of {bad:?} should be refused by policy"
+            );
+        }
+    }
+
+    #[test]
+    fn accounts_written_before_invites_load_without_an_inviter() {
+        let account: Account = serde_json::from_str(
+            r#"{"name":"old-timer","state":"pending","password_hash":null,
+                "backup_email":null,"device_pubkey":null,"created_at":7}"#,
+        )
+        .expect("old account loads");
+        assert_eq!(account.invited_by, None);
     }
 
     #[test]

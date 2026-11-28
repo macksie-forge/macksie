@@ -44,6 +44,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/logout", post(logout))
         .route("/api/v1/accounts/me", get(me))
         .route("/api/v1/accounts/tongue", post(set_tongue))
+        .route("/api/v1/accounts/invite", post(invite))
         .with_state(state)
 }
 
@@ -99,6 +100,11 @@ struct LogoutRequest {
 #[derive(Debug, Deserialize)]
 struct TongueRequest {
     tongue: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct InviteRequest {
+    invitee: String,
 }
 
 /// The session shape the app's `SessionTokens` mirrors.
@@ -266,6 +272,32 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "account_name": account_name,
         "family_id": family_id,
         "tongue": tongue,
+    })))
+}
+
+/// A member gives one of their two invites. The session names the
+/// inviter — no inviter name travels in the body, so nobody can
+/// spend another member's invites — and the answer carries the
+/// invitee's single-use activation code exactly once, for the
+/// inviter's hand to carry to the invitee. The store enforces the
+/// rest: only the entered may invite, names must be free and
+/// well-formed, and two invites is the whole of a member's giving.
+async fn invite(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<InviteRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    let issued = state
+        .accounts
+        .issue_invite(&account_name, &request.invitee, now)
+        .map_err(fail)?;
+    Ok(Json(json!({
+        "inviter": account_name,
+        "invitee": issued.invitee,
+        "code": issued.code,
+        "code_expires_at_ms": issued.expires_at.saturating_mul(1000),
     })))
 }
 
