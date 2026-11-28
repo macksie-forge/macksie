@@ -18,6 +18,7 @@ async fn main() {
         Some("backup") => run_backup_command(&arguments[1..]),
         Some("keys") => run_keys_command(&arguments[1..]),
         Some("accounts") => run_accounts_command(&arguments[1..]),
+        Some("seeds") => run_seeds_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
     };
 
@@ -88,6 +89,96 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             Ok(())
         }
         _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|list> [name]".to_string()),
+    }
+}
+
+fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
+    let store = macksie_core::seeds::load_seeds_store(None)?;
+    let now = macksie_core::accounts::now_seconds();
+    match arguments.first().map(String::as_str) {
+        Some("plant") => {
+            // The founder plants on the inviter's behalf (at N=2 the
+            // founder is the inviter's hands); both names must be real
+            // accounts, the same check the HTTP route makes.
+            let (Some(inviter), Some(invitee), Some(drafts_path)) = (
+                arguments.get(1).map(String::as_str),
+                arguments.get(2).map(String::as_str),
+                arguments.get(3).map(String::as_str),
+            ) else {
+                return Err(
+                    "Usage: macksie-core seeds plant <inviter> <invitee> <drafts.json>"
+                        .to_string(),
+                );
+            };
+            let accounts = macksie_core::accounts::load_accounts_store(None)?;
+            let names: Vec<String> = accounts
+                .list_accounts()
+                .into_iter()
+                .map(|(name, _, _)| name)
+                .collect();
+            for name in [inviter, invitee] {
+                if !names.iter().any(|known| known == name) {
+                    return Err(format!(
+                        "No account named '{name}' - seed the account before planting"
+                    ));
+                }
+            }
+            let text = std::fs::read_to_string(drafts_path)
+                .map_err(|error| format!("Could not read {drafts_path}: {error}"))?;
+            let drafts: Vec<macksie_core::seeds::SeedDraft> =
+                serde_json::from_str(&text).map_err(|error| {
+                    format!("{drafts_path} is not a seed drafts file: {error}")
+                })?;
+            let set = store.plant(inviter, invitee, drafts, now)?;
+            println!(
+                "Planted {} seeds: {inviter} -> {invitee} (set {}).",
+                set.seeds.len(),
+                set.set_id
+            );
+            Ok(())
+        }
+        Some("entry-state") => {
+            let member = arguments
+                .get(1)
+                .map(String::as_str)
+                .ok_or_else(|| "Usage: macksie-core seeds entry-state <member>".to_string())?;
+            let label = match store.entry_state(member)? {
+                macksie_core::seeds::EntryState::Unseeded => "unseeded",
+                macksie_core::seeds::EntryState::Seeded => "seeded",
+                macksie_core::seeds::EntryState::Entered => "entered",
+            };
+            let counts = match store.pending_for(member)? {
+                Some(set) => Some((set.answered_count(), set.seeds.len())),
+                None => store
+                    .completed_for(member)?
+                    .map(|set| (set.answered_count(), set.seeds.len())),
+            };
+            match counts {
+                Some((answered, total)) => {
+                    println!("{member}: {label} ({answered}/{total} answered)")
+                }
+                None => println!("{member}: {label}"),
+            }
+            Ok(())
+        }
+        Some("pending") => {
+            let member = arguments
+                .get(1)
+                .map(String::as_str)
+                .ok_or_else(|| "Usage: macksie-core seeds pending <member>".to_string())?;
+            match store.pending_for(member)? {
+                Some(set) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&set)
+                            .map_err(|error| error.to_string())?
+                    );
+                    Ok(())
+                }
+                None => Err(format!("No open set of seeds waits for {member}")),
+            }
+        }
+        _ => Err("Usage: macksie-core seeds <plant|entry-state|pending> [args]".to_string()),
     }
 }
 

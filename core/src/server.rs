@@ -640,6 +640,10 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   routes ARE authentication and carry their own per-account
 ///   throttling (see `crate::accounts`); the dashboard token would
 ///   make the app's first-run flow impossible.
+/// - `/api/v1/seeds/*` — the antechamber: every handler resolves the
+///   member from the accounts access token and acts only on that
+///   member's own seed sets (see `routes::seeds`), so these routes
+///   carry their own credential too.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -662,7 +666,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/federation/kin/responses"
             | "/api/v1/federation/kin/endings"
             | "/api/v1/federation/kin/pull"
-    ) || path.starts_with("/api/v1/bridge/")
+    ) || path.starts_with("/api/v1/bridge/") || path.starts_with("/api/v1/seeds/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1079,25 +1083,64 @@ mod tests {
         })
     }
 
-    /// The seeding door, end to end over HTTP: knight plants the three
-    /// founding seeds for dame, her entry state stays `seeded` (the
-    /// antechamber) through the first two answers, and the third answer
-    /// flips her to `entered` and founds the three gift boards in the
-    /// Plaza with the seed as first post and the answer as second.
+    /// The seeding door, end to end over HTTP, on real sessions: the
+    /// founder seeds knight and dame as accounts, knight's session
+    /// plants the three founding seeds for dame, and dame's session
+    /// sits in the antechamber (`seeded`) through her first two
+    /// answers. The third answer flips her to `entered` and founds
+    /// the three gift boards in the Plaza with the seed as first post
+    /// and the answer as second. Identity comes from the access
+    /// tokens throughout: no token gets a 401, knight's token finds
+    /// no pending set of his own and cannot answer dame's seeds, and
+    /// planting for a name with no account is refused.
     #[tokio::test]
     async fn seeds_gate_entry_until_the_third_answer() {
         let state = test_state();
-        let token = state.auth.token().as_str().to_string();
-        let (address, handle) = spawn_node(state).await;
+        let node_token = state.auth.token().as_str().to_string();
+        let (address, handle) = spawn_node(state.clone()).await;
         let http = reqwest::Client::new();
 
-        let entry = |member: &str| {
+        // Founder-seeded accounts, activated through the store (the
+        // accounts door over HTTP has its own coverage); the sessions
+        // this returns are the real thing. The device key is the
+        // accounts test suite's throwaway P-256 key.
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        let activate = |name: &str| -> String {
+            state
+                .accounts
+                .seed_account(name, now)
+                .expect("seed account");
+            let code = state
+                .accounts
+                .issue_code(name, now)
+                .expect("issue code");
+            let ticket = state
+                .accounts
+                .begin_activation(name, &code, now)
+                .expect("begin activation");
+            state
+                .accounts
+                .complete_activation(
+                    &ticket,
+                    "a long and winding passphrase",
+                    &format!("{name}@example.com"),
+                    DEVICE_SPKI,
+                    now,
+                )
+                .expect("complete activation")
+                .access_token
+        };
+        let knight = activate("knight");
+        let dame = activate("dame");
+
+        let entry = |token: &str| {
             let http = http.clone();
-            let token = token.clone();
-            let url = format!("{address}/api/v1/seeds/entry-state/{member}");
+            let token = token.to_string();
+            let url = format!("{address}/api/v1/seeds/entry-state");
             async move {
                 http.get(url)
-                    .bearer_auth(token.clone())
+                    .bearer_auth(token)
                     .send()
                     .await
                     .expect("entry state request")
@@ -1107,27 +1150,51 @@ mod tests {
             }
         };
 
-        // Nobody has planted for dame: no gate.
-        assert_eq!(entry("dame").await["state"], "unseeded");
+        // No token at all: the door does not answer.
+        let anonymous = http
+            .get(format!("{address}/api/v1/seeds/entry-state"))
+            .send()
+            .await
+            .expect("anonymous entry state request");
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
 
-        // Knight plants the three founding seeds.
+        // Nobody has planted for dame: no gate.
+        assert_eq!(entry(&dame).await["state"], "unseeded");
+
+        let founding_seeds = serde_json::json!([
+            {"gift": "time", "declaration": "I give my hours.", "question": "Where will your hours go?"},
+            {"gift": "talent", "declaration": "I give my craft.", "question": "What can your hands do?"},
+            {"gift": "treasure", "declaration": "I give my coin.", "question": "What is your treasure?"}
+        ]);
+
+        // Planting for a name with no account is refused.
+        let ghost = http
+            .post(format!("{address}/api/v1/seeds/plant"))
+            .bearer_auth(knight.clone())
+            .json(&serde_json::json!({
+                "invitee": "ghost",
+                "seeds": founding_seeds,
+            }))
+            .send()
+            .await
+            .expect("ghost plant request");
+        assert_eq!(ghost.status(), StatusCode::BAD_REQUEST);
+
+        // Knight's session plants the three founding seeds for dame.
         let plant_response = http
             .post(format!("{address}/api/v1/seeds/plant"))
-            .bearer_auth(token.clone())
+            .bearer_auth(knight.clone())
             .json(&serde_json::json!({
-                "inviter": "knight",
                 "invitee": "dame",
-                "seeds": [
-                    {"gift": "time", "declaration": "I give my hours.", "question": "Where will your hours go?"},
-                    {"gift": "talent", "declaration": "I give my craft.", "question": "What can your hands do?"},
-                    {"gift": "treasure", "declaration": "I give my coin.", "question": "What is your treasure?"}
-                ]
+                "seeds": founding_seeds,
             }))
             .send()
             .await
             .expect("plant request");
         assert_eq!(plant_response.status(), StatusCode::OK);
         let set: serde_json::Value = plant_response.json().await.expect("plant JSON");
+        assert_eq!(set["inviter"], "knight");
+        assert_eq!(set["invitee"], "dame");
         let seed_ids: Vec<String> = set["seeds"]
             .as_array()
             .expect("seeds array")
@@ -1136,39 +1203,68 @@ mod tests {
             .collect();
         assert_eq!(seed_ids.len(), 3);
 
-        // The gate is up: dame is in the antechamber, 0 of 3 answered.
-        let gated = entry("dame").await;
+        // The gate is up for dame, and only for dame: knight's own
+        // entry state is untouched, and his pending read finds no set.
+        let gated = entry(&dame).await;
         assert_eq!(gated["state"], "seeded");
         assert_eq!(gated["answered"], 0);
         assert_eq!(gated["total"], 3);
+        assert_eq!(entry(&knight).await["state"], "unseeded");
+        let knight_pending = http
+            .get(format!("{address}/api/v1/seeds/pending"))
+            .bearer_auth(knight.clone())
+            .send()
+            .await
+            .expect("knight pending request");
+        assert_eq!(knight_pending.status(), StatusCode::NOT_FOUND);
 
-        let answer = |seed_id: &str, body: &str| {
+        // Dame's pending set holds the three seeds.
+        let pending: serde_json::Value = http
+            .get(format!("{address}/api/v1/seeds/pending"))
+            .bearer_auth(dame.clone())
+            .send()
+            .await
+            .expect("dame pending request")
+            .json()
+            .await
+            .expect("dame pending JSON");
+        assert_eq!(pending["seeds"].as_array().expect("seeds array").len(), 3);
+
+        let answer = |token: &str, seed_id: &str, body: &str| {
             let http = http.clone();
-            let token = token.clone();
+            let token = token.to_string();
             let url = format!("{address}/api/v1/seeds/{seed_id}/answer");
             let body = body.to_string();
             async move {
-                http.post(url)
-                    .bearer_auth(token.clone())
-                    .json(&serde_json::json!({"member": "dame", "kind": "text", "body": body}))
+                let response = http
+                    .post(url)
+                    .bearer_auth(token)
+                    .json(&serde_json::json!({"kind": "text", "body": body}))
                     .send()
                     .await
-                    .expect("answer request")
-                    .json::<serde_json::Value>()
-                    .await
-                    .expect("answer JSON")
+                    .expect("answer request");
+                let status = response.status();
+                let value: serde_json::Value =
+                    response.json().await.expect("answer JSON");
+                (status, value)
             }
         };
 
+        // Knight cannot answer dame's seeds: no set waits for him.
+        let (status, _) = answer(&knight, &seed_ids[0], "Not mine to answer.").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
         // First two answers: still seeded, and no boards exist yet.
-        let first = answer(&seed_ids[0], "My hours go to the garden.").await;
+        let (status, first) = answer(&dame, &seed_ids[0], "My hours go to the garden.").await;
+        assert_eq!(status, StatusCode::OK);
         assert_eq!(first["state"], "seeded");
-        let second = answer(&seed_ids[1], "My hands mend fences.").await;
+        let (status, second) = answer(&dame, &seed_ids[1], "My hands mend fences.").await;
+        assert_eq!(status, StatusCode::OK);
         assert_eq!(second["state"], "seeded");
         assert_eq!(second["answered"], 2);
         let topics: serde_json::Value = http
             .get(format!("{address}/api/v1/plaza/topics"))
-            .bearer_auth(token.clone())
+            .bearer_auth(node_token.clone())
             .send()
             .await
             .expect("topics request")
@@ -1178,23 +1274,36 @@ mod tests {
         assert_eq!(topics.as_array().expect("topics array").len(), 0);
 
         // The third answer opens the door and founds the boards.
-        let third = answer(&seed_ids[2], "My treasure is my grandmother's songs.").await;
+        let (status, third) =
+            answer(&dame, &seed_ids[2], "My treasure is my grandmother's songs.").await;
+        assert_eq!(status, StatusCode::OK);
         assert_eq!(third["state"], "entered");
         assert_eq!(third["boards"].as_array().expect("boards array").len(), 3);
-        assert_eq!(entry("dame").await["state"], "entered");
+        assert_eq!(entry(&dame).await["state"], "entered");
 
-        // The pending set is gone; the boards stand in the Plaza.
+        // The pending set is gone; the boards endpoint names the three.
         let pending_response = http
-            .get(format!("{address}/api/v1/seeds/pending/dame"))
-            .bearer_auth(token.clone())
+            .get(format!("{address}/api/v1/seeds/pending"))
+            .bearer_auth(dame.clone())
             .send()
             .await
             .expect("pending request");
         assert_eq!(pending_response.status(), StatusCode::NOT_FOUND);
+        let boards: serde_json::Value = http
+            .get(format!("{address}/api/v1/seeds/boards"))
+            .bearer_auth(dame.clone())
+            .send()
+            .await
+            .expect("boards request")
+            .json()
+            .await
+            .expect("boards JSON");
+        assert_eq!(boards["boards"].as_array().expect("boards array").len(), 3);
 
+        // The boards stand in the Plaza, seed first, answer second.
         let topics: serde_json::Value = http
             .get(format!("{address}/api/v1/plaza/topics"))
-            .bearer_auth(token.clone())
+            .bearer_auth(node_token.clone())
             .send()
             .await
             .expect("topics request")
@@ -1212,7 +1321,7 @@ mod tests {
         let time_id = topics[0]["topic_id"].as_str().expect("topic id");
         let posts: serde_json::Value = http
             .get(format!("{address}/api/v1/plaza/topics/{time_id}/posts"))
-            .bearer_auth(token.clone())
+            .bearer_auth(node_token.clone())
             .send()
             .await
             .expect("posts request")
@@ -1244,6 +1353,11 @@ mod tests {
             "/api/v1/accounts/refresh",
             "/api/v1/accounts/logout",
             "/api/v1/accounts/me",
+            "/api/v1/seeds/plant",
+            "/api/v1/seeds/entry-state",
+            "/api/v1/seeds/pending",
+            "/api/v1/seeds/boards",
+            "/api/v1/seeds/some-seed-id/answer",
             "/api/v1/federation/messages",
             "/api/v1/federation/kin/grants",
             "/api/v1/federation/kin/revocations",
@@ -1273,6 +1387,8 @@ mod tests {
             "/api/v1/federation/future-route",
             "/api/v1/federation/messages/extra",
             "/api/v1/identity",
+            "/api/v1/seeds",
+            "/api/v1/seedsx/plant",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

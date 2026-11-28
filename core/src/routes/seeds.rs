@@ -1,24 +1,33 @@
 //! Seeds routes — the antechamber's HTTP surface (design:
 //! `SEEDING.md`). Local listener only, deliberately: there is no
 //! `lan_router` here. Seed answers are one member speaking for
-//! themselves, and until the accounts session layer can prove who is
-//! asking, that surface stays on the loopback side where the node's
-//! own bearer token gates it.
+//! themselves, and that surface stays on the loopback side until the
+//! mesh transport step gives it a wider road.
 //!
-//! DEV-STAGE IDENTITY: `inviter`, `invitee`, and `member` arrive in
-//! request bodies and paths because the accounts/session endpoints are
-//! landing on a sibling branch. When they arrive, the member must be
-//! taken from the session and planting must require the inviter's own
-//! session; the store's rules (one open set per invitee, invitee-only
-//! answers, answer-once) already hold regardless.
+//! IDENTITY (the §8 seam, closed): every route takes the member from
+//! the accounts session — the `Authorization: Bearer` access token,
+//! resolved by `crate::accounts` — and names no longer travel in
+//! request bodies or paths. Planting names only the *invitee*: the
+//! inviter is whoever the session belongs to, so a member can only
+//! ever plant as themselves, and the invitee must be a real account
+//! (the founder seeds accounts first; then seeds are planted for
+//! them). Reading pending seeds, answering, and entry state all act
+//! on the session member's own sets — there is no way to ask about
+//! anyone else. The store's rules (one open set per invitee,
+//! invitee-only answers, answer-once) hold beneath this, as before.
+//!
+//! These paths are exempt from the node bearer token (see
+//! `is_auth_exempt` in `server.rs`) for the same reason the accounts
+//! door is: the member's own access token is the credential, and it
+//! is checked in every handler below.
 
 use crate::seeds::{AnswerKind, Gift, SeedDraft};
 use crate::server::AppState;
-use crate::server::util::{ApiResult, api_error, now_unix};
+use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
 use serde::Deserialize;
@@ -28,16 +37,32 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/seeds/plant", post(plant_seeds))
-        .route("/api/v1/seeds/entry-state/{member}", get(entry_state))
-        .route("/api/v1/seeds/pending/{member}", get(pending_seeds))
-        .route("/api/v1/seeds/boards/{member}", get(member_boards))
+        .route("/api/v1/seeds/entry-state", get(entry_state))
+        .route("/api/v1/seeds/pending", get(pending_seeds))
+        .route("/api/v1/seeds/boards", get(member_boards))
         .route("/api/v1/seeds/{seed_id}/answer", post(answer_seed))
         .with_state(state)
 }
 
+/// The member behind the presented access token — the same
+/// resolution `/api/v1/accounts/me` performs. One vague 401 for
+/// every failure, matching the accounts door: these routes must not
+/// become an oracle for which tokens or names are real.
+fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    let (account_name, _family_id) = state
+        .accounts
+        .authenticate_access(token, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    Ok(account_name)
+}
+
 #[derive(Deserialize)]
 struct PlantRequest {
-    inviter: String,
     invitee: String,
     seeds: Vec<SeedDraftRequest>,
 }
@@ -51,7 +76,6 @@ struct SeedDraftRequest {
 
 #[derive(Deserialize)]
 struct AnswerRequest {
-    member: String,
     kind: String,
     body: String,
 }
@@ -78,8 +102,26 @@ fn parse_kind(raw: &str) -> Result<AnswerKind, String> {
 
 async fn plant_seeds(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(request): Json<PlantRequest>,
 ) -> ApiResult<crate::seeds::SeedSet> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let inviter = session_member(&state, &headers, now)?;
+    let invitee = request.invitee.trim().to_lowercase();
+    // Seeds are planted for accounts, not for names in the wind: the
+    // founder seeds the account first, and only then can its inviter
+    // plant for it.
+    let known = state
+        .accounts
+        .list_accounts()
+        .iter()
+        .any(|(name, _, _)| name == &invitee);
+    if !known {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("No account named '{invitee}' — seed the account before planting for it"),
+        ));
+    }
     let mut drafts = Vec::with_capacity(request.seeds.len());
     for draft in &request.seeds {
         let gift = parse_gift(&draft.gift)
@@ -90,18 +132,19 @@ async fn plant_seeds(
             question: draft.question.clone(),
         });
     }
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     state
         .seeds
-        .plant(&request.inviter, &request.invitee, drafts, now)
+        .plant(&inviter, &invitee, drafts, now)
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
 async fn entry_state(
     State(state): State<Arc<AppState>>,
-    Path(member): Path<String>,
+    headers: HeaderMap,
 ) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
     let entry = state
         .seeds
         .entry_state(&member)
@@ -123,8 +166,10 @@ async fn entry_state(
 
 async fn pending_seeds(
     State(state): State<Arc<AppState>>,
-    Path(member): Path<String>,
+    headers: HeaderMap,
 ) -> ApiResult<crate::seeds::SeedSet> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
     match state.seeds.pending_for(&member) {
         Ok(Some(set)) => Ok(Json(set)),
         Ok(None) => Err(api_error(
@@ -137,8 +182,10 @@ async fn pending_seeds(
 
 async fn member_boards(
     State(state): State<Arc<AppState>>,
-    Path(member): Path<String>,
+    headers: HeaderMap,
 ) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
     match state.seeds.completed_for(&member) {
         Ok(Some(set)) => Ok(Json(json!({ "member": member, "boards": set.boards }))),
         Ok(None) => Ok(Json(json!({ "member": member, "boards": [] }))),
@@ -148,16 +195,18 @@ async fn member_boards(
 
 async fn answer_seed(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(seed_id): Path<String>,
     Json(request): Json<AnswerRequest>,
 ) -> ApiResult<Value> {
     let kind = parse_kind(&request.kind)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
     let outcome = state
         .seeds
         .answer(
-            &request.member,
+            &member,
             &seed_id,
             kind,
             &request.body,
