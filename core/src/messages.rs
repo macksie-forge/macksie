@@ -67,6 +67,18 @@ pub struct DirectMessage {
     /// text message serializes exactly as it did in v1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachment: Option<AttachmentRef>,
+    /// Judged at the Round Table and removed: the words are
+    /// withheld from listings (see `list_for`), and the record
+    /// itself stays — the Table's ledger holds the case, and the
+    /// world keeps what it judged. Absent from the JSON while
+    /// false, so an unjudged message serializes exactly as it
+    /// did before the Table stood up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub removed: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -172,6 +184,7 @@ impl MessageStore {
             body: body.to_string(),
             sent_at_unix,
             attachment,
+            removed: false,
         };
         file.items.push(message.clone());
         file.next_id = id + 1;
@@ -182,7 +195,10 @@ impl MessageStore {
     /// The conversation as `member` sees it: every message the
     /// member sent or received with an id after `since`, oldest
     /// first. In the two-member world that is the whole pair
-    /// conversation; a name outside it sees nothing.
+    /// conversation; a name outside it sees nothing. A message
+    /// the Round Table removed keeps its place in the order —
+    /// id, author, recipient, the removed mark — but its words
+    /// and any recording it carried are withheld.
     pub fn list_for(&self, member: &str, since: u64) -> AppResult<Vec<DirectMessage>> {
         let file = self
             .file
@@ -195,7 +211,49 @@ impl MessageStore {
                 message.id > since && (message.from == member || message.to == member)
             })
             .cloned()
+            .map(|mut message| {
+                if message.removed {
+                    message.body.clear();
+                    message.attachment = None;
+                }
+                message
+            })
             .collect())
+    }
+
+    /// One message by its id, exactly as recorded — words and
+    /// all. The Round Table's flag resolves its case through
+    /// this: the case snapshots the words from the record, even
+    /// words a listing would withhold.
+    pub fn message_by_id(&self, id: u64) -> AppResult<Option<DirectMessage>> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        Ok(file
+            .items
+            .iter()
+            .find(|message| message.id == id)
+            .cloned())
+    }
+
+    /// Mark a message removed — the Round Table's remove
+    /// verdict, carried out. The record is NOT deleted and its
+    /// words stay in the file; listings withhold them from
+    /// this moment (see `list_for`). Marking twice is the same
+    /// as marking once.
+    pub fn mark_removed(&self, id: u64) -> AppResult<()> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        let message = file
+            .items
+            .iter_mut()
+            .find(|message| message.id == id)
+            .ok_or_else(|| "No message by that number".to_string())?;
+        message.removed = true;
+        self.save(&file)
     }
 
     /// The newest message id in the store (0 when the pair has
@@ -748,6 +806,50 @@ mod tests {
             "body": "From before voice.", "sent_at_unix": 1}"#;
         let parsed: DirectMessage = serde_json::from_str(legacy).unwrap();
         assert!(parsed.attachment.is_none());
+    }
+
+    #[test]
+    fn removal_withholds_the_words_but_keeps_the_record() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("talk-messages.json");
+        let store = MessageStore::load_from_path(path.clone()).expect("store");
+        let judged = store
+            .send("dame", "knight", "Words that will be judged.", 100)
+            .unwrap();
+        let spared = store.send("knight", "dame", "Spared words.", 200).unwrap();
+        // An unjudged message serializes without the mark,
+        // exactly as before the Table stood up.
+        let json = serde_json::to_string(&spared).unwrap();
+        assert!(!json.contains("removed"), "unjudged JSON changed shape: {json}");
+
+        store.mark_removed(judged.id).unwrap();
+        // Marking twice is marking once; a missing message refuses.
+        store.mark_removed(judged.id).unwrap();
+        assert!(store.mark_removed(99).is_err());
+
+        // The listing keeps the message's place and mark, and
+        // withholds its words — for both members.
+        for member in ["knight", "dame"] {
+            let all = store.list_for(member, 0).unwrap();
+            assert_eq!(all.len(), 2);
+            assert!(all[0].removed);
+            assert!(all[0].body.is_empty(), "{member} saw removed words");
+            assert_eq!(all[0].from, "dame");
+            assert!(!all[1].removed);
+            assert_eq!(all[1].body, "Spared words.");
+        }
+
+        // The record itself is untouched: by id, the words are
+        // still there for the Table's case snapshot.
+        let record = store.message_by_id(judged.id).unwrap().unwrap();
+        assert_eq!(record.body, "Words that will be judged.");
+        assert!(record.removed);
+        assert!(store.message_by_id(99).unwrap().is_none());
+
+        // And the mark survives a reload.
+        let reopened = MessageStore::load_from_path(path).expect("reopened store");
+        let all = reopened.list_for("knight", 0).unwrap();
+        assert!(all[0].removed && all[0].body.is_empty());
     }
 }
 
