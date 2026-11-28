@@ -14,9 +14,11 @@
 //! 0600, rewritten whole on each send — the right size for two
 //! people talking.
 //!
-//! Deliberately NOT here (v1): voice and video, media attachments,
-//! group conversations, read receipts, editing, deletion. The
-//! record is append-only.
+//! Deliberately NOT here: live voice or video calls,
+//! transcription, group conversations, read receipts, editing,
+//! deletion. The record is append-only. Voice notes — a recording
+//! carried by a message, held by the media store below — arrived
+//! in v2 and live beside the words.
 
 use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
@@ -38,6 +40,17 @@ pub const MAX_MESSAGE_BODY_BYTES: usize = 4 * 1024;
 
 const MAX_NAME_BYTES: usize = 128;
 
+/// A recording carried by a message: the media store's id for
+/// the bytes, the shape they were spoken in, and their size. The
+/// bytes themselves live in the media store (see
+/// [`TalkMediaStore`]); the message only points at them.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AttachmentRef {
+    pub id: String,
+    pub mime: String,
+    pub size_bytes: u64,
+}
+
 /// One message between two members. `id` is the store's own
 /// sequence (1, 2, 3, …): it orders the conversation and doubles
 /// as the polling cursor — a reader asks for everything after the
@@ -49,6 +62,11 @@ pub struct DirectMessage {
     pub to: String,
     pub body: String,
     pub sent_at_unix: u64,
+    /// The recording this message carries, if it is a voice note.
+    /// Absent — and omitted from the JSON — for plain words, so a
+    /// text message serializes exactly as it did in v1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachment: Option<AttachmentRef>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -98,12 +116,49 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
+        self.send_inner(from, to, body, None, sent_at_unix)
+    }
+
+    /// Record a voice note: a message whose payload is a recording
+    /// already held by the media store (see [`TalkMediaStore`]).
+    /// The words become a caption — they may be absent, and they
+    /// obey the same cap as any message.
+    pub fn send_voice(
+        &self,
+        from: &str,
+        to: &str,
+        body: &str,
+        attachment: AttachmentRef,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
+        self.send_inner(from, to, body, Some(attachment), sent_at_unix)
+    }
+
+    fn send_inner(
+        &self,
+        from: &str,
+        to: &str,
+        body: &str,
+        attachment: Option<AttachmentRef>,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
         require_name(from, "Sender")?;
         require_name(to, "Recipient")?;
         if from == to {
             return Err("A member does not send messages to themselves".to_string());
         }
-        require_text(body, "Message", MAX_MESSAGE_BODY_BYTES)?;
+        match &attachment {
+            // A text message must carry words — the v1 rule, unchanged.
+            None => require_text(body, "Message", MAX_MESSAGE_BODY_BYTES)?,
+            // A voice note's caption may be empty, but a caption is
+            // still not a document.
+            Some(attachment) => {
+                if body.len() > MAX_MESSAGE_BODY_BYTES {
+                    return Err(format!("Message exceeds {MAX_MESSAGE_BODY_BYTES} bytes"));
+                }
+                require_attachment(attachment)?;
+            }
+        }
 
         let mut file = self
             .file
@@ -116,6 +171,7 @@ impl MessageStore {
             to: to.to_string(),
             body: body.to_string(),
             sent_at_unix,
+            attachment,
         };
         file.items.push(message.clone());
         file.next_id = id + 1;
@@ -151,6 +207,243 @@ impl MessageStore {
             .map_err(|_| "Messages lock failed".to_string())?;
         Ok(file.items.last().map(|message| message.id).unwrap_or(0))
     }
+
+    /// The message carrying the voice note `media_id`, if any —
+    /// the download route's way of asking who may hear a
+    /// recording: its sender and its recipient, and no one else.
+    pub fn message_with_attachment(
+        &self,
+        media_id: &str,
+    ) -> AppResult<Option<DirectMessage>> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        Ok(file
+            .items
+            .iter()
+            .find(|message| {
+                message
+                    .attachment
+                    .as_ref()
+                    .map(|attachment| attachment.id == media_id)
+                    .unwrap_or(false)
+            })
+            .cloned())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Voice-note media
+//
+// A voice note is spoken once, as one small file: the upload is a
+// single POST of the raw bytes — no chunking, because at this size
+// a reassembly protocol would be machinery without a purpose —
+// kept as one file per note under `talk-media/` in the state dir,
+// mode 0600 like everything the Keep holds. An index beside the
+// messages (`talk-media.json`, the same JSON-snapshot pattern)
+// records who spoke each note, its shape and size, and the message
+// it ended up carrying. The server never decodes the audio: it
+// checks the declared shape and the file's magic prefix, and
+// otherwise treats the bytes as opaque.
+//
+// The cap is 3 MiB. A voice note is a few spoken minutes — about
+// three minutes of the recorder's 128 kbps AAC, twice that at
+// 64 kbps — and the size is also chosen against the door: the
+// relay refuses request bodies over 4 MiB, so a note at the cap
+// still rides home through the door with room to spare.
+
+/// The largest recording one voice note may be.
+pub const MAX_VOICE_NOTE_BYTES: usize = 3 * 1024 * 1024;
+
+/// The shapes a voice note may be spoken in: the Android
+/// recorder's m4a/AAC (`audio/mp4`) and ogg/opus (`audio/ogg`).
+/// Nothing else is a voice note.
+pub fn voice_note_mime_supported(mime: &str) -> bool {
+    voice_note_extension(mime).is_some()
+}
+
+fn voice_note_extension(mime: &str) -> Option<&'static str> {
+    match mime {
+        "audio/mp4" => Some("m4a"),
+        "audio/ogg" => Some("ogg"),
+        _ => None,
+    }
+}
+
+/// The magic-prefix check: an m4a wears `ftyp` at offset 4, an ogg
+/// opens with `OggS`. This is not decoding — it is refusing to
+/// store a lie about what the bytes are.
+fn voice_note_magic_matches(mime: &str, bytes: &[u8]) -> bool {
+    match mime {
+        "audio/mp4" => bytes.len() >= 8 && &bytes[4..8] == b"ftyp",
+        "audio/ogg" => bytes.len() >= 4 && &bytes[0..4] == b"OggS",
+        _ => false,
+    }
+}
+
+/// One stored recording, as the index remembers it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct MediaEntry {
+    pub id: String,
+    pub owner: String,
+    pub mime: String,
+    pub size_bytes: u64,
+    pub file_name: String,
+    /// The message this note rides on, once sent. An upload is
+    /// attached to exactly one message; before that it is the
+    /// owner's alone.
+    pub attached_message: Option<u64>,
+    pub created_at_unix: u64,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct MediaFile {
+    items: Vec<MediaEntry>,
+}
+
+/// File-backed store for Talk's voice notes: one directory of
+/// recordings plus one JSON index, mirroring the messages store's
+/// persistence pattern (a `Mutex`-guarded in-memory copy, 0600).
+pub struct TalkMediaStore {
+    index_path: PathBuf,
+    dir: PathBuf,
+    file: Mutex<MediaFile>,
+}
+
+pub fn load_talk_media_store(base_dir: Option<&Path>) -> AppResult<TalkMediaStore> {
+    let state = crate::paths::state_dir(base_dir)?;
+    TalkMediaStore::load_from_paths(state.join("talk-media.json"), state.join("talk-media"))
+}
+
+impl TalkMediaStore {
+    pub fn load_from_paths(index_path: PathBuf, dir: PathBuf) -> AppResult<Self> {
+        let file = load_json::<MediaFile>(&index_path)?;
+        Ok(Self {
+            index_path,
+            dir,
+            file: Mutex::new(file),
+        })
+    }
+
+    fn save(&self, file: &MediaFile) -> AppResult<()> {
+        save_json(&self.index_path, file)
+    }
+
+    /// Hold a recording spoken by `owner`. The rules are the
+    /// shape of the thing: an accepted mime, bytes that wear that
+    /// shape, and no more than the cap.
+    pub fn store_upload(
+        &self,
+        owner: &str,
+        mime: &str,
+        bytes: &[u8],
+        created_at_unix: u64,
+    ) -> AppResult<MediaEntry> {
+        require_name(owner, "Speaker")?;
+        let extension = voice_note_extension(mime).ok_or_else(|| {
+            format!("A voice note is spoken as m4a or ogg — '{mime}' is neither")
+        })?;
+        if bytes.is_empty() {
+            return Err("Voice note is empty".to_string());
+        }
+        if bytes.len() > MAX_VOICE_NOTE_BYTES {
+            return Err(format!("Voice note exceeds {MAX_VOICE_NOTE_BYTES} bytes"));
+        }
+        if !voice_note_magic_matches(mime, bytes) {
+            return Err(format!("The bytes do not wear the shape of {mime}"));
+        }
+
+        let id = uuid::Uuid::new_v4().to_string();
+        let file_name = format!("{id}.{extension}");
+        fs::create_dir_all(&self.dir)
+            .map_err(|error| format!("Could not create {}: {error}", self.dir.display()))?;
+        let path = self.dir.join(&file_name);
+        let mut file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(&path)
+            .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+        file.write_all(bytes)
+            .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+            .map_err(|error| format!("Could not secure {}: {error}", path.display()))?;
+
+        let entry = MediaEntry {
+            id,
+            owner: owner.to_string(),
+            mime: mime.to_string(),
+            size_bytes: bytes.len() as u64,
+            file_name,
+            attached_message: None,
+            created_at_unix,
+        };
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Media lock failed".to_string())?;
+        file.items.push(entry.clone());
+        self.save(&file)?;
+        Ok(entry)
+    }
+
+    /// The index's memory of one recording, if it exists.
+    pub fn entry(&self, id: &str) -> AppResult<Option<MediaEntry>> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Media lock failed".to_string())?;
+        Ok(file.items.iter().find(|entry| entry.id == id).cloned())
+    }
+
+    /// Vouch for an upload as a message's attachment: it must
+    /// exist, belong to the sender, and not already ride another
+    /// message. The answer is the reference the message carries.
+    pub fn claim(&self, owner: &str, id: &str) -> AppResult<AttachmentRef> {
+        let entry = self
+            .entry(id)?
+            .ok_or_else(|| "No voice note by that name".to_string())?;
+        if entry.owner != owner {
+            return Err("That voice note is not yours to send".to_string());
+        }
+        if entry.attached_message.is_some() {
+            return Err("That voice note has already been sent".to_string());
+        }
+        Ok(AttachmentRef {
+            id: entry.id,
+            mime: entry.mime,
+            size_bytes: entry.size_bytes,
+        })
+    }
+
+    /// Record that a note now rides on message `message_id`.
+    pub fn mark_attached(&self, id: &str, message_id: u64) -> AppResult<()> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Media lock failed".to_string())?;
+        let entry = file
+            .items
+            .iter_mut()
+            .find(|entry| entry.id == id)
+            .ok_or_else(|| "No voice note by that name".to_string())?;
+        if let Some(existing) = entry.attached_message {
+            if existing != message_id {
+                return Err("That voice note has already been sent".to_string());
+            }
+            return Ok(());
+        }
+        entry.attached_message = Some(message_id);
+        self.save(&file)
+    }
+
+    /// The recording's bytes, for the download route.
+    pub fn read(&self, entry: &MediaEntry) -> AppResult<Vec<u8>> {
+        let path = self.dir.join(&entry.file_name);
+        fs::read(&path).map_err(|error| format!("Could not read {}: {error}", path.display()))
+    }
 }
 
 fn require_name(value: &str, label: &str) -> AppResult<()> {
@@ -169,6 +462,22 @@ fn require_text(value: &str, label: &str, max_bytes: usize) -> AppResult<()> {
     }
     if value.len() > max_bytes {
         return Err(format!("{label} exceeds {max_bytes} bytes"));
+    }
+    Ok(())
+}
+
+fn require_attachment(attachment: &AttachmentRef) -> AppResult<()> {
+    if attachment.id.trim().is_empty() {
+        return Err("Voice note names no recording".to_string());
+    }
+    if !voice_note_mime_supported(&attachment.mime) {
+        return Err(format!(
+            "Voice note wears an unaccepted shape: {}",
+            attachment.mime
+        ));
+    }
+    if attachment.size_bytes == 0 || attachment.size_bytes > MAX_VOICE_NOTE_BYTES as u64 {
+        return Err(format!("Voice note exceeds {MAX_VOICE_NOTE_BYTES} bytes"));
     }
     Ok(())
 }
@@ -286,4 +595,159 @@ mod tests {
         let next = reopened.send("knight", "dame", "Again.", 44).unwrap();
         assert_eq!(next.id, 3);
     }
+
+    fn media_store() -> (tempfile::TempDir, TalkMediaStore) {
+        let dir = tempdir().expect("tempdir");
+        let store = TalkMediaStore::load_from_paths(
+            dir.path().join("talk-media.json"),
+            dir.path().join("talk-media"),
+        )
+        .expect("media store");
+        (dir, store)
+    }
+
+    /// Minimal bytes that wear the m4a shape: a size word, then ftyp.
+    fn tiny_m4a() -> Vec<u8> {
+        let mut bytes = vec![0u8, 0, 0, 24];
+        bytes.extend_from_slice(b"ftyp");
+        bytes.extend_from_slice(b"M4A ");
+        bytes.extend_from_slice(&[0u8; 12]);
+        bytes
+    }
+
+    /// Minimal bytes that wear the ogg shape: the capture pattern.
+    fn tiny_ogg() -> Vec<u8> {
+        let mut bytes = b"OggS".to_vec();
+        bytes.extend_from_slice(&[0u8; 24]);
+        bytes
+    }
+
+    #[test]
+    fn media_upload_claim_attach_and_read_round_trip() {
+        let (dir, media) = media_store();
+        let bytes = tiny_m4a();
+        let entry = media
+            .store_upload("knight", "audio/mp4", &bytes, 10)
+            .unwrap();
+        assert_eq!(entry.size_bytes, bytes.len() as u64);
+        assert_eq!(entry.attached_message, None);
+
+        // Only the owner may send it, and only onto one message.
+        assert!(media.claim("dame", &entry.id).is_err());
+        let reference = media.claim("knight", &entry.id).unwrap();
+        assert_eq!(reference.id, entry.id);
+        assert_eq!(reference.mime, "audio/mp4");
+        media.mark_attached(&entry.id, 7).unwrap();
+        assert!(media.claim("knight", &entry.id).is_err());
+        assert!(media.mark_attached(&entry.id, 8).is_err());
+
+        // The bytes come back exactly as spoken.
+        let stored = media.entry(&entry.id).unwrap().unwrap();
+        assert_eq!(stored.attached_message, Some(7));
+        assert_eq!(media.read(&stored).unwrap(), bytes);
+
+        // The recording on disk is owner-only.
+        let path = dir.path().join("talk-media").join(&stored.file_name);
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+
+        // And the index survives a reload.
+        let reopened = TalkMediaStore::load_from_paths(
+            dir.path().join("talk-media.json"),
+            dir.path().join("talk-media"),
+        )
+        .expect("reopened media store");
+        assert_eq!(reopened.entry(&entry.id).unwrap().unwrap(), stored);
+    }
+
+    #[test]
+    fn media_refuses_wrong_mime_bad_magic_and_oversize() {
+        let (dir, media) = media_store();
+        // A shape Talk does not speak at all.
+        assert!(media.store_upload("knight", "audio/wav", &tiny_m4a(), 1).is_err());
+        // The right name on the wrong bytes, and vice versa.
+        assert!(media
+            .store_upload("knight", "audio/mp4", b"plain words, no ftyp", 1)
+            .is_err());
+        assert!(media.store_upload("knight", "audio/ogg", &tiny_m4a(), 1).is_err());
+        // Nothing at all.
+        assert!(media.store_upload("knight", "audio/mp4", &[], 1).is_err());
+        // Over the cap, however well-formed.
+        let mut oversized = tiny_m4a();
+        oversized.resize(MAX_VOICE_NOTE_BYTES + 1, 0);
+        assert!(media
+            .store_upload("knight", "audio/mp4", &oversized, 1)
+            .is_err());
+        // Ogg is welcome when it wears the shape.
+        let ogg = media.store_upload("knight", "audio/ogg", &tiny_ogg(), 1).unwrap();
+
+        // Only the ogg was kept — on disk and in the index.
+        let kept: Vec<_> = fs::read_dir(dir.path().join("talk-media"))
+            .unwrap()
+            .collect();
+        assert_eq!(kept.len(), 1);
+        let reopened = TalkMediaStore::load_from_paths(
+            dir.path().join("talk-media.json"),
+            dir.path().join("talk-media"),
+        )
+        .expect("reopened media store");
+        assert!(reopened.entry(&ogg.id).unwrap().is_some());
+    }
+
+    #[test]
+    fn voice_notes_carry_their_recording() {
+        let (_dir, store) = store();
+        let (_mdir, media) = media_store();
+
+        // A voice note needs no words at all.
+        let entry = media
+            .store_upload("knight", "audio/mp4", &tiny_m4a(), 5)
+            .unwrap();
+        let reference = media.claim("knight", &entry.id).unwrap();
+        let note = store
+            .send_voice("knight", "dame", "", reference, 100)
+            .unwrap();
+        assert_eq!(note.attachment.as_ref().unwrap().id, entry.id);
+        assert!(note.body.is_empty());
+
+        // A caption may ride along, within the same cap as words.
+        let entry2 = media.store_upload("dame", "audio/ogg", &tiny_ogg(), 6).unwrap();
+        let reference2 = media.claim("dame", &entry2.id).unwrap();
+        let captioned = store
+            .send_voice("dame", "knight", "Hear this.", reference2, 200)
+            .unwrap();
+        assert_eq!(captioned.body, "Hear this.");
+
+        // The note is findable by its recording; an unknown id
+        // finds nothing, and a text message carries no attachment —
+        // and serializes without the field, exactly as in v1.
+        let found = store
+            .message_with_attachment(&entry.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(found.id, note.id);
+        assert!(store.message_with_attachment("no-such-note").unwrap().is_none());
+        let words = store.send("knight", "dame", "Words only.", 300).unwrap();
+        assert!(words.attachment.is_none());
+        let json = serde_json::to_string(&words).unwrap();
+        assert!(!json.contains("attachment"), "text JSON changed shape: {json}");
+
+        // The caption cap holds, and plain words still demand words.
+        let entry3 = media
+            .store_upload("knight", "audio/mp4", &tiny_m4a(), 7)
+            .unwrap();
+        let reference3 = media.claim("knight", &entry3.id).unwrap();
+        let long_caption = "x".repeat(MAX_MESSAGE_BODY_BYTES + 1);
+        assert!(store
+            .send_voice("knight", "dame", &long_caption, reference3, 400)
+            .is_err());
+        assert!(store.send("knight", "dame", "", 500).is_err());
+
+        // A pre-v2 record (no attachment field) still loads.
+        let legacy = r#"{"id": 9, "from": "knight", "to": "dame",
+            "body": "From before voice.", "sent_at_unix": 1}"#;
+        let parsed: DirectMessage = serde_json::from_str(legacy).unwrap();
+        assert!(parsed.attachment.is_none());
+    }
 }
+

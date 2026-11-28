@@ -24,14 +24,26 @@
 //! The path is `/api/v1/talk`, not `/api/v1/messages`: the bare
 //! messages path already belongs to `routes::com` (the trusted-
 //! device transport), an older subsystem with its own store.
+//!
+//! VOICE NOTES (v2): a recording is uploaded first —
+//! `POST /api/v1/talk/media`, the raw bytes as the body, the
+//! shape declared by Content-Type — and then sent as a message
+//! whose `attachment` names the upload, so a note is never
+//! half-sent. `GET /api/v1/talk/media` (the id rides as a query
+//! parameter, so the path stays one exact allowlist entry) serves
+//! the bytes to the two members of the conversation and no one
+//! else. The media rules themselves — the cap, the shapes,
+//! ownership — live in `crate::messages`.
 
 use crate::messages::DirectMessage;
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    body::Bytes,
+    extract::{DefaultBodyLimit, Query, State},
     http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
 use serde::Deserialize;
@@ -42,6 +54,13 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/talk", post(send_message))
         .route("/api/v1/talk", get(list_messages))
+        .route(
+            "/api/v1/talk/media",
+            post(upload_media).layer(DefaultBodyLimit::max(
+                crate::messages::MAX_VOICE_NOTE_BYTES,
+            )),
+        )
+        .route("/api/v1/talk/media", get(download_media))
         .with_state(state)
 }
 
@@ -65,7 +84,15 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 #[derive(Deserialize)]
 struct SendRequest {
     to: String,
+    /// The words. Required for a text message (the store refuses
+    /// an empty one, as in v1); a voice note's caption may be
+    /// absent or empty.
+    #[serde(default)]
     body: String,
+    /// The media id of an uploaded voice note, when this message
+    /// carries one. Absent for plain words.
+    #[serde(default)]
+    attachment: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -98,11 +125,32 @@ async fn send_message(
             format!("No account named '{to}' — messages go to members, not to names in the wind"),
         ));
     }
-    state
-        .talk_messages
-        .send(&from, &to, &request.body, now)
-        .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+    // A voice note names its recording; the media store vouches
+    // that the upload is the sender's own and not already sent.
+    let attachment = match request.attachment.as_deref().map(str::trim) {
+        Some(media_id) if !media_id.is_empty() => Some(
+            state
+                .talk_media
+                .claim(&from, media_id)
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        ),
+        _ => None,
+    };
+    let message = match &attachment {
+        Some(attachment) => state
+            .talk_messages
+            .send_voice(&from, &to, &request.body, attachment.clone(), now),
+        None => state.talk_messages.send(&from, &to, &request.body, now),
+    }
+    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    if let Some(attachment) = &attachment {
+        // Bookkeeping: the upload now rides on this message. A
+        // failure here must not un-send the message — downloads
+        // resolve through the message record itself — so it is
+        // deliberately not fatal.
+        let _ = state.talk_media.mark_attached(&attachment.id, message.id);
+    }
+    Ok(Json(message))
 }
 
 async fn list_messages(
@@ -125,4 +173,89 @@ async fn list_messages(
         "messages": messages,
         "latest": latest,
     })))
+}
+
+#[derive(Deserialize)]
+struct MediaParams {
+    /// The media id of the recording to hear. A query parameter,
+    /// not a path segment, on purpose: the door's allowlist is a
+    /// list of exact paths, and `/api/v1/talk/media` stays one.
+    id: String,
+}
+
+/// Upload one voice note: the raw bytes are the body, spoken in
+/// the shape the Content-Type declares. The answer names the
+/// recording; sending it is a separate step (`POST /api/v1/talk`
+/// with the id as `attachment`).
+async fn upload_media(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let mime = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.split(';').next().unwrap_or("").trim().to_lowercase())
+        .unwrap_or_default();
+    if !crate::messages::voice_note_mime_supported(&mime) {
+        return Err(api_error(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "A voice note is spoken as m4a (audio/mp4) or ogg (audio/ogg).",
+        ));
+    }
+    let entry = state
+        .talk_media
+        .store_upload(&member, &mime, &body, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "id": entry.id,
+            "mime": entry.mime,
+            "size_bytes": entry.size_bytes,
+        })),
+    ))
+}
+
+/// Hear one voice note. The recording is served to its speaker
+/// and to the member the carrying message was sent to — the pair
+/// of the conversation — and to no one else: every other asking,
+/// including for names that do not exist, gets the same 404, so
+/// the route is not an oracle for which recordings are real.
+async fn download_media(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(params): Query<MediaParams>,
+) -> Result<Response, ApiError> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let not_found = || api_error(StatusCode::NOT_FOUND, "No voice note by that name.");
+    let entry = state
+        .talk_media
+        .entry(&params.id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(not_found)?;
+    let in_conversation = state
+        .talk_messages
+        .message_with_attachment(&entry.id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .map(|message| message.from == member || message.to == member)
+        .unwrap_or(false);
+    if entry.owner != member && !in_conversation {
+        return Err(not_found());
+    }
+    let bytes = state
+        .talk_media
+        .read(&entry)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, entry.mime.clone()),
+            (header::CONTENT_LENGTH, bytes.len().to_string()),
+        ],
+        bytes,
+    )
+        .into_response())
 }
