@@ -96,6 +96,13 @@ Harp can attach a value block to an owned Vault audio file. This is creator
 metadata only; no wallet, invoice, payment, settlement, card, refund, or
 entitlement path is connected yet.
 
+Patronage now connects the previously unreferenced signed campaign store to
+Core startup, owner-only mutation/export routes, LAN reads of open campaigns,
+and a desktop Ward screen. Drafts, paused/closed campaigns, and campaigns past
+their deadline are excluded from LAN reads. Campaigns and updates survive reload
+with verified signatures. Payments, memberships, organizer verification, and
+release/device proof remain open.
+
 ## Completion sequence
 
 The sequence is dependency-led, not a promise of calendar dates. It can be re-estimated after a fresh audit and a working cross-device proof.

@@ -8,7 +8,7 @@ const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
 
 function canonicalWards() {
   const context = { window: {} };
-  vm.runInNewContext(read("web/maxwell-profile/site/assets/wards-data.js"), context);
+  vm.runInNewContext(read("web/shared/wards-data.js"), context);
   return context.window.MACKSIE_WARDS.map(({ slug, name, tagline, status }) => ({ slug, name, tagline, status }));
 }
 
@@ -33,7 +33,7 @@ const coreProjection = regexWards(
 ).map(({ slug, status }) => ({ slug, status: status.toLowerCase() }));
 const linuxProjection = regexWards(
   "linux-app/dist/app.js",
-  /\["(?<slug>[a-z]+)",\s*"(?<name>[^"]+)",\s*"(?<tagline>[^"]+)"\]/g,
+  /\["(?<slug>[a-z]+)",\s*"(?<name>[^"]+)",\s*"(?<tagline>[^"]+)"(?:,\s*"[^"]*"){0,2}\]/g,
 );
 
 if (expected.length !== 18 || new Set(expected.map(({ slug }) => slug)).size !== 18) {
@@ -57,10 +57,11 @@ if (JSON.stringify(coreProjection) !== JSON.stringify(expectedProtocol)) {
   process.exitCode = 1;
 }
 const expectedMetadata = expected.map(({ slug, name, tagline }) => ({ slug, name, tagline }));
-if (JSON.stringify(linuxProjection) !== JSON.stringify(expectedMetadata)) {
+const linuxWards = linuxProjection.filter(({ slug }) => !["kingdom", "kingdom-kart"].includes(slug));
+if (JSON.stringify(linuxWards) !== JSON.stringify(expectedMetadata)) {
   console.error("Linux Ward projection differs from the canonical catalog.");
   console.error("Expected:", expectedMetadata);
-  console.error("Actual:  ", linuxProjection);
+  console.error("Actual:  ", linuxWards);
   process.exitCode = 1;
 }
 

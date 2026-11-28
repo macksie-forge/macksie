@@ -13,7 +13,7 @@ export const WARDS = [
   { slug: "harp", name: "Harp", tagline: "Music, podcasts and radio, owned by the makers.", status: "progress" },
   { slug: "ivy", name: "Ivy", tagline: "Video for your people. No opaque feed.", status: "progress" },
   { slug: "treasury", name: "Treasury", tagline: "Creator terms and collaborator splits. Payments are next.", status: "progress" },
-  { slug: "patronage", name: "Patronage", tagline: "Crowdfunding and bounties, person to person.", status: "foretold" },
+  { slug: "patronage", name: "Patronage", tagline: "Signed campaigns and updates. Payments are not connected.", status: "progress" },
   { slug: "faire", name: "Faire", tagline: "Commerce, marketplace and auctions, Lightning-first.", status: "foretold" },
   { slug: "guild", name: "Guild", tagline: "Groups and shared projects that stay under members' control.", status: "progress" },
   { slug: "melee", name: "Melee", tagline: "Bring your game files. Play in your own arcade.", status: "progress" },

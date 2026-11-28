@@ -10,7 +10,7 @@ get_canonical() {
     const fs=require("fs");let s=fs.readFileSync("web/shared/wards-data.js","utf8");
     s=s.replace(/^\s*(const|let|var|export)\s+\w+\s*=/,"module.exports=");
     const m=s.match(/\[[\s\S]*\]/);const w=eval(m[0]);
-    w.forEach(x=>console.log(`${x.name}|${x.statusLabel}|${x.tagline}`));
+    w.forEach(x=>console.log(`${x.name}|${x.status}|${x.tagline}`));
     '
 }
 
@@ -22,14 +22,9 @@ get_frontend() {
     const wards_m=m[0].match(/\{[\s\S]*?\}/g);
     const wards = wards_m.map(x=>eval("(" + x + ")"));
     
-    // Map status to label based on STATUS_LABEL object
-    const labelMap_m=s.match(/export const STATUS_LABEL = \{[\s\S]*?\};/);
-    // Remove "export const STATUS_LABEL =" and the final ";"
-    const labelMapStr = labelMap_m[0].replace("export const STATUS_LABEL =","").replace(/;$/, "");
-    const labelMap = eval("(" + labelMapStr + ")");
-    
+    // Compare semantic readiness; surfaces may use different display labels.
     wards.forEach(x => {
-        console.log(`${x.name}|${labelMap[x.status]}|${x.tagline}`);
+        console.log(`${x.name}|${x.status}|${x.tagline}`);
     });
     '
 }

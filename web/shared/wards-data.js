@@ -159,13 +159,10 @@ const MACKSIE_WARDS = [
     {
         slug: "patronage",
         name: "Patronage",
-        tagline: "Crowdfunding and bounties, person to person.",
-        description:
-            "Fund the work you believe in directly, and post bounties for " +
-            "the work you wish existed — no platform standing between " +
-            "supporter and maker.",
-        status: "foretold",
-        statusLabel: "STUB"
+        tagline: "Signed campaigns and updates. Payments are not connected.",
+        description: "Create private campaign drafts, publish terms to your LAN, and post signed updates. No payments are collected.",
+        status: "progress",
+        statusLabel: "PROTOTYPE"
     },
     {
         slug: "faire",

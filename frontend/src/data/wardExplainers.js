@@ -50,7 +50,7 @@ export const WARD_EXPLAINERS = {
   patronage: {
     whatItWillBe: "Patronage lets people offer one-time support and later memberships or campaigns with clear goals, terms, and updates.",
     whyItExists: "Supporters and makers should understand where money goes and what happens when a project changes or cannot deliver.",
-    whatYouCanDoNow: "Campaigns and payment flows are not implemented. Do not send money through this Ward.",
+    whatYouCanDoNow: "Create signed private campaign drafts, publish terms to your LAN, post updates, pause or close campaigns, and export records. Payments are not connected.",
   },
   faire: {
     whatItWillBe: "Faire is the person-to-person shop for digital and physical goods, with transparent seller terms and fulfillment.",
