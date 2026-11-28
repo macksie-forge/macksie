@@ -36,6 +36,7 @@ pub mod melee;
 pub mod member_backup;
 pub mod mesh;
 pub mod message;
+pub mod messages;
 pub mod mrcp;
 pub mod mrcp_resolver;
 /// Keep / Identity Node boundary traits (H-05).
