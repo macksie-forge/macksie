@@ -25,16 +25,19 @@ use base64::{Engine, engine::general_purpose::STANDARD as B64, engine::general_p
 use getrandom::fill;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
 use std::{
     io,
     path::{Path, PathBuf},
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
     sync::mpsc,
 };
+use tokio_rustls::TlsConnector;
 
 /// Largest single frame on the tunnel (mirrors the relay's limit).
 const MAX_FRAME: usize = 8 * 1024 * 1024;
@@ -189,6 +192,53 @@ pub fn load_or_create_credential(
     Ok(credential)
 }
 
+/// The TLS client configuration for the door tunnel, built once
+/// per process: system roots, no client certificate. The split of
+/// trust is deliberate — TLS proves the *door's* identity to the
+/// Core (a phone-home can never be silently redirected to an
+/// impostor relay), while the machine credential inside the tunnel
+/// proves the Core to the door.
+fn tls_client_config() -> Result<Arc<ClientConfig>, String> {
+    static CONFIG: OnceLock<Result<Arc<ClientConfig>, String>> = OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            // Pin the process crypto provider explicitly: the
+            // workspace lock carries two (aws-lc-rs and ring) via
+            // other crates, and an ambiguous default is a panic. If
+            // another part of the process already installed one,
+            // that one stands — both are sound.
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+            let loaded = rustls_native_certs::load_native_certs();
+            if loaded.certs.is_empty() {
+                return Err(
+                    "no native root certificates could be loaded for the door TLS"
+                        .to_string(),
+                );
+            }
+            let mut roots = RootCertStore::empty();
+            for cert in loaded.certs {
+                let _ = roots.add(cert);
+            }
+            let config = ClientConfig::builder()
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+            Ok(Arc::new(config))
+        })
+        .clone()
+}
+
+/// The TLS server name for a door address: its host part, which
+/// the relay's certificate must name.
+fn server_name_for(door_address: &str) -> Result<ServerName<'static>, String> {
+    let host = door_address
+        .rsplit_once(':')
+        .map(|(host, _)| host)
+        .unwrap_or(door_address)
+        .trim_matches(|c| c == '[' || c == ']');
+    ServerName::try_from(host.to_string())
+        .map_err(|_| format!("door address host {host} is not a valid TLS server name"))
+}
+
 /// How a tunnel attempt ended — auth refusals retry slowly (a human
 /// has to fix the provisioning), everything else retries quickly.
 enum TunnelExit {
@@ -201,6 +251,7 @@ enum TunnelExit {
 /// blocks startup; never takes the Core down with it.
 pub fn spawn_door_tunnel(
     door_address: String,
+    door_tls: bool,
     core_id: String,
     credential: String,
     local_base: String,
@@ -211,6 +262,7 @@ pub fn spawn_door_tunnel(
         loop {
             match connect_and_serve(
                 &door_address,
+                door_tls,
                 &core_id,
                 &credential,
                 &local_base,
@@ -239,15 +291,50 @@ pub fn spawn_door_tunnel(
 
 async fn connect_and_serve(
     door_address: &str,
+    door_tls: bool,
     core_id: &str,
     credential: &str,
     local_base: &str,
     client: &reqwest::Client,
 ) -> Result<(), TunnelExit> {
-    let stream = TcpStream::connect(door_address)
+    let tcp = TcpStream::connect(door_address)
         .await
         .map_err(|_| TunnelExit::Retry)?;
-    let (mut reader, mut writer) = stream.into_split();
+    if door_tls {
+        let config = tls_client_config().map_err(|error| {
+            eprintln!("Door: TLS is configured but unusable: {error}");
+            TunnelExit::AuthRefused("tls-config".to_string())
+        })?;
+        let name = server_name_for(door_address).map_err(|error| {
+            eprintln!("Door: {error}");
+            TunnelExit::AuthRefused("tls-name".to_string())
+        })?;
+        let tls = TlsConnector::from(config)
+            .connect(name, tcp)
+            .await
+            .map_err(|_| TunnelExit::Retry)?;
+        serve(tls, door_address, core_id, credential, local_base, client).await
+    } else {
+        serve(tcp, door_address, core_id, credential, local_base, client).await
+    }
+}
+
+/// One tunnel session over an established stream — plain TCP on a
+/// trusted LAN, or the TLS stream when `door_tls` is set.
+/// Everything past the handshake is identical either way: the
+/// frame protocol does not know which transport carries it.
+async fn serve<S>(
+    stream: S,
+    door_address: &str,
+    core_id: &str,
+    credential: &str,
+    local_base: &str,
+    client: &reqwest::Client,
+) -> Result<(), TunnelExit>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (mut reader, mut writer) = tokio::io::split(stream);
 
     write_frame(
         &mut writer,
@@ -449,6 +536,19 @@ mod tests {
         let text = serde_json::to_string(&frame).expect("serialize");
         let back: Frame = serde_json::from_str(&text).expect("deserialize");
         assert_eq!(frame, back);
+    }
+
+    #[test]
+    fn server_name_comes_from_the_address_host() {
+        let name = server_name_for("door.macksie.com:7443").expect("dns name");
+        assert!(format!("{name:?}").contains("door.macksie.com"));
+        assert!(server_name_for("192.0.2.1:7443").is_ok());
+        assert!(server_name_for("door.macksie.com").is_ok());
+    }
+
+    #[test]
+    fn tls_client_config_builds_from_system_roots() {
+        assert!(tls_client_config().is_ok());
     }
 
     #[tokio::test]

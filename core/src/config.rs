@@ -55,6 +55,14 @@ pub struct CoreConfig {
     #[serde(default)]
     pub door_credential_path: Option<String>,
 
+    /// Whether the door tunnel connection is wrapped in TLS, with
+    /// the relay's certificate verified against the system roots
+    /// under the host name in `door_address`. Required whenever the
+    /// door is reachable over an untrusted network (any real
+    /// deployment); off only for LAN development doors.
+    #[serde(default)]
+    pub door_tls: bool,
+
     /// Whether to broadcast and listen for other Cores on the local
     /// network (see `mesh.rs`) — the piece that lets two nearby identities
     /// find and message each other with no Directory and no wider internet
@@ -173,6 +181,7 @@ impl Default for CoreConfig {
             public_address: None,
             door_address: None,
             door_credential_path: None,
+            door_tls: false,
             mesh_enabled: default_mesh_enabled(),
             mesh_relay_port: default_mesh_relay_port(),
             mesh_announce_address: default_mesh_announce_address(),
@@ -276,6 +285,9 @@ impl CoreConfig {
         }
         if self.door_credential_path.is_some() && self.door_address.is_none() {
             return Err("door_credential_path requires door_address to be set".to_string());
+        }
+        if self.door_tls && self.door_address.is_none() {
+            return Err("door_tls requires door_address to be set".to_string());
         }
         if let Some(address) = &self.public_address {
             validate_base_url(address, false, "public_address")?;

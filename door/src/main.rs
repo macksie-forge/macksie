@@ -45,11 +45,16 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use rustls::{
+    ServerConfig,
+    pki_types::{CertificateDer, PrivateKeyDer},
+};
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     sync::{mpsc, oneshot},
 };
+use tokio_rustls::TlsAcceptor;
 
 /// Largest single frame on the tunnel. A frame carries one request or
 /// response with its body base64-encoded, so this sits comfortably
@@ -79,6 +84,16 @@ struct DoorConfig {
     home_core: Option<String>,
     /// core_id -> SHA-256 of the Core's tunnel credential, hex.
     cores: HashMap<String, String>,
+    /// PEM file paths for wrapping the tunnel listener in TLS. Both
+    /// set: the tunnel accepts only TLS connections (the production
+    /// posture — the credential hello still runs inside the TLS).
+    /// Both unset: plain TCP, acceptable only on a trusted LAN.
+    /// Exactly one set is a configuration error; the door refuses
+    /// to start rather than guess.
+    #[serde(default)]
+    tunnel_tls_cert: Option<String>,
+    #[serde(default)]
+    tunnel_tls_key: Option<String>,
 }
 
 /// One message on the tunnel. The JSON shape is the contract; both
@@ -187,6 +202,92 @@ impl DoorState {
             return tunnels.values().next().cloned();
         }
         None
+    }
+}
+
+/// Extracts the DER bodies of every `-----BEGIN <label>-----` block
+/// in a PEM text. Deliberately tiny: certificate and key files for
+/// the tunnel are ordinary PEM, and this keeps the door free of a
+/// PEM-parsing dependency. A block whose body does not decode voids
+/// the whole extraction — a half-read key is worse than none.
+fn pem_blocks(text: &str, label: &str) -> Vec<Vec<u8>> {
+    let mut blocks = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("-----BEGIN ") {
+        let after_header = &rest[start + "-----BEGIN ".len()..];
+        let Some(header_end) = after_header.find("-----") else {
+            break;
+        };
+        if &after_header[..header_end] != label {
+            rest = &after_header[header_end + 5..];
+            continue;
+        }
+        let body_start = &after_header[header_end + 5..];
+        let Some(body_end) = body_start.find("-----END ") else {
+            break;
+        };
+        let encoded: String = body_start[..body_end]
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        match B64.decode(encoded.as_bytes()) {
+            Ok(der) => blocks.push(der),
+            Err(_) => return Vec::new(),
+        }
+        rest = &body_start[body_end..];
+    }
+    blocks
+}
+
+/// Builds the tunnel's TLS server configuration from PEM bytes.
+fn server_config_from_pem(cert_pem: &[u8], key_pem: &[u8]) -> Result<ServerConfig, String> {
+    let cert_text = std::str::from_utf8(cert_pem)
+        .map_err(|_| "tunnel TLS certificate is not valid PEM text".to_string())?;
+    let certs: Vec<CertificateDer<'static>> = pem_blocks(cert_text, "CERTIFICATE")
+        .into_iter()
+        .map(CertificateDer::from)
+        .collect();
+    if certs.is_empty() {
+        return Err("tunnel TLS certificate holds no CERTIFICATE block".to_string());
+    }
+    let key_text = std::str::from_utf8(key_pem)
+        .map_err(|_| "tunnel TLS key is not valid PEM text".to_string())?;
+    let key_der = ["PRIVATE KEY", "EC PRIVATE KEY", "RSA PRIVATE KEY"]
+        .iter()
+        .find_map(|label| pem_blocks(key_text, label).into_iter().next())
+        .ok_or_else(|| "tunnel TLS key holds no PRIVATE KEY block".to_string())?;
+    let key = PrivateKeyDer::try_from(key_der)
+        .map_err(|_| "tunnel TLS key is not a recognizable private key".to_string())?;
+    // The workspace lock carries two crypto providers (aws-lc-rs and
+    // ring, pulled in by other crates); pin this process to one
+    // explicitly so the config builder never faces an ambiguous
+    // default. If another part of the process already installed one,
+    // that one stands — both are sound.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .map_err(|error| format!("tunnel TLS configuration is unusable: {error}"))
+}
+
+/// The tunnel's TLS acceptor when the config names cert + key PEM
+/// paths; `None` for the plain-TCP posture. A half-configured pair
+/// is an error, never a silent fallback to plaintext.
+fn tunnel_acceptor(config: &DoorConfig) -> Result<Option<TlsAcceptor>, String> {
+    match (&config.tunnel_tls_cert, &config.tunnel_tls_key) {
+        (None, None) => Ok(None),
+        (Some(cert_path), Some(key_path)) => {
+            let cert_pem = std::fs::read(cert_path)
+                .map_err(|error| format!("cannot read tunnel TLS certificate {cert_path}: {error}"))?;
+            let key_pem = std::fs::read(key_path)
+                .map_err(|error| format!("cannot read tunnel TLS key {key_path}: {error}"))?;
+            let server_config = server_config_from_pem(&cert_pem, &key_pem)?;
+            Ok(Some(TlsAcceptor::from(Arc::new(server_config))))
+        }
+        _ => Err(
+            "tunnel_tls_cert and tunnel_tls_key must be set together (or both omitted)"
+                .to_string(),
+        ),
     }
 }
 
@@ -340,8 +441,11 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
     }
 }
 
-async fn handle_tunnel(state: Arc<DoorState>, stream: TcpStream) {
-    let (mut reader, mut writer) = stream.into_split();
+async fn handle_tunnel<S>(state: Arc<DoorState>, stream: S)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (mut reader, mut writer) = tokio::io::split(stream);
 
     // The first frame must be the hello, and it must arrive promptly.
     let hello = match tokio::time::timeout(HELLO_TIMEOUT, read_frame(&mut reader)).await {
@@ -519,6 +623,13 @@ async fn main() {
         eprintln!("door: config {config_path} is not valid: {error}");
         std::process::exit(1);
     });
+    let acceptor = match tunnel_acceptor(&config) {
+        Ok(acceptor) => acceptor,
+        Err(error) => {
+            eprintln!("door: {error}");
+            std::process::exit(1);
+        }
+    };
     let tunnel_listen = config.tunnel_listen.clone();
     let http_listen = config.http_listen.clone();
     let state = Arc::new(DoorState {
@@ -540,6 +651,9 @@ async fn main() {
             std::process::exit(1);
         });
     eprintln!("door: tunnel listening on {tunnel_listen}");
+    if acceptor.is_some() {
+        eprintln!("door: tunnel listener is TLS-wrapped");
+    }
     eprintln!("door: phones listening on {http_listen}");
 
     let app = Router::new()
@@ -554,7 +668,24 @@ async fn main() {
             match tunnel_listener.accept().await {
                 Ok((stream, _)) => {
                     let state = tunnel_state.clone();
-                    tokio::spawn(handle_tunnel(state, stream));
+                    match &acceptor {
+                        Some(acceptor) => {
+                            let acceptor = acceptor.clone();
+                            tokio::spawn(async move {
+                                match acceptor.accept(stream).await {
+                                    Ok(tls_stream) => {
+                                        handle_tunnel(state, tls_stream).await
+                                    }
+                                    Err(_) => {
+                                        eprintln!("door: tunnel TLS handshake failed")
+                                    }
+                                }
+                            });
+                        }
+                        None => {
+                            tokio::spawn(handle_tunnel(state, stream));
+                        }
+                    }
                 }
                 Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
             }
@@ -618,6 +749,164 @@ mod tests {
             let back: Frame = serde_json::from_str(&text).expect("deserialize");
             assert_eq!(frame, back);
         }
+    }
+
+    // Throwaway self-signed fixture (CN=localhost, SAN localhost +
+    // door.macksie.com), generated for these tests only. It is not a
+    // real key and protects nothing.
+    const TEST_CERT_PEM: &str = "-----BEGIN CERTIFICATE-----
+MIIDVTCCAj2gAwIBAgIUOyJmh4vz1h3HzJ+bOxIr9CGDcSYwDQYJKoZIhvcNAQEL
+BQAwFDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTEyODE5MTU0NVoXDTM2MTEy
+NTE5MTU0NVowFDESMBAGA1UEAwwJbG9jYWxob3N0MIIBIjANBgkqhkiG9w0BAQEF
+AAOCAQ8AMIIBCgKCAQEAoixm8EQM180WpvYLKdlr8bjeJ1IDHfwPAhoAoTMkdfmy
+/7IdtvGKvqusQe7iY+imvC9PSCXX4NeXbFNieaMA1tNPeuhb+RQyaeARYJgohHmT
+3uVw/XnM4ecDjdNKXmQcft0FyE7gkIh/NFcle7ONOPhXY09MlzNQ5PH05qVhRIji
+uWLBQZolD0yXzP6UrrvqBcnR6g/GneZyaSFbUH8wVHhTPuFJVfeKmjw7pPUJWXgN
+JSGFDZ/fuzk89gd4pFiaRk/dZ//hUi/2qTZJktYxNLgAKE8eNgngVNlMgLpoW366
+hZM1nZZe4VgASAzLyDq2Rbu99c3xMS4zc8cQCEoKywIDAQABo4GeMIGbMB0GA1Ud
+DgQWBBQmyP9KGO/EiRCLepASEZg9uL71/DAfBgNVHSMEGDAWgBQmyP9KGO/EiRCL
+epASEZg9uL71/DAmBgNVHREEHzAdgglsb2NhbGhvc3SCEGRvb3IubWFja3NpZS5j
+b20wDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCBaAwEwYDVR0lBAwwCgYIKwYB
+BQUHAwEwDQYJKoZIhvcNAQELBQADggEBAJ6zD0sIp7tG6q392icpEm9+ljywsWYk
+dlDB2QOVMoIhohaTWn+Ys3MA+IF7yfLGlU6VKP+31Q0s+2LQJSGnJN06Bn1BwGfj
+CBRMnCLVlSA2yIwfbE1bMKQRAiQ5hMTUuaB2hlFJo6MEF15B+Rt9GhqsbcwYxukZ
+UFYeDwbilXEXsV+U49ykpo54cu8hsUBt8af+dCkjV9O3bC+KhcK7CgD01RQmlAik
+RU9kUDd0mfdSdTXcFGPzOurTY6M4R1OIDLhdlSbuzL/aCbDi/7DVCUhLXV4g+KKX
+/OvVteA6W43PFu8XYHwED9tTAVbxCUk0SplTB+U6HBx4Tb7J2rfeEgM=
+-----END CERTIFICATE-----
+";
+    const TEST_KEY_PEM: &str = "-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCiLGbwRAzXzRam
+9gsp2WvxuN4nUgMd/A8CGgChMyR1+bL/sh228Yq+q6xB7uJj6Ka8L09IJdfg15ds
+U2J5owDW00966Fv5FDJp4BFgmCiEeZPe5XD9eczh5wON00peZBx+3QXITuCQiH80
+VyV7s404+FdjT0yXM1Dk8fTmpWFEiOK5YsFBmiUPTJfM/pSuu+oFydHqD8ad5nJp
+IVtQfzBUeFM+4UlV94qaPDuk9QlZeA0lIYUNn9+7OTz2B3ikWJpGT91n/+FSL/ap
+NkmS1jE0uAAoTx42CeBU2UyAumhbfrqFkzWdll7hWABIDMvIOrZFu731zfExLjNz
+xxAISgrLAgMBAAECggEAQzsHHboIXPpf1q2PqTTChD4wkrp0Il0ZV7Sx6CIMjoAK
+zefoW6w86Zi/28GNxv9vB/rQ8kcF/OdDlhvnaifCNEz72Sc04ciWsb+7VIEf4vOH
+8tLJibuRzWD43zXl0cXM7mbwe77/Z8u+eFNcbbDc7e4+RCReyxvyAEeyUF/lOASi
+fCLMuXdbZipo398nzfcFeqkrtvSjpSVb1VUL6Ld99iYIePr4EA+J6HwIi8Tbq0uc
+1LBBCQF9qQo1vz+N0EzDK21KXxWNzV5hqKxJXDzs8KPpQf4PjCH1SQBcCHyPtSeu
+enYbhhOB6sOZKjcVBl60NJfhK/DSY7xx/KuuvlsakQKBgQDSHymK5c2qmk8mSLOr
+TGhKU7S0f/t28/xOcvsm274soCD6tTz/kJI/mjS5DpOCoJHTO3FPfvcmZvLHppAk
+WWeMuWnRAfkV83E155hrxXnmL/+Wg2ydLJigxozr/wEFDmi8sbQ13Va/ddHpm/Rd
+MF7VxGZ8o+0LBn7Fz4ND/xj9iQKBgQDFlSbIgi9s4jeskwnfBKjAf5TG4H0VcbDE
+XRwtVbs2luCIGjKYiJPBcNYKq0ki/jfQgoeqsgRLg6vwzCRRAXM4a8YxXnEvWl8R
+MhpgBCi7PpqtHDCEbVqVTQ9ukQogo7tI1r1LfME9HzTBEhA92Kj2Njwgp1mgY0mt
+YkD+n/2kswKBgH8ts2RJsZEoMu32JSFybtFGFuMFb7vQ8468E32ylUnHZg648gGx
+jIOIn46+3tO6wmi62tuF+qu4tgvXqfkGUCGh/AUwj4YUwhohYmUgsqZ7uNRuGaiM
+XJk7dAJHZ2ObFBPZ7zyHCsF526Ls7RwWceArLukUAx6gQM0Ty9y1I3gZAoGBALvV
+KlSNpsZNXH4cHtM8W6z83JQgT+l19oUGu0XB7cNctcHNnfHyTP0l5uWnplS09pyr
+qou0xm5/k5LMj23PAhlOI9FFJjbNI/l19yr2aT5wqp0NYnZSez3aT2ReUBFtdhst
+wjEkPZR8uSseoAAbm6zNLGYikgruuNkywfUOZhQPAoGBAJ5kHfvJmktpHWTxD8dt
+nOpt8sMSPuMa2fowFTspGZiGKriG5gldxG7kzgbdZp29TXRK/7BR9+1DwOzJzTL4
+I3RL8zWOIYjqUccyqqdNtr/IP1eXEbDIu+B3Chz1yF42SbRCVyuvCGP/qPD1DNbk
+pvhEAhgbHmlf992qxeBrNmc7
+-----END PRIVATE KEY-----
+";
+
+    #[test]
+    fn pem_blocks_extract_only_the_named_label() {
+        let certs = pem_blocks(TEST_CERT_PEM, "CERTIFICATE");
+        assert_eq!(certs.len(), 1);
+        assert!(pem_blocks(TEST_CERT_PEM, "PRIVATE KEY").is_empty());
+        assert_eq!(pem_blocks(TEST_KEY_PEM, "PRIVATE KEY").len(), 1);
+        assert!(pem_blocks("not pem at all", "CERTIFICATE").is_empty());
+    }
+
+    #[test]
+    fn server_config_builds_from_the_fixture_pems() {
+        assert!(
+            server_config_from_pem(TEST_CERT_PEM.as_bytes(), TEST_KEY_PEM.as_bytes()).is_ok()
+        );
+        assert!(
+            server_config_from_pem(b"junk", TEST_KEY_PEM.as_bytes()).is_err()
+        );
+        assert!(
+            server_config_from_pem(TEST_CERT_PEM.as_bytes(), b"junk").is_err()
+        );
+    }
+
+    #[test]
+    fn tls_pair_must_be_complete() {
+        let base = DoorConfig {
+            tunnel_listen: "127.0.0.1:0".to_string(),
+            http_listen: "127.0.0.1:0".to_string(),
+            home_core: None,
+            cores: HashMap::new(),
+            tunnel_tls_cert: None,
+            tunnel_tls_key: None,
+        };
+        assert!(matches!(tunnel_acceptor(&base), Ok(None)));
+        let half = DoorConfig {
+            tunnel_tls_cert: Some("/nonexistent/cert.pem".to_string()),
+            ..base
+        };
+        assert!(tunnel_acceptor(&half).is_err());
+    }
+
+    #[tokio::test]
+    async fn tls_tunnel_carries_a_hello_frame() {
+        use rustls::{ClientConfig, RootCertStore};
+        use tokio_rustls::TlsConnector;
+
+        let server_config =
+            server_config_from_pem(TEST_CERT_PEM.as_bytes(), TEST_KEY_PEM.as_bytes())
+                .expect("fixture server config");
+        let acceptor = TlsAcceptor::from(Arc::new(server_config));
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.expect("accept");
+            let mut tls = acceptor.accept(socket).await.expect("server handshake");
+            let frame = read_frame(&mut tls).await.expect("read hello");
+            write_frame(&mut tls, &Frame::Welcome).await.expect("write welcome");
+            frame
+        });
+
+        let mut roots = RootCertStore::empty();
+        let fixture = pem_blocks(TEST_CERT_PEM, "CERTIFICATE")
+            .into_iter()
+            .next()
+            .expect("fixture cert der");
+        roots
+            .add(CertificateDer::from(fixture))
+            .expect("fixture cert is a valid root");
+        let client_config = ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let connector = TlsConnector::from(Arc::new(client_config));
+        let tcp = TcpStream::connect(address).await.expect("tcp connect");
+        let name = rustls::pki_types::ServerName::try_from("localhost")
+            .expect("server name")
+            .to_owned();
+        let mut tls = connector
+            .connect(name, tcp)
+            .await
+            .expect("client handshake");
+        write_frame(
+            &mut tls,
+            &Frame::Hello {
+                core_id: "test-core".to_string(),
+                credential: "test-credential".to_string(),
+                version: 1,
+            },
+        )
+        .await
+        .expect("write hello");
+        let reply = read_frame(&mut tls).await.expect("read welcome");
+        assert_eq!(reply, Some(Frame::Welcome));
+        let seen = server.await.expect("server task");
+        assert_eq!(
+            seen,
+            Some(Frame::Hello {
+                core_id: "test-core".to_string(),
+                credential: "test-credential".to_string(),
+                version: 1,
+            })
+        );
     }
 
     #[test]

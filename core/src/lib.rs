@@ -238,6 +238,7 @@ async fn start_inner(
 
     let door_address = config.door_address.clone();
     let door_credential_path = config.door_credential_path.clone();
+    let door_tls = config.door_tls;
     let door_local_base = format!(
         "http://{}:{}",
         config.listen_address, config.listen_port
@@ -365,6 +366,7 @@ async fn start_inner(
         match door::load_or_create_credential(&state_dir_path, door_credential_path.as_deref()) {
             Ok(credential) => door::spawn_door_tunnel(
                 door_address,
+                door_tls,
                 bound.state().identity.identity.clone(),
                 credential,
                 door_local_base,
