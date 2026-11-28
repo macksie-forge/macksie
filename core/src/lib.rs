@@ -16,6 +16,7 @@ pub mod personal_node;
 pub mod continuity;
 pub mod crypto;
 pub mod device;
+pub mod door;
 pub mod error;
 pub mod event_delivery;
 pub mod federation;
@@ -234,6 +235,14 @@ async fn start_inner(
         mesh::spawn_mesh_pruner(mesh_peers.clone());
     }
 
+    let door_address = config.door_address.clone();
+    let door_credential_path = config.door_credential_path.clone();
+    let door_local_base = format!(
+        "http://{}:{}",
+        config.listen_address, config.listen_port
+    );
+    let state_dir_path = paths::state_dir(base_dir_ref)?;
+
     let mesh_enabled = config.mesh_enabled;
     let mesh_lan_enabled = config.lan_enabled;
     let mesh_lan_port = config.lan_port;
@@ -297,7 +306,7 @@ async fn start_inner(
         sibling_cache.clone(),
         mesh_peers,
         auth,
-        Some(paths::state_dir(base_dir_ref)?),
+        Some(state_dir_path.clone()),
     )
     .await?;
 
@@ -349,6 +358,18 @@ async fn start_inner(
 
     if mesh_enabled {
         server::spawn_mesh_relay(bound.state(), mesh_relay_port);
+    }
+
+    if let Some(door_address) = door_address {
+        match door::load_or_create_credential(&state_dir_path, door_credential_path.as_deref()) {
+            Ok(credential) => door::spawn_door_tunnel(
+                door_address,
+                bound.state().identity.identity.clone(),
+                credential,
+                door_local_base,
+            ),
+            Err(error) => eprintln!("Door tunnel disabled: {error}"),
+        }
     }
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);

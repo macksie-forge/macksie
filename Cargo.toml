@@ -5,4 +5,5 @@ members = [
     "macksie-node-api",
     "macksie-node-bin",
     "linux-app",
+    "door",
 ]

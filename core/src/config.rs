@@ -40,6 +40,21 @@ pub struct CoreConfig {
     #[serde(default)]
     pub public_address: Option<String>,
 
+    /// Address (host:port) of the door relay's tunnel listener. When
+    /// set, this Core opens a persistent outbound tunnel to the door
+    /// so phones can reach it from anywhere without the Core's data
+    /// ever living in the cloud (see `door.rs`). Unset means no
+    /// tunnel: the Core serves locally only, exactly as before.
+    #[serde(default)]
+    pub door_address: Option<String>,
+
+    /// Path of the door tunnel credential file, relative to the Core
+    /// state dir (an absolute path is used as given). Defaults to
+    /// `door-credential` in the state dir; the file is generated on
+    /// first use at mode 0600.
+    #[serde(default)]
+    pub door_credential_path: Option<String>,
+
     /// Whether to broadcast and listen for other Cores on the local
     /// network (see `mesh.rs`) — the piece that lets two nearby identities
     /// find and message each other with no Directory and no wider internet
@@ -116,6 +131,8 @@ impl Default for CoreConfig {
             lan_tls_private_key_path: None,
             directory_url: None,
             public_address: None,
+            door_address: None,
+            door_credential_path: None,
             mesh_enabled: default_mesh_enabled(),
             mesh_relay_port: default_mesh_relay_port(),
             mesh_announce_address: default_mesh_announce_address(),
@@ -202,6 +219,17 @@ impl CoreConfig {
                 "non-loopback LAN listeners require TLS certificate and private key material"
                     .to_string(),
             );
+        }
+        if let Some(address) = &self.door_address {
+            let address = address.trim();
+            if address.is_empty() || !address.contains(':') {
+                return Err(
+                    "door_address must be a host:port address for the door relay".to_string(),
+                );
+            }
+        }
+        if self.door_credential_path.is_some() && self.door_address.is_none() {
+            return Err("door_credential_path requires door_address to be set".to_string());
         }
         if let Some(address) = &self.public_address {
             validate_base_url(address, false, "public_address")?;
