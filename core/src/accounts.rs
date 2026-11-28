@@ -16,6 +16,12 @@
 //!   never yields a session on its own — the session issued at the end of
 //!   activation belongs to the password set in that same step, exactly as
 //!   if the owner had immediately logged in with it.
+//! - The **tongue** (PLAN.md §5): the first question of the entry
+//!   ritual — "How do you speak?" — asked in the antechamber before
+//!   the three gifts. One of the seven codes in [`TONGUES`] (six real
+//!   languages + Selwa, the invented one), set by the member on their
+//!   own account while entering; `None` until they answer. It rides
+//!   the account record and is reported by `GET /api/v1/accounts/me`.
 //! - Sessions are opaque server-side tokens, not JWTs: a 15-minute access
 //!   token and a refresh token in a family with a 30-day absolute / 7-day
 //!   idle life. Only SHA-256 hashes are stored. Every refresh burns the
@@ -82,6 +88,16 @@ const ARGON_PARALLELISM: u32 = 1;
 
 const PASSWORD_MIN_CHARS: usize = 12;
 const PASSWORD_MAX_CHARS: usize = 128;
+
+/// The seven tongues of the kingdom (PLAN.md §5): six real languages
+/// and Selwa, the invented one, always last. The codes are the wire
+/// shape; the app holds each tongue's own name for itself.
+pub const TONGUES: [&str; 7] = ["en", "es", "fr", "de", "pt", "ja", "selwa"];
+
+/// Whether a code names one of the seven tongues.
+pub fn is_tongue(code: &str) -> bool {
+    TONGUES.contains(&code)
+}
 
 /// Words no password may be, however capitalized (brief §4.2: a bundled
 /// common-password list plus the context words — the service name, the
@@ -218,6 +234,10 @@ struct Account {
     /// Base64 X.509 SubjectPublicKeyInfo of the device EC key, as the app
     /// sent it at activation. Refresh signatures verify against this.
     device_pubkey: Option<String>,
+    /// The member's answer to "How do you speak?" — one of [`TONGUES`],
+    /// `None` until the entry ritual's first question is answered.
+    #[serde(default)]
+    tongue: Option<String>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -415,6 +435,7 @@ impl AccountsStore {
             password_hash: None,
             backup_email: None,
             device_pubkey: None,
+            tongue: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -516,6 +537,37 @@ impl AccountsStore {
                 )
             })
             .collect()
+    }
+
+    // ---- The tongue (the entry ritual's first question) ----
+
+    /// The member's chosen tongue: `None` if the account does not
+    /// exist, `Some(None)` while "How do you speak?" is still
+    /// unanswered, `Some(Some(code))` once it is.
+    pub fn tongue(&self, name: &str) -> Option<Option<String>> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).map(|account| account.tongue.clone())
+    }
+
+    /// Records the member's own answer to "How do you speak?". The
+    /// code must be one of [`TONGUES`]; anything else is a policy
+    /// refusal naming the seven, safe to show the owner verbatim.
+    pub fn set_tongue(&self, name: &str, tongue: &str, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let tongue = tongue.trim().to_ascii_lowercase();
+        if !is_tongue(&tongue) {
+            return Err(AccountsError::Policy(format!(
+                "Unknown tongue '{tongue}'; the tongues are {}",
+                TONGUES.join(", ")
+            )));
+        }
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.tongue = Some(tongue);
+        data.audit(now, "account.tongue_set", &name, &name, "set");
+        self.save(&data)?;
+        Ok(())
     }
 
     // ---- The door itself ----
@@ -1273,5 +1325,48 @@ mod tests {
         assert!(check_password_policy("Klaus", "dame").is_err());
         assert!(check_password_policy("dame", "dame").is_err());
         assert!(check_password_policy("a long and winding passphrase", "dame").is_ok());
+    }
+
+    #[test]
+    fn tongue_starts_unspoken_and_a_valid_code_sticks() {
+        let (_dir, store) = temp_store();
+        let now = 5_000_000;
+        let _ = activate_fully(&store, now);
+        // Unanswered until the member speaks: the account exists, the
+        // tongue does not. A stranger's name has neither.
+        assert_eq!(store.tongue("dame"), Some(None));
+        assert_eq!(store.tongue("nobody"), None);
+        store.set_tongue("dame", "es", now).expect("set tongue");
+        assert_eq!(store.tongue("dame"), Some(Some("es".to_string())));
+        // Every one of the seven is accepted, Selwa last and included.
+        for code in TONGUES {
+            store.set_tongue("dame", code, now).expect("set tongue");
+            assert_eq!(store.tongue("dame"), Some(Some(code.to_string())));
+        }
+    }
+
+    #[test]
+    fn tongue_refuses_unknown_codes_and_leaves_other_members_alone() {
+        let (dir, store) = temp_store();
+        let now = 5_100_000;
+        let _ = activate_fully(&store, now);
+        store.seed_account("knight", now).expect("seed knight");
+        assert!(matches!(
+            store.set_tongue("dame", "klingon", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.set_tongue("dame", "", now),
+            Err(AccountsError::Policy(_))
+        ));
+        // A refused code writes nothing.
+        assert_eq!(store.tongue("dame"), Some(None));
+        store.set_tongue("dame", "selwa", now).expect("set tongue");
+        // Dame's answer is hers alone.
+        assert_eq!(store.tongue("knight"), Some(None));
+        assert_eq!(store.tongue("dame"), Some(Some("selwa".to_string())));
+        // And it survives a reload from disk.
+        let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
+        assert_eq!(reloaded.tongue("dame"), Some(Some("selwa".to_string())));
     }
 }
