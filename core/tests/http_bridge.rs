@@ -680,6 +680,9 @@ async fn chronicle_persists_acore_restart() {
     {
         let core = common::TestCore::spawn_in_dir(state_path.clone()).await;
         let session_id = establish_real_session(&core, &client).await;
+        // Chronicle reads are bound to the session's identity, so read
+        // as the Core's real identity — never a hardcoded name.
+        let identity = get_identity(&core).await;
 
         event_id = format!("evt-{}", uuid::Uuid::new_v4());
         event_title = "Won the Kingdom Kart Grand Prix".to_string();
@@ -729,7 +732,7 @@ async fn chronicle_persists_acore_restart() {
             "session_id": session_id,
             "game": "kingdom",
             "payload": {
-                "identity": "maxwell@macksie.com",
+                "identity": identity,
                 "limit": 10
             }
         });
@@ -754,13 +757,16 @@ async fn chronicle_persists_acore_restart() {
     {
         let core = common::TestCore::spawn_in_dir(state_path.clone()).await;
         let session_id = establish_real_session(&core, &client).await;
+        // Chronicle reads are bound to the session's identity, so read
+        // as the Core's real identity — never a hardcoded name.
+        let identity = get_identity(&core).await;
 
         let read_envelope = json!({
             "bridge_version": BRIDGE_VERSION,
             "session_id": session_id,
             "game": "kingdom",
             "payload": {
-                "identity": "maxwell@macksie.com",
+                "identity": identity,
                 "limit": 10
             }
         });
@@ -1045,6 +1051,9 @@ async fn chronicle_read_filters_and_orders() {
     let core = common::TestCore::spawn().await;
     let client = reqwest::Client::new();
     let session_id = establish_real_session(&core, &client).await;
+    // Chronicle reads are bound to the session's identity, so read
+    // as the Core's real identity — never a hardcoded name.
+    let identity = get_identity(&core).await;
 
     // Publish three events: two game.victory, one social.friend.
     for (i, (event_type, title)) in [
@@ -1084,7 +1093,7 @@ async fn chronicle_read_filters_and_orders() {
         "session_id": session_id,
         "game": "kingdom",
         "payload": {
-            "identity": "maxwell@macksie.com",
+            "identity": identity,
             "limit": 10
         }
     });
@@ -1107,7 +1116,7 @@ async fn chronicle_read_filters_and_orders() {
         "session_id": session_id,
         "game": "kingdom",
         "payload": {
-            "identity": "maxwell@macksie.com",
+            "identity": identity,
             "event_type": "game.victory",
             "limit": 10
         }
