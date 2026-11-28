@@ -149,6 +149,14 @@ async fn entry_state(
         .seeds
         .entry_state(&member)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // The placement rides along once it exists (it is written at
+    // the third answer, on the completed set): the app speaks the
+    // sentence on the "The door opens." beat and lights the first
+    // spaces on the butterfly home.
+    let placement = match state.seeds.completed_for(&member) {
+        Ok(Some(set)) => set.placement,
+        _ => None,
+    };
     let (answered, total) = match state.seeds.pending_for(&member) {
         Ok(Some(set)) => (set.answered_count(), set.seeds.len()),
         _ => match state.seeds.completed_for(&member) {
@@ -161,6 +169,7 @@ async fn entry_state(
         "state": entry,
         "answered": answered,
         "total": total,
+        "placement": placement,
     })))
 }
 
@@ -203,6 +212,9 @@ async fn answer_seed(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    // The tongue shades the placement's centre; read it at the
+    // moment of the answer, as the member then speaks.
+    let tongue = state.accounts.tongue(&member).flatten();
     let outcome = state
         .seeds
         .answer(
@@ -211,6 +223,7 @@ async fn answer_seed(
             kind,
             &request.body,
             now,
+            tongue.as_deref(),
             &state.plaza,
             &state.device_keys,
         )

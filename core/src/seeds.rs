@@ -139,6 +139,12 @@ pub struct SeedSet {
     #[serde(default)]
     pub boards: Vec<SeedBoard>,
     pub entered_at_unix: Option<u64>,
+    /// The member's placement, written at the same moment
+    /// `entered_at_unix` is set (see the placement section below).
+    /// Sets completed before placement existed load unplaced —
+    /// placement happens at entry, never retroactively.
+    #[serde(default)]
+    pub placement: Option<Placement>,
 }
 
 impl SeedSet {
@@ -281,6 +287,7 @@ impl SeedStore {
                 .collect(),
             boards: Vec::new(),
             entered_at_unix: None,
+            placement: None,
         };
         sets.push(set.clone());
         self.save(&sets)?;
@@ -335,6 +342,7 @@ impl SeedStore {
         kind: AnswerKind,
         body: &str,
         answered_at_unix: u64,
+        tongue: Option<&str>,
         plaza: &PlazaStore,
         keys: &DeviceKeys,
     ) -> AppResult<AnswerOutcome> {
@@ -414,6 +422,10 @@ impl SeedStore {
             .ok_or_else(|| "The waiting set vanished".to_string())?;
         set.boards = boards;
         set.entered_at_unix = Some(answered_at_unix);
+        if set.placement.is_none() {
+            let placement = compute_placement(set, tongue, answered_at_unix);
+            set.placement = Some(placement);
+        }
         let entered = set.clone();
         self.save(&sets)?;
         Ok(AnswerOutcome {
@@ -483,6 +495,261 @@ fn found_board(
         keys,
     )?;
     Ok(topic.topic_id)
+}
+
+// ---------------------------------------------------------------------------
+// Placement — the third step of the door
+// ---------------------------------------------------------------------------
+//
+// Canon (PLAN.md §2, EXPANSION §6): after the tongue and the three
+// gifts, the newcomer is PLACED in their butterfly, Sorting-Hat
+// style. Placement is the moment the butterfly takes its first
+// shape — which spaces wake first. It never locks anything (every
+// space can be woken by use; placement only chooses the order),
+// never ranks members against each other (leans are a shape, not
+// a score, and no numbers are shown to anyone), and never changes
+// after entry (the seeds law: one set of answers, once). It is
+// computed from the member's own three answers and tongue —
+// nothing else: no behaviour, no metadata, no inviter influence.
+//
+// The mechanism — "the three answers lean" — reads each answer
+// with a small, published, hand-kept word-list per gift. Never a
+// model, never a hidden score: the lists below ARE the sorting,
+// printed where anyone can read them.
+//
+// *** THE WORD-LISTS ARE DRAFTS. *** They were drafted on
+// 2026-11-28 from the founding seed texts (SEEDING.md §6) while
+// the founder was away; striking and extending them is his work,
+// and the lean code is built so that editing a list is the whole
+// change. The space table (`lean_space`) is likewise a draft: it
+// names the spaces the leans wake first, in the grid's own
+// numbering (1–16 the left wing, 17–32 the right, 33 the centre —
+// the centre is never assigned; the tongue only shades it).
+
+/// One member's placement, written once at the third answer and
+/// carried on the completed seed set.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Placement {
+    pub member: String,
+    /// The three leans, in gift order (time, talent, treasure).
+    /// Time: `keeping` | `making`. Talent: `hands` | `words` |
+    /// `numbers`. Treasure: `coin` | `made` | `hours`.
+    pub leaning: Vec<String>,
+    /// Up to three space ids (grid numbering) that wake first, in
+    /// gift order, duplicates removed.
+    pub first_spaces: Vec<u32>,
+    /// The centre's shade: `selwa` for the member who speaks the
+    /// invented tongue, `gold` for everyone else. Purely cosmetic,
+    /// deliberately — the centre stays open for all.
+    pub centre_shade: String,
+    /// The one sentence spoken at placement, made from the leans
+    /// by the fixed template in `placement_sentence` — the same
+    /// three slots for everyone, so the ritual reads the same for
+    /// everyone and nobody is ranked by it.
+    pub sentence: String,
+    pub placed_at_unix: u64,
+}
+
+// DRAFT word-lists (founder strikes/extends). Drafted from the
+// founding TIME declaration: "I mend what breaks, I carry what is
+// heavy, I come when I am called."
+const TIME_KEEPING_WORDS: &[&str] = &[
+    "mend", "mends", "mending", "carry", "carries", "carrying", "tend", "tends", "tending",
+    "watch", "watches", "watching", "stay", "stays", "staying", "hold", "holds", "holding",
+    "keep", "keeps", "keeping", "guard", "guards", "guarding", "care", "cares", "caring",
+    "listen", "listens", "listening", "serve", "serves", "serving", "wait", "waits", "waiting",
+    "called", "sit", "sits", "sitting",
+];
+const TIME_MAKING_WORDS: &[&str] = &[
+    "build", "builds", "building", "built", "make", "makes", "making", "made", "start",
+    "starts", "starting", "plant", "plants", "planting", "open", "opens", "opening", "raise",
+    "raises", "raising", "create", "creates", "creating", "grow", "grows", "growing", "launch",
+    "launches", "write", "writes", "writing", "teach", "teaches", "teaching",
+];
+
+// DRAFT. The founding TALENT declaration: "Machines, games, broken
+// things — I take them apart, and they work again."
+const TALENT_HANDS_WORDS: &[&str] = &[
+    "fix", "fixes", "fixing", "fixed", "repair", "repairs", "repairing", "build", "builds",
+    "building", "built", "make", "makes", "making", "made", "hands", "hand", "craft",
+    "machine", "machines", "engine", "engines", "motor", "motors", "car", "cars", "truck",
+    "trucks", "wood", "metal", "tool", "tools", "cook", "cooks", "cooking", "bake", "bakes",
+    "baking", "sew", "sews", "sewing", "paint", "paints", "painting", "garden", "gardens",
+    "gardening", "weld", "welds", "solder", "apart",
+];
+const TALENT_WORDS_WORDS: &[&str] = &[
+    "write", "writes", "writing", "written", "sing", "sings", "singing", "song", "songs",
+    "speak", "speaks", "speaking", "tell", "tells", "telling", "story", "stories", "teach",
+    "teaches", "teaching", "read", "reads", "reading", "book", "books", "poem", "poems",
+    "poetry", "music", "language", "languages", "translate", "translates", "voice",
+];
+const TALENT_NUMBERS_WORDS: &[&str] = &[
+    "count", "counts", "counting", "number", "numbers", "math", "code", "codes", "coding",
+    "program", "programs", "programming", "computer", "computers", "system", "systems",
+    "data", "measure", "measures", "measuring", "budget", "budgets", "plan", "plans",
+    "planning", "organize", "organizes", "organizing", "schedule", "schedules", "ledger",
+    "accounting", "reckon", "reckons", "reckoning",
+];
+
+// DRAFT. The founding TREASURE declaration: "Three dollars of my
+// own coin — real coin, on the chain — is planted first."
+const TREASURE_COIN_WORDS: &[&str] = &[
+    "coin", "coins", "bitcoin", "btc", "sats", "sat", "money", "dollar", "dollars", "cash",
+    "gold", "silver", "fund", "funds", "savings", "save", "saved", "saving",
+];
+const TREASURE_MADE_WORDS: &[&str] = &[
+    "made", "make", "makes", "built", "build", "builds", "carved", "carve", "painted",
+    "paint", "drew", "drawn", "written", "wrote", "grown", "grew", "baked", "sewn", "crafted",
+    "craft", "handmade", "forged", "cooked", "sew",
+];
+const TREASURE_HOURS_WORDS: &[&str] = &[
+    "hour", "hours", "time", "day", "days", "week", "weeks", "month", "months", "year",
+    "years", "morning", "mornings", "evening", "evenings", "weekend", "weekends", "saturday",
+    "saturdays", "sunday", "sundays",
+];
+
+/// Count how many distinct list words appear as whole tokens in
+/// the text. Tokenising is deliberately crude: lowercase, split on
+/// anything that is not a letter or a digit, compare whole tokens.
+/// The lists carry their own inflections (mend / mends / mending)
+/// so no stemming is needed — what the list does not name, the
+/// lean does not see.
+fn count_list_hits(text: &str, list: &[&str]) -> usize {
+    let tokens: std::collections::HashSet<String> = text
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .map(str::to_string)
+        .collect();
+    list.iter().filter(|word| tokens.contains(**word)).count()
+}
+
+/// Pick the lean with the most hits. Ties — including no hits at
+/// all — go to the kind listed first: the order of the kinds is
+/// part of the published rule, not an accident of the code.
+fn pick_lean<'a>(text: &str, kinds: &[(&'a str, &[&str])]) -> &'a str {
+    let mut best = kinds[0].0;
+    let mut best_hits = count_list_hits(text, kinds[0].1);
+    for (name, list) in &kinds[1..] {
+        let hits = count_list_hits(text, list);
+        if hits > best_hits {
+            best = name;
+            best_hits = hits;
+        }
+    }
+    best
+}
+
+/// DRAFT — the space each lean wakes first, in the grid's
+/// numbering (1–16 left wing, 17–32 right wing, 33 the centre,
+/// never assigned). Anchored where the grid already has names:
+/// 1 is TALK, 2 is MAIL. Keeping leans left (the wing of care),
+/// making leans right (the wing of making), per the design.
+fn lean_space(gift: Gift, lean: &str) -> u32 {
+    match (gift, lean) {
+        (Gift::Time, "keeping") => 1, // TALK — the care wing's first space
+        (Gift::Time, _) => 17,        // the making wing's first cell
+        (Gift::Talent, "hands") => 18, // the Forge side of the right wing
+        (Gift::Talent, "words") => 2, // MAIL — letters are words
+        (Gift::Talent, _) => 19,      // the Bank/Tablet side
+        (Gift::Treasure, "coin") => 20, // the Bank side
+        (Gift::Treasure, "made") => 18, // the Forge side (dedupes with hands)
+        (Gift::Treasure, _) => 5,     // hours — the care wing (Benevolence)
+    }
+}
+
+/// The one placement sentence, from the fixed template: the same
+/// three slots every time, so the ritual reads the same for
+/// everyone. The wing is decided by where the first spaces sit —
+/// left wing cells are 1–16, right wing 17–32.
+fn placement_sentence(leaning: &[String], first_spaces: &[u32]) -> String {
+    let time = match leaning[0].as_str() {
+        "keeping" => "keep",
+        _ => "build",
+    };
+    let talent = match leaning[1].as_str() {
+        "hands" => "your hands make",
+        "words" => "your words carry",
+        _ => "your numbers stand",
+    };
+    let treasure = match leaning[2].as_str() {
+        "coin" => "is coin",
+        "made" => "is a thing made",
+        _ => "is hours",
+    };
+    let left = first_spaces.iter().filter(|space| **space <= 16).count();
+    let right = first_spaces.len() - left;
+    let wing = if right > left {
+        "The butterfly wakes on its right wing."
+    } else if left > right {
+        "The butterfly wakes on its left wing."
+    } else {
+        "The butterfly wakes with both wings open."
+    };
+    format!("Your hours {time}, {talent}, your treasure {treasure}. {wing}")
+}
+
+/// Read a completed set's three answers and write its placement.
+/// Only text answers are read: an audio or video answer leans
+/// nowhere the lists can see, so it contributes its gift's first
+/// kind by the tie rule. (A transcript for a media answer is a
+/// kindness the member may add, per the design — never an
+/// analysis run on their voice.)
+pub fn compute_placement(set: &SeedSet, tongue: Option<&str>, placed_at_unix: u64) -> Placement {
+    let answer_text = |gift: Gift| -> String {
+        set.seeds
+            .iter()
+            .find(|seed| seed.gift == gift)
+            .and_then(|seed| seed.answer.as_ref())
+            .filter(|answer| answer.kind == AnswerKind::Text)
+            .map(|answer| answer.body.clone())
+            .unwrap_or_default()
+    };
+    let leaning = vec![
+        pick_lean(
+            &answer_text(Gift::Time),
+            &[("keeping", TIME_KEEPING_WORDS), ("making", TIME_MAKING_WORDS)],
+        )
+        .to_string(),
+        pick_lean(
+            &answer_text(Gift::Talent),
+            &[
+                ("hands", TALENT_HANDS_WORDS),
+                ("words", TALENT_WORDS_WORDS),
+                ("numbers", TALENT_NUMBERS_WORDS),
+            ],
+        )
+        .to_string(),
+        pick_lean(
+            &answer_text(Gift::Treasure),
+            &[
+                ("coin", TREASURE_COIN_WORDS),
+                ("made", TREASURE_MADE_WORDS),
+                ("hours", TREASURE_HOURS_WORDS),
+            ],
+        )
+        .to_string(),
+    ];
+    let mut first_spaces: Vec<u32> = Vec::new();
+    for (gift, lean) in Gift::all().into_iter().zip(leaning.iter()) {
+        let space = lean_space(gift, lean);
+        if !first_spaces.contains(&space) {
+            first_spaces.push(space);
+        }
+    }
+    let sentence = placement_sentence(&leaning, &first_spaces);
+    Placement {
+        member: set.invitee.clone(),
+        leaning,
+        first_spaces,
+        centre_shade: if tongue == Some("selwa") {
+            "selwa".to_string()
+        } else {
+            "gold".to_string()
+        },
+        sentence,
+        placed_at_unix,
+    }
 }
 
 fn require_name(value: &str, label: &str) -> AppResult<()> {
@@ -628,6 +895,7 @@ mod tests {
                     AnswerKind::Text,
                     "not mine",
                     11,
+                    None,
                     &rig.plaza,
                     &rig.keys,
                 )
@@ -642,6 +910,7 @@ mod tests {
                 AnswerKind::Text,
                 "My hours go to the garden.",
                 12,
+                None,
                 &rig.plaza,
                 &rig.keys,
             )
@@ -658,6 +927,7 @@ mod tests {
                     AnswerKind::Text,
                     "again",
                     13,
+                    None,
                     &rig.plaza,
                     &rig.keys,
                 )
@@ -671,6 +941,7 @@ mod tests {
                 AnswerKind::Text,
                 "My hands mend fences.",
                 14,
+                None,
                 &rig.plaza,
                 &rig.keys,
             )
@@ -683,6 +954,7 @@ mod tests {
                 AnswerKind::Text,
                 "My treasure is my grandmother's songs.",
                 15,
+                None,
                 &rig.plaza,
                 &rig.keys,
             )
@@ -721,6 +993,7 @@ mod tests {
                     AnswerKind::Text,
                     "an answer",
                     11,
+                    None,
                     &rig.plaza,
                     &rig.keys,
                 )
@@ -735,6 +1008,7 @@ mod tests {
                     AnswerKind::Text,
                     "an answer",
                     13,
+                    None,
                     &rig.plaza,
                     &rig.keys,
                 )
@@ -759,5 +1033,127 @@ mod tests {
             EntryState::Seeded
         );
         assert_eq!(reloaded.pending_for("dame").unwrap().unwrap().seeds.len(), 3);
+    }
+
+    #[test]
+    fn placement_is_written_at_the_third_answer() {
+        let rig = rig();
+        let set = rig.seeds.plant("knight", "dame", drafts(), 10).unwrap();
+        let bodies = [
+            "I will mend what breaks and carry what is heavy. I stay, I tend, I watch.",
+            "I fix machines and build engines with my hands.",
+            "Three dollars of my own coin \u{2014} bitcoin, planted first in the bank.",
+        ];
+        let mut last = None;
+        for (seed, body) in set.seeds.iter().zip(bodies) {
+            last = Some(
+                rig.seeds
+                    .answer(
+                        "dame",
+                        &seed.seed_id,
+                        AnswerKind::Text,
+                        body,
+                        20,
+                        Some("selwa"),
+                        &rig.plaza,
+                        &rig.keys,
+                    )
+                    .unwrap(),
+            );
+        }
+        let outcome = last.unwrap();
+        assert_eq!(outcome.state, EntryState::Entered);
+        let placement = outcome.set.placement.expect("placement written at entry");
+        assert_eq!(placement.member, "dame");
+        assert_eq!(placement.leaning, vec!["keeping", "hands", "coin"]);
+        assert_eq!(placement.first_spaces, vec![1, 18, 20]);
+        assert_eq!(placement.centre_shade, "selwa");
+        assert_eq!(
+            placement.sentence,
+            "Your hours keep, your hands make, your treasure is coin. The butterfly wakes on its right wing."
+        );
+        assert_eq!(placement.placed_at_unix, 20);
+
+        // It persists on the completed set.
+        let completed = rig.seeds.completed_for("dame").unwrap().unwrap();
+        assert_eq!(completed.placement, Some(placement));
+    }
+
+    #[test]
+    fn placement_leans_the_other_way() {
+        let rig = rig();
+        let set = rig.seeds.plant("knight", "dame", drafts(), 10).unwrap();
+        let bodies = [
+            "I build and start things. I plant orchards and open doors.",
+            "I write songs and tell stories; my voice carries what I know.",
+            "My treasure is my hours \u{2014} Saturday mornings, every week.",
+        ];
+        let mut last = None;
+        for (seed, body) in set.seeds.iter().zip(bodies) {
+            last = Some(
+                rig.seeds
+                    .answer(
+                        "dame",
+                        &seed.seed_id,
+                        AnswerKind::Text,
+                        body,
+                        20,
+                        Some("en"),
+                        &rig.plaza,
+                        &rig.keys,
+                    )
+                    .unwrap(),
+            );
+        }
+        let placement = last.unwrap().set.placement.expect("placement");
+        assert_eq!(placement.leaning, vec!["making", "words", "hours"]);
+        assert_eq!(placement.first_spaces, vec![17, 2, 5]);
+        assert_eq!(placement.centre_shade, "gold");
+        assert_eq!(
+            placement.sentence,
+            "Your hours build, your words carry, your treasure is hours. The butterfly wakes on its left wing."
+        );
+    }
+
+    #[test]
+    fn placement_with_no_list_words_takes_the_first_kinds() {
+        // The tie rule is published, not accidental: no hits at all
+        // still places the member, on each gift's first kind.
+        let rig = rig();
+        let set = rig.seeds.plant("knight", "dame", drafts(), 10).unwrap();
+        let mut last = None;
+        for seed in &set.seeds {
+            last = Some(
+                rig.seeds
+                    .answer(
+                        "dame",
+                        &seed.seed_id,
+                        AnswerKind::Text,
+                        "an answer",
+                        20,
+                        None,
+                        &rig.plaza,
+                        &rig.keys,
+                    )
+                    .unwrap(),
+            );
+        }
+        let placement = last.unwrap().set.placement.expect("placement");
+        assert_eq!(placement.leaning, vec!["keeping", "hands", "coin"]);
+        assert_eq!(placement.first_spaces, vec![1, 18, 20]);
+        assert_eq!(placement.centre_shade, "gold");
+    }
+
+    #[test]
+    fn sets_written_before_placement_load_unplaced() {
+        // A seeds.json from before placement existed: no
+        // `placement` key at all. It must load, unplaced.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("seeds.json");
+        let text = r#"{"items":[{"protocol_version":1,"set_id":"set-1","inviter":"knight","invitee":"dame","planted_at_unix":10,"seeds":[{"seed_id":"s1","gift":"time","declaration":"d","question":"q","answer":{"kind":"text","body":"b","answered_at_unix":11}},{"seed_id":"s2","gift":"talent","declaration":"d","question":"q","answer":{"kind":"text","body":"b","answered_at_unix":11}},{"seed_id":"s3","gift":"treasure","declaration":"d","question":"q","answer":{"kind":"text","body":"b","answered_at_unix":11}}],"boards":[],"entered_at_unix":11}]}"#;
+        fs::write(&path, text).unwrap();
+        let store = SeedStore::load_from_path(path).expect("loads");
+        let set = store.completed_for("dame").unwrap().unwrap();
+        assert!(set.placement.is_none());
     }
 }
