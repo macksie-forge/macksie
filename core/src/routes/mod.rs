@@ -42,5 +42,6 @@ pub mod sentinel;
 pub mod treasury;
 pub mod signup;
 pub mod system;
+pub mod table;
 
 pub mod patronage;

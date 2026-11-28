@@ -135,6 +135,11 @@ pub(crate) struct AppState {
     /// The Talk media store: the voice notes' recordings, held
     /// beside the messages that carry them (see `crate::messages`).
     pub(crate) talk_media: crate::messages::TalkMediaStore,
+    /// The Round Table store: the commons court's seats, cases,
+    /// and public ledger (see `crate::table`). Loaded here,
+    /// beside the Talk stores — the court sits next to the
+    /// conversation it judges.
+    pub(crate) table: crate::table::TableStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -242,6 +247,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load Talk messages store: {error}"))?;
     let talk_media = crate::messages::load_talk_media_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Talk media store: {error}"))?;
+    let table = crate::table::load_table_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load Round Table store: {error}"))?;
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
     let treasury = crate::value::load_value_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
@@ -321,6 +328,7 @@ pub async fn bind(
         seeds,
         talk_messages,
         talk_media,
+        table,
         network,
         federation,
         sibling_cache,
@@ -622,6 +630,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::seeds::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
+        .merge(routes::table::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
@@ -667,6 +676,12 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   and download — is the same shape: one exact path (the media
 ///   id rides as a query parameter), its own credential, and the
 ///   same fail-closed rule for anything longer.
+/// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
+///   `/api/v1/table/vote` — the Round Table: every handler
+///   resolves the member from the accounts access token and acts
+///   only as that member (see `routes::table`), so these routes
+///   carry their own credential too. Exact paths only, the same
+///   fail-closed rule for anything longer.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -685,6 +700,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/tongue"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
+            | "/api/v1/table"
+            | "/api/v1/table/seat"
+            | "/api/v1/table/flag"
+            | "/api/v1/table/vote"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -1090,6 +1109,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-talk-media-test-{suffix}")),
             )
             .expect("test talk media store"),
+            table: crate::table::TableStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-table-test-{suffix}.json")),
+            )
+            .expect("test table store"),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )
@@ -1396,6 +1419,10 @@ mod tests {
             "/api/v1/seeds/some-seed-id/answer",
             "/api/v1/talk",
             "/api/v1/talk/media",
+            "/api/v1/table",
+            "/api/v1/table/seat",
+            "/api/v1/table/flag",
+            "/api/v1/table/vote",
             "/api/v1/federation/messages",
             "/api/v1/federation/kin/grants",
             "/api/v1/federation/kin/revocations",
@@ -1433,6 +1460,14 @@ mod tests {
             "/api/v1/accounts/tonguex",
             "/api/v1/talk/media/extra",
             "/api/v1/talk/mediax",
+            "/api/v1/table/extra",
+            "/api/v1/tablex",
+            "/api/v1/table/seat/extra",
+            "/api/v1/table/seatx",
+            "/api/v1/table/flag/extra",
+            "/api/v1/table/flagx",
+            "/api/v1/table/vote/extra",
+            "/api/v1/table/votex",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
