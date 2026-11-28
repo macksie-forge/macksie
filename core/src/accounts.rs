@@ -352,6 +352,17 @@ impl AccountsData {
         self.accounts.iter_mut().find(|account| account.name == name)
     }
 
+    /// How many invites `name` has given, counted from the
+    /// `invited_by` record — the single counting rule the invite
+    /// path enforces and the count read reports, so the two can
+    /// never disagree.
+    fn invites_given(&self, name: &str) -> usize {
+        self.accounts
+            .iter()
+            .filter(|account| account.invited_by.as_deref() == Some(name))
+            .count()
+    }
+
     fn family(&self, family_id: &str) -> Option<&SessionFamily> {
         self.families
             .iter()
@@ -526,11 +537,7 @@ impl AccountsStore {
                 "The name '{invitee}' is already spoken for."
             )));
         }
-        let given = data
-            .accounts
-            .iter()
-            .filter(|account| account.invited_by.as_deref() == Some(inviter.as_str()))
-            .count();
+        let given = data.invites_given(&inviter);
         if given >= MAX_MEMBER_INVITES {
             return Err(AccountsError::Policy(
                 "Both of your invites are already given.".to_string(),
@@ -565,6 +572,21 @@ impl AccountsStore {
             code,
             expires_at: now.saturating_add(CODE_TTL_SECONDS),
         })
+    }
+
+    /// How much of the member's giving is spent and how much
+    /// remains: `Some((used, left))`, or `None` if the account does
+    /// not exist. Counted from the same `invited_by` record
+    /// [`AccountsStore::issue_invite`] enforces, against the same
+    /// [`MAX_MEMBER_INVITES`] cap — what a member is told is exactly
+    /// what an invite would find. The founder's CLI seeding carries
+    /// no inviter and spends nothing of anyone's giving.
+    pub fn invite_counts(&self, name: &str) -> Option<(usize, usize)> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)?;
+        let used = data.invites_given(&name);
+        Some((used, MAX_MEMBER_INVITES.saturating_sub(used)))
     }
 
     /// Founder-assisted reset (brief §4.3): every session dies, the
@@ -1376,6 +1398,42 @@ mod tests {
             store.issue_invite("knight", "three", now),
             Err(AccountsError::Policy(_))
         ));
+    }
+
+    #[test]
+    fn invite_counts_start_full_and_spend_with_each_invite() {
+        let (_dir, store) = temp_store();
+        let now = 3_150_000;
+        activate_named(&store, "knight", now);
+        assert_eq!(store.invite_counts("knight"), Some((0, MAX_MEMBER_INVITES)));
+        store.issue_invite("knight", "one", now).expect("first");
+        assert_eq!(store.invite_counts("knight"), Some((1, 1)));
+        store.issue_invite("knight", "two", now).expect("second");
+        assert_eq!(store.invite_counts("knight"), Some((2, 0)));
+        // A refused third invite spends nothing further.
+        assert!(store.issue_invite("knight", "three", now).is_err());
+        assert_eq!(store.invite_counts("knight"), Some((2, 0)));
+        // The count is the inviter's own: the invitee has given none.
+        assert_eq!(store.invite_counts("one"), Some((0, MAX_MEMBER_INVITES)));
+    }
+
+    #[test]
+    fn founder_seeding_spends_nobodys_invites() {
+        let (_dir, store) = temp_store();
+        let now = 3_160_000;
+        activate_named(&store, "knight", now);
+        // The founder plants dame by CLI seed, as at the founding:
+        // the seeding is not an invite, so it is counted for no one —
+        // not as knight's giving, and dame's own giving is untouched.
+        store.seed_account("dame", now).expect("seed");
+        assert_eq!(store.invite_counts("knight"), Some((0, MAX_MEMBER_INVITES)));
+        assert_eq!(store.invite_counts("dame"), Some((0, MAX_MEMBER_INVITES)));
+    }
+
+    #[test]
+    fn invite_counts_for_a_stranger_are_none() {
+        let (_dir, store) = temp_store();
+        assert_eq!(store.invite_counts("ghost"), None);
     }
 
     #[test]

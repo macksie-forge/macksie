@@ -263,15 +263,24 @@ fn session_member(
 /// Who the presented access token belongs to — the smallest possible
 /// authenticated read, so clients (and tests) can prove a token works.
 /// The tongue rides along: `null` until the member has answered the
-/// entry ritual's first question.
+/// entry ritual's first question. So does the member's giving:
+/// `invites_used` / `invites_left`, counted from the same record
+/// the invite path enforces, so the phone can speak the count
+/// plainly before an invite is ever attempted.
 async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let (account_name, family_id) = session_member(&state, &headers, now)?;
     let tongue = state.accounts.tongue(&account_name).flatten();
+    let (invites_used, invites_left) = state
+        .accounts
+        .invite_counts(&account_name)
+        .unwrap_or((0, 0));
     Ok(Json(json!({
         "account_name": account_name,
         "family_id": family_id,
         "tongue": tongue,
+        "invites_used": invites_used,
+        "invites_left": invites_left,
     })))
 }
 
