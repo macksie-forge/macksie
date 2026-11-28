@@ -259,6 +259,14 @@ struct Account {
     /// written before invites existed.
     #[serde(default)]
     invited_by: Option<String>,
+    /// The member's wake secret: the seed of the unguessable ntfy
+    /// topic their phone subscribes to for Talk wakes (see
+    /// `crate::wake`). Drawn on first need and stable thereafter;
+    /// revealed only to the member's own session, through
+    /// `/api/v1/accounts/me`. `None` until first drawn, and in
+    /// every account written before wakes existed.
+    #[serde(default)]
+    wake_secret: Option<String>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -469,6 +477,7 @@ impl AccountsStore {
             device_pubkey: None,
             tongue: None,
             invited_by: None,
+            wake_secret: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -551,6 +560,7 @@ impl AccountsStore {
             device_pubkey: None,
             tongue: None,
             invited_by: Some(inviter.clone()),
+            wake_secret: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -658,6 +668,26 @@ impl AccountsStore {
                 )
             })
             .collect()
+    }
+
+    // ---- The wake (push/wake for Talk) ----
+
+    /// The member's wake secret, drawn on first need and stable
+    /// thereafter: `None` only if the account does not exist. The
+    /// first caller (in practice `/api/v1/accounts/me`, or the
+    /// Talk send path knocking for the recipient) draws the secret
+    /// and persists it beside the account, so the topic the phone
+    /// derives today is the topic the Core knocks on tomorrow.
+    /// Drawing is idempotent — once drawn, this only ever reads.
+    pub fn wake_secret(&self, name: &str) -> Option<String> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        if data.account(&name)?.wake_secret.is_none() {
+            let secret = random_token().ok()?;
+            data.account_mut(&name)?.wake_secret = Some(secret);
+            self.save(&data).ok()?;
+        }
+        data.account(&name).and_then(|account| account.wake_secret.clone())
     }
 
     // ---- The tongue (the entry ritual's first question) ----
@@ -1277,6 +1307,39 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let store = load_accounts_store(Some(dir.path())).expect("store loads");
         (dir, store)
+    }
+
+    #[test]
+    fn wake_secret_is_drawn_once_then_stable() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let first = store.wake_secret("dame").expect("drawn");
+        assert!(!first.is_empty());
+        let second = store.wake_secret("dame").expect("read back");
+        assert_eq!(first, second, "the secret never redraws");
+    }
+
+    #[test]
+    fn wake_secret_is_the_members_own_and_no_one_elses() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed dame");
+        store.seed_account("knight", now).expect("seed knight");
+        let dame = store.wake_secret("dame").expect("dame drawn");
+        let knight = store.wake_secret("knight").expect("knight drawn");
+        assert_ne!(dame, knight, "each member's topic seed is their own");
+        assert_eq!(store.wake_secret("nobody"), None);
+    }
+
+    #[test]
+    fn wake_secret_survives_a_store_reload() {
+        let (dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let drawn = store.wake_secret("dame").expect("drawn");
+        let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
+        assert_eq!(reloaded.wake_secret("dame"), Some(drawn));
     }
 
     fn sign(nonce_b64: &str) -> String {

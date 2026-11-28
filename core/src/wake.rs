@@ -1,0 +1,171 @@
+//! Push/wake — the second wake channel (RESEARCH-REFRESH-2026-11-27
+//! §1.4: two wake channels, not one; FCM is refused on principle).
+//!
+//! When a Talk message lands, the Core publishes a content-free
+//! wake to a self-hosted ntfy (see `CoreConfig::wake_base_url`):
+//! a POST to the recipient's topic whose whole body is
+//! `talk:<newest message id>`. No message content, no sender name,
+//! nothing about the words at all — ntfy learns only that a word
+//! waits, and roughly when. The member's phone holds a
+//! subscription to its own topic; a wake tells it to come and
+//! fetch the words from the Core itself, through the door, with
+//! its session — the wake is a knock, never a letter.
+//!
+//! The topic is unguessable and per member: the first
+//! [`TOPIC_HEX_CHARS`] hex characters of the SHA-256 of the
+//! member's wake secret (see `Account::wake_secret` in
+//! `crate::accounts`), under a fixed prefix. The secret is drawn
+//! once per member and revealed only to that member's own
+//! session, through `/api/v1/accounts/me`; the phone derives the
+//! same topic locally with the same rule (the Android codec
+//! carries the identical test vector, so the two sides cannot
+//! drift apart silently).
+//!
+//! A wake is a courtesy, never a dependency: publishing is
+//! fire-and-forget, a failure is logged and forgotten, and a
+//! send NEVER fails because the wake server is down. The words
+//! live in the Core; the worst a dead ntfy can do is leave them
+//! waiting until the member opens Talk — which is exactly the
+//! honest limit the phone speaks on its Wake panel.
+
+use sha2::{Digest, Sha256};
+
+/// Every wake topic begins with this, so a shared ntfy can carry
+/// other tenants without the house's topics blending in.
+pub const TOPIC_PREFIX: &str = "mk-talk-";
+
+/// How much of the secret's hash names the topic: 32 hex
+/// characters, 128 bits — far beyond guessing, short enough to
+/// read aloud in a pinch.
+pub const TOPIC_HEX_CHARS: usize = 32;
+
+/// The one derivation, spoken identically by the Core and the
+/// phone: SHA-256 of the secret's UTF-8 bytes, hex, first
+/// [`TOPIC_HEX_CHARS`] characters, under [`TOPIC_PREFIX`].
+pub fn topic_for_secret(secret: &str) -> String {
+    let digest = Sha256::digest(secret.as_bytes());
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    format!("{TOPIC_PREFIX}{}", &hex[..TOPIC_HEX_CHARS])
+}
+
+/// The whole of a wake: the word `talk`, a colon, and the newest
+/// message id — the phone compares it against what it already
+/// holds and fetches only if it is news. Nothing else ever rides
+/// a wake: no words, no names.
+pub fn wake_payload(latest_id: u64) -> String {
+    format!("talk:{latest_id}")
+}
+
+/// The Core's hand on the ntfy doorbell. Holds only the
+/// configured base URL; `None` (the default) means the house
+/// publishes no wakes at all.
+#[derive(Clone, Debug, Default)]
+pub struct WakePublisher {
+    base_url: Option<String>,
+}
+
+impl WakePublisher {
+    pub fn new(base_url: Option<String>) -> Self {
+        Self {
+            base_url: base_url.map(|url| url.trim_end_matches('/').to_string()),
+        }
+    }
+
+    /// A publisher that publishes nothing — the shape every test
+    /// state and every unconfigured house takes.
+    pub fn disabled() -> Self {
+        Self::default()
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.base_url.is_some()
+    }
+
+    /// The configured ntfy base, as `/api/v1/accounts/me` reports
+    /// it to the member's own phone so the phone subscribes where
+    /// the Core publishes.
+    pub fn base_url(&self) -> Option<&str> {
+        self.base_url.as_deref()
+    }
+
+    /// Knock once. Never fails the caller: every outcome other
+    /// than a clean acceptance is a line in the log and nothing
+    /// more. `Cache: no` asks ntfy not to keep the wake — a wake
+    /// is a moment, not a record; a phone that was asleep through
+    /// it loses nothing, because the words themselves wait in
+    /// the Core's Talk store, not in the wake.
+    pub async fn publish(&self, http: &reqwest::Client, topic: &str, latest_id: u64) {
+        let Some(base) = &self.base_url else {
+            return;
+        };
+        let url = format!("{base}/{topic}");
+        let outcome = http
+            .post(&url)
+            .header("Cache", "no")
+            .body(wake_payload(latest_id))
+            .timeout(std::time::Duration::from_secs(5))
+            .send()
+            .await;
+        match outcome {
+            Ok(response) if response.status().is_success() => {}
+            Ok(response) => {
+                eprintln!(
+                    "wake: ntfy at {base} answered {} to a Talk wake; the words wait in the Core regardless",
+                    response.status()
+                );
+            }
+            Err(error) => {
+                eprintln!(
+                    "wake: ntfy at {base} unreachable ({error}); the words wait in the Core regardless"
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The shared vector: the Android codec's tests carry this
+    /// exact pair, so a drift on either side fails a test there
+    /// or here, never silently in production.
+    #[test]
+    fn topic_derivation_matches_the_shared_vector() {
+        assert_eq!(
+            topic_for_secret("wake-test-secret"),
+            "mk-talk-b1c7c1a1b56e9a82d40aa9063835edcc"
+        );
+    }
+
+    #[test]
+    fn topics_are_unguessable_shaped_and_distinct() {
+        let a = topic_for_secret("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        let b = topic_for_secret("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+        assert!(a.starts_with(TOPIC_PREFIX));
+        assert_eq!(a.len(), TOPIC_PREFIX.len() + TOPIC_HEX_CHARS);
+        assert_ne!(a, b);
+        // The secret itself never appears in its topic.
+        assert!(!a.contains("AAAAAAAA"));
+    }
+
+    #[test]
+    fn payload_is_only_the_word_and_the_id() {
+        assert_eq!(wake_payload(41), "talk:41");
+        assert_eq!(wake_payload(0), "talk:0");
+    }
+
+    #[test]
+    fn a_disabled_publisher_is_quiet_and_honest_about_it() {
+        let publisher = WakePublisher::disabled();
+        assert!(!publisher.enabled());
+        assert_eq!(publisher.base_url(), None);
+        let configured = WakePublisher::new(Some("http://127.0.0.1:8080/".to_string()));
+        assert!(configured.enabled());
+        // A trailing slash is the config author's, not the URL's.
+        assert_eq!(configured.base_url(), Some("http://127.0.0.1:8080"));
+    }
+}

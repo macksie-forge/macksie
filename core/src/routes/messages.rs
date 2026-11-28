@@ -150,6 +150,25 @@ async fn send_message(
         // deliberately not fatal.
         let _ = state.talk_media.mark_attached(&attachment.id, message.id);
     }
+    // The wake: the words are stored, so now knock on the
+    // recipient's ntfy topic and let their phone come and fetch
+    // them. Spawned and forgotten on purpose — a slow or dead
+    // wake server must never slow or fail a send, and the send
+    // above has already succeeded in every way that matters. The
+    // knock carries only the newest message id (see
+    // `crate::wake`); voice notes ride this same path, since a
+    // note is a message like any other once it is stored.
+    if state.wake.enabled() {
+        if let Some(secret) = state.accounts.wake_secret(&to) {
+            let wake = state.wake.clone();
+            let http = state.http.clone();
+            let topic = crate::wake::topic_for_secret(&secret);
+            let latest = message.id;
+            tokio::spawn(async move {
+                wake.publish(&http, &topic, latest).await;
+            });
+        }
+    }
     Ok(Json(message))
 }
 
