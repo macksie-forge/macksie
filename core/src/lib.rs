@@ -58,6 +58,7 @@ pub mod resource;
 pub mod sanctuary;
 pub mod sentinel;
 pub mod security_log;
+pub mod seeds;
 pub mod server;
 /// The local API's Unix-domain socket. Linux only: the peer-credential check
 /// it relies on has no portable equivalent, and every other platform keeps
