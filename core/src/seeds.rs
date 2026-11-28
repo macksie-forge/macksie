@@ -311,6 +311,21 @@ impl SeedStore {
             .cloned())
     }
 
+    /// Every completed set, in planting order — the seed boards'
+    /// index. A board exists exactly when a set has entered, so the
+    /// founded boards of the whole kingdom are read from here.
+    pub fn all_completed(&self) -> AppResult<Vec<SeedSet>> {
+        let sets = self
+            .sets
+            .lock()
+            .map_err(|_| "Seeds lock failed".to_string())?;
+        Ok(sets
+            .iter()
+            .filter(|set| set.is_entered())
+            .cloned()
+            .collect())
+    }
+
     /// Derive the member's entry state from their seed sets.
     pub fn entry_state(&self, member: &str) -> AppResult<EntryState> {
         if self.completed_for(member)?.is_some() {
@@ -608,6 +623,33 @@ mod tests {
             rig.seeds.entry_state("dame").unwrap(),
             EntryState::Unseeded
         );
+    }
+
+    #[test]
+    fn all_completed_lists_only_entered_sets_with_their_boards() {
+        let rig = rig();
+        let set = rig.seeds.plant("knight", "dame", drafts(), 10).unwrap();
+        // Nothing has entered yet: no boards stand.
+        assert!(rig.seeds.all_completed().unwrap().is_empty());
+
+        for (index, seed) in set.seeds.iter().enumerate() {
+            rig.seeds
+                .answer(
+                    "dame",
+                    &seed.seed_id,
+                    AnswerKind::Text,
+                    "an answer",
+                    11 + index as u64,
+                    &rig.plaza,
+                    &rig.keys,
+                )
+                .unwrap();
+        }
+        let completed = rig.seeds.all_completed().unwrap();
+        assert_eq!(completed.len(), 1);
+        assert_eq!(completed[0].inviter, "knight");
+        assert_eq!(completed[0].invitee, "dame");
+        assert_eq!(completed[0].boards.len(), 3);
     }
 
     #[test]
