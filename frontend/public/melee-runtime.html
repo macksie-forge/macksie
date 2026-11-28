@@ -16,10 +16,10 @@ let started = false;
 let initialized = false;
 let timeout;
 function report(type, message) {
-  parent.postMessage({ type, message }, location.origin);
+  parent.postMessage({ type, message }, "*");
 }
 window.addEventListener('message', (event) => {
-  if (event.source !== parent || event.origin !== location.origin || initialized) return;
+  if (event.source !== parent || initialized) return;
   const { type, file, system } = event.data || {};
   if (type !== 'melee-load' || !(file instanceof File) || !['nes','snes','gb','gbc','gba','segaMD','n64','psx'].includes(system)) return;
   initialized = true;
