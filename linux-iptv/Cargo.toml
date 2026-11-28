@@ -1,0 +1,28 @@
+[package]
+name = "macksie-iptv"
+version = "0.1.0"
+edition = "2021"
+description = "Macksie native Linux IPTV core: M3U/Xtream/EPG parsing, SQLite catalog cache, Secret Service credentials. Standalone crate; website engine-024 untouched."
+license = "MIT"
+
+[lib]
+name = "macksie_iptv"
+path = "src/lib.rs"
+
+[[bin]]
+name = "macksie-iptv"
+path = "src/main.rs"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+
+[workspace]

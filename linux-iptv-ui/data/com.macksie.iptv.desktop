@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Macksie IPTV
+Comment=Native Linux IPTV player (M3U + Xtream, live TV, movies, series, EPG)
+Exec=macksie-iptv-ui
+Icon=com.macksie.iptv
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+StartupWMClass=com.macksie.iptv
