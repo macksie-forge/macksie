@@ -2449,6 +2449,7 @@ dependencies = [
  "reqwest",
  "ring",
  "rustls",
+ "rustls-native-certs",
  "rustls-pki-types",
  "serde",
  "serde_json",
@@ -2470,10 +2471,13 @@ version = "0.0.1"
 dependencies = [
  "axum",
  "base64 0.23.0",
+ "rustls",
+ "rustls-pki-types",
  "serde",
  "serde_json",
  "sha2 0.11.0",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
