@@ -20,6 +20,7 @@
 
 pub mod accounts;
 pub mod auth;
+pub mod bank;
 pub mod boards;
 pub mod bridge;
 pub mod com;

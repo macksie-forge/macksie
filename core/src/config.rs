@@ -173,6 +173,34 @@ pub struct CoreConfig {
     /// are HMACs under it, good for an hour (see `crate::calls`).
     #[serde(default)]
     pub turn_secret_file: Option<String>,
+
+    /// THE BANK (TREASURY-WALLET.md Addendum B.2): the public,
+    /// watch-only address of the kingdom's treasury. Unset (the
+    /// default) means the Bank is unlit: the Core's watcher does
+    /// not spawn, no explorer is ever polled, and no figure is
+    /// invented — exactly the website room's unlit stone. The
+    /// founder plants it with `macksie-core bank set-address`.
+    #[serde(default)]
+    pub bank_address: Option<String>,
+
+    /// How often the Bank's watcher reads the chain, in seconds
+    /// (the sheet's one-minute heartbeat).
+    #[serde(default = "default_bank_poll_seconds")]
+    pub bank_poll_seconds: u64,
+
+    /// Esplora explorer base URLs for the Bank's watcher —
+    /// mempool.space (primary) and blockstream.info (fallback)
+    /// unless overridden; the two publish identical API, so
+    /// failover is a base-URL change.
+    #[serde(default)]
+    pub bank_primary_base: Option<String>,
+
+    #[serde(default)]
+    pub bank_fallback_base: Option<String>,
+}
+
+fn default_bank_poll_seconds() -> u64 {
+    crate::bank::DEFAULT_POLL_SECONDS
 }
 
 fn default_turn_port() -> u16 {
@@ -259,6 +287,10 @@ impl Default for CoreConfig {
             turn_port: default_turn_port(),
             turn_tls_port: default_turn_tls_port(),
             turn_secret_file: None,
+            bank_address: None,
+            bank_poll_seconds: default_bank_poll_seconds(),
+            bank_primary_base: None,
+            bank_fallback_base: None,
         }
     }
 }
@@ -368,6 +400,18 @@ impl CoreConfig {
         if let Some(address) = &self.wake_base_url {
             validate_base_url(address, true, "wake_base_url")?;
         }
+        if let Some(address) = &self.bank_address {
+            crate::bank::validate_bank_address(address)?;
+        }
+        if self.bank_poll_seconds == 0 {
+            return Err("bank_poll_seconds must be at least 1".to_string());
+        }
+        if let Some(base) = &self.bank_primary_base {
+            validate_base_url(base, true, "bank_primary_base")?;
+        }
+        if let Some(base) = &self.bank_fallback_base {
+            validate_base_url(base, true, "bank_fallback_base")?;
+        }
         Ok(())
     }
 }
@@ -432,6 +476,30 @@ mod tests {
         assert!(!loaded.lan_enabled);
         assert_eq!(loaded.lan_address, "0.0.0.0");
         assert_eq!(loaded.lan_port, 7332);
+    }
+
+    #[test]
+    fn old_configuration_receives_unlit_bank_defaults() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("core.json");
+
+        fs::write(
+            &path,
+            r#"{
+  "listen_address": "127.0.0.1",
+  "listen_port": 7331
+}"#,
+        )
+        .expect("write old configuration");
+
+        let loaded = load_or_create_core_config(&path).expect("load config");
+
+        // A core.json written before the Bank existed loads with
+        // the stone unlit: no address, the sheet's defaults.
+        assert_eq!(loaded.bank_address, None);
+        assert_eq!(loaded.bank_poll_seconds, crate::bank::DEFAULT_POLL_SECONDS);
+        assert_eq!(loaded.bank_primary_base, None);
+        assert_eq!(loaded.bank_fallback_base, None);
     }
 
     #[test]
