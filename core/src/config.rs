@@ -68,6 +68,14 @@ pub struct CoreConfig {
     /// find and message each other with no Directory and no wider internet
     /// at all. On by default: unlike Directory federation, this never
     /// leaves the local subnet, so there's little reason to disable it.
+    /// The node's RetroDECK home (the folder holding `roms/`), when
+    /// this node keeps a game library for the Melee Arcade (see
+    /// `play.rs`). Unset means the Core probes the known places a
+    /// RetroDECK home lives; a node with none simply serves no
+    /// shelves.
+    #[serde(default)]
+    pub play_library_root: Option<String>,
+
     #[serde(default = "default_mesh_enabled")]
     pub mesh_enabled: bool,
 
@@ -234,6 +242,7 @@ impl Default for CoreConfig {
             door_address: None,
             door_credential_path: None,
             door_tls: false,
+            play_library_root: None,
             mesh_enabled: default_mesh_enabled(),
             mesh_relay_port: default_mesh_relay_port(),
             mesh_announce_address: default_mesh_announce_address(),

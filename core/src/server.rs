@@ -159,6 +159,12 @@ pub(crate) struct AppState {
     /// other door stores — the file is read fresh on every use, so
     /// the founder CLI can tie a key while the Core runs.
     pub(crate) mail: crate::mail::MailStore,
+    /// The Melee Arcade's librarian (see `crate::play`): the
+    /// node's own game library, its shelves, launches, and the
+    /// upload tray. Built in `bind` from the state directory and
+    /// `CoreConfig::play_library_root`, beside the other door
+    /// stores — a library is runtime state of the node.
+    pub(crate) play: Arc<crate::play::PlayStore>,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -272,6 +278,10 @@ pub async fn bind(
         .map_err(|error| format!("Could not load Round Table store: {error}"))?;
     let calls = crate::calls::load_call_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Talk call store: {error}"))?;
+    let play = Arc::new(crate::play::PlayStore::load(
+        state_dir.as_deref(),
+        config.play_library_root.as_deref(),
+    ));
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
@@ -378,6 +388,7 @@ pub async fn bind(
         turn,
         table,
         mail,
+        play,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
@@ -680,6 +691,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::seeds::router(state.clone()))
         .merge(routes::boards::router(state.clone()))
+        .merge(routes::play::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
         .merge(routes::calls::router(state.clone()))
         .merge(routes::mail::router(state.clone()))
@@ -737,6 +749,15 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   path rides the `/api/v1/boards/` prefix because the topic id
 ///   is part of it — everything under that prefix still lands in
 ///   the boards handlers and still needs a member session.
+/// - `/api/v1/play/systems`, `/api/v1/play/launch`,
+///   `/api/v1/play/uploads`, `/api/v1/play/tray` — the Melee
+///   Arcade: the member's own library on their own node; every
+///   handler resolves the member from the accounts access token
+///   and serves only that node's shelves (see `routes::play`).
+///   The list paths are exact; the shelf, media, upload and tray
+///   paths ride their prefixes because an id is part of them —
+///   everything under those prefixes still lands in the play
+///   handlers and still needs a member session.
 /// - `/api/v1/mail`, `/api/v1/mail/read`, `/api/v1/mail/send` —
 ///   the member's letters: every handler resolves the member from
 ///   the accounts access token and acts only as that member, with
@@ -784,6 +805,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/mail/read"
             | "/api/v1/mail/send"
             | "/api/v1/boards"
+            | "/api/v1/play/systems"
+            | "/api/v1/play/launch"
+            | "/api/v1/play/uploads"
+            | "/api/v1/play/tray"
             | "/api/v1/table"
             | "/api/v1/table/seat"
             | "/api/v1/table/flag"
@@ -801,6 +826,10 @@ fn is_auth_exempt(path: &str) -> bool {
     ) || path.starts_with("/api/v1/bridge/")
         || path.starts_with("/api/v1/seeds/")
         || path.starts_with("/api/v1/boards/")
+        || path.starts_with("/api/v1/play/systems/")
+        || path.starts_with("/api/v1/play/media/")
+        || path.starts_with("/api/v1/play/uploads/")
+        || path.starts_with("/api/v1/play/tray/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1211,6 +1240,7 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-signal-test-{suffix}.json")),
             )
             .expect("test call store"),
+            play: Arc::new(crate::play::PlayStore::load(None, None)),
             turn: None,
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),

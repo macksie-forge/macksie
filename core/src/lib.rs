@@ -57,6 +57,7 @@ pub mod pairing;
 pub mod patronage;
 mod paths;
 pub mod pic;
+pub mod play;
 mod platform_secret;
 pub mod plaza;
 pub mod protocol;
