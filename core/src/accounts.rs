@@ -153,6 +153,11 @@ pub enum AccountsError {
     /// device key). Safe to show the owner verbatim: it leaks nothing
     /// about any other account.
     Policy(String),
+    /// The member may not use this road at all — a family/kid-class
+    /// account at a bond road or the Meet pass (MEET-COURTING-
+    /// PROPOSAL §§2, 6: adults only, no exceptions). Not a malformed
+    /// request but a closed door; the routes answer it 403.
+    Forbidden(String),
     /// Server-side failure (storage, hashing). The message is for logs.
     Internal(String),
 }
@@ -339,6 +344,40 @@ struct Account {
     /// account written before this existed.
     #[serde(default)]
     iptv: Option<IptvKeeping>,
+    /// A family/kid-class account (MEET-COURTING-PROPOSAL §§1, 6:
+    /// Meet is adults-only, and family accounts have no road into
+    /// it or into a bond — refused at every bond road and at the
+    /// pass). The account record carried no class mark before the
+    /// bond; like every other mark on this record (founding, hunt
+    /// duty) this one is set only by the founder's hand
+    /// (`accounts family <name>`). `false` for every account
+    /// written before the bond existed, and for every ordinary
+    /// member.
+    #[serde(default)]
+    family: bool,
+    /// The member's standing bond (MEET-COURTING-PROPOSAL §6):
+    /// two keys, always — the matching record rests on the
+    /// partner's account naming this member back, and it exists
+    /// only because both said yes. Absent in every account
+    /// written before the bond existed.
+    #[serde(default)]
+    bond: Option<Bond>,
+    /// A bond ask standing open on this account (§6), mirrored on
+    /// the other member's record pointing back. Absent when no
+    /// ask stands, and in every account written before the bond.
+    #[serde(default)]
+    bond_ask: Option<StandingAsk>,
+    /// This member's proposal history (§7): every proposal made
+    /// inside their bonds, standing and answered alike, each
+    /// record mirrored on the partner's account. Read by no one
+    /// but the two of them, through their own bond standing.
+    #[serde(default)]
+    proposals: Vec<ProposalRecord>,
+    /// The asks this member made that were refused (§6), with
+    /// when: the 33-day re-asking wait reads from these. Private
+    /// to this record; a refusal leaves nothing public.
+    #[serde(default)]
+    bond_ask_refusals: Vec<BondRefusal>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -407,6 +446,191 @@ pub struct IptvKeeping {
     pub source: Option<serde_json::Value>,
     #[serde(default)]
     pub favorites: Vec<String>,
+}
+
+
+/// How long an unanswered bond ask stands before it fades
+/// (MEET-COURTING-PROPOSAL §6): 33 days — long enough to think,
+/// short enough that a silence is not a life sentence. Expiry is
+/// read-time: a faded ask is no ask.
+pub const BOND_ASK_TTL_SECONDS: u64 = 33 * 24 * 60 * 60;
+
+/// How long a refused ask bars re-asking the same member (§6):
+/// 33 days. The wait is the anti-pressure machine.
+pub const BOND_ASK_REFUSAL_COOLDOWN_SECONDS: u64 = 33 * 24 * 60 * 60;
+
+/// How long a proposal answered NO bars proposing again (§7):
+/// 33 days, read from the proposal record itself.
+pub const PROPOSAL_REFUSAL_COOLDOWN_SECONDS: u64 = 33 * 24 * 60 * 60;
+
+/// The most words a proposal's letter may carry (§7): 333.
+pub const PROPOSAL_LETTER_MAX_WORDS: usize = 333;
+
+/// How long a Meet pass lives (§2): 15 minutes, in the claim
+/// machinery's own seconds — the same clock `verify_claim` reads
+/// a claim's `exp` against.
+pub const MEET_PASS_TTL_SECONDS: u64 = 15 * 60;
+
+/// The state of a standing bond (§6): courting, or betrothed
+/// after a proposal's YES (§7).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BondState {
+    Courting,
+    Betrothed,
+}
+
+impl BondState {
+    pub fn label(self) -> &'static str {
+        match self {
+            BondState::Courting => "courting",
+            BondState::Betrothed => "betrothed",
+        }
+    }
+}
+
+/// A bond as the kingdom's surfaces wear it — on `/me`, on the
+/// Meet pass, on the member's profile: who the bond is with and
+/// how it stands. Nothing more rides along.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BondBrief {
+    pub with: String,
+    pub state: BondState,
+}
+
+/// A standing bond between two member accounts (§6): two keys,
+/// always — this record rests on BOTH accounts, each naming the
+/// other, and it exists only because both said yes. `since` is
+/// when the bond began (the answer's moment); a later betrothal
+/// does not move it — the betrothal's own date is the YES
+/// proposal's `answered_at` in the pair's proposal history.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Bond {
+    pub with: String,
+    pub state: BondState,
+    pub since: u64,
+}
+
+/// Which way a standing ask points, from the record-holder's side.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AskDirection {
+    Out,
+    In,
+}
+
+/// A bond ask standing open on this account (§6): who the other
+/// member is, which way it points, and when it was asked. It
+/// rests on both accounts (Out on the asker's, In on the asked's)
+/// and fades unanswered after [`BOND_ASK_TTL_SECONDS`].
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct StandingAsk {
+    pub with: String,
+    pub direction: AskDirection,
+    pub at: u64,
+}
+
+impl StandingAsk {
+    /// When this ask fades unanswered.
+    pub fn expires_at(&self) -> u64 {
+        self.at.saturating_add(BOND_ASK_TTL_SECONDS)
+    }
+
+    /// Whether the ask still stands at `now`.
+    fn live(&self, now: u64) -> bool {
+        now < self.expires_at()
+    }
+}
+
+/// The state of one proposal (§7).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProposalState {
+    Standing,
+    Yes,
+    No,
+    Withdrawn,
+}
+
+/// One proposal inside a standing bond (§7): the stone its maker
+/// chose, the letter they may have added (at most
+/// [`PROPOSAL_LETTER_MAX_WORDS`] words), and how it stands. The
+/// record rests on BOTH partners' accounts and is visible to no
+/// one else, ever — the pair's own bond history, never a board,
+/// never a post.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ProposalRecord {
+    pub id: String,
+    pub from: String,
+    pub stone: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter: Option<String>,
+    pub at: u64,
+    pub state: ProposalState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_at: Option<u64>,
+}
+
+/// A refused ask, remembered on the refused asker's own record
+/// (§6): asking the same member again waits out
+/// [`BOND_ASK_REFUSAL_COOLDOWN_SECONDS`] from the refusal. A
+/// refusal leaves nothing public — this record is read only by
+/// the asker's own bond standing.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BondRefusal {
+    pub with: String,
+    pub at: u64,
+}
+
+/// A standing ask as its holder reads it: the other member, when
+/// it was asked, and when it fades unanswered.
+#[derive(Clone, Debug, Serialize)]
+pub struct AskStanding {
+    pub with: String,
+    pub at: u64,
+    pub expires_at: u64,
+}
+
+/// A refused-ask cooldown still running: the member who said not
+/// now, and when asking them again opens.
+#[derive(Clone, Debug, Serialize)]
+pub struct AskCooldown {
+    pub with: String,
+    pub until: u64,
+}
+
+/// One member's whole bond standing, as `GET /api/v1/bond`
+/// answers it: their own bond, their own asks (with the moment
+/// each fades), the pair's standing proposal, their own proposal
+/// history, and the cooldowns still running against them.
+/// Nothing here speaks of anyone but the asking member and the
+/// one member their bond life touches.
+#[derive(Clone, Debug, Serialize)]
+pub struct BondStanding {
+    pub bond: Option<BondBrief>,
+    pub ask_out: Option<AskStanding>,
+    pub ask_in: Option<AskStanding>,
+    pub standing_proposal: Option<ProposalRecord>,
+    pub proposals: Vec<ProposalRecord>,
+    pub ask_cooldowns: Vec<AskCooldown>,
+    pub proposal_cooldown_until: Option<u64>,
+}
+
+/// The sealed payload of a Meet pass (§2), as this Core mints it
+/// for the entrance to read. The wire shape is
+/// `mkp1.<base64url(payload)>.<base64url(seal)>`, the seal
+/// HMAC-SHA256 over the literal `mkp1.<base64url(payload)>` under
+/// the bridge word both houses hold — the claim machinery of
+/// [`ClaimPayload`] run in the other direction: a new prefix and
+/// purpose, never a claim. Times are the claim clock's seconds,
+/// so `exp` reads exactly as a claim's does.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct MeetPassPayload {
+    v: u32,
+    member: String,
+    bond: Option<BondBrief>,
+    iat: u64,
+    exp: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -682,6 +906,11 @@ impl AccountsStore {
             layout: std::collections::BTreeMap::new(),
             pins: std::collections::BTreeMap::new(),
             iptv: None,
+            family: false,
+            bond: None,
+            bond_ask: None,
+            proposals: Vec::new(),
+            bond_ask_refusals: Vec::new(),
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -886,6 +1115,11 @@ impl AccountsStore {
             layout: std::collections::BTreeMap::new(),
             pins: std::collections::BTreeMap::new(),
             iptv: None,
+            family: false,
+            bond: None,
+            bond_ask: None,
+            proposals: Vec::new(),
+            bond_ask_refusals: Vec::new(),
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -1422,6 +1656,623 @@ impl AccountsStore {
         data.audit(now, "claim.redeemed", &name, "self", "after entry");
         self.save(&data).map_err(AccountsError::from)?;
         Ok(carried)
+    }
+
+
+    // ---- The Bond and the Meet pass (MEET-COURTING-PROPOSAL §§2, 6, 7) ----
+
+    /// Marks (or lifts) the family/kid class on an account. The
+    /// founder's hand only, like founding and hunt duty: there is
+    /// no road by which an account marks itself, and none by which
+    /// anyone else marks it. Returns `true` when the mark changed.
+    pub fn set_family(&self, name: &str, on: bool, now: u64) -> AppResult<bool> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data
+            .account_mut(&name)
+            .ok_or_else(|| format!("No account named '{name}'"))?;
+        if account.family == on {
+            return Ok(false);
+        }
+        account.family = on;
+        data.audit(
+            now,
+            "account.family",
+            &name,
+            "founder",
+            if on { "marked" } else { "lifted" },
+        );
+        self.save(&data)?;
+        Ok(true)
+    }
+
+    /// Whether the account is family/kid-class — the bond roads
+    /// and the Meet pass refuse this class at every step (§§2, 6).
+    pub fn is_family(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| account.family)
+            .unwrap_or(false)
+    }
+
+    /// The member's bond as the surfaces wear it (`/me`, the Meet
+    /// pass, the profile): who it is with and how it stands, or
+    /// `None` when no bond stands (or no such member).
+    pub fn bond_brief(&self, name: &str) -> Option<BondBrief> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .and_then(|account| account.bond.as_ref())
+            .map(|bond| BondBrief {
+                with: bond.with.clone(),
+                state: bond.state,
+            })
+    }
+
+    /// The member's whole bond standing — the `GET /api/v1/bond`
+    /// answer. Read-time expiry: a faded ask reads as no ask, and
+    /// a run-out cooldown reads as no cooldown. `None` only when
+    /// there is no such member.
+    pub fn bond_standing(&self, name: &str, now: u64) -> Option<BondStanding> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&name)?;
+        let (ask_out, ask_in) = match &account.bond_ask {
+            Some(ask) if ask.live(now) => {
+                let view = AskStanding {
+                    with: ask.with.clone(),
+                    at: ask.at,
+                    expires_at: ask.expires_at(),
+                };
+                match ask.direction {
+                    AskDirection::Out => (Some(view), None),
+                    AskDirection::In => (None, Some(view)),
+                }
+            }
+            _ => (None, None),
+        };
+        let proposal_cooldown_until = account
+            .proposals
+            .iter()
+            .filter(|proposal| proposal.from == name && proposal.state == ProposalState::No)
+            .filter_map(|proposal| proposal.answered_at)
+            .map(|at| at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS))
+            .filter(|until| *until > now)
+            .max();
+        Some(BondStanding {
+            bond: account.bond.as_ref().map(|bond| BondBrief {
+                with: bond.with.clone(),
+                state: bond.state,
+            }),
+            ask_out,
+            ask_in,
+            standing_proposal: account
+                .proposals
+                .iter()
+                .find(|proposal| proposal.state == ProposalState::Standing)
+                .cloned(),
+            proposals: account.proposals.clone(),
+            ask_cooldowns: account
+                .bond_ask_refusals
+                .iter()
+                .map(|refusal| AskCooldown {
+                    with: refusal.with.clone(),
+                    until: refusal
+                        .at
+                        .saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS),
+                })
+                .filter(|cooldown| cooldown.until > now)
+                .collect(),
+            proposal_cooldown_until,
+        })
+    }
+
+    /// Clears the ask standing on `name`'s record that points at
+    /// `other`, if any. An ask is one fact held in two places; it
+    /// is only ever cleared whole, from both sides.
+    fn clear_ask_with(data: &mut AccountsData, name: &str, other: &str) {
+        if let Some(account) = data.account_mut(name) {
+            if account
+                .bond_ask
+                .as_ref()
+                .map(|ask| ask.with == other)
+                .unwrap_or(false)
+            {
+                account.bond_ask = None;
+            }
+        }
+    }
+
+    /// Lets a faded ask fall: if the ask on `name`'s record has
+    /// passed its 33 days unanswered, it is cleared from both
+    /// records, so the next act starts from the world as it is.
+    fn fade_ask(data: &mut AccountsData, name: &str, now: u64) {
+        let faded = data
+            .account(name)
+            .and_then(|account| account.bond_ask.clone())
+            .filter(|ask| !ask.live(now));
+        if let Some(ask) = faded {
+            let other = ask.with.clone();
+            Self::clear_ask_with(data, name, &other);
+            Self::clear_ask_with(data, &other, name);
+        }
+    }
+
+    /// The first key (§6): `asker` asks `to` for a bond. Every
+    /// refusal is plain words — self, unknown member, a family
+    /// account on either side (Forbidden: the class may not walk
+    /// this road at all), a member who has not entered, a bond
+    /// already standing on either side, an ask already standing
+    /// on either side, and the 33-day wait after a refusal. On
+    /// success the ask rests on both records and the answer is
+    /// the asker's own standing.
+    pub fn bond_ask(&self, asker: &str, to: &str, now: u64) -> AccountsResult<BondStanding> {
+        let asker = normalize_name(asker);
+        let to = normalize_name(to);
+        if asker == to {
+            return Err(AccountsError::Policy(
+                "A bond is two keys, and both of them are not yours — a member cannot ask themselves."
+                    .to_string(),
+            ));
+        }
+        let mut data = self.inner.lock().expect("accounts store lock");
+        if data.account(&to).is_none() {
+            return Err(AccountsError::Policy(format!(
+                "No member named '{to}' — an ask goes to a member, not to a name in the wind."
+            )));
+        }
+        // Faded asks fall before any check reads them.
+        Self::fade_ask(&mut data, &asker, now);
+        Self::fade_ask(&mut data, &to, now);
+        let asker_account = data.account(&asker).ok_or(AccountsError::Rejected)?;
+        if asker_account.state != AccountState::Active {
+            return Err(AccountsError::Rejected);
+        }
+        let target = data.account(&to).expect("checked above");
+        if asker_account.family || target.family {
+            return Err(AccountsError::Forbidden(
+                "Family accounts do not walk the bond road — the bond is for grown members only."
+                    .to_string(),
+            ));
+        }
+        if target.state != AccountState::Active {
+            return Err(AccountsError::Policy(format!(
+                "'{to}' has not entered yet — there is no one there to answer."
+            )));
+        }
+        if asker_account.bond.is_some() {
+            return Err(AccountsError::Policy(
+                "You already stand in a bond — one bond at a time.".to_string(),
+            ));
+        }
+        if target.bond.is_some() {
+            return Err(AccountsError::Policy(format!(
+                "'{to}' already stands in a bond — one bond at a time."
+            )));
+        }
+        if let Some(ask) = &asker_account.bond_ask {
+            return Err(AccountsError::Policy(match ask.direction {
+                AskDirection::Out => format!(
+                    "Your ask to '{}' still stands — one ask at a time.",
+                    ask.with
+                ),
+                AskDirection::In => format!(
+                    "'{}' has already asked you — the answer is yours to give, not another ask.",
+                    ask.with
+                ),
+            }));
+        }
+        if let Some(ask) = &target.bond_ask {
+            return Err(AccountsError::Policy(format!(
+                "'{to}' has an ask standing with '{}' — one at a time.",
+                ask.with
+            )));
+        }
+        let refused = asker_account
+            .bond_ask_refusals
+            .iter()
+            .filter(|refusal| refusal.with == to)
+            .max_by_key(|refusal| refusal.at);
+        if let Some(refusal) = refused {
+            if refusal
+                .at
+                .saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS)
+                > now
+            {
+                return Err(AccountsError::Policy(format!(
+                    "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
+                )));
+            }
+        }
+        if let Some(account) = data.account_mut(&asker) {
+            account.bond_ask = Some(StandingAsk {
+                with: to.clone(),
+                direction: AskDirection::Out,
+                at: now,
+            });
+        }
+        if let Some(account) = data.account_mut(&to) {
+            account.bond_ask = Some(StandingAsk {
+                with: asker.clone(),
+                direction: AskDirection::In,
+                at: now,
+            });
+        }
+        data.audit(now, "bond.asked", &asker, &asker, &format!("asked {to}"));
+        self.save(&data).map_err(AccountsError::from)?;
+        drop(data);
+        self.bond_standing(&asker, now)
+            .ok_or(AccountsError::Rejected)
+    }
+
+    /// The second key (§6): the asked member answers. Only the
+    /// asked may answer — an answer with no incoming ask standing
+    /// is refused, and a faded ask (33 days unanswered) is no ask:
+    /// it falls, and the answer finds nothing. A yes makes the
+    /// bond stand on both accounts at once; a no clears the ask
+    /// and starts the asker's 33-day wait, recorded on the
+    /// asker's own record and nowhere public.
+    pub fn bond_answer(&self, answerer: &str, yes: bool, now: u64) -> AccountsResult<BondStanding> {
+        let answerer = normalize_name(answerer);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let faded = data
+            .account(&answerer)
+            .and_then(|account| account.bond_ask.clone())
+            .filter(|ask| !ask.live(now));
+        if let Some(ask) = faded {
+            let asker = ask.with.clone();
+            Self::clear_ask_with(&mut data, &answerer, &asker);
+            Self::clear_ask_with(&mut data, &asker, &answerer);
+            self.save(&data).map_err(AccountsError::from)?;
+            return Err(AccountsError::Policy(
+                "That ask has faded — 33 days passed unanswered, and a faded ask cannot be answered."
+                    .to_string(),
+            ));
+        }
+        let ask = data
+            .account(&answerer)
+            .and_then(|account| account.bond_ask.clone())
+            .filter(|ask| ask.direction == AskDirection::In);
+        let Some(ask) = ask else {
+            return Err(AccountsError::Policy(
+                "No ask stands for you to answer.".to_string(),
+            ));
+        };
+        let asker = ask.with.clone();
+        let family = data
+            .account(&answerer)
+            .map(|account| account.family)
+            .unwrap_or(false)
+            || data
+                .account(&asker)
+                .map(|account| account.family)
+                .unwrap_or(false);
+        if family {
+            return Err(AccountsError::Forbidden(
+                "Family accounts do not walk the bond road — the bond is for grown members only."
+                    .to_string(),
+            ));
+        }
+        Self::clear_ask_with(&mut data, &answerer, &asker);
+        Self::clear_ask_with(&mut data, &asker, &answerer);
+        if yes {
+            for (member, other) in [(&answerer, &asker), (&asker, &answerer)] {
+                if let Some(account) = data.account_mut(member) {
+                    account.bond = Some(Bond {
+                        with: other.clone(),
+                        state: BondState::Courting,
+                        since: now,
+                    });
+                }
+            }
+            data.audit(
+                now,
+                "bond.began",
+                &answerer,
+                &answerer,
+                &format!("courting {asker}"),
+            );
+        } else {
+            if let Some(account) = data.account_mut(&asker) {
+                account.bond_ask_refusals.push(BondRefusal {
+                    with: answerer.clone(),
+                    at: now,
+                });
+            }
+            data.audit(
+                now,
+                "bond.ask_refused",
+                &answerer,
+                &answerer,
+                &format!("refused {asker}"),
+            );
+        }
+        self.save(&data).map_err(AccountsError::from)?;
+        drop(data);
+        self.bond_standing(&answerer, now)
+            .ok_or(AccountsError::Rejected)
+    }
+
+    /// Either side ends the bond, at once (§6): the bond stops
+    /// standing on both accounts, and a proposal standing inside
+    /// it is withdrawn with it (§7). No reason is asked and none
+    /// is kept. The answer is the partner's name, so the caller
+    /// (the route) can leave the one private line in the pair's
+    /// Talk thread.
+    pub fn bond_end(&self, member: &str, now: u64) -> AccountsResult<String> {
+        let member = normalize_name(member);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let partner = data
+            .account(&member)
+            .and_then(|account| account.bond.clone())
+            .map(|bond| bond.with)
+            .ok_or_else(|| {
+                AccountsError::Policy("No bond stands for you to end.".to_string())
+            })?;
+        for name in [&member, &partner] {
+            if let Some(account) = data.account_mut(name) {
+                account.bond = None;
+                for proposal in account.proposals.iter_mut() {
+                    if proposal.state == ProposalState::Standing {
+                        proposal.state = ProposalState::Withdrawn;
+                    }
+                }
+            }
+        }
+        data.audit(
+            now,
+            "bond.ended",
+            &member,
+            &member,
+            &format!("bond with {partner} ended"),
+        );
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(partner)
+    }
+
+    /// The Proposal (§7): inside a standing courting bond, one
+    /// member chooses a stone and may add a letter of at most 333
+    /// words. One proposal stands at a time, and after a NO the
+    /// proposing waits 33 days, read from the record. The record
+    /// is laid on both partners' accounts in the same save; the
+    /// Talk delivery is the route's act, from the record this
+    /// returns.
+    pub fn bond_propose(
+        &self,
+        proposer: &str,
+        stone: &str,
+        letter: Option<&str>,
+        now: u64,
+    ) -> AccountsResult<ProposalRecord> {
+        let proposer = normalize_name(proposer);
+        let stone = stone.trim().to_string();
+        if stone.is_empty() || stone.chars().count() > 64 {
+            return Err(AccountsError::Policy(
+                "A proposal chooses a stone — one sign from the Selwa set, set in the Ring."
+                    .to_string(),
+            ));
+        }
+        let letter = letter
+            .map(str::trim)
+            .filter(|letter| !letter.is_empty());
+        if let Some(letter) = letter {
+            if letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
+                return Err(AccountsError::Policy(
+                    "A proposal's letter is at most 333 words.".to_string(),
+                ));
+            }
+        }
+        let letter = letter.map(str::to_string);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&proposer).ok_or(AccountsError::Rejected)?;
+        if account.family {
+            return Err(AccountsError::Forbidden(
+                "Family accounts do not walk the bond road — the bond is for grown members only."
+                    .to_string(),
+            ));
+        }
+        let bond = account.bond.clone().ok_or_else(|| {
+            AccountsError::Policy(
+                "A proposal lives inside a standing bond — and no bond stands for you."
+                    .to_string(),
+            )
+        })?;
+        if bond.state == BondState::Betrothed {
+            return Err(AccountsError::Policy(
+                "You already stand betrothed — the question has been asked and answered."
+                    .to_string(),
+            ));
+        }
+        if account
+            .proposals
+            .iter()
+            .any(|proposal| proposal.state == ProposalState::Standing)
+        {
+            return Err(AccountsError::Policy(
+                "A proposal already stands unanswered — one at a time.".to_string(),
+            ));
+        }
+        let last_no = account
+            .proposals
+            .iter()
+            .filter(|proposal| {
+                proposal.from == proposer && proposal.state == ProposalState::No
+            })
+            .filter_map(|proposal| proposal.answered_at)
+            .max();
+        if let Some(answered_at) = last_no {
+            if answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now {
+                return Err(AccountsError::Policy(
+                    "The last answer was no. Proposing again waits 33 days from it, and they have not run yet."
+                        .to_string(),
+                ));
+            }
+        }
+        let partner = bond.with.clone();
+        let record = ProposalRecord {
+            id: random_token().map_err(AccountsError::Internal)?,
+            from: proposer.clone(),
+            stone,
+            letter,
+            at: now,
+            state: ProposalState::Standing,
+            answered_at: None,
+        };
+        for name in [&proposer, &partner] {
+            if let Some(account) = data.account_mut(name) {
+                account.proposals.push(record.clone());
+            }
+        }
+        data.audit(
+            now,
+            "bond.proposed",
+            &proposer,
+            &proposer,
+            &format!("to {partner}"),
+        );
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(record)
+    }
+
+    /// The Proposal's answer (§7): only the partner may answer —
+    /// the proposer's own answer is refused, as is any answer
+    /// when nothing stands. YES makes the bond betrothed on both
+    /// accounts; NO seals the proposal (the record stays, in the
+    /// pair's own history and nowhere else) and the bond stays
+    /// courting — a no answers the question, it does not end the
+    /// courtship. Nothing is announced either way.
+    pub fn bond_propose_answer(
+        &self,
+        answerer: &str,
+        yes: bool,
+        now: u64,
+    ) -> AccountsResult<ProposalRecord> {
+        let answerer = normalize_name(answerer);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&answerer).ok_or(AccountsError::Rejected)?;
+        if account.family {
+            return Err(AccountsError::Forbidden(
+                "Family accounts do not walk the bond road — the bond is for grown members only."
+                    .to_string(),
+            ));
+        }
+        if account.bond.is_none() {
+            return Err(AccountsError::Policy(
+                "No bond stands for you, so no proposal stands within one.".to_string(),
+            ));
+        }
+        let standing = account
+            .proposals
+            .iter()
+            .find(|proposal| proposal.state == ProposalState::Standing)
+            .cloned();
+        let Some(mut record) = standing else {
+            return Err(AccountsError::Policy(
+                "No proposal stands for you to answer.".to_string(),
+            ));
+        };
+        if record.from == answerer {
+            return Err(AccountsError::Policy(
+                "The proposal is yours — its answer is your partner's to give.".to_string(),
+            ));
+        }
+        let partner = record.from.clone();
+        record.state = if yes {
+            ProposalState::Yes
+        } else {
+            ProposalState::No
+        };
+        record.answered_at = Some(now);
+        for name in [&answerer, &partner] {
+            if let Some(account) = data.account_mut(name) {
+                if let Some(own) = account
+                    .proposals
+                    .iter_mut()
+                    .find(|proposal| proposal.id == record.id)
+                {
+                    own.state = record.state;
+                    own.answered_at = record.answered_at;
+                }
+                if yes {
+                    if let Some(bond) = &mut account.bond {
+                        bond.state = BondState::Betrothed;
+                    }
+                }
+            }
+        }
+        if yes {
+            data.audit(
+                now,
+                "bond.proposal_answered",
+                &answerer,
+                &answerer,
+                "yes — betrothed",
+            );
+        } else {
+            data.audit(
+                now,
+                "bond.proposal_answered",
+                &answerer,
+                &answerer,
+                "no — the bond stays courting",
+            );
+        }
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(record)
+    }
+
+    /// Mints a member's Meet pass (§2): the claim machinery run
+    /// in the other direction. The pass is
+    /// `mkp1.<base64url(payload)>.<base64url(seal)>`, the seal
+    /// HMAC-SHA256 over the literal `mkp1.<base64url(payload)>`
+    /// under the bridge word — the very construction
+    /// `verify_claim` reads, mirrored. The payload carries the
+    /// member's name, a snapshot of their bond, and a 15-minute
+    /// life in the claim clock's seconds. Only an entered,
+    /// grown member is minted for: family accounts are refused,
+    /// and without the bridge word no pass can be sealed at all.
+    pub fn mint_meet_pass(&self, member: &str, now: u64) -> AccountsResult<String> {
+        let member = normalize_name(member);
+        let bond = {
+            let data = self.inner.lock().expect("accounts store lock");
+            let account = data.account(&member).ok_or(AccountsError::Rejected)?;
+            if account.state != AccountState::Active {
+                return Err(AccountsError::Rejected);
+            }
+            if account.family {
+                return Err(AccountsError::Forbidden(
+                    "Family accounts do not enter Meet — the pass is for grown members only."
+                        .to_string(),
+                ));
+            }
+            account.bond.as_ref().map(|bond| BondBrief {
+                with: bond.with.clone(),
+                state: bond.state,
+            })
+        };
+        let secret = self.bridge_secret().ok_or_else(|| {
+            AccountsError::Policy(
+                "The bridge word is not set on this Core, so no pass can be sealed here yet."
+                    .to_string(),
+            )
+        })?;
+        let payload = MeetPassPayload {
+            v: 1,
+            member,
+            bond,
+            iat: now,
+            exp: now.saturating_add(MEET_PASS_TTL_SECONDS),
+        };
+        let body = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).map_err(|error| {
+            AccountsError::Internal(format!("Could not seal the pass: {error}"))
+        })?);
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret.as_bytes());
+        let seal = ring::hmac::sign(&key, format!("mkp1.{body}").as_bytes());
+        Ok(format!(
+            "mkp1.{body}.{}",
+            URL_SAFE_NO_PAD.encode(seal.as_ref())
+        ))
     }
 
     // ---- The butterfly layout (ONE-BUTTERFLY) ----
@@ -2751,4 +3602,500 @@ mod tests {
         let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
         assert_eq!(reloaded.tongue("dame"), Some(Some("selwa".to_string())));
     }
+
+    // ---- The Bond and the Meet pass (MEET-COURTING-PROPOSAL §§2, 6, 7) ----
+
+    /// Activates a named lab member end to end (seed, code,
+    /// ticket, completion) — the bond tests' standing start.
+    fn activate_member(store: &AccountsStore, name: &str, now: u64) {
+        store.seed_account(name, now).expect("seed");
+        let code = store.issue_code(name, now).expect("code");
+        let ticket = store.begin_activation(name, &code, now).expect("ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                &format!("{name}@example.com"),
+                TEST_SPKI_B64,
+                None,
+                now,
+            )
+            .expect("complete");
+    }
+
+    /// Asks and answers yes: a standing courting bond between
+    /// the two, on both records.
+    fn bond_pair(store: &AccountsStore, asker: &str, answerer: &str, now: u64) {
+        store.bond_ask(asker, answerer, now).expect("ask");
+        store.bond_answer(answerer, true, now).expect("answer");
+    }
+
+    #[test]
+    fn bond_ask_and_answer_make_the_bond_stand_on_both_accounts() {
+        let (_dir, store) = temp_store();
+        let now = 1_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+
+        let standing = store.bond_ask("lab-knight", "lab-dame", now).expect("ask");
+        let ask_out = standing.ask_out.expect("ask out stands");
+        assert_eq!(ask_out.with, "lab-dame");
+        assert_eq!(ask_out.at, now);
+        assert_eq!(ask_out.expires_at, now + BOND_ASK_TTL_SECONDS);
+        assert!(standing.bond.is_none(), "an ask is not a bond");
+
+        let asked = store.bond_standing("lab-dame", now).expect("standing");
+        let ask_in = asked.ask_in.expect("ask in stands");
+        assert_eq!(ask_in.with, "lab-knight");
+        assert_eq!(ask_in.expires_at, now + BOND_ASK_TTL_SECONDS);
+
+        // The asker cannot answer their own ask: the answer is
+        // the asked's key to turn.
+        assert!(matches!(
+            store.bond_answer("lab-knight", true, now),
+            Err(AccountsError::Policy(_))
+        ));
+
+        let answered = store.bond_answer("lab-dame", true, now).expect("answer");
+        assert_eq!(
+            answered.bond,
+            Some(BondBrief {
+                with: "lab-knight".to_string(),
+                state: BondState::Courting,
+            })
+        );
+        assert_eq!(
+            store.bond_brief("lab-knight"),
+            Some(BondBrief {
+                with: "lab-dame".to_string(),
+                state: BondState::Courting,
+            })
+        );
+        let knight = store.bond_standing("lab-knight", now).expect("standing");
+        assert!(knight.ask_out.is_none() && knight.ask_in.is_none(), "the ask is spent");
+    }
+
+    #[test]
+    fn bond_refusals_are_plain_and_nothing_stands() {
+        let (_dir, store) = temp_store();
+        let now = 2_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+        activate_member(&store, "lab-third", now);
+        store.seed_account("lab-pending", now).expect("seed pending");
+
+        // Self.
+        assert!(matches!(
+            store.bond_ask("lab-knight", "lab-knight", now),
+            Err(AccountsError::Policy(_))
+        ));
+        // Unknown member.
+        assert!(matches!(
+            store.bond_ask("lab-knight", "lab-nobody", now),
+            Err(AccountsError::Policy(_))
+        ));
+        // A member who has not entered yet.
+        assert!(matches!(
+            store.bond_ask("lab-knight", "lab-pending", now),
+            Err(AccountsError::Policy(_))
+        ));
+
+        // An ask standing blocks every other ask touching either side.
+        store.bond_ask("lab-knight", "lab-dame", now).expect("ask");
+        assert!(matches!(
+            store.bond_ask("lab-knight", "lab-third", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.bond_ask("lab-dame", "lab-third", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.bond_ask("lab-third", "lab-dame", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.bond_ask("lab-third", "lab-knight", now),
+            Err(AccountsError::Policy(_))
+        ));
+
+        // A bond standing blocks asks from and to both partners.
+        store.bond_answer("lab-dame", true, now).expect("answer");
+        assert!(matches!(
+            store.bond_ask("lab-third", "lab-knight", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.bond_ask("lab-dame", "lab-third", now),
+            Err(AccountsError::Policy(_))
+        ));
+    }
+
+    #[test]
+    fn bond_refused_ask_waits_thirty_three_days() {
+        let (_dir, store) = temp_store();
+        let now = 3_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+        activate_member(&store, "lab-third", now);
+
+        store.bond_ask("lab-knight", "lab-dame", now).expect("ask");
+        let refused = store.bond_answer("lab-dame", false, now).expect("refuse");
+        assert!(refused.bond.is_none(), "a refusal makes no bond");
+        assert!(store.bond_brief("lab-knight").is_none());
+
+        // The wait stands on the asker's own standing, and only
+        // against the member who refused.
+        let standing = store.bond_standing("lab-knight", now).expect("standing");
+        assert_eq!(standing.ask_cooldowns.len(), 1);
+        assert_eq!(standing.ask_cooldowns[0].with, "lab-dame");
+        assert_eq!(
+            standing.ask_cooldowns[0].until,
+            now + BOND_ASK_REFUSAL_COOLDOWN_SECONDS
+        );
+        assert!(matches!(
+            store.bond_ask("lab-knight", "lab-dame", now + 100),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(matches!(
+            store.bond_ask(
+                "lab-knight",
+                "lab-dame",
+                now + BOND_ASK_REFUSAL_COOLDOWN_SECONDS - 1
+            ),
+            Err(AccountsError::Policy(_))
+        ));
+        // Another member is another question entirely.
+        store.bond_ask("lab-knight", "lab-third", now + 100).expect("ask third");
+        store.bond_answer("lab-third", false, now + 100).expect("refuse third");
+        // And when the 33 days have run, asking again opens.
+        store
+            .bond_ask("lab-knight", "lab-dame", now + BOND_ASK_REFUSAL_COOLDOWN_SECONDS)
+            .expect("ask after the wait");
+    }
+
+    #[test]
+    fn bond_family_accounts_are_refused_at_every_bond_road() {
+        let (_dir, store) = temp_store();
+        let now = 4_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+        activate_member(&store, "lab-kid", now);
+        store.set_family("lab-kid", true, now).expect("mark family");
+        assert!(store.is_family("lab-kid"));
+
+        // As the asker, and as the asked.
+        assert!(matches!(
+            store.bond_ask("lab-kid", "lab-dame", now),
+            Err(AccountsError::Forbidden(_))
+        ));
+        assert!(matches!(
+            store.bond_ask("lab-knight", "lab-kid", now),
+            Err(AccountsError::Forbidden(_))
+        ));
+        // At the answer: an ask made while both stood grown does
+        // not complete once either side is family-class.
+        store.bond_ask("lab-knight", "lab-dame", now).expect("ask");
+        store.set_family("lab-dame", true, now).expect("mark family");
+        assert!(matches!(
+            store.bond_answer("lab-dame", true, now),
+            Err(AccountsError::Forbidden(_))
+        ));
+        // And at the pass.
+        assert!(matches!(
+            store.mint_meet_pass("lab-kid", now),
+            Err(AccountsError::Forbidden(_))
+        ));
+    }
+
+    #[test]
+    fn bond_ask_fades_after_thirty_three_days() {
+        let (_dir, store) = temp_store();
+        let now = 5_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+
+        store.bond_ask("lab-knight", "lab-dame", now).expect("ask");
+        let faded_at = now + BOND_ASK_TTL_SECONDS;
+        // At the fade the answer finds nothing...
+        assert!(matches!(
+            store.bond_answer("lab-dame", true, faded_at),
+            Err(AccountsError::Policy(_))
+        ));
+        // ...the standing reads empty on both sides...
+        let knight = store.bond_standing("lab-knight", faded_at).expect("standing");
+        let dame = store.bond_standing("lab-dame", faded_at).expect("standing");
+        assert!(knight.ask_out.is_none() && dame.ask_in.is_none());
+        // ...and a fresh ask may be made.
+        store.bond_ask("lab-knight", "lab-dame", faded_at).expect("ask again");
+    }
+
+    #[test]
+    fn bond_end_withdraws_a_standing_proposal() {
+        let (_dir, store) = temp_store();
+        let now = 6_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+        bond_pair(&store, "lab-knight", "lab-dame", now);
+        store
+            .bond_propose("lab-knight", "✿", Some("Will you?"), now)
+            .expect("propose");
+
+        let partner = store.bond_end("lab-dame", now).expect("end");
+        assert_eq!(partner, "lab-knight");
+        assert!(store.bond_brief("lab-knight").is_none());
+        assert!(store.bond_brief("lab-dame").is_none());
+        for member in ["lab-knight", "lab-dame"] {
+            let standing = store.bond_standing(member, now).expect("standing");
+            assert!(standing.standing_proposal.is_none(), "no proposal stands");
+            assert_eq!(standing.proposals.len(), 1);
+            assert_eq!(standing.proposals[0].state, ProposalState::Withdrawn);
+        }
+        // Ending what does not stand is refused.
+        assert!(matches!(
+            store.bond_end("lab-dame", now),
+            Err(AccountsError::Policy(_))
+        ));
+    }
+
+    #[test]
+    fn bond_propose_happy_path_and_one_at_a_time() {
+        let (_dir, store) = temp_store();
+        let now = 7_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+
+        // No bond, no proposal.
+        assert!(matches!(
+            store.bond_propose("lab-knight", "✿", None, now),
+            Err(AccountsError::Policy(_))
+        ));
+        bond_pair(&store, "lab-knight", "lab-dame", now);
+
+        // A letter of 334 words is refused; 333 stands.
+        let too_long = vec!["word"; 334].join(" ");
+        assert!(matches!(
+            store.bond_propose("lab-knight", "✿", Some(&too_long), now),
+            Err(AccountsError::Policy(_))
+        ));
+        let letter = vec!["word"; 333].join(" ");
+        let record = store
+            .bond_propose("lab-knight", "✿", Some(&letter), now)
+            .expect("propose");
+        assert_eq!(record.state, ProposalState::Standing);
+        assert_eq!(record.from, "lab-knight");
+        // The record rests on both accounts.
+        let dame = store.bond_standing("lab-dame", now).expect("standing");
+        assert_eq!(
+            dame.standing_proposal.as_ref().map(|p| p.id.as_str()),
+            Some(record.id.as_str())
+        );
+
+        // One at a time, from either side.
+        assert!(matches!(
+            store.bond_propose("lab-dame", "❀", None, now),
+            Err(AccountsError::Policy(_))
+        ));
+        // The proposer's own answer is refused.
+        assert!(matches!(
+            store.bond_propose_answer("lab-knight", true, now),
+            Err(AccountsError::Policy(_))
+        ));
+
+        let answered = store
+            .bond_propose_answer("lab-dame", true, now)
+            .expect("answer yes");
+        assert_eq!(answered.state, ProposalState::Yes);
+        assert_eq!(answered.answered_at, Some(now));
+        assert_eq!(
+            store.bond_brief("lab-knight"),
+            Some(BondBrief {
+                with: "lab-dame".to_string(),
+                state: BondState::Betrothed,
+            })
+        );
+        assert_eq!(
+            store.bond_brief("lab-dame").map(|brief| brief.state),
+            Some(BondState::Betrothed)
+        );
+        // Betrothed, the question cannot be asked again.
+        assert!(matches!(
+            store.bond_propose("lab-knight", "✿", None, now),
+            Err(AccountsError::Policy(_))
+        ));
+    }
+
+    #[test]
+    fn bond_proposal_no_keeps_courting_and_the_cooldown_reads_from_the_record() {
+        let (_dir, store) = temp_store();
+        let now = 8_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+        bond_pair(&store, "lab-knight", "lab-dame", now);
+
+        store.bond_propose("lab-knight", "✿", None, now).expect("propose");
+        let answered = store
+            .bond_propose_answer("lab-dame", false, now + 10)
+            .expect("answer no");
+        assert_eq!(answered.state, ProposalState::No);
+
+        // The bond stays courting, on both records.
+        assert_eq!(
+            store.bond_brief("lab-knight").map(|brief| brief.state),
+            Some(BondState::Courting)
+        );
+        assert_eq!(
+            store.bond_brief("lab-dame").map(|brief| brief.state),
+            Some(BondState::Courting)
+        );
+        // The sealed record stays in the pair's own history.
+        let dame = store.bond_standing("lab-dame", now + 10).expect("standing");
+        assert!(dame.standing_proposal.is_none());
+        assert_eq!(dame.proposals.len(), 1);
+        assert_eq!(dame.proposals[0].state, ProposalState::No);
+
+        // The refused proposer waits 33 days, read from the record...
+        let knight = store.bond_standing("lab-knight", now + 10).expect("standing");
+        assert_eq!(
+            knight.proposal_cooldown_until,
+            Some(now + 10 + PROPOSAL_REFUSAL_COOLDOWN_SECONDS)
+        );
+        assert!(matches!(
+            store.bond_propose("lab-knight", "❀", None, now + 20),
+            Err(AccountsError::Policy(_))
+        ));
+        // ...but the wait is the proposer's: the partner's own
+        // asking is a different act and is not cooled.
+        store.bond_propose("lab-dame", "❀", None, now + 20).expect("partner proposes");
+        // And once the wait has run, the refused proposer may ask
+        // again (the partner's proposal answered first).
+        store
+            .bond_propose_answer("lab-knight", false, now + 30)
+            .expect("answer partner no");
+        store
+            .bond_propose(
+                "lab-knight",
+                "✿",
+                None,
+                now + 10 + PROPOSAL_REFUSAL_COOLDOWN_SECONDS,
+            )
+            .expect("propose after the wait");
+    }
+
+    #[test]
+    fn bond_state_survives_a_store_reload() {
+        let (dir, store) = temp_store();
+        let now = 9_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+        bond_pair(&store, "lab-knight", "lab-dame", now);
+        store.bond_propose("lab-knight", "✿", None, now).expect("propose");
+        let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
+        assert_eq!(
+            reloaded.bond_brief("lab-dame"),
+            Some(BondBrief {
+                with: "lab-knight".to_string(),
+                state: BondState::Courting,
+            })
+        );
+        let standing = reloaded.bond_standing("lab-dame", now).expect("standing");
+        assert!(standing.standing_proposal.is_some());
+    }
+
+    #[test]
+    fn bond_fields_default_on_a_snapshot_written_before_the_bond() {
+        // An accounts.json from before the bond existed carries
+        // none of the new fields; serde defaults must load it
+        // unchanged, with an empty bond standing.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let snapshot = serde_json::json!({
+            "accounts": [{
+                "name": "oldone",
+                "state": "active",
+                "password_hash": null,
+                "backup_email": null,
+                "device_pubkey": null,
+                "created_at": 7,
+            }],
+        });
+        std::fs::write(
+            dir.path().join(ACCOUNTS_FILE),
+            serde_json::to_vec(&snapshot).expect("serialize"),
+        )
+        .expect("write snapshot");
+        let store = load_accounts_store(Some(dir.path())).expect("store loads");
+        let standing = store.bond_standing("oldone", 1_000).expect("standing");
+        assert!(standing.bond.is_none());
+        assert!(standing.ask_out.is_none() && standing.ask_in.is_none());
+        assert!(standing.proposals.is_empty());
+        assert!(!store.is_family("oldone"));
+    }
+
+    #[test]
+    fn meet_pass_is_sealed_with_the_bridge_word_and_reads_back() {
+        let (_dir, store) = temp_store();
+        let now = 10_000_000;
+        activate_member(&store, "lab-knight", now);
+        activate_member(&store, "lab-dame", now);
+
+        // No bridge word on this Core: no pass can be sealed.
+        assert!(matches!(
+            store.mint_meet_pass("lab-knight", now),
+            Err(AccountsError::Policy(_))
+        ));
+        store
+            .set_bridge_word("a long enough bridge word for the lab")
+            .expect("set bridge word");
+
+        let pass = store.mint_meet_pass("lab-knight", now).expect("mint");
+        // The hand-built verifier: the entrance's future check,
+        // mirrored — shape, then the seal over the literal
+        // `mkp1.<body>` under the bridge word, then the payload.
+        let mut parts = pass.split('.');
+        assert_eq!(parts.next(), Some("mkp1"));
+        let body = parts.next().expect("body");
+        let seal = parts.next().expect("seal");
+        assert!(parts.next().is_none(), "exactly three parts");
+        let seal_bytes = URL_SAFE_NO_PAD.decode(seal).expect("seal decodes");
+        let key = ring::hmac::Key::new(
+            ring::hmac::HMAC_SHA256,
+            b"a long enough bridge word for the lab",
+        );
+        ring::hmac::verify(&key, format!("mkp1.{body}").as_bytes(), &seal_bytes)
+            .expect("the seal reads true under the bridge word");
+        // A forged seal does not read true.
+        let forged = URL_SAFE_NO_PAD.encode([7_u8; 32]);
+        let forged_bytes = URL_SAFE_NO_PAD.decode(forged).expect("decode");
+        assert!(
+            ring::hmac::verify(&key, format!("mkp1.{body}").as_bytes(), &forged_bytes).is_err(),
+            "a forged seal is refused"
+        );
+        let payload: serde_json::Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(body).expect("body decodes"))
+                .expect("payload parses");
+        assert_eq!(payload["v"], 1);
+        assert_eq!(payload["member"], "lab-knight");
+        assert_eq!(payload["bond"], serde_json::Value::Null);
+        assert_eq!(payload["iat"], now);
+        assert_eq!(payload["exp"], now + MEET_PASS_TTL_SECONDS);
+        assert_eq!(MEET_PASS_TTL_SECONDS, 900);
+
+        // Bonded, the pass carries the snapshot of the bond.
+        bond_pair(&store, "lab-knight", "lab-dame", now);
+        let pass = store.mint_meet_pass("lab-knight", now).expect("mint bonded");
+        let body = pass.split('.').nth(1).expect("body");
+        let payload: serde_json::Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(body).expect("body decodes"))
+                .expect("payload parses");
+        assert_eq!(payload["bond"]["with"], "lab-dame");
+        assert_eq!(payload["bond"]["state"], "courting");
+
+        // A member who has not entered is not minted for.
+        store.seed_account("lab-pending", now).expect("seed pending");
+        assert!(matches!(
+            store.mint_meet_pass("lab-pending", now),
+            Err(AccountsError::Rejected)
+        ));
+    }
 }
+

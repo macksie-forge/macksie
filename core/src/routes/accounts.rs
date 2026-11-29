@@ -173,6 +173,7 @@ fn fail(error: AccountsError) -> (StatusCode, Json<Value>) {
             "This door is closed for now. Ask the founder to re-arm it.",
         ),
         AccountsError::Policy(message) => api_error(StatusCode::BAD_REQUEST, message),
+        AccountsError::Forbidden(message) => api_error(StatusCode::FORBIDDEN, message),
         AccountsError::Internal(message) => api_error(StatusCode::INTERNAL_SERVER_ERROR, message),
     }
 }
@@ -317,6 +318,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "invites_used": invites_used,
         "invites_left": invites_left,
         "carried": state.accounts.carried(&account_name),
+        "bond": state.accounts.bond_brief(&account_name),
         "layout": state.accounts.layout(&account_name),
         "pins": state.accounts.pins(&account_name),
         "iptv": state.accounts.iptv(&account_name),

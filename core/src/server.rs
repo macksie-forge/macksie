@@ -706,6 +706,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::system::router(state.clone()))
         .merge(routes::auth::router(state.clone()))
         .merge(routes::accounts::router(state.clone()))
+        .merge(routes::bond::router(state.clone()))
         .merge(routes::bank::router(state.clone()))
         .merge(routes::location::router(state.clone()))
         .merge(routes::nav::router(state.clone()))
@@ -758,6 +759,13 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   member from the accounts access token and acts only on that
 ///   member's own seed sets (see `routes::seeds`), so these routes
 ///   carry their own credential too.
+/// - `/api/v1/bond`, `/api/v1/bond/ask`, `/api/v1/bond/answer`,
+///   `/api/v1/bond/end`, `/api/v1/bond/propose`,
+///   `/api/v1/bond/propose/answer`, `/api/v1/meet/pass` — the
+///   Bond and the Meet pass: every handler resolves the member
+///   from the accounts access token and acts only as that member
+///   (see `routes::bond`), so these routes carry their own
+///   credential too. Exact paths only.
 /// - `/api/v1/talk` — Talk: sending and listing resolve the
 ///   member from the accounts access token and act only on that
 ///   member's own conversation (see `routes::messages`), so these
@@ -824,6 +832,13 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/iptv"
             | "/api/v1/accounts/invite"
             | "/api/v1/accounts/claim"
+            | "/api/v1/bond"
+            | "/api/v1/bond/ask"
+            | "/api/v1/bond/answer"
+            | "/api/v1/bond/end"
+            | "/api/v1/bond/propose"
+            | "/api/v1/bond/propose/answer"
+            | "/api/v1/meet/pass"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
             | "/api/v1/talk/call"
@@ -1632,6 +1647,13 @@ mod tests {
             "/api/v1/federation/kin/endings",
             "/api/v1/federation/kin/pull",
             "/api/v1/nav/requests",
+            "/api/v1/bond",
+            "/api/v1/bond/ask",
+            "/api/v1/bond/answer",
+            "/api/v1/bond/end",
+            "/api/v1/bond/propose",
+            "/api/v1/bond/propose/answer",
+            "/api/v1/meet/pass",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1683,6 +1705,15 @@ mod tests {
             "/api/v1/table/votex",
             "/api/v1/nav/requests/extra",
             "/api/v1/nav/requestsx",
+            "/api/v1/bond/extra",
+            "/api/v1/bondx",
+            "/api/v1/bond/ask/extra",
+            "/api/v1/bond/askx",
+            "/api/v1/bond/propose/extra",
+            "/api/v1/bond/proposex",
+            "/api/v1/meet/pass/extra",
+            "/api/v1/meet/passx",
+            "/api/v1/meet",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
@@ -2859,4 +2890,286 @@ mod tests {
         let Json(response) = result.unwrap();
         assert_eq!(response.identity, other_identity);
     }
+
+    /// The bond roads, end to end over HTTP on real sessions
+    /// (MEET-COURTING-PROPOSAL §§2, 6, 7): two lab members ask,
+    /// answer, and stand courting; a proposal is delivered into
+    /// their Talk thread as a message of the proposal kind; a NO
+    /// keeps the courtship and the immediate re-proposal is
+    /// refused by the cooldown; the Meet pass mints for a member
+    /// and its seal verifies against the bridge word — and no
+    /// road answers without a session, and a family-class member
+    /// is refused with 403.
+    #[tokio::test]
+    async fn bond_roads_walk_the_courtship_and_the_pass_is_sealed() {
+        let state = test_state();
+        let (address, handle) = spawn_node(state.clone()).await;
+        let http = reqwest::Client::new();
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        state
+            .accounts
+            .set_bridge_word("a long enough bridge word for the lab")
+            .expect("set bridge word");
+        let activate = |name: &str| -> String {
+            state
+                .accounts
+                .seed_account(name, now)
+                .expect("seed account");
+            let code = state
+                .accounts
+                .issue_code(name, now)
+                .expect("issue code");
+            let ticket = state
+                .accounts
+                .begin_activation(name, &code, now)
+                .expect("begin activation");
+            state
+                .accounts
+                .complete_activation(
+                    &ticket,
+                    "a long and winding passphrase",
+                    &format!("{name}@example.com"),
+                    DEVICE_SPKI,
+                    None,
+                    now,
+                )
+                .expect("complete activation")
+                .access_token
+        };
+        let knight = activate("lab-knight");
+        let dame = activate("lab-dame");
+
+        // No session: the bond roads do not answer.
+        let anonymous = http
+            .get(format!("{address}/api/v1/bond"))
+            .send()
+            .await
+            .expect("anonymous bond read");
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+        let anonymous = http
+            .post(format!("{address}/api/v1/meet/pass"))
+            .send()
+            .await
+            .expect("anonymous pass request");
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+        // Ask: the asker's standing shows the outgoing ask, and
+        // /me does not yet speak of a bond.
+        let asked = http
+            .post(format!("{address}/api/v1/bond/ask"))
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "to": "lab-dame" }))
+            .send()
+            .await
+            .expect("ask request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("ask JSON");
+        assert_eq!(asked["ask_out"]["with"], "lab-dame");
+        assert!(asked["bond"].is_null());
+        let me = http
+            .get(format!("{address}/api/v1/accounts/me"))
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("me request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("me JSON");
+        assert!(me["bond"].is_null(), "an ask is not a bond on /me either");
+
+        // The asker cannot answer their own ask.
+        let wrong_side = http
+            .post(format!("{address}/api/v1/bond/answer"))
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "yes": true }))
+            .send()
+            .await
+            .expect("wrong-side answer");
+        assert_eq!(wrong_side.status(), StatusCode::BAD_REQUEST);
+
+        // The asked answers yes: the bond stands, and rides /me.
+        let answered = http
+            .post(format!("{address}/api/v1/bond/answer"))
+            .bearer_auth(&dame)
+            .json(&serde_json::json!({ "yes": true }))
+            .send()
+            .await
+            .expect("answer request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("answer JSON");
+        assert_eq!(answered["bond"]["with"], "lab-knight");
+        assert_eq!(answered["bond"]["state"], "courting");
+        let me = http
+            .get(format!("{address}/api/v1/accounts/me"))
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("me request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("me JSON");
+        assert_eq!(me["bond"]["with"], "lab-knight");
+        assert_eq!(me["bond"]["state"], "courting");
+
+        // The Proposal: delivered into the pair's Talk thread as
+        // a message of the proposal kind.
+        let proposed = http
+            .post(format!("{address}/api/v1/bond/propose"))
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "stone": "✿", "letter": "Will you?" }))
+            .send()
+            .await
+            .expect("propose request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("propose JSON");
+        let proposal_id = proposed["proposal"]["id"]
+            .as_str()
+            .expect("proposal id")
+            .to_string();
+        let thread = http
+            .get(format!("{address}/api/v1/talk"))
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("talk request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("talk JSON");
+        let delivered = thread["messages"]
+            .as_array()
+            .expect("messages array")
+            .iter()
+            .find(|message| message["proposal"]["proposal_id"] == proposal_id)
+            .expect("the proposal stands delivered in the thread");
+        assert_eq!(delivered["proposal"]["stone"], "✿");
+        assert_eq!(delivered["body"], "Will you?");
+        assert_eq!(delivered["from"], "lab-knight");
+
+        // NO: the bond stays courting, and the cooldown refuses
+        // an immediate second proposal.
+        let no = http
+            .post(format!("{address}/api/v1/bond/propose/answer"))
+            .bearer_auth(&dame)
+            .json(&serde_json::json!({ "yes": false }))
+            .send()
+            .await
+            .expect("proposal no")
+            .json::<serde_json::Value>()
+            .await
+            .expect("proposal no JSON");
+        assert_eq!(no["proposal"]["state"], "no");
+        let standing = http
+            .get(format!("{address}/api/v1/bond"))
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("bond read")
+            .json::<serde_json::Value>()
+            .await
+            .expect("bond JSON");
+        assert_eq!(standing["bond"]["state"], "courting");
+        assert!(standing["proposal_cooldown_until"].is_number());
+        let too_soon = http
+            .post(format!("{address}/api/v1/bond/propose"))
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "stone": "❀" }))
+            .send()
+            .await
+            .expect("too-soon proposal");
+        assert_eq!(too_soon.status(), StatusCode::BAD_REQUEST);
+
+        // Ending the bond leaves exactly one system line in the
+        // pair's thread.
+        let ended = http
+            .post(format!("{address}/api/v1/bond/end"))
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("end request");
+        assert_eq!(ended.status(), StatusCode::OK);
+        let thread = http
+            .get(format!("{address}/api/v1/talk"))
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("talk request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("talk JSON");
+        let lines: Vec<&serde_json::Value> = thread["messages"]
+            .as_array()
+            .expect("messages array")
+            .iter()
+            .filter(|message| message["body"] == "The bond is ended.")
+            .collect();
+        assert_eq!(lines.len(), 1, "exactly one ending line");
+        assert_eq!(lines[0]["system"], true);
+
+        // The pass: minted for the member's own session, sealed
+        // under the bridge word, carrying the (now ended) bond as
+        // null and a 15-minute life in seconds.
+        let minted = http
+            .post(format!("{address}/api/v1/meet/pass"))
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("pass request")
+            .json::<serde_json::Value>()
+            .await
+            .expect("pass JSON");
+        let pass = minted["pass"].as_str().expect("pass string");
+        let mut parts = pass.split('.');
+        assert_eq!(parts.next(), Some("mkp1"));
+        let body = parts.next().expect("pass body").to_string();
+        let seal = parts.next().expect("pass seal").to_string();
+        use base64::Engine as _;
+        let seal_bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(&seal)
+            .expect("seal decodes");
+        let key = ring::hmac::Key::new(
+            ring::hmac::HMAC_SHA256,
+            b"a long enough bridge word for the lab",
+        );
+        ring::hmac::verify(&key, format!("mkp1.{body}").as_bytes(), &seal_bytes)
+            .expect("the pass seal reads true under the bridge word");
+        let payload: serde_json::Value = serde_json::from_slice(
+            &base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .decode(&body)
+                .expect("body decodes"),
+        )
+        .expect("payload parses");
+        assert_eq!(payload["member"], "lab-knight");
+        assert!(payload["bond"].is_null());
+        assert_eq!(payload["exp"].as_u64().expect("exp") - payload["iat"].as_u64().expect("iat"), 900);
+
+        // A family-class member is refused at the ask and at the
+        // pass, in plain words, with 403.
+        let kid = activate("lab-kid");
+        state
+            .accounts
+            .set_family("lab-kid", true, crate::accounts::now_seconds())
+            .expect("mark family");
+        let refused = http
+            .post(format!("{address}/api/v1/bond/ask"))
+            .bearer_auth(&kid)
+            .json(&serde_json::json!({ "to": "lab-dame" }))
+            .send()
+            .await
+            .expect("family ask");
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+        let refused = http
+            .post(format!("{address}/api/v1/meet/pass"))
+            .bearer_auth(&kid)
+            .send()
+            .await
+            .expect("family pass");
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+
+        handle.abort();
+    }
 }
+

@@ -22,6 +22,7 @@ pub mod accounts;
 pub mod auth;
 pub mod bank;
 pub mod boards;
+pub mod bond;
 pub mod bridge;
 pub mod com;
 pub mod chronicle;

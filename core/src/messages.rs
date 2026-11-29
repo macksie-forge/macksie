@@ -51,6 +51,19 @@ pub struct AttachmentRef {
     pub size_bytes: u64,
 }
 
+/// A proposal carried by a message (MEET-COURTING-PROPOSAL §7):
+/// the ceremony's delivery into the pair's own Talk thread. The
+/// message names the proposal and the stone its maker chose; the
+/// letter rides as the message's words. The Core's bond record
+/// (see `crate::accounts`) is the authority on how the proposal
+/// stands — this is only the knock on the thread's door, and it
+/// is visible to the pair and no one else, ever.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ProposalRef {
+    pub proposal_id: String,
+    pub stone: String,
+}
+
 /// One message between two members. `id` is the store's own
 /// sequence (1, 2, 3, …): it orders the conversation and doubles
 /// as the polling cursor — a reader asks for everything after the
@@ -67,6 +80,13 @@ pub struct DirectMessage {
     /// text message serializes exactly as it did in v1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachment: Option<AttachmentRef>,
+    /// The proposal this message delivers, if it is one (§7): a
+    /// message of the proposal kind, carrying the proposal's id
+    /// and its stone, its words the proposer's letter. Absent —
+    /// and omitted from the JSON — for every other message, so
+    /// they serialize exactly as they did before the Proposal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<ProposalRef>,
     /// Judged at the Round Table and removed: the words are
     /// withheld from listings (see `list_for`), and the record
     /// itself stays — the Table's ledger holds the case, and the
@@ -149,7 +169,7 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, None, false, sent_at_unix)
+        self.send_inner(from, to, body, None, false, None, sent_at_unix)
     }
 
     /// Record a notice from the house itself: the Table
@@ -166,7 +186,7 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(TABLE_SENDER, to, body, None, true, sent_at_unix)
+        self.send_inner(TABLE_SENDER, to, body, None, true, None, sent_at_unix)
     }
 
     /// Record a voice note: a message whose payload is a recording
@@ -181,7 +201,56 @@ impl MessageStore {
         attachment: AttachmentRef,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, Some(attachment), false, sent_at_unix)
+        self.send_inner(from, to, body, Some(attachment), false, None, sent_at_unix)
+    }
+
+    /// Record a proposal's delivery (§7): a message of the
+    /// proposal kind in the pair's own thread, carrying the
+    /// proposal's id and stone, its words the proposer's letter
+    /// (which may be absent — a stone can speak alone, so the
+    /// words may be empty). Only the bond roads write these, from
+    /// the bond record the accounts store just laid down; the
+    /// record is the authority, this is the ceremony's knock.
+    pub fn send_proposal(
+        &self,
+        from: &str,
+        to: &str,
+        proposal_id: &str,
+        stone: &str,
+        letter: &str,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
+        self.send_inner(
+            from,
+            to,
+            letter,
+            None,
+            false,
+            Some(ProposalRef {
+                proposal_id: proposal_id.to_string(),
+                stone: stone.to_string(),
+            }),
+            sent_at_unix,
+        )
+    }
+
+    /// Record a system line inside a pair's own thread: spoken
+    /// by the house, in the conversation, visible to both members
+    /// at once. The bond's ending leaves exactly one ("The bond
+    /// is ended."), so neither member learns it from a stranger's
+    /// screen (§6). Unlike [`MessageStore::send_system_notice`]
+    /// — the Table addressing one member — the line stands
+    /// between the pair, from the member whose act occasioned it,
+    /// marked `system` so a reader can set it apart from their
+    /// words.
+    pub fn send_system_line(
+        &self,
+        from: &str,
+        to: &str,
+        body: &str,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
+        self.send_inner(from, to, body, None, true, None, sent_at_unix)
     }
 
     fn send_inner(
@@ -191,6 +260,7 @@ impl MessageStore {
         body: &str,
         attachment: Option<AttachmentRef>,
         system: bool,
+        proposal: Option<ProposalRef>,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
         require_name(from, "Sender")?;
@@ -198,16 +268,23 @@ impl MessageStore {
         if from == to {
             return Err("A member does not send messages to themselves".to_string());
         }
-        match &attachment {
+        match (&attachment, &proposal) {
             // A text message must carry words — the v1 rule, unchanged.
-            None => require_text(body, "Message", MAX_MESSAGE_BODY_BYTES)?,
+            (None, None) => require_text(body, "Message", MAX_MESSAGE_BODY_BYTES)?,
             // A voice note's caption may be empty, but a caption is
             // still not a document.
-            Some(attachment) => {
+            (Some(attachment), _) => {
                 if body.len() > MAX_MESSAGE_BODY_BYTES {
                     return Err(format!("Message exceeds {MAX_MESSAGE_BODY_BYTES} bytes"));
                 }
                 require_attachment(attachment)?;
+            }
+            // A proposal's letter may be absent — the stone can
+            // speak alone — but a letter is still not a document.
+            (None, Some(_)) => {
+                if body.len() > MAX_MESSAGE_BODY_BYTES {
+                    return Err(format!("Message exceeds {MAX_MESSAGE_BODY_BYTES} bytes"));
+                }
             }
         }
 
@@ -223,6 +300,7 @@ impl MessageStore {
             body: body.to_string(),
             sent_at_unix,
             attachment,
+            proposal,
             removed: false,
             quarantined: false,
             system,
@@ -256,6 +334,7 @@ impl MessageStore {
                 if message.removed || message.quarantined {
                     message.body.clear();
                     message.attachment = None;
+                    message.proposal = None;
                 }
                 message
             })

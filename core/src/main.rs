@@ -143,6 +143,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
                     "This door is closed for now.".to_string()
                 }
                 macksie_core::accounts::AccountsError::Internal(message) => message,
+                macksie_core::accounts::AccountsError::Forbidden(message) => message,
             })?;
             println!(
                 "'{name}' carries the road: mask '{}', standing {} at the grant, granted by {}, claim {}.",
@@ -191,6 +192,24 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
+        Some("family") => {
+            let name = need_name("Usage: macksie-core accounts family <name>")?;
+            if store.set_family(name, true, now)? {
+                println!("Account '{name}' is marked family: the bond roads and Meet are closed to it.");
+            } else {
+                println!("Account '{name}' was already marked family; nothing changed.");
+            }
+            Ok(())
+        }
+        Some("family-off") => {
+            let name = need_name("Usage: macksie-core accounts family-off <name>")?;
+            if store.set_family(name, false, now)? {
+                println!("Family mark lifted from '{name}'.");
+            } else {
+                println!("Account '{name}' was not marked family; nothing changed.");
+            }
+            Ok(())
+        }
         Some("list") => {
             let accounts = store.list_accounts();
             if accounts.is_empty() {
@@ -204,7 +223,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
-        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|hunt-duty|hunt-duty-off|list> [name]".to_string()),
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|hunt-duty|hunt-duty-off|family|family-off|list> [name]".to_string()),
     }
 }
 
