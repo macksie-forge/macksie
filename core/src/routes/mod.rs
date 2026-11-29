@@ -31,6 +31,7 @@ pub mod herald;
 pub mod harp;
 pub mod ivy;
 pub mod kin;
+pub mod location;
 pub mod melee;
 pub mod mail;
 pub mod calls;
