@@ -155,6 +155,10 @@ pub(crate) struct AppState {
     /// stores; the circle that may read it comes from the
     /// accounts store's invite tree.
     pub(crate) location: crate::location::LocationStore,
+    /// The Road's store (see `crate::nav`): the places index and
+    /// the hand on the home node's own road engine. Loaded here,
+    /// beside the other door stores.
+    pub(crate) nav: crate::nav::NavStore,
     /// The Talk call store: invitations + signaling envelopes
     /// between the two members (see `crate::calls`). Loaded here,
     /// beside the Talk stores — a call is a Talk act.
@@ -297,6 +301,7 @@ pub async fn bind(
         .map_err(|error| format!("Could not load Bank store: {error}"))?;
     let location = crate::location::load_location_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load location store: {error}"))?;
+    let nav = crate::nav::load_nav_store(state_dir.as_deref(), &config);
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
@@ -406,6 +411,7 @@ pub async fn bind(
         play,
         bank,
         location,
+        nav,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
@@ -702,6 +708,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::accounts::router(state.clone()))
         .merge(routes::bank::router(state.clone()))
         .merge(routes::location::router(state.clone()))
+        .merge(routes::nav::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -841,6 +848,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/location/publish"
             | "/api/v1/location/circle"
             | "/api/v1/location/me"
+            | "/api/v1/nav/packs"
+            | "/api/v1/nav/traffic"
+            | "/api/v1/nav/probes"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -855,6 +865,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/play/media/")
         || path.starts_with("/api/v1/play/uploads/")
         || path.starts_with("/api/v1/play/tray/")
+        || path.starts_with("/api/v1/nav/packs/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1254,6 +1265,14 @@ mod tests {
                     .as_path(),
             ))
             .expect("test location store"),
+            nav: crate::nav::load_nav_store(
+                Some(
+                    std::env::temp_dir()
+                        .join(format!("macksie-nav-test-{suffix}"))
+                        .as_path(),
+                ),
+                &crate::config::CoreConfig::default(),
+            ),
             seeds: SeedStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )

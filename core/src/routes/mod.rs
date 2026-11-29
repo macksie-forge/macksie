@@ -32,6 +32,7 @@ pub mod harp;
 pub mod ivy;
 pub mod kin;
 pub mod location;
+pub mod nav;
 pub mod melee;
 pub mod mail;
 pub mod calls;

@@ -197,6 +197,14 @@ pub struct CoreConfig {
 
     #[serde(default)]
     pub bank_fallback_base: Option<String>,
+
+    /// THE ROAD (navigation): where this node's region packs
+    /// live — the zips and manifests the pack builder leaves
+    /// behind (see `crate::nav`). Unset means `nav-packs`
+    /// inside the state directory. The Core only ever reads the
+    /// shelf; building packs is the founder's separate act.
+    #[serde(default)]
+    pub nav_packs_dir: Option<String>,
 }
 
 fn default_bank_poll_seconds() -> u64 {
@@ -291,6 +299,7 @@ impl Default for CoreConfig {
             bank_poll_seconds: default_bank_poll_seconds(),
             bank_primary_base: None,
             bank_fallback_base: None,
+            nav_packs_dir: None,
         }
     }
 }
