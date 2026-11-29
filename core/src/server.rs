@@ -706,11 +706,13 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   that member's own mail key (see `routes::mail`). Exact paths
 ///   only.
 /// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
-///   `/api/v1/table/vote` — the Round Table: every handler
-///   resolves the member from the accounts access token and acts
-///   only as that member (see `routes::table`), so these routes
-///   carry their own credential too. Exact paths only, the same
-///   fail-closed rule for anything longer.
+///   `/api/v1/table/vote`, `/api/v1/table/mark`,
+///   `/api/v1/table/appeal`, `/api/v1/table/appeal/vote` — the
+///   Round Table: every handler resolves the member from the
+///   accounts access token and acts only as that member (see
+///   `routes::table`), so these routes carry their own credential
+///   too. Exact paths only, the same fail-closed rule for
+///   anything longer.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -739,6 +741,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/table/seat"
             | "/api/v1/table/flag"
             | "/api/v1/table/vote"
+            | "/api/v1/table/mark"
+            | "/api/v1/table/appeal"
+            | "/api/v1/table/appeal/vote"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"

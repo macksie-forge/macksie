@@ -171,6 +171,24 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
+        Some("hunt-duty") => {
+            let name = need_name("Usage: macksie-core accounts hunt-duty <name>")?;
+            if store.set_hunt_duty(name, true, now)? {
+                println!("Account '{name}' holds Hunt duty: their quarantine mark acts at once, under their name.");
+            } else {
+                println!("Account '{name}' already holds Hunt duty; nothing changed.");
+            }
+            Ok(())
+        }
+        Some("hunt-duty-off") => {
+            let name = need_name("Usage: macksie-core accounts hunt-duty-off <name>")?;
+            if store.set_hunt_duty(name, false, now)? {
+                println!("Hunt duty lifted from '{name}'.");
+            } else {
+                println!("Account '{name}' did not hold Hunt duty; nothing changed.");
+            }
+            Ok(())
+        }
         Some("list") => {
             let accounts = store.list_accounts();
             if accounts.is_empty() {
@@ -184,7 +202,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
-        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|list> [name]".to_string()),
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|hunt-duty|hunt-duty-off|list> [name]".to_string()),
     }
 }
 

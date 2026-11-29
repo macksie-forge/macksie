@@ -183,6 +183,25 @@ async fn list_messages(
         .talk_messages
         .list_for(&member, params.since.unwrap_or(0))
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // The marks' arithmetic rides along: a message the Ten
+    // Marks have collapsed is named as such, its words still
+    // delivered — collapse is a state, not a deletion, and
+    // "read it anyway" is the reader's tap (see `crate::table`).
+    let collapsed = state
+        .table
+        .collapsed_ids()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let messages: Vec<Value> = messages
+        .into_iter()
+        .map(|message| {
+            let mut value = serde_json::to_value(&message)
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+            if collapsed.contains(&message.id) {
+                value["collapsed"] = json!(true);
+            }
+            Ok(value)
+        })
+        .collect::<Result<_, ApiError>>()?;
     let latest = state
         .talk_messages
         .latest_id()
