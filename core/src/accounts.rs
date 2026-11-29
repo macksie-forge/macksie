@@ -359,6 +359,16 @@ struct AccountsData {
     challenges: Vec<RefreshChallenge>,
     #[serde(default)]
     audit: Vec<AuditEntry>,
+    /// The backup tree, recorded: member name -> the member who
+    /// holds their sealed backup — their inviter, by the founding
+    /// rule that the invite tree is the backup tree. Written
+    /// automatically when an invited account completes activation;
+    /// the founder can also record a pair deliberately (the
+    /// founding pair knight<->dame predates the invite path —
+    /// knight seeded dame by hand — so theirs is set through the
+    /// founder CLI and audited like every other founder act).
+    #[serde(default)]
+    backup_holders: std::collections::BTreeMap<String, String>,
 }
 
 impl AccountsData {
@@ -514,6 +524,44 @@ impl AccountsStore {
         }
         account.founding = true;
         data.audit(now, "account.founding", &name, "founder", "marked");
+        self.save(&data)?;
+        Ok(true)
+    }
+
+    /// The recorded backup holder for `name` — the member whose
+    /// Core holds their sealed backup — if one is on record.
+    pub fn backup_holder(&self, name: &str) -> Option<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.backup_holders.get(&name).cloned()
+    }
+
+    /// Founder verb: record who holds `member`'s sealed backup.
+    /// Deliberate and narrow, like `mark_founding`: both names
+    /// must be real accounts, nobody holds their own backup, and
+    /// a changed record is audited. Returns `true` when the
+    /// record changed; `false` when it already said exactly
+    /// this, in which case nothing changed and nothing was
+    /// audited.
+    pub fn set_backup_holder(&self, member: &str, holder: &str, now: u64) -> AppResult<bool> {
+        let member = normalize_name(member);
+        let holder = normalize_name(holder);
+        if member == holder {
+            return Err("A member cannot hold their own backup.".to_string());
+        }
+        let mut data = self.inner.lock().expect("accounts store lock");
+        if data.account(&member).is_none() {
+            return Err(format!("No account named '{member}'"));
+        }
+        if data.account(&holder).is_none() {
+            return Err(format!("No account named '{holder}'"));
+        }
+        if data.backup_holders.get(&member).map(String::as_str) == Some(holder.as_str()) {
+            return Ok(false);
+        }
+        data.backup_holders.insert(member.clone(), holder.clone());
+        let outcome = format!("held by {holder}");
+        data.audit(now, "backup.holder_set", &member, "founder", &outcome);
         self.save(&data)?;
         Ok(true)
     }
@@ -874,7 +922,25 @@ impl AccountsStore {
         account.backup_email = Some(email);
         account.device_pubkey = Some(pubkey);
         account.state = AccountState::Active;
+        let invited_by = account.invited_by.clone();
         data.audit(now, "activation.completed", &name, "self", "account active");
+        if let Some(inviter) = invited_by {
+            // The invite tree is the backup tree: the moment an
+            // invited account stands up, its inviter is on record
+            // as the holder of its sealed backup. A record already
+            // made deliberately is never overwritten by this wire.
+            if !data.backup_holders.contains_key(&name) {
+                data.backup_holders
+                    .insert(name.clone(), inviter.clone());
+                data.audit(
+                    now,
+                    "backup.holder_recorded",
+                    &name,
+                    &inviter,
+                    "inviter holds",
+                );
+            }
+        }
         let session = issue_session(&mut data, &name, None, now)?;
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
@@ -1570,6 +1636,85 @@ mod tests {
                 .expect("founding invite");
         }
         assert_eq!(store.invite_counts("knight"), Some((5, None)));
+    }
+
+    #[test]
+    fn activation_records_the_inviter_as_backup_holder() {
+        let (_dir, store) = temp_store();
+        let now = 3_200_000;
+        activate_named(&store, "knight", now);
+        // A founder-seeded account has no inviter and no holder.
+        assert_eq!(store.backup_holder("knight"), None);
+
+        let issued = store.issue_invite("knight", "squire", now).expect("invite");
+        let ticket = store
+            .begin_activation("squire", &issued.code, now)
+            .expect("ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "squire@example.com",
+                TEST_SPKI_B64,
+                now,
+            )
+            .expect("complete");
+        assert_eq!(store.backup_holder("squire").as_deref(), Some("knight"));
+        let data = store.inner.lock().expect("lock");
+        assert!(data.audit.iter().any(|entry| {
+            entry.event == "backup.holder_recorded"
+                && entry.account == "squire"
+                && entry.actor == "knight"
+        }));
+    }
+
+    #[test]
+    fn a_deliberate_holder_record_is_never_overwritten_by_activation() {
+        let (_dir, store) = temp_store();
+        let now = 3_300_000;
+        activate_named(&store, "knight", now);
+        activate_named(&store, "dame", now);
+        let issued = store.issue_invite("knight", "squire", now).expect("invite");
+        // The founder records dame as squire's holder before
+        // squire ever activates; the automatic wire must not
+        // replace a deliberate record.
+        assert!(store.set_backup_holder("squire", "dame", now).expect("set"));
+        let ticket = store
+            .begin_activation("squire", &issued.code, now)
+            .expect("ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "squire@example.com",
+                TEST_SPKI_B64,
+                now,
+            )
+            .expect("complete");
+        assert_eq!(store.backup_holder("squire").as_deref(), Some("dame"));
+    }
+
+    #[test]
+    fn set_backup_holder_is_deliberate_audited_and_validated() {
+        let (_dir, store) = temp_store();
+        let now = 3_400_000;
+        activate_named(&store, "knight", now);
+        activate_named(&store, "dame", now);
+        assert!(store.set_backup_holder("dame", "knight", now).expect("set"));
+        assert_eq!(store.backup_holder("dame").as_deref(), Some("knight"));
+        // The same record again: no change, no second audit.
+        assert!(!store.set_backup_holder("dame", "knight", now).expect("again"));
+        // Nobody holds their own backup; ghosts hold nothing.
+        assert!(store.set_backup_holder("dame", "dame", now).is_err());
+        assert!(store.set_backup_holder("dame", "ghost", now).is_err());
+        assert!(store.set_backup_holder("ghost", "knight", now).is_err());
+        let data = store.inner.lock().expect("lock");
+        let sets = data
+            .audit
+            .iter()
+            .filter(|e| e.event == "backup.holder_set")
+            .count();
+        assert_eq!(sets, 1);
     }
 
     #[test]

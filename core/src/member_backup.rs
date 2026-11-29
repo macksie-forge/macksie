@@ -509,9 +509,26 @@ fn safe_relative_path(name: &str) -> bool {
         .all(|part| !part.is_empty() && part != "." && part != ".." && !part.starts_with('.'))
 }
 
+/// The member this Core's backups speak for: `backup_member_name`
+/// when the operator has set it, otherwise the node's identity.
+/// The manifest, the envelope, and the holder's pairing all key on
+/// this name — it is the member's name in the backup tree.
+fn member_name(base_dir: Option<&Path>) -> AppResult<String> {
+    let config = load_core_config(base_dir)?;
+    if let Some(name) = config
+        .backup_member_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
+        return sanitize_member(name);
+    }
+    Ok(identity::load_identity(base_dir)?.identity)
+}
+
 fn build_snapshot(base_dir: Option<&Path>, mbk: &[u8; 32]) -> AppResult<BuiltSnapshot> {
     let state = state_dir(base_dir)?;
-    let identity = identity::load_identity(base_dir)?;
+    let member = member_name(base_dir)?;
     let snapshot_id = uuid::Uuid::new_v4().to_string();
     let mut files = Vec::new();
     let mut chunks: Vec<BuiltChunk> = Vec::new();
@@ -541,7 +558,7 @@ fn build_snapshot(base_dir: Option<&Path>, mbk: &[u8; 32]) -> AppResult<BuiltSna
     Ok(BuiltSnapshot {
         manifest: Manifest {
             version: 2,
-            member: identity.identity.clone(),
+            member: member.clone(),
             snapshot_id,
             created_at_unix: now_unix(),
             files,
@@ -1425,5 +1442,25 @@ mod tests {
         let loaded = load_ledger(dir.path());
         assert_eq!(loaded.sent_bytes, 0);
         assert_eq!(loaded.day, today_key());
+    }
+
+    #[test]
+    fn member_name_comes_from_config_when_set() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = dir.path();
+        fs::write(
+            state.join("core.json"),
+            "{\"backup_member_name\": \"knight\"}",
+        )
+        .expect("write config");
+        assert_eq!(member_name(Some(state)).expect("name"), "knight");
+    }
+
+    #[test]
+    fn member_name_falls_back_to_the_node_identity() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = dir.path();
+        let identity = identity::load_identity(Some(state)).expect("identity");
+        assert_eq!(member_name(Some(state)).expect("name"), identity.identity);
     }
 }
