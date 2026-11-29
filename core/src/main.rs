@@ -21,6 +21,7 @@ async fn main() {
         Some("mail") => run_mail_command(&arguments[1..]),
         Some("member-backup") => run_member_backup_command(&arguments[1..]),
         Some("seeds") => run_seeds_command(&arguments[1..]),
+        Some("bank") => run_bank_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
     };
 
@@ -759,5 +760,56 @@ mod tests {
         assert_eq!(path, PathBuf::from("/tmp/identity.json"));
         assert!(force);
         assert!(backup_import_options(&["import".to_string()]).is_err());
+    }
+}
+
+/// THE BANK's founder verbs (TREASURY-WALLET.md Addendum B.2):
+/// `bank set-address <bc1q…>` plants the treasury's public
+/// address in core.json — the founder's planting moment, done
+/// from his own shell — and `bank status` reads the watcher's
+/// world back. The address is public information (it is printed
+/// on the Bank's page for the whole world); no secret ever
+/// rides this verb.
+fn run_bank_command(arguments: &[String]) -> AppResult<()> {
+    match arguments.first().map(String::as_str) {
+        Some("set-address") => {
+            let address = arguments
+                .get(1)
+                .ok_or_else(|| "usage: macksie-core bank set-address <bc1q…>".to_string())?;
+            macksie_core::bank::set_address(None, address)?;
+            println!("The Bank's address is planted. The watcher wakes on the next Core start.");
+            Ok(())
+        }
+        Some("status") => {
+            let status = macksie_core::bank::bank_status(None)?;
+            if !status.configured {
+                println!("The Bank is unlit: no address planted.");
+                return Ok(());
+            }
+            println!("Bank: {}", status.address.as_deref().unwrap_or_default());
+            match &status.cache {
+                Some(cache) => println!(
+                    "  last reading: {} sats ({} gifts) from {} at {}",
+                    cache.balance_sats, cache.gifts, cache.source, cache.fetched_at
+                ),
+                None => println!("  last reading: none yet — the eye has not landed a reading"),
+            }
+            println!("  accrual rows: {}", status.accrual_rows);
+            for row in &status.accrual_tail {
+                println!("    {}: {} sats", row.date, row.balance_sats);
+            }
+            if status.latches.multisig_due.is_some() {
+                println!(
+                    "  MULTISIG DUE — the pot crossed the sheet's line; the migration is the founder's hands."
+                );
+            }
+            if status.latches.split_due.is_some() {
+                println!(
+                    "  SPLIT DUE — the Million Split's table stands in bank-latches.json, held for the founder's hands."
+                );
+            }
+            Ok(())
+        }
+        _ => Err("usage: macksie-core bank <set-address|status>".to_string()),
     }
 }

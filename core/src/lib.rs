@@ -2,6 +2,7 @@ pub mod accounts;
 pub mod auth;
 pub mod authorization_query;
 pub mod backup;
+pub mod bank;
 pub mod beacon;
 pub mod bridge;
 pub mod calendar;
@@ -362,6 +363,12 @@ async fn start_inner(
         sync::spawn_periodic_sync(bound.state());
         outbox::spawn_outbox_flusher(bound.state());
     }
+
+    // The Bank's watcher answers to the config alone, not to
+    // federation: an unconfigured Bank spawns nothing (see
+    // bank::spawn_bank_watcher), and a planted one watches
+    // whether or not this Core federates.
+    bank::spawn_bank_watcher(bound.state());
 
     if mesh_enabled {
         server::spawn_mesh_relay(bound.state(), mesh_relay_port);

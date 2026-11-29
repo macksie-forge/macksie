@@ -78,6 +78,22 @@ pub fn call_payload(call_id: u64) -> String {
     format!("call:{call_id}")
 }
 
+/// The Bank's multisig knock: the word `bank` and the trigger's
+/// name — the founders are told the moment the pot crosses the
+/// sheet's §7 line, and the knock carries exactly that and no
+/// more: no balance, no price, no figures at all. The reading
+/// itself waits in the Core, behind the founder's own session.
+pub fn bank_multisig_payload() -> String {
+    "bank:multisig".to_string()
+}
+
+/// The Bank's Split knock (EXPANSION §12): the same discipline
+/// as the multisig knock — the fact of the milestone, never
+/// its size.
+pub fn bank_split_payload() -> String {
+    "bank:split".to_string()
+}
+
 /// The Core's hand on the ntfy doorbell. Holds only the
 /// configured base URL; `None` (the default) means the house
 /// publishes no wakes at all.
@@ -184,6 +200,15 @@ mod tests {
     fn payload_is_only_the_word_and_the_id() {
         assert_eq!(wake_payload(41), "talk:41");
         assert_eq!(wake_payload(0), "talk:0");
+    }
+
+    #[test]
+    fn bank_payloads_carry_no_figures() {
+        assert_eq!(bank_multisig_payload(), "bank:multisig");
+        assert_eq!(bank_split_payload(), "bank:split");
+        // No room in either for a balance or a price.
+        assert!(!bank_multisig_payload().contains(|c: char| c.is_ascii_digit()));
+        assert!(!bank_split_payload().contains(|c: char| c.is_ascii_digit()));
     }
 
     #[test]

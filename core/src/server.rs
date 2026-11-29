@@ -144,6 +144,11 @@ pub(crate) struct AppState {
     /// configured ntfy when a Talk message lands. Built from
     /// `CoreConfig::wake_base_url` at bind; disabled when unset.
     pub(crate) wake: crate::wake::WakePublisher,
+    /// The Bank's watcher store (see `crate::bank`): the
+    /// watch-only eye on the public treasury — its last reading,
+    /// the accrual ledger, and the latched triggers. Loaded here,
+    /// beside the other door stores.
+    pub(crate) bank: crate::bank::BankStore,
     /// The Talk call store: invitations + signaling envelopes
     /// between the two members (see `crate::calls`). Loaded here,
     /// beside the Talk stores — a call is a Talk act.
@@ -272,6 +277,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load Round Table store: {error}"))?;
     let calls = crate::calls::load_call_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Talk call store: {error}"))?;
+    let bank = crate::bank::load_bank_store(state_dir.as_deref(), &config)
+        .map_err(|error| format!("Could not load Bank store: {error}"))?;
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
@@ -378,6 +385,7 @@ pub async fn bind(
         turn,
         table,
         mail,
+        bank,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
@@ -672,6 +680,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::system::router(state.clone()))
         .merge(routes::auth::router(state.clone()))
         .merge(routes::accounts::router(state.clone()))
+        .merge(routes::bank::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -791,6 +800,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/table/mark"
             | "/api/v1/table/appeal"
             | "/api/v1/table/appeal/vote"
+            | "/api/v1/bank"
+            | "/api/v1/bank/accrual"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -1185,6 +1196,15 @@ mod tests {
                     .as_path(),
             ))
             .expect("test accounts store"),
+            bank: crate::bank::load_bank_store(
+                Some(
+                    std::env::temp_dir()
+                        .join(format!("macksie-bank-test-{suffix}"))
+                        .as_path(),
+                ),
+                &crate::config::CoreConfig::default(),
+            )
+            .expect("test bank store"),
             seeds: SeedStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )
