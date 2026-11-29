@@ -30,6 +30,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/nav/packs/{id}", get(nav_pack_download))
         .route("/api/v1/nav/traffic", get(nav_traffic))
         .route("/api/v1/nav/probes", axum::routing::post(nav_probes))
+        .route(
+            "/api/v1/nav/requests",
+            get(nav_requests).post(nav_request_create),
+        )
         .with_state(state)
 }
 
@@ -209,6 +213,47 @@ async fn nav_traffic(
         "pack": pack,
         "window_seconds": crate::nav::TRAFFIC_BUCKET_SECONDS * crate::nav::TRAFFIC_WINDOW_BUCKETS,
         "segments": state.nav.traffic(pack, now_bucket),
+    })))
+}
+
+/// A member's own region asks, oldest first — the bench as
+/// the asker sees it: what they asked for, and whether the
+/// shelf has answered yet.
+async fn nav_requests(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<serde_json::Value> {
+    let now = crate::server::util::now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    Ok(Json(serde_json::json!({
+        "requests": state.nav.requests_for(&member),
+    })))
+}
+
+/// Leave an ask at the bench: a region's name, and a note if
+/// the road needs one. The store speaks the refusals (already
+/// standing, already asked, a full bench) in its own words.
+async fn nav_request_create(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResult<serde_json::Value> {
+    let now = crate::server::util::now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let region = body.get("region").and_then(|r| r.as_str()).unwrap_or("");
+    let note = body.get("note").and_then(|n| n.as_str()).unwrap_or("");
+    let placed = state
+        .nav
+        .add_request(&member, region, note, now)
+        .map_err(|words| api_error(StatusCode::BAD_REQUEST, words))?;
+    Ok(Json(serde_json::json!({
+        "id": placed.id,
+        "region": placed.region,
+        "note": placed.note,
+        "created_at": placed.created_at,
+        "status": "waiting",
     })))
 }
 

@@ -22,6 +22,7 @@ async fn main() {
         Some("member-backup") => run_member_backup_command(&arguments[1..]),
         Some("seeds") => run_seeds_command(&arguments[1..]),
         Some("bank") => run_bank_command(&arguments[1..]),
+        Some("nav") => run_nav_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
     };
 
@@ -770,6 +771,51 @@ mod tests {
 /// world back. The address is public information (it is printed
 /// on the Bank's page for the whole world); no secret ever
 /// rides this verb.
+/// The Road's bench: where the founder reads the region asks
+/// members left from their phones, and marks the ones answered
+/// by hand. Building a pack stays a bench act (build-pack.sh);
+/// this is only the reading and the marking.
+fn run_nav_command(arguments: &[String]) -> AppResult<()> {
+    let store = macksie_core::nav::load_nav_store_cli()?;
+    match arguments.first().map(String::as_str) {
+        Some("requests") => {
+            let all = store.all_requests();
+            if all.is_empty() {
+                println!("The bench is empty — no member has asked for a road.");
+                return Ok(());
+            }
+            for request in &all {
+                let note = request["note"].as_str().unwrap_or_default();
+                println!(
+                    "{}  {:<8}  {} — {}{}",
+                    request["id"].as_str().unwrap_or_default(),
+                    request["status"].as_str().unwrap_or_default(),
+                    request["member"].as_str().unwrap_or_default(),
+                    request["region"].as_str().unwrap_or_default(),
+                    if note.is_empty() {
+                        String::new()
+                    } else {
+                        format!("  ({note})")
+                    },
+                );
+            }
+            Ok(())
+        }
+        Some("requests-built") => {
+            let id = arguments
+                .get(1)
+                .ok_or_else(|| "usage: macksie-core nav requests-built <id>".to_string())?;
+            if store.mark_request_built(id)? {
+                println!("Marked built: {id}");
+                Ok(())
+            } else {
+                Err(format!("No request at the bench carries the id {id}"))
+            }
+        }
+        _ => Err("Usage: macksie-core nav requests | nav requests-built <id>".to_string()),
+    }
+}
+
 fn run_bank_command(arguments: &[String]) -> AppResult<()> {
     match arguments.first().map(String::as_str) {
         Some("set-address") => {

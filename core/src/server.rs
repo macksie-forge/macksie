@@ -851,6 +851,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/nav/packs"
             | "/api/v1/nav/traffic"
             | "/api/v1/nav/probes"
+            | "/api/v1/nav/requests"
             | "/api/v1/federation/messages"
             | "/api/v1/federation/kin/grants"
             | "/api/v1/federation/kin/revocations"
@@ -1627,6 +1628,7 @@ mod tests {
             "/api/v1/federation/kin/responses",
             "/api/v1/federation/kin/endings",
             "/api/v1/federation/kin/pull",
+            "/api/v1/nav/requests",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1676,6 +1678,8 @@ mod tests {
             "/api/v1/table/flagx",
             "/api/v1/table/vote/extra",
             "/api/v1/table/votex",
+            "/api/v1/nav/requests/extra",
+            "/api/v1/nav/requestsx",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

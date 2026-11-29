@@ -40,6 +40,12 @@ pub struct NavStore {
     /// anonymous segment speeds, held in memory only, behind
     /// a lock because the road is spoken to concurrently.
     traffic: std::sync::Mutex<TrafficState>,
+    /// Region requests (see the REQUESTS section below): the
+    /// asks members left for the founder's bench, kept in a
+    /// small JSON file in the state directory — a request is a
+    /// letter, not a metric, so it is allowed to persist.
+    requests: std::sync::Mutex<Vec<RegionRequest>>,
+    requests_path: Option<PathBuf>,
 }
 
 pub fn load_nav_store(state_dir: Option<&Path>, config: &CoreConfig) -> NavStore {
@@ -48,11 +54,14 @@ pub fn load_nav_store(state_dir: Option<&Path>, config: &CoreConfig) -> NavStore
         .as_ref()
         .map(PathBuf::from)
         .or_else(|| state_dir.map(|dir| dir.join(PACKS_DIR_NAME)));
+    let (requests, requests_path) = load_requests(state_dir);
     match &packs_dir {
         Some(dir) if dir.is_dir() => {
             let store = NavStore {
                 packs_dir: Some(dir.clone()),
                 traffic: std::sync::Mutex::new(TrafficState::default()),
+                requests: std::sync::Mutex::new(requests),
+                requests_path,
             };
             eprintln!(
                 "nav: the road's shelf holds {} pack(s) ({})",
@@ -69,6 +78,8 @@ pub fn load_nav_store(state_dir: Option<&Path>, config: &CoreConfig) -> NavStore
             NavStore {
                 packs_dir: Some(dir.clone()),
                 traffic: std::sync::Mutex::new(TrafficState::default()),
+                requests: std::sync::Mutex::new(requests),
+                requests_path,
             }
         }
         None => {
@@ -76,6 +87,8 @@ pub fn load_nav_store(state_dir: Option<&Path>, config: &CoreConfig) -> NavStore
             NavStore {
                 packs_dir: None,
                 traffic: std::sync::Mutex::new(TrafficState::default()),
+                requests: std::sync::Mutex::new(requests),
+                requests_path,
             }
         }
     }
@@ -191,6 +204,8 @@ mod tests {
         let store = NavStore {
             packs_dir: Some(dir.path().to_path_buf()),
             traffic: std::sync::Mutex::new(TrafficState::default()),
+            requests: std::sync::Mutex::new(Vec::new()),
+            requests_path: None,
         };
         (dir, store)
     }
@@ -223,6 +238,8 @@ mod tests {
         let store = NavStore {
             packs_dir: None,
             traffic: std::sync::Mutex::new(TrafficState::default()),
+            requests: std::sync::Mutex::new(Vec::new()),
+            requests_path: None,
         };
         assert!(store.list().is_empty());
         assert!(store.pack_file("florida").is_none());
@@ -422,6 +439,8 @@ mod traffic_tests {
         let store = NavStore {
             packs_dir: Some(dir.path().to_path_buf()),
             traffic: std::sync::Mutex::new(TrafficState::default()),
+            requests: std::sync::Mutex::new(Vec::new()),
+            requests_path: None,
         };
         (dir, store)
     }
@@ -520,5 +539,382 @@ mod traffic_tests {
         // A pack that does not stand is refused whole.
         assert!(store.take_probes("georgia", &batch, now).is_err());
         assert!(store.take_probes("nowhere", &batch, now).is_err());
+    }
+}
+
+// ----------------------------------------------------------------
+// REQUESTS — a member asks for a region; the founder's bench
+// answers.
+//
+// Packs are founder-built (the pipeline is a bench tool, not a
+// button), so the road grows by asking: a member names the
+// region they need, the ask lands in a small file in the state
+// directory where the founder's CLI reads it, and when a pack
+// answering to that name stands on the shelf — or the founder
+// marks the ask built — the member's shelf shows it answered.
+// A request is a letter, not a metric: it names its writer
+// (requests are not probes; anonymity would defeat them), it
+// persists, and it is never shared beyond the house.
+// ----------------------------------------------------------------
+
+/// The requests file's name inside the state directory.
+pub const REQUESTS_FILE_NAME: &str = "nav-requests.json";
+/// A region is named in a breath, not an essay.
+pub const REQUEST_REGION_MAX_CHARS: usize = 120;
+pub const REQUEST_NOTE_MAX_CHARS: usize = 300;
+/// Open asks per member: enough for a life's travels, few
+/// enough that the bench list stays a list a human reads.
+pub const REQUEST_OPEN_MAX_PER_MEMBER: usize = 10;
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RegionRequest {
+    pub id: String,
+    pub member: String,
+    pub region: String,
+    #[serde(default)]
+    pub note: String,
+    pub created_at: u64,
+    /// The founder's own mark, set from the bench CLI when a
+    /// pack was built by hand under a name the shelf-match
+    /// cannot see. A shelf match answers a request on its own;
+    /// this flag is the second road to the same word.
+    #[serde(default)]
+    pub built: bool,
+}
+
+/// Read the standing requests from the state directory. A
+/// missing file is an empty bench; a file that will not parse
+/// is spoken about and set aside — never silently trusted.
+fn load_requests(state_dir: Option<&Path>) -> (Vec<RegionRequest>, Option<PathBuf>) {
+    let Some(dir) = state_dir else {
+        return (Vec::new(), None);
+    };
+    let path = dir.join(REQUESTS_FILE_NAME);
+    if !path.is_file() {
+        return (Vec::new(), Some(path));
+    }
+    match std::fs::read_to_string(&path) {
+        Ok(text) => match serde_json::from_str::<Vec<RegionRequest>>(&text) {
+            Ok(requests) => {
+                eprintln!(
+                    "nav: {} region request(s) stand at the bench",
+                    requests.len()
+                );
+                (requests, Some(path))
+            }
+            Err(error) => {
+                eprintln!(
+                    "nav: {} would not parse ({error}) — the bench starts empty",
+                    path.display()
+                );
+                (Vec::new(), Some(path))
+            }
+        },
+        Err(error) => {
+            eprintln!("nav: could not read {} ({error})", path.display());
+            (Vec::new(), Some(path))
+        }
+    }
+}
+
+/// The pack-id shape a region's name would take on the shelf:
+/// lowercased, every run of other characters folded to one
+/// dash, no dash at either end ("Northern Georgia!" →
+/// "northern-georgia").
+fn region_slug(region: &str) -> String {
+    let mut slug = String::new();
+    let mut dashed = false;
+    for ch in region.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            slug.push(ch.to_ascii_lowercase());
+            dashed = false;
+        } else if !slug.is_empty() && !dashed {
+            slug.push('-');
+            dashed = true;
+        }
+    }
+    slug.trim_matches('-').to_string()
+}
+
+impl NavStore {
+    /// Write the requests back, whole — the file is small, the
+    /// write is atomic (tmp + rename), and the mode is 0600:
+    /// who asked for which road is the house's own business.
+    fn save_requests(&self, requests: &[RegionRequest]) -> Result<(), String> {
+        let Some(path) = &self.requests_path else {
+            return Ok(());
+        };
+        let text = serde_json::to_string_pretty(requests)
+            .map_err(|error| format!("The bench list would not write: {error}"))?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, text)
+            .map_err(|error| format!("The bench list would not write: {error}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+        }
+        std::fs::rename(&tmp, path)
+            .map_err(|error| format!("The bench list would not land: {error}"))?;
+        Ok(())
+    }
+
+    /// Does a pack on the shelf already answer to this region —
+    /// by the id the name would take, or by the manifest's own
+    /// name for itself?
+    fn pack_answers(&self, region: &str) -> bool {
+        let slug = region_slug(region);
+        self.list().iter().any(|pack| {
+            pack.get("id").and_then(|id| id.as_str()) == Some(slug.as_str())
+                || pack
+                    .get("name")
+                    .and_then(|name| name.as_str())
+                    .map(|name| name.eq_ignore_ascii_case(region.trim()))
+                    .unwrap_or(false)
+        })
+    }
+
+    /// One request as the wire shows it: the ask, and whether
+    /// the shelf (or the founder's mark) has answered it.
+    fn request_view(&self, request: &RegionRequest, with_member: bool) -> serde_json::Value {
+        let built = request.built || self.pack_answers(&request.region);
+        let mut view = serde_json::json!({
+            "id": request.id,
+            "region": request.region,
+            "note": request.note,
+            "created_at": request.created_at,
+            "status": if built { "built" } else { "waiting" },
+        });
+        if with_member {
+            view["member"] = serde_json::Value::from(request.member.clone());
+        }
+        view
+    }
+
+    /// Leave an ask at the bench. Refusals are plain: an empty
+    /// or overlong ask, a region already standing on the shelf,
+    /// the same ask twice, or a bench already full of one
+    /// member's travels.
+    pub fn add_request(
+        &self,
+        member: &str,
+        region: &str,
+        note: &str,
+        now: u64,
+    ) -> Result<RegionRequest, String> {
+        let region = region.trim();
+        if region.is_empty() || region.chars().count() > REQUEST_REGION_MAX_CHARS {
+            return Err("Name the region in a breath — a place, not an essay.".to_string());
+        }
+        let note = note.trim();
+        if note.chars().count() > REQUEST_NOTE_MAX_CHARS {
+            return Err("The note outgrew its margin.".to_string());
+        }
+        if self.pack_answers(region) {
+            return Err("That region already stands on the shelf.".to_string());
+        }
+        let mut requests = self
+            .requests
+            .lock()
+            .map_err(|_| "The bench list is tangled.".to_string())?;
+        let open: Vec<&RegionRequest> = requests
+            .iter()
+            .filter(|request| request.member == member && !request.built)
+            .collect();
+        if open
+            .iter()
+            .any(|request| request.region.eq_ignore_ascii_case(region))
+        {
+            return Err("That ask already stands at the bench.".to_string());
+        }
+        if open.len() >= REQUEST_OPEN_MAX_PER_MEMBER {
+            return Err(format!(
+                "The bench already holds {REQUEST_OPEN_MAX_PER_MEMBER} of your asks — \
+                 let some land before asking for more road."
+            ));
+        }
+        let request = RegionRequest {
+            id: uuid::Uuid::new_v4().to_string(),
+            member: member.to_string(),
+            region: region.to_string(),
+            note: note.to_string(),
+            created_at: now,
+            built: false,
+        };
+        requests.push(request.clone());
+        self.save_requests(&requests)?;
+        Ok(request)
+    }
+
+    /// A member's own asks, oldest first, each with its word.
+    pub fn requests_for(&self, member: &str) -> Vec<serde_json::Value> {
+        let Ok(requests) = self.requests.lock() else {
+            return Vec::new();
+        };
+        requests
+            .iter()
+            .filter(|request| request.member == member)
+            .map(|request| self.request_view(request, false))
+            .collect()
+    }
+
+    /// Every ask at the bench, oldest first, writers named —
+    /// the founder's reading, and no one else's (the CLI is a
+    /// founder's-hands tool; no route serves this).
+    pub fn all_requests(&self) -> Vec<serde_json::Value> {
+        let Ok(requests) = self.requests.lock() else {
+            return Vec::new();
+        };
+        requests
+            .iter()
+            .map(|request| self.request_view(request, true))
+            .collect()
+    }
+
+    /// The founder's mark: this ask has been answered by hand.
+    /// Returns false for an id the bench does not hold.
+    pub fn mark_request_built(&self, id: &str) -> Result<bool, String> {
+        let mut requests = self
+            .requests
+            .lock()
+            .map_err(|_| "The bench list is tangled.".to_string())?;
+        let Some(request) = requests.iter_mut().find(|request| request.id == id) else {
+            return Ok(false);
+        };
+        request.built = true;
+        self.save_requests(&requests)?;
+        Ok(true)
+    }
+}
+
+/// The bench CLI's road in: the same state directory and
+/// config the server itself resolves, so `macksie-core nav …`
+/// reads the world the house actually keeps.
+pub fn load_nav_store_cli() -> Result<NavStore, String> {
+    let dir = crate::paths::state_dir(None)?;
+    let config = crate::config::load_core_config(None)?;
+    Ok(load_nav_store(Some(&dir), &config))
+}
+
+#[cfg(test)]
+mod requests_tests {
+    use super::*;
+
+    fn bench() -> (tempfile::TempDir, NavStore) {
+        let dir = tempfile::tempdir().expect("temp bench");
+        // The shelf: one pack, Florida by name and id.
+        std::fs::write(
+            dir.path().join("florida.json"),
+            r#"{"id":"florida","name":"Florida","profiles":["car"]}"#,
+        )
+        .expect("manifest");
+        std::fs::write(dir.path().join("florida.zip"), b"pack-bytes").expect("zip");
+        let store = NavStore {
+            packs_dir: Some(dir.path().to_path_buf()),
+            traffic: std::sync::Mutex::new(TrafficState::default()),
+            requests: std::sync::Mutex::new(Vec::new()),
+            requests_path: Some(dir.path().join(REQUESTS_FILE_NAME)),
+        };
+        (dir, store)
+    }
+
+    #[test]
+    fn asks_stand_and_are_the_askers_own() {
+        let (_dir, store) = bench();
+        let placed = store
+            .add_request("knight", "Georgia", "for the spring drive", 100)
+            .expect("ask placed");
+        assert_eq!(placed.region, "Georgia");
+        let mine = store.requests_for("knight");
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0]["region"], "Georgia");
+        assert_eq!(mine[0]["note"], "for the spring drive");
+        assert_eq!(mine[0]["status"], "waiting");
+        assert!(mine[0].get("member").is_none());
+        // Another member's bench is not knight's to read here.
+        assert!(store.requests_for("dame").is_empty());
+        // The founder's reading names the writer.
+        let all = store.all_requests();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0]["member"], "knight");
+    }
+
+    #[test]
+    fn refusals_are_plain() {
+        let (_dir, store) = bench();
+        assert!(store.add_request("knight", "  ", "", 1).is_err());
+        assert!(store
+            .add_request("knight", &"x".repeat(REQUEST_REGION_MAX_CHARS + 1), "", 1)
+            .is_err());
+        assert!(store
+            .add_request("knight", "Georgia", &"x".repeat(REQUEST_NOTE_MAX_CHARS + 1), 1)
+            .is_err());
+        // Florida already stands on the shelf, by name and by slug.
+        assert!(store.add_request("knight", "Florida", "", 1).is_err());
+        assert!(store.add_request("knight", "florida", "", 1).is_err());
+        // The same ask twice stands once.
+        store.add_request("knight", "Georgia", "", 1).expect("first");
+        assert!(store.add_request("knight", "georgia", "", 2).is_err());
+        // The bench has a size: ten open asks, no more.
+        for n in 0..REQUEST_OPEN_MAX_PER_MEMBER - 1 {
+            store
+                .add_request("knight", &format!("Region {n}"), "", 3)
+                .expect("within the cap");
+        }
+        assert!(store.add_request("knight", "One Too Many", "", 4).is_err());
+        // …but the cap is per member.
+        store.add_request("dame", "Alabama", "", 5).expect("dame's own bench");
+    }
+
+    #[test]
+    fn the_shelf_answers_and_the_mark_answers() {
+        let (dir, store) = bench();
+        store.add_request("knight", "Georgia", "", 10).expect("ask");
+        assert_eq!(store.requests_for("knight")[0]["status"], "waiting");
+        // A pack lands whose manifest names itself Georgia.
+        std::fs::write(
+            dir.path().join("us-georgia.json"),
+            r#"{"id":"us-georgia","name":"Georgia","profiles":["car"]}"#,
+        )
+        .expect("manifest");
+        std::fs::write(dir.path().join("us-georgia.zip"), b"pack-bytes").expect("zip");
+        assert_eq!(store.requests_for("knight")[0]["status"], "built");
+        // And the founder's mark answers an ask no name matches.
+        let other = store.add_request("knight", "The Panhandle", "", 11).expect("ask");
+        assert_eq!(store.requests_for("knight")[1]["status"], "waiting");
+        assert!(store.mark_request_built(&other.id).expect("marked"));
+        assert_eq!(store.requests_for("knight")[1]["status"], "built");
+        assert!(!store.mark_request_built("no-such-id").expect("unknown id"));
+    }
+
+    #[test]
+    fn asks_survive_a_reload() {
+        let (dir, store) = bench();
+        store
+            .add_request("knight", "Georgia", "spring", 42)
+            .expect("ask");
+        let (loaded, path) = load_requests(Some(dir.path()));
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].region, "Georgia");
+        assert_eq!(loaded[0].created_at, 42);
+        assert_eq!(path, Some(dir.path().join(REQUESTS_FILE_NAME)));
+        // The file is the house's business only.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.path().join(REQUESTS_FILE_NAME))
+                .expect("file")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+    }
+
+    #[test]
+    fn slugs_take_the_shelfs_shape() {
+        assert_eq!(region_slug("Florida"), "florida");
+        assert_eq!(region_slug("Northern Georgia!"), "northern-georgia");
+        assert_eq!(region_slug("  us--georgia "), "us-georgia");
+        assert_eq!(region_slug("!!!"), "");
     }
 }
