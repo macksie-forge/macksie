@@ -22,6 +22,7 @@ pub mod error;
 pub mod event_delivery;
 pub mod federation;
 pub mod files;
+pub mod game;
 pub mod glass;
 pub mod governance;
 pub mod guild;

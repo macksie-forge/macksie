@@ -94,6 +94,21 @@ pub fn bank_split_payload() -> String {
     "bank:split".to_string()
 }
 
+/// The Field's knock for an opened waystone: the word `game`
+/// and the stone's fate — no place, no name, no words of the
+/// gift. The planter's own game view names the opener; the
+/// knock only says a gift was received.
+pub fn game_stone_payload() -> String {
+    "game:stone".to_string()
+}
+
+/// The Field's knock for a rendezvous ask: the same discipline
+/// — the fact of the ask, never who or where. The asked member
+/// learns the rest behind their own session.
+pub fn game_meet_payload() -> String {
+    "game:meet".to_string()
+}
+
 /// The Core's hand on the ntfy doorbell. Holds only the
 /// configured base URL; `None` (the default) means the house
 /// publishes no wakes at all.
@@ -209,6 +224,16 @@ mod tests {
         // No room in either for a balance or a price.
         assert!(!bank_multisig_payload().contains(|c: char| c.is_ascii_digit()));
         assert!(!bank_split_payload().contains(|c: char| c.is_ascii_digit()));
+    }
+
+    #[test]
+    fn game_payloads_carry_no_place_or_name() {
+        assert_eq!(game_stone_payload(), "game:stone");
+        assert_eq!(game_meet_payload(), "game:meet");
+        // No room in either for a coordinate, a name, or a word
+        // of any gift.
+        assert!(!game_stone_payload().contains(|c: char| c.is_ascii_digit()));
+        assert!(!game_meet_payload().contains(|c: char| c.is_ascii_digit()));
     }
 
     #[test]

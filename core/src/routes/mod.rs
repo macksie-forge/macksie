@@ -27,6 +27,7 @@ pub mod bridge;
 pub mod com;
 pub mod chronicle;
 pub mod governance;
+pub mod game;
 pub mod guild;
 pub mod herald;
 pub mod harp;
