@@ -37,6 +37,7 @@ pub mod messages;
 pub mod mesh;
 pub mod mrcp;
 pub mod pic;
+pub mod play;
 pub mod plaza;
 pub mod protocol;
 pub mod sanctuary;
