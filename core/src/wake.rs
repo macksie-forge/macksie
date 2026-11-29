@@ -66,6 +66,8 @@ pub fn wake_payload(latest_id: u64) -> String {
 /// ledger, behind the founder's own session.
 pub fn hunt_payload(case_id: u64) -> String {
     format!("hunt:{case_id}")
+}
+
 /// The call wake: the word `call`, a colon, and the call's id.
 /// Same discipline as the Talk wake — no kind, no name, nothing
 /// about who is calling; the phone comes to the Core with its

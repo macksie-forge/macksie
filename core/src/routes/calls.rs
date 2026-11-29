@@ -103,7 +103,7 @@ async fn invite(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(request): Json<InviteRequest>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let from = session_member(&state, &headers, now)?;
     let to = request.to.trim().to_lowercase();
@@ -113,7 +113,7 @@ async fn invite(
         .accounts
         .list_accounts()
         .iter()
-        .any(|account| account.name == to);
+        .any(|(name, _, _)| name == &to);
     if !known {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
@@ -151,7 +151,7 @@ async fn list_calls(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Query(params): Query<ListParams>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let calls = state
@@ -172,7 +172,7 @@ async fn respond(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(request): Json<RespondRequest>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let action = request.action.trim().to_lowercase();
@@ -225,14 +225,14 @@ async fn send_signal(
             now,
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
-    Ok(event)
+    Ok(Json(event))
 }
 
 async fn list_signal(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Query(params): Query<ListParams>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let events = state
@@ -248,7 +248,7 @@ async fn list_signal(
 async fn fresh_ice(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     match ice_for(&state, &member, now) {
