@@ -310,6 +310,14 @@ struct Account {
     /// every account written before the bridge existed.
     #[serde(default)]
     carried: Option<CarriedRecord>,
+    /// ONE-BUTTERFLY: the member's own arrangement of the butterfly —
+    /// space number -> the module (named by its canonical space
+    /// number) that lives there. Empty is the canonical butterfly.
+    /// Spaces 22 (Du's post) and 33 (the centre) never move; the
+    /// store refuses any map that tries. Absent in every account
+    /// written before the butterfly learned to be tended.
+    #[serde(default)]
+    layout: std::collections::BTreeMap<u32, String>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -585,6 +593,7 @@ impl AccountsStore {
             hunt_duty: false,
             wake_secret: None,
             carried: None,
+            layout: std::collections::BTreeMap::new(),
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -786,6 +795,7 @@ impl AccountsStore {
             hunt_duty: false,
             wake_secret: None,
             carried: None,
+            layout: std::collections::BTreeMap::new(),
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -1299,6 +1309,87 @@ impl AccountsStore {
         data.audit(now, "claim.redeemed", &name, "self", "after entry");
         self.save(&data).map_err(AccountsError::from)?;
         Ok(carried)
+    }
+
+    // ---- The butterfly layout (ONE-BUTTERFLY) ----
+
+    /// The member's butterfly layout (empty = canonical).
+    pub fn layout(&self, name: &str) -> std::collections::BTreeMap<u32, String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| account.layout.clone())
+            .unwrap_or_default()
+    }
+
+    /// Set the member's whole layout at once. The map is validated
+    /// whole before anything is written: spaces and modules must be
+    /// 1..=33, and neither 22 nor 33 may move or be moved onto.
+    pub fn set_layout(
+        &self,
+        name: &str,
+        layout: std::collections::BTreeMap<u32, String>,
+        now: u64,
+    ) -> AccountsResult<std::collections::BTreeMap<u32, String>> {
+        for (space, module) in &layout {
+            let module_space: u32 = module
+                .parse()
+                .map_err(|_| AccountsError::Policy(format!("unknown module {module}")))?;
+            if !(1..=33).contains(space) || !(1..=33).contains(&module_space) {
+                return Err(AccountsError::Policy(
+                    "the butterfly has 33 spaces".to_string(),
+                ));
+            }
+            if (*space == 22 || *space == 33 || module_space == 22 || module_space == 33)
+                && *space != module_space
+            {
+                return Err(AccountsError::Policy(
+                    "spaces 22 and 33 never move".to_string(),
+                ));
+            }
+        }
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.layout = layout.clone();
+        data.audit(now, "account.layout_set", &name, &name, "set");
+        self.save(&data)?;
+        Ok(layout)
+    }
+
+    /// The centre's backup jewel: who holds this member's copy, whom
+    /// this member holds for, and the last member-backup run recorded
+    /// beside the accounts file (absent until the first run lands).
+    pub fn backup_jewel(&self, name: &str) -> serde_json::Value {
+        let name = normalize_name(name);
+        let (held_by, holds_for) = {
+            let data = self.inner.lock().expect("accounts store lock");
+            (
+                data.backup_holders.get(&name).cloned(),
+                data.backup_holders
+                    .iter()
+                    .find(|(_, holder)| **holder == name)
+                    .map(|(member, _)| member.clone()),
+            )
+        };
+        let last_run = self
+            .path
+            .parent()
+            .map(|dir| dir.join("backup-last-run.json"))
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .map(|note| {
+                serde_json::json!({
+                    "snapshot_id": note.get("snapshot_id").cloned().unwrap_or(serde_json::Value::Null),
+                    "complete": note.get("complete").cloned().unwrap_or(serde_json::json!(false)),
+                    "files": note.get("files").cloned().unwrap_or(serde_json::json!(0)),
+                })
+            });
+        serde_json::json!({
+            "held_by": held_by,
+            "holds_for": holds_for,
+            "last_run": last_run,
+        })
     }
 
     /// The road a member carries, if any.
