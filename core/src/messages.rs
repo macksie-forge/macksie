@@ -75,7 +75,28 @@ pub struct DirectMessage {
     /// did before the Table stood up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub removed: bool,
+    /// Held by the Hunt: quarantined on a duty-holder's 🔥 mark,
+    /// before any verdict (see `crate::table`). The words are
+    /// withheld from listings exactly as a removal's are, and
+    /// the state is reversible by the review panel alone — a
+    /// keep verdict restores them (see `mark_restored`). Absent
+    /// from the JSON while false, like `removed`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub quarantined: bool,
+    /// A notice, not a member's words: spoken by the house
+    /// itself (the Table's Hunt ping, from [`TABLE_SENDER`]),
+    /// carried in the pair's stream so it is read where the
+    /// members read everything. Absent from the JSON while
+    /// false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub system: bool,
 }
+
+/// The name the house speaks under when the Table itself has
+/// something to say in Talk: nobody's account, never a
+/// recipient a member can choose, and the sender of the
+/// Hunt's founders-only ping (see `routes::table`).
+pub const TABLE_SENDER: &str = "the-table";
 
 fn is_false(value: &bool) -> bool {
     !value
@@ -128,7 +149,24 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, None, sent_at_unix)
+        self.send_inner(from, to, body, None, false, sent_at_unix)
+    }
+
+    /// Record a notice from the house itself: the Table
+    /// speaking in the pair's stream (see [`TABLE_SENDER`]).
+    /// The notice is addressed to one member and appears in
+    /// their listing like any word spoken to them; it is
+    /// marked `system` so a reader can set it apart, and it
+    /// is never a member's claim — only the Core writes these,
+    /// from its own machinery, never from a route a member
+    /// can call.
+    pub fn send_system_notice(
+        &self,
+        to: &str,
+        body: &str,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
+        self.send_inner(TABLE_SENDER, to, body, None, true, sent_at_unix)
     }
 
     /// Record a voice note: a message whose payload is a recording
@@ -143,7 +181,7 @@ impl MessageStore {
         attachment: AttachmentRef,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, Some(attachment), sent_at_unix)
+        self.send_inner(from, to, body, Some(attachment), false, sent_at_unix)
     }
 
     fn send_inner(
@@ -152,6 +190,7 @@ impl MessageStore {
         to: &str,
         body: &str,
         attachment: Option<AttachmentRef>,
+        system: bool,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
         require_name(from, "Sender")?;
@@ -185,6 +224,8 @@ impl MessageStore {
             sent_at_unix,
             attachment,
             removed: false,
+            quarantined: false,
+            system,
         };
         file.items.push(message.clone());
         file.next_id = id + 1;
@@ -212,7 +253,7 @@ impl MessageStore {
             })
             .cloned()
             .map(|mut message| {
-                if message.removed {
+                if message.removed || message.quarantined {
                     message.body.clear();
                     message.attachment = None;
                 }
@@ -253,6 +294,46 @@ impl MessageStore {
             .find(|message| message.id == id)
             .ok_or_else(|| "No message by that number".to_string())?;
         message.removed = true;
+        self.save(&file)
+    }
+
+    /// Mark a message quarantined — the Hunt's fast lane,
+    /// carried out: a duty-holder's 🔥 has landed, and the
+    /// words are withheld from listings from this moment
+    /// while the record stays whole, preserved as the case's
+    /// evidence. Marking twice is the same as marking once.
+    pub fn mark_quarantined(&self, id: u64) -> AppResult<()> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        let message = file
+            .items
+            .iter_mut()
+            .find(|message| message.id == id)
+            .ok_or_else(|| "No message by that number".to_string())?;
+        message.quarantined = true;
+        self.save(&file)
+    }
+
+    /// Restore a message: the panel has spoken the words back
+    /// into the open — a Hunt review's keep verdict reversing
+    /// a quarantine, or an appeal's restore verdict undoing a
+    /// removal. Both holds lift; the words stand in listings
+    /// again, exactly as recorded. The Table's ledger keeps
+    /// the whole road the words travelled.
+    pub fn mark_restored(&self, id: u64) -> AppResult<()> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        let message = file
+            .items
+            .iter_mut()
+            .find(|message| message.id == id)
+            .ok_or_else(|| "No message by that number".to_string())?;
+        message.removed = false;
+        message.quarantined = false;
         self.save(&file)
     }
 
@@ -652,6 +733,51 @@ mod tests {
         // The id sequence continues where the last life left it.
         let next = reopened.send("knight", "dame", "Again.", 44).unwrap();
         assert_eq!(next.id, 3);
+    }
+
+    #[test]
+    fn quarantine_withholds_and_restore_returns_the_words() {
+        let (_dir, store) = store();
+        let message = store.send("dame", "knight", "Held words.", 100).unwrap();
+        store.mark_quarantined(message.id).unwrap();
+        // The listing keeps the place and the mark, not the words.
+        let listing = store.list_for("knight", 0).unwrap();
+        assert_eq!(listing.len(), 1);
+        assert!(listing[0].quarantined);
+        assert_eq!(listing[0].body, "");
+        // The record itself keeps them whole.
+        let record = store.message_by_id(message.id).unwrap().expect("record");
+        assert_eq!(record.body, "Held words.");
+        // Restoration returns them to the listing, and also
+        // lifts a removal: one verb for the panel's word.
+        store.mark_restored(message.id).unwrap();
+        let listing = store.list_for("knight", 0).unwrap();
+        assert!(!listing[0].quarantined);
+        assert_eq!(listing[0].body, "Held words.");
+        store.mark_removed(message.id).unwrap();
+        store.mark_restored(message.id).unwrap();
+        let listing = store.list_for("dame", 0).unwrap();
+        assert!(!listing[0].removed);
+        assert_eq!(listing[0].body, "Held words.");
+    }
+
+    #[test]
+    fn a_table_notice_lands_in_the_listing_marked_system() {
+        let (_dir, store) = store();
+        store.send("knight", "dame", "Good morrow.", 100).unwrap();
+        let notice = store
+            .send_system_notice("dame", "🔥 The Hunt rides.", 200)
+            .unwrap();
+        assert_eq!(notice.from, TABLE_SENDER);
+        assert!(notice.system);
+        let listing = store.list_for("dame", 0).unwrap();
+        assert_eq!(listing.len(), 2);
+        assert!(listing[1].system);
+        assert_eq!(listing[1].body, "🔥 The Hunt rides.");
+        // The notice is addressed: the other member's listing
+        // does not carry dame's copy.
+        let listing = store.list_for("knight", 0).unwrap();
+        assert_eq!(listing.len(), 1);
     }
 
     fn media_store() -> (tempfile::TempDir, TalkMediaStore) {

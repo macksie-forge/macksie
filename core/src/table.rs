@@ -14,9 +14,7 @@
 //!   words snapshotted into the case (the Talk record itself is
 //!   never the case's evidence copy — and is never deleted,
 //!   only marked removed when a verdict says so). A message
-//!   already under an open case cannot be flagged again. In v1
-//!   the flag is one plain action; the Ten Marks hook in here
-//!   later, when a mark-count becomes the flag.
+//!   already under an open case cannot be flagged again.
 //! - Only the seated may vote, and never on their own words.
 //!   One member, one verdict per case.
 //! - A case decides the moment one verdict — keep or remove —
@@ -39,13 +37,74 @@
 //! mode 0600, rewritten whole on each change — the right size
 //! for a small world's court.
 //!
-//! Deliberately NOT here: the Ten Marks (the flag is plain in
-//! v1), sortition panels (at two members the whole Table is
-//! the panel; drawn panels matter at scale), appeals, and any
-//! judgment of anything but Talk messages.
+//! THE TEN MARKS (EXPANSION §16.3) — the flag grew a language.
+//! A member no longer only flags a message; they mark it, with
+//! one of the ten canonical marks, and the marks are counted
+//! arithmetic, never an algorithm: counts are raw and whole,
+//! standing never multiplies a mark, and one member holds at
+//! most one mark of each kind per message (placing a held mark
+//! again withdraws it; the change is the member's own). Three
+//! of the marks move the world by themselves:
+//!
+//! - 🚩 Flag opens a case (the plain flag above, now spoken in
+//!   the marks' tongue), or attaches to the case already open.
+//! - 🔥 Quarantine is the Hunt's mark (§16.5): it opens a
+//!   Hunt-class case — the words are sealed (the case carries
+//!   only their hash and category, never the words) — and in
+//!   the hand of a member holding Hunt duty it quarantines the
+//!   words at once, before any vote. The founders are told the
+//!   moment a Hunt case stands (see `routes::table`).
+//! - 👎 Sink, 🛡️ Protect, and 👀 Witness are the collapse
+//!   arithmetic: when net Sink (sinks minus protects minus
+//!   witnesses) reaches the threshold, the words collapse in
+//!   Talk listings — a state, not a deletion; the reason shows
+//!   and one tap reads them anyway — and the same arithmetic
+//!   lifts the collapse when the net falls. The transitions are
+//!   written in the ledger.
+//!
+//! The remaining marks — 👍 Rise, ⚖️ Dispute, 🔄 Appeal,
+//! ✅ Validate, ♻️ Redeem — are counted and shown, and move
+//! nothing by arithmetic alone: in this kingdom marks move
+//! visibility; only panels judge violations; only the Hunt
+//! touches the illegal.
+//!
+//! PANELS (§16.4) — what arithmetic cannot decide, a drawn
+//! panel does. When a case's first vote is cast, its panel is
+//! drawn by lot from the eligible seated (the author never
+//! sits on their own case; flaggers are excluded while the
+//! pool is large enough to spare them — at the founding scale
+//! the pool is the whole Table, and the draw degenerates to
+//! exactly the v1 court). The draw is deterministic from the
+//! case's own data — case, message, opening time, and the
+//! pool, hashed and shuffled — and the panel and its basis are
+//! recorded on the case and on the verdict's ledger line, so
+//! anyone may recompute the lot and check it. Only the drawn
+//! may vote; a verdict needs a majority of the panel. Panels
+//! are five; appeal panels are seven.
+//!
+//! APPEALS (§16.4) — a right, once. The author of removed
+//! words may appeal; the appeal draws a fresh panel excluding
+//! the original voters (while the pool can spare them), and
+//! its verdict — restore or uphold — executes the same way:
+//! restore returns the words to Talk, uphold leaves them
+//! removed, and after the appeal the case closes. Its record
+//! does not.
+//!
+//! THE HUNT (§16.5) — the fast lane. A Hunt case is judged by
+//! the same panels after the fact: a keep verdict on a
+//! quarantined case reverses the quarantine and restores the
+//! words; a remove verdict upholds it. The founder holds no
+//! exemption and no un-quarantine key — restoration is a
+//! panel's word or nobody's.
+//!
+//! Deliberately NOT here: judgment of anything but Talk
+//! messages, guest flags, panelist replacement draws when a
+//! panelist unseats mid-case (a case whose panel cannot reach
+//! a majority simply stands open), and mark-weighted anything.
 
 use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     fs::OpenOptions,
@@ -59,6 +118,20 @@ pub const TABLE_PROTOCOL_VERSION: u8 = 1;
 
 const MAX_NAME_BYTES: usize = 128;
 
+/// How many sit on a case's panel (§16.4: five).
+pub const PANEL_SIZE: usize = 5;
+
+/// How many sit on an appeal's panel (§16.4: seven).
+pub const APPEAL_PANEL_SIZE: usize = 7;
+
+/// The collapse threshold for Talk: net Sink at or above this
+/// collapses the words in listings (§16.3's arithmetic with
+/// the smallest honest number — in a two-member room, one
+/// member's unanswered Sink is the whole room's doubt). A
+/// space's own threshold, printed on its board, when spaces
+/// learn to set one.
+pub const COLLAPSE_NET_SINK: i64 = 1;
+
 /// A judgment on a case: the words stay, or the words are
 /// removed.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -68,14 +141,274 @@ pub enum Verdict {
     Remove,
 }
 
+/// A judgment on an appeal: the removal stands (uphold), or
+/// the words come back (restore).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppealVerdict {
+    Restore,
+    Uphold,
+}
+
 /// Where a case stands: still before the Table, or decided —
-/// and if decided, how.
+/// and if decided, how. `Restored` is a removal undone: by an
+/// appeal's verdict, the words stand again.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CaseStatus {
     Open,
     Kept,
     Removed,
+    Restored,
+}
+
+/// The two kinds of case the Table holds. An ordinary case is
+/// the commons judging words in the open, snapshot and all. A
+/// Hunt case (§16.5) judges what may not be shown: its card
+/// carries a hash and a category, never the words.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaseKind {
+    #[default]
+    Ordinary,
+    Hunt,
+}
+
+/// Why the Hunt rides: the three lanes of §16.5. Suspected
+/// child-safety material, a credible threat of imminent
+/// violence, or content whose illegality is not a judgment
+/// call.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HuntCategory {
+    ChildSafety,
+    ImminentViolence,
+    ClearlyIllegal,
+}
+
+impl HuntCategory {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_lowercase().as_str() {
+            "child_safety" | "child-safety" => Some(Self::ChildSafety),
+            "imminent_violence" | "imminent-violence" => Some(Self::ImminentViolence),
+            "clearly_illegal" | "clearly-illegal" => Some(Self::ClearlyIllegal),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::ChildSafety => "child_safety",
+            Self::ImminentViolence => "imminent_violence",
+            Self::ClearlyIllegal => "clearly_illegal",
+        }
+    }
+}
+
+/// One of the Ten Marks (§16.3) — the Board's whole vocabulary
+/// of feeling, fixed and few. Only these ten move Board state;
+/// any other reaction is weather.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mark {
+    Rise,
+    Sink,
+    Witness,
+    Protect,
+    Flag,
+    Dispute,
+    Appeal,
+    Validate,
+    Quarantine,
+    Redeem,
+}
+
+impl Mark {
+    /// The ten, in the canon's order.
+    pub const ALL: [Mark; 10] = [
+        Mark::Rise,
+        Mark::Sink,
+        Mark::Witness,
+        Mark::Protect,
+        Mark::Flag,
+        Mark::Dispute,
+        Mark::Appeal,
+        Mark::Validate,
+        Mark::Quarantine,
+        Mark::Redeem,
+    ];
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_lowercase().as_str() {
+            "rise" => Some(Self::Rise),
+            "sink" => Some(Self::Sink),
+            "witness" => Some(Self::Witness),
+            "protect" => Some(Self::Protect),
+            "flag" => Some(Self::Flag),
+            "dispute" => Some(Self::Dispute),
+            "appeal" => Some(Self::Appeal),
+            "validate" => Some(Self::Validate),
+            "quarantine" => Some(Self::Quarantine),
+            "redeem" => Some(Self::Redeem),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Rise => "rise",
+            Self::Sink => "sink",
+            Self::Witness => "witness",
+            Self::Protect => "protect",
+            Self::Flag => "flag",
+            Self::Dispute => "dispute",
+            Self::Appeal => "appeal",
+            Self::Validate => "validate",
+            Self::Quarantine => "quarantine",
+            Self::Redeem => "redeem",
+        }
+    }
+
+    /// The mark itself, as a member's hand speaks it.
+    pub fn glyph(&self) -> &'static str {
+        match self {
+            Self::Rise => "👍",
+            Self::Sink => "👎",
+            Self::Witness => "👀",
+            Self::Protect => "🛡️",
+            Self::Flag => "🚩",
+            Self::Dispute => "⚖️",
+            Self::Appeal => "🔄",
+            Self::Validate => "✅",
+            Self::Quarantine => "🔥",
+            Self::Redeem => "♻️",
+        }
+    }
+
+    /// The Hunt-class marks: the ones that call the fast lane.
+    pub fn is_hunt_class(&self) -> bool {
+        matches!(self, Self::Quarantine)
+    }
+}
+
+/// The count of every mark on one message — raw and whole,
+/// never blended (§16.3).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct MarkCounts {
+    pub rise: usize,
+    pub sink: usize,
+    pub witness: usize,
+    pub protect: usize,
+    pub flag: usize,
+    pub dispute: usize,
+    pub appeal: usize,
+    pub validate: usize,
+    pub quarantine: usize,
+    pub redeem: usize,
+}
+
+impl MarkCounts {
+    pub fn of(&self, mark: Mark) -> usize {
+        match mark {
+            Mark::Rise => self.rise,
+            Mark::Sink => self.sink,
+            Mark::Witness => self.witness,
+            Mark::Protect => self.protect,
+            Mark::Flag => self.flag,
+            Mark::Dispute => self.dispute,
+            Mark::Appeal => self.appeal,
+            Mark::Validate => self.validate,
+            Mark::Quarantine => self.quarantine,
+            Mark::Redeem => self.redeem,
+        }
+    }
+
+    fn add(&mut self, mark: Mark, delta: i64) {
+        let slot = match mark {
+            Mark::Rise => &mut self.rise,
+            Mark::Sink => &mut self.sink,
+            Mark::Witness => &mut self.witness,
+            Mark::Protect => &mut self.protect,
+            Mark::Flag => &mut self.flag,
+            Mark::Dispute => &mut self.dispute,
+            Mark::Appeal => &mut self.appeal,
+            Mark::Validate => &mut self.validate,
+            Mark::Quarantine => &mut self.quarantine,
+            Mark::Redeem => &mut self.redeem,
+        };
+        *slot = slot.saturating_add_signed(delta as isize);
+    }
+
+    /// Net Sink: sinks, answered by protects and witnesses
+    /// (§16.3 — Protect/Witness marks lift a collapse by the
+    /// same arithmetic that made it).
+    pub fn net_sink(&self) -> i64 {
+        self.sink as i64 - self.protect as i64 - self.witness as i64
+    }
+}
+
+/// One member's mark on one message, as the record keeps it.
+/// A member holds at most one of each kind per message;
+/// placing a held mark again withdraws it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PlacedMark {
+    pub message_id: u64,
+    pub member: String,
+    pub mark: Mark,
+    pub at_unix: u64,
+}
+
+/// What a mark did when it landed: whether it now stands
+/// (or was withdrawn), the counts as they now stand, and
+/// whether the words stand collapsed under the arithmetic.
+pub struct MarkOutcome {
+    pub placed: bool,
+    pub counts: MarkCounts,
+    pub collapsed: bool,
+}
+
+/// A panel drawn by lot (§16.4). `basis` is the canonical
+/// string the lot was drawn from — case, message, opening,
+/// and the eligible pool — hashed and shuffled by
+/// [`draw_panel`]; anyone holding the case's public record
+/// can recompute the draw and check that these were the
+/// names the lot spoke.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Panel {
+    pub members: Vec<String>,
+    pub basis: String,
+    pub drawn_at_unix: u64,
+}
+
+/// Where an appeal stands.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppealStatus {
+    Open,
+    Upheld,
+    Restored,
+}
+
+/// One seated panelist's spoken verdict on an appeal.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AppealVote {
+    pub member: String,
+    pub verdict: AppealVerdict,
+    pub at_unix: u64,
+}
+
+/// The appeal of a decided case: brought by the author,
+/// judged by a fresh panel, spoken once.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Appeal {
+    pub by: String,
+    pub opened_at_unix: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<Panel>,
+    pub votes: Vec<AppealVote>,
+    pub status: AppealStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_at_unix: Option<u64>,
 }
 
 /// One seated member's spoken verdict on a case.
@@ -88,6 +421,9 @@ pub struct Vote {
 
 /// A case before the Table: one Talk message, its words held as
 /// a snapshot, brought by one member and judged by the seated.
+/// A Hunt case holds no snapshot: `body` stands empty and
+/// `content_hash` carries the words' SHA-256, so the card can
+/// be public without the content ever being shown.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Case {
     pub id: u64,
@@ -98,6 +434,7 @@ pub struct Case {
     pub from: String,
     /// The words themselves, snapshotted at the flag — the
     /// case's evidence, kept even if the message is removed.
+    /// Empty in a Hunt case, by design and forever.
     pub body: String,
     /// The member who brought the words before the Table.
     pub flagged_by: String,
@@ -106,15 +443,47 @@ pub struct Case {
     pub opened_at_unix: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_at_unix: Option<u64>,
+    /// Ordinary, or the Hunt's (§16.5).
+    #[serde(default)]
+    pub kind: CaseKind,
+    /// The Hunt's lane, when this is a Hunt case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<HuntCategory>,
+    /// The words' SHA-256, hex — a Hunt case's only evidence
+    /// on the public card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    /// The words stand quarantined under the Hunt while this
+    /// case awaits its review: withheld from Talk, preserved
+    /// in the record, reversible only by the panel's verdict.
+    #[serde(default)]
+    pub quarantined: bool,
+    /// The panel the lot drew for this case, once drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<Panel>,
+    /// The appeal, once the author has spoken it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appeal: Option<Appeal>,
 }
 
-/// What a line of the ledger records: a case opened, or a
-/// verdict decided.
+/// What a line of the ledger records. The grammar is the
+/// v1 court's — a case opened, a verdict decided — grown by
+/// the Hunt's lines, the collapse arithmetic's transitions,
+/// and the appeal's two lines. (A panel's draw is recorded on
+/// its case and on the verdict line that the draw made
+/// possible, not as a line of its own: the ledger counts
+/// outcomes, and the draw is verifiable from the case card.)
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LedgerKind {
     CaseOpened,
     Verdict,
+    HuntQuarantine,
+    HuntEscalation,
+    Collapsed,
+    Uncollapsed,
+    AppealOpened,
+    AppealVerdict,
 }
 
 /// One line of the public ledger. `seq` is its own sequence
@@ -126,11 +495,27 @@ pub struct LedgerEntry {
     pub kind: LedgerKind,
     pub case_id: u64,
     /// Who acted: the flagger for an opening, the deciding
-    /// voter for a verdict.
+    /// voter for a verdict, the duty-holder for a quarantine,
+    /// the marker whose mark crossed the line for a collapse.
     pub actor: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Verdict>,
     pub at_unix: u64,
+    /// The appeal verdict, on an appeal's line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appeal_verdict: Option<AppealVerdict>,
+    /// The Hunt's lane, on a Hunt line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<HuntCategory>,
+    /// The sealed words' hash, on a Hunt line — the fact of
+    /// the thing, never the thing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    /// The panel the lot drew, named on the verdict line it
+    /// made possible — decision-makers are always named
+    /// (§16.2), and the draw is recomputable from the case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<Vec<String>>,
 }
 
 /// The outcome of a vote: the case as it now stands, and the
@@ -138,6 +523,37 @@ pub struct LedgerEntry {
 pub struct VoteOutcome {
     pub case: Case,
     pub decided: Option<Verdict>,
+}
+
+/// The outcome of an appeal vote: the case as it now stands,
+/// and the appeal verdict it decided — if this vote decided
+/// it.
+pub struct AppealOutcome {
+    pub case: Case,
+    pub decided: Option<AppealVerdict>,
+}
+
+/// The outcome of a Hunt mark: the case it opened or
+/// escalated, and what the mark itself did.
+pub struct HuntOutcome {
+    pub case: Case,
+    /// A new case stands where none did.
+    pub opened: bool,
+    /// An ordinary case already stood; the Hunt took it up.
+    pub escalated: bool,
+    /// The words were quarantined by this mark (the marker
+    /// holds Hunt duty and they were not already held).
+    pub quarantined_now: bool,
+}
+
+/// One message's marks as a member reads them: the whole
+/// count, and which of the marks are the reader's own.
+#[derive(Clone, Debug, Serialize)]
+pub struct MessageMarksView {
+    pub message_id: u64,
+    pub counts: MarkCounts,
+    pub mine: Vec<Mark>,
+    pub collapsed: bool,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -152,6 +568,15 @@ struct TableFile {
     seats: Vec<String>,
     cases: Vec<Case>,
     ledger: Vec<LedgerEntry>,
+    /// Every mark standing on every message, in the order
+    /// they were placed.
+    #[serde(default)]
+    marks: Vec<PlacedMark>,
+    /// The messages currently collapsed by the marks'
+    /// arithmetic — kept as state so a crossing of the line,
+    /// either way, is written in the ledger exactly once.
+    #[serde(default)]
+    collapsed: Vec<u64>,
 }
 
 /// File-backed store for the Round Table: seats, cases, and
@@ -262,6 +687,12 @@ impl TableStore {
             votes: Vec::new(),
             opened_at_unix: now,
             decided_at_unix: None,
+            kind: CaseKind::Ordinary,
+            category: None,
+            content_hash: None,
+            quarantined: false,
+            panel: None,
+            appeal: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -275,6 +706,136 @@ impl TableStore {
         );
         self.save(&file)?;
         Ok(case)
+    }
+
+    /// The Hunt is called: a 🔥 Quarantine mark lands on a
+    /// message. If no case stands open on the words, a Hunt
+    /// case opens — sealed: the card carries the words' hash
+    /// and the lane, never the words. If an ordinary case
+    /// already stands open, the Hunt takes it up (an
+    /// escalation): the snapshot is sealed the same way, the
+    /// case's kind becomes the Hunt's, and its panel and votes
+    /// stand as they were. In a duty-holder's hand the mark
+    /// also quarantines the words at once — the case records
+    /// it, the ledger writes it, and carrying the quarantine
+    /// out on the Talk record is the routes' step. A message
+    /// already before the Hunt refuses a second calling.
+    pub fn hunt_flag(
+        &self,
+        message_id: u64,
+        from: &str,
+        body: &str,
+        actor: &str,
+        category: HuntCategory,
+        duty: bool,
+        now: u64,
+    ) -> AppResult<HuntOutcome> {
+        require_name(from, "Author")?;
+        require_name(actor, "Caller")?;
+        let hash = content_hash(body);
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let open_index = file
+            .cases
+            .iter()
+            .position(|case| case.message_id == message_id && case.status == CaseStatus::Open);
+        if let Some(index) = open_index {
+            if file.cases[index].kind == CaseKind::Hunt {
+                return Err("Those words are already before the Hunt".to_string());
+            }
+            // The escalation: an ordinary case, sealed and
+            // taken up by the Hunt.
+            let case = &mut file.cases[index];
+            case.kind = CaseKind::Hunt;
+            case.category = Some(category);
+            case.content_hash = Some(hash.clone());
+            case.body.clear();
+            let quarantined_now = duty && !case.quarantined;
+            if quarantined_now {
+                case.quarantined = true;
+            }
+            let case = case.clone();
+            append_ledger_hunt(
+                &mut file,
+                LedgerKind::HuntEscalation,
+                case.id,
+                actor,
+                category,
+                &hash,
+                now,
+            );
+            if quarantined_now {
+                append_ledger_hunt(
+                    &mut file,
+                    LedgerKind::HuntQuarantine,
+                    case.id,
+                    actor,
+                    category,
+                    &hash,
+                    now,
+                );
+            }
+            self.save(&file)?;
+            return Ok(HuntOutcome {
+                case,
+                opened: false,
+                escalated: true,
+                quarantined_now,
+            });
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id,
+            from: from.to_string(),
+            body: String::new(),
+            flagged_by: actor.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind: CaseKind::Hunt,
+            category: Some(category),
+            content_hash: Some(hash.clone()),
+            quarantined: duty,
+            panel: None,
+            appeal: None,
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger_hunt(
+            &mut file,
+            LedgerKind::CaseOpened,
+            id,
+            actor,
+            category,
+            &hash,
+            now,
+        );
+        if duty {
+            append_ledger_hunt(
+                &mut file,
+                LedgerKind::HuntQuarantine,
+                id,
+                actor,
+                category,
+                &hash,
+                now,
+            );
+        }
+        self.save(&file)?;
+        Ok(HuntOutcome {
+            case,
+            opened: true,
+            escalated: false,
+            quarantined_now: duty,
+        })
     }
 
     /// One case, by its number — the vote route's way of asking
@@ -309,16 +870,185 @@ impl TableStore {
         Ok(file.ledger.clone())
     }
 
+    // ---- The Ten Marks ----
+
+    /// Place a mark, or withdraw it: the `/mark` route's
+    /// toggle. Placing a kind the member already holds on the
+    /// message withdraws it; any other placing stands.
+    pub fn apply_mark(
+        &self,
+        member: &str,
+        message_id: u64,
+        mark: Mark,
+        now: u64,
+    ) -> AppResult<MarkOutcome> {
+        self.mark_inner(member, message_id, mark, true, now)
+    }
+
+    /// Place a mark that stands: the flag route recording its
+    /// 🚩 beside the case it opened. Never withdraws; placing
+    /// a held kind again is the same mark, once.
+    pub fn record_mark(
+        &self,
+        member: &str,
+        message_id: u64,
+        mark: Mark,
+        now: u64,
+    ) -> AppResult<MarkOutcome> {
+        self.mark_inner(member, message_id, mark, false, now)
+    }
+
+    fn mark_inner(
+        &self,
+        member: &str,
+        message_id: u64,
+        mark: Mark,
+        toggle: bool,
+        now: u64,
+    ) -> AppResult<MarkOutcome> {
+        require_name(member, "Member")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let held = file
+            .marks
+            .iter()
+            .position(|placed| {
+                placed.message_id == message_id && placed.member == member && placed.mark == mark
+            });
+        let placed = match (held, toggle) {
+            (Some(_), true) => {
+                file.marks.retain(|placed| {
+                    !(placed.message_id == message_id
+                        && placed.member == member
+                        && placed.mark == mark)
+                });
+                false
+            }
+            (Some(_), false) => true,
+            (None, _) => {
+                file.marks.push(PlacedMark {
+                    message_id,
+                    member: member.to_string(),
+                    mark,
+                    at_unix: now,
+                });
+                true
+            }
+        };
+        // The collapse arithmetic (§16.3): net Sink against
+        // the threshold, either way across the line, written
+        // in the ledger exactly once per crossing. The
+        // case_id on a collapse line is the message's open
+        // case when one stands, else 0 — the arithmetic is
+        // about the words, not about a case.
+        let counts = counts_of(&file, message_id);
+        let collapsed_now = counts.net_sink() >= COLLAPSE_NET_SINK;
+        let was_collapsed = file.collapsed.contains(&message_id);
+        if collapsed_now != was_collapsed {
+            let case_id = file
+                .cases
+                .iter()
+                .filter(|case| case.message_id == message_id && case.status == CaseStatus::Open)
+                .map(|case| case.id)
+                .next_back()
+                .unwrap_or(0);
+            if collapsed_now {
+                file.collapsed.push(message_id);
+                append_ledger(
+                    &mut file,
+                    LedgerKind::Collapsed,
+                    case_id,
+                    member,
+                    None,
+                    now,
+                );
+            } else {
+                file.collapsed.retain(|id| *id != message_id);
+                append_ledger(
+                    &mut file,
+                    LedgerKind::Uncollapsed,
+                    case_id,
+                    member,
+                    None,
+                    now,
+                );
+            }
+        }
+        let outcome = MarkOutcome {
+            placed,
+            counts,
+            collapsed: collapsed_now,
+        };
+        self.save(&file)?;
+        Ok(outcome)
+    }
+
+    /// The count of the marks on one message, raw and whole.
+    pub fn counts_for(&self, message_id: u64) -> AppResult<MarkCounts> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        Ok(counts_of(&file, message_id))
+    }
+
+    /// Every message's marks as `member` reads them: the
+    /// whole count, the reader's own marks, and whether the
+    /// words stand collapsed. Only messages holding at least
+    /// one mark appear.
+    pub fn marks_view(&self, member: &str) -> AppResult<Vec<MessageMarksView>> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let mut ids: Vec<u64> = Vec::new();
+        for placed in &file.marks {
+            if !ids.contains(&placed.message_id) {
+                ids.push(placed.message_id);
+            }
+        }
+        Ok(ids
+            .iter()
+            .map(|id| MessageMarksView {
+                message_id: *id,
+                counts: counts_of(&file, *id),
+                mine: file
+                    .marks
+                    .iter()
+                    .filter(|placed| placed.message_id == *id && placed.member == member)
+                    .map(|placed| placed.mark)
+                    .collect(),
+                collapsed: file.collapsed.contains(id),
+            })
+            .collect())
+    }
+
+    /// The messages currently collapsed by the arithmetic —
+    /// the Talk listing's way of knowing which words to fold.
+    pub fn collapsed_ids(&self) -> AppResult<Vec<u64>> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        Ok(file.collapsed.clone())
+    }
+
+    // ---- Panels, votes, appeals ----
+
     /// Speak a verdict on a case. The court's rules, enforced
-    /// here where the record lives: the case must still be open;
-    /// the voter must be seated; a member never judges their own
-    /// words; one member speaks once per case. The case decides
-    /// the moment one verdict holds a majority of the eligible
-    /// voters — the members seated now, the author aside — and
-    /// deciding writes the ledger's line. Whether a remove
-    /// verdict is then carried out on the Talk record is the
-    /// routes' step (they hold the Talk store); the outcome
-    /// names it.
+    /// here where the record lives: the case must still be
+    /// open; the voter must be seated; a member never judges
+    /// their own words; one member speaks once per case; and
+    /// only the drawn panel may speak — the lot is cast at
+    /// the first vote, from the case's own data, and recorded
+    /// on the case for anyone to recompute. The case decides
+    /// the moment one verdict holds a majority of the panel,
+    /// and deciding writes the ledger's line, naming the
+    /// panel. Whether a verdict is then carried out on the
+    /// Talk record is the routes' step (they hold the Talk
+    /// store); the outcome names it.
     pub fn vote(
         &self,
         case_id: u64,
@@ -352,15 +1082,40 @@ impl TableStore {
             }
         }
 
-        // The count: eligible voters are the seated, the author
-        // aside; a verdict needs more than half of them.
-        let author = file.cases[index].from.clone();
-        let eligible = file
-            .seats
-            .iter()
-            .filter(|seated| *seated != &author)
-            .count();
-        let threshold = eligible / 2 + 1;
+        // The lot: cast at the first vote, if it has not been
+        // cast. The pool is the seated, the author aside;
+        // flaggers step off while the pool is larger than the
+        // panel (see `panel_pool`) — at the founding scale the
+        // pool is the panel, exactly the v1 court.
+        if file.cases[index].panel.is_none() {
+            let case = &file.cases[index];
+            let flaggers = flaggers_of(&file, case);
+            let pool = panel_pool(&file.seats, &case.from, &flaggers, PANEL_SIZE);
+            if pool.is_empty() {
+                return Err("No one is left to judge these words".to_string());
+            }
+            let basis = format!(
+                "panel|case:{}|msg:{}|opened:{}|pool:{}",
+                case.id,
+                case.message_id,
+                case.opened_at_unix,
+                pool.join(",")
+            );
+            let members = draw_panel(&basis, &pool, PANEL_SIZE);
+            file.cases[index].panel = Some(Panel {
+                members,
+                basis,
+                drawn_at_unix: now,
+            });
+        }
+        let panel = file.cases[index]
+            .panel
+            .clone()
+            .expect("the panel stands drawn");
+        if !panel.members.iter().any(|chosen| chosen == member) {
+            return Err("The lot did not choose you for this case".to_string());
+        }
+        let threshold = panel.members.len() / 2 + 1;
 
         let case = &mut file.cases[index];
         case.votes.push(Vote {
@@ -390,18 +1145,309 @@ impl TableStore {
         }
         let case = case.clone();
         if let Some(verdict) = decided {
-            append_ledger(
+            append_ledger_verdict(
                 &mut file,
                 LedgerKind::Verdict,
                 case_id,
                 member,
                 Some(verdict),
+                None,
+                Some(panel.members.clone()),
                 now,
             );
         }
         self.save(&file)?;
         Ok(VoteOutcome { case, decided })
     }
+
+    /// Appeal a removal: the author's right, once (§16.4).
+    /// Only removed words may be appealed, only by the member
+    /// who spoke them, and only while no appeal stands or has
+    /// stood on the case. The appeal opens here; its panel is
+    /// drawn at its first vote, fresh — the original voters
+    /// step off while the pool can spare them.
+    pub fn appeal(&self, case_id: u64, member: &str, now: u64) -> AppResult<Case> {
+        require_name(member, "Member")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let index = file
+            .cases
+            .iter()
+            .position(|case| case.id == case_id)
+            .ok_or_else(|| "No case by that number".to_string())?;
+        {
+            let case = &file.cases[index];
+            if case.status != CaseStatus::Removed {
+                return Err("Only removed words may be appealed".to_string());
+            }
+            if case.from != member {
+                return Err("The appeal is the author's to speak".to_string());
+            }
+            if case.appeal.is_some() {
+                return Err("The appeal is a right, once — this case has had it".to_string());
+            }
+        }
+        file.cases[index].appeal = Some(Appeal {
+            by: member.to_string(),
+            opened_at_unix: now,
+            panel: None,
+            votes: Vec::new(),
+            status: AppealStatus::Open,
+            decided_at_unix: None,
+        });
+        let case = file.cases[index].clone();
+        append_ledger(
+            &mut file,
+            LedgerKind::AppealOpened,
+            case_id,
+            member,
+            None,
+            now,
+        );
+        self.save(&file)?;
+        Ok(case)
+    }
+
+    /// Speak a verdict on an appeal: restore, or uphold. The
+    /// rules mirror the case's own court — seated, never the
+    /// author, once each, the drawn panel only — with the
+    /// fresh panel of seven the canon promises. A restore
+    /// decision returns the case to `Restored`; carrying it
+    /// out on the Talk record is the routes' step.
+    pub fn appeal_vote(
+        &self,
+        case_id: u64,
+        member: &str,
+        verdict: AppealVerdict,
+        now: u64,
+    ) -> AppResult<AppealOutcome> {
+        require_name(member, "Member")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let index = file
+            .cases
+            .iter()
+            .position(|case| case.id == case_id)
+            .ok_or_else(|| "No case by that number".to_string())?;
+        {
+            let case = &file.cases[index];
+            let appeal = case
+                .appeal
+                .as_ref()
+                .ok_or_else(|| "No appeal stands on that case".to_string())?;
+            if appeal.status != AppealStatus::Open {
+                return Err("That appeal is already decided".to_string());
+            }
+            if !file.seats.iter().any(|seated| seated == member) {
+                return Err("Only the seated may judge".to_string());
+            }
+            if case.from == member {
+                return Err("A member does not judge their own words".to_string());
+            }
+            if appeal.votes.iter().any(|vote| vote.member == member) {
+                return Err("Your verdict on this appeal is already spoken".to_string());
+            }
+        }
+
+        // The fresh lot: the original voters — and the
+        // flaggers, as ever — step off while the pool is
+        // larger than the panel.
+        if file.cases[index]
+            .appeal
+            .as_ref()
+            .expect("the appeal stands")
+            .panel
+            .is_none()
+        {
+            let case = &file.cases[index];
+            let appeal = case.appeal.as_ref().expect("the appeal stands");
+            let mut aside = flaggers_of(&file, case);
+            for vote in &case.votes {
+                if !aside.contains(&vote.member) {
+                    aside.push(vote.member.clone());
+                }
+            }
+            let pool = panel_pool(&file.seats, &case.from, &aside, APPEAL_PANEL_SIZE);
+            if pool.is_empty() {
+                return Err("No one is left to judge this appeal".to_string());
+            }
+            let basis = format!(
+                "appeal|case:{}|msg:{}|opened:{}|appeal_opened:{}|pool:{}",
+                case.id,
+                case.message_id,
+                case.opened_at_unix,
+                appeal.opened_at_unix,
+                pool.join(",")
+            );
+            let members = draw_panel(&basis, &pool, APPEAL_PANEL_SIZE);
+            file.cases[index].appeal.as_mut().expect("the appeal stands").panel = Some(Panel {
+                members,
+                basis,
+                drawn_at_unix: now,
+            });
+        }
+        let panel = file.cases[index]
+            .appeal
+            .as_ref()
+            .expect("the appeal stands")
+            .panel
+            .clone()
+            .expect("the appeal panel stands drawn");
+        if !panel.members.iter().any(|chosen| chosen == member) {
+            return Err("The lot did not choose you for this appeal".to_string());
+        }
+        let threshold = panel.members.len() / 2 + 1;
+
+        let case = &mut file.cases[index];
+        let appeal = case.appeal.as_mut().expect("the appeal stands");
+        appeal.votes.push(AppealVote {
+            member: member.to_string(),
+            verdict,
+            at_unix: now,
+        });
+        let count = |wanted: AppealVerdict| {
+            appeal
+                .votes
+                .iter()
+                .filter(|vote| vote.verdict == wanted)
+                .count()
+        };
+        let decided = if count(AppealVerdict::Restore) >= threshold {
+            Some(AppealVerdict::Restore)
+        } else if count(AppealVerdict::Uphold) >= threshold {
+            Some(AppealVerdict::Uphold)
+        } else {
+            None
+        };
+        if let Some(verdict) = decided {
+            appeal.status = match verdict {
+                AppealVerdict::Restore => AppealStatus::Restored,
+                AppealVerdict::Uphold => AppealStatus::Upheld,
+            };
+            appeal.decided_at_unix = Some(now);
+            if verdict == AppealVerdict::Restore {
+                case.status = CaseStatus::Restored;
+            }
+        }
+        let case = case.clone();
+        if let Some(verdict) = decided {
+            append_ledger_verdict(
+                &mut file,
+                LedgerKind::AppealVerdict,
+                case_id,
+                member,
+                None,
+                Some(verdict),
+                Some(panel.members.clone()),
+                now,
+            );
+        }
+        self.save(&file)?;
+        Ok(AppealOutcome { case, decided })
+    }
+}
+
+/// The whole count of the marks standing on one message.
+fn counts_of(file: &TableFile, message_id: u64) -> MarkCounts {
+    let mut counts = MarkCounts::default();
+    for placed in &file.marks {
+        if placed.message_id == message_id {
+            counts.add(placed.mark, 1);
+        }
+    }
+    counts
+}
+
+/// Who brought a case, in the panel's eyes: the member who
+/// flagged it, and every member holding a 🚩 or 🔥 mark on
+/// its message — the case's movers, who step off its panel
+/// while the pool can spare them (§16.4).
+fn flaggers_of(file: &TableFile, case: &Case) -> Vec<String> {
+    let mut names = vec![case.flagged_by.clone()];
+    for placed in &file.marks {
+        if placed.message_id == case.message_id
+            && matches!(placed.mark, Mark::Flag | Mark::Quarantine)
+            && !names.contains(&placed.member)
+        {
+            names.push(placed.member.clone());
+        }
+    }
+    names
+}
+
+/// The pool a panel is drawn from: the seated, the author
+/// aside, sorted so the basis string is canonical. The
+/// `aside` names (flaggers, and for appeals the original
+/// voters) step off only while the pool is larger than the
+/// panel itself — sortition chooses among a surplus; where
+/// there is no surplus, the whole eligible Table is the
+/// panel, which is exactly the founding-scale court. If
+/// stepping aside would empty a surplus pool entirely, the
+/// un-narrowed pool stands (someone must be able to judge).
+fn panel_pool(seats: &[String], author: &str, aside: &[String], panel_size: usize) -> Vec<String> {
+    let mut pool: Vec<String> = seats
+        .iter()
+        .filter(|seated| *seated != author)
+        .cloned()
+        .collect();
+    if pool.len() > panel_size {
+        let narrowed: Vec<String> = pool
+            .iter()
+            .filter(|name| !aside.contains(name))
+            .cloned()
+            .collect();
+        if !narrowed.is_empty() {
+            pool = narrowed;
+        }
+    }
+    pool.sort();
+    pool
+}
+
+/// Draw a panel by lot: deterministic from `basis` alone.
+/// The basis is hashed with SHA-256; the digest seeds a
+/// SplitMix64 stream; the pool is Fisher–Yates shuffled by
+/// that stream and the first `size` names are the panel, in
+/// the order the lot spoke them. Same basis, same pool, same
+/// panel — anyone can recompute it, which is the point: the
+/// lot is verifiable, not trusted.
+pub fn draw_panel(basis: &str, pool: &[String], size: usize) -> Vec<String> {
+    let digest = Sha256::digest(basis.as_bytes());
+    let mut seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+    let mut names = pool.to_vec();
+    // Fisher–Yates, from the last name down.
+    for i in (1..names.len()).rev() {
+        seed = splitmix64(seed);
+        let j = (seed % (i as u64 + 1)) as usize;
+        names.swap(i, j);
+    }
+    names.truncate(size.min(names.len()));
+    names
+}
+
+/// One step of SplitMix64: a small, well-known stream with
+/// good avalanche — enough for a lot, and nothing like a
+/// secret: the seed is printed on the case.
+fn splitmix64(state: u64) -> u64 {
+    let mut z = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// The sealed evidence of a Hunt case: the words' SHA-256,
+/// hex — the fact of the thing, never the thing.
+fn content_hash(body: &str) -> String {
+    let digest = Sha256::digest(body.as_bytes());
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    hex
 }
 
 fn append_ledger(
@@ -412,11 +1458,45 @@ fn append_ledger(
     verdict: Option<Verdict>,
     now: u64,
 ) {
-    let seq = if file.next_ledger_seq == 0 {
-        1
-    } else {
-        file.next_ledger_seq
-    };
+    append_ledger_verdict(file, kind, case_id, actor, verdict, None, None, now);
+}
+
+fn append_ledger_hunt(
+    file: &mut TableFile,
+    kind: LedgerKind,
+    case_id: u64,
+    actor: &str,
+    category: HuntCategory,
+    hash: &str,
+    now: u64,
+) {
+    let seq = next_seq(file);
+    file.ledger.push(LedgerEntry {
+        seq,
+        kind,
+        case_id,
+        actor: actor.to_string(),
+        verdict: None,
+        at_unix: now,
+        appeal_verdict: None,
+        category: Some(category),
+        content_hash: Some(hash.to_string()),
+        panel: None,
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_ledger_verdict(
+    file: &mut TableFile,
+    kind: LedgerKind,
+    case_id: u64,
+    actor: &str,
+    verdict: Option<Verdict>,
+    appeal_verdict: Option<AppealVerdict>,
+    panel: Option<Vec<String>>,
+    now: u64,
+) {
+    let seq = next_seq(file);
     file.ledger.push(LedgerEntry {
         seq,
         kind,
@@ -424,8 +1504,21 @@ fn append_ledger(
         actor: actor.to_string(),
         verdict,
         at_unix: now,
+        appeal_verdict,
+        category: None,
+        content_hash: None,
+        panel,
     });
+}
+
+fn next_seq(file: &mut TableFile) -> u64 {
+    let seq = if file.next_ledger_seq == 0 {
+        1
+    } else {
+        file.next_ledger_seq
+    };
     file.next_ledger_seq = seq + 1;
+    seq
 }
 
 fn require_name(value: &str, label: &str) -> AppResult<()> {
@@ -453,7 +1546,7 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
         .parent()
         .ok_or_else(|| format!("Invalid path: {}", path.display()))?;
     fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+        .map_err(|error| format!("Could not create {}: {}", parent.display(), error))?;
 
     let text = serde_json::to_string_pretty(data)
         .map_err(|error| format!("Could not serialize: {error}"))?;
@@ -464,13 +1557,13 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
         .write(true)
         .mode(0o600)
         .open(path)
-        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+        .map_err(|error| format!("Could not open {}: {}", path.display(), error))?;
 
     file.write_all(format!("{text}\n").as_bytes())
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+        .map_err(|error| format!("Could not write {}: {}", path.display(), error))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
+        .map_err(|error| format!("Could not secure {}: {}", path.display(), error))
 }
 
 #[cfg(test)]
@@ -652,5 +1745,461 @@ mod tests {
         let next = reopened.flag(5, "dame", "More words.", "knight", 12).unwrap();
         assert_eq!(next.id, 2);
         assert_eq!(reopened.ledger().unwrap()[2].seq, 3);
+    }
+
+    // ---- The Ten Marks ----
+
+    #[test]
+    fn the_ten_marks_are_the_canon_set() {
+        // EXPANSION §16.3, in its own order — if this list ever
+        // drifts from the doc, one of them is wrong on purpose
+        // and the change belongs in both places.
+        let names: Vec<&str> = Mark::ALL.iter().map(|mark| mark.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "rise", "sink", "witness", "protect", "flag", "dispute", "appeal", "validate",
+                "quarantine", "redeem"
+            ]
+        );
+        for mark in Mark::ALL {
+            assert_eq!(Mark::parse(mark.as_str()), Some(mark));
+            assert!(!mark.glyph().is_empty());
+        }
+        assert!(Mark::Quarantine.is_hunt_class());
+        assert!(!Mark::Flag.is_hunt_class());
+    }
+
+    #[test]
+    fn marks_toggle_count_and_are_one_of_each_kind() {
+        let (_dir, store) = store();
+        // Placing stands; placing again withdraws.
+        let outcome = store.apply_mark("knight", 7, Mark::Rise, 10).unwrap();
+        assert!(outcome.placed);
+        assert_eq!(outcome.counts.rise, 1);
+        let outcome = store.apply_mark("knight", 7, Mark::Rise, 11).unwrap();
+        assert!(!outcome.placed);
+        assert_eq!(outcome.counts.rise, 0);
+        // Kinds are independent: one member may hold several.
+        store.apply_mark("knight", 7, Mark::Rise, 12).unwrap();
+        store.apply_mark("knight", 7, Mark::Validate, 13).unwrap();
+        store.apply_mark("dame", 7, Mark::Rise, 14).unwrap();
+        let counts = store.counts_for(7).unwrap();
+        assert_eq!(counts.rise, 2);
+        assert_eq!(counts.validate, 1);
+        // record_mark never withdraws and never doubles.
+        store.record_mark("knight", 7, Mark::Flag, 15).unwrap();
+        let outcome = store.record_mark("knight", 7, Mark::Flag, 16).unwrap();
+        assert!(outcome.placed);
+        assert_eq!(outcome.counts.flag, 1);
+        // The view: whole counts, and which are mine.
+        let view = store.marks_view("knight").unwrap();
+        assert_eq!(view.len(), 1);
+        assert_eq!(view[0].message_id, 7);
+        assert_eq!(
+            view[0].mine,
+            vec![Mark::Rise, Mark::Validate, Mark::Flag]
+        );
+        assert!(!view[0].collapsed);
+    }
+
+    #[test]
+    fn collapse_is_arithmetic_and_lifts_by_the_same_arithmetic() {
+        let (_dir, store) = store();
+        // One unanswered Sink collapses (the Talk threshold).
+        let outcome = store.apply_mark("knight", 7, Mark::Sink, 10).unwrap();
+        assert!(outcome.collapsed);
+        assert_eq!(store.collapsed_ids().unwrap(), vec![7]);
+        // A Witness lifts it: net Sink falls below the line.
+        let outcome = store.apply_mark("dame", 7, Mark::Witness, 11).unwrap();
+        assert!(!outcome.collapsed);
+        assert!(store.collapsed_ids().unwrap().is_empty());
+        // A Protect answers a Sink the same way.
+        store.apply_mark("knight", 8, Mark::Sink, 12).unwrap();
+        assert_eq!(store.collapsed_ids().unwrap(), vec![8]);
+        store.apply_mark("dame", 8, Mark::Protect, 13).unwrap();
+        assert!(store.collapsed_ids().unwrap().is_empty());
+        // Withdrawing the Sink lifts it too.
+        store.apply_mark("knight", 9, Mark::Sink, 14).unwrap();
+        store.apply_mark("knight", 9, Mark::Sink, 15).unwrap();
+        assert!(store.collapsed_ids().unwrap().is_empty());
+        // The crossings are written, once each, in order.
+        let kinds: Vec<LedgerKind> = store
+            .ledger()
+            .unwrap()
+            .iter()
+            .map(|entry| entry.kind)
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                LedgerKind::Collapsed,
+                LedgerKind::Uncollapsed,
+                LedgerKind::Collapsed,
+                LedgerKind::Uncollapsed,
+                LedgerKind::Collapsed,
+                LedgerKind::Uncollapsed,
+            ]
+        );
+    }
+
+    // ---- The Hunt ----
+
+    #[test]
+    fn a_duty_quarantine_seals_the_words_and_writes_the_hunt_lines() {
+        let (_dir, store) = store();
+        let outcome = store
+            .hunt_flag(
+                7,
+                "dame",
+                "Words that may not be shown.",
+                "knight",
+                HuntCategory::ChildSafety,
+                true,
+                100,
+            )
+            .unwrap();
+        assert!(outcome.opened);
+        assert!(!outcome.escalated);
+        assert!(outcome.quarantined_now);
+        let case = outcome.case;
+        assert_eq!(case.kind, CaseKind::Hunt);
+        assert_eq!(case.category, Some(HuntCategory::ChildSafety));
+        // The card is sealed: no words, only their hash.
+        assert_eq!(case.body, "");
+        assert_eq!(
+            case.content_hash.as_deref(),
+            Some(content_hash("Words that may not be shown.").as_str())
+        );
+        assert!(case.quarantined);
+        // The ledger: the opening and the quarantine, both
+        // carrying the hash and the lane, neither the words.
+        let ledger = store.ledger().unwrap();
+        assert_eq!(ledger.len(), 2);
+        assert_eq!(ledger[0].kind, LedgerKind::CaseOpened);
+        assert_eq!(ledger[0].category, Some(HuntCategory::ChildSafety));
+        assert_eq!(ledger[0].content_hash, case.content_hash);
+        assert_eq!(ledger[1].kind, LedgerKind::HuntQuarantine);
+        assert_eq!(ledger[1].actor, "knight");
+        // The Hunt is not called twice on the same words.
+        assert!(store
+            .hunt_flag(
+                7,
+                "dame",
+                "Words that may not be shown.",
+                "dame",
+                HuntCategory::ChildSafety,
+                true,
+                101,
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn a_hunt_mark_without_duty_opens_but_does_not_quarantine() {
+        let (_dir, store) = store();
+        let outcome = store
+            .hunt_flag(
+                7,
+                "dame",
+                "Suspected words.",
+                "knight",
+                HuntCategory::ImminentViolence,
+                false,
+                100,
+            )
+            .unwrap();
+        assert!(outcome.opened);
+        assert!(!outcome.quarantined_now);
+        assert!(!outcome.case.quarantined);
+        // Only the opening line: no quarantine happened.
+        let ledger = store.ledger().unwrap();
+        assert_eq!(ledger.len(), 1);
+        assert_eq!(ledger[0].kind, LedgerKind::CaseOpened);
+    }
+
+    #[test]
+    fn the_hunt_takes_up_an_open_ordinary_case_and_seals_it() {
+        let (_dir, store) = store();
+        let ordinary = store
+            .flag(7, "dame", "Words first judged in the open.", "dame", 10)
+            .unwrap();
+        assert_eq!(ordinary.body, "Words first judged in the open.");
+        let outcome = store
+            .hunt_flag(
+                7,
+                "dame",
+                "Words first judged in the open.",
+                "knight",
+                HuntCategory::ClearlyIllegal,
+                true,
+                20,
+            )
+            .unwrap();
+        assert!(outcome.escalated);
+        assert!(!outcome.opened);
+        assert_eq!(outcome.case.id, ordinary.id);
+        assert_eq!(outcome.case.kind, CaseKind::Hunt);
+        // The snapshot is gone from the card; the hash stands.
+        assert_eq!(outcome.case.body, "");
+        assert!(outcome.case.content_hash.is_some());
+        assert!(outcome.case.quarantined);
+        let kinds: Vec<LedgerKind> = store
+            .ledger()
+            .unwrap()
+            .iter()
+            .map(|entry| entry.kind)
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                LedgerKind::CaseOpened,
+                LedgerKind::HuntEscalation,
+                LedgerKind::HuntQuarantine,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_hunt_case_is_reviewed_by_the_panel_after_the_fact() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        let outcome = store
+            .hunt_flag(
+                7,
+                "dame",
+                "Quarantined words.",
+                "knight",
+                HuntCategory::ChildSafety,
+                true,
+                10,
+            )
+            .unwrap();
+        // The review: knight, the only seated member besides
+        // the author, keeps the words — the quarantine is
+        // reversed by the panel's word (the routes restore
+        // the Talk record on this outcome).
+        let review = store.vote(outcome.case.id, "knight", Verdict::Keep, 20).unwrap();
+        assert_eq!(review.decided, Some(Verdict::Keep));
+        assert_eq!(review.case.status, CaseStatus::Kept);
+    }
+
+    // ---- Panels by lot ----
+
+    #[test]
+    fn the_lot_is_deterministic_and_anyone_can_recompute_it() {
+        let pool: Vec<String> = (0..200).map(|i| format!("member-{i:03}")).collect();
+        let first = draw_panel("panel|case:1|msg:7|opened:100|pool:x", &pool, PANEL_SIZE);
+        let second = draw_panel("panel|case:1|msg:7|opened:100|pool:x", &pool, PANEL_SIZE);
+        assert_eq!(first, second);
+        assert_eq!(first.len(), PANEL_SIZE);
+        // Distinct names, all from the pool.
+        let mut sorted = first.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted.len(), PANEL_SIZE);
+        assert!(first.iter().all(|name| pool.contains(name)));
+        // A different case draws a different lot.
+        let other = draw_panel("panel|case:2|msg:7|opened:100|pool:x", &pool, PANEL_SIZE);
+        assert_ne!(first, other);
+        // A small pool is taken whole: the founding-scale court.
+        let pair = vec!["dame".to_string(), "knight".to_string()];
+        let drawn = draw_panel("panel|case:1|msg:1|opened:1|pool:dame,knight", &pair, PANEL_SIZE);
+        assert_eq!(drawn.len(), 2);
+        assert!(drawn.contains(&"knight".to_string()));
+        assert!(drawn.contains(&"dame".to_string()));
+    }
+
+    #[test]
+    fn at_scale_the_lot_excludes_the_flagger_and_the_unchosen_may_not_vote() {
+        let (_dir, store) = store();
+        // Author + nine more at the Table.
+        store.set_seat("author", true).unwrap();
+        for i in 1..=9 {
+            store.set_seat(&format!("m{i}"), true).unwrap();
+        }
+        let case = store.flag(7, "author", "Judged at scale.", "m1", 100).unwrap();
+        // The pool the lot must use: the seated, the author
+        // aside (9), narrowed by the flagger (m1) because the
+        // pool is larger than the panel — 8 names.
+        let pool: Vec<String> = (2..=9).map(|i| format!("m{i}")).collect();
+        let basis = format!(
+            "panel|case:{}|msg:7|opened:100|pool:{}",
+            case.id,
+            pool.join(",")
+        );
+        let panel = draw_panel(&basis, &pool, PANEL_SIZE);
+        assert_eq!(panel.len(), PANEL_SIZE);
+        assert!(!panel.contains(&"m1".to_string()));
+        // A seated member the lot did not choose speaks and
+        // is refused — and the refusal itself casts the lot,
+        // recorded on the case with its basis.
+        let unchosen = pool
+            .iter()
+            .find(|name| !panel.contains(name))
+            .expect("someone is unchosen")
+            .clone();
+        let refused = store.vote(case.id, &unchosen, Verdict::Remove, 110);
+        assert!(refused.is_err());
+        let drawn = store.case(case.id).unwrap().expect("the case");
+        assert_eq!(drawn.panel.as_ref().expect("panel").members, panel);
+        assert_eq!(drawn.panel.as_ref().expect("panel").basis, basis);
+        // Three of the five remove: the case decides, and the
+        // verdict's ledger line names the panel.
+        for (step, member) in panel.iter().take(3).enumerate() {
+            let outcome = store
+                .vote(case.id, member, Verdict::Remove, 120 + step as u64)
+                .unwrap();
+            if step < 2 {
+                assert_eq!(outcome.decided, None);
+            } else {
+                assert_eq!(outcome.decided, Some(Verdict::Remove));
+            }
+        }
+        let ledger = store.ledger().unwrap();
+        let verdict_line = ledger.last().expect("a verdict line");
+        assert_eq!(verdict_line.kind, LedgerKind::Verdict);
+        assert_eq!(verdict_line.panel.as_ref().expect("panel named"), &panel);
+    }
+
+    // ---- Appeals ----
+
+    fn removed_case(store: &TableStore) -> Case {
+        store.set_seat("knight", true).unwrap();
+        let case = store.flag(7, "dame", "Removed words.", "knight", 10).unwrap();
+        let outcome = store.vote(case.id, "knight", Verdict::Remove, 20).unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Remove));
+        outcome.case
+    }
+
+    #[test]
+    fn an_appeal_restores_and_is_a_right_once() {
+        let (_dir, store) = store();
+        let case = removed_case(&store);
+        // Only the author may appeal, and only removed words.
+        assert!(store.appeal(case.id, "knight", 30).is_err());
+        let appealed = store.appeal(case.id, "dame", 31).unwrap();
+        assert_eq!(appealed.appeal.as_ref().expect("appeal").by, "dame");
+        assert_eq!(
+            appealed.appeal.as_ref().expect("appeal").status,
+            AppealStatus::Open
+        );
+        // At the founding scale the fresh panel degenerates:
+        // the original voter is the only other seated member,
+        // and the lot cannot spare him — he judges the appeal.
+        let outcome = store
+            .appeal_vote(case.id, "knight", AppealVerdict::Restore, 40)
+            .unwrap();
+        assert_eq!(outcome.decided, Some(AppealVerdict::Restore));
+        assert_eq!(outcome.case.status, CaseStatus::Restored);
+        assert_eq!(
+            outcome.case.appeal.as_ref().expect("appeal").status,
+            AppealStatus::Restored
+        );
+        // The right is spent.
+        assert!(store.appeal(case.id, "dame", 50).is_err());
+        // The ledger carries the appeal's two lines.
+        let kinds: Vec<LedgerKind> = store
+            .ledger()
+            .unwrap()
+            .iter()
+            .map(|entry| entry.kind)
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                LedgerKind::CaseOpened,
+                LedgerKind::Verdict,
+                LedgerKind::AppealOpened,
+                LedgerKind::AppealVerdict,
+            ]
+        );
+        let line = store.ledger().unwrap().pop().expect("appeal line");
+        assert_eq!(line.appeal_verdict, Some(AppealVerdict::Restore));
+        assert_eq!(line.panel.as_ref().expect("panel named").len(), 1);
+    }
+
+    #[test]
+    fn an_appeal_upheld_leaves_the_words_removed() {
+        let (_dir, store) = store();
+        let case = removed_case(&store);
+        store.appeal(case.id, "dame", 30).unwrap();
+        let outcome = store
+            .appeal_vote(case.id, "knight", AppealVerdict::Uphold, 40)
+            .unwrap();
+        assert_eq!(outcome.decided, Some(AppealVerdict::Uphold));
+        assert_eq!(outcome.case.status, CaseStatus::Removed);
+        // No appeal stands on words that were never removed.
+        let kept = store.flag(8, "dame", "Kept words.", "knight", 50).unwrap();
+        store.vote(kept.id, "knight", Verdict::Keep, 51).unwrap();
+        assert!(store.appeal(kept.id, "dame", 52).is_err());
+    }
+
+    #[test]
+    fn at_scale_the_appeal_panel_excludes_the_original_voters() {
+        let (_dir, store) = store();
+        store.set_seat("author", true).unwrap();
+        for i in 1..=9 {
+            store.set_seat(&format!("m{i}"), true).unwrap();
+        }
+        let case = store.flag(7, "author", "Judged at scale.", "m1", 100).unwrap();
+        // Decide it: the case panel (flagger excluded at this
+        // scale) removes with three votes.
+        let pool: Vec<String> = (2..=9).map(|i| format!("m{i}")).collect();
+        let basis = format!(
+            "panel|case:{}|msg:7|opened:100|pool:{}",
+            case.id,
+            pool.join(",")
+        );
+        let panel = draw_panel(&basis, &pool, PANEL_SIZE);
+        let voters: Vec<String> = panel.iter().take(3).cloned().collect();
+        for (step, member) in voters.iter().enumerate() {
+            store
+                .vote(case.id, member, Verdict::Remove, 110 + step as u64)
+                .unwrap();
+        }
+        assert_eq!(
+            store.case(case.id).unwrap().expect("case").status,
+            CaseStatus::Removed
+        );
+        // The appeal's lot: the seated, the author aside (9),
+        // narrowed by the flagger and the three original
+        // voters — five remain, and they are the panel.
+        store.appeal(case.id, "author", 200).unwrap();
+        let expected_pool: Vec<String> = pool
+            .iter()
+            .filter(|name| !voters.contains(name))
+            .cloned()
+            .collect();
+        assert_eq!(expected_pool.len(), 5);
+        let appeal_basis = format!(
+            "appeal|case:{}|msg:7|opened:100|appeal_opened:200|pool:{}",
+            case.id,
+            expected_pool.join(",")
+        );
+        let expected_panel = draw_panel(&appeal_basis, &expected_pool, APPEAL_PANEL_SIZE);
+        // An original voter tries first: refused, and the
+        // refusal casts the appeal's lot.
+        assert!(store
+            .appeal_vote(case.id, &voters[0], AppealVerdict::Uphold, 210)
+            .is_err());
+        let drawn = store.case(case.id).unwrap().expect("case");
+        let appeal = drawn.appeal.as_ref().expect("appeal");
+        assert_eq!(appeal.panel.as_ref().expect("panel").members, expected_panel);
+        assert!(expected_panel
+            .iter()
+            .all(|name| !voters.contains(name) && name != "m1"));
+        // Three restores of five decide the appeal.
+        for (step, member) in expected_panel.iter().take(3).enumerate() {
+            let outcome = store
+                .appeal_vote(case.id, member, AppealVerdict::Restore, 220 + step as u64)
+                .unwrap();
+            if step < 2 {
+                assert_eq!(outcome.decided, None);
+            } else {
+                assert_eq!(outcome.decided, Some(AppealVerdict::Restore));
+                assert_eq!(outcome.case.status, CaseStatus::Restored);
+            }
+        }
     }
 }

@@ -282,6 +282,16 @@ struct Account {
     /// written before founding existed.
     #[serde(default)]
     founding: bool,
+    /// Hunt duty — the member holds the Hunt's fast lane (see
+    /// HUNT.md and `crate::table`): their 🔥 Quarantine mark
+    /// takes words out of view at once, under their own name,
+    /// for a panel to review after the fact. A named, listed,
+    /// revocable duty, set only by the founder CLI
+    /// (`accounts hunt-duty <name>` / `accounts hunt-duty-off
+    /// <name>`); `false` for every account written before the
+    /// Hunt stood up.
+    #[serde(default)]
+    hunt_duty: bool,
     /// The member's wake secret: the seed of the unguessable ntfy
     /// topic their phone subscribes to for Talk wakes (see
     /// `crate::wake`). Drawn on first need and stable thereafter;
@@ -572,6 +582,7 @@ impl AccountsStore {
             tongue: None,
             invited_by: None,
             founding: false,
+            hunt_duty: false,
             wake_secret: None,
             carried: None,
             created_at: now,
@@ -639,6 +650,60 @@ impl AccountsStore {
         data.audit(now, "backup.holder_set", &member, "founder", &outcome);
         self.save(&data)?;
         Ok(true)
+    }
+
+    /// Whether an account is a founding account — the Table's
+    /// way of knowing who is told when the Hunt rides.
+    pub fn is_founding(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).map(|account| account.founding).unwrap_or(false)
+    }
+
+    /// Every founding account's name, in the order the
+    /// accounts were made — the founders the Hunt notifies.
+    pub fn founding_members(&self) -> Vec<String> {
+        let data = self.inner.lock().expect("accounts store lock");
+        data.accounts
+            .iter()
+            .filter(|account| account.founding)
+            .map(|account| account.name.clone())
+            .collect()
+    }
+
+    /// Grant or lift Hunt duty on an existing account — the
+    /// roster made real (HUNT.md). Deliberate and narrow like
+    /// `mark_founding`: one named account per invocation, set
+    /// only from the founder CLI, audited either way. Returns
+    /// `true` when the duty changed; `false` when it already
+    /// stood as asked, in which case nothing was audited.
+    pub fn set_hunt_duty(&self, name: &str, on: bool, now: u64) -> AppResult<bool> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data
+            .account_mut(&name)
+            .ok_or_else(|| format!("No account named '{name}'"))?;
+        if account.hunt_duty == on {
+            return Ok(false);
+        }
+        account.hunt_duty = on;
+        data.audit(
+            now,
+            "account.hunt_duty",
+            &name,
+            "founder",
+            if on { "granted" } else { "lifted" },
+        );
+        self.save(&data)?;
+        Ok(true)
+    }
+
+    /// Whether the member holds Hunt duty — the 🔥 mark's
+    /// weight depends on it (see `crate::table`).
+    pub fn hunt_duty(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).map(|account| account.hunt_duty).unwrap_or(false)
     }
 
     /// Issues a fresh activation code for an existing account, replacing
@@ -718,6 +783,7 @@ impl AccountsStore {
             tongue: None,
             invited_by: Some(inviter.clone()),
             founding: false,
+            hunt_duty: false,
             wake_secret: None,
             carried: None,
             created_at: now,

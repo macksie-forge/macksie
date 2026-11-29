@@ -59,6 +59,15 @@ pub fn wake_payload(latest_id: u64) -> String {
     format!("talk:{latest_id}")
 }
 
+/// The Hunt's knock: the word `hunt` and the case's number —
+/// the founders are told the moment a Hunt case stands, and
+/// the knock carries exactly that and no more: no words, no
+/// names, no category. The case itself waits in the Core's
+/// ledger, behind the founder's own session.
+pub fn hunt_payload(case_id: u64) -> String {
+    format!("hunt:{case_id}")
+}
+
 /// The Core's hand on the ntfy doorbell. Holds only the
 /// configured base URL; `None` (the default) means the house
 /// publishes no wakes at all.
@@ -98,6 +107,14 @@ impl WakePublisher {
     /// it loses nothing, because the words themselves wait in
     /// the Core's Talk store, not in the wake.
     pub async fn publish(&self, http: &reqwest::Client, topic: &str, latest_id: u64) {
+        self.publish_payload(http, topic, &wake_payload(latest_id)).await;
+    }
+
+    /// Knock once with a spoken payload — the Hunt's knock
+    /// rides the same doorbell as Talk's (see [`hunt_payload`]).
+    /// Same courtesy rules: fire-and-forget, logged and
+    /// forgotten on any failure.
+    pub async fn publish_payload(&self, http: &reqwest::Client, topic: &str, payload: &str) {
         let Some(base) = &self.base_url else {
             return;
         };
@@ -105,7 +122,7 @@ impl WakePublisher {
         let outcome = http
             .post(&url)
             .header("Cache", "no")
-            .body(wake_payload(latest_id))
+            .body(payload.to_string())
             .timeout(std::time::Duration::from_secs(5))
             .send()
             .await;
@@ -156,6 +173,13 @@ mod tests {
     fn payload_is_only_the_word_and_the_id() {
         assert_eq!(wake_payload(41), "talk:41");
         assert_eq!(wake_payload(0), "talk:0");
+    }
+
+    #[test]
+    fn hunt_payload_is_only_the_word_and_the_case() {
+        assert_eq!(hunt_payload(7), "hunt:7");
+        // No room in it for a name or a word of the content.
+        assert!(!hunt_payload(7).contains(' '));
     }
 
     #[test]
