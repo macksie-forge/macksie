@@ -86,6 +86,29 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
+        Some("backup-holder") => {
+            let name = need_name("Usage: macksie-core accounts backup-holder <name>")?;
+            match store.backup_holder(name) {
+                Some(holder) => println!("{name}'s sealed backup is held by {holder}."),
+                None => println!("No backup holder recorded for '{name}'."),
+            }
+            Ok(())
+        }
+        Some("set-backup-holder") => {
+            let member =
+                need_name("Usage: macksie-core accounts set-backup-holder <member> <holder>")?;
+            let holder = arguments.get(2).ok_or_else(|| {
+                "Usage: macksie-core accounts set-backup-holder <member> <holder>".to_string()
+            })?;
+            if store.set_backup_holder(member, holder, now)? {
+                println!("Recorded: {holder} holds {member}'s sealed backup.");
+            } else {
+                println!(
+                    "Already recorded: {holder} holds {member}'s sealed backup; nothing changed."
+                );
+            }
+            Ok(())
+        }
         Some("list") => {
             let accounts = store.list_accounts();
             if accounts.is_empty() {
@@ -99,7 +122,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
-        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|list> [name]".to_string()),
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|list|backup-holder|set-backup-holder> [name]".to_string()),
     }
 }
 

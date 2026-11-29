@@ -122,6 +122,15 @@ pub struct CoreConfig {
     #[serde(default = "default_backup_quota_bytes_per_member")]
     pub backup_quota_bytes_per_member: u64,
 
+    /// The member this Core's backups speak for — the member whose
+    /// world this state dir is. Unset (the default) means the node's
+    /// identity string speaks; the home Core sets this to the
+    /// member's name, because a node's network identity and the
+    /// member it serves are two different facts, and the sealed
+    /// boxes belong to the member.
+    #[serde(default)]
+    pub backup_member_name: Option<String>,
+
     /// Push/wake (the second wake channel of RESEARCH-REFRESH
     /// §1.4): base URL of the self-hosted ntfy this Core knocks on
     /// whenever a Talk message lands, so the recipient's phone —
@@ -203,6 +212,7 @@ impl Default for CoreConfig {
             backup_holder_enabled: false,
             backup_holder_port: default_backup_holder_port(),
             backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
+            backup_member_name: None,
             wake_base_url: None,
         }
     }
