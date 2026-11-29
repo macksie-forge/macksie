@@ -336,7 +336,7 @@ impl MarkCounts {
             Mark::Quarantine => &mut self.quarantine,
             Mark::Redeem => &mut self.redeem,
         };
-        *slot = slot.saturating_add_signed(delta);
+        *slot = slot.saturating_add_signed(delta as isize);
     }
 
     /// Net Sink: sinks, answered by protects and witnesses
@@ -1546,7 +1546,7 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
         .parent()
         .ok_or_else(|| format!("Invalid path: {}", path.display()))?;
     fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create {}: {}", parent.display()))?;
+        .map_err(|error| format!("Could not create {}: {}", parent.display(), error))?;
 
     let text = serde_json::to_string_pretty(data)
         .map_err(|error| format!("Could not serialize: {error}"))?;
@@ -1557,13 +1557,13 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
         .write(true)
         .mode(0o600)
         .open(path)
-        .map_err(|error| format!("Could not open {}: {}", path.display()))?;
+        .map_err(|error| format!("Could not open {}: {}", path.display(), error))?;
 
     file.write_all(format!("{text}\n").as_bytes())
-        .map_err(|error| format!("Could not write {}: {}", path.display()))?;
+        .map_err(|error| format!("Could not write {}: {}", path.display(), error))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not secure {}: {}", path.display()))
+        .map_err(|error| format!("Could not secure {}: {}", path.display(), error))
 }
 
 #[cfg(test)]
