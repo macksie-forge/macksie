@@ -17,6 +17,7 @@ pub mod personal_node;
 pub mod continuity;
 pub mod crypto;
 pub mod device;
+pub mod device_join;
 pub mod door;
 pub mod error;
 pub mod event_delivery;

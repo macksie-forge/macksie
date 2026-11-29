@@ -51,6 +51,22 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/pulse-follows", post(set_pulse_follows))
         .route("/api/v1/accounts/invite", post(invite))
         .route("/api/v1/accounts/claim", post(claim))
+        .route("/api/v1/door/device-join", post(device_join_create))
+        .route("/api/v1/door/device-join/poll", post(device_join_poll))
+        .route("/api/v1/accounts/devices", get(devices_list))
+        .route("/api/v1/accounts/devices/pending", get(devices_pending))
+        .route("/api/v1/accounts/devices/approve", post(devices_approve))
+        .route("/api/v1/accounts/devices/deny", post(devices_deny))
+        .route("/api/v1/accounts/devices/revoke", post(devices_revoke))
+        .route("/api/v1/accounts/family", get(family_view))
+        .route("/api/v1/accounts/family/bring-in", post(family_bring_in))
+        .route("/api/v1/accounts/family/link", post(family_link))
+        .route("/api/v1/accounts/family/unlink", post(family_unlink))
+        .route("/api/v1/accounts/family/graduate", post(family_graduate))
+        .route(
+            "/api/v1/accounts/family/graduate/accept",
+            post(family_graduate_accept),
+        )
         .with_state(state)
 }
 
@@ -147,6 +163,7 @@ struct InviteRequest {
 #[derive(Debug, Serialize)]
 struct SessionResponse {
     account_name: String,
+    device_id: Option<String>,
     access_token: String,
     refresh_token: String,
     family_id: String,
@@ -157,6 +174,7 @@ struct SessionResponse {
 impl From<IssuedSession> for SessionResponse {
     fn from(session: IssuedSession) -> Self {
         SessionResponse {
+            device_id: session.device_id,
             account_name: session.account_name,
             access_token: session.access_token,
             refresh_token: session.refresh_token,
@@ -343,6 +361,423 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
         "wake_base_url": state.wake.base_url(),
     })))
+}
+
+// ---- LOG IN ONCE: devices + the family link (item (g)) ----
+
+/// The member behind the presented access token, with the
+/// device their session rides — device grants are verified
+/// against THAT device's live registered key, no other.
+fn session_member_device(
+    state: &AppState,
+    headers: &HeaderMap,
+    now: u64,
+) -> Result<(String, String, Option<String>), ApiError> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    state
+        .accounts
+        .authenticate_access_with_device(token, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceJoinRequest {
+    device_pubkey: String,
+    #[serde(default = "default_device_class")]
+    class: String,
+    name: String,
+}
+
+fn default_device_class() -> String {
+    "other".to_string()
+}
+
+/// A new device asks to join an account. No session — the
+/// new device has none; what it gets back is the spoken
+/// code, its poll secret, and ten minutes.
+async fn device_join_create(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<DeviceJoinRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let created = state
+        .device_joins
+        .create(&request.device_pubkey, &request.class, &request.name, now)
+        .map_err(|message| api_error(StatusCode::BAD_REQUEST, message))?;
+    Ok(Json(json!({
+        "join_id": created.join_id,
+        "user_code": created.user_code,
+        "poll_secret": created.poll_secret,
+        "expires_at": created.expires_at,
+        "expires_at_ms": created.expires_at.saturating_mul(1000),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceJoinPollRequest {
+    join_id: String,
+    poll_secret: String,
+}
+
+/// The joining device asks how its join stands. On approval
+/// the answer carries its session exactly once.
+async fn device_join_poll(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<DeviceJoinPollRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let outcome = state
+        .device_joins
+        .poll(&request.join_id, &request.poll_secret, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    let mut answer = json!({ "status": outcome.status });
+    if let Some(access) = outcome.access_token {
+        answer = json!({
+            "status": outcome.status,
+            "account_name": outcome.account,
+            "device_id": outcome.device_id,
+            "access_token": access,
+            "refresh_token": outcome.refresh_token,
+            "family_id": outcome.session_family_id,
+            "access_expires_at_ms": outcome.access_expires_at_ms,
+            "refresh_expires_at_ms": outcome.refresh_expires_at_ms,
+        });
+    }
+    Ok(Json(answer))
+}
+
+fn device_view(device: &crate::accounts::DeviceRecord, calling: Option<&str>) -> Value {
+    json!({
+        "id": device.id,
+        "key": device.key,
+        "class": device.class.label(),
+        "name": device.name,
+        "added_at": device.added_at,
+        "added_by": device.added_by,
+        "last_seen_at": device.last_seen_at,
+        "revoked": device.revoked,
+        "current": calling == Some(device.id.as_str()),
+    })
+}
+
+/// The member's own devices, the one this session rides
+/// marked as current.
+async fn devices_list(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id, device_id) = session_member_device(&state, &headers, now)?;
+    let current = state
+        .accounts
+        .session_device_id(&account_name, device_id.as_deref());
+    let devices = state
+        .accounts
+        .devices(&account_name)
+        .iter()
+        .map(|device| device_view(device, current.as_deref()))
+        .collect::<Vec<_>>();
+    Ok(Json(json!({ "devices": devices })))
+}
+
+/// The joins waiting for this house's word: code, class,
+/// name, and age. The grant binds a join to the granter's
+/// own account — the code is spoken by the person holding
+/// the new device, in the room.
+async fn devices_pending(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (_account_name, _family_id) = session_member(&state, &headers, now)?;
+    let pending = state
+        .device_joins
+        .pending(now)
+        .iter()
+        .map(|join| {
+            json!({
+                "join_id": join.join_id,
+                "user_code": join.user_code,
+                "class": join.class,
+                "name": join.name,
+                "device_pubkey": join.device_pubkey,
+                "created_at": join.created_at,
+                "age_seconds": now.saturating_sub(join.created_at),
+                "expires_at": join.expires_at,
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({ "pending": pending })))
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceApproveRequest {
+    user_code: String,
+    signature: String,
+}
+
+/// The grant: the session device signs the join (see
+/// `accounts::device_join_signed_bytes` for the exact
+/// bytes), and Core verifies it against that device's LIVE
+/// registered key — never a key carried in the request.
+/// Wrong or absent signature, a revoked granter, an expired
+/// or unknown code: plain-words refusals, and failed grants
+/// count against the join until it dies.
+async fn devices_approve(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<DeviceApproveRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id, device_id) = session_member_device(&state, &headers, now)?;
+    let Some(join) = state.device_joins.find_by_code(&request.user_code, now) else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "That code does not match a device waiting to join — it may have expired (joins wait ten minutes) or already been answered.",
+        ));
+    };
+    let granter_key = state
+        .accounts
+        .session_device_key(&account_name, device_id.as_deref())
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::FORBIDDEN,
+                "This session's device no longer stands on your account, so it cannot grant a join.",
+            )
+        })?;
+    if request.signature.trim().is_empty()
+        || !crate::accounts::verify_device_join_signature(
+            &granter_key,
+            &join.join_id,
+            &join.device_pubkey,
+            &join.user_code,
+            &request.signature,
+        )
+    {
+        let _ = state.device_joins.record_attempt(&join.join_id);
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "That signature does not hold against this device's registered key — the join was not granted.",
+        ));
+    }
+    let granter_id = state
+        .accounts
+        .session_device_id(&account_name, device_id.as_deref())
+        .unwrap_or_else(|| "password".to_string());
+    let class = crate::accounts::DeviceClass::parse(&join.class).unwrap_or_default();
+    let record = state
+        .accounts
+        .add_device(
+            &account_name,
+            &join.device_pubkey,
+            class,
+            &join.name,
+            &granter_id,
+            now,
+        )
+        .map_err(fail)?;
+    let session = state
+        .accounts
+        .issue_device_session(&account_name, &record.id, now)
+        .map_err(fail)?;
+    state
+        .device_joins
+        .mark_approved(
+            &join.join_id,
+            &account_name,
+            &record.id,
+            &session.access_token,
+            &session.refresh_token,
+            &session.family_id,
+            session.access_expires_at_ms,
+            session.refresh_expires_at_ms,
+        )
+        .map_err(|message| api_error(StatusCode::INTERNAL_SERVER_ERROR, message))?;
+    Ok(Json(json!({
+        "ok": true,
+        "device": device_view(&record, None),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceCodeRequest {
+    user_code: String,
+}
+
+/// The refusal: a waiting join is denied by code.
+async fn devices_deny(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<DeviceCodeRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (_account_name, _family_id) = session_member(&state, &headers, now)?;
+    let Some(join) = state.device_joins.find_by_code(&request.user_code, now) else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "That code does not match a device waiting to join.",
+        ));
+    };
+    state
+        .device_joins
+        .mark_denied(&join.join_id)
+        .map_err(|message| api_error(StatusCode::INTERNAL_SERVER_ERROR, message))?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceRevokeRequest {
+    device_id: String,
+}
+
+/// Revokes one of the member's own devices: the mark lands
+/// and that device's sessions die in the same save.
+async fn devices_revoke(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<DeviceRevokeRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .revoke_device(&account_name, &request.device_id, &account_name, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// The member's family standing, both sides of the link.
+async fn family_view(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    let view = state
+        .accounts
+        .family_view(&account_name)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    Ok(Json(
+        serde_json::to_value(view).map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?,
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+struct BringInRequest {
+    child_name: String,
+    birth_year: u32,
+    #[serde(default)]
+    attestation: bool,
+}
+
+/// BRING A CHILD IN (KIDS-MODE.md §1.1): the kid account is
+/// born linked to the caller, and the answer carries the
+/// child's own single-use activation code exactly once —
+/// the child walks the same door as everyone, into the
+/// family version.
+async fn family_bring_in(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<BringInRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    let issued = state
+        .accounts
+        .bring_in_child(
+            &account_name,
+            &request.child_name,
+            request.birth_year,
+            request.attestation,
+            now,
+        )
+        .map_err(fail)?;
+    Ok(Json(json!({
+        "parent": account_name,
+        "child": issued.invitee,
+        "code": issued.code,
+        "code_expires_at_ms": issued.expires_at.saturating_mul(1000),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct LinkRequest {
+    child: String,
+    #[serde(default)]
+    attestation: bool,
+}
+
+/// A second parent appends their link, on their own
+/// attestation (KIDS-MODE.md §9.3).
+async fn family_link(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<LinkRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .family_link_parent(&account_name, &request.child, request.attestation, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Debug, Deserialize)]
+struct ChildRequest {
+    child: String,
+}
+
+/// A linked parent removes only their own link, instantly.
+async fn family_unlink(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ChildRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .family_unlink(&account_name, &request.child, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// A linked parent sets the child's graduation standing;
+/// the young member's own acceptance finishes it.
+async fn family_graduate(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ChildRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .family_graduate(&account_name, &request.child, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// The young member accepts their graduation: the link and
+/// the class mark clear whole.
+async fn family_graduate_accept(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .family_graduate_accept(&account_name, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 /// A member gives one of their three invites. The session names the

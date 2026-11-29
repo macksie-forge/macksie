@@ -185,6 +185,11 @@ pub struct IssuedInvite {
 
 pub struct IssuedSession {
     pub account_name: String,
+    /// The device this session rides (LOG IN ONCE, item (g)):
+    /// the registered device whose key refresh signatures are
+    /// verified against. `None` only for sessions minted before
+    /// devices were recorded.
+    pub device_id: Option<String>,
     pub access_token: String,
     pub refresh_token: String,
     pub family_id: String,
@@ -409,6 +414,27 @@ struct Account {
     /// to this record; a refusal leaves nothing public.
     #[serde(default)]
     bond_ask_refusals: Vec<BondRefusal>,
+    /// The member's registered devices (LOG IN ONCE, item (g)):
+    /// every device that may hold a session for this account.
+    /// Empty in every account written before devices existed —
+    /// reads derive the one live device from `device_pubkey`
+    /// (see `live_devices`), and the first genuine mutation
+    /// materializes it here. Never written on load.
+    #[serde(default)]
+    devices: Vec<DeviceRecord>,
+    /// The family link (KIDS-MODE.md §1.1, §10): a kid account
+    /// is born linked to its parent(s), or it is not born. A
+    /// LIST of parents from the first commit — two households
+    /// are the founder's own family's shape (§9.3). Absent on
+    /// every grown account and every account written before
+    /// the link existed (the founding pair included).
+    #[serde(default)]
+    family_link: Option<FamilyLink>,
+    /// When this member graduated out of the family version
+    /// (KIDS-MODE.md §7): the link itself is gone by then —
+    /// this stamp is all that remains of it on the record.
+    #[serde(default)]
+    graduated_at: Option<u64>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -532,6 +558,164 @@ pub struct Demotion {
     pub case_id: u64,
     pub warning_case_id: u64,
     pub at: u64,
+}
+
+/// What kind of screen a device is (LOG IN ONCE, item (g)).
+/// The class is a label the joining device gives itself; it
+/// carries no authority — the key is the authority.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceClass {
+    Phone,
+    Desktop,
+    Tv,
+    #[default]
+    Other,
+}
+
+impl DeviceClass {
+    pub fn parse(raw: &str) -> Option<DeviceClass> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "phone" => Some(DeviceClass::Phone),
+            "desktop" => Some(DeviceClass::Desktop),
+            "tv" => Some(DeviceClass::Tv),
+            "other" => Some(DeviceClass::Other),
+            _ => None,
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            DeviceClass::Phone => "phone",
+            DeviceClass::Desktop => "desktop",
+            DeviceClass::Tv => "tv",
+            DeviceClass::Other => "other",
+        }
+    }
+}
+
+/// One registered device on an account (LOG IN ONCE, item (g)):
+/// the EC public key a session family rides, in the same
+/// base64 X.509 SPKI encoding activation registers. `added_by`
+/// is "activation", "password", "cli", or the id of the device
+/// that granted this one's join. A revoked device holds no
+/// session and can grant nothing.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DeviceRecord {
+    pub id: String,
+    pub key: String,
+    #[serde(default)]
+    pub class: DeviceClass,
+    pub name: String,
+    pub added_at: u64,
+    pub added_by: String,
+    #[serde(default)]
+    pub last_seen_at: u64,
+    #[serde(default)]
+    pub revoked: bool,
+}
+
+/// One parent's link on a kid account (KIDS-MODE.md §9.3):
+/// the parent, and when they attested the relationship —
+/// the attestation IS the age assurance (§9.1), so it is
+/// recorded, never assumed.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ParentLink {
+    pub parent: String,
+    pub attested_at: u64,
+}
+
+/// The family link on a kid account (KIDS-MODE.md §1.1):
+/// born linked, plural parents from the first commit, one
+/// named shop-parent (§6), and a graduation that takes two
+/// hands — a linked parent sets it pending, the young member
+/// accepts it (§7).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FamilyLink {
+    pub linked_parents: Vec<ParentLink>,
+    pub birth_year: u32,
+    pub shop_parent: String,
+    pub created_at: u64,
+    #[serde(default)]
+    pub graduation_pending_by: Option<String>,
+}
+
+/// One linked child as a parent reads them (`GET family`).
+#[derive(Clone, Debug, Serialize)]
+pub struct FamilyChildView {
+    pub child: String,
+    pub birth_year: u32,
+    pub shop_parent: String,
+    pub linked_parents: Vec<String>,
+    pub graduation_pending_by: Option<String>,
+}
+
+/// A member's whole family standing (`GET family`): the
+/// children they are linked to as a parent, and their own
+/// link when they stand as someone's child. Either side may
+/// be empty — most members have neither.
+#[derive(Clone, Debug, Serialize)]
+pub struct FamilyView {
+    pub children: Vec<FamilyChildView>,
+    pub own_link: Option<FamilyLink>,
+}
+
+/// The device id a key answers to: `dev-` + the first 12 hex
+/// of the key's SHA-256. Derived, never chosen, so the
+/// activation device an old record implies has the same id
+/// on every read.
+fn device_id_for_key(key: &str) -> String {
+    format!("dev-{}", &sha256_hex(key.as_bytes())[..12])
+}
+
+/// The one device an old record still holds: its activation
+/// key, presented as a live device (LOG IN ONCE migration).
+fn derived_device(account: &Account) -> Option<DeviceRecord> {
+    let key = account.device_pubkey.clone()?;
+    Some(DeviceRecord {
+        id: device_id_for_key(&key),
+        key,
+        class: DeviceClass::Other,
+        name: "First device".to_string(),
+        added_at: account.created_at,
+        added_by: "activation".to_string(),
+        last_seen_at: 0,
+        revoked: false,
+    })
+}
+
+/// Every device the account holds, the derived activation
+/// device standing in when none are recorded yet.
+fn all_devices(account: &Account) -> Vec<DeviceRecord> {
+    if !account.devices.is_empty() {
+        return account.devices.clone();
+    }
+    derived_device(account).into_iter().collect()
+}
+
+/// The account's live (non-revoked) devices.
+fn live_devices(account: &Account) -> Vec<DeviceRecord> {
+    all_devices(account)
+        .into_iter()
+        .filter(|device| !device.revoked)
+        .collect()
+}
+
+/// Writes the derived activation device onto the record.
+/// Called only inside a genuine mutation — never on load,
+/// never on a plain read (accounts.json discipline).
+fn materialize_devices(account: &mut Account) {
+    if account.devices.is_empty() {
+        if let Some(device) = derived_device(account) {
+            account.devices.push(device);
+        }
+    }
+}
+
+/// The ONE family check (KIDS-MODE.md §10): the founder-set
+/// class mark OR a family link standing on the record. Every
+/// family gate consults this and nothing else.
+fn account_is_family(account: &Account) -> bool {
+    account.family || account.family_link.is_some()
 }
 
 /// The whole-shop validation (PULSE.md §6): a shop is set whole
@@ -825,6 +1009,13 @@ struct ClaimPayload {
 struct SessionFamily {
     family_id: String,
     account: String,
+    /// The device this session family rides (LOG IN ONCE):
+    /// refresh verifies against THIS device's key, and
+    /// revoking the device revokes the family. Absent in
+    /// families minted before devices were recorded — those
+    /// verify against the activation key, as they always did.
+    #[serde(default)]
+    device_id: Option<String>,
     created_at: u64,
     last_used_at: u64,
     absolute_expires_at: u64,
@@ -1035,6 +1226,9 @@ impl AccountsStore {
             warning: None,
             demotion: None,
             family: false,
+            devices: Vec::new(),
+            family_link: None,
+            graduated_at: None,
             bond: None,
             bond_ask: None,
             proposals: Vec::new(),
@@ -1248,6 +1442,9 @@ impl AccountsStore {
             warning: None,
             demotion: None,
             family: false,
+            devices: Vec::new(),
+            family_link: None,
+            graduated_at: None,
             bond: None,
             bond_ask: None,
             proposals: Vec::new(),
@@ -1389,6 +1586,487 @@ impl AccountsStore {
                 )
             })
             .collect()
+    }
+
+
+    // ---- Devices (LOG IN ONCE, item (g)) ----
+
+    /// Every device on the member's record, the derived
+    /// activation device standing in for records written
+    /// before devices existed. A read: nothing is written.
+    pub fn devices(&self, name: &str) -> Vec<DeviceRecord> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).map(all_devices).unwrap_or_default()
+    }
+
+    /// The LIVE registered key of the device a session rides
+    /// — the only key a device-join grant may be verified
+    /// against (the c7764a5 law: never a key carried in the
+    /// request). `None` when the session has no live device.
+    pub fn session_device_key(&self, name: &str, device_id: Option<&str>) -> Option<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&name)?;
+        let devices = live_devices(account);
+        match device_id {
+            Some(id) => devices
+                .into_iter()
+                .find(|device| device.id == id)
+                .map(|device| device.key),
+            None => devices.into_iter().next().map(|device| device.key),
+        }
+    }
+
+    /// The id of the device a session rides, resolved the
+    /// same way as its key (the derived device when the
+    /// session predates recorded devices).
+    pub fn session_device_id(&self, name: &str, device_id: Option<&str>) -> Option<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&name)?;
+        let devices = live_devices(account);
+        match device_id {
+            Some(id) => devices
+                .into_iter()
+                .find(|device| device.id == id)
+                .map(|device| device.id),
+            None => devices.into_iter().next().map(|device| device.id),
+        }
+    }
+
+    /// Lands a new device on the account record — the landing
+    /// half of an approved device join, or the founder CLI's
+    /// recovery road. The key is validated in the activation
+    /// shape; a key already live on the account is refused,
+    /// and a key that was revoked stays refused.
+    pub fn add_device(
+        &self,
+        name: &str,
+        key: &str,
+        class: DeviceClass,
+        device_name: &str,
+        added_by: &str,
+        now: u64,
+    ) -> AccountsResult<DeviceRecord> {
+        let name = normalize_name(name);
+        let key = key.trim().to_string();
+        if decode_b64_lenient(&key).is_none_or(|bytes| bytes.len() < 32) {
+            return Err(AccountsError::Policy(
+                "That device key does not read true.".to_string(),
+            ));
+        }
+        let device_name = device_name.trim().to_string();
+        if device_name.is_empty() || device_name.chars().count() > 60 {
+            return Err(AccountsError::Policy(
+                "A device is named in at most 60 letters.".to_string(),
+            ));
+        }
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        materialize_devices(account);
+        let id = device_id_for_key(&key);
+        if let Some(existing) = account.devices.iter().find(|device| device.id == id) {
+            if existing.revoked {
+                return Err(AccountsError::Policy(
+                    "That device was revoked from this account — a revoked device does not rejoin.".to_string(),
+                ));
+            }
+            return Err(AccountsError::Policy(
+                "That device already stands on this account.".to_string(),
+            ));
+        }
+        let record = DeviceRecord {
+            id,
+            key,
+            class,
+            name: device_name,
+            added_at: now,
+            added_by: added_by.to_string(),
+            last_seen_at: now,
+            revoked: false,
+        };
+        account.devices.push(record.clone());
+        data.audit(now, "device.added", &name, added_by, &record.id);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(record)
+    }
+
+    /// Revokes one device: the mark lands on the record and
+    /// every session family riding that device dies in the
+    /// same save, so its refresh answers 401 from this moment.
+    /// Plain-words refusals: no such device, already revoked,
+    /// and the account's last live device (an account must
+    /// always keep one road in). `actor` is the member for the
+    /// session road, "founder" for the CLI recovery road.
+    pub fn revoke_device(
+        &self,
+        name: &str,
+        device_id: &str,
+        actor: &str,
+        now: u64,
+    ) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        {
+            let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+            materialize_devices(account);
+            let Some(index) = account
+                .devices
+                .iter()
+                .position(|device| device.id == device_id)
+            else {
+                return Err(AccountsError::Policy(
+                    "No device by that name stands on this account.".to_string(),
+                ));
+            };
+            if account.devices[index].revoked {
+                return Err(AccountsError::Policy(
+                    "That device is already revoked.".to_string(),
+                ));
+            }
+            let live = account.devices.iter().filter(|d| !d.revoked).count();
+            if live <= 1 {
+                return Err(AccountsError::Policy(
+                    "That is this account's last live device — an account must keep one road in. Add another device first.".to_string(),
+                ));
+            }
+            account.devices[index].revoked = true;
+        }
+        for family in data
+            .families
+            .iter_mut()
+            .filter(|family| {
+                family.account == name
+                    && family.device_id.as_deref() == Some(device_id)
+                    && family.revoked_at.is_none()
+            })
+        {
+            family.revoked_at = Some(now);
+        }
+        data.audit(now, "device.revoked", &name, actor, device_id);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(())
+    }
+
+    /// Mints a session family bound to one named device —
+    /// the approved device join's prize, delivered by poll
+    /// exactly once.
+    pub fn issue_device_session(
+        &self,
+        name: &str,
+        device_id: &str,
+        now: u64,
+    ) -> AccountsResult<IssuedSession> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&name).ok_or(AccountsError::Rejected)?;
+        if account.state != AccountState::Active {
+            return Err(AccountsError::Rejected);
+        }
+        let live = live_devices(account)
+            .into_iter()
+            .any(|device| device.id == device_id);
+        if !live {
+            return Err(AccountsError::Rejected);
+        }
+        if let Some(account) = data.account_mut(&name) {
+            materialize_devices(account);
+            if let Some(device) = account
+                .devices
+                .iter_mut()
+                .find(|device| device.id == device_id)
+            {
+                device.last_seen_at = now;
+            }
+        }
+        let session = issue_session(&mut data, &name, None, Some(device_id), now)?;
+        data.audit(now, "device.session_issued", &name, device_id, "session issued");
+        data.prune(now);
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(session)
+    }
+
+    // ---- The family link (KIDS-MODE.md §§1.1, 7, 9.3, 10) ----
+
+    /// BRING A CHILD IN (§1.1): a parent mints a kid account
+    /// BORN LINKED — family class on, this parent in
+    /// `linked_parents` with the attestation's timestamp, the
+    /// parent as shop-parent (§6) and as backup holder (the
+    /// invite tree is the backup tree, applied in-family).
+    /// The child still walks the door with their own
+    /// activation code, minted here bound to the pre-created
+    /// record exactly as an invite's code is — but no invite
+    /// is spent and no invite code can ever mint a kid: this
+    /// road is the only birth a kid account has. Absent or
+    /// false attestation refuses: the attestation IS the age
+    /// assurance (§9.1), and it is recorded.
+    pub fn bring_in_child(
+        &self,
+        parent: &str,
+        child_name: &str,
+        birth_year: u32,
+        attestation: bool,
+        now: u64,
+    ) -> Result<IssuedInvite, AccountsError> {
+        let parent = normalize_name(parent);
+        let child = normalize_name(child_name);
+        if !attestation {
+            return Err(AccountsError::Policy(
+                "Bringing a child in needs your word: attest that this is your child, or a child in your care, and that you are responsible for this account.".to_string(),
+            ));
+        }
+        validate_invitee_name(&child)?;
+        let this_year = year_of_unix(now);
+        if birth_year < 1900 || birth_year > this_year {
+            return Err(AccountsError::Policy(
+                "That birth year does not read true.".to_string(),
+            ));
+        }
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let parent_account = data.account(&parent).ok_or(AccountsError::Rejected)?;
+        if parent_account.state != AccountState::Active {
+            return Err(AccountsError::Policy(
+                "Only a member who has entered may bring a child in.".to_string(),
+            ));
+        }
+        if data.account(&child).is_some() {
+            return Err(AccountsError::Policy(format!(
+                "The name '{child}' is already spoken for."
+            )));
+        }
+        data.accounts.push(Account {
+            name: child.clone(),
+            state: AccountState::Pending,
+            password_hash: None,
+            backup_email: None,
+            device_pubkey: None,
+            tongue: None,
+            invited_by: None,
+            founding: false,
+            hunt_duty: false,
+            wake_secret: None,
+            carried: None,
+            layout: std::collections::BTreeMap::new(),
+            pins: std::collections::BTreeMap::new(),
+            iptv: None,
+            shop: None,
+            pulse_follows: Vec::new(),
+            warning: None,
+            demotion: None,
+            family: true,
+            devices: Vec::new(),
+            family_link: Some(FamilyLink {
+                linked_parents: vec![ParentLink {
+                    parent: parent.clone(),
+                    attested_at: now,
+                }],
+                birth_year,
+                shop_parent: parent.clone(),
+                created_at: now,
+                graduation_pending_by: None,
+            }),
+            graduated_at: None,
+            bond: None,
+            bond_ask: None,
+            proposals: Vec::new(),
+            bond_ask_refusals: Vec::new(),
+            created_at: now,
+            throttle: Throttle::default(),
+        });
+        let code = random_token().map_err(AccountsError::Internal)?;
+        data.codes.push(ActivationCode {
+            account: child.clone(),
+            code_hash: sha256_hex(code.as_bytes()),
+            issued_at: now,
+            expires_at: now.saturating_add(CODE_TTL_SECONDS),
+            consumed_at: None,
+        });
+        if !data.backup_holders.contains_key(&child) {
+            data.backup_holders.insert(child.clone(), parent.clone());
+        }
+        data.audit(now, "family.brought_in", &child, &parent, "born linked");
+        data.audit(now, "activation.code_issued", &child, &parent, "issued");
+        self.save(&data).map_err(AccountsError::Internal)?;
+        Ok(IssuedInvite {
+            invitee: child,
+            code,
+            expires_at: now.saturating_add(CODE_TTL_SECONDS),
+        })
+    }
+
+    /// A second parent appends their own link (§9.3): their
+    /// own attestation, from their own account. Two links is
+    /// the whole of it — a third refuses in plain words, and
+    /// a parent already linked refuses too.
+    pub fn family_link_parent(
+        &self,
+        caller: &str,
+        child: &str,
+        attestation: bool,
+        now: u64,
+    ) -> AccountsResult<()> {
+        let caller = normalize_name(caller);
+        let child = normalize_name(child);
+        if !attestation {
+            return Err(AccountsError::Policy(
+                "Linking needs your word: attest that this is your child, or a child in your care.".to_string(),
+            ));
+        }
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let caller_account = data.account(&caller).ok_or(AccountsError::Rejected)?;
+        if caller_account.state != AccountState::Active {
+            return Err(AccountsError::Policy(
+                "Only a member who has entered may link to a child.".to_string(),
+            ));
+        }
+        let account = data.account_mut(&child).ok_or_else(|| {
+            AccountsError::Policy(format!("No member named '{child}'."))
+        })?;
+        let Some(link) = &mut account.family_link else {
+            return Err(AccountsError::Policy(format!(
+                "'{child}' carries no family link — a link can only join a child who was brought in linked."
+            )));
+        };
+        if link.linked_parents.iter().any(|p| p.parent == caller) {
+            return Err(AccountsError::Policy(
+                "You are already linked to this child.".to_string(),
+            ));
+        }
+        if link.linked_parents.len() >= 2 {
+            return Err(AccountsError::Policy(
+                "This child already has two linked parents — two households is the whole of the link.".to_string(),
+            ));
+        }
+        link.linked_parents.push(ParentLink {
+            parent: caller.clone(),
+            attested_at: now,
+        });
+        account.family = true;
+        data.audit(now, "family.linked", &child, &caller, "parent appended");
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(())
+    }
+
+    /// A linked parent removes ONLY their own link, instantly
+    /// (§9.3: narrowing never waits). The child's link and
+    /// class stand on any remaining parent; a child whose
+    /// last parent unlinks keeps the family class — the mark
+    /// is the founder's to lift, never an accident of unlinking.
+    pub fn family_unlink(&self, caller: &str, child: &str, now: u64) -> AccountsResult<()> {
+        let caller = normalize_name(caller);
+        let child = normalize_name(child);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&child).ok_or_else(|| {
+            AccountsError::Policy(format!("No member named '{child}'."))
+        })?;
+        let Some(link) = &mut account.family_link else {
+            return Err(AccountsError::Policy(format!(
+                "'{child}' carries no family link."
+            )));
+        };
+        let before = link.linked_parents.len();
+        link.linked_parents.retain(|p| p.parent != caller);
+        if link.linked_parents.len() == before {
+            return Err(AccountsError::Policy(
+                "You are not linked to this child — a parent can only remove their own link.".to_string(),
+            ));
+        }
+        data.audit(now, "family.unlinked", &child, &caller, "own link removed");
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(())
+    }
+
+    /// Graduation, the parent's hand (§7): a linked parent
+    /// sets the graduation standing. Nothing changes yet —
+    /// the young member accepts it themselves, or it stands.
+    pub fn family_graduate(&self, caller: &str, child: &str, now: u64) -> AccountsResult<()> {
+        let caller = normalize_name(caller);
+        let child = normalize_name(child);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&child).ok_or_else(|| {
+            AccountsError::Policy(format!("No member named '{child}'."))
+        })?;
+        let Some(link) = &mut account.family_link else {
+            return Err(AccountsError::Policy(format!(
+                "'{child}' carries no family link — there is nothing to graduate from."
+            )));
+        };
+        if !link.linked_parents.iter().any(|p| p.parent == caller) {
+            return Err(AccountsError::Policy(
+                "Only a linked parent may set this child's graduation.".to_string(),
+            ));
+        }
+        if link.graduation_pending_by.is_some() {
+            return Err(AccountsError::Policy(
+                "Graduation already stands waiting for the young member's own word.".to_string(),
+            ));
+        }
+        link.graduation_pending_by = Some(caller.clone());
+        data.audit(now, "family.graduation_set", &child, &caller, "pending acceptance");
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(())
+    }
+
+    /// Graduation, the young member's own hand (§7): the
+    /// link clears whole and the class mark with it — what
+    /// remains is an ordinary member and a graduated_at
+    /// stamp. No oversight state survives on the record.
+    pub fn family_graduate_accept(&self, member: &str, now: u64) -> AccountsResult<()> {
+        let member = normalize_name(member);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&member).ok_or(AccountsError::Rejected)?;
+        let Some(link) = account.family_link.take() else {
+            return Err(AccountsError::Policy(
+                "You carry no family link — there is nothing to graduate from.".to_string(),
+            ));
+        };
+        if link.graduation_pending_by.is_none() {
+            account.family_link = Some(link);
+            return Err(AccountsError::Policy(
+                "No graduation stands for you yet — a linked parent sets it first, and then the word is yours.".to_string(),
+            ));
+        }
+        account.family = false;
+        account.graduated_at = Some(now);
+        data.audit(now, "family.graduated", &member, &member, "link cleared");
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(())
+    }
+
+    /// The member's family standing, both sides: the children
+    /// they are linked to, and their own link when they stand
+    /// as a child. `None` only when there is no such member.
+    pub fn family_view(&self, name: &str) -> Option<FamilyView> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&name)?;
+        let children = data
+            .accounts
+            .iter()
+            .filter_map(|other| {
+                let link = other.family_link.as_ref()?;
+                if link.linked_parents.iter().any(|p| p.parent == name) {
+                    Some(FamilyChildView {
+                        child: other.name.clone(),
+                        birth_year: link.birth_year,
+                        shop_parent: link.shop_parent.clone(),
+                        linked_parents: link
+                            .linked_parents
+                            .iter()
+                            .map(|p| p.parent.clone())
+                            .collect(),
+                        graduation_pending_by: link.graduation_pending_by.clone(),
+                    })
+                } else {
+                    None
+                }
+            })
+            .collect();
+        Some(FamilyView {
+            children,
+            own_link: account.family_link.clone(),
+        })
     }
 
     // ---- The wake (push/wake for Talk) ----
@@ -1589,8 +2267,21 @@ impl AccountsStore {
             .ok_or(AccountsError::Rejected)?;
         account.password_hash = Some(password_hash);
         account.backup_email = Some(email);
-        account.device_pubkey = Some(pubkey);
+        account.device_pubkey = Some(pubkey.clone());
         account.state = AccountState::Active;
+        // The activation key becomes the account's first
+        // registered device (LOG IN ONCE): materialized here,
+        // inside this genuine mutation, never on load.
+        account.devices = vec![DeviceRecord {
+            id: device_id_for_key(&pubkey),
+            key: pubkey,
+            class: DeviceClass::Other,
+            name: "First device".to_string(),
+            added_at: now,
+            added_by: "activation".to_string(),
+            last_seen_at: now,
+            revoked: false,
+        }];
         let invited_by = account.invited_by.clone();
         data.audit(now, "activation.completed", &name, "self", "account active");
         if let Some(payload) = &claim_payload {
@@ -1617,7 +2308,13 @@ impl AccountsStore {
                 );
             }
         }
-        let session = issue_session(&mut data, &name, None, now)?;
+        let activation_device = device_id_for_key(
+            data.account(&name)
+                .and_then(|account| account.device_pubkey.clone())
+                .ok_or(AccountsError::Rejected)?
+                .as_str(),
+        );
+        let session = issue_session(&mut data, &name, None, Some(&activation_device), now)?;
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
         Ok(session)
@@ -1823,9 +2520,7 @@ impl AccountsStore {
     pub fn is_family(&self, name: &str) -> bool {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name)
-            .map(|account| account.family)
-            .unwrap_or(false)
+        data.account(&name).map(account_is_family).unwrap_or(false)
     }
 
     /// The member's bond as the surfaces wear it (`/me`, the Meet
@@ -1962,7 +2657,7 @@ impl AccountsStore {
             return Err(AccountsError::Rejected);
         }
         let target = data.account(&to).expect("checked above");
-        if asker_account.family || target.family {
+        if account_is_family(asker_account) || account_is_family(target) {
             return Err(AccountsError::Forbidden(
                 "Family accounts do not walk the bond road — the bond is for grown members only."
                     .to_string(),
@@ -2074,12 +2769,9 @@ impl AccountsStore {
         let asker = ask.with.clone();
         let family = data
             .account(&answerer)
-            .map(|account| account.family)
+            .map(account_is_family)
             .unwrap_or(false)
-            || data
-                .account(&asker)
-                .map(|account| account.family)
-                .unwrap_or(false);
+            || data.account(&asker).map(account_is_family).unwrap_or(false);
         if family {
             return Err(AccountsError::Forbidden(
                 "Family accounts do not walk the bond road — the bond is for grown members only."
@@ -2198,7 +2890,7 @@ impl AccountsStore {
         let letter = letter.map(str::to_string);
         let mut data = self.inner.lock().expect("accounts store lock");
         let account = data.account(&proposer).ok_or(AccountsError::Rejected)?;
-        if account.family {
+        if account_is_family(account) {
             return Err(AccountsError::Forbidden(
                 "Family accounts do not walk the bond road — the bond is for grown members only."
                     .to_string(),
@@ -2283,7 +2975,7 @@ impl AccountsStore {
         let answerer = normalize_name(answerer);
         let mut data = self.inner.lock().expect("accounts store lock");
         let account = data.account(&answerer).ok_or(AccountsError::Rejected)?;
-        if account.family {
+        if account_is_family(account) {
             return Err(AccountsError::Forbidden(
                 "Family accounts do not walk the bond road — the bond is for grown members only."
                     .to_string(),
@@ -2372,7 +3064,7 @@ impl AccountsStore {
             if account.state != AccountState::Active {
                 return Err(AccountsError::Rejected);
             }
-            if account.family {
+            if account_is_family(account) {
                 return Err(AccountsError::Forbidden(
                     "Family accounts do not enter Meet — the pass is for grown members only."
                         .to_string(),
@@ -2815,7 +3507,15 @@ impl AccountsStore {
             account.throttle.record_success();
         }
         data.audit(now, "login.success", &name, "self", "session issued");
-        let session = issue_session(&mut data, &name, None, now)?;
+        // A password login rides the account's first live
+        // device (LOG IN ONCE): refresh stays sender-bound
+        // to that device's key, exactly as before devices
+        // were recorded.
+        let login_device = data
+            .account(&name)
+            .and_then(|account| live_devices(account).into_iter().next())
+            .map(|device| device.id);
+        let session = issue_session(&mut data, &name, None, login_device.as_deref(), now)?;
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
         Ok(session)
@@ -2878,10 +3578,27 @@ impl AccountsStore {
             return Err(AccountsError::Rejected);
         }
         let signature_bytes = decode_b64_lenient(signature).ok_or(AccountsError::Rejected)?;
-        let pubkey = data
-            .account(&account_name)
-            .and_then(|account| account.device_pubkey.clone())
-            .ok_or(AccountsError::Rejected)?;
+        // LOG IN ONCE: refresh is sender-constrained to the
+        // device THIS session family rides — its LIVE,
+        // non-revoked registered key, never any other key on
+        // the account. A family minted before devices were
+        // recorded verifies against the activation key.
+        let family_device_id = data
+            .family(&family_id)
+            .and_then(|family| family.device_id.clone());
+        let pubkey = {
+            let account = data
+                .account(&account_name)
+                .ok_or(AccountsError::Rejected)?;
+            match &family_device_id {
+                Some(device_id) => all_devices(account)
+                    .into_iter()
+                    .find(|device| &device.id == device_id && !device.revoked)
+                    .map(|device| device.key)
+                    .ok_or(AccountsError::Rejected)?,
+                None => account.device_pubkey.clone().ok_or(AccountsError::Rejected)?,
+            }
+        };
         if !verify_device_signature(&pubkey, &nonce_bytes, &signature_bytes) {
             data.audit(
                 now,
@@ -2908,8 +3625,22 @@ impl AccountsStore {
         {
             family.last_used_at = now;
         }
+        // The device was seen, just now: its last_seen moves
+        // on refresh, the cheap honest place (LOG IN ONCE).
+        if let Some(device_id) = &family_device_id {
+            if let Some(account) = data.account_mut(&account_name) {
+                materialize_devices(account);
+                if let Some(device) = account
+                    .devices
+                    .iter_mut()
+                    .find(|device| &device.id == device_id)
+                {
+                    device.last_seen_at = now;
+                }
+            }
+        }
         data.audit(now, "refresh.rotated", &account_name, "self", "rotated");
-        let session = issue_session(&mut data, &account_name, Some(&family_id), now)?;
+        let session = issue_session(&mut data, &account_name, Some(&family_id), None, now)?;
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
         Ok(session)
@@ -2945,6 +3676,19 @@ impl AccountsStore {
     /// Validates an access token for the routes that take one.
     /// Returns (account name, family id).
     pub fn authenticate_access(&self, access_token: &str, now: u64) -> Option<(String, String)> {
+        self.authenticate_access_with_device(access_token, now)
+            .map(|(account, family_id, _device)| (account, family_id))
+    }
+
+    /// [`AccountsStore::authenticate_access`], with the device
+    /// the session rides: `(account, family_id, device_id)`.
+    /// A session whose device has been revoked authenticates
+    /// as nothing at all (LOG IN ONCE).
+    pub fn authenticate_access_with_device(
+        &self,
+        access_token: &str,
+        now: u64,
+    ) -> Option<(String, String, Option<String>)> {
         let data = self.inner.lock().expect("accounts store lock");
         let token_hash = sha256_hex(access_token.trim().as_bytes());
         let record = data
@@ -2955,7 +3699,20 @@ impl AccountsStore {
         if family.revoked_at.is_some() || family.absolute_expires_at <= now {
             return None;
         }
-        Some((record.account.clone(), record.family_id.clone()))
+        if let Some(device_id) = &family.device_id {
+            let account = data.account(&record.account)?;
+            let live = all_devices(account)
+                .into_iter()
+                .any(|device| &device.id == device_id && !device.revoked);
+            if !live {
+                return None;
+            }
+        }
+        Some((
+            record.account.clone(),
+            record.family_id.clone(),
+            family.device_id.clone(),
+        ))
     }
 
     /// Shared refresh-token gate for both refresh steps. A burned token
@@ -3030,14 +3787,18 @@ fn issue_session(
     data: &mut AccountsData,
     account_name: &str,
     family_id: Option<&str>,
+    device_id: Option<&str>,
     now: u64,
 ) -> AccountsResult<IssuedSession> {
-    let (family_id, absolute_expires_at) = match family_id {
+    let (family_id, absolute_expires_at, family_device) = match family_id {
         Some(existing) => {
             let family = data
                 .family(existing)
                 .ok_or(AccountsError::Rejected)?;
-            (existing.to_string(), family.absolute_expires_at)
+            let bound = device_id
+                .map(str::to_string)
+                .or_else(|| family.device_id.clone());
+            (existing.to_string(), family.absolute_expires_at, bound)
         }
         None => {
             let family_id = uuid::Uuid::new_v4().to_string();
@@ -3045,12 +3806,13 @@ fn issue_session(
             data.families.push(SessionFamily {
                 family_id: family_id.clone(),
                 account: account_name.to_string(),
+                device_id: device_id.map(str::to_string),
                 created_at: now,
                 last_used_at: now,
                 absolute_expires_at,
                 revoked_at: None,
             });
-            (family_id, absolute_expires_at)
+            (family_id, absolute_expires_at, device_id.map(str::to_string))
         }
     };
     let access_token = random_token().map_err(AccountsError::from)?;
@@ -3069,6 +3831,7 @@ fn issue_session(
         burned_at: None,
     });
     Ok(IssuedSession {
+        device_id: family_device,
         account_name: account_name.to_string(),
         access_token,
         refresh_token,
@@ -3076,6 +3839,17 @@ fn issue_session(
         access_expires_at_ms: access_expires_at.saturating_mul(1_000),
         refresh_expires_at_ms: absolute_expires_at.saturating_mul(1_000),
     })
+}
+
+/// The civil year a Unix second falls in (Howard Hinnant's
+/// days-from-civil inverse): exact across leap years, unlike
+/// a seconds-per-year division.
+fn year_of_unix(now: u64) -> u32 {
+    let days = (now / 86_400) as i64 + 719_468;
+    let era = if days >= 0 { days } else { days - 146_096 } / 146_097;
+    let doe = (days - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    (yoe as i64 + era * 400) as u32
 }
 
 /// Account names are case-insensitive and trimmed, everywhere, always —
@@ -3202,6 +3976,41 @@ fn decode_b64_lenient(value: &str) -> Option<Vec<u8>> {
 /// SubjectPublicKeyInfo; ring's ECDSA verification wants the raw
 /// uncompressed point, so the fixed 26-byte P-256 SPKI header is
 /// stripped first (a bare 65-byte point is also accepted).
+/// The device-join grant's signed bytes (LOG IN ONCE, item
+/// (g)) — the exact byte string an approving device signs
+/// with its EC key (ECDSA P-256 over SHA-256, ASN.1 DER,
+/// base64, the refresh signature's own shape):
+///
+/// ```text
+/// macksie-device-join-v1\n<join_id>\n<new device pubkey>\n<user_code>
+/// ```
+///
+/// The grant binds one waiting join, one new device key, and
+/// the spoken code together; it is verified ONLY against the
+/// approving session device's live registered key.
+pub fn device_join_signed_bytes(join_id: &str, device_pubkey: &str, user_code: &str) -> Vec<u8> {
+    format!("macksie-device-join-v1\n{join_id}\n{device_pubkey}\n{user_code}").into_bytes()
+}
+
+/// Verifies a device-join grant signature against a
+/// registered device key (see [`device_join_signed_bytes`]).
+pub fn verify_device_join_signature(
+    pubkey_b64: &str,
+    join_id: &str,
+    device_pubkey: &str,
+    user_code: &str,
+    signature_b64: &str,
+) -> bool {
+    let Some(signature) = decode_b64_lenient(signature_b64) else {
+        return false;
+    };
+    verify_device_signature(
+        pubkey_b64,
+        &device_join_signed_bytes(join_id, device_pubkey, user_code),
+        &signature,
+    )
+}
+
 fn verify_device_signature(pubkey_b64: &str, message: &[u8], signature: &[u8]) -> bool {
     let Some(pubkey_bytes) = decode_b64_lenient(pubkey_b64) else {
         return false;
@@ -4534,5 +5343,294 @@ mod tests {
         assert_eq!(store.demotion("dame"), None);
         assert!(store.member_exists("dame"));
         assert!(!store.member_exists("nobody"));
+    }
+
+    // ---- LOG IN ONCE: devices + the family link (item (g)) ----
+
+    const TEST2_PKCS8_B64: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgMe7XgcEniYF2JoKSWCuK1gbcwB2qM6t53aLwxbiyiDChRANCAATvp1NpweWhrJO/hOl3W2btSrLK7QVhFSvN/nYGnQIIgUDe4spCqxnz0l85G1FR6r0e/VSZNBA6UFwmGKm/t1Si";
+    const TEST2_SPKI_B64: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE76dTacHloayTv4Tpd1tm7Uqyyu0FYRUrzf52Bp0CCIFA3uLKQqsZ89JfORtRUeq9Hv1UmTQQOlBcJhipv7dUog==";
+
+    fn sign_with(pkcs8_b64: &str, message: &[u8]) -> String {
+        let pkcs8 = STANDARD.decode(pkcs8_b64).expect("pkcs8");
+        let rng = SystemRandom::new();
+        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng)
+            .expect("keypair");
+        let signature = pair.sign(&rng, message).expect("sign");
+        URL_SAFE_NO_PAD.encode(signature.as_ref())
+    }
+
+    fn activate_named_key(
+        store: &AccountsStore,
+        name: &str,
+        spki: &str,
+        now: u64,
+    ) -> IssuedSession {
+        store.seed_account(name, now).expect("seed");
+        let code = store.issue_code(name, now).expect("code");
+        let ticket = store.begin_activation(name, &code, now).expect("ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                &format!("{name}@example.com"),
+                spki,
+                None,
+                now,
+            )
+            .expect("complete")
+    }
+
+    #[test]
+    fn old_snapshot_loads_and_derives_its_activation_device() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // The bool-only, device-less shape every old record has.
+        let text = r#"{"accounts":[{"name":"oldone","state":"active","password_hash":null,"backup_email":null,"device_pubkey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==","family":true,"created_at":7}]}"#;
+        std::fs::write(dir.path().join(ACCOUNTS_FILE), text).expect("write snapshot");
+        let store = load_accounts_store(Some(dir.path())).expect("load");
+        let devices = store.devices("oldone");
+        assert_eq!(devices.len(), 1, "the activation key presents as one live device");
+        assert_eq!(devices[0].key, TEST_SPKI_B64);
+        assert_eq!(devices[0].added_by, "activation");
+        assert!(!devices[0].revoked);
+        assert!(store.is_family("oldone"), "the bool-only mark still reads family");
+        // Loading and reading wrote nothing back.
+        let after = std::fs::read_to_string(dir.path().join(ACCOUNTS_FILE)).expect("reread");
+        assert_eq!(after, text, "a load must never rewrite accounts.json");
+    }
+
+    #[test]
+    fn activation_materializes_the_first_device_and_binds_the_session() {
+        let (_dir, store) = temp_store();
+        let now = 5_000_000;
+        let session = activate_named_key(&store, "dame", TEST_SPKI_B64, now);
+        let devices = store.devices("dame");
+        assert_eq!(devices.len(), 1);
+        assert_eq!(session.device_id.as_deref(), Some(devices[0].id.as_str()));
+        assert_eq!(devices[0].added_by, "activation");
+    }
+
+    #[test]
+    fn a_second_devices_refresh_signs_with_its_own_key_only() {
+        let (_dir, store) = temp_store();
+        let now = 5_100_000;
+        activate_named_key(&store, "dame", TEST_SPKI_B64, now);
+        let first_id = store.devices("dame")[0].id.clone();
+        let second = store
+            .add_device("dame", TEST2_SPKI_B64, DeviceClass::Tv, "Lounge TV", &first_id, now)
+            .expect("add device");
+        assert_eq!(second.class, DeviceClass::Tv);
+        let session = store.issue_device_session("dame", &second.id, now).expect("session");
+        // The first device's key does not refresh the second's session.
+        let nonce = store.refresh_challenge(&session.refresh_token, now).expect("challenge");
+        let nonce_bytes = decode_b64_lenient(&nonce).expect("nonce bytes");
+        let wrong = sign_with(TEST_PKCS8_B64, &nonce_bytes);
+        assert!(matches!(
+            store.refresh(&session.refresh_token, &nonce, &wrong, now),
+            Err(AccountsError::Rejected)
+        ));
+        // Its own key does — and last_seen moves.
+        let nonce = store.refresh_challenge(&session.refresh_token, now).expect("challenge 2");
+        let nonce_bytes = decode_b64_lenient(&nonce).expect("nonce bytes 2");
+        let right = sign_with(TEST2_PKCS8_B64, &nonce_bytes);
+        let rotated = store
+            .refresh(&session.refresh_token, &nonce, &right, now + 10)
+            .expect("refresh with own key");
+        assert_eq!(rotated.device_id.as_deref(), Some(second.id.as_str()));
+        let devices = store.devices("dame");
+        let second_now = devices.iter().find(|d| d.id == second.id).expect("second");
+        assert_eq!(second_now.last_seen_at, now + 10);
+    }
+
+    #[test]
+    fn revocation_kills_the_devices_refresh_and_access() {
+        let (_dir, store) = temp_store();
+        let now = 5_200_000;
+        activate_named_key(&store, "dame", TEST_SPKI_B64, now);
+        let first_id = store.devices("dame")[0].id.clone();
+        let second = store
+            .add_device("dame", TEST2_SPKI_B64, DeviceClass::Phone, "Phone", &first_id, now)
+            .expect("add device");
+        let session = store.issue_device_session("dame", &second.id, now).expect("session");
+        assert!(store.authenticate_access(&session.access_token, now).is_some());
+        store.revoke_device("dame", &second.id, "dame", now).expect("revoke");
+        assert!(store.authenticate_access(&session.access_token, now).is_none());
+        assert!(matches!(
+            store.refresh_challenge(&session.refresh_token, now),
+            Err(AccountsError::Rejected)
+        ));
+        // Already revoked refuses in plain words.
+        assert!(matches!(
+            store.revoke_device("dame", &second.id, "dame", now),
+            Err(AccountsError::Policy(_))
+        ));
+    }
+
+    #[test]
+    fn the_last_live_device_cannot_be_revoked() {
+        let (_dir, store) = temp_store();
+        let now = 5_300_000;
+        activate_named_key(&store, "dame", TEST_SPKI_B64, now);
+        let only = store.devices("dame")[0].id.clone();
+        assert!(matches!(
+            store.revoke_device("dame", &only, "dame", now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(!store.devices("dame")[0].revoked);
+    }
+
+    #[test]
+    fn a_grant_signed_by_a_since_revoked_device_refuses() {
+        let (_dir, store) = temp_store();
+        let now = 5_400_000;
+        activate_named_key(&store, "dame", TEST_SPKI_B64, now);
+        let first_id = store.devices("dame")[0].id.clone();
+        let second = store
+            .add_device("dame", TEST2_SPKI_B64, DeviceClass::Desktop, "Desk", &first_id, now)
+            .expect("add device");
+        // While device two stands, its key is the session key and
+        // a grant it signs verifies against it.
+        let key = store
+            .session_device_key("dame", Some(&second.id))
+            .expect("live key");
+        let signature = sign_with(
+            TEST2_PKCS8_B64,
+            &device_join_signed_bytes("join-1", TEST_SPKI_B64, "ABCD2345"),
+        );
+        assert!(verify_device_join_signature(
+            &key, "join-1", TEST_SPKI_B64, "ABCD2345", &signature
+        ));
+        // Revoke the granter: the live key is gone, so the road
+        // has nothing to verify a grant against — refusal.
+        store.revoke_device("dame", &second.id, "dame", now).expect("revoke granter");
+        assert!(store.session_device_key("dame", Some(&second.id)).is_none());
+        // And a signature from any other key never verified anyway.
+        let other = sign_with(
+            TEST_PKCS8_B64,
+            &device_join_signed_bytes("join-1", TEST_SPKI_B64, "ABCD2345"),
+        );
+        assert!(!verify_device_join_signature(
+            TEST2_SPKI_B64, "join-1", TEST_SPKI_B64, "ABCD2345", &other
+        ));
+    }
+
+    #[test]
+    fn bring_in_mints_a_kid_born_linked_and_an_invite_never_does() {
+        let (_dir, store) = temp_store();
+        let now = 1_800_500_000;
+        activate_named_key(&store, "knight", TEST_SPKI_B64, now);
+        // No attestation, no child: the attestation IS the assurance.
+        assert!(matches!(
+            store.bring_in_child("knight", "kid", 2019, false, now),
+            Err(AccountsError::Policy(_))
+        ));
+        assert!(!store.member_exists("kid"));
+        let issued = store
+            .bring_in_child("knight", "kid", 2019, true, now)
+            .expect("bring in");
+        assert!(store.is_family("kid"));
+        let view = store.family_view("knight").expect("parent view");
+        assert_eq!(view.children.len(), 1);
+        assert_eq!(view.children[0].child, "kid");
+        assert_eq!(view.children[0].birth_year, 2019);
+        assert_eq!(view.children[0].shop_parent, "knight");
+        assert_eq!(view.children[0].linked_parents, vec!["knight".to_string()]);
+        assert_eq!(store.backup_holder("kid").as_deref(), Some("knight"));
+        // The child walks the door with their own code.
+        let ticket = store.begin_activation("kid", &issued.code, now).expect("kid ticket");
+        store
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "kid@example.com",
+                TEST2_SPKI_B64,
+                None,
+                now,
+            )
+            .expect("kid activates");
+        // An invite, by contrast, mints a grown account: no link.
+        let invite = store.issue_invite("knight", "grown", now).expect("invite");
+        let _ = invite;
+        assert!(!store.is_family("grown"));
+        assert!(store
+            .family_view("grown")
+            .expect("grown view")
+            .own_link
+            .is_none());
+    }
+
+    #[test]
+    fn second_parent_appends_third_refuses_unlink_is_own_only() {
+        let (_dir, store) = temp_store();
+        let now = 1_800_600_000;
+        activate_named_key(&store, "dad", TEST_SPKI_B64, now);
+        activate_named_key(&store, "mom", TEST_SPKI_B64, now);
+        activate_named_key(&store, "third", TEST_SPKI_B64, now);
+        store.bring_in_child("dad", "kid", 2020, true, now).expect("bring in");
+        // Already linked refuses.
+        assert!(matches!(
+            store.family_link_parent("dad", "kid", true, now),
+            Err(AccountsError::Policy(_))
+        ));
+        store.family_link_parent("mom", "kid", true, now).expect("second parent");
+        // A third refuses: two households is the whole of it.
+        assert!(matches!(
+            store.family_link_parent("third", "kid", true, now),
+            Err(AccountsError::Policy(_))
+        ));
+        // Unlink removes only the caller's own link.
+        assert!(matches!(
+            store.family_unlink("third", "kid", now),
+            Err(AccountsError::Policy(_))
+        ));
+        store.family_unlink("mom", "kid", now).expect("mom unlinks herself");
+        let view = store.family_view("dad").expect("dad view");
+        assert_eq!(view.children[0].linked_parents, vec!["dad".to_string()]);
+        assert!(store.family_view("mom").expect("mom view").children.is_empty());
+        assert!(store.is_family("kid"), "the link and class stand on the remaining parent");
+    }
+
+    #[test]
+    fn graduation_takes_two_hands_and_clears_the_link_whole() {
+        let (_dir, store) = temp_store();
+        let now = 1_800_700_000;
+        activate_named_key(&store, "dad", TEST_SPKI_B64, now);
+        store.bring_in_child("dad", "kid", 2013, true, now).expect("bring in");
+        // The young member cannot accept what was never set.
+        assert!(matches!(
+            store.family_graduate_accept("kid", now),
+            Err(AccountsError::Policy(_))
+        ));
+        // A stranger cannot set it.
+        activate_named_key(&store, "stranger", TEST_SPKI_B64, now);
+        assert!(matches!(
+            store.family_graduate("stranger", "kid", now),
+            Err(AccountsError::Policy(_))
+        ));
+        store.family_graduate("dad", "kid", now).expect("parent sets");
+        store.family_graduate_accept("kid", now).expect("young member accepts");
+        assert!(!store.is_family("kid"));
+        let view = store.family_view("kid").expect("kid view");
+        assert!(view.own_link.is_none(), "no oversight state remains");
+        assert!(store.family_view("dad").expect("dad view").children.is_empty());
+    }
+
+    #[test]
+    fn a_link_only_kid_is_refused_at_a_bond_road() {
+        let (_dir, store) = temp_store();
+        let now = 1_800_800_000;
+        activate_named_key(&store, "dad", TEST_SPKI_B64, now);
+        activate_named_key(&store, "grown", TEST_SPKI_B64, now);
+        store.bring_in_child("dad", "kid", 2018, true, now).expect("bring in");
+        // Lift the founder bool: the LINK alone must still gate.
+        store.set_family("kid", false, now).expect("lift bool");
+        assert!(store.is_family("kid"), "the link alone makes the class");
+        assert!(matches!(
+            store.bond_ask("grown", "kid", now),
+            Err(AccountsError::Forbidden(_))
+        ));
+        assert!(matches!(
+            store.bond_ask("kid", "grown", now),
+            Err(AccountsError::Rejected) | Err(AccountsError::Forbidden(_))
+        ));
     }
 }

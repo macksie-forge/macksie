@@ -210,6 +210,39 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
+        Some("devices") => {
+            let name = need_name("Usage: macksie-core accounts devices <name>")?;
+            let devices = store.devices(name);
+            if devices.is_empty() {
+                println!("No devices stand on '{name}'.");
+            }
+            for device in devices {
+                println!(
+                    "{}\t{}\t{}\tadded by {}\tlast seen {}{}",
+                    device.id,
+                    device.class.label(),
+                    device.name,
+                    device.added_by,
+                    device.last_seen_at,
+                    if device.revoked { "\trevoked" } else { "" }
+                );
+            }
+            Ok(())
+        }
+        Some("revoke-device") => {
+            let name = need_name("Usage: macksie-core accounts revoke-device <name> <device-id>")?;
+            let device_id = arguments.get(2).ok_or_else(|| {
+                "Usage: macksie-core accounts revoke-device <name> <device-id>".to_string()
+            })?;
+            store
+                .revoke_device(name, device_id, "cli", now)
+                .map_err(|error| match error {
+                    macksie_core::accounts::AccountsError::Policy(message) => message,
+                    _ => "That revocation was not accepted.".to_string(),
+                })?;
+            println!("Device '{device_id}' revoked from '{name}': its sessions are dead.");
+            Ok(())
+        }
         Some("list") => {
             let accounts = store.list_accounts();
             if accounts.is_empty() {
@@ -223,7 +256,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
-        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|hunt-duty|hunt-duty-off|family|family-off|list> [name]".to_string()),
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|hunt-duty|hunt-duty-off|family|family-off|devices|revoke-device|list> [name]".to_string()),
     }
 }
 

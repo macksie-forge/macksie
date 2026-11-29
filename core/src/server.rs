@@ -124,6 +124,10 @@ pub(crate) struct AppState {
     /// beside the signup queue, for the same reason: it is part of
     /// the Keep's runtime state, keyed off the state directory.
     pub(crate) accounts: crate::accounts::AccountsStore,
+    /// The device-join bench (LOG IN ONCE, item (g)): joins
+    /// waiting for a registered device's grant, resting in
+    /// `device-joins.json` beside the accounts snapshot.
+    pub(crate) device_joins: crate::device_join::DeviceJoinStore,
     /// The seeds store: three planted seeds per invite gate a new
     /// member entry (the antechamber) until answered; completion
     /// founds the gift boards in the Plaza. See `seeds.rs`.
@@ -298,6 +302,7 @@ pub async fn bind(
         .map_err(|error| format!("Could not load signup queue: {error}"))?;
     let accounts = crate::accounts::load_accounts_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load accounts store: {error}"))?;
+    let device_joins = crate::device_join::load_device_join_store(state_dir.as_deref());
     let seeds = crate::seeds::load_seeds_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load seeds store: {error}"))?;
     let talk_messages = crate::messages::load_message_store(state_dir.as_deref())
@@ -423,6 +428,7 @@ pub async fn bind(
         outbox,
         signup,
         accounts,
+        device_joins,
         seeds,
         talk_messages,
         talk_media,
@@ -862,6 +868,19 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/pulse-follows"
             | "/api/v1/accounts/invite"
             | "/api/v1/accounts/claim"
+            | "/api/v1/door/device-join"
+            | "/api/v1/door/device-join/poll"
+            | "/api/v1/accounts/devices"
+            | "/api/v1/accounts/devices/pending"
+            | "/api/v1/accounts/devices/approve"
+            | "/api/v1/accounts/devices/deny"
+            | "/api/v1/accounts/devices/revoke"
+            | "/api/v1/accounts/family"
+            | "/api/v1/accounts/family/bring-in"
+            | "/api/v1/accounts/family/link"
+            | "/api/v1/accounts/family/unlink"
+            | "/api/v1/accounts/family/graduate"
+            | "/api/v1/accounts/family/graduate/accept"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
             | "/api/v1/bond/answer"
@@ -1326,6 +1345,11 @@ mod tests {
                     .as_path(),
             ))
             .expect("test accounts store"),
+            device_joins: crate::device_join::load_device_join_store(Some(
+                std::env::temp_dir()
+                    .join(format!("macksie-device-joins-test-{suffix}"))
+                    .as_path(),
+            )),
             bank: crate::bank::load_bank_store(
                 Some(
                     std::env::temp_dir()
@@ -1740,6 +1764,19 @@ mod tests {
             "/api/v1/game/bloom",
             "/api/v1/accounts/shop",
             "/api/v1/accounts/pulse-follows",
+            "/api/v1/door/device-join",
+            "/api/v1/door/device-join/poll",
+            "/api/v1/accounts/devices",
+            "/api/v1/accounts/devices/pending",
+            "/api/v1/accounts/devices/approve",
+            "/api/v1/accounts/devices/deny",
+            "/api/v1/accounts/devices/revoke",
+            "/api/v1/accounts/family",
+            "/api/v1/accounts/family/bring-in",
+            "/api/v1/accounts/family/link",
+            "/api/v1/accounts/family/unlink",
+            "/api/v1/accounts/family/graduate",
+            "/api/v1/accounts/family/graduate/accept",
             "/api/v1/table/conduct",
             "/api/v1/table/knock",
             "/api/v1/boards/place",
@@ -1827,6 +1864,13 @@ mod tests {
             "/api/v1/game/bloom/extra",
             "/api/v1/accounts/shop/extra",
             "/api/v1/accounts/shopx",
+            "/api/v1/door/device-join/extra",
+            "/api/v1/door/device-joinx",
+            "/api/v1/accounts/devices/extra",
+            "/api/v1/accounts/devicesx",
+            "/api/v1/accounts/family/extra",
+            "/api/v1/accounts/familyx",
+            "/api/v1/accounts/family/graduate/accept/extra",
             "/api/v1/accounts/pulse-follows/extra",
             "/api/v1/table/conduct/extra",
             "/api/v1/table/knockx",
