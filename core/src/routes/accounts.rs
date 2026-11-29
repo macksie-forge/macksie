@@ -45,6 +45,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/me", get(me))
         .route("/api/v1/accounts/tongue", post(set_tongue))
         .route("/api/v1/accounts/invite", post(invite))
+        .route("/api/v1/accounts/claim", post(claim))
         .with_state(state)
 }
 
@@ -64,6 +65,11 @@ struct ActivateResponse {
 #[derive(Debug, Deserialize)]
 struct CompleteRequest {
     ticket: String,
+    /// A Granted Bridge claim, when the new member carries one.
+    /// Absent (every client written before the bridge) activates
+    /// exactly as before.
+    #[serde(default)]
+    claim: Option<String>,
     password: String,
     backup_email: String,
     device_pubkey: String,
@@ -181,6 +187,7 @@ async fn complete(
             &request.password,
             &request.backup_email,
             &request.device_pubkey,
+            request.claim.as_deref(),
             now,
         )
         .map_err(fail)?;
@@ -291,6 +298,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "tongue": tongue,
         "invites_used": invites_used,
         "invites_left": invites_left,
+        "carried": state.accounts.carried(&account_name),
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
         "wake_base_url": state.wake.base_url(),
@@ -321,6 +329,34 @@ async fn invite(
         "invitee": issued.invitee,
         "code": issued.code,
         "code_expires_at_ms": issued.expires_at.saturating_mul(1000),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct ClaimRequest {
+    claim: String,
+}
+
+/// The Granted Bridge's post-entry door: a member who has already
+/// entered lays the claim the Table granted their troll on their
+/// account. The session names the member — no name travels in the
+/// body, so a claim can only ever land on its presenter's own
+/// account — and the store does the rest: the seal must verify,
+/// the claim must be unspent, and it must be the member's first.
+async fn claim(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ClaimRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    let carried = state
+        .accounts
+        .redeem_claim(&account_name, &request.claim, now)
+        .map_err(fail)?;
+    Ok(Json(json!({
+        "account_name": account_name,
+        "carried": carried,
     })))
 }
 

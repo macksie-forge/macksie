@@ -728,6 +728,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/me"
             | "/api/v1/accounts/tongue"
             | "/api/v1/accounts/invite"
+            | "/api/v1/accounts/claim"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
             | "/api/v1/mail"
@@ -1224,6 +1225,7 @@ mod tests {
                     "a long and winding passphrase",
                     &format!("{name}@example.com"),
                     DEVICE_SPKI,
+                    None,
                     now,
                 )
                 .expect("complete activation")
@@ -1453,6 +1455,7 @@ mod tests {
             "/api/v1/accounts/me",
             "/api/v1/accounts/tongue",
             "/api/v1/accounts/invite",
+            "/api/v1/accounts/claim",
             "/api/v1/seeds/plant",
             "/api/v1/seeds/entry-state",
             "/api/v1/seeds/pending",

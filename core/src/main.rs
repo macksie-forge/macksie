@@ -86,6 +86,68 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
+        Some("bridge-secret") => {
+            // The bridge word, set by the founder's hand only, read
+            // from stdin — piped from the passwords file, never in
+            // argv, a log, or this tool's output (the mail pattern).
+            let mut line = String::new();
+            io::stdin()
+                .read_line(&mut line)
+                .map_err(|error| format!("Could not read the bridge word from stdin: {error}"))?;
+            if line.trim().is_empty() {
+                return Err("No bridge word arrived on stdin; nothing set.".to_string());
+            }
+            store.set_bridge_word(&line)?;
+            println!("The bridge word is set. Claims the entrance seals with the same word can now be redeemed here.");
+            Ok(())
+        }
+        Some("claims") => {
+            println!(
+                "Bridge word: {}",
+                if store.bridge_word_set() {
+                    "set"
+                } else {
+                    "NOT SET - no claim can be read here"
+                }
+            );
+            let spent = store.spent_claims();
+            if spent.is_empty() {
+                println!("No claims spent yet.");
+            }
+            for (claim_id, account, redeemed_at) in spent {
+                println!("{claim_id}\t{account}\tspent at {redeemed_at}");
+            }
+            Ok(())
+        }
+        Some("claim-redeem") => {
+            let name = need_name("Usage: macksie-core accounts claim-redeem <name>  (the claim rides stdin)")?;
+            let mut line = String::new();
+            io::stdin()
+                .read_line(&mut line)
+                .map_err(|error| format!("Could not read the claim from stdin: {error}"))?;
+            let token = line.trim();
+            if token.is_empty() {
+                return Err("No claim arrived on stdin; nothing redeemed.".to_string());
+            }
+            let carried = store.redeem_claim(name, token, now).map_err(|error| match error {
+                macksie_core::accounts::AccountsError::Policy(message) => message,
+                macksie_core::accounts::AccountsError::Rejected => {
+                    "Name or claim not accepted.".to_string()
+                }
+                macksie_core::accounts::AccountsError::Throttled { retry_after_seconds } => {
+                    format!("Too many attempts. Wait {retry_after_seconds} seconds.")
+                }
+                macksie_core::accounts::AccountsError::Disabled => {
+                    "This door is closed for now.".to_string()
+                }
+                macksie_core::accounts::AccountsError::Internal(message) => message,
+            })?;
+            println!(
+                "'{name}' carries the road: mask '{}', standing {} at the grant, granted by {}, claim {}.",
+                carried.mask, carried.standing, carried.granted_by, carried.claim_id
+            );
+            Ok(())
+        }
         Some("backup-holder") => {
             let name = need_name("Usage: macksie-core accounts backup-holder <name>")?;
             match store.backup_holder(name) {
@@ -122,7 +184,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             }
             Ok(())
         }
-        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|list|backup-holder|set-backup-holder> [name]".to_string()),
+        _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|list> [name]".to_string()),
     }
 }
 
