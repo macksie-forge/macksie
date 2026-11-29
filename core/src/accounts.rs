@@ -65,6 +65,19 @@ use std::{
 
 pub const ACCOUNTS_FILE: &str = "accounts.json";
 
+/// The bridge word's home: a mode-600 file beside `accounts.json`,
+/// written only by the founder CLI (`accounts bridge-secret`, the
+/// word on stdin) and read fresh at every claim verification — the
+/// mail credentials pattern. The word itself never rests in the
+/// snapshot, and it is never logged.
+pub const BRIDGE_SECRET_FILE: &str = "bridge-secret";
+
+/// The shortest bridge word the Core will accept. The word seals
+/// every Granted Bridge claim; a short word would make the seal
+/// guessable, and the whole point of the claim is that possession
+/// of it cannot be forged.
+const BRIDGE_WORD_MIN_CHARS: usize = 16;
+
 const ACCESS_TTL_SECONDS: u64 = 15 * 60;
 const REFRESH_ABSOLUTE_SECONDS: u64 = 30 * 24 * 60 * 60;
 const REFRESH_IDLE_SECONDS: u64 = 7 * 24 * 60 * 60;
@@ -277,6 +290,16 @@ struct Account {
     /// every account written before wakes existed.
     #[serde(default)]
     wake_secret: Option<String>,
+    /// The road this member walked in on, when they came through
+    /// the Granted Bridge: a troll of standing whose knock the
+    /// Round Table granted, whose claim this Core redeemed at (or
+    /// after) their activation. Their mask, their standing at the
+    /// grant, and who granted them ride here as a founding note —
+    /// earned reputation carries; it is never re-earned. `None`
+    /// for every account that came by any other road, and for
+    /// every account written before the bridge existed.
+    #[serde(default)]
+    carried: Option<CarriedRecord>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -297,6 +320,53 @@ struct ActivationTicket {
     ticket_hash: String,
     expires_at: u64,
     consumed_at: Option<u64>,
+}
+
+/// What a redeemed troll carries through the door (the Granted
+/// Bridge): the claim's own record of who they were under the
+/// bridge — mask, standing at the grant, the founder who granted
+/// — frozen at redemption. A founding note on the account, not a
+/// rank: a redeemed troll is a full member like any other, with a
+/// member's three invites and no founding mark.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CarriedRecord {
+    pub claim_id: String,
+    pub troll_id: String,
+    pub mask: String,
+    pub standing: u64,
+    pub granted_by: String,
+    pub granted_at: u64,
+    pub redeemed_at: u64,
+}
+
+/// A claim this Core has spent. The spent set is the bridge's
+/// double-spend wall: redemption checks it inside the same lock
+/// and the same save that records the spend, so one claim can
+/// never open two doors — not across accounts, not across
+/// restarts, not by racing two completions.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct SpentClaim {
+    claim_id: String,
+    account: String,
+    redeemed_at: u64,
+}
+
+/// The sealed payload of a bridge claim, as the entrance mints it
+/// at a grant. The wire shape is
+/// `mkc1.<base64url(payload)>.<base64url(seal)>`, where the seal
+/// is HMAC-SHA256 over the literal `mkc1.<base64url(payload)>`
+/// under the bridge word both houses hold. The Core verifies the
+/// seal, the version, and the expiry; the spent set does the rest.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct ClaimPayload {
+    v: u32,
+    id: String,
+    tid: String,
+    mask: String,
+    standing: u64,
+    by: String,
+    at: u64,
+    exp: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -369,6 +439,10 @@ struct AccountsData {
     /// founder CLI and audited like every other founder act).
     #[serde(default)]
     backup_holders: std::collections::BTreeMap<String, String>,
+    /// Claims this Core has spent (the Granted Bridge). See
+    /// [`SpentClaim`].
+    #[serde(default)]
+    spent_claims: Vec<SpentClaim>,
 }
 
 impl AccountsData {
@@ -499,6 +573,7 @@ impl AccountsStore {
             invited_by: None,
             founding: false,
             wake_secret: None,
+            carried: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -644,6 +719,7 @@ impl AccountsStore {
             invited_by: Some(inviter.clone()),
             founding: false,
             wake_secret: None,
+            carried: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -871,12 +947,20 @@ impl AccountsStore {
     /// Step 2 of activation: with the ticket, set the first password,
     /// record the backup email, register the device key. Issues the first
     /// session — the password just set is what it belongs to.
+    ///
+    /// A Granted Bridge claim may ride along (`claim`): when one is
+    /// presented it is verified and spent in this same save, and the
+    /// account carries the troll-road record from its first moment.
+    /// A claim that does not hold refuses the completion whole —
+    /// before the ticket is consumed — so the presenter can retry
+    /// without it.
     pub fn complete_activation(
         &self,
         ticket: &str,
         password: &str,
         backup_email: &str,
         device_pubkey: &str,
+        claim: Option<&str>,
         now: u64,
     ) -> AccountsResult<IssuedSession> {
         let ticket_hash = sha256_hex(ticket.trim().as_bytes());
@@ -908,6 +992,36 @@ impl AccountsStore {
         }
         let password_hash = hash_password(password).map_err(AccountsError::from)?;
 
+        // A presented claim is verified, and its spend pre-checked,
+        // BEFORE anything is consumed or written: a claim that does
+        // not hold refuses the completion whole, and the ticket
+        // survives for a retry without it. The spend itself lands
+        // below, in this same save, through the same wall
+        // `redeem_claim` uses.
+        let claim_payload = match claim {
+            Some(token) if !token.trim().is_empty() => Some(self.verify_claim(token, now)?),
+            _ => None,
+        };
+        if let Some(payload) = &claim_payload {
+            if data
+                .spent_claims
+                .iter()
+                .any(|spent| spent.claim_id == payload.id)
+            {
+                return Err(AccountsError::Policy(
+                    "That claim has already been spent.".to_string(),
+                ));
+            }
+            if data
+                .account(&name)
+                .is_some_and(|account| account.carried.is_some())
+            {
+                return Err(AccountsError::Policy(
+                    "This member already carries a road behind them.".to_string(),
+                ));
+            }
+        }
+
         for record in data
             .tickets
             .iter_mut()
@@ -924,6 +1038,13 @@ impl AccountsStore {
         account.state = AccountState::Active;
         let invited_by = account.invited_by.clone();
         data.audit(now, "activation.completed", &name, "self", "account active");
+        if let Some(payload) = &claim_payload {
+            let carried = Self::spend_claim(&mut data, &name, payload, now)?;
+            if let Some(account) = data.account_mut(&name) {
+                account.carried = Some(carried);
+            }
+            data.audit(now, "claim.redeemed", &name, "self", "at activation");
+        }
         if let Some(inviter) = invited_by {
             // The invite tree is the backup tree: the moment an
             // invited account stands up, its inviter is on record
@@ -945,6 +1066,197 @@ impl AccountsStore {
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
         Ok(session)
+    }
+
+    // ---- The Granted Bridge (claims from the troll road) ----
+
+    /// Where the bridge word rests: beside the snapshot.
+    fn bridge_secret_path(&self) -> PathBuf {
+        self.path.with_file_name(BRIDGE_SECRET_FILE)
+    }
+
+    /// Whether the founder has set the bridge word on this Core.
+    pub fn bridge_word_set(&self) -> bool {
+        self.bridge_secret().is_some()
+    }
+
+    /// Sets the bridge word (founder CLI only, the word on stdin —
+    /// the mail pattern). Written mode 600 by atomic replace,
+    /// never logged, never part of the snapshot.
+    pub fn set_bridge_word(&self, word: &str) -> AppResult<()> {
+        let word = word.trim();
+        if word.chars().count() < BRIDGE_WORD_MIN_CHARS {
+            return Err(format!(
+                "The bridge word wants at least {BRIDGE_WORD_MIN_CHARS} characters; a shorter word would make every claim seal guessable."
+            ));
+        }
+        let path = self.bridge_secret_path();
+        let temporary = path.with_extension("tmp");
+        let mut file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(&temporary)
+            .map_err(|error| format!("Could not open {}: {error}", temporary.display()))?;
+        file.write_all(word.as_bytes())
+            .and_then(|_| file.write_all(b"\n"))
+            .and_then(|_| file.sync_all())
+            .map_err(|error| format!("Could not write {}: {error}", temporary.display()))?;
+        fs::rename(&temporary, &path)
+            .map_err(|error| format!("Could not replace {}: {error}", path.display()))?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+            .map_err(|error| format!("Could not secure {}: {error}", path.display()))
+    }
+
+    /// The bridge word, read fresh at every verification (the mail
+    /// credentials pattern: a founder change takes effect without
+    /// a restart). `None` when unset, empty, or unreadable.
+    fn bridge_secret(&self) -> Option<String> {
+        let word = fs::read_to_string(self.bridge_secret_path()).ok()?;
+        let word = word.trim().to_string();
+        if word.is_empty() { None } else { Some(word) }
+    }
+
+    /// Reads a presented claim: shape, seal, version, expiry — in
+    /// that order, with one vague face for everything except the
+    /// two failures the presenter can act on (the bridge word is
+    /// not set here; the claim has faded). Does NOT spend:
+    /// spending happens inside the caller's lock, in the same
+    /// save as the record it buys.
+    fn verify_claim(&self, token: &str, now: u64) -> AccountsResult<ClaimPayload> {
+        let secret = self.bridge_secret().ok_or_else(|| {
+            AccountsError::Policy(
+                "The bridge word is not set on this Core, so no claim can be read here yet."
+                    .to_string(),
+            )
+        })?;
+        let refused = || AccountsError::Policy("That claim does not read true.".to_string());
+        let mut parts = token.trim().split('.');
+        let prefix = parts.next();
+        let body = parts.next();
+        let seal = parts.next();
+        if prefix != Some("mkc1") || body.is_none() || seal.is_none() || parts.next().is_some() {
+            return Err(refused());
+        }
+        let body = body.expect("checked above");
+        let seal = seal.expect("checked above");
+        let seal_bytes = URL_SAFE_NO_PAD.decode(seal).map_err(|_| refused())?;
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret.as_bytes());
+        ring::hmac::verify(&key, format!("mkc1.{body}").as_bytes(), &seal_bytes)
+            .map_err(|_| refused())?;
+        let payload_bytes = URL_SAFE_NO_PAD.decode(body).map_err(|_| refused())?;
+        let payload: ClaimPayload =
+            serde_json::from_slice(&payload_bytes).map_err(|_| refused())?;
+        if payload.v != 1 || payload.id.is_empty() || payload.mask.is_empty() {
+            return Err(refused());
+        }
+        if payload.exp <= now {
+            // An expired claim refuses exactly as a forged one
+            // does: the door is no oracle for which claims were
+            // ever real. The troll's own bridge page shows the
+            // claim's 33 days, so the holder loses nothing by it.
+            return Err(refused());
+        }
+        Ok(payload)
+    }
+
+    /// Spends a verified claim into the locked snapshot: the
+    /// double-spend wall and the one-road-per-member rule, checked
+    /// against the very data the caller is about to save. On
+    /// success the spent record is pushed and the carried record
+    /// returned for the caller to lay on the account.
+    fn spend_claim(
+        data: &mut AccountsData,
+        account_name: &str,
+        payload: &ClaimPayload,
+        now: u64,
+    ) -> AccountsResult<CarriedRecord> {
+        if data
+            .spent_claims
+            .iter()
+            .any(|spent| spent.claim_id == payload.id)
+        {
+            return Err(AccountsError::Policy(
+                "That claim has already been spent.".to_string(),
+            ));
+        }
+        let account = data.account(account_name).ok_or(AccountsError::Rejected)?;
+        if account.carried.is_some() {
+            return Err(AccountsError::Policy(
+                "This member already carries a road behind them.".to_string(),
+            ));
+        }
+        let carried = CarriedRecord {
+            claim_id: payload.id.clone(),
+            troll_id: payload.tid.clone(),
+            mask: payload.mask.clone(),
+            standing: payload.standing,
+            granted_by: payload.by.clone(),
+            granted_at: payload.at,
+            redeemed_at: now,
+        };
+        data.spent_claims.push(SpentClaim {
+            claim_id: payload.id.clone(),
+            account: account_name.to_string(),
+            redeemed_at: now,
+        });
+        Ok(carried)
+    }
+
+    /// Lays a claim on an account that has already entered — the
+    /// founder's-hand path (`accounts claim-redeem`) and the app's
+    /// post-entry claim door share this one road. The member must
+    /// be active; the claim must verify, be unspent, and be the
+    /// account's first.
+    pub fn redeem_claim(
+        &self,
+        name: &str,
+        token: &str,
+        now: u64,
+    ) -> AccountsResult<CarriedRecord> {
+        let name = normalize_name(name);
+        let payload = self.verify_claim(token, now)?;
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let Some(account) = data.account(&name) else {
+            return Err(AccountsError::Rejected);
+        };
+        if !matches!(account.state, AccountState::Active) {
+            return Err(AccountsError::Policy(
+                "Only a member who has entered can lay a claim on their account.".to_string(),
+            ));
+        }
+        let carried = Self::spend_claim(&mut data, &name, &payload, now)?;
+        if let Some(account) = data.account_mut(&name) {
+            account.carried = Some(carried.clone());
+        }
+        data.audit(now, "claim.redeemed", &name, "self", "after entry");
+        self.save(&data).map_err(AccountsError::from)?;
+        Ok(carried)
+    }
+
+    /// The road a member carries, if any.
+    pub fn carried(&self, name: &str) -> Option<CarriedRecord> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .and_then(|account| account.carried.clone())
+    }
+
+    /// Every claim this Core has spent: (claim id, account, when),
+    /// for the founder CLI — the court's other half of the ledger.
+    pub fn spent_claims(&self) -> Vec<(String, String, u64)> {
+        let data = self.inner.lock().expect("accounts store lock");
+        data.spent_claims
+            .iter()
+            .map(|spent| {
+                (
+                    spent.claim_id.clone(),
+                    spent.account.clone(),
+                    spent.redeemed_at,
+                )
+            })
+            .collect()
     }
 
     /// Password login. Issues a fresh session family.
@@ -1470,6 +1782,7 @@ mod tests {
                 "a long and winding passphrase",
                 "dame@example.com",
                 TEST_SPKI_B64,
+                None,
                 now,
             )
             .expect("complete")
@@ -1501,6 +1814,7 @@ mod tests {
                 "a long and winding passphrase",
                 "dame@example.com",
                 TEST_SPKI_B64,
+                None,
                 now,
             )
             .expect("completion");
@@ -1512,6 +1826,7 @@ mod tests {
                 "a long and winding passphrase",
                 "dame@example.com",
                 TEST_SPKI_B64,
+                None,
                 now,
             ),
             Err(AccountsError::Rejected)
@@ -1528,6 +1843,7 @@ mod tests {
                 "a long and winding passphrase",
                 &format!("{name}@example.com"),
                 TEST_SPKI_B64,
+                None,
                 now,
             )
             .expect("complete")
@@ -1656,6 +1972,7 @@ mod tests {
                 "a long and winding passphrase",
                 "squire@example.com",
                 TEST_SPKI_B64,
+                None,
                 now,
             )
             .expect("complete");
@@ -1688,6 +2005,7 @@ mod tests {
                 "a long and winding passphrase",
                 "squire@example.com",
                 TEST_SPKI_B64,
+                None,
                 now,
             )
             .expect("complete");
