@@ -2069,6 +2069,52 @@ impl AccountsStore {
         })
     }
 
+    /// A member's family circle, as the family gates read it:
+    /// their own linked parents; the accounts whose family
+    /// link names them (their linked children); those
+    /// children's other linked parents; and the accounts whose
+    /// link shares a linked parent with theirs (their linked
+    /// siblings and those siblings' parents). The member
+    /// themself is never in their own circle list.
+    pub fn family_circle(&self, name: &str) -> Vec<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let mut circle: Vec<String> = Vec::new();
+        let mut push = |who: &str, circle: &mut Vec<String>| {
+            if who != name && !circle.iter().any(|held| held == who) {
+                circle.push(who.to_string());
+            }
+        };
+        let own_parents: Vec<String> = data
+            .account(&name)
+            .and_then(|account| account.family_link.as_ref())
+            .map(|link| link.linked_parents.iter().map(|p| p.parent.clone()).collect())
+            .unwrap_or_default();
+        for parent in &own_parents {
+            push(parent, &mut circle);
+        }
+        for other in &data.accounts {
+            if other.name == name {
+                continue;
+            }
+            let Some(link) = &other.family_link else {
+                continue;
+            };
+            let names_caller = link.linked_parents.iter().any(|p| p.parent == name);
+            let shares_parent = link
+                .linked_parents
+                .iter()
+                .any(|p| own_parents.iter().any(|own| own == &p.parent));
+            if names_caller || shares_parent {
+                push(&other.name.clone(), &mut circle);
+                for parent in link.linked_parents.iter().map(|p| p.parent.clone()).collect::<Vec<_>>() {
+                    push(&parent, &mut circle);
+                }
+            }
+        }
+        circle
+    }
+
     // ---- The wake (push/wake for Talk) ----
 
     /// The member's wake secret, drawn on first need and stable

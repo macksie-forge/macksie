@@ -94,6 +94,14 @@ pub fn bank_split_payload() -> String {
     "bank:split".to_string()
 }
 
+/// The meeting knock: the word `meeting` and the room's id —
+/// the same discipline as the call wake: no room name, no host
+/// name, nothing about who is meeting; the phone comes to the
+/// Core with its session to learn that.
+pub fn meeting_payload(room_id: &str) -> String {
+    format!("meeting:{room_id}")
+}
+
 /// The Field's knock for an opened waystone: the word `game`
 /// and the stone's fate — no place, no name, no words of the
 /// gift. The planter's own game view names the opener; the

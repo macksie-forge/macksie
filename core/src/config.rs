@@ -217,6 +217,42 @@ pub struct CoreConfig {
     /// Same unlit honesty as the pictures shelf.
     #[serde(default)]
     pub library_files_dir: Option<String>,
+
+    /// MEETINGS (MEETINGS-AND-WORK.md §1.2): the LiveKit hearth
+    /// URL handed to clients — where a member's phone reaches
+    /// the house's LiveKit (e.g. "ws://192.168.1.138:7880").
+    /// Unset means meetings stand unlit on this house and every
+    /// meetings road answers in one plain sentence.
+    #[serde(default)]
+    pub livekit_hearth_url: Option<String>,
+
+    /// The base URL the Core itself speaks to LiveKit's Twirp
+    /// API at (e.g. "http://127.0.0.1:7880"). Part of the same
+    /// unlit shape: all four LiveKit keys stand together or the
+    /// house has no meetings.
+    #[serde(default)]
+    pub livekit_api_url: Option<String>,
+
+    /// The LiveKit API key the Core signs its tokens with.
+    #[serde(default)]
+    pub livekit_api_key: Option<String>,
+
+    /// Path to the file holding the LiveKit API secret — the
+    /// secret itself never sits in this config (the
+    /// `turn_secret_file` precedent). Relative paths resolve
+    /// inside the Core state dir.
+    #[serde(default)]
+    pub livekit_api_secret_file: Option<String>,
+
+    /// The hearth cap (§1.3): how many may be present in a room
+    /// on this house's node. The measured number governs at a
+    /// real deployment; 12 is the default the sheet names.
+    #[serde(default = "default_meetings_hearth_cap")]
+    pub meetings_hearth_cap: u32,
+}
+
+fn default_meetings_hearth_cap() -> u32 {
+    crate::meetings::DEFAULT_HEARTH_CAP
 }
 
 fn default_bank_poll_seconds() -> u64 {
@@ -314,6 +350,11 @@ impl Default for CoreConfig {
             nav_packs_dir: None,
             library_pictures_dir: None,
             library_files_dir: None,
+            livekit_hearth_url: None,
+            livekit_api_url: None,
+            livekit_api_key: None,
+            livekit_api_secret_file: None,
+            meetings_hearth_cap: default_meetings_hearth_cap(),
         }
     }
 }
@@ -357,6 +398,7 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
     for value in [
         &mut config.lan_tls_certificate_path,
         &mut config.lan_tls_private_key_path,
+        &mut config.livekit_api_secret_file,
     ]
     .into_iter()
     .flatten()
@@ -435,8 +477,43 @@ impl CoreConfig {
         if let Some(base) = &self.bank_fallback_base {
             validate_base_url(base, true, "bank_fallback_base")?;
         }
+        if let Some(url) = &self.livekit_hearth_url {
+            validate_ws_url(url, "livekit_hearth_url")?;
+        }
+        if let Some(base) = &self.livekit_api_url {
+            validate_base_url(base, true, "livekit_api_url")?;
+        }
+        if let Some(key) = &self.livekit_api_key {
+            if key.trim().is_empty() {
+                return Err("livekit_api_key must not be empty".to_string());
+            }
+        }
+        if self.meetings_hearth_cap == 0 || self.meetings_hearth_cap > 100 {
+            return Err("meetings_hearth_cap must be between 1 and 100".to_string());
+        }
         Ok(())
     }
+}
+
+/// A client-facing LiveKit URL: `ws` on a house network,
+/// `wss` anywhere — the ws family of `validate_base_url`, with
+/// the same no-credentials, no-query, no-fragment discipline.
+fn validate_ws_url(value: &str, label: &str) -> AppResult<()> {
+    let url =
+        reqwest::Url::parse(value).map_err(|_| format!("{label} must be a valid absolute URL"))?;
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(format!(
+            "{label} must not contain credentials, query, or fragment"
+        ));
+    }
+    if url.scheme() != "ws" && url.scheme() != "wss" {
+        return Err(format!("{label} must use ws or wss"));
+    }
+    Ok(())
 }
 
 fn validate_base_url(value: &str, allow_loopback_http: bool, label: &str) -> AppResult<()> {

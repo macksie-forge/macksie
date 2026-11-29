@@ -180,6 +180,16 @@ pub(crate) struct AppState {
     /// + labels keepings. Loaded here, beside the other door
     /// stores.
     pub(crate) library: crate::library::LibraryStore,
+    /// The Meetings store (see `crate::meetings`): the rooms of
+    /// the house's meetings, resting in `meetings.json` beside
+    /// the other door stores.
+    pub(crate) meetings: crate::meetings::MeetingStore,
+    /// The Core's hand on the LiveKit pipe (see
+    /// `crate::meetings::LiveKit`): coordinates and the signing
+    /// key pair. `None` when the house's LiveKit keys are not
+    /// set — meetings then stand unlit and every meetings road
+    /// answers in the one plain sentence.
+    pub(crate) livekit: Option<crate::meetings::LiveKit>,
     /// The Talk call store: invitations + signaling envelopes
     /// between the two members (see `crate::calls`). Loaded here,
     /// beside the Talk stores — a call is a Talk act.
@@ -329,6 +339,9 @@ pub async fn bind(
         .map_err(|error| format!("Could not load shops store: {error}"))?;
     let nav = crate::nav::load_nav_store(state_dir.as_deref(), &config);
     let library = crate::library::load_library_store(state_dir.as_deref(), &config);
+    let meetings = crate::meetings::load_meeting_store(state_dir.as_deref(), &config)
+        .map_err(|error| format!("Could not load meetings store: {error}"))?;
+    let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
@@ -443,6 +456,8 @@ pub async fn bind(
         shops,
         nav,
         library,
+        meetings,
+        livekit,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
@@ -744,6 +759,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::shops::router(state.clone()))
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
+        .merge(routes::meetings::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -926,6 +942,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/rescan"
             | "/api/v1/library/albums"
             | "/api/v1/library/label"
+            | "/api/v1/meetings"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
             | "/api/v1/location/share"
@@ -961,6 +978,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/play/tray/")
         || path.starts_with("/api/v1/nav/packs/")
         || path.starts_with("/api/v1/library/albums/")
+        || path.starts_with("/api/v1/meetings/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1391,6 +1409,12 @@ mod tests {
                 ),
                 &crate::config::CoreConfig::default(),
             ),
+            meetings: crate::meetings::MeetingStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-meetings-test-{suffix}.json")),
+                crate::meetings::DEFAULT_HEARTH_CAP,
+            )
+            .expect("test meetings store"),
+            livekit: None,
             seeds: SeedStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )
@@ -1797,6 +1821,13 @@ mod tests {
             "/api/v1/library/albums/some-album-id/remove",
             "/api/v1/library/albums/some-album-id/drop",
             "/api/v1/library/label",
+            "/api/v1/meetings",
+            "/api/v1/meetings/some-room-id",
+            "/api/v1/meetings/some-room-id/posts",
+            "/api/v1/meetings/some-room-id/join",
+            "/api/v1/meetings/some-room-id/hand",
+            "/api/v1/meetings/some-room-id/host",
+            "/api/v1/meetings/some-room-id/leave",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1888,6 +1919,8 @@ mod tests {
             "/api/v1/library/upload/extra",
             "/api/v1/library/label/extra",
             "/api/v1/library/albumsx",
+            "/api/v1/meetingsx",
+            "/api/v1/meetingsx/some-room-id",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
