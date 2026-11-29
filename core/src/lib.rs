@@ -33,6 +33,7 @@ pub mod ivy;
 mod key_derivation;
 pub mod kin;
 pub mod melee;
+pub mod mail;
 pub mod member_backup;
 pub mod mesh;
 pub mod message;

@@ -18,6 +18,7 @@ async fn main() {
         Some("backup") => run_backup_command(&arguments[1..]),
         Some("keys") => run_keys_command(&arguments[1..]),
         Some("accounts") => run_accounts_command(&arguments[1..]),
+        Some("mail") => run_mail_command(&arguments[1..]),
         Some("member-backup") => run_member_backup_command(&arguments[1..]),
         Some("seeds") => run_seeds_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
@@ -99,6 +100,61 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             Ok(())
         }
         _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|list> [name]".to_string()),
+    }
+}
+
+fn run_mail_command(arguments: &[String]) -> AppResult<()> {
+    // The mail keys are tied by the founder's hand only. `set` reads
+    // the password from stdin — it is piped from the passwords file
+    // and never appears in argv, a log, or this tool's output.
+    let store = macksie_core::mail::load_mail_store(None)?;
+    let name = arguments.get(1).map(String::as_str);
+    let need_name = |usage: &str| -> AppResult<&str> {
+        name.ok_or_else(|| usage.to_string())
+    };
+    match arguments.first().map(String::as_str) {
+        Some("set") => {
+            let name = need_name("Usage: macksie-core mail set <name>  (password on stdin)")?;
+            // The name must be a real account; a key tied to a ghost
+            // would only ever answer "not set" in disguise.
+            let accounts = macksie_core::accounts::load_accounts_store(None)?;
+            if !accounts.list_accounts().iter().any(|(n, _, _)| n == name) {
+                return Err(format!("No account named '{name}' to tie mail to."));
+            }
+            let mut line = String::new();
+            io::stdin()
+                .read_line(&mut line)
+                .map_err(|error| format!("Could not read the password from stdin: {error}"))?;
+            let password = line.trim_end_matches(['\r', '\n']);
+            if password.is_empty() {
+                return Err("No password arrived on stdin; nothing tied.".to_string());
+            }
+            store.set(name, password)?;
+            let address = macksie_core::mail::mail_address(name)?;
+            println!("Mail tied to '{name}' ({address}).");
+            Ok(())
+        }
+        Some("clear") => {
+            let name = need_name("Usage: macksie-core mail clear <name>")?;
+            if store.clear(name)? {
+                println!("Mail untied from '{name}'.");
+            } else {
+                println!("'{name}' had no mail tied; nothing changed.");
+            }
+            Ok(())
+        }
+        Some("list") => {
+            let members = store.members();
+            if members.is_empty() {
+                println!("No mail is tied to any member.");
+            }
+            for member in members {
+                let address = macksie_core::mail::mail_address(&member)?;
+                println!("{member}\t{address}\tkey: tied");
+            }
+            Ok(())
+        }
+        _ => Err("Usage: macksie-core mail <set|clear|list> [name]".to_string()),
     }
 }
 
