@@ -31,6 +31,7 @@ pub mod harp;
 pub mod ivy;
 pub mod kin;
 pub mod melee;
+pub mod mail;
 pub mod messages;
 pub mod mesh;
 pub mod mrcp;

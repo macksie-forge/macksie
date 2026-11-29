@@ -144,6 +144,12 @@ pub(crate) struct AppState {
     /// configured ntfy when a Talk message lands. Built from
     /// `CoreConfig::wake_base_url` at bind; disabled when unset.
     pub(crate) wake: crate::wake::WakePublisher,
+    /// The member mail keys (see `crate::mail`): the Core reads and
+    /// sends the members' letters on the kingdom's mail server with
+    /// the key tied to each member's name. Loaded here, beside the
+    /// other door stores — the file is read fresh on every use, so
+    /// the founder CLI can tie a key while the Core runs.
+    pub(crate) mail: crate::mail::MailStore,
     network: NetworkInfo,
     pub(crate) federation: Option<FederationClient>,
     pub(crate) sibling_cache: Arc<SiblingCache>,
@@ -251,6 +257,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load Talk messages store: {error}"))?;
     let talk_media = crate::messages::load_talk_media_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Talk media store: {error}"))?;
+    let mail = crate::mail::load_mail_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load mail keys store: {error}"))?;
     let table = crate::table::load_table_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Round Table store: {error}"))?;
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
@@ -333,6 +341,7 @@ pub async fn bind(
         talk_messages,
         talk_media,
         table,
+        mail,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
@@ -636,6 +645,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::seeds::router(state.clone()))
         .merge(routes::boards::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
+        .merge(routes::mail::router(state.clone()))
         .merge(routes::table::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
@@ -690,6 +700,11 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   path rides the `/api/v1/boards/` prefix because the topic id
 ///   is part of it — everything under that prefix still lands in
 ///   the boards handlers and still needs a member session.
+/// - `/api/v1/mail`, `/api/v1/mail/read`, `/api/v1/mail/send` —
+///   the member's letters: every handler resolves the member from
+///   the accounts access token and acts only as that member, with
+///   that member's own mail key (see `routes::mail`). Exact paths
+///   only.
 /// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
 ///   `/api/v1/table/vote` — the Round Table: every handler
 ///   resolves the member from the accounts access token and acts
@@ -715,6 +730,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/invite"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
+            | "/api/v1/mail"
+            | "/api/v1/mail/read"
+            | "/api/v1/mail/send"
             | "/api/v1/boards"
             | "/api/v1/table"
             | "/api/v1/table/seat"
@@ -1131,6 +1149,9 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-table-test-{suffix}.json")),
             )
             .expect("test table store"),
+            mail: crate::mail::MailStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-mail-test-{suffix}.json")),
+            ),
             wake: crate::wake::WakePublisher::disabled(),
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
