@@ -329,9 +329,84 @@ struct Account {
     /// pins existed.
     #[serde(default)]
     pins: std::collections::BTreeMap<u32, String>,
+    /// The member's Channels keeping (completion item (b)): their
+    /// bring-your-own IPTV source + favourite channels, kept on
+    /// their OWN Core — the member's machine, the member's record —
+    /// so one login carries their channels to every surface they
+    /// own. The public entrance never stores a member's codes: the
+    /// codes reach it only in POST bodies, exactly as on the
+    /// website; what rests here rests at home. Absent in every
+    /// account written before this existed.
+    #[serde(default)]
+    iptv: Option<IptvKeeping>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
+}
+
+/// The Channels source shape, kept to the entrance's own bounds
+/// (iptv.js cleanSource): an xtream source is a plain http/https
+/// server address (never carrying credentials inside it) + a
+/// username + a password, each bounded; an m3u source is one
+/// bounded http/https address. Anything else — a pasted playlist,
+/// another kind, an over-long field — is refused in the website's
+/// own words. The answer is the source rebuilt from exactly its
+/// kind's fields.
+fn validate_iptv_source(source: &serde_json::Value) -> AccountsResult<serde_json::Value> {
+    let refuse = || AccountsError::Policy("that source could not be read".to_string());
+    let object = source.as_object().ok_or_else(refuse)?;
+    let kind = object.get("kind").and_then(|v| v.as_str()).ok_or_else(refuse)?;
+    let field = |key: &str| object.get(key).and_then(|v| v.as_str()).ok_or_else(refuse);
+    let address = |raw: &str, max: usize| -> AccountsResult<String> {
+        let trimmed = raw.trim().trim_end_matches('/');
+        if trimmed.is_empty() || trimmed.len() > max {
+            return Err(refuse());
+        }
+        let rest = trimmed
+            .strip_prefix("http://")
+            .or_else(|| trimmed.strip_prefix("https://"))
+            .ok_or_else(refuse)?;
+        let authority = rest.split('/').next().unwrap_or("");
+        if authority.is_empty() || authority.contains('@') {
+            return Err(refuse());
+        }
+        Ok(trimmed.to_string())
+    };
+    match kind {
+        "xtream" => {
+            let server = address(field("server")?, 300)?;
+            let username = field("username")?;
+            let password = field("password")?;
+            if username.is_empty() || username.len() > 120 || password.is_empty() || password.len() > 200 {
+                return Err(refuse());
+            }
+            Ok(serde_json::json!({
+                "kind": "xtream",
+                "server": server,
+                "username": username,
+                "password": password,
+            }))
+        }
+        "m3u" => {
+            let url = address(field("url")?, 1000)?;
+            Ok(serde_json::json!({"kind": "m3u", "url": url}))
+        }
+        _ => Err(refuse()),
+    }
+}
+
+/// A member's Channels keeping: one source, in the entrance's own
+/// cleanSource shape (kind xtream: server/username/password; kind
+/// m3u: url — a pasted playlist's text is never kept here, only on
+/// the device that pasted it, as on the website), and the member's
+/// favourite channel keys (source-shaped: live/<id>, vod/<id>,
+/// series/<id>, or an m3u address).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct IptvKeeping {
+    #[serde(default)]
+    pub source: Option<serde_json::Value>,
+    #[serde(default)]
+    pub favorites: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -606,6 +681,7 @@ impl AccountsStore {
             carried: None,
             layout: std::collections::BTreeMap::new(),
             pins: std::collections::BTreeMap::new(),
+            iptv: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -809,6 +885,7 @@ impl AccountsStore {
             carried: None,
             layout: std::collections::BTreeMap::new(),
             pins: std::collections::BTreeMap::new(),
+            iptv: None,
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -1443,6 +1520,56 @@ impl AccountsStore {
         Ok(pins)
     }
 
+    // ---- The member's Channels keeping (completion item (b)) ----
+
+    /// The member's Channels keeping, if they have set one down.
+    pub fn iptv(&self, name: &str) -> Option<IptvKeeping> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).and_then(|account| account.iptv.clone())
+    }
+
+    /// Set the member's whole Channels keeping at once (None puts
+    /// it down entirely). Validated whole before anything is
+    /// written, like the pins: the source must read as the
+    /// entrance's own source shape — the same bounds cleanSource
+    /// keeps on the website's road — and the favourites must be a
+    /// bounded list of bounded keys. The stored source is rebuilt
+    /// from exactly its kind's fields, nothing else rides along.
+    pub fn set_iptv(
+        &self,
+        name: &str,
+        keeping: Option<IptvKeeping>,
+        now: u64,
+    ) -> AccountsResult<Option<IptvKeeping>> {
+        let keeping = match keeping {
+            None => None,
+            Some(mut keeping) => {
+                if let Some(source) = &keeping.source {
+                    keeping.source = Some(validate_iptv_source(source)?);
+                }
+                if keeping.favorites.len() > 512 {
+                    return Err(AccountsError::Policy(
+                        "too many favourites to keep".to_string(),
+                    ));
+                }
+                let mut seen = std::collections::BTreeSet::new();
+                keeping.favorites.retain(|key| {
+                    !key.is_empty() && key.len() <= 300 && seen.insert(key.clone())
+                });
+                Some(keeping)
+            }
+        };
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.iptv = keeping.clone();
+        let detail = if keeping.is_some() { "set" } else { "cleared" };
+        data.audit(now, "account.iptv_set", &name, &name, detail);
+        self.save(&data)?;
+        Ok(keeping)
+    }
+
     /// The centre's backup jewel: who holds this member's copy, whom
     /// this member holds for, and the last member-backup run recorded
     /// beside the accounts file (absent until the first run lands).
@@ -2043,6 +2170,86 @@ mod tests {
             );
         }
         assert!(store.pins("dame").is_empty(), "a refused map writes nothing");
+    }
+
+    #[test]
+    fn iptv_keeping_stands_and_follows_the_member() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        assert!(store.iptv("dame").is_none(), "no keeping until set down");
+        let keeping = IptvKeeping {
+            source: Some(serde_json::json!({
+                "kind": "xtream",
+                "server": "http://tv.example:8080/",
+                "username": "dame",
+                "password": "a-long-provider-password",
+                "extra": "must not ride along",
+            })),
+            favorites: vec!["live/101".to_string(), "vod/55".to_string(), "live/101".to_string()],
+        };
+        let saved = store.set_iptv("dame", Some(keeping), now).expect("set");
+        let saved = saved.expect("kept");
+        // The source is rebuilt from exactly its kind's fields, the
+        // server's trailing slash trimmed, favourites deduped.
+        assert_eq!(
+            saved.source,
+            Some(serde_json::json!({
+                "kind": "xtream",
+                "server": "http://tv.example:8080",
+                "username": "dame",
+                "password": "a-long-provider-password",
+            }))
+        );
+        assert_eq!(saved.favorites, vec!["live/101".to_string(), "vod/55".to_string()]);
+        assert_eq!(store.iptv("dame"), Some(saved));
+        assert!(store.iptv("nobody").is_none());
+        // Putting it down clears it whole.
+        let cleared = store.set_iptv("dame", None, now).expect("clear");
+        assert!(cleared.is_none());
+        assert!(store.iptv("dame").is_none());
+    }
+
+    #[test]
+    fn iptv_keeping_survives_a_store_reload() {
+        let (dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let keeping = IptvKeeping {
+            source: Some(serde_json::json!({"kind": "m3u", "url": "https://tv.example/list.m3u"})),
+            favorites: vec!["https://tv.example/stream/1".to_string()],
+        };
+        store.set_iptv("dame", Some(keeping.clone()), now).expect("set");
+        let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
+        assert_eq!(reloaded.iptv("dame"), Some(keeping));
+    }
+
+    #[test]
+    fn iptv_keeping_refuses_what_the_website_would_refuse() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let bad_sources = [
+            serde_json::json!({"kind": "m3u-text", "text": "#EXTM3U"}),
+            serde_json::json!({"kind": "xtream", "server": "http://user:pass@tv.example", "username": "d", "password": "p"}),
+            serde_json::json!({"kind": "xtream", "server": "ftp://tv.example", "username": "d", "password": "p"}),
+            serde_json::json!({"kind": "xtream", "server": "http://tv.example", "username": "d", "password": ""}),
+            serde_json::json!({"kind": "m3u", "url": "not an address"}),
+            serde_json::json!({"kind": "other"}),
+        ];
+        for source in bad_sources {
+            let keeping = IptvKeeping { source: Some(source), favorites: vec![] };
+            assert!(
+                store.set_iptv("dame", Some(keeping), now).is_err(),
+                "a source the website refuses is refused here"
+            );
+        }
+        let many = IptvKeeping {
+            source: None,
+            favorites: (0..513).map(|i| format!("live/{i}")).collect(),
+        };
+        assert!(store.set_iptv("dame", Some(many), now).is_err(), "the favourites bound stands");
+        assert!(store.iptv("dame").is_none(), "a refused keeping writes nothing");
     }
 
     #[test]

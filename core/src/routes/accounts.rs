@@ -46,6 +46,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/tongue", post(set_tongue))
         .route("/api/v1/accounts/layout", post(set_layout))
         .route("/api/v1/accounts/pins", post(set_pins))
+        .route("/api/v1/accounts/iptv", post(set_iptv))
         .route("/api/v1/accounts/invite", post(invite))
         .route("/api/v1/accounts/claim", post(claim))
         .with_state(state)
@@ -118,6 +119,11 @@ struct LayoutRequest {
 #[derive(Debug, Deserialize)]
 struct PinsRequest {
     pins: std::collections::BTreeMap<u32, String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct IptvRequest {
+    iptv: Option<crate::accounts::IptvKeeping>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -313,6 +319,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "carried": state.accounts.carried(&account_name),
         "layout": state.accounts.layout(&account_name),
         "pins": state.accounts.pins(&account_name),
+        "iptv": state.accounts.iptv(&account_name),
         "backup": state.accounts.backup_jewel(&account_name),
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
@@ -412,6 +419,26 @@ async fn set_pins(
         .set_pins(&account_name, request.pins, now)
         .map_err(fail)?;
     Ok(Json(json!({ "pins": saved })))
+}
+
+/// The member sets down their Channels keeping — their own IPTV
+/// source + favourites — on their own account, so every surface
+/// they sign in on finds their channels standing. The whole
+/// keeping rides in one answer and is validated whole by the
+/// store, in the website's own source shape. The answer is the
+/// saved keeping (null when put down).
+async fn set_iptv(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<IptvRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _) = session_member(&state, &headers, now)?;
+    let saved = state
+        .accounts
+        .set_iptv(&account_name, request.iptv, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "iptv": saved })))
 }
 
 async fn set_tongue(
