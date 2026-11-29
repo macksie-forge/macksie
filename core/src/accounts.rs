@@ -841,6 +841,29 @@ impl AccountsStore {
         Some((used, left))
     }
 
+    /// The member's invite circle: their inviter and everyone
+    /// they have invited — the invite tree's immediate
+    /// neighbourhood, in the order the accounts were made. This
+    /// is the whole of who may see the member's shared location
+    /// (see `crate::location`): the tree that carried them in,
+    /// and the people they carried. `None` when the name is not
+    /// an account.
+    pub fn invite_circle(&self, name: &str) -> Option<Vec<String>> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let account = data.account(&name)?;
+        let mut circle: Vec<String> = Vec::new();
+        if let Some(inviter) = &account.invited_by {
+            circle.push(inviter.clone());
+        }
+        for other in &data.accounts {
+            if other.invited_by.as_deref() == Some(name.as_str()) && other.name != name {
+                circle.push(other.name.clone());
+            }
+        }
+        Some(circle)
+    }
+
     /// Founder-assisted reset (brief §4.3): every session dies, the
     /// password is wiped, the account returns to `Pending`, and a fresh
     /// activation code is issued.
