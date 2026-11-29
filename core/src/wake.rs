@@ -66,6 +66,14 @@ pub fn wake_payload(latest_id: u64) -> String {
 /// ledger, behind the founder's own session.
 pub fn hunt_payload(case_id: u64) -> String {
     format!("hunt:{case_id}")
+/// The call wake: the word `call`, a colon, and the call's id.
+/// Same discipline as the Talk wake — no kind, no name, nothing
+/// about who is calling; the phone comes to the Core with its
+/// session to learn that. A phone that hears `call:` where it
+/// expected words loses nothing: the invitation stands in the
+/// Core for its whole ring window either way.
+pub fn call_payload(call_id: u64) -> String {
+    format!("call:{call_id}")
 }
 
 /// The Core's hand on the ntfy doorbell. Holds only the
@@ -110,10 +118,11 @@ impl WakePublisher {
         self.publish_payload(http, topic, &wake_payload(latest_id)).await;
     }
 
-    /// Knock once with a spoken payload — the Hunt's knock
-    /// rides the same doorbell as Talk's (see [`hunt_payload`]).
-    /// Same courtesy rules: fire-and-forget, logged and
-    /// forgotten on any failure.
+    /// Knock once with a spoken payload — the Hunt's
+    /// knock (see [`hunt_payload`]) and the call wake
+    /// (see [`call_payload`]) ride the same doorbell as
+    /// Talk's. Same courtesy rules: fire-and-forget,
+    /// logged and forgotten on any failure.
     pub async fn publish_payload(&self, http: &reqwest::Client, topic: &str, payload: &str) {
         let Some(base) = &self.base_url else {
             return;

@@ -32,6 +32,7 @@ pub mod ivy;
 pub mod kin;
 pub mod melee;
 pub mod mail;
+pub mod calls;
 pub mod messages;
 pub mod mesh;
 pub mod mrcp;

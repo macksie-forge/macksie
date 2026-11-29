@@ -37,6 +37,7 @@ pub mod mail;
 pub mod member_backup;
 pub mod mesh;
 pub mod message;
+pub mod calls;
 pub mod messages;
 pub mod table;
 pub mod wake;

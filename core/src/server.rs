@@ -144,6 +144,15 @@ pub(crate) struct AppState {
     /// configured ntfy when a Talk message lands. Built from
     /// `CoreConfig::wake_base_url` at bind; disabled when unset.
     pub(crate) wake: crate::wake::WakePublisher,
+    /// The Talk call store: invitations + signaling envelopes
+    /// between the two members (see `crate::calls`). Loaded here,
+    /// beside the Talk stores — a call is a Talk act.
+    pub(crate) calls: crate::calls::CallStore,
+    /// The house relay's coordinates + secret for issuing TURN
+    /// credentials (see `crate::calls::TurnServer`). Built at
+    /// bind from `CoreConfig`'s turn fields; `None` when the
+    /// house has no relay set.
+    pub(crate) turn: Option<crate::calls::TurnServer>,
     /// The member mail keys (see `crate::mail`): the Core reads and
     /// sends the members' letters on the kingdom's mail server with
     /// the key tied to each member's name. Loaded here, beside the
@@ -261,6 +270,31 @@ pub async fn bind(
         .map_err(|error| format!("Could not load mail keys store: {error}"))?;
     let table = crate::table::load_table_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Round Table store: {error}"))?;
+    let calls = crate::calls::load_call_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load Talk call store: {error}"))?;
+    // The house relay, if one is set: host + the shared secret,
+    // read once from its file. A relay that cannot be read is a
+    // house without one — logged plainly, never fatal: signaling
+    // and direct candidates still carry calls on the LAN.
+    let turn = match (&config.turn_host, &config.turn_secret_file) {
+        (Some(host), Some(secret_path)) => {
+            match std::fs::read_to_string(secret_path) {
+                Ok(secret) => Some(crate::calls::TurnServer::new(
+                    host.clone(),
+                    config.turn_port,
+                    config.turn_tls_port,
+                    secret.trim().to_string(),
+                )),
+                Err(error) => {
+                    eprintln!(
+                        "calls: could not read TURN secret file {secret_path} ({error}); calls will travel direct"
+                    );
+                    None
+                }
+            }
+        }
+        _ => None,
+    };
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
     let treasury = crate::value::load_value_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Treasury value catalog: {error}"))?;
@@ -340,6 +374,8 @@ pub async fn bind(
         seeds,
         talk_messages,
         talk_media,
+        calls,
+        turn,
         table,
         mail,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
@@ -645,6 +681,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::seeds::router(state.clone()))
         .merge(routes::boards::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
+        .merge(routes::calls::router(state.clone()))
         .merge(routes::mail::router(state.clone()))
         .merge(routes::table::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
@@ -705,6 +742,12 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   the accounts access token and acts only as that member, with
 ///   that member's own mail key (see `routes::mail`). Exact paths
 ///   only.
+/// - `/api/v1/talk/call`, `/api/v1/talk/call/respond`,
+///   `/api/v1/talk/call/signal`, `/api/v1/talk/call/ice` — the
+///   Talk calls: invitations, answers, signaling envelopes, and
+///   relay credentials; every handler resolves the member from
+///   the accounts access token and acts only as that member (see
+///   `routes::calls`). Exact paths only.
 /// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
 ///   `/api/v1/table/vote`, `/api/v1/table/mark`,
 ///   `/api/v1/table/appeal`, `/api/v1/table/appeal/vote` — the
@@ -733,6 +776,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/claim"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
+            | "/api/v1/talk/call"
+            | "/api/v1/talk/call/respond"
+            | "/api/v1/talk/call/signal"
+            | "/api/v1/talk/call/ice"
             | "/api/v1/mail"
             | "/api/v1/mail/read"
             | "/api/v1/mail/send"
@@ -1159,6 +1206,12 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-mail-test-{suffix}.json")),
             ),
             wake: crate::wake::WakePublisher::disabled(),
+            calls: crate::calls::CallStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-calls-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-signal-test-{suffix}.json")),
+            )
+            .expect("test call store"),
+            turn: None,
             calendar_store: CalendarStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-calendar-test-{suffix}.json")),
             )
@@ -1468,6 +1521,10 @@ mod tests {
             "/api/v1/seeds/some-seed-id/answer",
             "/api/v1/talk",
             "/api/v1/talk/media",
+            "/api/v1/talk/call",
+            "/api/v1/talk/call/respond",
+            "/api/v1/talk/call/signal",
+            "/api/v1/talk/call/ice",
             "/api/v1/boards",
             "/api/v1/boards/some-topic-id",
             "/api/v1/table",
@@ -1513,6 +1570,14 @@ mod tests {
             "/api/v1/accounts/invitex",
             "/api/v1/talk/media/extra",
             "/api/v1/talk/mediax",
+            "/api/v1/talk/call/extra",
+            "/api/v1/talk/callx",
+            "/api/v1/talk/call/respond/extra",
+            "/api/v1/talk/call/respondx",
+            "/api/v1/talk/call/signal/extra",
+            "/api/v1/talk/call/signalx",
+            "/api/v1/talk/call/ice/extra",
+            "/api/v1/talk/call/icex",
             "/api/v1/boardsx",
             "/api/v1/table/extra",
             "/api/v1/tablex",
