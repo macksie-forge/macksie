@@ -141,6 +141,38 @@ pub struct CoreConfig {
     /// while the phone is already looking, exactly as before.
     #[serde(default)]
     pub wake_base_url: Option<String>,
+
+    /// Calls (voice/video, RESEARCH-REFRESH §1.3): the house
+    /// relay's host — the coturn on OVH (`turn.macksie.com`).
+    /// Unset (the default) means the house has no relay: the
+    /// Core still passes call invitations and signaling, and the
+    /// phones travel on direct ICE candidates only — the whole
+    /// story on one LAN, an honest limit across the internet.
+    #[serde(default)]
+    pub turn_host: Option<String>,
+
+    /// The relay's STUN/TURN port (plain UDP/TCP).
+    #[serde(default = "default_turn_port")]
+    pub turn_port: u16,
+
+    /// The relay's TURN-over-TLS port.
+    #[serde(default = "default_turn_tls_port")]
+    pub turn_tls_port: u16,
+
+    /// Path to the file holding the relay's shared secret — the
+    /// secret itself never sits in this config, and the Core
+    /// reads the file once at bind. Credentials issued to phones
+    /// are HMACs under it, good for an hour (see `crate::calls`).
+    #[serde(default)]
+    pub turn_secret_file: Option<String>,
+}
+
+fn default_turn_port() -> u16 {
+    3478
+}
+
+fn default_turn_tls_port() -> u16 {
+    5349
 }
 
 fn default_listen_address() -> String {
@@ -214,6 +246,10 @@ impl Default for CoreConfig {
             backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
             backup_member_name: None,
             wake_base_url: None,
+            turn_host: None,
+            turn_port: default_turn_port(),
+            turn_tls_port: default_turn_tls_port(),
+            turn_secret_file: None,
         }
     }
 }

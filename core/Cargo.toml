@@ -24,6 +24,8 @@ uuid = { version = "1.24.0", features = ["v4", "serde"] }
 
 blake3 = "1.8.2"
 sha2 = "0.11.0"
+hmac = "0.12"
+sha1 = "0.10"
 ring = "0.17.14"
 aes-gcm = "0.10.3"
 argon2 = "0.5.3"
