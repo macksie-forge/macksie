@@ -53,5 +53,6 @@ pub mod signup;
 pub mod system;
 pub mod table;
 pub mod shops;
+pub mod library;
 
 pub mod patronage;

@@ -24,6 +24,7 @@ pub mod federation;
 pub mod files;
 pub mod game;
 pub mod shop;
+pub mod library;
 pub mod glass;
 pub mod governance;
 pub mod guild;

@@ -1,0 +1,1237 @@
+//! THE LIBRARY (PHOTOS-AND-FILES.md): the node's own shelves —
+//! the pictures root and the files root, two plain folders of
+//! plain files — served to the node's members as one Library.
+//! Files that arrive through the app land inside the roots, so
+//! the node's own sync carries them onward; the app is a face
+//! over the sync, never a second silo.
+//!
+//! The index is a metadata scan of each lit root, held in
+//! memory: it rebuilds at boot, on the rescan road, and grows
+//! by one entry on every upload. Albums and labels — the
+//! members' own words about the files — rest in
+//! `library-keepings.json` (0600) in the state dir, never in
+//! the synced folders themselves.
+//!
+//! EXIF stripping lives here, at the door (§1, Teddy Quest
+//! law): a JPEG loses its APP1 (EXIF + XMP) and COM segments, a
+//! PNG loses its `eXIf`/`tEXt`/`zTXt`/`iTXt` chunks, everything
+//! else passes byte-identical, and a malformed strippable image
+//! is refused whole — never stored half-stripped. The stripping
+//! is hand-rolled segment/chunk surgery so the rest of the
+//! image passes through byte-exact.
+
+use crate::{
+    config::CoreConfig,
+    paths::{state_dir, write_private_file_atomic},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+
+pub const KEEPINGS_FILE: &str = "library-keepings.json";
+
+/// The upload caps (§2): a picture may be 100 MiB, a file 2 GiB.
+pub const PICTURES_UPLOAD_CAP: u64 = 100 * 1024 * 1024;
+pub const FILES_UPLOAD_CAP: u64 = 2 * 1024 * 1024 * 1024;
+
+/// The plain words an unlit shelf is answered with (§0).
+pub const UNLIT_WORDS: &str = "This shelf is not set on this house yet.";
+
+/// One of the Library's two shelves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Shelf {
+    Pictures,
+    Files,
+}
+
+impl Shelf {
+    pub fn parse(raw: &str) -> Option<Shelf> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "pictures" => Some(Shelf::Pictures),
+            "files" => Some(Shelf::Files),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Shelf::Pictures => "pictures",
+            Shelf::Files => "files",
+        }
+    }
+
+    pub fn upload_cap(&self) -> u64 {
+        match self {
+            Shelf::Pictures => PICTURES_UPLOAD_CAP,
+            Shelf::Files => FILES_UPLOAD_CAP,
+        }
+    }
+}
+
+/// One file in the index: root-relative `/`-joined path, name,
+/// size, modification time (unix seconds), and kind by
+/// extension (§2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LibEntry {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
+    pub modified: u64,
+    pub kind: &'static str,
+}
+
+pub fn kind_for(name: &str) -> &'static str {
+    let extension = name
+        .rsplit('.')
+        .next()
+        .filter(|_| name.contains('.'))
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match extension.as_str() {
+        "jpg" | "jpeg" | "png" | "gif" | "webp" | "heic" | "bmp" => "image",
+        "mp4" | "mov" | "mkv" | "webm" | "ts" | "m4v" => "video",
+        "mp3" | "m4a" | "ogg" | "opus" | "wav" | "flac" => "audio",
+        _ => "other",
+    }
+}
+
+/// A hand-made album: a name and the pictures paths gathered
+/// under it (§2).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Album {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub paths: Vec<String>,
+}
+
+impl Album {
+    fn to_json(&self) -> Value {
+        json!({ "id": self.id, "name": self.name, "paths": self.paths })
+    }
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct Keepings {
+    #[serde(default)]
+    albums: Vec<Album>,
+    /// `"shelf:path"` → the member's labels for that entry.
+    #[serde(default)]
+    labels: HashMap<String, Vec<String>>,
+}
+
+/// The Library store: the two roots, the in-memory index, and
+/// the keepings (albums + labels).
+pub struct LibraryStore {
+    pictures_root: Option<PathBuf>,
+    files_root: Option<PathBuf>,
+    index: Mutex<HashMap<Shelf, Vec<LibEntry>>>,
+    keepings: Mutex<Keepings>,
+    keepings_path: Option<PathBuf>,
+    temp_dir: PathBuf,
+}
+
+fn lit_root(raw: Option<&String>) -> Option<PathBuf> {
+    let path = PathBuf::from(raw?);
+    if path.is_dir() {
+        path.canonicalize().ok().or(Some(path))
+    } else {
+        None
+    }
+}
+
+pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> LibraryStore {
+    let pictures_root = lit_root(config.library_pictures_dir.as_ref());
+    let files_root = lit_root(config.library_files_dir.as_ref());
+    if config.library_pictures_dir.is_some() && pictures_root.is_none() {
+        eprintln!(
+            "library: the pictures shelf is not set — {} does not stand",
+            config.library_pictures_dir.as_deref().unwrap_or("")
+        );
+    }
+    if config.library_files_dir.is_some() && files_root.is_none() {
+        eprintln!(
+            "library: the files shelf is not set — {} does not stand",
+            config.library_files_dir.as_deref().unwrap_or("")
+        );
+    }
+    let (keepings, keepings_path, temp_dir) = match state_dir(base_dir) {
+        Ok(dir) => {
+            let path = dir.join(KEEPINGS_FILE);
+            let keepings = if path.exists() {
+                std::fs::read(&path)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<Keepings>(&bytes).ok())
+                    .unwrap_or_else(|| {
+                        eprintln!(
+                            "library: {} would not read — albums and labels start empty",
+                            path.display()
+                        );
+                        Keepings::default()
+                    })
+            } else {
+                Keepings::default()
+            };
+            (keepings, Some(path), dir)
+        }
+        Err(_) => (Keepings::default(), None, std::env::temp_dir()),
+    };
+    let store = LibraryStore {
+        pictures_root,
+        files_root,
+        index: Mutex::new(HashMap::new()),
+        keepings: Mutex::new(keepings),
+        keepings_path,
+        temp_dir,
+    };
+    store.rescan();
+    store
+}
+
+impl LibraryStore {
+    pub fn root(&self, shelf: Shelf) -> Option<&Path> {
+        match shelf {
+            Shelf::Pictures => self.pictures_root.as_deref(),
+            Shelf::Files => self.files_root.as_deref(),
+        }
+    }
+
+    pub fn is_lit(&self, shelf: Shelf) -> bool {
+        self.root(shelf).is_some()
+    }
+
+    /// Where an upload's bytes rest while they stream in.
+    pub fn new_upload_temp(&self) -> PathBuf {
+        self.temp_dir
+            .join(format!("library-upload-{}.tmp", uuid::Uuid::new_v4()))
+    }
+
+    // ----- the index -----
+
+    /// Rebuild the whole index from the roots (boot, rescan).
+    pub fn rescan(&self) {
+        let mut fresh = HashMap::new();
+        for shelf in [Shelf::Pictures, Shelf::Files] {
+            if let Some(root) = self.root(shelf) {
+                let mut entries = Vec::new();
+                scan_dir(root, root, &mut entries);
+                entries.sort_by(|a, b| a.path.cmp(&b.path));
+                fresh.insert(shelf, entries);
+            }
+        }
+        if let Ok(mut index) = self.index.lock() {
+            *index = fresh;
+        }
+    }
+
+    fn entries(&self, shelf: Shelf) -> Vec<LibEntry> {
+        self.index
+            .lock()
+            .map(|index| index.get(&shelf).cloned().unwrap_or_default())
+            .unwrap_or_default()
+    }
+
+    fn labels_for(&self, shelf: Shelf, path: &str) -> Vec<String> {
+        let key = format!("{}:{path}", shelf.as_str());
+        self.keepings
+            .lock()
+            .map(|keepings| keepings.labels.get(&key).cloned().unwrap_or_default())
+            .unwrap_or_default()
+    }
+
+    fn entry_json(&self, shelf: Shelf, entry: &LibEntry) -> Value {
+        json!({
+            "path": entry.path,
+            "name": entry.name,
+            "size": entry.size,
+            "modified": entry.modified,
+            "kind": entry.kind,
+            "labels": self.labels_for(shelf, &entry.path),
+        })
+    }
+
+    /// `GET /api/v1/library`: each shelf's standing — lit, with
+    /// its count and byte total, or honestly unlit.
+    pub fn summary_json(&self) -> Value {
+        let shelf_json = |shelf: Shelf| -> Value {
+            if !self.is_lit(shelf) {
+                return json!({ "lit": false });
+            }
+            let entries = self.entries(shelf);
+            let bytes: u64 = entries.iter().map(|entry| entry.size).sum();
+            json!({ "lit": true, "count": entries.len(), "bytes": bytes })
+        };
+        json!({
+            "pictures": shelf_json(Shelf::Pictures),
+            "files": shelf_json(Shelf::Files),
+        })
+    }
+
+    /// The pictures shelf as a timeline (modified desc), with
+    /// the member's words searched (`q` over name, folder, and
+    /// labels) and an album's gathering applied when one is
+    /// named. Returns the page and the full count.
+    pub fn photos(
+        &self,
+        offset: usize,
+        limit: usize,
+        q: &str,
+        album_paths: Option<&[String]>,
+    ) -> (Vec<Value>, usize) {
+        let needle = q.trim().to_ascii_lowercase();
+        let mut matched: Vec<LibEntry> = self
+            .entries(Shelf::Pictures)
+            .into_iter()
+            .filter(|entry| {
+                if let Some(paths) = album_paths {
+                    if !paths.iter().any(|path| path == &entry.path) {
+                        return false;
+                    }
+                }
+                if needle.is_empty() {
+                    return true;
+                }
+                if entry.name.to_ascii_lowercase().contains(&needle) {
+                    return true;
+                }
+                let folder = entry.path.rsplit_once('/').map(|(f, _)| f).unwrap_or("");
+                if folder.to_ascii_lowercase().contains(&needle) {
+                    return true;
+                }
+                self.labels_for(Shelf::Pictures, &entry.path)
+                    .iter()
+                    .any(|label| label.to_ascii_lowercase().contains(&needle))
+            })
+            .collect();
+        matched.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.path.cmp(&b.path)));
+        let total = matched.len();
+        let page = matched
+            .into_iter()
+            .skip(offset)
+            .take(limit)
+            .map(|entry| self.entry_json(Shelf::Pictures, &entry))
+            .collect();
+        (page, total)
+    }
+
+    /// One folder of the files shelf: its folders first (each
+    /// with its file count as its size), then its files newest
+    /// first (§2). `folder` is root-relative; empty is the root.
+    pub fn files_listing(&self, folder: &str) -> Result<(Vec<Value>, usize), String> {
+        let root = self
+            .root(Shelf::Files)
+            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let folder = clean_folder(folder)?;
+        // The folder must stand inside the root (a symlink may
+        // not carry the listing out of the house).
+        let on_disk = if folder.is_empty() {
+            root.to_path_buf()
+        } else {
+            root.join(&folder)
+        };
+        let canonical = on_disk
+            .canonicalize()
+            .map_err(|_| "No such folder on that shelf.".to_string())?;
+        if !canonical.starts_with(root) || !canonical.is_dir() {
+            return Err("No such folder on that shelf.".to_string());
+        }
+        let prefix = if folder.is_empty() {
+            String::new()
+        } else {
+            format!("{folder}/")
+        };
+        let entries = self.entries(Shelf::Files);
+        let mut folder_counts: HashMap<String, (String, u64, u64)> = HashMap::new();
+        let mut files: Vec<LibEntry> = Vec::new();
+        for entry in &entries {
+            let Some(rest) = entry.path.strip_prefix(&prefix) else {
+                continue;
+            };
+            match rest.split_once('/') {
+                Some((head, _)) => {
+                    let slot = folder_counts
+                        .entry(head.to_string())
+                        .or_insert_with(|| (format!("{prefix}{head}"), 0, 0));
+                    slot.1 += 1;
+                    slot.2 = slot.2.max(entry.modified);
+                }
+                None => files.push(entry.clone()),
+            }
+        }
+        let mut folders: Vec<(String, String, u64, u64)> = folder_counts
+            .into_iter()
+            .map(|(name, (path, count, modified))| (name, path, count, modified))
+            .collect();
+        folders.sort_by(|a, b| a.0.to_ascii_lowercase().cmp(&b.0.to_ascii_lowercase()));
+        files.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.path.cmp(&b.path)));
+        let mut items: Vec<Value> = Vec::new();
+        for (name, path, count, modified) in folders {
+            items.push(json!({
+                "path": path,
+                "name": name,
+                "size": count,
+                "modified": modified,
+                "kind": "other",
+                "folder": true,
+                "labels": [],
+            }));
+        }
+        for entry in &files {
+            items.push(self.entry_json(Shelf::Files, entry));
+        }
+        let total = items.len();
+        Ok((items, total))
+    }
+
+    /// The bytes road's gate (§2): the path must name an indexed
+    /// entry and canonicalize inside the shelf's root. Anything
+    /// else is refused in plain words.
+    pub fn resolve_bytes(&self, shelf: Shelf, rel: &str) -> Result<PathBuf, String> {
+        let root = self
+            .root(shelf)
+            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let rel = rel.trim();
+        if rel.is_empty() || rel.starts_with('/') || rel.contains('\\') {
+            return Err("That path steps outside the shelf.".to_string());
+        }
+        if !self
+            .entries(shelf)
+            .iter()
+            .any(|entry| entry.path == rel)
+        {
+            return Err("No such file stands on that shelf.".to_string());
+        }
+        let canonical = root
+            .join(rel)
+            .canonicalize()
+            .map_err(|_| "No such file stands on that shelf.".to_string())?;
+        if !canonical.starts_with(root) || !canonical.is_file() {
+            return Err("That path steps outside the shelf.".to_string());
+        }
+        Ok(canonical)
+    }
+
+    // ----- albums + labels (the keepings) -----
+
+    fn save_keepings(&self, keepings: &Keepings) -> Result<(), String> {
+        let Some(path) = &self.keepings_path else {
+            return Ok(());
+        };
+        let text = serde_json::to_string_pretty(keepings)
+            .map_err(|error| format!("Could not serialize the library keepings: {error}"))?;
+        write_private_file_atomic(path, format!("{text}\n"))
+    }
+
+    pub fn albums(&self) -> Vec<Value> {
+        self.keepings
+            .lock()
+            .map(|keepings| keepings.albums.iter().map(Album::to_json).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn album_paths(&self, album_id: &str) -> Result<Vec<String>, String> {
+        let keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        keepings
+            .albums
+            .iter()
+            .find(|album| album.id == album_id)
+            .map(|album| album.paths.clone())
+            .ok_or_else(|| "No album stands under that name.".to_string())
+    }
+
+    pub fn make_album(&self, name: &str) -> Result<Value, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("An album needs a name.".to_string());
+        }
+        if name.chars().count() > 80 {
+            return Err("An album's name is at most 80 letters.".to_string());
+        }
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        let album = Album {
+            id: uuid::Uuid::new_v4().to_string(),
+            name: name.to_string(),
+            paths: Vec::new(),
+        };
+        keepings.albums.push(album.clone());
+        self.save_keepings(&keepings)?;
+        Ok(album.to_json())
+    }
+
+    pub fn album_add(&self, album_id: &str, path: &str) -> Result<Value, String> {
+        // An album gathers pictures: the path must stand on the
+        // pictures shelf.
+        if !self
+            .entries(Shelf::Pictures)
+            .iter()
+            .any(|entry| entry.path == path)
+        {
+            return Err("No such picture stands in the library.".to_string());
+        }
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        let album = keepings
+            .albums
+            .iter_mut()
+            .find(|album| album.id == album_id)
+            .ok_or_else(|| "No album stands under that name.".to_string())?;
+        if !album.paths.iter().any(|held| held == path) {
+            album.paths.push(path.to_string());
+        }
+        let answer = album.to_json();
+        self.save_keepings(&keepings)?;
+        Ok(answer)
+    }
+
+    pub fn album_remove(&self, album_id: &str, path: &str) -> Result<Value, String> {
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        let album = keepings
+            .albums
+            .iter_mut()
+            .find(|album| album.id == album_id)
+            .ok_or_else(|| "No album stands under that name.".to_string())?;
+        album.paths.retain(|held| held != path);
+        let answer = album.to_json();
+        self.save_keepings(&keepings)?;
+        Ok(answer)
+    }
+
+    pub fn album_drop(&self, album_id: &str) -> Result<(), String> {
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        let before = keepings.albums.len();
+        keepings.albums.retain(|album| album.id != album_id);
+        if keepings.albums.len() == before {
+            return Err("No album stands under that name.".to_string());
+        }
+        self.save_keepings(&keepings)
+    }
+
+    /// Set the whole label set for one entry (§2). The entry
+    /// must stand on the named shelf.
+    pub fn set_labels(
+        &self,
+        shelf: Shelf,
+        path: &str,
+        labels: Vec<String>,
+    ) -> Result<Vec<String>, String> {
+        if !self.entries(shelf).iter().any(|entry| entry.path == path) {
+            return Err("No such file stands on that shelf.".to_string());
+        }
+        let mut cleaned: Vec<String> = Vec::new();
+        for label in labels {
+            let label = label.trim().to_string();
+            if label.is_empty() {
+                continue;
+            }
+            if label.chars().count() > 60 {
+                return Err("A label is at most 60 letters.".to_string());
+            }
+            if !cleaned.contains(&label) {
+                cleaned.push(label);
+            }
+        }
+        if cleaned.len() > 20 {
+            return Err("One picture carries at most 20 labels.".to_string());
+        }
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        let key = format!("{}:{path}", shelf.as_str());
+        if cleaned.is_empty() {
+            keepings.labels.remove(&key);
+        } else {
+            keepings.labels.insert(key, cleaned.clone());
+        }
+        self.save_keepings(&keepings)?;
+        Ok(cleaned)
+    }
+
+    // ----- uploads -----
+
+    /// Place a streamed upload (§2): strip it at the door when
+    /// it is a picture (§1), land it in `folder` when one is
+    /// named and stands inside the root, else in
+    /// `Inbox/<yyyy-mm>`; never overwrite — a collision earns
+    /// ` (2)`, ` (3)`… Returns (root-relative path, size,
+    /// stripped word).
+    pub fn finish_upload(
+        &self,
+        shelf: Shelf,
+        name: &str,
+        folder: Option<&str>,
+        temp: &Path,
+        now: u64,
+    ) -> Result<(String, u64, &'static str), String> {
+        let root = self
+            .root(shelf)
+            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let name = clean_upload_name(name)?;
+        // §1: the strip happens before the bytes rest.
+        let stripped = if shelf == Shelf::Pictures {
+            strip_picture_file(temp, &name)?
+        } else {
+            "not-applicable"
+        };
+        let landing = match folder {
+            Some(folder) if !folder.trim().is_empty() => clean_folder(folder)?,
+            _ => format!("Inbox/{}", year_month(now)),
+        };
+        let dir = if landing.is_empty() {
+            root.to_path_buf()
+        } else {
+            root.join(&landing)
+        };
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| format!("The landing folder would not open: {error}"))?;
+        let canonical_dir = dir
+            .canonicalize()
+            .map_err(|_| "That folder steps outside the shelf.".to_string())?;
+        if !canonical_dir.starts_with(root) {
+            return Err("That folder steps outside the shelf.".to_string());
+        }
+        let final_name = collision_free_name(&dir, &name);
+        let dest = dir.join(&final_name);
+        if std::fs::rename(temp, &dest).is_err() {
+            // The temp dir and the root may live on different
+            // disks; a copy is the same landing, honestly made.
+            std::fs::copy(temp, &dest)
+                .map_err(|error| format!("The upload would not land: {error}"))?;
+            let _ = std::fs::remove_file(temp);
+        }
+        let metadata = std::fs::metadata(&dest)
+            .map_err(|error| format!("The landed upload would not speak: {error}"))?;
+        let rel = if landing.is_empty() {
+            final_name.clone()
+        } else {
+            format!("{landing}/{final_name}")
+        };
+        let entry = LibEntry {
+            path: rel.clone(),
+            name: final_name,
+            size: metadata.len(),
+            modified: metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0),
+            kind: kind_for(&rel),
+        };
+        if let Ok(mut index) = self.index.lock() {
+            let entries = index.entry(shelf).or_default();
+            entries.retain(|held| held.path != entry.path);
+            entries.push(entry);
+        }
+        Ok((rel, metadata.len(), stripped))
+    }
+}
+
+/// One shelf's recursive scan (§2): dot-directories and
+/// `.stversions` are skipped, as are Syncthing's temp files.
+fn scan_dir(root: &Path, dir: &Path, out: &mut Vec<LibEntry>) {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in read.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let path = entry.path();
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            if name.starts_with('.') {
+                continue;
+            }
+            scan_dir(root, &path, out);
+        } else if file_type.is_file() {
+            if name.starts_with(".syncthing.") {
+                continue;
+            }
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            let rel = path
+                .strip_prefix(root)
+                .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_else(|_| name.clone());
+            out.push(LibEntry {
+                path: rel,
+                name,
+                size: metadata.len(),
+                modified: metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0),
+                kind: kind_for(&path.to_string_lossy()),
+            });
+        }
+    }
+}
+
+/// A folder named on a road must stay a plain relative folder:
+/// no leading slash, no `..`, no empty or dotted steps.
+fn clean_folder(folder: &str) -> Result<String, String> {
+    let folder = folder.trim().trim_matches('/');
+    if folder.is_empty() {
+        return Ok(String::new());
+    }
+    if folder.contains('\\') || folder.contains('\0') {
+        return Err("That folder steps outside the shelf.".to_string());
+    }
+    let mut parts = Vec::new();
+    for part in folder.split('/') {
+        if part.is_empty() || part == "." || part == ".." || part.starts_with('.') {
+            return Err("That folder steps outside the shelf.".to_string());
+        }
+        parts.push(part);
+    }
+    Ok(parts.join("/"))
+}
+
+/// An upload's name is a plain file name — never a path.
+fn clean_upload_name(name: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty()
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains('\0')
+        || name == "."
+        || name == ".."
+        || name.starts_with('.')
+    {
+        return Err("That name cannot stand on a shelf.".to_string());
+    }
+    if name.chars().count() > 200 {
+        return Err("That name is longer than a shelf allows.".to_string());
+    }
+    Ok(name.to_string())
+}
+
+/// `name`, or `name (2)`, `name (3)`… — an upload never
+/// overwrites (§2). The number rides before the extension.
+fn collision_free_name(dir: &Path, name: &str) -> String {
+    if !dir.join(name).exists() {
+        return name.to_string();
+    }
+    let (stem, extension) = match name.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() => {
+            (stem.to_string(), format!(".{extension}"))
+        }
+        _ => (name.to_string(), String::new()),
+    };
+    for n in 2..u64::MAX {
+        let candidate = format!("{stem} ({n}){extension}");
+        if !dir.join(&candidate).exists() {
+            return candidate;
+        }
+    }
+    name.to_string()
+}
+
+/// `<yyyy-mm>` for the Inbox landing, from unix seconds — the
+/// civil calendar worked by hand (Howard Hinnant's algorithm),
+/// so the Core grows no date dependency for one folder name.
+fn year_month(now: u64) -> String {
+    let days = (now / 86_400) as i64 + 719_468;
+    let era = if days >= 0 { days } else { days - 146_096 } / 146_097;
+    let day_of_era = days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let month = if month_prime < 10 {
+        month_prime + 3
+    } else {
+        month_prime - 9
+    };
+    let year = if month <= 2 { year + 1 } else { year };
+    format!("{year:04}-{month:02}")
+}
+
+// ----- §1: EXIF stripping at entry, built first -----
+
+/// What the strip did, in the upload answer's own words (§1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StripOutcome {
+    /// Metadata stood there and is gone.
+    Stripped,
+    /// A strippable kind, but no metadata stood in it.
+    NoMetadata,
+    /// Not a kind the door strips; the bytes passed untouched.
+    NotApplicable,
+}
+
+impl StripOutcome {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            StripOutcome::Stripped => "yes",
+            StripOutcome::NoMetadata => "no-metadata",
+            StripOutcome::NotApplicable => "not-applicable",
+        }
+    }
+}
+
+/// Strip a picture's bytes in memory, by extension. JPEG and
+/// PNG are the strippable kinds; anything else passes through
+/// untouched and says so. A malformed JPEG/PNG is refused
+/// whole — the caller stores nothing.
+pub fn strip_image_bytes(name: &str, bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
+    let lower = name.to_ascii_lowercase();
+    if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+        let (out, changed) = strip_jpeg(bytes)?;
+        Ok((
+            out,
+            if changed {
+                StripOutcome::Stripped
+            } else {
+                StripOutcome::NoMetadata
+            },
+        ))
+    } else if lower.ends_with(".png") {
+        let (out, changed) = strip_png(bytes)?;
+        Ok((
+            out,
+            if changed {
+                StripOutcome::Stripped
+            } else {
+                StripOutcome::NoMetadata
+            },
+        ))
+    } else {
+        Ok((bytes.to_vec(), StripOutcome::NotApplicable))
+    }
+}
+
+/// Strip one picture resting in a temp file; rewrites the file
+/// only when something was actually removed.
+fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
+    let bytes = std::fs::read(temp)
+        .map_err(|error| format!("The upload would not read back: {error}"))?;
+    let (stripped, outcome) = strip_image_bytes(name, &bytes)?;
+    if outcome == StripOutcome::Stripped {
+        std::fs::write(temp, &stripped)
+            .map_err(|error| format!("The stripped picture would not rest: {error}"))?;
+    }
+    Ok(outcome.as_str())
+}
+
+/// JPEG surgery: walk the segments before the scan data; drop
+/// APP1 (0xE1 — EXIF + XMP) and COM (0xFE); pass every other
+/// segment and all of the image data through byte-identical.
+/// Anything that does not parse as whole segments is refused.
+fn strip_jpeg(bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
+    const REFUSAL: &str =
+        "That picture is not whole enough to strip safely, so it was not kept.";
+    if bytes.len() < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return Err(REFUSAL.to_string());
+    }
+    let mut out = Vec::with_capacity(bytes.len());
+    out.extend_from_slice(&bytes[..2]);
+    let mut pos = 2usize;
+    let mut changed = false;
+    loop {
+        // A marker: 0xFF, any padding 0xFFs, then the marker byte.
+        if pos + 1 >= bytes.len() || bytes[pos] != 0xFF {
+            return Err(REFUSAL.to_string());
+        }
+        let mut marker_at = pos + 1;
+        while marker_at < bytes.len() && bytes[marker_at] == 0xFF {
+            marker_at += 1;
+        }
+        if marker_at >= bytes.len() {
+            return Err(REFUSAL.to_string());
+        }
+        let marker = bytes[marker_at];
+        if marker == 0x00 || marker == 0xD8 {
+            return Err(REFUSAL.to_string());
+        }
+        if marker == 0xDA {
+            // Start of scan: the rest is image data, untouched.
+            out.extend_from_slice(&bytes[pos..]);
+            return Ok((out, changed));
+        }
+        if marker == 0xD9 {
+            // End of image.
+            out.extend_from_slice(&bytes[pos..]);
+            return Ok((out, changed));
+        }
+        if marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            // Standalone markers carry no length.
+            out.extend_from_slice(&bytes[pos..=marker_at]);
+            pos = marker_at + 1;
+            continue;
+        }
+        // A length-bearing segment: two length bytes (counting
+        // themselves) then the payload.
+        if marker_at + 3 > bytes.len() {
+            return Err(REFUSAL.to_string());
+        }
+        let length = u16::from_be_bytes([bytes[marker_at + 1], bytes[marker_at + 2]]) as usize;
+        if length < 2 {
+            return Err(REFUSAL.to_string());
+        }
+        let end = marker_at + 1 + length;
+        if end > bytes.len() {
+            return Err(REFUSAL.to_string());
+        }
+        if marker == 0xE1 || marker == 0xFE {
+            changed = true;
+        } else {
+            out.extend_from_slice(&bytes[pos..end]);
+        }
+        pos = end;
+    }
+}
+
+/// PNG surgery: walk the chunks; drop `eXIf`, `tEXt`, `zTXt`,
+/// and `iTXt`; pass every other chunk (and anything after
+/// IEND) through byte-identical. A truncated chunk is refused.
+fn strip_png(bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
+    const REFUSAL: &str =
+        "That picture is not whole enough to strip safely, so it was not kept.";
+    const SIGNATURE: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    if bytes.len() < 8 || bytes[..8] != SIGNATURE {
+        return Err(REFUSAL.to_string());
+    }
+    let mut out = Vec::with_capacity(bytes.len());
+    out.extend_from_slice(&SIGNATURE);
+    let mut pos = 8usize;
+    let mut changed = false;
+    loop {
+        if pos + 8 > bytes.len() {
+            return Err(REFUSAL.to_string());
+        }
+        let length =
+            u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+                as usize;
+        let kind = &bytes[pos + 4..pos + 8];
+        let end = pos + 8 + length + 4; // header + data + CRC
+        if end > bytes.len() {
+            return Err(REFUSAL.to_string());
+        }
+        let drop = matches!(kind, b"eXIf" | b"tEXt" | b"zTXt" | b"iTXt");
+        if drop {
+            changed = true;
+        } else {
+            out.extend_from_slice(&bytes[pos..end]);
+        }
+        let was_iend = kind == b"IEND";
+        pos = end;
+        if was_iend {
+            out.extend_from_slice(&bytes[pos..]);
+            return Ok((out, changed));
+        }
+    }
+}
+
+/// The content type the bytes road speaks for a name, by
+/// extension; the unknown is honestly an octet stream.
+pub fn content_type_for(name: &str) -> &'static str {
+    let extension = name
+        .rsplit('.')
+        .next()
+        .filter(|_| name.contains('.'))
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match extension.as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "heic" => "image/heic",
+        "bmp" => "image/bmp",
+        "mp4" => "video/mp4",
+        "mov" => "video/quicktime",
+        "mkv" => "video/x-matroska",
+        "webm" => "video/webm",
+        "ts" => "video/mp2t",
+        "m4v" => "video/x-m4v",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "ogg" => "audio/ogg",
+        "opus" => "audio/opus",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        "pdf" => "application/pdf",
+        "txt" => "text/plain",
+        "md" => "text/markdown",
+        "json" => "application/json",
+        "zip" => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    /// A synthetic JPEG: SOI, an APP0, an APP1 carrying a fake
+    /// EXIF header, a COM, a DQT-ish segment, then SOS + scan
+    /// bytes + EOI (the tail after SOS is never parsed).
+    fn jpeg_with_metadata() -> (Vec<u8>, Vec<u8>) {
+        let mut full = vec![0xFF, 0xD8];
+        let mut clean = vec![0xFF, 0xD8];
+        let segment = |marker: u8, payload: &[u8]| -> Vec<u8> {
+            let mut seg = vec![0xFF, marker];
+            seg.extend_from_slice(&((payload.len() + 2) as u16).to_be_bytes());
+            seg.extend_from_slice(payload);
+            seg
+        };
+        let app0 = segment(0xE0, b"JFIF\0");
+        full.extend_from_slice(&app0);
+        clean.extend_from_slice(&app0);
+        full.extend_from_slice(&segment(0xE1, b"Exif\0\0GPSDATA"));
+        full.extend_from_slice(&segment(0xFE, b"a comment"));
+        let dqt = segment(0xDB, &[7u8; 16]);
+        full.extend_from_slice(&dqt);
+        clean.extend_from_slice(&dqt);
+        let tail = [0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9];
+        full.extend_from_slice(&tail);
+        clean.extend_from_slice(&tail);
+        (full, clean)
+    }
+
+    #[test]
+    fn jpeg_strip_removes_app1_and_com_byte_exact() {
+        let (full, clean) = jpeg_with_metadata();
+        let (out, outcome) = strip_image_bytes("photo.jpg", &full).expect("strip");
+        assert_eq!(outcome, StripOutcome::Stripped);
+        assert_eq!(out, clean, "everything else passes byte-identical");
+    }
+
+    #[test]
+    fn jpeg_without_metadata_reports_no_metadata() {
+        let (_, clean) = jpeg_with_metadata();
+        let (out, outcome) = strip_image_bytes("photo.jpeg", &clean).expect("strip");
+        assert_eq!(outcome, StripOutcome::NoMetadata);
+        assert_eq!(out, clean);
+    }
+
+    #[test]
+    fn malformed_jpeg_is_refused_whole() {
+        // APP1 promises 40 bytes; the file ends long before.
+        let bad = [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x28, b'E', b'x'];
+        assert!(strip_image_bytes("photo.jpg", &bad).is_err());
+        // Not a JPEG at all.
+        assert!(strip_image_bytes("photo.jpg", b"plain text").is_err());
+        // Truncated before any scan.
+        assert!(strip_image_bytes("photo.jpg", &[0xFF, 0xD8, 0xFF]).is_err());
+    }
+
+    fn png_chunk(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut chunk = Vec::new();
+        chunk.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        chunk.extend_from_slice(kind);
+        chunk.extend_from_slice(payload);
+        chunk.extend_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF]); // CRC rides along
+        chunk
+    }
+
+    #[test]
+    fn png_strip_removes_metadata_chunks_byte_exact() {
+        let signature = [137, 80, 78, 71, 13, 10, 26, 10];
+        let ihdr = png_chunk(b"IHDR", &[0u8; 13]);
+        let idat = png_chunk(b"IDAT", &[1, 2, 3, 4]);
+        let iend = png_chunk(b"IEND", &[]);
+        let mut full = signature.to_vec();
+        full.extend_from_slice(&ihdr);
+        full.extend_from_slice(&png_chunk(b"eXIf", &[9; 20]));
+        full.extend_from_slice(&png_chunk(b"tEXt", b"GPS\0somewhere"));
+        full.extend_from_slice(&idat);
+        full.extend_from_slice(&png_chunk(b"iTXt", b"xmp"));
+        full.extend_from_slice(&iend);
+        let mut clean = signature.to_vec();
+        clean.extend_from_slice(&ihdr);
+        clean.extend_from_slice(&idat);
+        clean.extend_from_slice(&iend);
+        let (out, outcome) = strip_image_bytes("shot.png", &full).expect("strip");
+        assert_eq!(outcome, StripOutcome::Stripped);
+        assert_eq!(out, clean);
+        // And the clean PNG reports no-metadata, unchanged.
+        let (out, outcome) = strip_image_bytes("shot.png", &clean).expect("strip");
+        assert_eq!(outcome, StripOutcome::NoMetadata);
+        assert_eq!(out, clean);
+    }
+
+    #[test]
+    fn malformed_png_is_refused_whole() {
+        let mut bad = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        bad.extend_from_slice(&png_chunk(b"tEXt", b"hello"));
+        bad.truncate(20); // the chunk's promised bytes are gone
+        assert!(strip_image_bytes("shot.png", &bad).is_err());
+        assert!(strip_image_bytes("shot.png", b"not a png at all").is_err());
+    }
+
+    #[test]
+    fn other_kinds_pass_unstripped_and_say_so() {
+        let bytes = b"a gif with secrets".to_vec();
+        let (out, outcome) = strip_image_bytes("anim.gif", &bytes).expect("strip");
+        assert_eq!(outcome, StripOutcome::NotApplicable);
+        assert_eq!(out, bytes);
+    }
+
+    fn store_with_roots(pictures: &Path, files: &Path) -> LibraryStore {
+        let config = CoreConfig {
+            library_pictures_dir: Some(pictures.to_string_lossy().into_owned()),
+            library_files_dir: Some(files.to_string_lossy().into_owned()),
+            ..CoreConfig::default()
+        };
+        load_library_store(None, &config)
+    }
+
+    #[test]
+    fn scan_skips_dotdirs_stversions_and_syncthing_temps() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        let files = dir.path().join("docs");
+        std::fs::create_dir_all(pictures.join("trip")).unwrap();
+        std::fs::create_dir_all(pictures.join(".hidden")).unwrap();
+        std::fs::create_dir_all(pictures.join(".stversions")).unwrap();
+        std::fs::create_dir_all(&files).unwrap();
+        std::fs::write(pictures.join("trip/a.jpg"), b"12345").unwrap();
+        std::fs::write(pictures.join("b.png"), b"12").unwrap();
+        std::fs::write(pictures.join(".hidden/secret.jpg"), b"x").unwrap();
+        std::fs::write(pictures.join(".stversions/old.jpg"), b"x").unwrap();
+        std::fs::write(pictures.join(".syncthing.a.jpg.tmp"), b"x").unwrap();
+        std::fs::write(files.join("note.txt"), b"hello").unwrap();
+        let store = store_with_roots(&pictures, &files);
+        let summary = store.summary_json();
+        assert_eq!(summary["pictures"]["lit"], true);
+        assert_eq!(summary["pictures"]["count"], 2);
+        assert_eq!(summary["pictures"]["bytes"], 7);
+        assert_eq!(summary["files"]["count"], 1);
+        let (photos, total) = store.photos(0, 60, "", None);
+        assert_eq!(total, 2);
+        assert!(photos.iter().any(|p| p["path"] == "trip/a.jpg" && p["kind"] == "image"));
+    }
+
+    #[test]
+    fn unlit_shelves_speak_plainly() {
+        let config = CoreConfig::default();
+        let store = load_library_store(None, &config);
+        let summary = store.summary_json();
+        assert_eq!(summary["pictures"], json!({ "lit": false }));
+        assert_eq!(summary["files"], json!({ "lit": false }));
+        assert_eq!(
+            store.resolve_bytes(Shelf::Pictures, "a.jpg").unwrap_err(),
+            UNLIT_WORDS
+        );
+        assert_eq!(
+            store.files_listing("").unwrap_err(),
+            UNLIT_WORDS
+        );
+    }
+
+    #[test]
+    fn bytes_path_must_stay_inside_the_root() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        std::fs::create_dir_all(&pictures).unwrap();
+        std::fs::write(pictures.join("a.jpg"), b"data").unwrap();
+        std::fs::write(dir.path().join("outside.txt"), b"secret").unwrap();
+        let store = store_with_roots(&pictures, &dir.path().join("docs"));
+        assert!(store.resolve_bytes(Shelf::Pictures, "a.jpg").is_ok());
+        assert!(store.resolve_bytes(Shelf::Pictures, "../outside.txt").is_err());
+        assert!(store.resolve_bytes(Shelf::Pictures, "/etc/passwd").is_err());
+        assert!(store.resolve_bytes(Shelf::Pictures, "missing.jpg").is_err());
+        assert!(store.resolve_bytes(Shelf::Pictures, "..\\outside.txt").is_err());
+    }
+
+    #[test]
+    fn collision_naming_never_overwrites() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        let files = dir.path().join("docs");
+        std::fs::create_dir_all(&pictures).unwrap();
+        std::fs::create_dir_all(&files).unwrap();
+        let store = store_with_roots(&pictures, &files);
+        let upload = |store: &LibraryStore, bytes: &[u8]| {
+            let temp = store.new_upload_temp();
+            std::fs::write(&temp, bytes).unwrap();
+            store.finish_upload(Shelf::Files, "note.txt", None, &temp, 1_700_000_000)
+        };
+        let (first, _, _) = upload(&store, b"one").expect("first");
+        let (second, _, _) = upload(&store, b"two").expect("second");
+        let (third, _, _) = upload(&store, b"three").expect("third");
+        // 2023-11 is the yyyy-mm of 1_700_000_000.
+        assert_eq!(first, "Inbox/2023-11/note.txt");
+        assert_eq!(second, "Inbox/2023-11/note (2).txt");
+        assert_eq!(third, "Inbox/2023-11/note (3).txt");
+        assert_eq!(
+            std::fs::read(files.join("Inbox/2023-11/note.txt")).unwrap(),
+            b"one"
+        );
+        assert_eq!(
+            std::fs::read(files.join("Inbox/2023-11/note (2).txt")).unwrap(),
+            b"two"
+        );
+    }
+
+    #[test]
+    fn upload_strips_at_the_door_and_names_a_folder() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        let files = dir.path().join("docs");
+        std::fs::create_dir_all(&pictures).unwrap();
+        std::fs::create_dir_all(&files).unwrap();
+        let store = store_with_roots(&pictures, &files);
+        let (full, clean) = jpeg_with_metadata();
+        let temp = store.new_upload_temp();
+        std::fs::write(&temp, &full).unwrap();
+        let (path, size, stripped) = store
+            .finish_upload(Shelf::Pictures, "gate.jpg", None, &temp, 1_700_000_000)
+            .expect("upload");
+        assert_eq!(stripped, "yes");
+        assert_eq!(path, "Inbox/2023-11/gate.jpg");
+        assert_eq!(size as usize, clean.len());
+        assert_eq!(std::fs::read(pictures.join(&path)).unwrap(), clean);
+        // A named folder inside the root is honoured (the
+        // recordings lift's road), and a folder that steps
+        // outside is refused.
+        let temp = store.new_upload_temp();
+        std::fs::write(&temp, b"film").unwrap();
+        let (path, _, stripped) = store
+            .finish_upload(Shelf::Files, "show.ts", Some("Recordings"), &temp, 1_700_000_000)
+            .expect("lift");
+        assert_eq!(path, "Recordings/show.ts");
+        assert_eq!(stripped, "not-applicable");
+        let temp = store.new_upload_temp();
+        std::fs::write(&temp, b"x").unwrap();
+        assert!(
+            store
+                .finish_upload(Shelf::Files, "x.txt", Some("../elsewhere"), &temp, 0)
+                .is_err()
+        );
+        let _ = std::fs::remove_file(&temp);
+    }
+
+    #[test]
+    fn year_month_names_the_inbox() {
+        assert_eq!(year_month(0), "1970-01");
+        assert_eq!(year_month(1_700_000_000), "2023-11");
+        assert_eq!(year_month(1_767_225_600), "2026-01");
+    }
+}

@@ -205,6 +205,18 @@ pub struct CoreConfig {
     /// shelf; building packs is the founder's separate act.
     #[serde(default)]
     pub nav_packs_dir: Option<String>,
+
+    /// THE LIBRARY (PHOTOS-AND-FILES.md §0): the node's synced
+    /// Pictures folder, served to members as the pictures shelf.
+    /// Unset (or missing) means the shelf stands unlit and the
+    /// room says so in plain words — never a fake empty library.
+    #[serde(default)]
+    pub library_pictures_dir: Option<String>,
+
+    /// The files shelf's root — the node's synced files folder.
+    /// Same unlit honesty as the pictures shelf.
+    #[serde(default)]
+    pub library_files_dir: Option<String>,
 }
 
 fn default_bank_poll_seconds() -> u64 {
@@ -300,6 +312,8 @@ impl Default for CoreConfig {
             bank_primary_base: None,
             bank_fallback_base: None,
             nav_packs_dir: None,
+            library_pictures_dir: None,
+            library_files_dir: None,
         }
     }
 }
