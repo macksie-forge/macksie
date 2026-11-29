@@ -637,6 +637,24 @@ fn region_slug(region: &str) -> String {
 }
 
 impl NavStore {
+    /// Re-read the bench from its file. The founder's CLI is a
+    /// second pair of hands on the same list — it marks asks
+    /// built while this Core runs — so the file, not memory, is
+    /// the shared truth: reads refresh from it, and a write
+    /// refreshes before it lands so a mark is never overwritten
+    /// by a stale memory. The file is tiny; the honesty is
+    /// worth more than the bytes.
+    fn refresh_requests(&self, requests: &mut Vec<RegionRequest>) {
+        let Some(path) = &self.requests_path else {
+            return;
+        };
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if let Ok(parsed) = serde_json::from_str::<Vec<RegionRequest>>(&text) {
+                *requests = parsed;
+            }
+        }
+    }
+
     /// Write the requests back, whole — the file is small, the
     /// write is atomic (tmp + rename), and the mode is 0600:
     /// who asked for which road is the house's own business.
@@ -717,6 +735,7 @@ impl NavStore {
             .requests
             .lock()
             .map_err(|_| "The bench list is tangled.".to_string())?;
+        self.refresh_requests(&mut requests);
         let open: Vec<&RegionRequest> = requests
             .iter()
             .filter(|request| request.member == member && !request.built)
@@ -748,9 +767,10 @@ impl NavStore {
 
     /// A member's own asks, oldest first, each with its word.
     pub fn requests_for(&self, member: &str) -> Vec<serde_json::Value> {
-        let Ok(requests) = self.requests.lock() else {
+        let Ok(mut requests) = self.requests.lock() else {
             return Vec::new();
         };
+        self.refresh_requests(&mut requests);
         requests
             .iter()
             .filter(|request| request.member == member)
@@ -762,9 +782,10 @@ impl NavStore {
     /// the founder's reading, and no one else's (the CLI is a
     /// founder's-hands tool; no route serves this).
     pub fn all_requests(&self) -> Vec<serde_json::Value> {
-        let Ok(requests) = self.requests.lock() else {
+        let Ok(mut requests) = self.requests.lock() else {
             return Vec::new();
         };
+        self.refresh_requests(&mut requests);
         requests
             .iter()
             .map(|request| self.request_view(request, true))
@@ -778,6 +799,7 @@ impl NavStore {
             .requests
             .lock()
             .map_err(|_| "The bench list is tangled.".to_string())?;
+        self.refresh_requests(&mut requests);
         let Some(request) = requests.iter_mut().find(|request| request.id == id) else {
             return Ok(false);
         };
@@ -908,6 +930,34 @@ mod requests_tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn the_cli_and_the_core_share_one_bench() {
+        // Two store instances over one state directory stand
+        // for the running Core and the founder's CLI: a mark
+        // made by one pair of hands is read by the other,
+        // without a restart and without being overwritten.
+        let (dir, core_side) = bench();
+        let placed = core_side
+            .add_request("knight", "Georgia", "", 7)
+            .expect("ask");
+        let cli_side = NavStore {
+            packs_dir: Some(dir.path().to_path_buf()),
+            traffic: std::sync::Mutex::new(TrafficState::default()),
+            requests: std::sync::Mutex::new(Vec::new()),
+            requests_path: Some(dir.path().join(REQUESTS_FILE_NAME)),
+        };
+        assert_eq!(cli_side.all_requests().len(), 1);
+        assert!(cli_side.mark_request_built(&placed.id).expect("marked"));
+        // The Core side reads the mark on its next look…
+        assert_eq!(core_side.requests_for("knight")[0]["status"], "built");
+        // …and a fresh ask from the Core side does not lose it.
+        core_side.add_request("knight", "Alabama", "", 8).expect("ask");
+        let (reloaded, _) = load_requests(Some(dir.path()));
+        assert_eq!(reloaded.len(), 2);
+        assert!(reloaded[0].built);
+        assert!(!reloaded[1].built);
     }
 
     #[test]
