@@ -318,6 +318,17 @@ struct Account {
     /// written before the butterfly learned to be tended.
     #[serde(default)]
     layout: std::collections::BTreeMap<u32, String>,
+    /// Launcher completion (APP-OPENING-AND-LAUNCHER Slice C, built
+    /// as Phase 2 of the completion program): the member's pinned
+    /// phone apps — butterfly space -> the installed app's package
+    /// name. A pin veils the space's module face on the member's
+    /// own grid (tap launches the app); the layout underneath is
+    /// untouched, and unpinning unveils it. Spaces 22 (Du's post)
+    /// and 33 (the centre) never carry a pin; the store refuses
+    /// any map that tries. Absent in every account written before
+    /// pins existed.
+    #[serde(default)]
+    pins: std::collections::BTreeMap<u32, String>,
     created_at: u64,
     #[serde(default)]
     throttle: Throttle,
@@ -594,6 +605,7 @@ impl AccountsStore {
             wake_secret: None,
             carried: None,
             layout: std::collections::BTreeMap::new(),
+            pins: std::collections::BTreeMap::new(),
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -796,6 +808,7 @@ impl AccountsStore {
             wake_secret: None,
             carried: None,
             layout: std::collections::BTreeMap::new(),
+            pins: std::collections::BTreeMap::new(),
             created_at: now,
             throttle: Throttle::default(),
         });
@@ -1380,6 +1393,56 @@ impl AccountsStore {
         Ok(layout)
     }
 
+    // ---- Pinned phone apps (launcher Slice C) ----
+
+    /// The member's pinned phone apps (empty = none pinned).
+    pub fn pins(&self, name: &str) -> std::collections::BTreeMap<u32, String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| account.pins.clone())
+            .unwrap_or_default()
+    }
+
+    /// Set the member's whole pin map at once. Validated whole
+    /// before anything is written, like the layout: a pin stands
+    /// on a space of the wings (1..=32) but never on 22 (Du's
+    /// post) or 33 (the centre), and what it names must read as
+    /// an app's package name.
+    pub fn set_pins(
+        &self,
+        name: &str,
+        pins: std::collections::BTreeMap<u32, String>,
+        now: u64,
+    ) -> AccountsResult<std::collections::BTreeMap<u32, String>> {
+        for (space, package) in &pins {
+            if !(1..=32).contains(space) || *space == 22 {
+                return Err(AccountsError::Policy(
+                    "a pin never stands on the centre or on Du's post".to_string(),
+                ));
+            }
+            let name_like = !package.is_empty()
+                && package.len() <= 256
+                && !package.starts_with('.')
+                && !package.ends_with('.')
+                && package
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+            if !name_like {
+                return Err(AccountsError::Policy(format!(
+                    "that is not an app's name: {package}"
+                )));
+            }
+        }
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.pins = pins.clone();
+        data.audit(now, "account.pins_set", &name, &name, "set");
+        self.save(&data)?;
+        Ok(pins)
+    }
+
     /// The centre's backup jewel: who holds this member's copy, whom
     /// this member holds for, and the last member-backup run recorded
     /// beside the accounts file (absent until the first run lands).
@@ -1930,6 +1993,56 @@ mod tests {
         let knight = store.wake_secret("knight").expect("knight drawn");
         assert_ne!(dame, knight, "each member's topic seed is their own");
         assert_eq!(store.wake_secret("nobody"), None);
+    }
+
+    #[test]
+    fn pins_stand_and_follow_the_member() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        assert!(store.pins("dame").is_empty(), "no pins until tended");
+        let mut pins = std::collections::BTreeMap::new();
+        pins.insert(7u32, "com.example.maps".to_string());
+        pins.insert(30u32, "org.example.messages".to_string());
+        let saved = store.set_pins("dame", pins.clone(), now).expect("set");
+        assert_eq!(saved, pins);
+        assert_eq!(store.pins("dame"), pins);
+        assert_eq!(store.pins("nobody"), Default::default());
+    }
+
+    #[test]
+    fn pins_survive_a_store_reload() {
+        let (dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let mut pins = std::collections::BTreeMap::new();
+        pins.insert(4u32, "com.example.camera".to_string());
+        store.set_pins("dame", pins.clone(), now).expect("set");
+        let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
+        assert_eq!(reloaded.pins("dame"), pins);
+    }
+
+    #[test]
+    fn pins_refuse_the_centre_dus_post_and_non_names() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        for (space, package) in [
+            (33u32, "com.example.maps".to_string()),
+            (22u32, "com.example.maps".to_string()),
+            (0u32, "com.example.maps".to_string()),
+            (7u32, "not a package".to_string()),
+            (7u32, "".to_string()),
+            (7u32, ".leading.dot".to_string()),
+        ] {
+            let mut pins = std::collections::BTreeMap::new();
+            pins.insert(space, package);
+            assert!(
+                store.set_pins("dame", pins, now).is_err(),
+                "space {space} must refuse"
+            );
+        }
+        assert!(store.pins("dame").is_empty(), "a refused map writes nothing");
     }
 
     #[test]

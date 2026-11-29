@@ -45,6 +45,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/me", get(me))
         .route("/api/v1/accounts/tongue", post(set_tongue))
         .route("/api/v1/accounts/layout", post(set_layout))
+        .route("/api/v1/accounts/pins", post(set_pins))
         .route("/api/v1/accounts/invite", post(invite))
         .route("/api/v1/accounts/claim", post(claim))
         .with_state(state)
@@ -112,6 +113,11 @@ struct TongueRequest {
 #[derive(Debug, Deserialize)]
 struct LayoutRequest {
     layout: std::collections::BTreeMap<u32, String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PinsRequest {
+    pins: std::collections::BTreeMap<u32, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -306,6 +312,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "invites_left": invites_left,
         "carried": state.accounts.carried(&account_name),
         "layout": state.accounts.layout(&account_name),
+        "pins": state.accounts.pins(&account_name),
         "backup": state.accounts.backup_jewel(&account_name),
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
@@ -387,6 +394,24 @@ async fn set_layout(
         .set_layout(&account_name, request.layout, now)
         .map_err(fail)?;
     Ok(Json(json!({ "layout": saved })))
+}
+
+/// The member pins their phone's apps to their butterfly: the
+/// whole pin map rides in one answer and is validated whole by
+/// the store (never the centre, never Du's post). The answer is
+/// the saved map.
+async fn set_pins(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PinsRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _) = session_member(&state, &headers, now)?;
+    let saved = state
+        .accounts
+        .set_pins(&account_name, request.pins, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "pins": saved })))
 }
 
 async fn set_tongue(
