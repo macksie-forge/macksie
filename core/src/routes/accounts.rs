@@ -44,6 +44,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/logout", post(logout))
         .route("/api/v1/accounts/me", get(me))
         .route("/api/v1/accounts/tongue", post(set_tongue))
+        .route("/api/v1/accounts/layout", post(set_layout))
         .route("/api/v1/accounts/invite", post(invite))
         .route("/api/v1/accounts/claim", post(claim))
         .with_state(state)
@@ -106,6 +107,11 @@ struct LogoutRequest {
 #[derive(Debug, Deserialize)]
 struct TongueRequest {
     tongue: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct LayoutRequest {
+    layout: std::collections::BTreeMap<u32, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -299,6 +305,8 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "invites_used": invites_used,
         "invites_left": invites_left,
         "carried": state.accounts.carried(&account_name),
+        "layout": state.accounts.layout(&account_name),
+        "backup": state.accounts.backup_jewel(&account_name),
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
         "wake_base_url": state.wake.base_url(),
@@ -364,6 +372,23 @@ async fn claim(
 /// The member answers it for their own account only: the session
 /// names the member, and no name travels in the body, so there is
 /// no way to speak for anyone else.
+/// The member arranges their own butterfly: the whole layout map
+/// rides in one answer and is validated whole by the store (spaces
+/// 22 and 33 never move). The answer is the saved map.
+async fn set_layout(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<LayoutRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _) = session_member(&state, &headers, now)?;
+    let saved = state
+        .accounts
+        .set_layout(&account_name, request.layout, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "layout": saved })))
+}
+
 async fn set_tongue(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
