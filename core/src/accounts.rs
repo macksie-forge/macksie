@@ -344,6 +344,37 @@ struct Account {
     /// account written before this existed.
     #[serde(default)]
     iptv: Option<IptvKeeping>,
+    /// The member's shop keeping (PULSE.md §2, §6): one shop —
+    /// a sign, a door, and the listings — kept on the member's
+    /// own Core, exactly like the Channels keeping. The orders
+    /// and announcements the shop gathers rest in the shops
+    /// store (`crate::shop`); what rests here is the keeping
+    /// itself. Absent in every account written before shops
+    /// existed.
+    #[serde(default)]
+    shop: Option<ShopKeeping>,
+    /// The shops this member's Pulse follows (PULSE.md §1, §6):
+    /// member names, or a troll mask spoken as `troll:<mask>`.
+    /// Following is the member's own act, set whole, revocable
+    /// at any moment. Empty in every account written before the
+    /// Pulse existed.
+    #[serde(default)]
+    pulse_follows: Vec<String>,
+    /// A formal warning standing on this member (MODERATION.md
+    /// §2.5): a decided warning case at the Round Table, recorded
+    /// here by the verdict's execution so the member's own face
+    /// shows it plainly. Absent until a warning is decided, and
+    /// in every account written before demotion existed.
+    #[serde(default)]
+    warning: Option<WarningMark>,
+    /// The demotion mask standing on this member (MODERATION.md
+    /// §2.5): a decided demotion case at the Round Table. The
+    /// member keeps every feature; their public life is held
+    /// for the Table's placement while it stands. Absent until
+    /// a demotion is decided, and in every account written
+    /// before demotion existed.
+    #[serde(default)]
+    demotion: Option<Demotion>,
     /// A family/kid-class account (MEET-COURTING-PROPOSAL §§1, 6:
     /// Meet is adults-only, and family accounts have no road into
     /// it or into a bond — refused at every bond road and at the
@@ -446,6 +477,99 @@ pub struct IptvKeeping {
     pub source: Option<serde_json::Value>,
     #[serde(default)]
     pub favorites: Vec<String>,
+}
+
+/// What a listing is (PULSE.md §2): a made or held object, work
+/// the seller does, or a print fulfilled by the seller's own
+/// print shop.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ListingKind {
+    Thing,
+    Making,
+    Print,
+}
+
+/// One offering on a shop's shelf (PULSE.md §2, §6). The price
+/// is the seller's own, in cents — 0 is a gift and says so.
+/// `printful` is the seller-private fulfillment note: it rests
+/// on the keeper's own record, is stripped from every public
+/// view of the shop, and reaches no buyer ever.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Listing {
+    pub id: String,
+    pub title: String,
+    pub words: String,
+    pub price_cents: u64,
+    pub kind: ListingKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printful: Option<String>,
+}
+
+/// A member's shop keeping (PULSE.md §2, §6): the sign over the
+/// door, whether the door stands open, and the listings on the
+/// shelf (at most 33).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ShopKeeping {
+    pub sign: String,
+    pub open: bool,
+    #[serde(default)]
+    pub listings: Vec<Listing>,
+}
+
+/// A formal warning standing on a member (MODERATION.md §2.5):
+/// the case that spoke it, and when.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WarningMark {
+    pub case_id: u64,
+    pub at: u64,
+}
+
+/// The demotion mask standing on a member (MODERATION.md §2.5):
+/// the case that set it, the warning case it cited, and when.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Demotion {
+    pub case_id: u64,
+    pub warning_case_id: u64,
+    pub at: u64,
+}
+
+/// The whole-shop validation (PULSE.md §6): a shop is set whole
+/// or not at all, and a refused shop writes nothing. The bounds
+/// are the wire spec's own — sign ≤60, listings ≤33, each
+/// listing's id ≤40 and unique in the shop, title ≤80, words
+/// ≤600, the fulfillment note ≤120.
+fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
+    let refuse = |words: &str| AccountsError::Policy(words.to_string());
+    let chars = |text: &str| text.chars().count();
+    if keeping.sign.trim().is_empty() || chars(&keeping.sign) > 60 {
+        return Err(refuse("a shop's sign is spoken in at most 60 letters"));
+    }
+    if keeping.listings.len() > 33 {
+        return Err(refuse("a shop's shelf holds at most 33 listings"));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for listing in &keeping.listings {
+        if listing.id.is_empty() || chars(&listing.id) > 40 || !seen.insert(listing.id.clone()) {
+            return Err(refuse(
+                "each listing needs its own name of at most 40 letters",
+            ));
+        }
+        if listing.title.trim().is_empty() || chars(&listing.title) > 80 {
+            return Err(refuse("a listing's title is spoken in at most 80 letters"));
+        }
+        if chars(&listing.words) > 600 {
+            return Err(refuse("a listing's words run to at most 600 letters"));
+        }
+        if let Some(note) = &listing.printful {
+            if chars(note) > 120 {
+                return Err(refuse(
+                    "a fulfillment note is spoken in at most 120 letters",
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 
@@ -906,6 +1030,10 @@ impl AccountsStore {
             layout: std::collections::BTreeMap::new(),
             pins: std::collections::BTreeMap::new(),
             iptv: None,
+            shop: None,
+            pulse_follows: Vec::new(),
+            warning: None,
+            demotion: None,
             family: false,
             bond: None,
             bond_ask: None,
@@ -1115,6 +1243,10 @@ impl AccountsStore {
             layout: std::collections::BTreeMap::new(),
             pins: std::collections::BTreeMap::new(),
             iptv: None,
+            shop: None,
+            pulse_follows: Vec::new(),
+            warning: None,
+            demotion: None,
             family: false,
             bond: None,
             bond_ask: None,
@@ -2419,6 +2551,185 @@ impl AccountsStore {
         data.audit(now, "account.iptv_set", &name, &name, detail);
         self.save(&data)?;
         Ok(keeping)
+    }
+
+    // ---- The member's shop + Pulse (PULSE.md §§2, 6) ----
+
+    /// The member's shop keeping, if they have set one down.
+    pub fn shop(&self, name: &str) -> Option<ShopKeeping> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).and_then(|account| account.shop.clone())
+    }
+
+    /// Every member's shop keeping, in account order — the
+    /// shops road's way of standing every shelf in a row.
+    pub fn all_shops(&self) -> Vec<(String, ShopKeeping)> {
+        let data = self.inner.lock().expect("accounts store lock");
+        data.accounts
+            .iter()
+            .filter_map(|account| {
+                account
+                    .shop
+                    .clone()
+                    .map(|keeping| (account.name.clone(), keeping))
+            })
+            .collect()
+    }
+
+    /// Whether a member by this name stands in the record at
+    /// all — the conduct road's way of refusing a case against
+    /// a name nobody holds.
+    pub fn member_exists(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).is_some()
+    }
+
+    /// Set the member's whole shop at once (None puts it down
+    /// entirely). Validated whole before anything is written,
+    /// like the Channels keeping: a refused shop writes
+    /// nothing.
+    pub fn set_shop(
+        &self,
+        name: &str,
+        keeping: Option<ShopKeeping>,
+        now: u64,
+    ) -> AccountsResult<Option<ShopKeeping>> {
+        if let Some(keeping) = &keeping {
+            validate_shop(keeping)?;
+        }
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.shop = keeping.clone();
+        let detail = if keeping.is_some() { "set" } else { "cleared" };
+        data.audit(now, "account.shop_set", &name, &name, detail);
+        self.save(&data)?;
+        Ok(keeping)
+    }
+
+    /// The shops this member's Pulse follows.
+    pub fn pulse_follows(&self, name: &str) -> Vec<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| account.pulse_follows.clone())
+            .unwrap_or_default()
+    }
+
+    /// Set the member's whole follow list at once (PULSE.md
+    /// §6): at most 64 names, each at most 40 letters; a troll
+    /// mask is followed as `troll:<mask>`. Validated whole — a
+    /// refused list writes nothing. Duplicates are spoken
+    /// once.
+    pub fn set_pulse_follows(
+        &self,
+        name: &str,
+        follows: Vec<String>,
+        now: u64,
+    ) -> AccountsResult<Vec<String>> {
+        if follows.len() > 64 {
+            return Err(AccountsError::Policy(
+                "a member follows at most 64 shops".to_string(),
+            ));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let mut cleaned: Vec<String> = Vec::new();
+        for follow in &follows {
+            let follow = follow.trim().to_string();
+            if follow.is_empty() || follow.chars().count() > 40 {
+                return Err(AccountsError::Policy(
+                    "a followed name is spoken in at most 40 letters".to_string(),
+                ));
+            }
+            if seen.insert(follow.clone()) {
+                cleaned.push(follow);
+            }
+        }
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.pulse_follows = cleaned.clone();
+        data.audit(now, "account.pulse_follows_set", &name, &name, "set");
+        self.save(&data)?;
+        Ok(cleaned)
+    }
+
+    // ---- The Table's sentences on the record (MODERATION.md §2.5) ----
+
+    /// The warning standing on this member, if one stands.
+    pub fn warning(&self, name: &str) -> Option<WarningMark> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).and_then(|account| account.warning)
+    }
+
+    /// The demotion mask standing on this member, if one stands.
+    pub fn demotion(&self, name: &str) -> Option<Demotion> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).and_then(|account| account.demotion)
+    }
+
+    /// Record a decided warning on the member's account — the
+    /// execution of a warning case's Remove verdict, spoken by
+    /// the Table routes at the deciding vote.
+    pub fn set_warning(&self, name: &str, case_id: u64, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.warning = Some(WarningMark { case_id, at: now });
+        data.audit(now, "account.warning_set", &name, "table", "warned");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Lift a standing warning — the execution of an appeal's
+    /// Restore verdict on the warning case.
+    pub fn clear_warning(&self, name: &str, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.warning = None;
+        data.audit(now, "account.warning_cleared", &name, "table", "restored");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Set the demotion mask on the member's account — the
+    /// execution of a demotion case's Remove verdict.
+    pub fn set_demotion(
+        &self,
+        name: &str,
+        case_id: u64,
+        warning_case_id: u64,
+        now: u64,
+    ) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.demotion = Some(Demotion {
+            case_id,
+            warning_case_id,
+            at: now,
+        });
+        data.audit(now, "account.demotion_set", &name, "table", "demoted");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Lift the demotion mask — the execution of a restoration
+    /// case's Remove verdict, or of an appeal's Restore verdict
+    /// on the demotion case.
+    pub fn clear_demotion(&self, name: &str, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.demotion = None;
+        data.audit(now, "account.demotion_cleared", &name, "table", "restored");
+        self.save(&data)?;
+        Ok(())
     }
 
     /// The centre's backup jewel: who holds this member's copy, whom
@@ -4097,5 +4408,131 @@ mod tests {
             Err(AccountsError::Rejected)
         ));
     }
-}
+    fn a_listing(id: &str) -> Listing {
+        Listing {
+            id: id.to_string(),
+            title: "A made thing".to_string(),
+            words: "Made by hand.".to_string(),
+            price_cents: 500,
+            kind: ListingKind::Thing,
+            printful: None,
+        }
+    }
 
+    #[test]
+    fn shop_keeping_stands_validated_and_follows_the_member() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        assert_eq!(store.shop("dame"), None);
+        let keeping = ShopKeeping {
+            sign: "Dame's Shelf".to_string(),
+            open: true,
+            listings: vec![a_listing("mug")],
+        };
+        let saved = store
+            .set_shop("dame", Some(keeping.clone()), now)
+            .expect("set shop");
+        assert_eq!(saved, Some(keeping.clone()));
+        assert_eq!(store.shop("dame"), Some(keeping));
+        // Putting the shop down is the member's own act.
+        assert_eq!(store.set_shop("dame", None, now).expect("clear"), None);
+        assert_eq!(store.shop("dame"), None);
+    }
+
+    #[test]
+    fn shop_keeping_refuses_the_overfull_and_the_duplicated() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let good = ShopKeeping {
+            sign: "Dame's Shelf".to_string(),
+            open: true,
+            listings: vec![a_listing("mug")],
+        };
+        store.set_shop("dame", Some(good.clone()), now).expect("set");
+        // Sign too long.
+        let mut bad = good.clone();
+        bad.sign = "x".repeat(61);
+        assert!(store.set_shop("dame", Some(bad), now).is_err());
+        // Shelf too full.
+        let mut bad = good.clone();
+        bad.listings = (0..34).map(|i| a_listing(&format!("l{i}"))).collect();
+        assert!(store.set_shop("dame", Some(bad), now).is_err());
+        // Two listings, one name.
+        let mut bad = good.clone();
+        bad.listings = vec![a_listing("mug"), a_listing("mug")];
+        assert!(store.set_shop("dame", Some(bad), now).is_err());
+        // A fulfillment note too long.
+        let mut bad = good.clone();
+        bad.listings[0].printful = Some("n".repeat(121));
+        assert!(store.set_shop("dame", Some(bad), now).is_err());
+        // Every refusal wrote nothing.
+        assert_eq!(store.shop("dame"), Some(good));
+    }
+
+    #[test]
+    fn pulse_follows_are_bounded_and_spoken_once() {
+        let (_dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        let saved = store
+            .set_pulse_follows(
+                "dame",
+                vec!["knight".to_string(), "troll:bramble".to_string(), "knight".to_string()],
+                now,
+            )
+            .expect("set follows");
+        assert_eq!(saved, vec!["knight", "troll:bramble"]);
+        assert_eq!(store.pulse_follows("dame"), saved);
+        // Too many names, and an over-long name, both refuse whole.
+        let many: Vec<String> = (0..65).map(|i| format!("shop{i}")).collect();
+        assert!(store.set_pulse_follows("dame", many, now).is_err());
+        assert!(store
+            .set_pulse_follows("dame", vec!["x".repeat(41)], now)
+            .is_err());
+        assert_eq!(store.pulse_follows("dame"), saved, "a refused list writes nothing");
+    }
+
+    #[test]
+    fn warning_and_demotion_stand_and_lift_on_the_record() {
+        let (dir, store) = temp_store();
+        let now = 1_000;
+        store.seed_account("dame", now).expect("seed");
+        assert_eq!(store.warning("dame"), None);
+        assert_eq!(store.demotion("dame"), None);
+        store.set_warning("dame", 7, now).expect("warn");
+        assert_eq!(store.warning("dame"), Some(WarningMark { case_id: 7, at: now }));
+        store.set_demotion("dame", 9, 7, now + 10).expect("demote");
+        assert_eq!(
+            store.demotion("dame"),
+            Some(Demotion { case_id: 9, warning_case_id: 7, at: now + 10 })
+        );
+        store.clear_demotion("dame", now + 20).expect("restore");
+        assert_eq!(store.demotion("dame"), None);
+        store.clear_warning("dame", now + 30).expect("clear warning");
+        assert_eq!(store.warning("dame"), None);
+        // The marks survive a reload like everything on the record.
+        store.set_warning("dame", 11, now).expect("warn again");
+        let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
+        assert_eq!(reloaded.warning("dame"), Some(WarningMark { case_id: 11, at: now }));
+    }
+
+    #[test]
+    fn an_old_accounts_snapshot_loads_with_no_shop_no_marks() {
+        // A snapshot written before shops, the Pulse, and
+        // demotion existed: every new field is serde-default,
+        // so the file loads unchanged and reads as absence.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join(ACCOUNTS_FILE);
+        let text = r#"{"accounts":[{"name":"dame","state":"active","password_hash":null,"backup_email":null,"device_pubkey":null,"created_at":5}]}"#;
+        std::fs::write(&path, text).expect("write old snapshot");
+        let store = load_accounts_store(Some(dir.path())).expect("load old snapshot");
+        assert_eq!(store.shop("dame"), None);
+        assert!(store.pulse_follows("dame").is_empty());
+        assert_eq!(store.warning("dame"), None);
+        assert_eq!(store.demotion("dame"), None);
+        assert!(store.member_exists("dame"));
+        assert!(!store.member_exists("nobody"));
+    }
+}

@@ -29,8 +29,9 @@ use axum::{
     Json, Router,
     extract::{Path, State},
     http::{HeaderMap, StatusCode, header},
-    routing::get,
+    routing::{get, post},
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -38,7 +39,8 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/boards", get(list_boards))
-        .route("/api/v1/boards/{topic_id}", get(read_board))
+        .route("/api/v1/boards/{topic_id}", get(read_board).post(post_to_board))
+        .route("/api/v1/boards/place", post(place_post))
         .with_state(state)
 }
 
@@ -140,14 +142,22 @@ async fn read_board(
         .plaza
         .list_posts(&topic_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // Held posts (the demotion mask, MODERATION.md §2.5) are
+    // withheld from public reads: a member reading a board
+    // sees the placed words and — marked, as their own — their
+    // own held words, and no one else's held words at all.
     let posts: Vec<Value> = posts
         .iter()
+        .filter(|post| !post.held || post.author_identity == member)
         .map(|post| {
             json!({
                 "post_id": post.post_id,
                 "author": post.author_identity,
                 "body": post.body,
                 "created_at_unix": post.created_at_unix,
+                "held": post.held,
+                "placed_by": post.placed_by,
+                "refused_by": post.refused_by,
             })
         })
         .collect();
@@ -156,5 +166,104 @@ async fn read_board(
         "board": board_json(set, &board.gift, &board.topic_id, Some(topic.name.as_str()), Some(topic.created_at_unix)),
         "topic": { "name": topic.name, "rules": topic.rules },
         "posts": posts,
+    })))
+}
+
+#[derive(Deserialize)]
+struct BoardPostRequest {
+    body: String,
+}
+
+/// Speak on a founded board. The session names the author —
+/// no name travels in the body — and the post is signed by
+/// the house key into the Plaza exactly as the seed posts
+/// were. A demoted member's post is born held (MODERATION.md
+/// §2.5): it stands in the record, marked, for its author to
+/// see and for a seated Table member to place, and it is
+/// withheld from every other reader until then.
+async fn post_to_board(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(topic_id): Path<String>,
+    Json(request): Json<BoardPostRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let sets = state
+        .seeds
+        .all_completed()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if !sets
+        .iter()
+        .any(|set| set.boards.iter().any(|board| board.topic_id == topic_id))
+    {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "No board stands under that name.",
+        ));
+    }
+    let post = state
+        .plaza
+        .create_post(topic_id, &member, request.body, now, &state.device_keys)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let post = if state.accounts.demotion(&member).is_some() {
+        state
+            .plaza
+            .hold_post(&post.post_id)
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+    } else {
+        post
+    };
+    Ok(Json(json!({
+        "post_id": post.post_id,
+        "author": post.author_identity,
+        "body": post.body,
+        "created_at_unix": post.created_at_unix,
+        "held": post.held,
+        "placed_by": post.placed_by,
+        "refused_by": post.refused_by,
+    })))
+}
+
+#[derive(Deserialize)]
+struct PlaceRequest {
+    post_id: String,
+    place: bool,
+}
+
+/// Place a held board post, or refuse it (PULSE.md §6): a
+/// seated Table member's act, and no one else's — the seat is
+/// checked against the Table's own roll. Placing lifts the
+/// hold and names the placer on the post; refusing keeps the
+/// hold and names the refuser.
+async fn place_post(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PlaceRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let seated = state
+        .table
+        .is_seated(&member)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the seated may place a held post — take your seat at the Table first",
+        ));
+    }
+    let post = state
+        .plaza
+        .place_post(&request.post_id, &member, request.place)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(json!({
+        "post_id": post.post_id,
+        "author": post.author_identity,
+        "body": post.body,
+        "created_at_unix": post.created_at_unix,
+        "held": post.held,
+        "placed_by": post.placed_by,
+        "refused_by": post.refused_by,
     })))
 }

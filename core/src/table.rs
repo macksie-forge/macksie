@@ -172,6 +172,28 @@ pub enum CaseKind {
     #[default]
     Ordinary,
     Hunt,
+    /// A conduct case (MODERATION.md §2.5, PULSE.md §5): the
+    /// Table judging a member, not their words. A warning case
+    /// judges whether a pattern of removals earns the formal
+    /// warning; a demotion case, whether a warned member who
+    /// continued earns the mask; a restoration case — opened
+    /// only by the demoted member's own knock — whether the
+    /// mask lifts. Conduct cases carry `message_id: 0` (no
+    /// words stand judged), `from` = the subject, `body` = the
+    /// written reason, and `cited` = the prior cases the
+    /// pattern stands on.
+    Warning,
+    Demotion,
+    Restoration,
+}
+
+impl CaseKind {
+    /// A conduct case judges a member, not words: Talk
+    /// execution never touches one, and its verdict executes
+    /// on the member's account record instead.
+    pub fn is_conduct(&self) -> bool {
+        matches!(self, CaseKind::Warning | CaseKind::Demotion | CaseKind::Restoration)
+    }
 }
 
 /// Why the Hunt rides: the three lanes of §16.5. Suspected
@@ -458,6 +480,14 @@ pub struct Case {
     /// in the record, reversible only by the panel's verdict.
     #[serde(default)]
     pub quarantined: bool,
+    /// The prior cases a conduct case stands on (PULSE.md
+    /// §6): the warning's case id and the removals that make
+    /// the pattern, cited by ledger number so anyone may
+    /// check the pattern is real. Empty on every ordinary and
+    /// Hunt case, and on every case written before conduct
+    /// cases existed.
+    #[serde(default)]
+    pub cited: Vec<u64>,
     /// The panel the lot drew for this case, once drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel: Option<Panel>,
@@ -691,6 +721,7 @@ impl TableStore {
             category: None,
             content_hash: None,
             quarantined: false,
+            cited: Vec::new(),
             panel: None,
             appeal: None,
         };
@@ -706,6 +737,188 @@ impl TableStore {
         );
         self.save(&file)?;
         Ok(case)
+    }
+
+    /// Bring a conduct case before the Table (MODERATION.md
+    /// §2.5, PULSE.md §5): the Table judging a member, not
+    /// their words. The gates are the design's own, enforced
+    /// here where the record lives, and every refusal is a
+    /// plain sentence:
+    ///
+    /// - One open conduct case per subject, of any kind.
+    /// - A warning opens only on a pattern: at least two
+    ///   decided Remove verdicts on the subject's words, no
+    ///   warning already standing, and the subject not demoted.
+    /// - A demotion opens only when a warning stands and at
+    ///   least one further Remove verdict has landed since it
+    ///   — warned, and continued — and the case cites both the
+    ///   warning's case and that post-warning removal.
+    /// - A restoration opens only by the knock: the subject
+    ///   is the caller, the subject stands demoted, and no
+    ///   decided-Keep restoration stands within the last 33
+    ///   days (a refused knock may be spoken again after 33
+    ///   days, the troll road's patience).
+    ///
+    /// "Standing" and "demoted" are read from the ledger
+    /// itself: a warning stands when a warning case stands
+    /// decided Remove with no demotion or restoration decided
+    /// after it; a member stands demoted when a demotion case
+    /// stands decided Remove with no restoration decided
+    /// after it — exactly the verdicts whose execution sets
+    /// and lifts the mask on the account record.
+    pub fn flag_conduct(
+        &self,
+        kind: CaseKind,
+        subject: &str,
+        reason: &str,
+        cited: Vec<u64>,
+        flagged_by: &str,
+        now: u64,
+    ) -> AppResult<Case> {
+        require_name(subject, "Subject")?;
+        require_name(flagged_by, "Flagger")?;
+        if !kind.is_conduct() {
+            return Err("That is not a conduct case".to_string());
+        }
+        if reason.trim().is_empty() || reason.chars().count() > 600 {
+            return Err("A conduct case is brought with a reason of at most 600 letters".to_string());
+        }
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        if file.cases.iter().any(|case| {
+            case.kind.is_conduct() && case.from == subject && case.status == CaseStatus::Open
+        }) {
+            return Err(format!(
+                "A conduct case already stands open on {subject} — the Table judges one at a time"
+            ));
+        }
+        match kind {
+            CaseKind::Warning => {
+                if decided_removals(&file, subject).len() < 2 {
+                    return Err(
+                        "A warning is opened on a pattern: two decided removals of the member's words must stand first"
+                            .to_string(),
+                    );
+                }
+                if standing_warning(&file, subject).is_some() {
+                    return Err("A warning already stands on this member".to_string());
+                }
+                if is_demoted(&file, subject) {
+                    return Err("This member already wears the mask".to_string());
+                }
+            }
+            CaseKind::Demotion => {
+                let warning = standing_warning(&file, subject).ok_or_else(|| {
+                    "A demotion is opened only on a standing warning — warn first, in the ledger"
+                        .to_string()
+                })?;
+                if is_demoted(&file, subject) {
+                    return Err("This member already wears the mask".to_string());
+                }
+                let warned_at = warning.decided_at_unix.unwrap_or(0);
+                let continued: Vec<&Case> = decided_removals(&file, subject)
+                    .into_iter()
+                    .filter(|case| {
+                        (case.decided_at_unix.unwrap_or(0), case.id) > (warned_at, warning.id)
+                    })
+                    .collect();
+                if continued.is_empty() {
+                    return Err(
+                        "A demotion is opened only when the warned member has continued: a further removal must stand since the warning"
+                            .to_string(),
+                    );
+                }
+                if !cited.contains(&warning.id)
+                    || !continued.iter().any(|case| cited.contains(&case.id))
+                {
+                    return Err(format!(
+                        "A demotion case cites its pattern: the warning (case {}) and a removal since it (case {}) must both be cited",
+                        warning.id, continued[0].id
+                    ));
+                }
+            }
+            CaseKind::Restoration => {
+                if subject != flagged_by {
+                    return Err(
+                        "The climb back is the demoted member's own knock — no one knocks for another"
+                            .to_string(),
+                    );
+                }
+                if !is_demoted(&file, subject) {
+                    return Err("No mask stands on you to lift".to_string());
+                }
+                let refused_at = file
+                    .cases
+                    .iter()
+                    .filter(|case| {
+                        case.kind == CaseKind::Restoration
+                            && case.from == subject
+                            && case.status == CaseStatus::Kept
+                    })
+                    .filter_map(|case| case.decided_at_unix)
+                    .max();
+                if let Some(decided) = refused_at {
+                    if now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS) {
+                        return Err(
+                            "A refused knock may be spoken again after 33 days".to_string()
+                        );
+                    }
+                }
+            }
+            _ => unreachable!("conduct kinds only, checked above"),
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id: 0,
+            from: subject.to_string(),
+            body: reason.to_string(),
+            flagged_by: flagged_by.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind,
+            category: None,
+            content_hash: None,
+            quarantined: false,
+            cited,
+            panel: None,
+            appeal: None,
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger(
+            &mut file,
+            LedgerKind::CaseOpened,
+            id,
+            flagged_by,
+            None,
+            now,
+        );
+        self.save(&file)?;
+        Ok(case)
+    }
+
+    /// The demoted member's knock (PULSE.md §5): their own
+    /// words, spoken for themselves, opening the restoration
+    /// case that judges the demotion itself. Remove lifts the
+    /// mask; Keep leaves it.
+    pub fn knock(&self, member: &str, words: &str, now: u64) -> AppResult<Case> {
+        self.flag_conduct(
+            CaseKind::Restoration,
+            member,
+            words,
+            Vec::new(),
+            member,
+            now,
+        )
     }
 
     /// The Hunt is called: a 🔥 Quarantine mark lands on a
@@ -804,6 +1017,7 @@ impl TableStore {
             category: Some(category),
             content_hash: Some(hash.clone()),
             quarantined: duty,
+            cited: Vec::new(),
             panel: None,
             appeal: None,
         };
@@ -1348,6 +1562,82 @@ impl TableStore {
         }
         self.save(&file)?;
         Ok(AppealOutcome { case, decided })
+    }
+}
+
+/// How long a refused knock bars the next one (PULSE.md §5):
+/// 33 days, the troll road's patience.
+pub const RESTORATION_REKNOCK_SECONDS: u64 = 33 * 86_400;
+
+/// The decided Remove verdicts standing on a member's words:
+/// ordinary and Hunt cases alike, decided Remove and not since
+/// restored by an appeal (a restored case's status is
+/// `Restored`, so it does not count — the words stand).
+fn decided_removals<'a>(file: &'a TableFile, subject: &str) -> Vec<&'a Case> {
+    file.cases
+        .iter()
+        .filter(|case| {
+            case.from == subject
+                && matches!(case.kind, CaseKind::Ordinary | CaseKind::Hunt)
+                && case.status == CaseStatus::Removed
+        })
+        .collect()
+}
+
+/// The warning standing on a member, if one stands: a warning
+/// case decided Remove, with no demotion and no restoration
+/// decided after it.
+fn standing_warning<'a>(file: &'a TableFile, subject: &str) -> Option<&'a Case> {
+    // Verdicts land in an order; two landing in the same
+    // second order by the case book, so a removal decided in
+    // the warning's own second but under a later case still
+    // reads as what it is — later.
+    let decided_after = |case: &Case, at: u64, id: u64| {
+        (case.decided_at_unix.unwrap_or(0), case.id) > (at, id)
+    };
+    file.cases
+        .iter()
+        .filter(|case| {
+            case.kind == CaseKind::Warning
+                && case.from == subject
+                && case.status == CaseStatus::Removed
+        })
+        .filter(|warning| {
+            let at = warning.decided_at_unix.unwrap_or(0);
+            !file.cases.iter().any(|case| {
+                case.from == subject
+                    && matches!(case.kind, CaseKind::Demotion | CaseKind::Restoration)
+                    && case.status == CaseStatus::Removed
+                    && decided_after(case, at, warning.id)
+            })
+        })
+        .max_by_key(|warning| warning.decided_at_unix.unwrap_or(0))
+}
+
+/// Whether the mask stands on a member, read from the ledger:
+/// a demotion case decided Remove, with no restoration
+/// decided after it.
+fn is_demoted(file: &TableFile, subject: &str) -> bool {
+    let demotion = file
+        .cases
+        .iter()
+        .filter(|case| {
+            case.kind == CaseKind::Demotion
+                && case.from == subject
+                && case.status == CaseStatus::Removed
+        })
+        .max_by_key(|case| case.decided_at_unix.unwrap_or(0));
+    match demotion {
+        None => false,
+        Some(demotion) => {
+            let at = demotion.decided_at_unix.unwrap_or(0);
+            !file.cases.iter().any(|case| {
+                case.kind == CaseKind::Restoration
+                    && case.from == subject
+                    && case.status == CaseStatus::Removed
+                    && (case.decided_at_unix.unwrap_or(0), case.id) > (at, demotion.id)
+            })
+        }
     }
 }
 
@@ -2201,5 +2491,168 @@ mod tests {
                 assert_eq!(outcome.case.status, CaseStatus::Restored);
             }
         }
+    }
+    /// Seat the lone judge and remove a message of the
+    /// subject's, the founding-scale court in one helper.
+    fn remove_words(store: &TableStore, message_id: u64, subject: &str, at: u64) -> Case {
+        let case = store
+            .flag(message_id, subject, "Words that will be judged.", "knight", at)
+            .unwrap();
+        let outcome = store.vote(case.id, "knight", Verdict::Remove, at + 1).unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Remove));
+        outcome.case
+    }
+
+    #[test]
+    fn conduct_gates_refuse_in_words_until_the_pattern_stands() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        // No removals yet: no warning.
+        let refused = store
+            .flag_conduct(CaseKind::Warning, "mabel", "A pattern.", vec![], "knight", 100)
+            .unwrap_err();
+        assert!(refused.contains("two decided removals"), "{refused}");
+        remove_words(&store, 1, "mabel", 110);
+        // One removal is not a pattern.
+        assert!(store
+            .flag_conduct(CaseKind::Warning, "mabel", "A pattern.", vec![], "knight", 120)
+            .is_err());
+        remove_words(&store, 2, "mabel", 130);
+        // Demotion without a warning refuses too.
+        let refused = store
+            .flag_conduct(CaseKind::Demotion, "mabel", "The mask.", vec![], "knight", 140)
+            .unwrap_err();
+        assert!(refused.contains("standing warning"), "{refused}");
+        // The warning opens, and while it stands open no second
+        // conduct case opens on the same subject.
+        let warning = store
+            .flag_conduct(CaseKind::Warning, "mabel", "A pattern of removals.", vec![], "knight", 150)
+            .unwrap();
+        assert_eq!(warning.kind, CaseKind::Warning);
+        assert_eq!(warning.message_id, 0);
+        assert_eq!(warning.from, "mabel");
+        assert!(store
+            .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 151)
+            .is_err());
+        let outcome = store.vote(warning.id, "knight", Verdict::Remove, 160).unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Remove));
+        // A second warning refuses: one already stands.
+        assert!(store
+            .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 170)
+            .is_err());
+        // Demotion before any further removal refuses: warned,
+        // but not yet continued.
+        let refused = store
+            .flag_conduct(
+                CaseKind::Demotion,
+                "mabel",
+                "The mask.",
+                vec![warning.id],
+                "knight",
+                180,
+            )
+            .unwrap_err();
+        assert!(refused.contains("continued"), "{refused}");
+        let third = remove_words(&store, 3, "mabel", 190);
+        // The citations are enforced: the warning and the
+        // post-warning removal must both be named.
+        let refused = store
+            .flag_conduct(
+                CaseKind::Demotion,
+                "mabel",
+                "The mask.",
+                vec![third.id],
+                "knight",
+                200,
+            )
+            .unwrap_err();
+        assert!(refused.contains("cites its pattern"), "{refused}");
+        let demotion = store
+            .flag_conduct(
+                CaseKind::Demotion,
+                "mabel",
+                "Warned, and continued.",
+                vec![warning.id, third.id],
+                "knight",
+                210,
+            )
+            .unwrap();
+        assert_eq!(demotion.cited, vec![warning.id, third.id]);
+        let outcome = store.vote(demotion.id, "knight", Verdict::Remove, 220).unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Remove));
+        // Demoted: no new warning, no second demotion.
+        assert!(store
+            .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 230)
+            .is_err());
+        // The knock is the subject's own, and no one else's.
+        assert!(store.knock("knight", "Let me back.", 240).is_err());
+        let restoration = store.knock("mabel", "I have learned the road.", 240).unwrap();
+        assert_eq!(restoration.kind, CaseKind::Restoration);
+        assert_eq!(restoration.from, "mabel");
+        // Kept: the mask stays, and the next knock waits 33 days.
+        let outcome = store.vote(restoration.id, "knight", Verdict::Keep, 250).unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Keep));
+        let refused = store.knock("mabel", "Again, at once.", 260).unwrap_err();
+        assert!(refused.contains("33 days"), "{refused}");
+        let restoration = store
+            .knock("mabel", "Again, in season.", 250 + RESTORATION_REKNOCK_SECONDS)
+            .unwrap();
+        let outcome = store
+            .vote(restoration.id, "knight", Verdict::Remove, 250 + RESTORATION_REKNOCK_SECONDS + 10)
+            .unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Remove));
+        // Lifted: no mask stands, so no knock stands either.
+        assert!(store.knock("mabel", "Once more.", 999_999).is_err());
+    }
+
+    #[test]
+    fn a_demotions_appeal_restores_the_member() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        remove_words(&store, 1, "mabel", 100);
+        remove_words(&store, 2, "mabel", 120);
+        let warning = store
+            .flag_conduct(CaseKind::Warning, "mabel", "A pattern.", vec![], "knight", 140)
+            .unwrap();
+        store.vote(warning.id, "knight", Verdict::Remove, 150).unwrap();
+        let third = remove_words(&store, 3, "mabel", 160);
+        let demotion = store
+            .flag_conduct(
+                CaseKind::Demotion,
+                "mabel",
+                "Warned, and continued.",
+                vec![warning.id, third.id],
+                "knight",
+                180,
+            )
+            .unwrap();
+        store.vote(demotion.id, "knight", Verdict::Remove, 190).unwrap();
+        // The subject appeals her own demotion; a fresh panel
+        // restores her, and the case reads Restored.
+        let appealed = store.appeal(demotion.id, "mabel", 200).unwrap();
+        assert!(appealed.appeal.is_some());
+        let outcome = store
+            .appeal_vote(demotion.id, "knight", AppealVerdict::Restore, 210)
+            .unwrap();
+        assert_eq!(outcome.decided, Some(AppealVerdict::Restore));
+        assert_eq!(outcome.case.status, CaseStatus::Restored);
+        // Restored, the mask no longer stands in the ledger:
+        // a knock finds nothing to lift.
+        assert!(store.knock("mabel", "Let me back.", 220).is_err());
+    }
+
+    #[test]
+    fn an_old_table_file_loads_conduct_free() {
+        // A table file written before conduct cases existed:
+        // no `kind` on the case reads as ordinary, no `cited`
+        // reads as empty.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("table.json");
+        let text = r#"{"next_case_id":2,"next_ledger_seq":1,"seats":[],"cases":[{"id":1,"message_id":7,"from":"dame","body":"Words.","flagged_by":"knight","status":"open","votes":[],"opened_at_unix":10}],"ledger":[]}"#;
+        std::fs::write(&path, text).expect("write old file");
+        let store = TableStore::load_from_path(path).expect("load old file");
+        let cases = store.cases().unwrap();
+        assert_eq!(cases[0].kind, CaseKind::Ordinary);
+        assert!(cases[0].cited.is_empty());
     }
 }

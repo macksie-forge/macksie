@@ -161,6 +161,12 @@ pub(crate) struct AppState {
     /// written anywhere. Loaded here, beside the location
     /// store, because the game rides the Sentry's consent.
     pub(crate) game: crate::game::GameStore,
+    /// The shops' ledger (see `crate::shop`): the orders and
+    /// announcements of the kingdom's shops, resting in
+    /// `shops.json` beside the other door stores. The keeping
+    /// itself — sign, door, listings — rests on the accounts
+    /// record; this store holds what the shops gather.
+    pub(crate) shops: crate::shop::ShopStore,
     /// The Road's store (see `crate::nav`): the places index and
     /// the hand on the home node's own road engine. Loaded here,
     /// beside the other door stores.
@@ -309,6 +315,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load location store: {error}"))?;
     let game = crate::game::load_game_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load game store: {error}"))?;
+    let shops = crate::shop::load_shop_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load shops store: {error}"))?;
     let nav = crate::nav::load_nav_store(state_dir.as_deref(), &config);
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
@@ -420,6 +428,7 @@ pub async fn bind(
         bank,
         location,
         game,
+        shops,
         nav,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
@@ -719,6 +728,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::bank::router(state.clone()))
         .merge(routes::location::router(state.clone()))
         .merge(routes::game::router(state.clone()))
+        .merge(routes::shops::router(state.clone()))
         .merge(routes::nav::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
@@ -840,6 +850,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/layout"
             | "/api/v1/accounts/pins"
             | "/api/v1/accounts/iptv"
+            | "/api/v1/accounts/shop"
+            | "/api/v1/accounts/pulse-follows"
             | "/api/v1/accounts/invite"
             | "/api/v1/accounts/claim"
             | "/api/v1/bond"
@@ -870,6 +882,15 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/table/mark"
             | "/api/v1/table/appeal"
             | "/api/v1/table/appeal/vote"
+            | "/api/v1/table/conduct"
+            | "/api/v1/table/knock"
+            | "/api/v1/boards/place"
+            | "/api/v1/shops"
+            | "/api/v1/shops/order"
+            | "/api/v1/shops/order/answer"
+            | "/api/v1/shops/mine"
+            | "/api/v1/shops/announce"
+            | "/api/v1/pulse"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
             | "/api/v1/location/share"
@@ -1309,6 +1330,10 @@ mod tests {
                     .as_path(),
             ))
             .expect("test game store"),
+            shops: crate::shop::ShopStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-shops-test-{suffix}.json")),
+            )
+            .expect("test shops store"),
             nav: crate::nav::load_nav_store(
                 Some(
                     std::env::temp_dir()
@@ -1688,6 +1713,17 @@ mod tests {
             "/api/v1/game/rendezvous/fix",
             "/api/v1/game/rendezvous/leave",
             "/api/v1/game/bloom",
+            "/api/v1/accounts/shop",
+            "/api/v1/accounts/pulse-follows",
+            "/api/v1/table/conduct",
+            "/api/v1/table/knock",
+            "/api/v1/boards/place",
+            "/api/v1/shops",
+            "/api/v1/shops/order",
+            "/api/v1/shops/order/answer",
+            "/api/v1/shops/mine",
+            "/api/v1/shops/announce",
+            "/api/v1/pulse",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1753,6 +1789,19 @@ mod tests {
             "/api/v1/game/stones/open/extra",
             "/api/v1/game/rendezvous/askx",
             "/api/v1/game/bloom/extra",
+            "/api/v1/accounts/shop/extra",
+            "/api/v1/accounts/shopx",
+            "/api/v1/accounts/pulse-follows/extra",
+            "/api/v1/table/conduct/extra",
+            "/api/v1/table/knockx",
+            "/api/v1/shops/extra",
+            "/api/v1/shopsx",
+            "/api/v1/shops/order/extra",
+            "/api/v1/shops/order/answerx",
+            "/api/v1/shops/mine/extra",
+            "/api/v1/shops/announce/extra",
+            "/api/v1/pulse/extra",
+            "/api/v1/pulsex",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

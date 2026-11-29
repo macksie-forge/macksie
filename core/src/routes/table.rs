@@ -39,7 +39,7 @@
 
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
-use crate::table::{AppealVerdict, Case, HuntCategory, Mark, Verdict};
+use crate::table::{AppealVerdict, Case, CaseKind, HuntCategory, Mark, Verdict};
 use axum::{
     Json, Router,
     extract::State,
@@ -59,6 +59,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/table/mark", post(mark_message))
         .route("/api/v1/table/appeal", post(appeal_case))
         .route("/api/v1/table/appeal/vote", post(cast_appeal_vote))
+        .route("/api/v1/table/conduct", post(bring_conduct))
+        .route("/api/v1/table/knock", post(knock))
         .with_state(state)
 }
 
@@ -97,7 +99,7 @@ async fn table_state(
         use crate::table::{CaseKind, CaseStatus};
         match (case.status, case.kind) {
             (CaseStatus::Open, CaseKind::Hunt) => 0,
-            (CaseStatus::Open, CaseKind::Ordinary) => 1,
+            (CaseStatus::Open, _) => 1,
             _ => 2,
         }
     });
@@ -232,6 +234,14 @@ async fn cast_vote(
         .vote(request.case_id, &member, verdict, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     match outcome.decided {
+        Some(Verdict::Remove) if outcome.case.kind.is_conduct() => {
+            // A conduct verdict executes on the member's
+            // account record, never on Talk words (there are
+            // none: the case's message_id is 0). Warning →
+            // the warning stands on the record; demotion →
+            // the mask is set; restoration → the mask lifts.
+            execute_conduct(&state, &outcome.case, now)?;
+        }
         Some(Verdict::Remove) => {
             // The verdict carries itself out: the words are
             // withheld from Talk from this moment, and the record
@@ -531,10 +541,164 @@ async fn cast_appeal_vote(
         .appeal_vote(request.case_id, &member, verdict, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     if outcome.decided == Some(AppealVerdict::Restore) {
-        state
-            .talk_messages
-            .mark_restored(outcome.case.message_id)
-            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        match outcome.case.kind {
+            // An appeal's Restore on a conduct case lifts the
+            // sentence from the account record: the warning is
+            // cleared, the mask is lifted. Talk is never
+            // touched — a conduct case holds no words.
+            CaseKind::Warning => {
+                state
+                    .accounts
+                    .clear_warning(&outcome.case.from, now)
+                    .map_err(fail_account)?;
+            }
+            CaseKind::Demotion => {
+                state
+                    .accounts
+                    .clear_demotion(&outcome.case.from, now)
+                    .map_err(fail_account)?;
+            }
+            CaseKind::Restoration => {
+                // A restoration case's own appeal: the mask
+                // was lifted by the verdict under appeal, and
+                // the standing appeal road does not re-set it —
+                // a fresh demotion case is the road back, with
+                // its citations. Nothing executes here.
+            }
+            _ => {
+                state
+                    .talk_messages
+                    .mark_restored(outcome.case.message_id)
+                    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            }
+        }
     }
     Ok(Json(outcome.case))
+}
+
+/// Carry a decided conduct verdict out on the subject's
+/// account record. The subject is the case's `from` — a
+/// conduct case judges a member, and the member is who the
+/// sentence lands on.
+fn execute_conduct(state: &AppState, case: &Case, now: u64) -> Result<(), ApiError> {
+    match case.kind {
+        CaseKind::Warning => state
+            .accounts
+            .set_warning(&case.from, case.id, now)
+            .map_err(fail_account),
+        CaseKind::Demotion => {
+            // The warning this demotion stands on: the cited
+            // case of the warning kind, named in the record so
+            // the member's own face shows the whole road.
+            let warning_case_id = case
+                .cited
+                .iter()
+                .copied()
+                .find(|cited| {
+                    state
+                        .table
+                        .case(*cited)
+                        .map(|found| {
+                            found.map(|found| found.kind == CaseKind::Warning).unwrap_or(false)
+                        })
+                        .unwrap_or(false)
+                })
+                .unwrap_or(0);
+            state
+                .accounts
+                .set_demotion(&case.from, case.id, warning_case_id, now)
+                .map_err(fail_account)
+        }
+        CaseKind::Restoration => state
+            .accounts
+            .clear_demotion(&case.from, now)
+            .map_err(fail_account),
+        _ => Ok(()),
+    }
+}
+
+/// An accounts failure at a Table road: the record's own
+/// refusals are the member's to read; a missing account is a
+/// plain bad request, the rest is the server's.
+fn fail_account(error: crate::accounts::AccountsError) -> ApiError {
+    use crate::accounts::AccountsError;
+    match error {
+        AccountsError::Policy(message) => api_error(StatusCode::BAD_REQUEST, message),
+        AccountsError::Rejected => {
+            api_error(StatusCode::BAD_REQUEST, "No member stands under that name.")
+        }
+        AccountsError::Forbidden(message) => api_error(StatusCode::FORBIDDEN, message),
+        _ => api_error(StatusCode::INTERNAL_SERVER_ERROR, "The record could not be written."),
+    }
+}
+
+#[derive(Deserialize)]
+struct ConductRequest {
+    kind: String,
+    subject: String,
+    reason: String,
+    #[serde(default)]
+    cited: Vec<u64>,
+}
+
+/// Bring a conduct case (MODERATION.md §2.5): a warning or a
+/// demotion, brought by any member against a member who
+/// stands in the record. The store enforces the gates — the
+/// pattern, the standing warning, the citations — and
+/// refuses in plain words; this road only checks that the
+/// subject is a member at all and hands the case to the
+/// court. Restoration is not brought here: it is knocked
+/// for, by the demoted member alone (`/api/v1/table/knock`).
+async fn bring_conduct(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ConductRequest>,
+) -> ApiResult<Case> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let kind = match request.kind.trim().to_lowercase().as_str() {
+        "warning" => CaseKind::Warning,
+        "demotion" => CaseKind::Demotion,
+        _ => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "A conduct case is brought as 'warning' or 'demotion' — restoration is knocked for",
+            ))
+        }
+    };
+    let subject = request.subject.trim().to_lowercase();
+    if !state.accounts.member_exists(&subject) {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "No member stands under that name.",
+        ));
+    }
+    let case = state
+        .table
+        .flag_conduct(kind, &subject, &request.reason, request.cited, &member, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(case))
+}
+
+#[derive(Deserialize)]
+struct KnockRequest {
+    words: String,
+}
+
+/// The demoted member's knock: their own words, opening the
+/// restoration case that judges the demotion itself. The
+/// caller is the subject — the session names them, and no
+/// name travels in the body, so no one knocks for another.
+async fn knock(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<KnockRequest>,
+) -> ApiResult<Case> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let case = state
+        .table
+        .knock(&member, &request.words, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(case))
 }

@@ -23,6 +23,7 @@ pub mod event_delivery;
 pub mod federation;
 pub mod files;
 pub mod game;
+pub mod shop;
 pub mod glass;
 pub mod governance;
 pub mod guild;

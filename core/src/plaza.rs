@@ -114,6 +114,26 @@ pub struct SignedPost {
     pub adult_content: bool,
     pub created_at_unix: u64,
     pub signature: String,
+    /// The demotion mask's mark (MODERATION.md §2.5): a post by
+    /// a demoted member is born held — kept in the record,
+    /// withheld from public reads — until a seated Table
+    /// member places it. Not part of the signed proof: holding
+    /// is the Table's act on the post, never the author's
+    /// words, so the author's signature stands untouched.
+    /// Absent (false) in every post written before demotion
+    /// existed.
+    #[serde(default)]
+    pub held: bool,
+    /// The seated member who placed a held post, named on the
+    /// post itself — placement is attributed, like every Table
+    /// act.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placed_by: Option<String>,
+    /// The seated member who refused a held post. A refused
+    /// post stays held; the refusal is the record's, in the
+    /// open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused_by: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -175,6 +195,9 @@ impl SignedPost {
             adult_content,
             created_at_unix,
             signature: String::new(),
+            held: false,
+            placed_by: None,
+            refused_by: None,
         };
         post.signature = keys.sign_base64(&post.proof_bytes()?);
         Ok(post)
@@ -519,6 +542,77 @@ impl PlazaStore {
             .lock()
             .map_err(|_| "Posts lock failed".to_string())?;
         posts.push(post.clone());
+        save_json(
+            &self.posts_path,
+            &PostFile {
+                items: posts.clone(),
+            },
+        )?;
+        Ok(post)
+    }
+
+    /// One post, by its id — the placement road's way of
+    /// finding the held words it judges.
+    pub fn post_by_id(&self, post_id: &str) -> AppResult<Option<SignedPost>> {
+        let posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
+        Ok(posts.iter().find(|post| post.post_id == post_id).cloned())
+    }
+
+    /// Hold a post: the demotion mask's birth-mark on a board
+    /// post, laid by the boards road in the same breath that
+    /// creates it (a demoted member's new post is born held).
+    pub fn hold_post(&self, post_id: &str) -> AppResult<SignedPost> {
+        let mut posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
+        let post = posts
+            .iter_mut()
+            .find(|post| post.post_id == post_id)
+            .ok_or_else(|| "Post not found".to_string())?;
+        post.held = true;
+        let post = post.clone();
+        save_json(
+            &self.posts_path,
+            &PostFile {
+                items: posts.clone(),
+            },
+        )?;
+        Ok(post)
+    }
+
+    /// A seated Table member places a held post, or refuses
+    /// it (POST /api/v1/boards/place): placing lifts the hold
+    /// and names the placer on the post; refusing keeps the
+    /// hold and names the refuser. Either way the act is
+    /// attributed on the record itself.
+    pub fn place_post(
+        &self,
+        post_id: &str,
+        member: &str,
+        place: bool,
+    ) -> AppResult<SignedPost> {
+        let mut posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
+        let post = posts
+            .iter_mut()
+            .find(|post| post.post_id == post_id)
+            .ok_or_else(|| "Post not found".to_string())?;
+        if !post.held {
+            return Err("That post does not stand held".to_string());
+        }
+        if place {
+            post.held = false;
+            post.placed_by = Some(member.to_string());
+        } else {
+            post.refused_by = Some(member.to_string());
+        }
+        let post = post.clone();
         save_json(
             &self.posts_path,
             &PostFile {

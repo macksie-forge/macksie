@@ -47,6 +47,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/layout", post(set_layout))
         .route("/api/v1/accounts/pins", post(set_pins))
         .route("/api/v1/accounts/iptv", post(set_iptv))
+        .route("/api/v1/accounts/shop", post(set_shop))
+        .route("/api/v1/accounts/pulse-follows", post(set_pulse_follows))
         .route("/api/v1/accounts/invite", post(invite))
         .route("/api/v1/accounts/claim", post(claim))
         .with_state(state)
@@ -124,6 +126,16 @@ struct PinsRequest {
 #[derive(Debug, Deserialize)]
 struct IptvRequest {
     iptv: Option<crate::accounts::IptvKeeping>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShopRequest {
+    shop: Option<crate::accounts::ShopKeeping>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PulseFollowsRequest {
+    follows: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -322,6 +334,10 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "layout": state.accounts.layout(&account_name),
         "pins": state.accounts.pins(&account_name),
         "iptv": state.accounts.iptv(&account_name),
+        "shop": state.accounts.shop(&account_name),
+        "pulse_follows": state.accounts.pulse_follows(&account_name),
+        "warning": state.accounts.warning(&account_name),
+        "demotion": state.accounts.demotion(&account_name),
         "backup": state.accounts.backup_jewel(&account_name),
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
@@ -441,6 +457,46 @@ async fn set_iptv(
         .set_iptv(&account_name, request.iptv, now)
         .map_err(fail)?;
     Ok(Json(json!({ "iptv": saved })))
+}
+
+/// The member sets down their shop keeping — the sign, the
+/// door, the listings — on their own account, so every surface
+/// they sign in on finds their shop standing (PULSE.md §6).
+/// The whole keeping rides in one answer and is validated
+/// whole by the store; a refused shop writes nothing. The
+/// answer is the saved keeping (null when put down) — the
+/// keeper's own view, fulfillment notes and all, spoken only
+/// to the keeper's own session.
+async fn set_shop(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ShopRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _) = session_member(&state, &headers, now)?;
+    let saved = state
+        .accounts
+        .set_shop(&account_name, request.shop, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "shop": saved })))
+}
+
+/// The member sets down the whole list of shops their Pulse
+/// follows (PULSE.md §6): opt-in, revocable at any moment by
+/// setting the list again. A troll mask is followed as
+/// `troll:<mask>`. Validated whole by the store.
+async fn set_pulse_follows(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PulseFollowsRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _) = session_member(&state, &headers, now)?;
+    let saved = state
+        .accounts
+        .set_pulse_follows(&account_name, request.follows, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "pulse_follows": saved })))
 }
 
 async fn set_tongue(
