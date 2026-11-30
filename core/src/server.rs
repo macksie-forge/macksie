@@ -1113,7 +1113,9 @@ async fn website_face_cors(request: AxumRequest, next: Next) -> Response {
 ///   `routes::calls`). Exact paths only.
 /// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
 ///   `/api/v1/table/vote`, `/api/v1/table/mark`,
-///   `/api/v1/table/appeal`, `/api/v1/table/appeal/vote` — the
+///   `/api/v1/table/appeal`, `/api/v1/table/appeal/vote`,
+///   `/api/v1/table/statement`, `/api/v1/table/hunt/record`,
+///   `/api/v1/table/hunt/checklist` — the
 ///   Round Table: every handler resolves the member from the
 ///   accounts access token and acts only as that member (see
 ///   `routes::table`), so these routes carry their own credential
@@ -1247,6 +1249,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/table/appeal/vote"
             | "/api/v1/table/conduct"
             | "/api/v1/table/knock"
+            | "/api/v1/table/statement"
+            | "/api/v1/table/hunt/record"
+            | "/api/v1/table/hunt/checklist"
             | "/api/v1/boards/place"
             | "/api/v1/shops"
             | "/api/v1/shops/order"
@@ -2282,6 +2287,9 @@ mod tests {
             "/api/v1/accounts/family/graduate/accept",
             "/api/v1/table/conduct",
             "/api/v1/table/knock",
+            "/api/v1/table/statement",
+            "/api/v1/table/hunt/record",
+            "/api/v1/table/hunt/checklist",
             "/api/v1/boards/place",
             "/api/v1/shops",
             "/api/v1/shops/order",
@@ -2481,6 +2489,10 @@ mod tests {
             "/api/v1/accounts/pulse-follows/extra",
             "/api/v1/table/conduct/extra",
             "/api/v1/table/knockx",
+            "/api/v1/table/statement/extra",
+            "/api/v1/table/statementx",
+            "/api/v1/table/hunt/record/extra",
+            "/api/v1/table/hunt/checklistx",
             "/api/v1/shops/extra",
             "/api/v1/shopsx",
             "/api/v1/shops/order/extra",

@@ -91,11 +91,27 @@ async fn list_plaza_topics(State(state): State<Arc<AppState>>) -> ApiResult<Vec<
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
+/// The Hunt's freeze, enforced on the Plaza's speaking roads
+/// (MODERATION.md §4.2). The Plaza signs as the node's own
+/// identity, so that identity is the acting member whose
+/// freeze is read — the same sentence the Table speaks,
+/// whole, on every speaking road in the kingdom.
+fn require_unfrozen(state: &AppState) -> Result<(), crate::server::util::ApiError> {
+    if state.accounts.is_frozen(&state.identity.identity) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+        ));
+    }
+    Ok(())
+}
+
 async fn create_plaza_topic(
     State(state): State<Arc<AppState>>,
     Json(request): Json<CreateTopicRequest>,
 ) -> ApiResult<SignedTopic> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    require_unfrozen(&state)?;
     state
         .plaza
         .create_topic(
@@ -126,6 +142,7 @@ async fn create_plaza_post(
     Json(request): Json<CreatePostRequest>,
 ) -> ApiResult<SignedPost> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    require_unfrozen(&state)?;
     state
         .plaza
         .create_post_labeled(
@@ -158,6 +175,7 @@ async fn create_plaza_comment(
     Json(request): Json<CreateCommentRequest>,
 ) -> ApiResult<SignedComment> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    require_unfrozen(&state)?;
     state
         .plaza
         .create_comment(

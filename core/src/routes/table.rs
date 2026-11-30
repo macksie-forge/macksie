@@ -20,6 +20,39 @@
 //! carry themselves out the other way: the words are restored.
 //! No other hand touches the message.
 //!
+//! THE HUNT'S SENTENCES (MODERATION.md §4): the Hunt's own
+//! executions land on the author's account, not only on their
+//! words. The moment a duty-holder's mark quarantines words,
+//! the posting account stands frozen — it may read, and it may
+//! appeal, but it may not speak on any speaking road in the
+//! kingdom until the Table has reviewed the case. A panel's
+//! keep verdict on the quarantined case lifts that freeze with
+//! the words' restoration; a panel's remove verdict on a Hunt
+//! case is the account judgment, and the author stands banned.
+//! An appeal's restore verdict on a Hunt case lifts both the
+//! ban and the freeze its case set, with the words.
+//!
+//! STATEMENTS, THE SEALED RECORD, AND THE CHECKLIST: a case's
+//! two sides may each leave a statement on the record while it
+//! is heard (`/api/v1/table/statement`). The Hunt's sealed
+//! evidence record is read through
+//! `/api/v1/table/hunt/record` — by its duty-holders and by
+//! the panels the lot drew, and every reading is written into
+//! the record's own access log — and its evidence checklist is
+//! kept by duty-holders alone through
+//! `/api/v1/table/hunt/checklist`.
+//!
+//! THE STATE ANSWER'S CLOCKS AND ACCOUNTING: the state answer
+//! names the Hunt's duty roster, and every case in it carries
+//! the clock that runs on it — the Hunt's 24-hour review on a
+//! quarantined case, an appeal's 14 days, a verdict's 7 days —
+//! with the moment it falls due and whether it stands overdue.
+//! It also carries the court's accounting, counted from the
+//! cases and the ledger: openings, verdicts, removals and
+//! keeps, removals by their ground, the collapse arithmetic's
+//! crossings, the Hunt's quarantines and escalations, and the
+//! appeals opened, restored, and upheld.
+//!
 //! THE HUNT'S NOTIFICATION: the moment a Hunt case stands —
 //! opened or escalated — the founders are told, two ways, both
 //! content-free about the words: a knock on each founder's
@@ -39,7 +72,11 @@
 
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
-use crate::table::{AppealVerdict, Case, CaseKind, HuntCategory, Mark, Verdict};
+use crate::table::{
+    APPEAL_SECONDS, AppealStatus, AppealVerdict, Case, CaseKind, Ground, HUNT_REPORT_NOTE,
+    HUNT_REPORT_PROCEDURE, HUNT_REVIEW_SECONDS, HuntCategory, HuntChecklistStep, LedgerKind, Mark,
+    VERDICT_SECONDS, Verdict,
+};
 use axum::{
     Json, Router,
     extract::State,
@@ -61,6 +98,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/table/appeal/vote", post(cast_appeal_vote))
         .route("/api/v1/table/conduct", post(bring_conduct))
         .route("/api/v1/table/knock", post(knock))
+        .route("/api/v1/table/statement", post(speak_statement))
+        .route("/api/v1/table/hunt/record", post(read_hunt_record))
+        .route("/api/v1/table/hunt/checklist", post(speak_hunt_checklist))
         .with_state(state)
 }
 
@@ -79,6 +119,23 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
         .authenticate_access(token, now)
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
     Ok(account_name)
+}
+
+/// The freeze sentence, spoken whole and the same on every
+/// speaking road in the kingdom (MODERATION.md §4.2): a frozen
+/// account may read, and may appeal — the roads back stay open
+/// (seat, appeal, appeal vote, statement, the Hunt's roads,
+/// and this state reading are never frozen shut).
+const FROZEN_WORDS: &str = "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+
+/// Refuse a speaking act by a frozen account: the Hunt's
+/// freeze stands on the member until its case's review lifts
+/// it (see the module's head).
+fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
+    if state.accounts.is_frozen(member) {
+        return Err(api_error(StatusCode::FORBIDDEN, FROZEN_WORDS));
+    }
+    Ok(())
 }
 
 /// The Table as the asking member sees it: whether they sit,
@@ -103,13 +160,86 @@ async fn table_state(
             _ => 2,
         }
     });
+    let ledger = state.table.ledger().map_err(store_error)?;
+    // The court's accounting, counted from the ledger's own
+    // lines: every opening, verdict, crossing, and appeal the
+    // record holds, with removals counted by their ground.
+    let mut by_ground = serde_json::Map::new();
+    for entry in ledger.iter().filter(|entry| entry.kind == LedgerKind::Verdict) {
+        if let Some(ground) = entry.ground {
+            let count = by_ground
+                .get(ground.as_str())
+                .and_then(|value| value.as_u64())
+                .unwrap_or(0);
+            by_ground.insert(ground.as_str().to_string(), json!(count + 1));
+        }
+    }
+    let count_kind = |kind: LedgerKind| ledger.iter().filter(|entry| entry.kind == kind).count();
+    let accounting = json!({
+        "cases_opened": count_kind(LedgerKind::CaseOpened),
+        "verdicts": count_kind(LedgerKind::Verdict),
+        "removals": ledger.iter().filter(|entry| {
+            entry.kind == LedgerKind::Verdict && entry.verdict == Some(Verdict::Remove)
+        }).count(),
+        "keeps": ledger.iter().filter(|entry| {
+            entry.kind == LedgerKind::Verdict && entry.verdict == Some(Verdict::Keep)
+        }).count(),
+        "by_ground": Value::Object(by_ground),
+        "collapses": count_kind(LedgerKind::Collapsed),
+        "uncollapses": count_kind(LedgerKind::Uncollapsed),
+        "hunt_quarantines": count_kind(LedgerKind::HuntQuarantine),
+        "hunt_escalations": count_kind(LedgerKind::HuntEscalation),
+        "appeals_opened": count_kind(LedgerKind::AppealOpened),
+        "appeals_restored": ledger.iter().filter(|entry| {
+            entry.kind == LedgerKind::AppealVerdict
+                && entry.appeal_verdict == Some(AppealVerdict::Restore)
+        }).count(),
+        "appeals_upheld": ledger.iter().filter(|entry| {
+            entry.kind == LedgerKind::AppealVerdict
+                && entry.appeal_verdict == Some(AppealVerdict::Uphold)
+        }).count(),
+    });
+    // Each case carries the clock that runs on it, when one
+    // runs: a quarantined Hunt case is reviewed within a day;
+    // an open appeal is decided within fourteen days; any
+    // other open case is decided within seven.
+    let cases: Vec<Value> = cases
+        .iter()
+        .map(|case| {
+            let mut value = serde_json::to_value(case)
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+            let clock = if case.status == crate::table::CaseStatus::Open
+                && case.kind == CaseKind::Hunt
+                && case.quarantined
+            {
+                case.quarantined_at_unix.map(|quarantined_at| {
+                    let due = quarantined_at + HUNT_REVIEW_SECONDS;
+                    json!({ "stage": "hunt_review", "due_at_unix": due, "overdue": now > due })
+                })
+            } else if let Some(appeal) = case.appeal.as_ref().filter(|appeal| appeal.status == AppealStatus::Open) {
+                let due = appeal.opened_at_unix + APPEAL_SECONDS;
+                Some(json!({ "stage": "appeal", "due_at_unix": due, "overdue": now > due }))
+            } else if case.status == crate::table::CaseStatus::Open {
+                let due = case.opened_at_unix + VERDICT_SECONDS;
+                Some(json!({ "stage": "verdict", "due_at_unix": due, "overdue": now > due }))
+            } else {
+                None
+            };
+            if let Some(clock) = clock {
+                value["clock"] = clock;
+            }
+            Ok(value)
+        })
+        .collect::<Result<_, ApiError>>()?;
     Ok(Json(json!({
         "member": member,
         "seated": state.table.is_seated(&member).map_err(store_error)?,
         "seats": state.table.seats().map_err(store_error)?,
+        "duty": state.accounts.hunt_duty_roster(),
         "cases": cases,
-        "ledger": state.table.ledger().map_err(store_error)?,
+        "ledger": ledger,
         "marks": state.table.marks_view(&member).map_err(store_error)?,
+        "accounting": accounting,
     })))
 }
 
@@ -154,6 +284,7 @@ async fn flag_message(
 ) -> ApiResult<Case> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let message = state
         .talk_messages
         .message_by_id(request.message_id)
@@ -181,6 +312,14 @@ async fn flag_message(
 struct VoteRequest {
     case_id: u64,
     verdict: String,
+    /// The written reason the verdict stands on (MODERATION.md
+    /// §3): the store refuses a verdict spoken without one.
+    #[serde(default)]
+    reason: String,
+    /// The removal's ground, one of the five in the law
+    /// (MODERATION.md §3.3), spoken as its word.
+    #[serde(default)]
+    ground: Option<String>,
 }
 
 /// Speak a verdict on a case. The seat and the authorship
@@ -198,6 +337,7 @@ async fn cast_vote(
 ) -> ApiResult<Case> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let verdict = match request.verdict.trim().to_lowercase().as_str() {
         "keep" => Verdict::Keep,
         "remove" => Verdict::Remove,
@@ -207,6 +347,15 @@ async fn cast_vote(
                 "A verdict is spoken as 'keep' or 'remove'",
             ))
         }
+    };
+    let ground = match request.ground.as_deref() {
+        None => None,
+        Some(spoken) => Some(Ground::parse(spoken).ok_or_else(|| {
+            api_error(
+                StatusCode::BAD_REQUEST,
+                "A ground is one of the five: illegality, targeted_harassment, spam_fraud, kids_space, gate_violation",
+            )
+        })?),
     };
     let case = state
         .table
@@ -231,7 +380,7 @@ async fn cast_vote(
     }
     let outcome = state
         .table
-        .vote(request.case_id, &member, verdict, now)
+        .vote(request.case_id, &member, verdict, ground, &request.reason, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     match outcome.decided {
         Some(Verdict::Remove) if outcome.case.kind.is_conduct() => {
@@ -241,6 +390,21 @@ async fn cast_vote(
             // the warning stands on the record; demotion →
             // the mask is set; restoration → the mask lifts.
             execute_conduct(&state, &outcome.case, now)?;
+        }
+        Some(Verdict::Remove) if outcome.case.kind == CaseKind::Hunt => {
+            // The Hunt's remove verdict is the account judgment
+            // (§4.2.8): where the panel upholds the
+            // classification, the author stands banned — the
+            // words are withheld, and the account itself is
+            // judged with them.
+            state
+                .talk_messages
+                .mark_removed(outcome.case.message_id)
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            state
+                .accounts
+                .set_banned(&outcome.case.from, outcome.case.id, now)
+                .map_err(fail_account)?;
         }
         Some(Verdict::Remove) => {
             // The verdict carries itself out: the words are
@@ -253,11 +417,17 @@ async fn cast_vote(
         }
         Some(Verdict::Keep) if outcome.case.quarantined => {
             // The Hunt's review has spoken: the quarantine is
-            // reversed and the words stand again.
+            // reversed and the words stand again — and the
+            // freeze the quarantine set on the author's account
+            // lifts with them (§4.3).
             state
                 .talk_messages
                 .mark_restored(outcome.case.message_id)
                 .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            state
+                .accounts
+                .clear_frozen_for_case(&outcome.case.from, outcome.case.id, now)
+                .map_err(fail_account)?;
         }
         _ => {}
     }
@@ -300,6 +470,7 @@ async fn mark_message(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let mark = Mark::parse(&request.mark).ok_or_else(|| {
         api_error(
             StatusCode::BAD_REQUEST,
@@ -395,6 +566,14 @@ async fn mark_message(
                             .map_err(|error| {
                                 api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
                             })?;
+                        // The quarantine freezes the posting
+                        // account at the same moment (§4.2
+                        // step 4): frozen until the Table's
+                        // review of this case speaks.
+                        state
+                            .accounts
+                            .set_frozen(&message.from, hunt.case.id, &member, now)
+                            .map_err(fail_account)?;
                     }
                     case_json = json!(hunt.case);
                     let outcome = state
@@ -492,6 +671,11 @@ async fn appeal_case(
 struct AppealVoteRequest {
     case_id: u64,
     verdict: String,
+    /// The written reason the appeal verdict stands on
+    /// (MODERATION.md §3): the store refuses one spoken
+    /// without it.
+    #[serde(default)]
+    reason: String,
 }
 
 /// Speak a verdict on an appeal: restore, or uphold. The
@@ -538,7 +722,7 @@ async fn cast_appeal_vote(
     }
     let outcome = state
         .table
-        .appeal_vote(request.case_id, &member, verdict, now)
+        .appeal_vote(request.case_id, &member, verdict, &request.reason, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     if outcome.decided == Some(AppealVerdict::Restore) {
         match outcome.case.kind {
@@ -570,6 +754,20 @@ async fn cast_appeal_vote(
                     .talk_messages
                     .mark_restored(outcome.case.message_id)
                     .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+                if outcome.case.kind == CaseKind::Hunt {
+                    // A Hunt case's restore lifts the whole
+                    // sentence its case set: the ban the remove
+                    // verdict laid, and the freeze the
+                    // quarantine laid before it.
+                    state
+                        .accounts
+                        .clear_banned_for_case(&outcome.case.from, outcome.case.id, now)
+                        .map_err(fail_account)?;
+                    state
+                        .accounts
+                        .clear_frozen_for_case(&outcome.case.from, outcome.case.id, now)
+                        .map_err(fail_account)?;
+                }
             }
         }
     }
@@ -656,6 +854,7 @@ async fn bring_conduct(
 ) -> ApiResult<Case> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let kind = match request.kind.trim().to_lowercase().as_str() {
         "warning" => CaseKind::Warning,
         "demotion" => CaseKind::Demotion,
@@ -696,9 +895,146 @@ async fn knock(
 ) -> ApiResult<Case> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let case = state
         .table
         .knock(&member, &request.words, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(case))
+}
+
+#[derive(Deserialize)]
+struct StatementRequest {
+    case_id: u64,
+    words: String,
+}
+
+/// Speak a statement on a case (MODERATION.md §3): a side's
+/// own words, left on the record — the member who spoke the
+/// judged words, or the member who brought them. The store
+/// keeps the rules of standing; this road only names the
+/// speaker from their session. A frozen member may still
+/// speak here: the statement is part of their road back.
+async fn speak_statement(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<StatementRequest>,
+) -> ApiResult<Case> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let case = state
+        .table
+        .add_statement(request.case_id, &member, &request.words, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(case))
+}
+
+#[derive(Deserialize)]
+struct HuntRecordRequest {
+    case_id: u64,
+}
+
+/// Read a Hunt case's sealed evidence record (MODERATION.md
+/// §4.2). The record is read by the Hunt's duty-holders and
+/// by the panels the lot drew — the case's own panel, and its
+/// appeal's — and by no one else. Every reading through this
+/// road is written into the record's access log before the
+/// record is handed over; the standing of the record is
+/// checked first, through the store's unlogging door, so a
+/// refused reading leaves no line.
+async fn read_hunt_record(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<HuntRecordRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let store_error = |error: String| api_error(StatusCode::INTERNAL_SERVER_ERROR, error);
+    let case = state
+        .table
+        .case(request.case_id)
+        .map_err(store_error)?
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No case by that number"))?;
+    let standing = state.table.evidence_for(request.case_id).map_err(store_error)?;
+    if case.kind != CaseKind::Hunt || standing.is_none() {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "No Hunt record stands on that case.",
+        ));
+    }
+    let on_panel = |panel: &Option<crate::table::Panel>| {
+        panel
+            .as_ref()
+            .is_some_and(|panel| panel.members.iter().any(|chosen| chosen == &member))
+    };
+    let access = state.accounts.hunt_duty(&member)
+        || on_panel(&case.panel)
+        || case
+            .appeal
+            .as_ref()
+            .is_some_and(|appeal| on_panel(&appeal.panel));
+    if !access {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "The Hunt's record is read by its duty-holders and by the panel the lot drew.",
+        ));
+    }
+    let evidence = state
+        .table
+        .hunt_evidence(request.case_id, &member, "record_read", now)
+        .map_err(store_error)?
+        .ok_or_else(|| {
+            api_error(StatusCode::NOT_FOUND, "No Hunt record stands on that case.")
+        })?;
+    Ok(Json(json!({
+        "case_id": case.id,
+        "category": case.category,
+        "content_hash": case.content_hash,
+        "quarantined": case.quarantined,
+        "quarantined_at_unix": case.quarantined_at_unix,
+        "from": case.from,
+        "flagged_by": case.flagged_by,
+        "status": case.status,
+        "report": {
+            "procedure": HUNT_REPORT_PROCEDURE,
+            "note": HUNT_REPORT_NOTE,
+        },
+        "evidence": evidence,
+    })))
+}
+
+#[derive(Deserialize)]
+struct HuntChecklistRequest {
+    case_id: u64,
+    step: String,
+}
+
+/// Speak one step of a Hunt case's evidence checklist
+/// (MODERATION.md §4.2): a duty-holder's road alone. The
+/// store keeps the checklist's own rule — the hand that
+/// quarantined does not verify its own act.
+async fn speak_hunt_checklist(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<HuntChecklistRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    if !state.accounts.hunt_duty(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "The Hunt's checklist is kept by its duty-holders.",
+        ));
+    }
+    let step = HuntChecklistStep::parse(&request.step).ok_or_else(|| {
+        api_error(
+            StatusCode::BAD_REQUEST,
+            "A checklist step is spoken as 'preservation', 'freeze', or 'verify'",
+        )
+    })?;
+    let evidence = state
+        .table
+        .hunt_checklist(request.case_id, &member, step, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(json!({ "evidence": evidence })))
 }

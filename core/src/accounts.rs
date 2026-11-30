@@ -380,6 +380,20 @@ struct Account {
     /// before demotion existed.
     #[serde(default)]
     demotion: Option<Demotion>,
+    /// A freeze standing on this member (MODERATION.md): a
+    /// decided Hunt case's execution, recorded here by the
+    /// verdict's execution — the member's hand is stilled
+    /// while it stands. Absent until a freeze is decided, and
+    /// in every account written before freezes existed.
+    #[serde(default)]
+    frozen: Option<FrozenMark>,
+    /// A ban standing on this member (MODERATION.md): a
+    /// decided Hunt case's execution. A banned account
+    /// authenticates as nothing at all. Absent until a ban is
+    /// decided, and in every account written before bans
+    /// existed.
+    #[serde(default)]
+    banned: Option<BanMark>,
     /// A family/kid-class account (MEET-COURTING-PROPOSAL §§1, 6:
     /// Meet is adults-only, and family accounts have no road into
     /// it or into a bond — refused at every bond road and at the
@@ -451,7 +465,10 @@ struct Account {
 fn validate_iptv_source(source: &serde_json::Value) -> AccountsResult<serde_json::Value> {
     let refuse = || AccountsError::Policy("that source could not be read".to_string());
     let object = source.as_object().ok_or_else(refuse)?;
-    let kind = object.get("kind").and_then(|v| v.as_str()).ok_or_else(refuse)?;
+    let kind = object
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .ok_or_else(refuse)?;
     let field = |key: &str| object.get(key).and_then(|v| v.as_str()).ok_or_else(refuse);
     let address = |raw: &str, max: usize| -> AccountsResult<String> {
         let trimmed = raw.trim().trim_end_matches('/');
@@ -473,7 +490,11 @@ fn validate_iptv_source(source: &serde_json::Value) -> AccountsResult<serde_json
             let server = address(field("server")?, 300)?;
             let username = field("username")?;
             let password = field("password")?;
-            if username.is_empty() || username.len() > 120 || password.is_empty() || password.len() > 200 {
+            if username.is_empty()
+                || username.len() > 120
+                || password.is_empty()
+                || password.len() > 200
+            {
                 return Err(refuse());
             }
             Ok(serde_json::json!({
@@ -557,6 +578,23 @@ pub struct WarningMark {
 pub struct Demotion {
     pub case_id: u64,
     pub warning_case_id: u64,
+    pub at: u64,
+}
+
+/// A freeze standing on a member (MODERATION.md): the case
+/// that set it, the hand that carried it out, and when.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FrozenMark {
+    pub case_id: u64,
+    pub by: String,
+    pub at: u64,
+}
+
+/// A ban standing on a member (MODERATION.md): the case that
+/// spoke it, and when.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BanMark {
+    pub case_id: u64,
     pub at: u64,
 }
 
@@ -755,7 +793,6 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
     }
     Ok(())
 }
-
 
 /// How long an unanswered bond ask stands before it fades
 /// (MEET-COURTING-PROPOSAL §6): 33 days — long enough to think,
@@ -1094,7 +1131,9 @@ impl AccountsData {
     }
 
     fn account_mut(&mut self, name: &str) -> Option<&mut Account> {
-        self.accounts.iter_mut().find(|account| account.name == name)
+        self.accounts
+            .iter_mut()
+            .find(|account| account.name == name)
     }
 
     /// How many invites `name` has given, counted from the
@@ -1132,7 +1171,8 @@ impl AccountsData {
     /// does not grow on dead challenges and access tokens forever.
     fn prune(&mut self, now: u64) {
         self.access_tokens.retain(|token| token.expires_at > now);
-        self.challenges.retain(|challenge| challenge.expires_at > now);
+        self.challenges
+            .retain(|challenge| challenge.expires_at > now);
     }
 }
 
@@ -1225,6 +1265,8 @@ impl AccountsStore {
             pulse_follows: Vec::new(),
             warning: None,
             demotion: None,
+            frozen: None,
+            banned: None,
             family: false,
             devices: Vec::new(),
             family_link: None,
@@ -1305,7 +1347,9 @@ impl AccountsStore {
     pub fn is_founding(&self, name: &str) -> bool {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name).map(|account| account.founding).unwrap_or(false)
+        data.account(&name)
+            .map(|account| account.founding)
+            .unwrap_or(false)
     }
 
     /// Every founding account's name, in the order the
@@ -1351,7 +1395,24 @@ impl AccountsStore {
     pub fn hunt_duty(&self, name: &str) -> bool {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name).map(|account| account.hunt_duty).unwrap_or(false)
+        data.account(&name)
+            .map(|account| account.hunt_duty)
+            .unwrap_or(false)
+    }
+
+    /// Every member holding Hunt duty, sorted by name — the
+    /// roster, whole, for any face that must name the hands
+    /// the Hunt may ride in.
+    pub fn hunt_duty_roster(&self) -> Vec<String> {
+        let data = self.inner.lock().expect("accounts store lock");
+        let mut roster: Vec<String> = data
+            .accounts
+            .iter()
+            .filter(|account| account.hunt_duty)
+            .map(|account| account.name.clone())
+            .collect();
+        roster.sort();
+        roster
     }
 
     /// Issues a fresh activation code for an existing account, replacing
@@ -1441,6 +1502,8 @@ impl AccountsStore {
             pulse_follows: Vec::new(),
             warning: None,
             demotion: None,
+            frozen: None,
+            banned: None,
             family: false,
             devices: Vec::new(),
             family_link: None,
@@ -1588,7 +1651,6 @@ impl AccountsStore {
             .collect()
     }
 
-
     // ---- Devices (LOG IN ONCE, item (g)) ----
 
     /// Every device on the member's record, the derived
@@ -1688,7 +1750,8 @@ impl AccountsStore {
         if let Some(existing) = account.devices.iter().find(|device| device.id == id) {
             if existing.revoked {
                 return Err(AccountsError::Policy(
-                    "That device was revoked from this account — a revoked device does not rejoin.".to_string(),
+                    "That device was revoked from this account — a revoked device does not rejoin."
+                        .to_string(),
                 ));
             }
             return Err(AccountsError::Policy(
@@ -1752,15 +1815,11 @@ impl AccountsStore {
             }
             account.devices[index].revoked = true;
         }
-        for family in data
-            .families
-            .iter_mut()
-            .filter(|family| {
-                family.account == name
-                    && family.device_id.as_deref() == Some(device_id)
-                    && family.revoked_at.is_none()
-            })
-        {
+        for family in data.families.iter_mut().filter(|family| {
+            family.account == name
+                && family.device_id.as_deref() == Some(device_id)
+                && family.revoked_at.is_none()
+        }) {
             family.revoked_at = Some(now);
         }
         data.audit(now, "device.revoked", &name, actor, device_id);
@@ -1800,7 +1859,13 @@ impl AccountsStore {
             }
         }
         let session = issue_session(&mut data, &name, None, Some(device_id), now)?;
-        data.audit(now, "device.session_issued", &name, device_id, "session issued");
+        data.audit(
+            now,
+            "device.session_issued",
+            &name,
+            device_id,
+            "session issued",
+        );
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
         Ok(session)
@@ -1873,6 +1938,8 @@ impl AccountsStore {
             pulse_follows: Vec::new(),
             warning: None,
             demotion: None,
+            frozen: None,
+            banned: None,
             family: true,
             devices: Vec::new(),
             family_link: Some(FamilyLink {
@@ -1929,7 +1996,8 @@ impl AccountsStore {
         let child = normalize_name(child);
         if !attestation {
             return Err(AccountsError::Policy(
-                "Linking needs your word: attest that this is your child, or a child in your care.".to_string(),
+                "Linking needs your word: attest that this is your child, or a child in your care."
+                    .to_string(),
             ));
         }
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -1939,9 +2007,9 @@ impl AccountsStore {
                 "Only a member who has entered may link to a child.".to_string(),
             ));
         }
-        let account = data.account_mut(&child).ok_or_else(|| {
-            AccountsError::Policy(format!("No member named '{child}'."))
-        })?;
+        let account = data
+            .account_mut(&child)
+            .ok_or_else(|| AccountsError::Policy(format!("No member named '{child}'.")))?;
         let Some(link) = &mut account.family_link else {
             return Err(AccountsError::Policy(format!(
                 "'{child}' carries no family link — a link can only join a child who was brought in linked."
@@ -1976,9 +2044,9 @@ impl AccountsStore {
         let caller = normalize_name(caller);
         let child = normalize_name(child);
         let mut data = self.inner.lock().expect("accounts store lock");
-        let account = data.account_mut(&child).ok_or_else(|| {
-            AccountsError::Policy(format!("No member named '{child}'."))
-        })?;
+        let account = data
+            .account_mut(&child)
+            .ok_or_else(|| AccountsError::Policy(format!("No member named '{child}'.")))?;
         let Some(link) = &mut account.family_link else {
             return Err(AccountsError::Policy(format!(
                 "'{child}' carries no family link."
@@ -1988,7 +2056,8 @@ impl AccountsStore {
         link.linked_parents.retain(|p| p.parent != caller);
         if link.linked_parents.len() == before {
             return Err(AccountsError::Policy(
-                "You are not linked to this child — a parent can only remove their own link.".to_string(),
+                "You are not linked to this child — a parent can only remove their own link."
+                    .to_string(),
             ));
         }
         data.audit(now, "family.unlinked", &child, &caller, "own link removed");
@@ -2003,9 +2072,9 @@ impl AccountsStore {
         let caller = normalize_name(caller);
         let child = normalize_name(child);
         let mut data = self.inner.lock().expect("accounts store lock");
-        let account = data.account_mut(&child).ok_or_else(|| {
-            AccountsError::Policy(format!("No member named '{child}'."))
-        })?;
+        let account = data
+            .account_mut(&child)
+            .ok_or_else(|| AccountsError::Policy(format!("No member named '{child}'.")))?;
         let Some(link) = &mut account.family_link else {
             return Err(AccountsError::Policy(format!(
                 "'{child}' carries no family link — there is nothing to graduate from."
@@ -2022,7 +2091,13 @@ impl AccountsStore {
             ));
         }
         link.graduation_pending_by = Some(caller.clone());
-        data.audit(now, "family.graduation_set", &child, &caller, "pending acceptance");
+        data.audit(
+            now,
+            "family.graduation_set",
+            &child,
+            &caller,
+            "pending acceptance",
+        );
         self.save(&data).map_err(AccountsError::from)?;
         Ok(())
     }
@@ -2107,7 +2182,12 @@ impl AccountsStore {
         let own_parents: Vec<String> = data
             .account(&name)
             .and_then(|account| account.family_link.as_ref())
-            .map(|link| link.linked_parents.iter().map(|p| p.parent.clone()).collect())
+            .map(|link| {
+                link.linked_parents
+                    .iter()
+                    .map(|p| p.parent.clone())
+                    .collect()
+            })
             .unwrap_or_default();
         for parent in &own_parents {
             push(parent, &mut circle);
@@ -2126,7 +2206,12 @@ impl AccountsStore {
                 .any(|p| own_parents.iter().any(|own| own == &p.parent));
             if names_caller || shares_parent {
                 push(&other.name.clone(), &mut circle);
-                for parent in link.linked_parents.iter().map(|p| p.parent.clone()).collect::<Vec<_>>() {
+                for parent in link
+                    .linked_parents
+                    .iter()
+                    .map(|p| p.parent.clone())
+                    .collect::<Vec<_>>()
+                {
                     push(&parent, &mut circle);
                 }
             }
@@ -2151,7 +2236,8 @@ impl AccountsStore {
             data.account_mut(&name)?.wake_secret = Some(secret);
             self.save(&data).ok()?;
         }
-        data.account(&name).and_then(|account| account.wake_secret.clone())
+        data.account(&name)
+            .and_then(|account| account.wake_secret.clone())
     }
 
     // ---- The tongue (the entry ritual's first question) ----
@@ -2190,12 +2276,7 @@ impl AccountsStore {
     /// Step 1 of activation: present a name + activation code. On success
     /// the code is burned and a 15-minute activation ticket is returned.
     /// The ticket — never the code — is what step 2 presents.
-    pub fn begin_activation(
-        &self,
-        name: &str,
-        code: &str,
-        now: u64,
-    ) -> AccountsResult<String> {
+    pub fn begin_activation(&self, name: &str, code: &str, now: u64) -> AccountsResult<String> {
         let name = normalize_name(name);
         let mut data = self.inner.lock().expect("accounts store lock");
         let Some(account) = data.account(&name) else {
@@ -2236,7 +2317,13 @@ impl AccountsStore {
             expires_at: now.saturating_add(TICKET_TTL_SECONDS),
             consumed_at: None,
         });
-        data.audit(now, "activation.code_redeemed", &name, "self", "ticket issued");
+        data.audit(
+            now,
+            "activation.code_redeemed",
+            &name,
+            "self",
+            "ticket issued",
+        );
         data.prune(now);
         self.save(&data).map_err(AccountsError::from)?;
         Ok(ticket)
@@ -2327,9 +2414,7 @@ impl AccountsStore {
         {
             record.consumed_at = Some(now);
         }
-        let account = data
-            .account_mut(&name)
-            .ok_or(AccountsError::Rejected)?;
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
         account.password_hash = Some(password_hash);
         account.backup_email = Some(email);
         account.device_pubkey = Some(pubkey.clone());
@@ -2362,8 +2447,7 @@ impl AccountsStore {
             // as the holder of its sealed backup. A record already
             // made deliberately is never overwritten by this wire.
             if !data.backup_holders.contains_key(&name) {
-                data.backup_holders
-                    .insert(name.clone(), inviter.clone());
+                data.backup_holders.insert(name.clone(), inviter.clone());
                 data.audit(
                     now,
                     "backup.holder_recorded",
@@ -2534,12 +2618,7 @@ impl AccountsStore {
     /// post-entry claim door share this one road. The member must
     /// be active; the claim must verify, be unspent, and be the
     /// account's first.
-    pub fn redeem_claim(
-        &self,
-        name: &str,
-        token: &str,
-        now: u64,
-    ) -> AccountsResult<CarriedRecord> {
+    pub fn redeem_claim(&self, name: &str, token: &str, now: u64) -> AccountsResult<CarriedRecord> {
         let name = normalize_name(name);
         let payload = self.verify_claim(token, now)?;
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -2559,7 +2638,6 @@ impl AccountsStore {
         self.save(&data).map_err(AccountsError::from)?;
         Ok(carried)
     }
-
 
     // ---- The Bond and the Meet pass (MEET-COURTING-PROPOSAL §§2, 6, 7) ----
 
@@ -2658,9 +2736,7 @@ impl AccountsStore {
                 .iter()
                 .map(|refusal| AskCooldown {
                     with: refusal.with.clone(),
-                    until: refusal
-                        .at
-                        .saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS),
+                    until: refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS),
                 })
                 .filter(|cooldown| cooldown.until > now)
                 .collect(),
@@ -2775,11 +2851,7 @@ impl AccountsStore {
             .filter(|refusal| refusal.with == to)
             .max_by_key(|refusal| refusal.at);
         if let Some(refusal) = refused {
-            if refusal
-                .at
-                .saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS)
-                > now
-            {
+            if refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now {
                 return Err(AccountsError::Policy(format!(
                     "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
                 )));
@@ -2904,9 +2976,7 @@ impl AccountsStore {
             .account(&member)
             .and_then(|account| account.bond.clone())
             .map(|bond| bond.with)
-            .ok_or_else(|| {
-                AccountsError::Policy("No bond stands for you to end.".to_string())
-            })?;
+            .ok_or_else(|| AccountsError::Policy("No bond stands for you to end.".to_string()))?;
         for name in [&member, &partner] {
             if let Some(account) = data.account_mut(name) {
                 account.bond = None;
@@ -2950,9 +3020,7 @@ impl AccountsStore {
                     .to_string(),
             ));
         }
-        let letter = letter
-            .map(str::trim)
-            .filter(|letter| !letter.is_empty());
+        let letter = letter.map(str::trim).filter(|letter| !letter.is_empty());
         if let Some(letter) = letter {
             if letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
                 return Err(AccountsError::Policy(
@@ -2971,8 +3039,7 @@ impl AccountsStore {
         }
         let bond = account.bond.clone().ok_or_else(|| {
             AccountsError::Policy(
-                "A proposal lives inside a standing bond — and no bond stands for you."
-                    .to_string(),
+                "A proposal lives inside a standing bond — and no bond stands for you.".to_string(),
             )
         })?;
         if bond.state == BondState::Betrothed {
@@ -2993,9 +3060,7 @@ impl AccountsStore {
         let last_no = account
             .proposals
             .iter()
-            .filter(|proposal| {
-                proposal.from == proposer && proposal.state == ProposalState::No
-            })
+            .filter(|proposal| proposal.from == proposer && proposal.state == ProposalState::No)
             .filter_map(|proposal| proposal.answered_at)
             .max();
         if let Some(answered_at) = last_no {
@@ -3302,9 +3367,9 @@ impl AccountsStore {
                     ));
                 }
                 let mut seen = std::collections::BTreeSet::new();
-                keeping.favorites.retain(|key| {
-                    !key.is_empty() && key.len() <= 300 && seen.insert(key.clone())
-                });
+                keeping
+                    .favorites
+                    .retain(|key| !key.is_empty() && key.len() <= 300 && seen.insert(key.clone()));
                 Some(keeping)
             }
         };
@@ -3497,6 +3562,98 @@ impl AccountsStore {
         Ok(())
     }
 
+    /// The freeze standing on this member, if one stands.
+    pub fn frozen(&self, name: &str) -> Option<FrozenMark> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .and_then(|account| account.frozen.clone())
+    }
+
+    /// Whether a freeze stands on this member.
+    pub fn is_frozen(&self, name: &str) -> bool {
+        self.frozen(name).is_some()
+    }
+
+    /// The ban standing on this member, if one stands.
+    pub fn banned(&self, name: &str) -> Option<BanMark> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).and_then(|account| account.banned)
+    }
+
+    /// Record a freeze on the member's account — the
+    /// execution of a Hunt case's verdict, spoken by the
+    /// Table routes at the deciding vote, in the hand that
+    /// carried it out.
+    pub fn set_frozen(&self, name: &str, case_id: u64, by: &str, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.frozen = Some(FrozenMark {
+            case_id,
+            by: by.to_string(),
+            at: now,
+        });
+        data.audit(now, "account.frozen_set", &name, "table", "frozen");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Lift a standing freeze — but only the freeze the named
+    /// case set: a case lifts its own sentence, never
+    /// another's. Returns `true` when a freeze was lifted.
+    pub fn clear_frozen_for_case(
+        &self,
+        name: &str,
+        case_id: u64,
+        now: u64,
+    ) -> AccountsResult<bool> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        if account.frozen.as_ref().map(|mark| mark.case_id) != Some(case_id) {
+            return Ok(false);
+        }
+        account.frozen = None;
+        data.audit(now, "account.frozen_cleared", &name, "table", "restored");
+        self.save(&data)?;
+        Ok(true)
+    }
+
+    /// Record a ban on the member's account — the execution
+    /// of a Hunt case's Remove verdict. While it stands, the
+    /// account authenticates as nothing at all.
+    pub fn set_banned(&self, name: &str, case_id: u64, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.banned = Some(BanMark { case_id, at: now });
+        data.audit(now, "account.banned_set", &name, "table", "banned");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Lift a standing ban — but only the ban the named case
+    /// set. Returns `true` when a ban was lifted.
+    pub fn clear_banned_for_case(
+        &self,
+        name: &str,
+        case_id: u64,
+        now: u64,
+    ) -> AccountsResult<bool> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        if account.banned.map(|mark| mark.case_id) != Some(case_id) {
+            return Ok(false);
+        }
+        account.banned = None;
+        data.audit(now, "account.banned_cleared", &name, "table", "restored");
+        self.save(&data)?;
+        Ok(true)
+    }
+
     /// The centre's backup jewel: who holds this member's copy, whom
     /// this member holds for, and the last member-backup run recorded
     /// beside the accounts file (absent until the first run lands).
@@ -3567,7 +3724,8 @@ impl AccountsStore {
         if let Some(account) = data.account(&name) {
             account.throttle.check(now)?;
         }
-        let verified = verify_password(password, stored_hash.as_deref().unwrap_or(&self.dummy_hash));
+        let verified =
+            verify_password(password, stored_hash.as_deref().unwrap_or(&self.dummy_hash));
         if stored_hash.is_none() || !verified {
             if let Some(account) = data.account_mut(&name) {
                 account.throttle.record_failure(now);
@@ -3607,7 +3765,8 @@ impl AccountsStore {
         let nonce_bytes = decode_b64_lenient(&nonce).ok_or(AccountsError::Internal(
             "nonce did not round-trip".to_string(),
         ))?;
-        data.challenges.retain(|c| c.refresh_token_hash != token_hash);
+        data.challenges
+            .retain(|c| c.refresh_token_hash != token_hash);
         data.challenges.push(RefreshChallenge {
             refresh_token_hash: token_hash,
             nonce_hash: sha256_hex(&nonce_bytes),
@@ -3639,7 +3798,8 @@ impl AccountsStore {
             .iter()
             .find(|c| c.refresh_token_hash == token_hash)
             .cloned();
-        data.challenges.retain(|c| c.refresh_token_hash != token_hash);
+        data.challenges
+            .retain(|c| c.refresh_token_hash != token_hash);
         let Some(challenge) = challenge else {
             return Err(AccountsError::Rejected);
         };
@@ -3660,16 +3820,17 @@ impl AccountsStore {
             .family(&family_id)
             .and_then(|family| family.device_id.clone());
         let pubkey = {
-            let account = data
-                .account(&account_name)
-                .ok_or(AccountsError::Rejected)?;
+            let account = data.account(&account_name).ok_or(AccountsError::Rejected)?;
             match &family_device_id {
                 Some(device_id) => all_devices(account)
                     .into_iter()
                     .find(|device| &device.id == device_id && !device.revoked)
                     .map(|device| device.key)
                     .ok_or(AccountsError::Rejected)?,
-                None => account.device_pubkey.clone().ok_or(AccountsError::Rejected)?,
+                None => account
+                    .device_pubkey
+                    .clone()
+                    .ok_or(AccountsError::Rejected)?,
             }
         };
         if !verify_device_signature(&pubkey, &nonce_bytes, &signature_bytes) {
@@ -3768,6 +3929,17 @@ impl AccountsStore {
             .access_tokens
             .iter()
             .find(|record| record.token_hash == token_hash && record.expires_at > now)?;
+        // A banned account authenticates as nothing at all
+        // (MODERATION.md): the ban is checked where the
+        // account is resolved, before any family or device
+        // standing is read.
+        if data
+            .account(&record.account)
+            .map(|account| account.banned.is_some())
+            .unwrap_or(false)
+        {
+            return None;
+        }
         let family = data.family(&record.family_id)?;
         if family.revoked_at.is_some() || family.absolute_expires_at <= now {
             return None;
@@ -3865,9 +4037,7 @@ fn issue_session(
 ) -> AccountsResult<IssuedSession> {
     let (family_id, absolute_expires_at, family_device) = match family_id {
         Some(existing) => {
-            let family = data
-                .family(existing)
-                .ok_or(AccountsError::Rejected)?;
+            let family = data.family(existing).ok_or(AccountsError::Rejected)?;
             let bound = device_id
                 .map(str::to_string)
                 .or_else(|| family.device_id.clone());
@@ -3885,7 +4055,11 @@ fn issue_session(
                 absolute_expires_at,
                 revoked_at: None,
             });
-            (family_id, absolute_expires_at, device_id.map(str::to_string))
+            (
+                family_id,
+                absolute_expires_at,
+                device_id.map(str::to_string),
+            )
         }
     };
     let access_token = random_token().map_err(AccountsError::from)?;
@@ -4151,8 +4325,7 @@ mod tests {
     // for this test suite only (openssl, 2026-11-28). PKCS8 for signing
     // with ring; SPKI is what the store registers as the device key.
     const TEST_PKCS8_B64: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg/H2+k0t1d9tmG8LocDQuHZWYmoDLElv2EwwPbiVH8lyhRANCAASkKYKVlAKKw0OR1wpBslgASon+JivFouppLqjf0IVAJjqFajuefGw0urLkPzJQXpxCiObmMuEz7nKI/F6FpdaL";
-    const TEST_SPKI_B64: &str =
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+    const TEST_SPKI_B64: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
 
     fn temp_store() -> (tempfile::TempDir, AccountsStore) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -4230,7 +4403,10 @@ mod tests {
                 "space {space} must refuse"
             );
         }
-        assert!(store.pins("dame").is_empty(), "a refused map writes nothing");
+        assert!(
+            store.pins("dame").is_empty(),
+            "a refused map writes nothing"
+        );
     }
 
     #[test]
@@ -4247,7 +4423,11 @@ mod tests {
                 "password": "a-long-provider-password",
                 "extra": "must not ride along",
             })),
-            favorites: vec!["live/101".to_string(), "vod/55".to_string(), "live/101".to_string()],
+            favorites: vec![
+                "live/101".to_string(),
+                "vod/55".to_string(),
+                "live/101".to_string(),
+            ],
         };
         let saved = store.set_iptv("dame", Some(keeping), now).expect("set");
         let saved = saved.expect("kept");
@@ -4262,7 +4442,10 @@ mod tests {
                 "password": "a-long-provider-password",
             }))
         );
-        assert_eq!(saved.favorites, vec!["live/101".to_string(), "vod/55".to_string()]);
+        assert_eq!(
+            saved.favorites,
+            vec!["live/101".to_string(), "vod/55".to_string()]
+        );
         assert_eq!(store.iptv("dame"), Some(saved));
         assert!(store.iptv("nobody").is_none());
         // Putting it down clears it whole.
@@ -4280,7 +4463,9 @@ mod tests {
             source: Some(serde_json::json!({"kind": "m3u", "url": "https://tv.example/list.m3u"})),
             favorites: vec!["https://tv.example/stream/1".to_string()],
         };
-        store.set_iptv("dame", Some(keeping.clone()), now).expect("set");
+        store
+            .set_iptv("dame", Some(keeping.clone()), now)
+            .expect("set");
         let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
         assert_eq!(reloaded.iptv("dame"), Some(keeping));
     }
@@ -4299,7 +4484,10 @@ mod tests {
             serde_json::json!({"kind": "other"}),
         ];
         for source in bad_sources {
-            let keeping = IptvKeeping { source: Some(source), favorites: vec![] };
+            let keeping = IptvKeeping {
+                source: Some(source),
+                favorites: vec![],
+            };
             assert!(
                 store.set_iptv("dame", Some(keeping), now).is_err(),
                 "a source the website refuses is refused here"
@@ -4309,8 +4497,14 @@ mod tests {
             source: None,
             favorites: (0..513).map(|i| format!("live/{i}")).collect(),
         };
-        assert!(store.set_iptv("dame", Some(many), now).is_err(), "the favourites bound stands");
-        assert!(store.iptv("dame").is_none(), "a refused keeping writes nothing");
+        assert!(
+            store.set_iptv("dame", Some(many), now).is_err(),
+            "the favourites bound stands"
+        );
+        assert!(
+            store.iptv("dame").is_none(),
+            "a refused keeping writes nothing"
+        );
     }
 
     #[test]
@@ -4379,7 +4573,11 @@ mod tests {
                 now,
             )
             .expect("completion");
-        assert!(store.authenticate_access(&session.access_token, now).is_some());
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_some()
+        );
         // The ticket is single-use too.
         assert!(matches!(
             store.complete_activation(
@@ -4582,7 +4780,11 @@ mod tests {
         assert!(store.set_backup_holder("dame", "knight", now).expect("set"));
         assert_eq!(store.backup_holder("dame").as_deref(), Some("knight"));
         // The same record again: no change, no second audit.
-        assert!(!store.set_backup_holder("dame", "knight", now).expect("again"));
+        assert!(
+            !store
+                .set_backup_holder("dame", "knight", now)
+                .expect("again")
+        );
         // Nobody holds their own backup; ghosts hold nothing.
         assert!(store.set_backup_holder("dame", "dame", now).is_err());
         assert!(store.set_backup_holder("dame", "ghost", now).is_err());
@@ -4882,7 +5084,10 @@ mod tests {
             })
         );
         let knight = store.bond_standing("lab-knight", now).expect("standing");
-        assert!(knight.ask_out.is_none() && knight.ask_in.is_none(), "the ask is spent");
+        assert!(
+            knight.ask_out.is_none() && knight.ask_in.is_none(),
+            "the ask is spent"
+        );
     }
 
     #[test]
@@ -4892,7 +5097,9 @@ mod tests {
         activate_member(&store, "lab-knight", now);
         activate_member(&store, "lab-dame", now);
         activate_member(&store, "lab-third", now);
-        store.seed_account("lab-pending", now).expect("seed pending");
+        store
+            .seed_account("lab-pending", now)
+            .expect("seed pending");
 
         // Self.
         assert!(matches!(
@@ -4976,11 +5183,19 @@ mod tests {
             Err(AccountsError::Policy(_))
         ));
         // Another member is another question entirely.
-        store.bond_ask("lab-knight", "lab-third", now + 100).expect("ask third");
-        store.bond_answer("lab-third", false, now + 100).expect("refuse third");
+        store
+            .bond_ask("lab-knight", "lab-third", now + 100)
+            .expect("ask third");
+        store
+            .bond_answer("lab-third", false, now + 100)
+            .expect("refuse third");
         // And when the 33 days have run, asking again opens.
         store
-            .bond_ask("lab-knight", "lab-dame", now + BOND_ASK_REFUSAL_COOLDOWN_SECONDS)
+            .bond_ask(
+                "lab-knight",
+                "lab-dame",
+                now + BOND_ASK_REFUSAL_COOLDOWN_SECONDS,
+            )
             .expect("ask after the wait");
     }
 
@@ -5006,7 +5221,9 @@ mod tests {
         // At the answer: an ask made while both stood grown does
         // not complete once either side is family-class.
         store.bond_ask("lab-knight", "lab-dame", now).expect("ask");
-        store.set_family("lab-dame", true, now).expect("mark family");
+        store
+            .set_family("lab-dame", true, now)
+            .expect("mark family");
         assert!(matches!(
             store.bond_answer("lab-dame", true, now),
             Err(AccountsError::Forbidden(_))
@@ -5033,11 +5250,15 @@ mod tests {
             Err(AccountsError::Policy(_))
         ));
         // ...the standing reads empty on both sides...
-        let knight = store.bond_standing("lab-knight", faded_at).expect("standing");
+        let knight = store
+            .bond_standing("lab-knight", faded_at)
+            .expect("standing");
         let dame = store.bond_standing("lab-dame", faded_at).expect("standing");
         assert!(knight.ask_out.is_none() && dame.ask_in.is_none());
         // ...and a fresh ask may be made.
-        store.bond_ask("lab-knight", "lab-dame", faded_at).expect("ask again");
+        store
+            .bond_ask("lab-knight", "lab-dame", faded_at)
+            .expect("ask again");
     }
 
     #[test]
@@ -5143,7 +5364,9 @@ mod tests {
         activate_member(&store, "lab-dame", now);
         bond_pair(&store, "lab-knight", "lab-dame", now);
 
-        store.bond_propose("lab-knight", "✿", None, now).expect("propose");
+        store
+            .bond_propose("lab-knight", "✿", None, now)
+            .expect("propose");
         let answered = store
             .bond_propose_answer("lab-dame", false, now + 10)
             .expect("answer no");
@@ -5165,7 +5388,9 @@ mod tests {
         assert_eq!(dame.proposals[0].state, ProposalState::No);
 
         // The refused proposer waits 33 days, read from the record...
-        let knight = store.bond_standing("lab-knight", now + 10).expect("standing");
+        let knight = store
+            .bond_standing("lab-knight", now + 10)
+            .expect("standing");
         assert_eq!(
             knight.proposal_cooldown_until,
             Some(now + 10 + PROPOSAL_REFUSAL_COOLDOWN_SECONDS)
@@ -5176,7 +5401,9 @@ mod tests {
         ));
         // ...but the wait is the proposer's: the partner's own
         // asking is a different act and is not cooled.
-        store.bond_propose("lab-dame", "❀", None, now + 20).expect("partner proposes");
+        store
+            .bond_propose("lab-dame", "❀", None, now + 20)
+            .expect("partner proposes");
         // And once the wait has run, the refused proposer may ask
         // again (the partner's proposal answered first).
         store
@@ -5199,7 +5426,9 @@ mod tests {
         activate_member(&store, "lab-knight", now);
         activate_member(&store, "lab-dame", now);
         bond_pair(&store, "lab-knight", "lab-dame", now);
-        store.bond_propose("lab-knight", "✿", None, now).expect("propose");
+        store
+            .bond_propose("lab-knight", "✿", None, now)
+            .expect("propose");
         let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
         assert_eq!(
             reloaded.bond_brief("lab-dame"),
@@ -5292,7 +5521,9 @@ mod tests {
 
         // Bonded, the pass carries the snapshot of the bond.
         bond_pair(&store, "lab-knight", "lab-dame", now);
-        let pass = store.mint_meet_pass("lab-knight", now).expect("mint bonded");
+        let pass = store
+            .mint_meet_pass("lab-knight", now)
+            .expect("mint bonded");
         let body = pass.split('.').nth(1).expect("body");
         let payload: serde_json::Value =
             serde_json::from_slice(&URL_SAFE_NO_PAD.decode(body).expect("body decodes"))
@@ -5301,7 +5532,9 @@ mod tests {
         assert_eq!(payload["bond"]["state"], "courting");
 
         // A member who has not entered is not minted for.
-        store.seed_account("lab-pending", now).expect("seed pending");
+        store
+            .seed_account("lab-pending", now)
+            .expect("seed pending");
         assert!(matches!(
             store.mint_meet_pass("lab-pending", now),
             Err(AccountsError::Rejected)
@@ -5349,7 +5582,9 @@ mod tests {
             open: true,
             listings: vec![a_listing("mug")],
         };
-        store.set_shop("dame", Some(good.clone()), now).expect("set");
+        store
+            .set_shop("dame", Some(good.clone()), now)
+            .expect("set");
         // Sign too long.
         let mut bad = good.clone();
         bad.sign = "x".repeat(61);
@@ -5378,7 +5613,11 @@ mod tests {
         let saved = store
             .set_pulse_follows(
                 "dame",
-                vec!["knight".to_string(), "troll:bramble".to_string(), "knight".to_string()],
+                vec![
+                    "knight".to_string(),
+                    "troll:bramble".to_string(),
+                    "knight".to_string(),
+                ],
                 now,
             )
             .expect("set follows");
@@ -5387,10 +5626,16 @@ mod tests {
         // Too many names, and an over-long name, both refuse whole.
         let many: Vec<String> = (0..65).map(|i| format!("shop{i}")).collect();
         assert!(store.set_pulse_follows("dame", many, now).is_err());
-        assert!(store
-            .set_pulse_follows("dame", vec!["x".repeat(41)], now)
-            .is_err());
-        assert_eq!(store.pulse_follows("dame"), saved, "a refused list writes nothing");
+        assert!(
+            store
+                .set_pulse_follows("dame", vec!["x".repeat(41)], now)
+                .is_err()
+        );
+        assert_eq!(
+            store.pulse_follows("dame"),
+            saved,
+            "a refused list writes nothing"
+        );
     }
 
     #[test]
@@ -5401,20 +5646,151 @@ mod tests {
         assert_eq!(store.warning("dame"), None);
         assert_eq!(store.demotion("dame"), None);
         store.set_warning("dame", 7, now).expect("warn");
-        assert_eq!(store.warning("dame"), Some(WarningMark { case_id: 7, at: now }));
+        assert_eq!(
+            store.warning("dame"),
+            Some(WarningMark {
+                case_id: 7,
+                at: now
+            })
+        );
         store.set_demotion("dame", 9, 7, now + 10).expect("demote");
         assert_eq!(
             store.demotion("dame"),
-            Some(Demotion { case_id: 9, warning_case_id: 7, at: now + 10 })
+            Some(Demotion {
+                case_id: 9,
+                warning_case_id: 7,
+                at: now + 10
+            })
         );
         store.clear_demotion("dame", now + 20).expect("restore");
         assert_eq!(store.demotion("dame"), None);
-        store.clear_warning("dame", now + 30).expect("clear warning");
+        store
+            .clear_warning("dame", now + 30)
+            .expect("clear warning");
         assert_eq!(store.warning("dame"), None);
         // The marks survive a reload like everything on the record.
         store.set_warning("dame", 11, now).expect("warn again");
         let reloaded = load_accounts_store(Some(dir.path())).expect("reload");
-        assert_eq!(reloaded.warning("dame"), Some(WarningMark { case_id: 11, at: now }));
+        assert_eq!(
+            reloaded.warning("dame"),
+            Some(WarningMark {
+                case_id: 11,
+                at: now
+            })
+        );
+    }
+
+    #[test]
+    fn freeze_stands_and_clears_only_for_its_case() {
+        let (_dir, store) = temp_store();
+        let now = 2_000;
+        store.seed_account("dame", now).expect("seed");
+        assert_eq!(store.frozen("dame"), None);
+        assert!(!store.is_frozen("dame"));
+        store.set_frozen("dame", 7, "knight", now).expect("freeze");
+        assert!(store.is_frozen("dame"));
+        assert_eq!(
+            store.frozen("dame"),
+            Some(FrozenMark {
+                case_id: 7,
+                by: "knight".to_string(),
+                at: now
+            })
+        );
+        // Another case's word does not lift this freeze.
+        assert!(
+            !store
+                .clear_frozen_for_case("dame", 8, now + 10)
+                .expect("wrong case")
+        );
+        assert!(store.is_frozen("dame"));
+        // Its own case lifts it, once.
+        assert!(
+            store
+                .clear_frozen_for_case("dame", 7, now + 20)
+                .expect("its case")
+        );
+        assert_eq!(store.frozen("dame"), None);
+        assert!(
+            !store
+                .clear_frozen_for_case("dame", 7, now + 30)
+                .expect("already clear")
+        );
+    }
+
+    #[test]
+    fn a_ban_blocks_authentication_and_lifts_only_for_its_case() {
+        let (_dir, store) = temp_store();
+        let now = 5_600_000;
+        let session = activate_named_key(&store, "dame", TEST_SPKI_B64, now);
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_some()
+        );
+        assert!(
+            store
+                .authenticate_access_with_device(&session.access_token, now)
+                .is_some()
+        );
+        store.set_banned("dame", 42, now).expect("ban");
+        assert_eq!(
+            store.banned("dame"),
+            Some(BanMark {
+                case_id: 42,
+                at: now
+            })
+        );
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_none()
+        );
+        assert!(
+            store
+                .authenticate_access_with_device(&session.access_token, now)
+                .is_none()
+        );
+        // Another case's word does not lift this ban.
+        assert!(
+            !store
+                .clear_banned_for_case("dame", 41, now + 10)
+                .expect("wrong case")
+        );
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_none()
+        );
+        // Its own case lifts it, and the session speaks again.
+        assert!(
+            store
+                .clear_banned_for_case("dame", 42, now + 20)
+                .expect("its case")
+        );
+        assert_eq!(store.banned("dame"), None);
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn the_hunt_duty_roster_lists_the_duty_holders_sorted() {
+        let (_dir, store) = temp_store();
+        let now = 3_000;
+        for name in ["scribe", "dame", "knight"] {
+            store.seed_account(name, now).expect("seed");
+        }
+        assert!(store.hunt_duty_roster().is_empty());
+        store.set_hunt_duty("scribe", true, now).expect("duty");
+        store.set_hunt_duty("knight", true, now).expect("duty");
+        assert_eq!(store.hunt_duty_roster(), vec!["knight", "scribe"]);
+        store
+            .set_hunt_duty("knight", false, now)
+            .expect("lift duty");
+        assert_eq!(store.hunt_duty_roster(), vec!["scribe"]);
     }
 
     #[test]
@@ -5478,11 +5854,18 @@ mod tests {
         std::fs::write(dir.path().join(ACCOUNTS_FILE), text).expect("write snapshot");
         let store = load_accounts_store(Some(dir.path())).expect("load");
         let devices = store.devices("oldone");
-        assert_eq!(devices.len(), 1, "the activation key presents as one live device");
+        assert_eq!(
+            devices.len(),
+            1,
+            "the activation key presents as one live device"
+        );
         assert_eq!(devices[0].key, TEST_SPKI_B64);
         assert_eq!(devices[0].added_by, "activation");
         assert!(!devices[0].revoked);
-        assert!(store.is_family("oldone"), "the bool-only mark still reads family");
+        assert!(
+            store.is_family("oldone"),
+            "the bool-only mark still reads family"
+        );
         // Loading and reading wrote nothing back.
         let after = std::fs::read_to_string(dir.path().join(ACCOUNTS_FILE)).expect("reread");
         assert_eq!(after, text, "a load must never rewrite accounts.json");
@@ -5506,12 +5889,23 @@ mod tests {
         activate_named_key(&store, "dame", TEST_SPKI_B64, now);
         let first_id = store.devices("dame")[0].id.clone();
         let second = store
-            .add_device("dame", TEST2_SPKI_B64, DeviceClass::Tv, "Lounge TV", &first_id, now)
+            .add_device(
+                "dame",
+                TEST2_SPKI_B64,
+                DeviceClass::Tv,
+                "Lounge TV",
+                &first_id,
+                now,
+            )
             .expect("add device");
         assert_eq!(second.class, DeviceClass::Tv);
-        let session = store.issue_device_session("dame", &second.id, now).expect("session");
+        let session = store
+            .issue_device_session("dame", &second.id, now)
+            .expect("session");
         // The first device's key does not refresh the second's session.
-        let nonce = store.refresh_challenge(&session.refresh_token, now).expect("challenge");
+        let nonce = store
+            .refresh_challenge(&session.refresh_token, now)
+            .expect("challenge");
         let nonce_bytes = decode_b64_lenient(&nonce).expect("nonce bytes");
         let wrong = sign_with(TEST_PKCS8_B64, &nonce_bytes);
         assert!(matches!(
@@ -5519,7 +5913,9 @@ mod tests {
             Err(AccountsError::Rejected)
         ));
         // Its own key does — and last_seen moves.
-        let nonce = store.refresh_challenge(&session.refresh_token, now).expect("challenge 2");
+        let nonce = store
+            .refresh_challenge(&session.refresh_token, now)
+            .expect("challenge 2");
         let nonce_bytes = decode_b64_lenient(&nonce).expect("nonce bytes 2");
         let right = sign_with(TEST2_PKCS8_B64, &nonce_bytes);
         let rotated = store
@@ -5538,12 +5934,31 @@ mod tests {
         activate_named_key(&store, "dame", TEST_SPKI_B64, now);
         let first_id = store.devices("dame")[0].id.clone();
         let second = store
-            .add_device("dame", TEST2_SPKI_B64, DeviceClass::Phone, "Phone", &first_id, now)
+            .add_device(
+                "dame",
+                TEST2_SPKI_B64,
+                DeviceClass::Phone,
+                "Phone",
+                &first_id,
+                now,
+            )
             .expect("add device");
-        let session = store.issue_device_session("dame", &second.id, now).expect("session");
-        assert!(store.authenticate_access(&session.access_token, now).is_some());
-        store.revoke_device("dame", &second.id, "dame", now).expect("revoke");
-        assert!(store.authenticate_access(&session.access_token, now).is_none());
+        let session = store
+            .issue_device_session("dame", &second.id, now)
+            .expect("session");
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_some()
+        );
+        store
+            .revoke_device("dame", &second.id, "dame", now)
+            .expect("revoke");
+        assert!(
+            store
+                .authenticate_access(&session.access_token, now)
+                .is_none()
+        );
         assert!(matches!(
             store.refresh_challenge(&session.refresh_token, now),
             Err(AccountsError::Rejected)
@@ -5575,7 +5990,14 @@ mod tests {
         activate_named_key(&store, "dame", TEST_SPKI_B64, now);
         let first_id = store.devices("dame")[0].id.clone();
         let second = store
-            .add_device("dame", TEST2_SPKI_B64, DeviceClass::Desktop, "Desk", &first_id, now)
+            .add_device(
+                "dame",
+                TEST2_SPKI_B64,
+                DeviceClass::Desktop,
+                "Desk",
+                &first_id,
+                now,
+            )
             .expect("add device");
         // While device two stands, its key is the session key and
         // a grant it signs verifies against it.
@@ -5587,11 +6009,17 @@ mod tests {
             &device_join_signed_bytes("join-1", TEST_SPKI_B64, "ABCD2345"),
         );
         assert!(verify_device_join_signature(
-            &key, "join-1", TEST_SPKI_B64, "ABCD2345", &signature
+            &key,
+            "join-1",
+            TEST_SPKI_B64,
+            "ABCD2345",
+            &signature
         ));
         // Revoke the granter: the live key is gone, so the road
         // has nothing to verify a grant against — refusal.
-        store.revoke_device("dame", &second.id, "dame", now).expect("revoke granter");
+        store
+            .revoke_device("dame", &second.id, "dame", now)
+            .expect("revoke granter");
         assert!(store.session_device_key("dame", Some(&second.id)).is_none());
         // And a signature from any other key never verified anyway.
         let other = sign_with(
@@ -5599,7 +6027,11 @@ mod tests {
             &device_join_signed_bytes("join-1", TEST_SPKI_B64, "ABCD2345"),
         );
         assert!(!verify_device_join_signature(
-            TEST2_SPKI_B64, "join-1", TEST_SPKI_B64, "ABCD2345", &other
+            TEST2_SPKI_B64,
+            "join-1",
+            TEST_SPKI_B64,
+            "ABCD2345",
+            &other
         ));
     }
 
@@ -5626,7 +6058,9 @@ mod tests {
         assert_eq!(view.children[0].linked_parents, vec!["knight".to_string()]);
         assert_eq!(store.backup_holder("kid").as_deref(), Some("knight"));
         // The child walks the door with their own code.
-        let ticket = store.begin_activation("kid", &issued.code, now).expect("kid ticket");
+        let ticket = store
+            .begin_activation("kid", &issued.code, now)
+            .expect("kid ticket");
         store
             .complete_activation(
                 &ticket,
@@ -5641,11 +6075,13 @@ mod tests {
         let invite = store.issue_invite("knight", "grown", now).expect("invite");
         let _ = invite;
         assert!(!store.is_family("grown"));
-        assert!(store
-            .family_view("grown")
-            .expect("grown view")
-            .own_link
-            .is_none());
+        assert!(
+            store
+                .family_view("grown")
+                .expect("grown view")
+                .own_link
+                .is_none()
+        );
     }
 
     #[test]
@@ -5655,13 +6091,17 @@ mod tests {
         activate_named_key(&store, "dad", TEST_SPKI_B64, now);
         activate_named_key(&store, "mom", TEST_SPKI_B64, now);
         activate_named_key(&store, "third", TEST_SPKI_B64, now);
-        store.bring_in_child("dad", "kid", 2020, true, now).expect("bring in");
+        store
+            .bring_in_child("dad", "kid", 2020, true, now)
+            .expect("bring in");
         // Already linked refuses.
         assert!(matches!(
             store.family_link_parent("dad", "kid", true, now),
             Err(AccountsError::Policy(_))
         ));
-        store.family_link_parent("mom", "kid", true, now).expect("second parent");
+        store
+            .family_link_parent("mom", "kid", true, now)
+            .expect("second parent");
         // A third refuses: two households is the whole of it.
         assert!(matches!(
             store.family_link_parent("third", "kid", true, now),
@@ -5672,11 +6112,22 @@ mod tests {
             store.family_unlink("third", "kid", now),
             Err(AccountsError::Policy(_))
         ));
-        store.family_unlink("mom", "kid", now).expect("mom unlinks herself");
+        store
+            .family_unlink("mom", "kid", now)
+            .expect("mom unlinks herself");
         let view = store.family_view("dad").expect("dad view");
         assert_eq!(view.children[0].linked_parents, vec!["dad".to_string()]);
-        assert!(store.family_view("mom").expect("mom view").children.is_empty());
-        assert!(store.is_family("kid"), "the link and class stand on the remaining parent");
+        assert!(
+            store
+                .family_view("mom")
+                .expect("mom view")
+                .children
+                .is_empty()
+        );
+        assert!(
+            store.is_family("kid"),
+            "the link and class stand on the remaining parent"
+        );
     }
 
     #[test]
@@ -5684,7 +6135,9 @@ mod tests {
         let (_dir, store) = temp_store();
         let now = 1_800_700_000;
         activate_named_key(&store, "dad", TEST_SPKI_B64, now);
-        store.bring_in_child("dad", "kid", 2013, true, now).expect("bring in");
+        store
+            .bring_in_child("dad", "kid", 2013, true, now)
+            .expect("bring in");
         // The young member cannot accept what was never set.
         assert!(matches!(
             store.family_graduate_accept("kid", now),
@@ -5696,12 +6149,22 @@ mod tests {
             store.family_graduate("stranger", "kid", now),
             Err(AccountsError::Policy(_))
         ));
-        store.family_graduate("dad", "kid", now).expect("parent sets");
-        store.family_graduate_accept("kid", now).expect("young member accepts");
+        store
+            .family_graduate("dad", "kid", now)
+            .expect("parent sets");
+        store
+            .family_graduate_accept("kid", now)
+            .expect("young member accepts");
         assert!(!store.is_family("kid"));
         let view = store.family_view("kid").expect("kid view");
         assert!(view.own_link.is_none(), "no oversight state remains");
-        assert!(store.family_view("dad").expect("dad view").children.is_empty());
+        assert!(
+            store
+                .family_view("dad")
+                .expect("dad view")
+                .children
+                .is_empty()
+        );
     }
 
     #[test]
@@ -5710,7 +6173,9 @@ mod tests {
         let now = 1_800_800_000;
         activate_named_key(&store, "dad", TEST_SPKI_B64, now);
         activate_named_key(&store, "grown", TEST_SPKI_B64, now);
-        store.bring_in_child("dad", "kid", 2018, true, now).expect("bring in");
+        store
+            .bring_in_child("dad", "kid", 2018, true, now)
+            .expect("bring in");
         // Lift the founder bool: the LINK alone must still gate.
         store.set_family("kid", false, now).expect("lift bool");
         assert!(store.is_family("kid"), "the link alone makes the class");

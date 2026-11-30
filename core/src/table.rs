@@ -97,6 +97,56 @@
 //! exemption and no un-quarantine key — restoration is a
 //! panel's word or nobody's.
 //!
+//! REASONS AND GROUNDS (MODERATION.md §3) — no verdict is
+//! spoken bare. Every vote and every appeal vote carries its
+//! written reason, spoken with the verdict and kept on the
+//! vote's record; the deciding reason is written on the
+//! verdict's ledger line, and the losing votes' reasons ride
+//! beside it as minority notes, so a decision can always be
+//! read with its dissent. A removal also names its ground —
+//! one of the five in the law ([`Ground`]: illegality,
+//! targeted harassment, spam and fraud, the kids' space, a
+//! gate's violation) — and a decided removal records the
+//! ground its remove votes most spoke. Words that stay need
+//! no ground; a conduct case stands on its citations, not a
+//! ground; and the Hunt's ground is illegality, and no other.
+//! The Hunt's ledger line prints hash, category, and verdict
+//! only — its reasons stay on the vote records, never on the
+//! public line.
+//!
+//! THE CLOCKS (MODERATION.md §3–§4) — three spans govern the
+//! machinery, and they are constants here so every face reads
+//! the same numbers: the Hunt's review is due within
+//! [`HUNT_REVIEW_SECONDS`] (24 hours) of the quarantine; a
+//! verdict is due within [`VERDICT_SECONDS`] (7 days) of a
+//! case's opening; an appeal is due within
+//! [`APPEAL_SECONDS`] (14 days) of the appeal's opening. The
+//! spans are tracked on the case record and printed by the
+//! faces. Expiry of interim measures is the entrance Meet
+//! road's shape; the Core's only interim states are the
+//! marks' arithmetic — self-lifting, by the same arithmetic
+//! that set it — and the Hunt quarantine, which is Hunt-class
+//! and exempt.
+//!
+//! STATEMENTS (MODERATION.md §3) — a case hears its sides.
+//! The member who spoke the words and the member who brought
+//! them may each leave one statement on the case while it
+//! stands open (or while its appeal stands open); speaking
+//! again replaces the words, and a decided case's record
+//! stands as it was spoken.
+//!
+//! THE SEALED EVIDENCE (MODERATION.md §4.2) — when the Hunt
+//! quarantines, the store seals an evidence record beside the
+//! case: when it was preserved, by whom, a checklist spoken
+//! by named hands (preservation, freeze, verification — and
+//! the hand that quarantined never verifies its own act), and
+//! an access log: every reading of the record through the
+//! store is itself written into the log. The reporting
+//! procedure that follows a Hunt case is set with legal
+//! counsel and is not yet set — [`HUNT_REPORT_PROCEDURE`]
+//! names the placeholder, and [`HUNT_REPORT_NOTE`] speaks it
+//! plainly wherever a face needs the words.
+//!
 //! Deliberately NOT here: judgment of anything but Talk
 //! messages, guest flags, panelist replacement draws when a
 //! panelist unseats mid-case (a case whose panel cannot reach
@@ -131,6 +181,66 @@ pub const APPEAL_PANEL_SIZE: usize = 7;
 /// space's own threshold, printed on its board, when spaces
 /// learn to set one.
 pub const COLLAPSE_NET_SINK: i64 = 1;
+
+/// The Hunt's review clock (MODERATION.md §4): a quarantined
+/// case is reviewed within 24 hours of its quarantine.
+pub const HUNT_REVIEW_SECONDS: u64 = 86_400;
+
+/// The verdict clock (MODERATION.md §3): a case is decided
+/// within 7 days of its opening.
+pub const VERDICT_SECONDS: u64 = 7 * 86_400;
+
+/// The appeal clock (MODERATION.md §3): an appeal is decided
+/// within 14 days of the appeal's opening.
+pub const APPEAL_SECONDS: u64 = 14 * 86_400;
+
+/// The Hunt's reporting procedure, as it stands: a placeholder
+/// name, spoken wherever a face must name the procedure —
+/// the procedure itself is set with legal counsel (HUNT.md
+/// §5) and does not exist yet.
+pub const HUNT_REPORT_PROCEDURE: &str = "counsel_pending";
+
+/// The Hunt's reporting note, in plain words, for any face
+/// that must say what happens until the procedure exists.
+pub const HUNT_REPORT_NOTE: &str = "The reporting procedure is set with legal counsel (HUNT.md §5) and is not yet set. Until it is: quarantine at once, preserve everything, delete nothing, and escalate to the founder the same day. The kingdom does not grow beyond the founding friends until the procedure exists.";
+
+/// A removal's ground (MODERATION.md §3.3): the five, and
+/// only the five, reasons in the law for which words — or a
+/// member, on a conduct case's execution — are removed. A
+/// removal verdict names one; the decided case records the
+/// ground its remove votes most spoke.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ground {
+    Illegality,
+    TargetedHarassment,
+    SpamFraud,
+    KidsSpace,
+    GateViolation,
+}
+
+impl Ground {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_lowercase().as_str() {
+            "illegality" => Some(Self::Illegality),
+            "targeted_harassment" => Some(Self::TargetedHarassment),
+            "spam_fraud" => Some(Self::SpamFraud),
+            "kids_space" => Some(Self::KidsSpace),
+            "gate_violation" => Some(Self::GateViolation),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Illegality => "illegality",
+            Self::TargetedHarassment => "targeted_harassment",
+            Self::SpamFraud => "spam_fraud",
+            Self::KidsSpace => "kids_space",
+            Self::GateViolation => "gate_violation",
+        }
+    }
+}
 
 /// A judgment on a case: the words stay, or the words are
 /// removed.
@@ -192,7 +302,10 @@ impl CaseKind {
     /// execution never touches one, and its verdict executes
     /// on the member's account record instead.
     pub fn is_conduct(&self) -> bool {
-        matches!(self, CaseKind::Warning | CaseKind::Demotion | CaseKind::Restoration)
+        matches!(
+            self,
+            CaseKind::Warning | CaseKind::Demotion | CaseKind::Restoration
+        )
     }
 }
 
@@ -417,6 +530,10 @@ pub struct AppealVote {
     pub member: String,
     pub verdict: AppealVerdict,
     pub at_unix: u64,
+    /// The reason spoken with the verdict (MODERATION.md §3).
+    /// Absent in every appeal vote written before reasons.
+    #[serde(default)]
+    pub reason: String,
 }
 
 /// The appeal of a decided case: brought by the author,
@@ -438,6 +555,26 @@ pub struct Appeal {
 pub struct Vote {
     pub member: String,
     pub verdict: Verdict,
+    pub at_unix: u64,
+    /// The reason spoken with the verdict (MODERATION.md §3).
+    /// Absent in every vote written before reasons.
+    #[serde(default)]
+    pub reason: String,
+    /// The ground named by a remove verdict (MODERATION.md
+    /// §3.3). Absent on a keep verdict, and on every vote
+    /// written before grounds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<Ground>,
+}
+
+/// One side's statement on a case (MODERATION.md §3): the
+/// words of the member who spoke the judged words, or of the
+/// member who brought them — one per member, replaced by
+/// speaking again while the case still hears them.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Statement {
+    pub member: String,
+    pub words: String,
     pub at_unix: u64,
 }
 
@@ -494,6 +631,21 @@ pub struct Case {
     /// The appeal, once the author has spoken it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appeal: Option<Appeal>,
+    /// The ground a removal decision stands on (MODERATION.md
+    /// §3.3): the ground the case's remove votes most spoke,
+    /// or illegality on a Hunt removal. Absent until a case is
+    /// decided, and on every kept case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_ground: Option<Ground>,
+    /// The sides' statements (MODERATION.md §3), one per
+    /// member. Empty on every case written before statements.
+    #[serde(default)]
+    pub statements: Vec<Statement>,
+    /// When the Hunt's quarantine landed on these words, if
+    /// it has. The review clock ([`HUNT_REVIEW_SECONDS`])
+    /// reads from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quarantined_at_unix: Option<u64>,
 }
 
 /// What a line of the ledger records. The grammar is the
@@ -546,6 +698,109 @@ pub struct LedgerEntry {
     /// (§16.2), and the draw is recomputable from the case.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel: Option<Vec<String>>,
+    /// The ground a verdict line's removal stands on
+    /// (MODERATION.md §3.3). Absent on every other line, and
+    /// on every line written before grounds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<Ground>,
+    /// The deciding vote's reason, on a verdict or appeal
+    /// line (MODERATION.md §3) — never on a Hunt line, whose
+    /// reasons stay on the vote records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// What a verdict carried out, in one word: "ban",
+    /// "warning", "demotion", "restoration", or "removal" —
+    /// on a remove verdict's line only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sanction: Option<String>,
+    /// The losing votes' reasons, on a verdict or appeal
+    /// line: the minority, kept with the decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minority_notes: Option<Vec<MinorityNote>>,
+    /// The marks' whole count at a collapse crossing, on a
+    /// Collapsed/Uncollapsed line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark_counts: Option<MarkCounts>,
+    /// Net Sink at a collapse crossing, on a
+    /// Collapsed/Uncollapsed line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub net_sink: Option<i64>,
+}
+
+/// A losing vote's reason, kept on the decision's ledger
+/// line (MODERATION.md §3): the minority is part of the
+/// record, named with its words.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct MinorityNote {
+    pub member: String,
+    pub reason: String,
+}
+
+/// The Hunt's evidence checklist (MODERATION.md §4.2): each
+/// step confirmed by the named hand that did it. The hand
+/// that quarantined never verifies its own act — a second
+/// duty-holder verifies.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct HuntChecklist {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preservation_confirmed_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freeze_confirmed_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_by: Option<String>,
+}
+
+/// One reading of a sealed evidence record, written into the
+/// record's own log (MODERATION.md §4.2).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct EvidenceAccess {
+    pub member: String,
+    pub at_unix: u64,
+    pub what: String,
+}
+
+/// The sealed evidence of a Hunt case (MODERATION.md §4.2):
+/// preserved when the quarantine landed, by the hand that
+/// landed it, with its checklist and its access log. The
+/// record holds no words — the case holds their hash, and
+/// this holds the fact and the handling of the preservation.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HuntEvidence {
+    pub case_id: u64,
+    pub preserved_at_unix: u64,
+    pub preserved_by: String,
+    #[serde(default)]
+    pub checklist: HuntChecklist,
+    #[serde(default)]
+    pub access_log: Vec<EvidenceAccess>,
+}
+
+/// One step of the Hunt's evidence checklist, named for the
+/// store's callers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HuntChecklistStep {
+    Preservation,
+    Freeze,
+    Verify,
+}
+
+impl HuntChecklistStep {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_lowercase().as_str() {
+            "preservation" => Some(Self::Preservation),
+            "freeze" => Some(Self::Freeze),
+            "verify" => Some(Self::Verify),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Preservation => "preservation",
+            Self::Freeze => "freeze",
+            Self::Verify => "verify",
+        }
+    }
 }
 
 /// The outcome of a vote: the case as it now stands, and the
@@ -607,6 +862,11 @@ struct TableFile {
     /// either way, is written in the ledger exactly once.
     #[serde(default)]
     collapsed: Vec<u64>,
+    /// The sealed Hunt evidence records (MODERATION.md §4.2),
+    /// one per quarantined Hunt case. Absent in every file
+    /// written before the evidence was sealed.
+    #[serde(default)]
+    hunt_evidence: Vec<HuntEvidence>,
 }
 
 /// File-backed store for the Round Table: seats, cases, and
@@ -724,17 +984,13 @@ impl TableStore {
             cited: Vec::new(),
             panel: None,
             appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
-        append_ledger(
-            &mut file,
-            LedgerKind::CaseOpened,
-            id,
-            flagged_by,
-            None,
-            now,
-        );
+        append_ledger(&mut file, LedgerKind::CaseOpened, id, flagged_by, None, now);
         self.save(&file)?;
         Ok(case)
     }
@@ -781,7 +1037,9 @@ impl TableStore {
             return Err("That is not a conduct case".to_string());
         }
         if reason.trim().is_empty() || reason.chars().count() > 600 {
-            return Err("A conduct case is brought with a reason of at most 600 letters".to_string());
+            return Err(
+                "A conduct case is brought with a reason of at most 600 letters".to_string(),
+            );
         }
         let mut file = self
             .file
@@ -861,9 +1119,7 @@ impl TableStore {
                     .max();
                 if let Some(decided) = refused_at {
                     if now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS) {
-                        return Err(
-                            "A refused knock may be spoken again after 33 days".to_string()
-                        );
+                        return Err("A refused knock may be spoken again after 33 days".to_string());
                     }
                 }
             }
@@ -891,17 +1147,13 @@ impl TableStore {
             cited,
             panel: None,
             appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
-        append_ledger(
-            &mut file,
-            LedgerKind::CaseOpened,
-            id,
-            flagged_by,
-            None,
-            now,
-        );
+        append_ledger(&mut file, LedgerKind::CaseOpened, id, flagged_by, None, now);
         self.save(&file)?;
         Ok(case)
     }
@@ -968,8 +1220,12 @@ impl TableStore {
             let quarantined_now = duty && !case.quarantined;
             if quarantined_now {
                 case.quarantined = true;
+                case.quarantined_at_unix = Some(now);
             }
             let case = case.clone();
+            if quarantined_now {
+                seal_evidence(&mut file, case.id, actor, now);
+            }
             append_ledger_hunt(
                 &mut file,
                 LedgerKind::HuntEscalation,
@@ -1020,6 +1276,9 @@ impl TableStore {
             cited: Vec::new(),
             panel: None,
             appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: if duty { Some(now) } else { None },
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1042,6 +1301,7 @@ impl TableStore {
                 &hash,
                 now,
             );
+            seal_evidence(&mut file, id, actor, now);
         }
         self.save(&file)?;
         Ok(HuntOutcome {
@@ -1059,11 +1319,7 @@ impl TableStore {
             .file
             .lock()
             .map_err(|_| "Table lock failed".to_string())?;
-        Ok(file
-            .cases
-            .iter()
-            .find(|case| case.id == case_id)
-            .cloned())
+        Ok(file.cases.iter().find(|case| case.id == case_id).cloned())
     }
 
     /// Every case the Table has ever held, oldest first.
@@ -1125,12 +1381,9 @@ impl TableStore {
             .file
             .lock()
             .map_err(|_| "Table lock failed".to_string())?;
-        let held = file
-            .marks
-            .iter()
-            .position(|placed| {
-                placed.message_id == message_id && placed.member == member && placed.mark == mark
-            });
+        let held = file.marks.iter().position(|placed| {
+            placed.message_id == message_id && placed.member == member && placed.mark == mark
+        });
         let placed = match (held, toggle) {
             (Some(_), true) => {
                 file.marks.retain(|placed| {
@@ -1168,24 +1421,33 @@ impl TableStore {
                 .map(|case| case.id)
                 .next_back()
                 .unwrap_or(0);
+            let mut extras = LedgerExtras::default();
+            extras.mark_counts = Some(counts);
+            extras.net_sink = Some(counts.net_sink());
             if collapsed_now {
                 file.collapsed.push(message_id);
-                append_ledger(
+                append_ledger_verdict(
                     &mut file,
                     LedgerKind::Collapsed,
                     case_id,
                     member,
                     None,
+                    None,
+                    None,
+                    extras,
                     now,
                 );
             } else {
                 file.collapsed.retain(|id| *id != message_id);
-                append_ledger(
+                append_ledger_verdict(
                     &mut file,
                     LedgerKind::Uncollapsed,
                     case_id,
                     member,
                     None,
+                    None,
+                    None,
+                    extras,
                     now,
                 );
             }
@@ -1268,9 +1530,17 @@ impl TableStore {
         case_id: u64,
         member: &str,
         verdict: Verdict,
+        ground: Option<Ground>,
+        reason: &str,
         now: u64,
     ) -> AppResult<VoteOutcome> {
         require_name(member, "Member")?;
+        if reason.trim().is_empty() {
+            return Err("A verdict is spoken with its written reason".to_string());
+        }
+        if reason.chars().count() > 600 {
+            return Err("A verdict's reason is at most 600 letters".to_string());
+        }
         let mut file = self
             .file
             .lock()
@@ -1294,7 +1564,48 @@ impl TableStore {
             if case.votes.iter().any(|vote| vote.member == member) {
                 return Err("Your verdict on this case is already spoken".to_string());
             }
+            // The ground rules (MODERATION.md §3.3): a removal
+            // names its ground, words that stay need none, a
+            // conduct case stands on its citations, and the
+            // Hunt's ground is illegality, and no other.
+            match case.kind {
+                CaseKind::Hunt => match (verdict, ground) {
+                    (Verdict::Remove, Some(Ground::Illegality)) | (Verdict::Remove, None) => {}
+                    (Verdict::Remove, Some(_)) => {
+                        return Err("The Hunt's ground is illegality, and no other".to_string());
+                    }
+                    (Verdict::Keep, Some(_)) => {
+                        return Err("Words that stay need no ground".to_string());
+                    }
+                    (Verdict::Keep, None) => {}
+                },
+                kind if kind.is_conduct() => {
+                    if ground.is_some() {
+                        return Err(
+                            "A conduct case stands on its citations, not a ground".to_string()
+                        );
+                    }
+                }
+                _ => match (verdict, ground) {
+                    (Verdict::Remove, None) => {
+                        return Err(
+                            "A removal names its ground — one of the five in the law".to_string()
+                        );
+                    }
+                    (Verdict::Keep, Some(_)) => {
+                        return Err("Words that stay need no ground".to_string());
+                    }
+                    _ => {}
+                },
+            }
         }
+        // The ground this vote stands on, as the record keeps
+        // it: a Hunt removal's is illegality, spoken or not.
+        let vote_ground = match (file.cases[index].kind, verdict) {
+            (CaseKind::Hunt, Verdict::Remove) => Some(Ground::Illegality),
+            (_, Verdict::Remove) => ground,
+            (_, Verdict::Keep) => None,
+        };
 
         // The lot: cast at the first vote, if it has not been
         // cast. The pool is the seated, the author aside;
@@ -1336,6 +1647,8 @@ impl TableStore {
             member: member.to_string(),
             verdict,
             at_unix: now,
+            reason: reason.to_string(),
+            ground: vote_ground,
         });
         let count = |wanted: Verdict| {
             case.votes
@@ -1350,12 +1663,75 @@ impl TableStore {
         } else {
             None
         };
+        let mut extras = LedgerExtras::default();
         if let Some(verdict) = decided {
             case.status = match verdict {
                 Verdict::Keep => CaseStatus::Kept,
                 Verdict::Remove => CaseStatus::Removed,
             };
             case.decided_at_unix = Some(now);
+            // The decided ground: on a removal, the ground the
+            // remove votes most spoke — a tie goes to the
+            // deciding vote's ground; on the Hunt, illegality.
+            case.decided_ground = match (case.kind, verdict) {
+                (CaseKind::Hunt, Verdict::Remove) => Some(Ground::Illegality),
+                (_, Verdict::Remove) => {
+                    let mut best: Option<Ground> = None;
+                    let mut best_count = 0usize;
+                    for vote in case
+                        .votes
+                        .iter()
+                        .filter(|vote| vote.verdict == Verdict::Remove)
+                    {
+                        let Some(spoken) = vote.ground else { continue };
+                        let spoken_count = case
+                            .votes
+                            .iter()
+                            .filter(|other| {
+                                other.verdict == Verdict::Remove && other.ground == Some(spoken)
+                            })
+                            .count();
+                        if spoken_count > best_count
+                            || (spoken_count == best_count && Some(spoken) == vote_ground)
+                        {
+                            best = Some(spoken);
+                            best_count = spoken_count;
+                        }
+                    }
+                    best
+                }
+                _ => None,
+            };
+            extras.ground = case.decided_ground;
+            // The Hunt's line prints hash, category, and verdict
+            // only: its reason stays on the vote record.
+            extras.reason = if case.kind == CaseKind::Hunt {
+                None
+            } else {
+                Some(reason.to_string())
+            };
+            extras.sanction = match (case.kind, verdict) {
+                (CaseKind::Hunt, Verdict::Remove) => Some("ban".to_string()),
+                (CaseKind::Warning, Verdict::Remove) => Some("warning".to_string()),
+                (CaseKind::Demotion, Verdict::Remove) => Some("demotion".to_string()),
+                (CaseKind::Restoration, Verdict::Remove) => Some("restoration".to_string()),
+                (CaseKind::Ordinary, Verdict::Remove) => Some("removal".to_string()),
+                _ => None,
+            };
+            let minority: Vec<MinorityNote> = case
+                .votes
+                .iter()
+                .filter(|vote| vote.verdict != verdict)
+                .map(|vote| MinorityNote {
+                    member: vote.member.clone(),
+                    reason: vote.reason.clone(),
+                })
+                .collect();
+            extras.minority_notes = if minority.is_empty() {
+                None
+            } else {
+                Some(minority)
+            };
         }
         let case = case.clone();
         if let Some(verdict) = decided {
@@ -1367,6 +1743,7 @@ impl TableStore {
                 Some(verdict),
                 None,
                 Some(panel.members.clone()),
+                extras,
                 now,
             );
         }
@@ -1435,9 +1812,16 @@ impl TableStore {
         case_id: u64,
         member: &str,
         verdict: AppealVerdict,
+        reason: &str,
         now: u64,
     ) -> AppResult<AppealOutcome> {
         require_name(member, "Member")?;
+        if reason.trim().is_empty() {
+            return Err("An appeal verdict is spoken with its written reason".to_string());
+        }
+        if reason.chars().count() > 600 {
+            return Err("An appeal verdict's reason is at most 600 letters".to_string());
+        }
         let mut file = self
             .file
             .lock()
@@ -1498,7 +1882,11 @@ impl TableStore {
                 pool.join(",")
             );
             let members = draw_panel(&basis, &pool, APPEAL_PANEL_SIZE);
-            file.cases[index].appeal.as_mut().expect("the appeal stands").panel = Some(Panel {
+            file.cases[index]
+                .appeal
+                .as_mut()
+                .expect("the appeal stands")
+                .panel = Some(Panel {
                 members,
                 basis,
                 drawn_at_unix: now,
@@ -1522,6 +1910,7 @@ impl TableStore {
             member: member.to_string(),
             verdict,
             at_unix: now,
+            reason: reason.to_string(),
         });
         let count = |wanted: AppealVerdict| {
             appeal
@@ -1547,6 +1936,35 @@ impl TableStore {
                 case.status = CaseStatus::Restored;
             }
         }
+        // The appeal line's extras: the deciding reason and
+        // the minority's notes — and, as on every Hunt line,
+        // no reason at all when the case is the Hunt's.
+        let mut extras = LedgerExtras::default();
+        if let Some(verdict) = decided {
+            let is_hunt = case.kind == CaseKind::Hunt;
+            extras.reason = if is_hunt {
+                None
+            } else {
+                Some(reason.to_string())
+            };
+            let minority: Vec<MinorityNote> = case
+                .appeal
+                .as_ref()
+                .expect("the appeal stands")
+                .votes
+                .iter()
+                .filter(|vote| vote.verdict != verdict)
+                .map(|vote| MinorityNote {
+                    member: vote.member.clone(),
+                    reason: vote.reason.clone(),
+                })
+                .collect();
+            extras.minority_notes = if minority.is_empty() {
+                None
+            } else {
+                Some(minority)
+            };
+        }
         let case = case.clone();
         if let Some(verdict) = decided {
             append_ledger_verdict(
@@ -1557,11 +1975,177 @@ impl TableStore {
                 None,
                 Some(verdict),
                 Some(panel.members.clone()),
+                extras,
                 now,
             );
         }
         self.save(&file)?;
         Ok(AppealOutcome { case, decided })
+    }
+
+    // ---- Statements (MODERATION.md §3) ----
+
+    /// Speak a statement on a case: a side's own words, left
+    /// on the record. Only the member who spoke the judged
+    /// words and the member who brought them may speak; one
+    /// statement stands per member, and speaking again
+    /// replaces it. A case hears statements while it stands
+    /// open, and while its appeal stands open — a decided
+    /// case's record stands as it was spoken.
+    pub fn add_statement(
+        &self,
+        case_id: u64,
+        member: &str,
+        words: &str,
+        now: u64,
+    ) -> AppResult<Case> {
+        require_name(member, "Member")?;
+        if words.trim().is_empty() || words.chars().count() > 2000 {
+            return Err(
+                "A statement is spoken in at most 2000 letters, and not in none".to_string(),
+            );
+        }
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let index = file
+            .cases
+            .iter()
+            .position(|case| case.id == case_id)
+            .ok_or_else(|| "No case by that number".to_string())?;
+        {
+            let case = &file.cases[index];
+            if member != case.from && member != case.flagged_by {
+                return Err(
+                    "A statement is spoken by a side of the case — the one who spoke the words, or the one who brought them"
+                        .to_string(),
+                );
+            }
+            let hearing = case.status == CaseStatus::Open
+                || (case.status == CaseStatus::Removed
+                    && case
+                        .appeal
+                        .as_ref()
+                        .is_some_and(|appeal| appeal.status == AppealStatus::Open));
+            if !hearing {
+                return Err("That case is decided — its record stands as it was spoken".to_string());
+            }
+        }
+        let case = &mut file.cases[index];
+        if let Some(statement) = case
+            .statements
+            .iter_mut()
+            .find(|statement| statement.member == member)
+        {
+            statement.words = words.to_string();
+            statement.at_unix = now;
+        } else {
+            case.statements.push(Statement {
+                member: member.to_string(),
+                words: words.to_string(),
+                at_unix: now,
+            });
+        }
+        let case = case.clone();
+        self.save(&file)?;
+        Ok(case)
+    }
+
+    // ---- The sealed evidence (MODERATION.md §4.2) ----
+
+    /// Read a case's sealed evidence record — and be written
+    /// doing it: every reading through this door appends its
+    /// own line to the record's access log before the record
+    /// is handed over. `Ok(None)` when no record stands on
+    /// the case.
+    pub fn hunt_evidence(
+        &self,
+        case_id: u64,
+        member: &str,
+        what: &str,
+        now: u64,
+    ) -> AppResult<Option<HuntEvidence>> {
+        require_name(member, "Member")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let Some(record) = file
+            .hunt_evidence
+            .iter_mut()
+            .find(|record| record.case_id == case_id)
+        else {
+            return Ok(None);
+        };
+        record.access_log.push(EvidenceAccess {
+            member: member.to_string(),
+            at_unix: now,
+            what: what.to_string(),
+        });
+        let record = record.clone();
+        self.save(&file)?;
+        Ok(Some(record))
+    }
+
+    /// A case's sealed evidence record, read without logging:
+    /// the store's own inner door (and the tests'), never a
+    /// face's — faces read through [`TableStore::hunt_evidence`]
+    /// and are written in the log.
+    pub fn evidence_for(&self, case_id: u64) -> AppResult<Option<HuntEvidence>> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        Ok(file
+            .hunt_evidence
+            .iter()
+            .find(|record| record.case_id == case_id)
+            .cloned())
+    }
+
+    /// Speak one step of a Hunt case's evidence checklist, in
+    /// the speaker's own name. Preservation and freeze are
+    /// confirmed by the hand that did them; verification is a
+    /// second duty-holder's — the hand that quarantined does
+    /// not verify its own act.
+    pub fn hunt_checklist(
+        &self,
+        case_id: u64,
+        member: &str,
+        step: HuntChecklistStep,
+        _now: u64,
+    ) -> AppResult<HuntEvidence> {
+        require_name(member, "Member")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let record = file
+            .hunt_evidence
+            .iter_mut()
+            .find(|record| record.case_id == case_id)
+            .ok_or_else(|| "No Hunt record stands on that case".to_string())?;
+        match step {
+            HuntChecklistStep::Preservation => {
+                record.checklist.preservation_confirmed_by = Some(member.to_string());
+            }
+            HuntChecklistStep::Freeze => {
+                record.checklist.freeze_confirmed_by = Some(member.to_string());
+            }
+            HuntChecklistStep::Verify => {
+                if member == record.preserved_by {
+                    return Err(
+                        "The hand that quarantined does not verify its own act — a second duty-holder verifies"
+                            .to_string(),
+                    );
+                }
+                record.checklist.verified_by = Some(member.to_string());
+            }
+        }
+        let record = record.clone();
+        self.save(&file)?;
+        Ok(record)
     }
 }
 
@@ -1592,9 +2176,8 @@ fn standing_warning<'a>(file: &'a TableFile, subject: &str) -> Option<&'a Case> 
     // second order by the case book, so a removal decided in
     // the warning's own second but under a later case still
     // reads as what it is — later.
-    let decided_after = |case: &Case, at: u64, id: u64| {
-        (case.decided_at_unix.unwrap_or(0), case.id) > (at, id)
-    };
+    let decided_after =
+        |case: &Case, at: u64, id: u64| (case.decided_at_unix.unwrap_or(0), case.id) > (at, id);
     file.cases
         .iter()
         .filter(|case| {
@@ -1740,6 +2323,45 @@ fn content_hash(body: &str) -> String {
     hex
 }
 
+/// Seal a Hunt case's evidence record (MODERATION.md §4.2)
+/// at the moment its quarantine lands, if none stands yet:
+/// preserved now, by this hand, with the preservation itself
+/// as the access log's first line.
+fn seal_evidence(file: &mut TableFile, case_id: u64, actor: &str, now: u64) {
+    if file
+        .hunt_evidence
+        .iter()
+        .any(|record| record.case_id == case_id)
+    {
+        return;
+    }
+    file.hunt_evidence.push(HuntEvidence {
+        case_id,
+        preserved_at_unix: now,
+        preserved_by: actor.to_string(),
+        checklist: HuntChecklist::default(),
+        access_log: vec![EvidenceAccess {
+            member: actor.to_string(),
+            at_unix: now,
+            what: "preserved".to_string(),
+        }],
+    });
+}
+
+/// The extra record a ledger line may carry (MODERATION.md
+/// §3, §4): grounds, reasons, sanctions, minority notes, and
+/// the collapse arithmetic's counts — each line kind speaks
+/// only its own.
+#[derive(Default)]
+struct LedgerExtras {
+    ground: Option<Ground>,
+    reason: Option<String>,
+    sanction: Option<String>,
+    minority_notes: Option<Vec<MinorityNote>>,
+    mark_counts: Option<MarkCounts>,
+    net_sink: Option<i64>,
+}
+
 fn append_ledger(
     file: &mut TableFile,
     kind: LedgerKind,
@@ -1748,7 +2370,17 @@ fn append_ledger(
     verdict: Option<Verdict>,
     now: u64,
 ) {
-    append_ledger_verdict(file, kind, case_id, actor, verdict, None, None, now);
+    append_ledger_verdict(
+        file,
+        kind,
+        case_id,
+        actor,
+        verdict,
+        None,
+        None,
+        LedgerExtras::default(),
+        now,
+    );
 }
 
 fn append_ledger_hunt(
@@ -1772,6 +2404,12 @@ fn append_ledger_hunt(
         category: Some(category),
         content_hash: Some(hash.to_string()),
         panel: None,
+        ground: None,
+        reason: None,
+        sanction: None,
+        minority_notes: None,
+        mark_counts: None,
+        net_sink: None,
     });
 }
 
@@ -1784,6 +2422,7 @@ fn append_ledger_verdict(
     verdict: Option<Verdict>,
     appeal_verdict: Option<AppealVerdict>,
     panel: Option<Vec<String>>,
+    extras: LedgerExtras,
     now: u64,
 ) {
     let seq = next_seq(file);
@@ -1798,6 +2437,12 @@ fn append_ledger_verdict(
         category: None,
         content_hash: None,
         panel,
+        ground: extras.ground,
+        reason: extras.reason,
+        sanction: extras.sanction,
+        minority_notes: extras.minority_notes,
+        mark_counts: extras.mark_counts,
+        net_sink: extras.net_sink,
     });
 }
 
@@ -1827,8 +2472,7 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     }
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
@@ -1908,9 +2552,11 @@ mod tests {
 
         // The same words cannot be brought twice while a case
         // stands open — but another message can.
-        assert!(store
-            .flag(7, "dame", "Words that will be judged.", "dame", 101)
-            .is_err());
+        assert!(
+            store
+                .flag(7, "dame", "Words that will be judged.", "dame", 101)
+                .is_err()
+        );
         let second = store
             .flag(8, "dame", "Other words.", "knight", 102)
             .unwrap();
@@ -1936,7 +2582,16 @@ mod tests {
             .unwrap();
         // Dame does not sit: knight is the only seated member,
         // and the only eligible voter — one vote is the court.
-        let outcome = store.vote(case.id, "knight", Verdict::Remove, 20).unwrap();
+        let outcome = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                20,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Remove));
         assert_eq!(outcome.case.status, CaseStatus::Removed);
         assert_eq!(outcome.case.decided_at_unix, Some(20));
@@ -1951,7 +2606,18 @@ mod tests {
 
         // A decided case takes no more votes — and its words
         // may be brought again under a new case.
-        assert!(store.vote(case.id, "knight", Verdict::Keep, 30).is_err());
+        assert!(
+            store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Keep,
+                    None,
+                    "A spoken reason",
+                    30
+                )
+                .is_err()
+        );
         let reopened = store
             .flag(3, "dame", "Judged words.", "knight", 40)
             .unwrap();
@@ -1962,24 +2628,61 @@ mod tests {
     #[test]
     fn vote_refuses_the_unseated_the_author_and_the_twice_spoken() {
         let (_dir, store) = store();
-        let case = store
-            .flag(5, "dame", "Her words.", "knight", 10)
-            .unwrap();
+        let case = store.flag(5, "dame", "Her words.", "knight", 10).unwrap();
         // Unseated: knight brought the case but has not sat.
-        assert!(store.vote(case.id, "knight", Verdict::Remove, 11).is_err());
+        assert!(
+            store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Remove,
+                    None,
+                    "A spoken reason",
+                    11
+                )
+                .is_err()
+        );
         // The author, even seated, never judges her own words.
         store.set_seat("dame", true).unwrap();
-        assert!(store.vote(case.id, "dame", Verdict::Keep, 12).is_err());
+        assert!(
+            store
+                .vote(case.id, "dame", Verdict::Keep, None, "A spoken reason", 12)
+                .is_err()
+        );
         // Seated and eligible, knight speaks — with dame the
         // only other seat and the author besides, knight alone
         // is eligible, so this decides; a second word from him
         // is refused first by the case being closed.
         store.set_seat("knight", true).unwrap();
-        let outcome = store.vote(case.id, "knight", Verdict::Keep, 13).unwrap();
+        let outcome = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "A spoken reason",
+                13,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Keep));
-        assert!(store.vote(case.id, "knight", Verdict::Keep, 14).is_err());
+        assert!(
+            store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Keep,
+                    None,
+                    "A spoken reason",
+                    14
+                )
+                .is_err()
+        );
         // No case by that number.
-        assert!(store.vote(99, "knight", Verdict::Keep, 15).is_err());
+        assert!(
+            store
+                .vote(99, "knight", Verdict::Keep, None, "A spoken reason", 15)
+                .is_err()
+        );
     }
 
     #[test]
@@ -1992,12 +2695,41 @@ mod tests {
         // so a verdict needs both — one keep and one remove is
         // a tie, and the case stands open.
         let case = store.flag(9, "linz", "Third words.", "knight", 10).unwrap();
-        let first = store.vote(case.id, "knight", Verdict::Keep, 11).unwrap();
+        let first = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "A spoken reason",
+                11,
+            )
+            .unwrap();
         assert_eq!(first.decided, None);
         assert_eq!(first.case.status, CaseStatus::Open);
         // Knight cannot speak twice to break his own tie.
-        assert!(store.vote(case.id, "knight", Verdict::Remove, 12).is_err());
-        let second = store.vote(case.id, "dame", Verdict::Remove, 13).unwrap();
+        assert!(
+            store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Remove,
+                    Some(Ground::SpamFraud),
+                    "A spoken reason",
+                    12
+                )
+                .is_err()
+        );
+        let second = store
+            .vote(
+                case.id,
+                "dame",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                13,
+            )
+            .unwrap();
         assert_eq!(second.decided, None);
         assert_eq!(second.case.status, CaseStatus::Open);
 
@@ -2005,9 +2737,27 @@ mod tests {
         // two of one mind decide.
         store.set_seat("muse", true).unwrap();
         let case = store.flag(10, "linz", "Fourth words.", "dame", 20).unwrap();
-        let first = store.vote(case.id, "knight", Verdict::Remove, 21).unwrap();
+        let first = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                21,
+            )
+            .unwrap();
         assert_eq!(first.decided, None);
-        let second = store.vote(case.id, "dame", Verdict::Remove, 22).unwrap();
+        let second = store
+            .vote(
+                case.id,
+                "dame",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                22,
+            )
+            .unwrap();
         assert_eq!(second.decided, Some(Verdict::Remove));
         assert_eq!(second.case.status, CaseStatus::Removed);
     }
@@ -2020,7 +2770,16 @@ mod tests {
             let store = TableStore::load_from_path(path.clone()).expect("store");
             store.set_seat("knight", true).unwrap();
             let case = store.flag(4, "dame", "Kept words.", "knight", 10).unwrap();
-            let outcome = store.vote(case.id, "knight", Verdict::Keep, 11).unwrap();
+            let outcome = store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Keep,
+                    None,
+                    "A spoken reason",
+                    11,
+                )
+                .unwrap();
             assert_eq!(outcome.decided, Some(Verdict::Keep));
         }
         let reopened = TableStore::load_from_path(path).expect("reopened store");
@@ -2032,7 +2791,9 @@ mod tests {
         assert_eq!(ledger.len(), 2);
         assert_eq!(ledger[1].verdict, Some(Verdict::Keep));
         // The sequences continue where the last life left them.
-        let next = reopened.flag(5, "dame", "More words.", "knight", 12).unwrap();
+        let next = reopened
+            .flag(5, "dame", "More words.", "knight", 12)
+            .unwrap();
         assert_eq!(next.id, 2);
         assert_eq!(reopened.ledger().unwrap()[2].seq, 3);
     }
@@ -2048,8 +2809,16 @@ mod tests {
         assert_eq!(
             names,
             vec![
-                "rise", "sink", "witness", "protect", "flag", "dispute", "appeal", "validate",
-                "quarantine", "redeem"
+                "rise",
+                "sink",
+                "witness",
+                "protect",
+                "flag",
+                "dispute",
+                "appeal",
+                "validate",
+                "quarantine",
+                "redeem"
             ]
         );
         for mark in Mark::ALL {
@@ -2086,10 +2855,7 @@ mod tests {
         let view = store.marks_view("knight").unwrap();
         assert_eq!(view.len(), 1);
         assert_eq!(view[0].message_id, 7);
-        assert_eq!(
-            view[0].mine,
-            vec![Mark::Rise, Mark::Validate, Mark::Flag]
-        );
+        assert_eq!(view[0].mine, vec![Mark::Rise, Mark::Validate, Mark::Flag]);
         assert!(!view[0].collapsed);
     }
 
@@ -2172,17 +2938,19 @@ mod tests {
         assert_eq!(ledger[1].kind, LedgerKind::HuntQuarantine);
         assert_eq!(ledger[1].actor, "knight");
         // The Hunt is not called twice on the same words.
-        assert!(store
-            .hunt_flag(
-                7,
-                "dame",
-                "Words that may not be shown.",
-                "dame",
-                HuntCategory::ChildSafety,
-                true,
-                101,
-            )
-            .is_err());
+        assert!(
+            store
+                .hunt_flag(
+                    7,
+                    "dame",
+                    "Words that may not be shown.",
+                    "dame",
+                    HuntCategory::ChildSafety,
+                    true,
+                    101,
+                )
+                .is_err()
+        );
     }
 
     #[test]
@@ -2269,7 +3037,16 @@ mod tests {
         // the author, keeps the words — the quarantine is
         // reversed by the panel's word (the routes restore
         // the Talk record on this outcome).
-        let review = store.vote(outcome.case.id, "knight", Verdict::Keep, 20).unwrap();
+        let review = store
+            .vote(
+                outcome.case.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "A spoken reason",
+                20,
+            )
+            .unwrap();
         assert_eq!(review.decided, Some(Verdict::Keep));
         assert_eq!(review.case.status, CaseStatus::Kept);
     }
@@ -2294,7 +3071,11 @@ mod tests {
         assert_ne!(first, other);
         // A small pool is taken whole: the founding-scale court.
         let pair = vec!["dame".to_string(), "knight".to_string()];
-        let drawn = draw_panel("panel|case:1|msg:1|opened:1|pool:dame,knight", &pair, PANEL_SIZE);
+        let drawn = draw_panel(
+            "panel|case:1|msg:1|opened:1|pool:dame,knight",
+            &pair,
+            PANEL_SIZE,
+        );
         assert_eq!(drawn.len(), 2);
         assert!(drawn.contains(&"knight".to_string()));
         assert!(drawn.contains(&"dame".to_string()));
@@ -2308,7 +3089,9 @@ mod tests {
         for i in 1..=9 {
             store.set_seat(&format!("m{i}"), true).unwrap();
         }
-        let case = store.flag(7, "author", "Judged at scale.", "m1", 100).unwrap();
+        let case = store
+            .flag(7, "author", "Judged at scale.", "m1", 100)
+            .unwrap();
         // The pool the lot must use: the seated, the author
         // aside (9), narrowed by the flagger (m1) because the
         // pool is larger than the panel — 8 names.
@@ -2329,7 +3112,14 @@ mod tests {
             .find(|name| !panel.contains(name))
             .expect("someone is unchosen")
             .clone();
-        let refused = store.vote(case.id, &unchosen, Verdict::Remove, 110);
+        let refused = store.vote(
+            case.id,
+            &unchosen,
+            Verdict::Remove,
+            Some(Ground::SpamFraud),
+            "A spoken reason",
+            110,
+        );
         assert!(refused.is_err());
         let drawn = store.case(case.id).unwrap().expect("the case");
         assert_eq!(drawn.panel.as_ref().expect("panel").members, panel);
@@ -2338,7 +3128,14 @@ mod tests {
         // verdict's ledger line names the panel.
         for (step, member) in panel.iter().take(3).enumerate() {
             let outcome = store
-                .vote(case.id, member, Verdict::Remove, 120 + step as u64)
+                .vote(
+                    case.id,
+                    member,
+                    Verdict::Remove,
+                    Some(Ground::SpamFraud),
+                    "A spoken reason",
+                    120 + step as u64,
+                )
                 .unwrap();
             if step < 2 {
                 assert_eq!(outcome.decided, None);
@@ -2356,8 +3153,19 @@ mod tests {
 
     fn removed_case(store: &TableStore) -> Case {
         store.set_seat("knight", true).unwrap();
-        let case = store.flag(7, "dame", "Removed words.", "knight", 10).unwrap();
-        let outcome = store.vote(case.id, "knight", Verdict::Remove, 20).unwrap();
+        let case = store
+            .flag(7, "dame", "Removed words.", "knight", 10)
+            .unwrap();
+        let outcome = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                20,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Remove));
         outcome.case
     }
@@ -2378,7 +3186,13 @@ mod tests {
         // the original voter is the only other seated member,
         // and the lot cannot spare him — he judges the appeal.
         let outcome = store
-            .appeal_vote(case.id, "knight", AppealVerdict::Restore, 40)
+            .appeal_vote(
+                case.id,
+                "knight",
+                AppealVerdict::Restore,
+                "A spoken reason",
+                40,
+            )
             .unwrap();
         assert_eq!(outcome.decided, Some(AppealVerdict::Restore));
         assert_eq!(outcome.case.status, CaseStatus::Restored);
@@ -2415,13 +3229,28 @@ mod tests {
         let case = removed_case(&store);
         store.appeal(case.id, "dame", 30).unwrap();
         let outcome = store
-            .appeal_vote(case.id, "knight", AppealVerdict::Uphold, 40)
+            .appeal_vote(
+                case.id,
+                "knight",
+                AppealVerdict::Uphold,
+                "A spoken reason",
+                40,
+            )
             .unwrap();
         assert_eq!(outcome.decided, Some(AppealVerdict::Uphold));
         assert_eq!(outcome.case.status, CaseStatus::Removed);
         // No appeal stands on words that were never removed.
         let kept = store.flag(8, "dame", "Kept words.", "knight", 50).unwrap();
-        store.vote(kept.id, "knight", Verdict::Keep, 51).unwrap();
+        store
+            .vote(
+                kept.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "A spoken reason",
+                51,
+            )
+            .unwrap();
         assert!(store.appeal(kept.id, "dame", 52).is_err());
     }
 
@@ -2432,7 +3261,9 @@ mod tests {
         for i in 1..=9 {
             store.set_seat(&format!("m{i}"), true).unwrap();
         }
-        let case = store.flag(7, "author", "Judged at scale.", "m1", 100).unwrap();
+        let case = store
+            .flag(7, "author", "Judged at scale.", "m1", 100)
+            .unwrap();
         // Decide it: the case panel (flagger excluded at this
         // scale) removes with three votes.
         let pool: Vec<String> = (2..=9).map(|i| format!("m{i}")).collect();
@@ -2445,7 +3276,14 @@ mod tests {
         let voters: Vec<String> = panel.iter().take(3).cloned().collect();
         for (step, member) in voters.iter().enumerate() {
             store
-                .vote(case.id, member, Verdict::Remove, 110 + step as u64)
+                .vote(
+                    case.id,
+                    member,
+                    Verdict::Remove,
+                    Some(Ground::SpamFraud),
+                    "A spoken reason",
+                    110 + step as u64,
+                )
                 .unwrap();
         }
         assert_eq!(
@@ -2470,19 +3308,38 @@ mod tests {
         let expected_panel = draw_panel(&appeal_basis, &expected_pool, APPEAL_PANEL_SIZE);
         // An original voter tries first: refused, and the
         // refusal casts the appeal's lot.
-        assert!(store
-            .appeal_vote(case.id, &voters[0], AppealVerdict::Uphold, 210)
-            .is_err());
+        assert!(
+            store
+                .appeal_vote(
+                    case.id,
+                    &voters[0],
+                    AppealVerdict::Uphold,
+                    "A spoken reason",
+                    210
+                )
+                .is_err()
+        );
         let drawn = store.case(case.id).unwrap().expect("case");
         let appeal = drawn.appeal.as_ref().expect("appeal");
-        assert_eq!(appeal.panel.as_ref().expect("panel").members, expected_panel);
-        assert!(expected_panel
-            .iter()
-            .all(|name| !voters.contains(name) && name != "m1"));
+        assert_eq!(
+            appeal.panel.as_ref().expect("panel").members,
+            expected_panel
+        );
+        assert!(
+            expected_panel
+                .iter()
+                .all(|name| !voters.contains(name) && name != "m1")
+        );
         // Three restores of five decide the appeal.
         for (step, member) in expected_panel.iter().take(3).enumerate() {
             let outcome = store
-                .appeal_vote(case.id, member, AppealVerdict::Restore, 220 + step as u64)
+                .appeal_vote(
+                    case.id,
+                    member,
+                    AppealVerdict::Restore,
+                    "A spoken reason",
+                    220 + step as u64,
+                )
                 .unwrap();
             if step < 2 {
                 assert_eq!(outcome.decided, None);
@@ -2496,9 +3353,24 @@ mod tests {
     /// subject's, the founding-scale court in one helper.
     fn remove_words(store: &TableStore, message_id: u64, subject: &str, at: u64) -> Case {
         let case = store
-            .flag(message_id, subject, "Words that will be judged.", "knight", at)
+            .flag(
+                message_id,
+                subject,
+                "Words that will be judged.",
+                "knight",
+                at,
+            )
             .unwrap();
-        let outcome = store.vote(case.id, "knight", Verdict::Remove, at + 1).unwrap();
+        let outcome = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                at + 1,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Remove));
         outcome.case
     }
@@ -2509,37 +3381,80 @@ mod tests {
         store.set_seat("knight", true).unwrap();
         // No removals yet: no warning.
         let refused = store
-            .flag_conduct(CaseKind::Warning, "mabel", "A pattern.", vec![], "knight", 100)
+            .flag_conduct(
+                CaseKind::Warning,
+                "mabel",
+                "A pattern.",
+                vec![],
+                "knight",
+                100,
+            )
             .unwrap_err();
         assert!(refused.contains("two decided removals"), "{refused}");
         remove_words(&store, 1, "mabel", 110);
         // One removal is not a pattern.
-        assert!(store
-            .flag_conduct(CaseKind::Warning, "mabel", "A pattern.", vec![], "knight", 120)
-            .is_err());
+        assert!(
+            store
+                .flag_conduct(
+                    CaseKind::Warning,
+                    "mabel",
+                    "A pattern.",
+                    vec![],
+                    "knight",
+                    120
+                )
+                .is_err()
+        );
         remove_words(&store, 2, "mabel", 130);
         // Demotion without a warning refuses too.
         let refused = store
-            .flag_conduct(CaseKind::Demotion, "mabel", "The mask.", vec![], "knight", 140)
+            .flag_conduct(
+                CaseKind::Demotion,
+                "mabel",
+                "The mask.",
+                vec![],
+                "knight",
+                140,
+            )
             .unwrap_err();
         assert!(refused.contains("standing warning"), "{refused}");
         // The warning opens, and while it stands open no second
         // conduct case opens on the same subject.
         let warning = store
-            .flag_conduct(CaseKind::Warning, "mabel", "A pattern of removals.", vec![], "knight", 150)
+            .flag_conduct(
+                CaseKind::Warning,
+                "mabel",
+                "A pattern of removals.",
+                vec![],
+                "knight",
+                150,
+            )
             .unwrap();
         assert_eq!(warning.kind, CaseKind::Warning);
         assert_eq!(warning.message_id, 0);
         assert_eq!(warning.from, "mabel");
-        assert!(store
-            .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 151)
-            .is_err());
-        let outcome = store.vote(warning.id, "knight", Verdict::Remove, 160).unwrap();
+        assert!(
+            store
+                .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 151)
+                .is_err()
+        );
+        let outcome = store
+            .vote(
+                warning.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "A spoken reason",
+                160,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Remove));
         // A second warning refuses: one already stands.
-        assert!(store
-            .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 170)
-            .is_err());
+        assert!(
+            store
+                .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 170)
+                .is_err()
+        );
         // Demotion before any further removal refuses: warned,
         // but not yet continued.
         let refused = store
@@ -2578,27 +3493,60 @@ mod tests {
             )
             .unwrap();
         assert_eq!(demotion.cited, vec![warning.id, third.id]);
-        let outcome = store.vote(demotion.id, "knight", Verdict::Remove, 220).unwrap();
+        let outcome = store
+            .vote(
+                demotion.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "A spoken reason",
+                220,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Remove));
         // Demoted: no new warning, no second demotion.
-        assert!(store
-            .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 230)
-            .is_err());
+        assert!(
+            store
+                .flag_conduct(CaseKind::Warning, "mabel", "Again.", vec![], "knight", 230)
+                .is_err()
+        );
         // The knock is the subject's own, and no one else's.
         assert!(store.knock("knight", "Let me back.", 240).is_err());
-        let restoration = store.knock("mabel", "I have learned the road.", 240).unwrap();
+        let restoration = store
+            .knock("mabel", "I have learned the road.", 240)
+            .unwrap();
         assert_eq!(restoration.kind, CaseKind::Restoration);
         assert_eq!(restoration.from, "mabel");
         // Kept: the mask stays, and the next knock waits 33 days.
-        let outcome = store.vote(restoration.id, "knight", Verdict::Keep, 250).unwrap();
+        let outcome = store
+            .vote(
+                restoration.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "A spoken reason",
+                250,
+            )
+            .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Keep));
         let refused = store.knock("mabel", "Again, at once.", 260).unwrap_err();
         assert!(refused.contains("33 days"), "{refused}");
         let restoration = store
-            .knock("mabel", "Again, in season.", 250 + RESTORATION_REKNOCK_SECONDS)
+            .knock(
+                "mabel",
+                "Again, in season.",
+                250 + RESTORATION_REKNOCK_SECONDS,
+            )
             .unwrap();
         let outcome = store
-            .vote(restoration.id, "knight", Verdict::Remove, 250 + RESTORATION_REKNOCK_SECONDS + 10)
+            .vote(
+                restoration.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "A spoken reason",
+                250 + RESTORATION_REKNOCK_SECONDS + 10,
+            )
             .unwrap();
         assert_eq!(outcome.decided, Some(Verdict::Remove));
         // Lifted: no mask stands, so no knock stands either.
@@ -2612,9 +3560,25 @@ mod tests {
         remove_words(&store, 1, "mabel", 100);
         remove_words(&store, 2, "mabel", 120);
         let warning = store
-            .flag_conduct(CaseKind::Warning, "mabel", "A pattern.", vec![], "knight", 140)
+            .flag_conduct(
+                CaseKind::Warning,
+                "mabel",
+                "A pattern.",
+                vec![],
+                "knight",
+                140,
+            )
             .unwrap();
-        store.vote(warning.id, "knight", Verdict::Remove, 150).unwrap();
+        store
+            .vote(
+                warning.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "A spoken reason",
+                150,
+            )
+            .unwrap();
         let third = remove_words(&store, 3, "mabel", 160);
         let demotion = store
             .flag_conduct(
@@ -2626,13 +3590,28 @@ mod tests {
                 180,
             )
             .unwrap();
-        store.vote(demotion.id, "knight", Verdict::Remove, 190).unwrap();
+        store
+            .vote(
+                demotion.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "A spoken reason",
+                190,
+            )
+            .unwrap();
         // The subject appeals her own demotion; a fresh panel
         // restores her, and the case reads Restored.
         let appealed = store.appeal(demotion.id, "mabel", 200).unwrap();
         assert!(appealed.appeal.is_some());
         let outcome = store
-            .appeal_vote(demotion.id, "knight", AppealVerdict::Restore, 210)
+            .appeal_vote(
+                demotion.id,
+                "knight",
+                AppealVerdict::Restore,
+                "A spoken reason",
+                210,
+            )
             .unwrap();
         assert_eq!(outcome.decided, Some(AppealVerdict::Restore));
         assert_eq!(outcome.case.status, CaseStatus::Restored);
@@ -2654,5 +3633,531 @@ mod tests {
         let cases = store.cases().unwrap();
         assert_eq!(cases[0].kind, CaseKind::Ordinary);
         assert!(cases[0].cited.is_empty());
+    }
+
+    // ---- Reasons, grounds, and the new record (MODERATION.md §3–§4) ----
+
+    #[test]
+    fn a_remove_vote_names_its_ground_and_the_decision_carries_it() {
+        let (_dir, store) = store();
+        for member in ["knight", "dame", "muse", "scribe"] {
+            store.set_seat(member, true).unwrap();
+        }
+        let case = store
+            .flag(7, "author", "Words under judgment.", "knight", 100)
+            .unwrap();
+        // A removal without a ground is refused in plain words.
+        let refused = store
+            .vote(
+                case.id,
+                "dame",
+                Verdict::Remove,
+                None,
+                "No ground spoken.",
+                110,
+            )
+            .err()
+            .expect("refused");
+        assert!(refused.contains("names its ground"), "{refused}");
+        // And words that stay need no ground: a keep carrying
+        // one is refused too.
+        assert!(
+            store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Keep,
+                    Some(Ground::SpamFraud),
+                    "A ground on a keep.",
+                    111
+                )
+                .is_err()
+        );
+        // The minority speaks first, then three removes decide:
+        // two for one ground, one for another — the most-spoken
+        // ground is the case's.
+        store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "These words are fair.",
+                112,
+            )
+            .unwrap();
+        store
+            .vote(
+                case.id,
+                "dame",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A fraud pattern.",
+                113,
+            )
+            .unwrap();
+        store
+            .vote(
+                case.id,
+                "muse",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "Agreed: a fraud.",
+                114,
+            )
+            .unwrap();
+        let outcome = store
+            .vote(
+                case.id,
+                "scribe",
+                Verdict::Remove,
+                Some(Ground::TargetedHarassment),
+                "It reads as a fraud to me.",
+                115,
+            )
+            .unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Remove));
+        assert_eq!(outcome.case.decided_ground, Some(Ground::SpamFraud));
+        let line = store
+            .ledger()
+            .unwrap()
+            .into_iter()
+            .find(|entry| entry.kind == LedgerKind::Verdict)
+            .expect("a verdict line");
+        assert_eq!(line.ground, Some(Ground::SpamFraud));
+        assert_eq!(line.reason.as_deref(), Some("It reads as a fraud to me."));
+        assert_eq!(line.sanction.as_deref(), Some("removal"));
+        let minority = line.minority_notes.expect("the minority is kept");
+        assert_eq!(minority.len(), 1);
+        assert_eq!(minority[0].member, "knight");
+        assert_eq!(minority[0].reason, "These words are fair.");
+    }
+
+    #[test]
+    fn a_keep_verdicts_line_carries_its_reason_and_no_ground_or_sanction() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        let case = store
+            .flag(3, "dame", "Judged words.", "knight", 10)
+            .unwrap();
+        let outcome = store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "Nothing here breaks the law of the Table.",
+                20,
+            )
+            .unwrap();
+        assert_eq!(outcome.decided, Some(Verdict::Keep));
+        assert_eq!(outcome.case.decided_ground, None);
+        let line = store
+            .ledger()
+            .unwrap()
+            .into_iter()
+            .find(|entry| entry.kind == LedgerKind::Verdict)
+            .expect("a verdict line");
+        assert_eq!(
+            line.reason.as_deref(),
+            Some("Nothing here breaks the law of the Table.")
+        );
+        assert_eq!(line.ground, None);
+        assert_eq!(line.sanction, None);
+    }
+
+    #[test]
+    fn a_hunt_removes_line_hides_its_reason_and_the_vote_keeps_it() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        let outcome = store
+            .hunt_flag(
+                7,
+                "dame",
+                "Sealed words.",
+                "knight",
+                HuntCategory::ClearlyIllegal,
+                true,
+                10,
+            )
+            .unwrap();
+        // No ground is spoken: the Hunt's is forced.
+        let review = store
+            .vote(
+                outcome.case.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "Sealed, and unlawful on its face.",
+                20,
+            )
+            .unwrap();
+        assert_eq!(review.decided, Some(Verdict::Remove));
+        assert_eq!(review.case.decided_ground, Some(Ground::Illegality));
+        assert_eq!(review.case.votes[0].ground, Some(Ground::Illegality));
+        assert_eq!(
+            review.case.votes[0].reason,
+            "Sealed, and unlawful on its face."
+        );
+        // Another ground on a Hunt removal is refused.
+        let second = store
+            .hunt_flag(
+                8,
+                "dame",
+                "More sealed words.",
+                "knight",
+                HuntCategory::ChildSafety,
+                true,
+                30,
+            )
+            .unwrap();
+        assert!(
+            store
+                .vote(
+                    second.case.id,
+                    "knight",
+                    Verdict::Remove,
+                    Some(Ground::SpamFraud),
+                    "Wrong lane.",
+                    31
+                )
+                .is_err()
+        );
+        let line = store
+            .ledger()
+            .unwrap()
+            .into_iter()
+            .find(|entry| entry.kind == LedgerKind::Verdict && entry.case_id == outcome.case.id)
+            .expect("a verdict line");
+        assert_eq!(line.ground, Some(Ground::Illegality));
+        assert_eq!(line.sanction.as_deref(), Some("ban"));
+        assert_eq!(line.reason, None);
+    }
+
+    #[test]
+    fn a_conduct_vote_with_a_ground_is_refused() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        remove_words(&store, 1, "mabel", 100);
+        remove_words(&store, 2, "mabel", 120);
+        let warning = store
+            .flag_conduct(
+                CaseKind::Warning,
+                "mabel",
+                "A pattern.",
+                vec![],
+                "knight",
+                140,
+            )
+            .unwrap();
+        let refused = store
+            .vote(
+                warning.id,
+                "knight",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A ground, wrongly.",
+                150,
+            )
+            .err()
+            .expect("refused");
+        assert!(refused.contains("citations"), "{refused}");
+    }
+
+    #[test]
+    fn verdicts_without_reasons_are_refused() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        let case = store.flag(9, "dame", "Words.", "knight", 10).unwrap();
+        let refused = store
+            .vote(case.id, "knight", Verdict::Keep, None, "   ", 11)
+            .err()
+            .expect("refused");
+        assert!(refused.contains("written reason"), "{refused}");
+        // The appeal's court asks the same.
+        let case = removed_case(&store);
+        store.appeal(case.id, "dame", 30).unwrap();
+        let refused = store
+            .appeal_vote(case.id, "knight", AppealVerdict::Restore, "", 31)
+            .err()
+            .expect("refused");
+        assert!(refused.contains("written reason"), "{refused}");
+    }
+
+    #[test]
+    fn an_appeals_line_carries_the_deciding_reason_and_the_minority() {
+        let (_dir, store) = store();
+        for member in ["knight", "muse", "scribe"] {
+            store.set_seat(member, true).unwrap();
+        }
+        let case = store
+            .flag(7, "dame", "Removed words.", "knight", 10)
+            .unwrap();
+        store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A fraud.",
+                11,
+            )
+            .unwrap();
+        let decided = store
+            .vote(
+                case.id,
+                "muse",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A fraud, agreed.",
+                12,
+            )
+            .unwrap();
+        assert_eq!(decided.decided, Some(Verdict::Remove));
+        store.appeal(case.id, "dame", 20).unwrap();
+        store
+            .appeal_vote(
+                case.id,
+                "muse",
+                AppealVerdict::Uphold,
+                "Stand by the removal.",
+                21,
+            )
+            .unwrap();
+        store
+            .appeal_vote(
+                case.id,
+                "scribe",
+                AppealVerdict::Restore,
+                "Return them.",
+                22,
+            )
+            .unwrap();
+        let outcome = store
+            .appeal_vote(
+                case.id,
+                "knight",
+                AppealVerdict::Restore,
+                "Return them, and gladly.",
+                23,
+            )
+            .unwrap();
+        assert_eq!(outcome.decided, Some(AppealVerdict::Restore));
+        let line = store
+            .ledger()
+            .unwrap()
+            .into_iter()
+            .find(|entry| entry.kind == LedgerKind::AppealVerdict)
+            .expect("an appeal line");
+        assert_eq!(line.reason.as_deref(), Some("Return them, and gladly."));
+        assert_eq!(line.ground, None);
+        assert_eq!(line.sanction, None);
+        let minority = line.minority_notes.expect("the minority is kept");
+        assert_eq!(minority.len(), 1);
+        assert_eq!(minority[0].member, "muse");
+        assert_eq!(minority[0].reason, "Stand by the removal.");
+    }
+
+    #[test]
+    fn a_duty_quarantine_seals_the_evidence_and_the_checklist_needs_two_hands() {
+        let (_dir, store) = store();
+        let outcome = store
+            .hunt_flag(
+                7,
+                "dame",
+                "Sealed words.",
+                "knight",
+                HuntCategory::ChildSafety,
+                true,
+                100,
+            )
+            .unwrap();
+        assert_eq!(outcome.case.quarantined_at_unix, Some(100));
+        let record = store
+            .evidence_for(outcome.case.id)
+            .unwrap()
+            .expect("the evidence stands sealed");
+        assert_eq!(record.preserved_at_unix, 100);
+        assert_eq!(record.preserved_by, "knight");
+        assert_eq!(record.access_log.len(), 1);
+        assert_eq!(record.access_log[0].member, "knight");
+        assert_eq!(record.access_log[0].what, "preserved");
+        // The checklist: preservation and freeze confirmed;
+        // the preserver may not verify his own act.
+        store
+            .hunt_checklist(
+                outcome.case.id,
+                "knight",
+                HuntChecklistStep::Preservation,
+                110,
+            )
+            .unwrap();
+        store
+            .hunt_checklist(outcome.case.id, "knight", HuntChecklistStep::Freeze, 111)
+            .unwrap();
+        let refused = store
+            .hunt_checklist(outcome.case.id, "knight", HuntChecklistStep::Verify, 112)
+            .unwrap_err();
+        assert!(refused.contains("does not verify its own act"), "{refused}");
+        let record = store
+            .hunt_checklist(outcome.case.id, "dame", HuntChecklistStep::Verify, 113)
+            .unwrap();
+        assert_eq!(
+            record.checklist.preservation_confirmed_by.as_deref(),
+            Some("knight")
+        );
+        assert_eq!(
+            record.checklist.freeze_confirmed_by.as_deref(),
+            Some("knight")
+        );
+        assert_eq!(record.checklist.verified_by.as_deref(), Some("dame"));
+        // No record stands on a case that was never sealed.
+        assert!(
+            store
+                .hunt_checklist(99, "dame", HuntChecklistStep::Verify, 114)
+                .is_err()
+        );
+        assert!(store.evidence_for(99).unwrap().is_none());
+        // Every reading through the logged door writes a line.
+        let read = store
+            .hunt_evidence(outcome.case.id, "dame", "review", 120)
+            .unwrap()
+            .expect("the record");
+        assert_eq!(read.access_log.len(), 2);
+        assert_eq!(read.access_log[1].what, "review");
+        store
+            .hunt_evidence(outcome.case.id, "knight", "review", 121)
+            .unwrap();
+        let record = store
+            .evidence_for(outcome.case.id)
+            .unwrap()
+            .expect("the record");
+        assert_eq!(record.access_log.len(), 3);
+        // The step names parse as the faces speak them.
+        assert_eq!(
+            HuntChecklistStep::parse("preservation"),
+            Some(HuntChecklistStep::Preservation)
+        );
+        assert_eq!(
+            HuntChecklistStep::parse("freeze"),
+            Some(HuntChecklistStep::Freeze)
+        );
+        assert_eq!(
+            HuntChecklistStep::parse("verify"),
+            Some(HuntChecklistStep::Verify)
+        );
+        assert_eq!(HuntChecklistStep::parse("other"), None);
+    }
+
+    #[test]
+    fn statements_are_spoken_by_the_sides_and_replaced_by_respeaking() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        let case = store
+            .flag(7, "dame", "Judged words.", "knight", 10)
+            .unwrap();
+        let spoken = store
+            .add_statement(case.id, "dame", "I spoke in anger.", 11)
+            .unwrap();
+        assert_eq!(spoken.statements.len(), 1);
+        store
+            .add_statement(case.id, "knight", "The words broke the peace.", 12)
+            .unwrap();
+        // A third member is no side of this case.
+        let refused = store
+            .add_statement(case.id, "muse", "I only watched.", 13)
+            .unwrap_err();
+        assert!(refused.contains("a side of the case"), "{refused}");
+        // Re-speaking replaces: still two statements, new words.
+        let spoken = store
+            .add_statement(case.id, "dame", "I spoke in anger, and I am sorry.", 14)
+            .unwrap();
+        assert_eq!(spoken.statements.len(), 2);
+        assert_eq!(
+            spoken.statements[0].words,
+            "I spoke in anger, and I am sorry."
+        );
+        assert_eq!(spoken.statements[0].at_unix, 14);
+        // Silence and a flood are both refused.
+        assert!(store.add_statement(case.id, "dame", "  ", 15).is_err());
+        assert!(
+            store
+                .add_statement(case.id, "dame", &"x".repeat(2001), 15)
+                .is_err()
+        );
+        // Decided, the record stands as it was spoken.
+        store
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "The words stand.",
+                20,
+            )
+            .unwrap();
+        let refused = store
+            .add_statement(case.id, "dame", "One more word.", 21)
+            .unwrap_err();
+        assert!(refused.contains("stands as it was spoken"), "{refused}");
+    }
+
+    #[test]
+    fn collapse_lines_carry_the_counts_and_the_net() {
+        let (_dir, store) = store();
+        store.apply_mark("knight", 7, Mark::Sink, 10).unwrap();
+        let line = store.ledger().unwrap().pop().expect("a collapse line");
+        assert_eq!(line.kind, LedgerKind::Collapsed);
+        assert_eq!(line.mark_counts.expect("counts").sink, 1);
+        assert_eq!(line.net_sink, Some(1));
+        store.apply_mark("dame", 7, Mark::Witness, 11).unwrap();
+        let line = store.ledger().unwrap().pop().expect("an uncollapse line");
+        assert_eq!(line.kind, LedgerKind::Uncollapsed);
+        assert_eq!(line.mark_counts.expect("counts").witness, 1);
+        assert_eq!(line.net_sink, Some(0));
+    }
+
+    #[test]
+    fn an_old_table_file_loads_without_the_new_fields() {
+        // A table file written before reasons, grounds,
+        // statements, and the sealed evidence existed: every
+        // new field is serde-default, so the file loads and
+        // reads as absence.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("table.json");
+        let text = r#"{"next_case_id":2,"next_ledger_seq":2,"seats":["knight"],"cases":[{"id":1,"message_id":7,"from":"dame","body":"Words.","flagged_by":"knight","status":"removed","votes":[{"member":"knight","verdict":"remove","at_unix":20}],"opened_at_unix":10,"decided_at_unix":20}],"ledger":[{"seq":1,"kind":"verdict","case_id":1,"actor":"knight","at_unix":20,"verdict":"remove"}]}"#;
+        std::fs::write(&path, text).expect("write old file");
+        let store = TableStore::load_from_path(path).expect("load old file");
+        let cases = store.cases().unwrap();
+        assert_eq!(cases[0].decided_ground, None);
+        assert!(cases[0].statements.is_empty());
+        assert_eq!(cases[0].quarantined_at_unix, None);
+        assert_eq!(cases[0].votes[0].reason, "");
+        assert_eq!(cases[0].votes[0].ground, None);
+        let ledger = store.ledger().unwrap();
+        assert_eq!(ledger[0].ground, None);
+        assert_eq!(ledger[0].reason, None);
+        assert_eq!(ledger[0].sanction, None);
+        assert!(store.evidence_for(1).unwrap().is_none());
+    }
+
+    #[test]
+    fn the_grounds_are_the_five_in_the_law() {
+        for (ground, name) in [
+            (Ground::Illegality, "illegality"),
+            (Ground::TargetedHarassment, "targeted_harassment"),
+            (Ground::SpamFraud, "spam_fraud"),
+            (Ground::KidsSpace, "kids_space"),
+            (Ground::GateViolation, "gate_violation"),
+        ] {
+            assert_eq!(ground.as_str(), name);
+            assert_eq!(Ground::parse(name), Some(ground));
+        }
+        assert_eq!(Ground::parse("rudeness"), None);
+        assert_eq!(HUNT_REVIEW_SECONDS, 86_400);
+        assert_eq!(VERDICT_SECONDS, 7 * 86_400);
+        assert_eq!(APPEAL_SECONDS, 14 * 86_400);
+        assert_eq!(HUNT_REPORT_PROCEDURE, "counsel_pending");
+        assert!(HUNT_REPORT_NOTE.contains("quarantine at once"));
     }
 }

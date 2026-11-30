@@ -51,6 +51,21 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
     Ok(account_name)
 }
 
+/// The Hunt's freeze, enforced on this speaking road
+/// (MODERATION.md §4.2): a frozen account may read, and may
+/// appeal, but may not speak until the Table has reviewed
+/// its case. The sentence is the Table's own, spoken whole
+/// and the same on every speaking road in the kingdom.
+fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
+    if state.accounts.is_frozen(member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct ListQuery {
     folder: Option<String>,
@@ -160,6 +175,7 @@ async fn send_letter(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     // The family version's contact rule (KIDS-MODE.md §§2–3):
     // a kid's letters stay inside the kingdom, with family and
     // approved friends only — no outside addresses — and a

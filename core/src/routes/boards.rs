@@ -61,6 +61,21 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
     Ok(account_name)
 }
 
+/// The Hunt's freeze, enforced on this speaking road
+/// (MODERATION.md §4.2): a frozen account may read, and may
+/// appeal, but may not speak until the Table has reviewed
+/// its case. The sentence is the Table's own, spoken whole
+/// and the same on every speaking road in the kingdom.
+fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
+    if state.accounts.is_frozen(member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+        ));
+    }
+    Ok(())
+}
+
 /// One founded board as both routes speak of it: the gift, the
 /// Plaza topic it lives in, and the pair whose seed founded it.
 fn board_json(set: &SeedSet, gift: &crate::seeds::Gift, topic_id: &str, name: Option<&str>, founded_at_unix: Option<u64>) -> Value {
@@ -189,6 +204,7 @@ async fn post_to_board(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let sets = state
         .seeds
         .all_completed()
@@ -243,6 +259,7 @@ async fn place_post(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let seated = state
         .table
         .is_seated(&member)

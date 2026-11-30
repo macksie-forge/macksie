@@ -150,6 +150,7 @@ async fn decide_remove(
     case_id: u64,
     knight: &str,
     dame: &str,
+    ground: Option<&str>,
 ) -> Value {
     let (status, _) = call(
         client,
@@ -157,7 +158,7 @@ async fn decide_remove(
         "POST",
         "/api/v1/table/vote",
         Some(knight),
-        Some(json!({ "case_id": case_id, "verdict": "remove" })),
+        Some(json!({ "case_id": case_id, "verdict": "remove", "reason": "Judged and found wanting.", "ground": ground })),
     )
     .await;
     assert_eq!(status, 200, "knight's vote on case {case_id}");
@@ -167,7 +168,7 @@ async fn decide_remove(
         "POST",
         "/api/v1/table/vote",
         Some(dame),
-        Some(json!({ "case_id": case_id, "verdict": "remove" })),
+        Some(json!({ "case_id": case_id, "verdict": "remove", "reason": "Judged and found wanting.", "ground": ground })),
     )
     .await;
     assert_eq!(status, 200, "dame's vote on case {case_id}");
@@ -206,7 +207,7 @@ async fn remove_mabels_words(
     .await;
     assert_eq!(status, 200, "flag: {case}");
     let case_id = case["id"].as_u64().expect("case id");
-    decide_remove(client, base, case_id, knight, dame).await;
+    decide_remove(client, base, case_id, knight, dame, Some("spam_fraud")).await;
     case_id
 }
 
@@ -435,7 +436,7 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     assert_eq!(warning["kind"], "warning");
     assert_eq!(warning["message_id"], 0);
     let warning_id = warning["id"].as_u64().expect("warning id");
-    decide_remove(&client, base, warning_id, &knight, &dame).await;
+    decide_remove(&client, base, warning_id, &knight, &dame, None).await;
     let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
     assert_eq!(status, 200);
     assert_eq!(me["warning"]["case_id"], warning_id, "the warning stands on her face: {me}");
@@ -463,7 +464,7 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     .await;
     assert_eq!(status, 200, "the demotion opens: {demotion}");
     let demotion_id = demotion["id"].as_u64().expect("demotion id");
-    decide_remove(&client, base, demotion_id, &knight, &dame).await;
+    decide_remove(&client, base, demotion_id, &knight, &dame, None).await;
     let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
     assert_eq!(status, 200);
     assert_eq!(me["demotion"]["case_id"], demotion_id, "the mask stands on her face: {me}");
@@ -480,7 +481,7 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     for token in [&knight, &dame] {
         let (status, appealed) = call(
             &client, base, "POST", "/api/v1/table/appeal/vote", Some(token),
-            Some(json!({ "case_id": demotion_id, "verdict": "restore" })),
+            Some(json!({ "case_id": demotion_id, "verdict": "restore", "reason": "The mask has done its work." })),
         )
         .await;
         assert_eq!(status, 200, "appeal vote: {appealed}");
@@ -499,7 +500,7 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     .await;
     assert_eq!(status, 200, "the second demotion opens: {demotion}");
     let demotion_id = demotion["id"].as_u64().expect("demotion id");
-    decide_remove(&client, base, demotion_id, &knight, &dame).await;
+    decide_remove(&client, base, demotion_id, &knight, &dame, None).await;
     let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
     assert_eq!(status, 200);
     assert_eq!(me["demotion"]["case_id"], demotion_id);
@@ -588,7 +589,7 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     let restoration_id = restoration["id"].as_u64().expect("restoration id");
     // Remove lifts the mask — the restoration case judges the
     // demotion itself, so removal is the merciful verdict.
-    decide_remove(&client, base, restoration_id, &knight, &dame).await;
+    decide_remove(&client, base, restoration_id, &knight, &dame, None).await;
     let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
     assert_eq!(status, 200);
     assert_eq!(me["demotion"], Value::Null, "the knock lifted the mask: {me}");
