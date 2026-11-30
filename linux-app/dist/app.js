@@ -670,6 +670,9 @@ let playState = {
   error: null,
   kart: null,             // {noteText, board, kartHome}
   kartStatus: "",
+  arena: null,            // {noteText, board, arenaHome}
+  arenaStatus: "",
+  nightStatus: "",
   launchStatus: "",
 };
 const playMediaCache = new Map(); // entry id -> object URL
@@ -776,7 +779,10 @@ function playShelfSection(shelf) {
 
 function renderPlayHome() {
   const kartEntry = findKartEntry();
-  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>The kingdom's own kart game — a citizen of this room. Host a race night, join one, and read the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>`;
+  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>The kingdom's own kart game — a citizen of this room. Host a race night, join one, and read the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
+    <section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>The kingdom's own arena game. Host a match, join one, and read its board.</p></div><a class="btn" href="#/games/arena">Open Kingdom Clash &rarr;</a></section>
+    <section class="play-kart-card"><div><h2>The Boards</h2><p>Every recorded race and match from both kingdom games, in one room.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
+    <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>`;
   let shelvesHtml;
   if (playState.error) shelvesHtml = `<div class="banner bad">${escapeHtml(playState.error)}</div>`;
   else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
@@ -834,7 +840,9 @@ function renderPlayGame(entryId) {
        <p id="play-launch-status" class="hint">${escapeHtml(playState.launchStatus || "")}</p>`;
   const kartBox = PlayLib.isKartEntry(entry)
     ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Kart hosts and joins from its own page — race nights, the session note, and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
-    : "";
+    : PlayLib.isArenaEntry(entry)
+      ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Clash hosts and joins from its own page — matches, the session note, and the board.</p></div><a class="btn" href="#/games/arena">Host / Join &rarr;</a></section>`
+      : "";
   const art = entry.hasMedia
     ? `<div class="play-page-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`
     : `<div class="play-page-art play-art-named"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`;
@@ -867,12 +875,68 @@ function kartFactsHtml() {
     <p class="hint">A joiner opens this same page on their desk, writes the address and the session word into Join below, and races. The note also syncs to the other desk on its own.</p>`;
 }
 
+/* ---------------- the full boards (DP4) ----------------
+ * The stores rendered whole: every race, every match, in the
+ * store's own order (the arena's per-mode table in the keeper's
+ * own sort). These builders serve the two game pages, the Boards
+ * room, and the Game Night page — one rendering of the record,
+ * everywhere it stands. */
+
+function kartBoardFullHtml(board) {
+  const view = PlayLib.kartBoardView(board);
+  if (view.empty) return `<p class="hint">No races yet. No night has been recorded either — the first finished race writes the first line here.</p>`;
+  const parts = [];
+  for (const track of view.tracks) {
+    parts.push(`<h3>${escapeHtml(track.display)}</h3>`);
+    if (!track.races.length) {
+      parts.push(`<p class="hint">No races yet on this track.</p>`);
+      continue;
+    }
+    for (const race of track.races) {
+      const when = race.ts ? ` · ${escapeHtml(race.ts)}` : "";
+      const laps = race.laps ? ` · ${race.laps} lap${race.laps === 1 ? "" : "s"}` : "";
+      const night = race.night ? ` · ${escapeHtml(race.night)}` : "";
+      const fastest = race.fastestLap
+        ? `<p class="play-fact">Fastest lap: ${escapeHtml(PlayLib.formatRaceTime(race.fastestLap.seconds))} by ${escapeHtml(race.fastestLap.by || "")}</p>`
+        : "";
+      const rows = race.entries.map((entry) => `<tr><td>${escapeHtml(String(entry.pos))}</td><td>${escapeHtml(entry.name || "")}</td><td>${escapeHtml(entry.kart || "")}</td><td>${escapeHtml(PlayLib.formatRaceTime(entry.time))}</td></tr>`).join("");
+      parts.push(`<div class="play-board-race"><p class="play-fact">One race${laps}${when}${night}</p>${fastest}<table class="play-board-table"><thead><tr><th>Place</th><th>Racer</th><th>Kart</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    }
+  }
+  if (view.nights.length) {
+    parts.push(`<h3>Game nights</h3>`);
+    for (const night of view.nights) {
+      const head = `${escapeHtml(night.id || "A night")}${night.date ? ` · ${escapeHtml(night.date)}` : ""} · ${night.raceCount} race${night.raceCount === 1 ? "" : "s"}`;
+      if (!night.standings.length) {
+        parts.push(`<p class="play-fact">${head} — no kingdom races were finished this night, so there is no winner.</p>`);
+        continue;
+      }
+      const rows = night.standings.map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(row.name || "")}</td><td>${escapeHtml(String(row.points))}</td><td>${escapeHtml(String(row.wins))}</td><td>${escapeHtml(String(row.races))}</td></tr>`).join("");
+      parts.push(`<div class="play-board-race"><p class="play-fact">${head}${night.winner ? ` · Winner: ${escapeHtml(night.winner)}` : ""}</p><table class="play-board-table"><thead><tr><th>Place</th><th>Racer</th><th>Points</th><th>Wins</th><th>Races</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    }
+  }
+  return parts.join("");
+}
+
+function arenaBoardFullHtml(board) {
+  const view = PlayLib.arenaBoardView(board);
+  if (view.empty) return `<p class="hint">No matches yet. The first finished match writes the first line here.</p>`;
+  const parts = [];
+  for (const mode of view.modes) {
+    const rows = mode.players.map((player, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(player.name)}</td><td>${escapeHtml(String(player.matches))}</td><td>${escapeHtml(String(player.wins))}</td><td>${escapeHtml(String(player.frags))}</td><td>${escapeHtml(String(player.deaths))}</td><td>${escapeHtml(player.kd.toFixed(2))}</td><td>${escapeHtml(PlayLib.formatPlaytime(player.playtime))}</td></tr>`).join("");
+    parts.push(`<h3>${escapeHtml(mode.mode.toUpperCase())}</h3><table class="play-board-table"><thead><tr><th>Place</th><th>Player</th><th>Matches</th><th>Wins</th><th>Frags</th><th>Deaths</th><th>K/D</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table>`);
+  }
+  if (view.matches.length) {
+    const match = view.matches[view.matches.length - 1];
+    const rows = match.players.map((player) => `<tr><td>${escapeHtml(player.name || "")}</td><td>${escapeHtml(String(player.frags))}</td><td>${escapeHtml(String(player.deaths))}</td></tr>`).join("");
+    parts.push(`<h3>The latest match</h3><p class="play-fact">${escapeHtml(match.gametype.toUpperCase())} on ${escapeHtml(match.map)} · ${escapeHtml(PlayLib.formatClock(match.runtime))} long</p><table class="play-board-table"><thead><tr><th>Player</th><th>Frags</th><th>Deaths</th></tr></thead><tbody>${rows}</tbody></table>`);
+  }
+  return parts.join("");
+}
+
 function kartBoardHtml() {
   if (!playState.kart) return "";
-  const board = PlayLib.kartBoardSummary(playState.kart.board);
-  if (!board.totalRaces && !board.nights) return `<p class="hint">The board stands empty — no finished kingdom race has been recorded yet. The first race night writes its first lines.</p>`;
-  const lines = board.tracks.filter((t) => t.races > 0).map((t) => `${escapeHtml(t.display)}: ${t.races} race${t.races === 1 ? "" : "s"}`).join(" · ");
-  return `<p class="play-ready">${board.totalRaces} recorded race${board.totalRaces === 1 ? "" : "s"} · ${board.nights} game night${board.nights === 1 ? "" : "s"}${lines ? ` — ${lines}` : ""}</p>`;
+  return kartBoardFullHtml(playState.kart.board);
 }
 
 function renderKartPage() {
@@ -883,7 +947,10 @@ function renderKartPage() {
       <div class="bp-dialog-actions">
         <button type="button" class="bp-primary" id="kart-host-session">HOST A SESSION</button>
         <button type="button" id="kart-host-night">HOST A RACE NIGHT</button>
+        <button type="button" id="kart-stop">STOP THE SESSION</button>
+        <button type="button" id="kart-night-end">END THE RACE NIGHT</button>
       </div>
+      <p class="hint">Stop and End both close the server and write the results to the board below.</p>
       <p id="kart-host-status" class="hint">${escapeHtml(playState.kartStatus || "")}</p>
     </section>
     <section class="play-section"><h2>Join</h2>
@@ -913,6 +980,8 @@ async function kartLoadSession() {
   if (factsEl) factsEl.innerHTML = kartFactsHtml();
   const boardEl = document.getElementById("kart-board");
   if (boardEl) boardEl.innerHTML = kartBoardHtml();
+  const nightEl = document.getElementById("night-kart");
+  if (nightEl) nightEl.innerHTML = nightKartHtml();
   if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
 }
 
@@ -949,11 +1018,233 @@ async function kartJoin() {
   }
 }
 
+async function kartClose(mode) {
+  const statusEl = document.getElementById("kart-host-status");
+  if (statusEl) statusEl.textContent = mode === "night-end" ? "Closing the night and writing its card…" : "Stopping the session and updating the board…";
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not close real sessions.");
+    const words = await dp0Invoke("kart_close", { mode });
+    playState.kartStatus = words || "Closed. The board below holds the results.";
+  } catch (error) {
+    playState.kartStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.kartStatus;
+  kartLoadSession();
+}
+
+/* ---------------- Kingdom Clash's citizen page (DP4) ---------------- */
+
+function arenaFactsHtml() {
+  if (!playState.arena) return `<p class="hint">Reading the session note&hellip;</p>`;
+  const facts = PlayLib.arenaSessionFacts(playState.arena.noteText);
+  if (!playState.arena.arenaHome) {
+    return `<p class="hint">Kingdom Clash's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
+  }
+  if (!facts.hosting) {
+    return `<p class="play-ready">Nobody is hosting right now. Host a session below, and the facts a joiner needs will stand here.</p>`;
+  }
+  const rows = [
+    ["Join at", facts.address],
+    facts.tailnetAddress ? ["Over the tailnet", facts.tailnetAddress] : null,
+    ["What is running", "A session"],
+    facts.map ? ["Map", facts.map] : null,
+    facts.started ? ["Started", facts.started] : null,
+  ].filter(Boolean);
+  return `<dl class="play-facts">${rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || "")}</dd></div>`).join("")}</dl>
+    <p class="hint">There is no session word for this game. The server is not listed in any public list, and it runs only while a session is hosted — this note is the invitation. The note also syncs to the other desk on its own.</p>`;
+}
+
+function arenaBoardHtml() {
+  if (!playState.arena) return "";
+  return arenaBoardFullHtml(playState.arena.board);
+}
+
+function renderArenaPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; A CITIZEN OF THE KINGDOM</span><h1 class="page-title">Kingdom Clash</h1><p class="page-sub">This page hosts and joins the kingdom's arena game and shows its board. Megadesk always hosts (house law); a joiner needs only the address below.</p></div></header>
+    <section class="play-section"><h2>The session, as it stands</h2><div id="arena-facts">${arenaFactsHtml()}</div></section>
+    <section class="play-section"><h2>Host</h2>
+      <div class="bp-dialog-actions">
+        <button type="button" class="bp-primary" id="arena-host">HOST A SESSION</button>
+        <button type="button" id="arena-stop">STOP THE SESSION</button>
+      </div>
+      <p class="hint">Stop ends the server and writes the results to the board below.</p>
+      <p id="arena-host-status" class="hint">${escapeHtml(playState.arenaStatus || "")}</p>
+    </section>
+    <section class="play-section"><h2>Join</h2>
+      <p class="hint">Joining opens the game on this desk and connects it to the address in the session note above. There is no word to type for this game.</p>
+      <div class="bp-dialog-actions"><button type="button" class="bp-primary" id="arena-join-go">JOIN THE MATCH</button></div>
+      <p id="arena-join-status" class="hint"></p>
+    </section>
+    <section class="play-section"><h2>The board</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+}
+
+async function arenaLoadSession() {
+  const fixture = playFixture();
+  if (fixture) {
+    playState.arena = { noteText: fixture.arenaNote || null, board: fixture.arenaBoard || null, arenaHome: "the fixture desk" };
+  } else {
+    try {
+      const session = await dp0Invoke("arena_session", {});
+      if (!session) throw new Error("The arena's machinery is only available in the Macksie desktop app.");
+      playState.arena = { noteText: session.note_text, board: session.board, arenaHome: session.arena_home };
+    } catch (error) {
+      playState.arena = { noteText: null, board: null, arenaHome: null };
+      playState.arenaStatus = playCleanError(error);
+    }
+  }
+  const factsEl = document.getElementById("arena-facts");
+  if (factsEl) factsEl.innerHTML = arenaFactsHtml();
+  const boardEl = document.getElementById("arena-board");
+  if (boardEl) boardEl.innerHTML = arenaBoardHtml();
+  const nightEl = document.getElementById("night-arena");
+  if (nightEl) nightEl.innerHTML = nightArenaHtml();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
+}
+
+async function arenaAct(mode, statusId) {
+  const statusEl = document.getElementById(statusId || "arena-host-status");
+  const opening = mode === "host" ? "Starting the session…" : mode === "stop" ? "Stopping the session and updating the board…" : "Opening the game…";
+  if (statusEl) statusEl.textContent = opening;
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not run real matches.");
+    const words = await dp0Invoke("arena_act", { mode });
+    playState.arenaStatus = words || "Done. The facts above are as they stand now.";
+  } catch (error) {
+    playState.arenaStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.arenaStatus;
+  arenaLoadSession();
+}
+
+/* ---------------- the Boards room (DP4) ---------------- */
+
+function renderBoardPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE BOARDS</span><h1 class="page-title">The Boards</h1><p class="page-sub">This room shows every race and match the two kingdom games have recorded. The game servers write the results; this room only reads them.</p></div></header>
+    <div class="bp-dialog-actions"><button type="button" id="board-refresh">READ THE BOARDS AGAIN</button></div>
+    <p class="hint">The boards are read again each time you come back to this room, and when you press the button.</p>
+    <section class="play-section"><h2>Kingdom Kart</h2><div id="kart-board">${kartBoardHtml()}</div></section>
+    <section class="play-section"><h2>Kingdom Clash</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+}
+
+/* ---------------- Game Night (DP4) ---------------- */
+
+function nightKartHtml() {
+  if (!playState.kart) return `<p class="hint">Reading the Kart session note&hellip;</p>`;
+  const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
+  if (!facts.hosting) return `<p class="play-ready">Kingdom Kart: nobody is hosting right now.</p>`;
+  return `<p class="play-ready">Kingdom Kart is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""} with the session word ${escapeHtml(facts.password || "")}${facts.mode === "night" ? ` — a race night${facts.night ? ` (${escapeHtml(facts.night)})` : ""}` : ""}.</p>`;
+}
+
+function nightArenaHtml() {
+  if (!playState.arena) return `<p class="hint">Reading the Clash session note&hellip;</p>`;
+  const facts = PlayLib.arenaSessionFacts(playState.arena.noteText);
+  if (!facts.hosting) return `<p class="play-ready">Kingdom Clash: nobody is hosting right now.</p>`;
+  return `<p class="play-ready">Kingdom Clash is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""}. This game has no session word.</p>`;
+}
+
+function renderNightPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; GAME NIGHT</span><h1 class="page-title">Game Night</h1><p class="page-sub">This page starts a game night on both kingdom games, shows the facts a joiner needs, and shows the boards between rounds.</p></div></header>
+    <section class="play-section"><h2>The night</h2>
+      <div class="bp-dialog-actions">
+        <button type="button" class="bp-primary" id="night-start">START THE NIGHT</button>
+        <button type="button" id="night-refresh">READ THE BOARDS AGAIN</button>
+        <button type="button" id="night-end">END THE NIGHT</button>
+      </div>
+      <p class="hint">Start runs a Kart race night and a Clash session on this desk. End closes both and writes the results to the boards. The boards below are read again when this page comes back into view, and when you press the button — they change only when a race or match has finished and been written down.</p>
+      <p id="night-status" class="hint">${escapeHtml(playState.nightStatus || "")}</p>
+    </section>
+    <section class="play-section"><h2>Who is serving</h2>
+      <div id="night-kart">${nightKartHtml()}</div>
+      <div id="night-arena">${nightArenaHtml()}</div>
+    </section>
+    <section class="play-section"><h2>The Kart board</h2><div id="kart-board">${kartBoardHtml()}</div></section>
+    <section class="play-section"><h2>The Clash board</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+}
+
+async function nightStart() {
+  const statusEl = document.getElementById("night-status");
+  if (statusEl) statusEl.textContent = "Starting the night: the Kart race night first, then the Clash session…";
+  const words = [];
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not run a real night.");
+    words.push(await dp0Invoke("kart_host", { mode: "night" }));
+  } catch (error) {
+    words.push(`Kart: ${playCleanError(error)}`);
+  }
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not run a real night.");
+    words.push(await dp0Invoke("arena_act", { mode: "host" }));
+  } catch (error) {
+    words.push(`Clash: ${playCleanError(error)}`);
+  }
+  playState.nightStatus = words.filter(Boolean).join(" ");
+  if (statusEl) statusEl.textContent = playState.nightStatus;
+  kartLoadSession();
+  arenaLoadSession();
+}
+
+async function nightEnd() {
+  const statusEl = document.getElementById("night-status");
+  if (statusEl) statusEl.textContent = "Ending the night: closing the Kart night, then the Clash session…";
+  const words = [];
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not end a real night.");
+    words.push(await dp0Invoke("kart_close", { mode: "night-end" }));
+  } catch (error) {
+    words.push(`Kart: ${playCleanError(error)}`);
+  }
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not end a real night.");
+    words.push(await dp0Invoke("arena_act", { mode: "stop" }));
+  } catch (error) {
+    words.push(`Clash: ${playCleanError(error)}`);
+  }
+  playState.nightStatus = words.filter(Boolean).join(" ");
+  if (statusEl) statusEl.textContent = playState.nightStatus;
+  kartLoadSession();
+  arenaLoadSession();
+}
+
+/** Re-read both kingdom stores and repaint whichever kingdom
+ *  surface is standing. Called by the named refresh acts, and when
+ *  the window comes back into view on a kingdom page — the boards
+ *  update themselves as results land, with no claim of more. */
+async function kingdomRefresh() {
+  await kartLoadSession();
+  await arenaLoadSession();
+  const route = currentPage();
+  if (route === "games/night") {
+    const kartEl = document.getElementById("night-kart");
+    if (kartEl) kartEl.innerHTML = nightKartHtml();
+    const arenaEl = document.getElementById("night-arena");
+    if (arenaEl) arenaEl.innerHTML = nightArenaHtml();
+  }
+  if (typeof dp0AfterRender === "function") dp0AfterRender(route);
+}
+
+let kingdomFocusHooked = false;
+function hookKingdomFocusRefresh() {
+  if (kingdomFocusHooked) return;
+  kingdomFocusHooked = true;
+  const maybeRefresh = () => {
+    const route = currentPage();
+    if (route === "games/kart" || route === "games/arena" || route === "games/board" || route === "games/night") kingdomRefresh();
+  };
+  window.addEventListener("focus", maybeRefresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) maybeRefresh(); });
+}
+
 /* ---------------- room plumbing ---------------- */
 
 function renderPlay(route) {
   if (route === "games") return renderPlayHome();
   if (route === "games/kart") return renderKartPage();
+  if (route === "games/arena") return renderArenaPage();
+  if (route === "games/board") return renderBoardPage();
+  if (route === "games/night") return renderNightPage();
   if (route.startsWith("games/shelf/")) return renderPlayShelf(decodeURIComponent(route.slice("games/shelf/".length)));
   if (route.startsWith("games/game/")) return renderPlayGame(decodeURIComponent(route.slice("games/game/".length)));
   return renderPlayHome();
@@ -1060,10 +1351,31 @@ function bindPlay(route) {
     if (!playState.shelves.has(system)) playLoadShelf(system);
     document.getElementById("play-launch")?.addEventListener("click", (event) => playLaunch(entryId, event.currentTarget));
   } else if (route === "games/kart") {
+    hookKingdomFocusRefresh();
     document.getElementById("kart-host-session")?.addEventListener("click", () => kartHost("host"));
     document.getElementById("kart-host-night")?.addEventListener("click", () => kartHost("night"));
+    document.getElementById("kart-stop")?.addEventListener("click", () => kartClose("stop"));
+    document.getElementById("kart-night-end")?.addEventListener("click", () => kartClose("night-end"));
     document.getElementById("kart-join-go")?.addEventListener("click", kartJoin);
-    if (!playState.kart) kartLoadSession();
+    kartLoadSession();
+  } else if (route === "games/arena") {
+    hookKingdomFocusRefresh();
+    document.getElementById("arena-host")?.addEventListener("click", () => arenaAct("host"));
+    document.getElementById("arena-stop")?.addEventListener("click", () => arenaAct("stop"));
+    document.getElementById("arena-join-go")?.addEventListener("click", () => arenaAct("join", "arena-join-status"));
+    arenaLoadSession();
+  } else if (route === "games/board") {
+    hookKingdomFocusRefresh();
+    document.getElementById("board-refresh")?.addEventListener("click", kingdomRefresh);
+    kartLoadSession();
+    arenaLoadSession();
+  } else if (route === "games/night") {
+    hookKingdomFocusRefresh();
+    document.getElementById("night-start")?.addEventListener("click", nightStart);
+    document.getElementById("night-refresh")?.addEventListener("click", kingdomRefresh);
+    document.getElementById("night-end")?.addEventListener("click", nightEnd);
+    kartLoadSession();
+    arenaLoadSession();
   }
 }
 
@@ -2963,7 +3275,7 @@ function dp0Init() {
       if (route.startsWith("games/game/")) {
         const entryId = decodeURIComponent(route.slice("games/game/".length));
         window.location.hash = `#/games/shelf/${encodeURIComponent(entryId.split("/")[0])}`;
-      } else if (route === "games/kart" || route.startsWith("games/shelf/")) {
+      } else if (route === "games/kart" || route === "games/arena" || route === "games/board" || route === "games/night" || route.startsWith("games/shelf/")) {
         window.location.hash = "#/games";
       } else if (route !== "home") window.location.hash = "#/";
     },

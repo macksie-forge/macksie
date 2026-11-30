@@ -114,6 +114,44 @@ pub async fn kart_host(mode: String) -> Result<String, String> {
     }
 }
 
+/// Close what hosting opened (DP4): `stop` ends a session and folds
+/// its log into the board; `night-end` closes a race night the same
+/// way and writes the night's results card. Both are the launcher's
+/// own acts; this command only speaks the mode and carries the
+/// launcher's words back.
+#[tauri::command]
+pub async fn kart_close(mode: String) -> Result<String, String> {
+    if mode != "stop" && mode != "night-end" {
+        return Err("Closing is either stop or night-end.".to_string());
+    }
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or("HOME is unavailable")?;
+    let launcher = home.join("launch-kingdom-kart.sh");
+    if !launcher.is_file() {
+        return Err(
+            "This desk has no Kingdom Kart launcher (~/launch-kingdom-kart.sh), so it cannot close a session."
+                .to_string(),
+        );
+    }
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(&launcher).arg(&mode).output()
+    })
+    .await
+    .map_err(|error| format!("The host launcher could not run: {error}"))?
+    .map_err(|error| format!("The host launcher could not run: {error}"))?;
+    let words = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    if output.status.success() {
+        Ok(words.trim().to_string())
+    } else {
+        Err(words.trim().to_string())
+    }
+}
+
 /// Join a host directly: SuperTuxKart's own direct-connect, with the
 /// address and session word the member typed on the Kart page. The
 /// address is validated here as well as in the page (a host or

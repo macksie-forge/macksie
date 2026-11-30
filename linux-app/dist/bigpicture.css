@@ -160,6 +160,11 @@
 .play-dim-block { border: 2px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 16px 18px; max-width: 560px; }
 .play-dim-block h2 { margin-top: 0; font-size: 22px; }
 .play-launch { font-size: 21px; padding: 0.65em 1.6em; border-radius: 10px; cursor: pointer; background: #f5b916; color: #141414; border: 1px solid #f5b916; font-weight: 700; }
+.play-board-table { border-collapse: collapse; margin: 0.4em 0 1.2em; font-size: 16.5px; }
+.play-board-table th, .play-board-table td { text-align: left; padding: 0.3em 1.1em 0.3em 0; }
+.play-board-table th { opacity: 0.7; font-size: 13.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.play-board-table td { font-weight: 600; }
+.play-board-race { margin: 0 0 1.4em; }
 .play-section { margin: 1.8em 0; }
 .play-section h2 { font-size: 24px; }
 .play-facts { display: flex; flex-direction: column; gap: 0.5em; }

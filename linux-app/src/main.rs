@@ -20,6 +20,7 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
+mod arena;
 mod kart;
 mod transport;
 
@@ -501,7 +502,10 @@ async fn main() {
         launch_kingdom,
         kart::kart_session,
         kart::kart_host,
-        kart::kart_join
+        kart::kart_join,
+        kart::kart_close,
+        arena::arena_session,
+        arena::arena_act
     ]);
     #[cfg(feature = "notifications")]
     let builder = builder.plugin(tauri_plugin_notification::init());
