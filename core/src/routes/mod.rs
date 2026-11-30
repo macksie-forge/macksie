@@ -60,5 +60,6 @@ pub mod papers;
 pub mod houses;
 pub mod ledger;
 pub mod family;
+pub mod planner;
 
 pub mod patronage;

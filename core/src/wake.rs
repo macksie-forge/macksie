@@ -102,6 +102,15 @@ pub fn meeting_payload(room_id: &str) -> String {
     format!("meeting:{room_id}")
 }
 
+/// The planner's reminder knock: the word `reminder` and the
+/// word `due` — the same content-free discipline as every
+/// other knock. No item words, no list name, no due time; the
+/// member's phone comes to the Core with its session to read
+/// the planner and learn what is due.
+pub fn reminder_payload() -> String {
+    "reminder:due".to_string()
+}
+
 /// The Field's knock for an opened waystone: the word `game`
 /// and the stone's fate — no place, no name, no words of the
 /// gift. The planter's own game view names the opener; the
@@ -223,6 +232,13 @@ mod tests {
     fn payload_is_only_the_word_and_the_id() {
         assert_eq!(wake_payload(41), "talk:41");
         assert_eq!(wake_payload(0), "talk:0");
+    }
+
+    #[test]
+    fn reminder_payload_carries_no_words() {
+        assert_eq!(reminder_payload(), "reminder:due");
+        // No room in it for an item's words or a list's name.
+        assert!(!reminder_payload().contains(' '));
     }
 
     #[test]

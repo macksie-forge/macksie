@@ -33,6 +33,7 @@ pub mod houses;
 pub mod ledger;
 pub mod friends;
 pub mod kid_reports;
+pub mod planner;
 pub mod glass;
 pub mod governance;
 pub mod guild;
@@ -383,6 +384,11 @@ async fn start_inner(
     // bank::spawn_bank_watcher), and a planted one watches
     // whether or not this Core federates.
     bank::spawn_bank_watcher(bound.state());
+
+    // The planner's reminder sweep answers to the wake
+    // config alone, like the Bank's watcher: with no wake
+    // server it spawns nothing (see planner::spawn_reminder_sweep).
+    planner::spawn_reminder_sweep(bound.state());
 
     if mesh_enabled {
         server::spawn_mesh_relay(bound.state(), mesh_relay_port);

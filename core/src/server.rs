@@ -211,6 +211,11 @@ pub(crate) struct AppState {
     /// FEELS BAD taps and their stones, resting in
     /// `kid-reports.json` beside the other door stores.
     pub(crate) kid_reports: crate::kid_reports::KidReportsStore,
+    /// The member's planner (see `crate::planner`): their own
+    /// lists, habits, and reminders, resting in `planner.json`
+    /// beside the other door stores. Private by nature — no
+    /// road reads another member's lists.
+    pub(crate) planner: crate::planner::PlannerStore,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -387,6 +392,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load friends store: {error}"))?;
     let kid_reports = crate::kid_reports::load_kid_reports_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load kid reports store: {error}"))?;
+    let planner = crate::planner::load_planner_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load planner store: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -512,6 +519,7 @@ pub async fn bind(
         ledger,
         friends,
         kid_reports,
+        planner,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -822,6 +830,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::houses::router(state.clone()))
         .merge(routes::ledger::router(state.clone()))
         .merge(routes::family::router(state.clone()))
+        .merge(routes::planner::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -966,6 +975,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/family/reports"
             | "/api/v1/family/dashboard"
             | "/api/v1/family/pins"
+            | "/api/v1/planner/lists"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
             | "/api/v1/bond/answer"
@@ -1063,6 +1073,8 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/papers/")
         || path.starts_with("/api/v1/houses/")
         || path.starts_with("/api/v1/family/reports/")
+        || path.starts_with("/api/v1/planner/lists/")
+        || path.starts_with("/api/v1/planner/items/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
 }
@@ -1078,6 +1090,16 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/family/reports/` prefix because the report id is
 ///   part of it — everything under that prefix still lands in
 ///   the same handlers and still needs a member session.
+/// - `/api/v1/planner/lists` — the Lists & Habits roads:
+///   every handler resolves the member from the accounts
+///   access token and acts only as that member, on that
+///   member's own lists (see `routes::planner`), so these
+///   routes carry their own credential too. The list/create
+///   path is exact; the id roads ride the
+///   `/api/v1/planner/lists/` and `/api/v1/planner/items/`
+///   prefixes because the ids are part of them — everything
+///   under those prefixes still lands in the same handlers
+///   and still needs a member session.
 /// - `/api/v1/houses`, `/api/v1/ledger`, `/api/v1/ledger/invoices`,
 ///   and `/api/v1/library/versions` — the Houses, the Ledger, and
 ///   the Workbench versions (W3): every handler resolves the
@@ -1555,6 +1577,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-kid-reports-test-{suffix}.json")),
             )
             .expect("test kid reports store"),
+            planner: crate::planner::PlannerStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-planner-test-{suffix}.json")),
+            )
+            .expect("test planner store"),
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -2000,6 +2026,14 @@ mod tests {
             "/api/v1/ledger",
             "/api/v1/ledger/invoices",
             "/api/v1/ledger/invoices/some-invoice-id/paid",
+            "/api/v1/planner/lists",
+            "/api/v1/planner/lists/some-list-id",
+            "/api/v1/planner/lists/some-list-id/items",
+            "/api/v1/planner/lists/some-list-id/rename",
+            "/api/v1/planner/lists/some-list-id/remove",
+            "/api/v1/planner/items/some-item-id/done",
+            "/api/v1/planner/items/some-item-id/undone",
+            "/api/v1/planner/items/some-item-id/remove",
             "/api/v1/ledger/invoices/some-invoice-id/unpaid",
             "/api/v1/library/versions",
             "/api/v1/library/versions/some-version-id/restore",
@@ -2118,6 +2152,9 @@ mod tests {
             "/api/v1/family/dashboardx",
             "/api/v1/ledgerx",
             "/api/v1/library/versionsx",
+            "/api/v1/plannerx",
+            "/api/v1/planner/listsx",
+            "/api/v1/planner/itemsx",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
