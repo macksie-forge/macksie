@@ -11,6 +11,7 @@
          art/MACKSIE_SHARED_PALETTE.md. -->
     <link rel="stylesheet" href="shared/palette.css" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="bigpicture.css" />
   </head>
   <body>
     <!-- The system bar. There is no window chrome behind it: this IS the
@@ -60,6 +61,9 @@
       </div>
 
       <div class="system-indicators">
+        <button class="crown-member" id="crown-member" type="button" data-state="out" title="Member session — sign in to open this house as its member">
+          <span id="crown-member-name">SIGN IN</span><small id="crown-member-sub">as a member</small>
+        </button>
         <div class="core-pill" id="core-pill" data-state="unknown">CORE &hellip;</div>
         <span class="sys-clock" id="sys-clock" aria-label="Local time">--:--</span>
         <button class="sys-btn" id="sys-fullscreen" type="button" title="Toggle fullscreen (F11)" aria-label="Toggle fullscreen">
@@ -75,6 +79,8 @@
         </button>
       </div>
     </header>
+
+    <div class="bp-hint" aria-hidden="true"><span><b>D-pad / stick</b> move</span><span><b>A / Enter</b> open</span><span><b>B / Esc</b> back</span><span><b>F11</b> window / fullscreen</span></div>
 
     <div class="shell">
       <!-- The standing rail. Wide screens keep every ward one click away; the
@@ -141,6 +147,9 @@
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
     <script src="core-state.js"></script>
+    <script src="focus-engine.js"></script>
+    <script src="onscreen-keyboard.js"></script>
+    <script src="session.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

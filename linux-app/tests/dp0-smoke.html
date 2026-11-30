@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>DP0 smoke — driving the Big Picture shell with a scripted pad</title>
+<style>
+  body { margin: 0; background: #050606; color: #f2ede3; font-family: monospace; }
+  #frame { width: 1600px; height: 760px; border: 0; display: block; }
+  #smoke-log { padding: 10px 14px; font-size: 15px; white-space: pre-wrap; max-height: 130px; overflow: hidden; }
+  #smoke-status { color: #f5b916; font-weight: bold; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="../dist/index.html"></iframe>
+<div id="smoke-log"><span id="smoke-status">DP0-SMOKE-RUNNING</span>
+<span id="smoke-lines"></span></div>
+<script>
+"use strict";
+/* DP0 headless smoke driver.
+ *
+ * Real gamepad input injection is impractical under a headless
+ * browser, so this driver feeds the focus engine's own gamepad
+ * poller a scripted fake pad (poller.step) — the exact mapping code
+ * a real pad walks (buttons 12-15 = D-pad, 0 = A, 1 = B) — and
+ * asserts where focus lands, that A opens a room, and that B
+ * returns. The on-screen keyboard is then driven the same way.
+ */
+const stage = new URLSearchParams(location.search).get("stage") || "full";
+const lines = [];
+const statusEl = document.getElementById("smoke-status");
+const linesEl = document.getElementById("smoke-lines");
+function log(line) { lines.push(line); linesEl.textContent = lines.join("\n"); }
+function fail(why) { statusEl.textContent = `DP0-SMOKE-FAIL: ${why}`; log(`FAIL: ${why}`); }
+function done() { statusEl.textContent = "DP0-SMOKE-DONE"; log("DONE"); }
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function pad(...pressed) {
+  return { buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })), axes: [0, 0] };
+}
+const DPAD_RIGHT = 15, DPAD_DOWN = 13, A_BUTTON = 0, B_BUTTON = 1;
+
+async function waitFor(fn, label, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < (timeoutMs || 9000)) {
+    const value = fn();
+    if (value) return value;
+    await sleep(120);
+  }
+  throw new Error(`timeout waiting for ${label}`);
+}
+
+async function main() {
+  const frame = document.getElementById("frame");
+  await waitFor(() => frame.contentWindow && frame.contentWindow.MacksieDP0, "the shell's DP0 layer");
+  const win = frame.contentWindow;
+  const doc = frame.contentDocument;
+  const dp0 = win.MacksieDP0;
+  const engine = dp0.engine();
+  const poller = dp0.poller();
+  await waitFor(() => dp0.collect().length > 5, "home focusables");
+  await sleep(350);
+
+  const label = (item) => (item && item.el ? (item.el.textContent || item.el.id || "?").trim().replace(/\s+/g, " ").slice(0, 42) : "none");
+  log(`home focusables: ${dp0.collect().length}`);
+  log(`focus starts: ${label(engine.current())}`);
+  poller.step(0, pad(DPAD_RIGHT)); log(`pad RIGHT -> ${label(engine.current())}`);
+  poller.step(0, pad(DPAD_RIGHT)); log(`pad RIGHT -> ${label(engine.current())}`);
+  poller.step(0, pad(DPAD_DOWN)); log(`pad DOWN  -> ${label(engine.current())}`);
+  if (stage === "home") { done(); return; }
+
+  // A on the Games deck link opens the Games room.
+  const gamesItem = dp0.collect().find((item) => item.el.getAttribute && item.el.getAttribute("href") === "#/games");
+  if (!gamesItem) return fail("no Games link among home focusables");
+  engine.focus(gamesItem.id);
+  log(`focus set: ${label(engine.current())}`);
+  poller.step(0, pad(A_BUTTON));
+  await waitFor(() => win.location.hash.includes("games"), "the Games room");
+  await sleep(350);
+  log(`A opened room: hash=${win.location.hash}, title=${(doc.querySelector(".page-title") || {}).textContent || "?"}`);
+
+  // B returns home.
+  poller.step(0, pad(B_BUTTON));
+  await waitFor(() => !win.location.hash.includes("games"), "the return home");
+  await sleep(350);
+  log(`B returned: hash=${win.location.hash || "#/"}`);
+
+  // The on-screen keyboard serves the Modules search field.
+  win.location.hash = "#/modules";
+  await waitFor(() => doc.getElementById("module-search"), "the Modules search field");
+  await sleep(350);
+  const field = doc.getElementById("module-search");
+  dp0.openKeyboard(field);
+  await waitFor(() => dp0.osk(), "the on-screen keyboard");
+  log("OSK open");
+  for (const key of ["k", "a", "r", "t"]) {
+    engine.focus(`osk:${key}`);
+    poller.step(0, pad(A_BUTTON));
+  }
+  log(`OSK typed: "${field.value}" (readout: "${dp0.osk().dom.readout.textContent}")`);
+  if (field.value !== "kart") return fail(`OSK text mismatch: "${field.value}"`);
+  engine.focus("osk:✓");
+  poller.step(0, pad(A_BUTTON));
+  await sleep(300);
+  if (dp0.osk()) return fail("OSK did not close on the done key");
+  log("OSK closed on done; focus trap released");
+  done();
+}
+main().catch((error) => fail(error.message));
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+/* Macksie DP0 — Big Picture (ten-foot) layer over the Manor shell.
+ *
+ * Loaded after styles.css. Everything here serves the couch: bigger
+ * type on the home world, a Deck that reads across a room, and the
+ * focus state the whole phase stands on.
+ */
+
+/* THE FOCUS STATE — never colour alone: a thick brass ring, a stone
+ * marker tab on the element's left edge, and a small lift, so focus
+ * reads in peripheral vision, in sunlight, and in greyscale. */
+.bp-focused {
+  outline: 4px solid #f5b916 !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.85), 0 0 26px rgba(245, 185, 22, 0.55) !important;
+  position: relative;
+  z-index: 5;
+}
+.bp-focused::before {
+  content: "◆";
+  position: absolute;
+  left: -1.15em;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #f5b916;
+  font-size: 0.95em;
+  text-shadow: 0 0 6px #000, 0 0 3px #000;
+  pointer-events: none;
+}
+/* Elements clipped by their parents keep the ring but drop the tab. */
+.module-card.bp-focused::before,
+.rail-ward.bp-focused::before,
+.osk-key.bp-focused::before { content: none; }
+
+/* THE CROWN at ten feet — whose house, which member, the standing
+ * facts. The system bar grows; the member chip is a real button the
+ * controller can land on. */
+.systembar { min-height: 64px; }
+.crown-member {
+  display: inline-flex; align-items: center; gap: 0.5em;
+  background: transparent; color: inherit; cursor: pointer;
+  border: 2px solid rgba(245, 185, 22, 0.55); border-radius: 999px;
+  padding: 0.45em 1em; font: inherit; font-size: 15px; letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.crown-member small { opacity: 0.75; font-size: 0.78em; }
+.crown-member[data-state="in"] { border-color: #f5b916; }
+
+/* THE DECK at ten feet — the launcher rail along the bottom, sized
+ * for a television and a thumb on a D-pad. */
+.bottom-dock { min-height: 72px; font-size: 17px; }
+.bottom-dock a { padding: 0.7em 1.2em; border-radius: 12px; }
+.ward-rail .side-ward { padding: 0.85em 0.9em; font-size: 15px; }
+.drawer-rail { gap: 14px; }
+.drawer-rail .rail-ward { min-height: 104px; font-size: 17px; }
+
+/* The home world reads at ten feet. */
+.page .page-title { font-size: clamp(34px, 4.2vw, 54px); }
+.module-grid { gap: 18px; }
+.module-card { min-height: 168px; }
+
+/* The pad hint — the shell teaches its own controls, quietly, in the
+ * Crown's shadow. Hidden when no gamepad has ever been seen is a job
+ * for later; the words cost nothing and help the keyboard driver too. */
+.bp-hint {
+  display: flex; gap: 1.4em; align-items: center;
+  padding: 0.35em 1em 0.5em; font-size: 13.5px; opacity: 0.8;
+  letter-spacing: 0.03em;
+}
+.bp-hint b { color: #f5b916; font-weight: 700; }
+
+/* ---------------- on-screen keyboard ---------------- */
+.osk-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 4vw 5vh;
+}
+.osk-panel {
+  background: #101211; border: 2px solid rgba(245, 185, 22, 0.5);
+  border-radius: 18px; padding: 20px 22px 24px; width: min(880px, 94vw);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+}
+.osk-readout {
+  font-size: 30px; min-height: 1.5em; padding: 0.25em 0.5em; margin-bottom: 14px;
+  background: #050606; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.osk-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.osk-key {
+  min-width: 62px; min-height: 58px; padding: 0 14px;
+  font-size: 22px; border-radius: 10px; cursor: pointer;
+  background: #1c1f1d; color: #f2ede3; border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* ---------------- the sign-in door (a dialog, focus-trapped) ------- */
+.bp-dialog-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex; align-items: center; justify-content: center;
+}
+.bp-dialog {
+  background: #101211; border: 2px solid rgba(245, 185, 22, 0.5);
+  border-radius: 18px; padding: 28px 30px; width: min(520px, 92vw);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+}
+.bp-dialog h2 { margin: 0 0 0.4em; font-size: 28px; }
+.bp-dialog p { line-height: 1.45; }
+.bp-dialog label { display: block; margin: 1em 0 0.35em; font-size: 14px; letter-spacing: 0.06em; }
+.bp-dialog input {
+  width: 100%; box-sizing: border-box; font-size: 20px; padding: 0.55em 0.7em;
+  border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3);
+  background: #050606; color: #f2ede3;
+}
+.bp-dialog .bp-dialog-actions { display: flex; gap: 12px; margin-top: 1.4em; flex-wrap: wrap; }
+.bp-dialog button {
+  font-size: 18px; padding: 0.6em 1.3em; border-radius: 10px; cursor: pointer;
+  background: #1c1f1d; color: #f2ede3; border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.bp-dialog button.bp-primary { background: #f5b916; color: #141414; border-color: #f5b916; font-weight: 700; }
+.bp-dialog .bp-error { color: #ff9d8a; min-height: 1.3em; }

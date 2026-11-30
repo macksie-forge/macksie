@@ -177,6 +177,158 @@ async fn core_request(
     core_json_request(api.inner(), &method, &path, body.as_ref()).await
 }
 
+/// One request to the Core carrying a MEMBER session token instead of
+/// the node's dashboard token — or no token at all, for the login door
+/// itself. The two credentials are never mixed: the dashboard token
+/// proves this machine to its own Core; a session token proves the
+/// member. Member routes (the accounts door and everything behind it)
+/// resolve the member from the session token and nothing else.
+async fn session_bytes_request(
+    api: &CoreApi,
+    method: &str,
+    path: &str,
+    body: Option<&serde_json::Value>,
+    token: Option<&str>,
+) -> Result<CoreResponse, String> {
+    validate_api_path(path)?;
+    if !matches!(method, "GET" | "POST" | "PUT" | "DELETE") {
+        return Err("Desktop Core requests allow only GET, POST, PUT and DELETE".to_string());
+    }
+    let forced_tcp = std::env::var(transport::FORCE_TCP_ENV).is_ok_and(|value| value == "1");
+    let route = transport::choose(&api.socket_paths, forced_tcp, transport::current_uid()?)?;
+    let (status, content_type, bytes) = match &route {
+        transport::Transport::Socket(socket) => {
+            transport::socket_request_opt(socket, method, path, token, body).await?
+        }
+        transport::Transport::Tcp => {
+            let url = format!("{CORE_URL}{path}");
+            let mut request = match method {
+                "GET" => api.client.get(&url),
+                "POST" => api.client.post(&url),
+                "PUT" => api.client.put(&url),
+                "DELETE" => api.client.delete(&url),
+                _ => unreachable!("method checked above"),
+            };
+            if let Some(token) = token {
+                request = request.bearer_auth(token);
+            }
+            if let Some(body) = body {
+                request = request.json(body);
+            }
+            let response = request
+                .send()
+                .await
+                .map_err(|error| format!("Core request failed: {error}"))?;
+            let status = response.status().as_u16();
+            let content_type = response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("application/octet-stream")
+                .to_string();
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| format!("Could not read Core response: {error}"))?;
+            (status, content_type, bytes.to_vec())
+        }
+    };
+    if !(200..300).contains(&status) {
+        return Err(format!(
+            "Core returned HTTP {status}: {}",
+            String::from_utf8_lossy(&bytes)
+        ));
+    }
+    Ok(CoreResponse { content_type, bytes })
+}
+
+#[tauri::command]
+async fn session_request(
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+    token: Option<String>,
+    api: State<'_, CoreApi>,
+) -> Result<serde_json::Value, String> {
+    let response =
+        session_bytes_request(api.inner(), &method, &path, body.as_ref(), token.as_deref())
+            .await?;
+    serde_json::from_slice(&response.bytes)
+        .map_err(|error| format!("Core returned invalid JSON: {error}"))
+}
+
+/// Secret Service storage for the member session's refresh token, via
+/// the platform's own `secret-tool` (libsecret). The token never lands
+/// in a file this app writes, in localStorage, or in a log.
+fn validate_secret_name(name: &str) -> Result<(), String> {
+    if name.is_empty()
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err("Secret names use letters, digits, '-' and '_' only".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn secret_store(name: String, value: String) -> Result<(), String> {
+    validate_secret_name(&name)?;
+    use std::io::Write;
+    let mut child = std::process::Command::new("secret-tool")
+        .args([
+            "store",
+            "--label",
+            "Macksie member session",
+            "service",
+            "macksie-desktop",
+            "account",
+            &name,
+        ])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|error| format!("Secret Service is not available: {error}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(value.as_bytes())
+            .map_err(|error| format!("Could not hand the secret to the Secret Service: {error}"))?;
+    }
+    let status = child
+        .wait()
+        .map_err(|error| format!("Secret Service call failed: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("The Secret Service refused to store the session token".to_string())
+    }
+}
+
+#[tauri::command]
+async fn secret_lookup(name: String) -> Result<Option<String>, String> {
+    validate_secret_name(&name)?;
+    let output = std::process::Command::new("secret-tool")
+        .args(["lookup", "service", "macksie-desktop", "account", &name])
+        .output()
+        .map_err(|error| format!("Secret Service is not available: {error}"))?;
+    if !output.status.success() {
+        return Ok(None);
+    }
+    let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(if value.is_empty() { None } else { Some(value) })
+}
+
+#[tauri::command]
+async fn secret_clear(name: String) -> Result<(), String> {
+    validate_secret_name(&name)?;
+    let _ = std::process::Command::new("secret-tool")
+        .args(["clear", "service", "macksie-desktop", "account", &name])
+        .output()
+        .map_err(|error| format!("Secret Service is not available: {error}"))?;
+    Ok(())
+}
+
 #[tauri::command]
 async fn core_binary_request(
     path: String,
@@ -324,6 +476,10 @@ async fn main() {
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
         core_request,
         core_binary_request,
+        session_request,
+        secret_store,
+        secret_lookup,
+        secret_clear,
         quit_app,
         toggle_fullscreen,
         launch_kingdom,

@@ -480,6 +480,7 @@ function render() {
   if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy", "games"].includes(binding)) bindPage(binding);
   el.scrollTop = 0;
   playWardEnter(el);
+  dp0AfterRender(route);
 }
 
 /* ------------------------------------------------------------------ *
@@ -2354,6 +2355,318 @@ function checkNotifications() {
 }
 
 /* ------------------------------------------------------------------ *
+ *  DP0 — the Big Picture layer: gamepad focus, the on-screen
+ *  keyboard, and the member session. The shell stays thin (KIT-WALL:
+ *  rooms are kits); everything here is the frame every room inherits.
+ * ------------------------------------------------------------------ */
+
+const dp0 = {
+  engine: null,
+  poller: null,
+  session: null,
+  focusedEl: null,
+  osk: null, // {model, dom, target, original}
+  dialog: null, // overlay element while a dialog stands
+};
+
+function dp0Visible(el) {
+  if (!el || el.disabled) return false;
+  const rects = el.getClientRects();
+  if (!rects.length) return false;
+  const style = window.getComputedStyle(el);
+  return style.visibility !== "hidden" && style.display !== "none";
+}
+
+function dp0KeyFor(el, seen) {
+  const base = el.id || el.getAttribute("href") || el.dataset.oskKey
+    || (el.textContent || "").trim().slice(0, 28) || el.tagName;
+  let key = `bp:${base}`;
+  let n = 2;
+  while (seen.has(key)) { key = `bp:${base}#${n}`; n += 1; }
+  seen.add(key);
+  return key;
+}
+
+/** Collect the room's focusables in DOM order with live rectangles. */
+function dp0Collect(extraRoot) {
+  const selector = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [data-focusable]";
+  const roots = [document.querySelector(".systembar"), document.getElementById("page"),
+    document.querySelector(".ward-sidebar"), document.querySelector(".bottom-dock"),
+    document.getElementById("ward-drawer")];
+  if (extraRoot) roots.push(extraRoot);
+  const seen = new Set();
+  const items = [];
+  const els = new Set();
+  for (const root of roots) {
+    if (!root) continue;
+    if (root.matches && root.matches(selector) && dp0Visible(root)) els.add(root);
+    root.querySelectorAll(selector).forEach((el) => { if (dp0Visible(el)) els.add(el); });
+  }
+  for (const el of els) {
+    const rect = el.getBoundingClientRect();
+    items.push({
+      id: dp0KeyFor(el, seen),
+      rect: { x: rect.x, y: rect.y, w: Math.max(rect.width, 1), h: Math.max(rect.height, 1) },
+      el,
+      oskKey: el.dataset ? el.dataset.oskKey : undefined,
+    });
+  }
+  return items;
+}
+
+function dp0ApplyFocus(item) {
+  if (dp0.focusedEl) dp0.focusedEl.classList.remove("bp-focused");
+  dp0.focusedEl = item ? item.el : null;
+  if (item && item.el) {
+    item.el.classList.add("bp-focused");
+    item.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (typeof item.el.focus === "function") item.el.focus({ preventScroll: true });
+  }
+}
+
+function dp0AfterRender(route) {
+  if (!dp0.engine) return;
+  if (dp0.dialog || dp0.osk) return; // a trap owns focus right now
+  dp0.engine.setRoom(route || currentPage(), dp0Collect());
+}
+
+/** Open a focus-trapped dialog. `build(overlay)` fills it. Closing is
+ *  the engine's job (B / Escape pops the trap, which removes it). */
+function dp0OpenDialog(overlay) {
+  document.body.appendChild(overlay);
+  dp0.dialog = overlay;
+  const items = dp0Collect(overlay);
+  dp0.engine.setRoom(currentPage(), items, false);
+  const ids = items.filter((item) => overlay.contains(item.el)).map((item) => item.id);
+  dp0.engine.pushTrap(ids, () => {
+    overlay.remove();
+    if (dp0.dialog === overlay) dp0.dialog = null;
+    dp0AfterRender(currentPage());
+  });
+}
+
+function dp0CloseDialog() {
+  if (dp0.engine && dp0.engine.trapDepth()) dp0.engine.popTrap();
+}
+
+/* ---------------- the on-screen keyboard ---------------- */
+
+function dp0OpenKeyboard(target) {
+  if (dp0.osk || !target) return;
+  const original = target.value || "";
+  const model = window.MacksieOSK.createKeyboardModel(original, (text) => {
+    target.value = text;
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+    if (dp0.osk) dp0.osk.dom.sync();
+  });
+  const built = window.MacksieOSK.buildKeyboardDom(document, model, null);
+  document.body.appendChild(built.overlay);
+  dp0.osk = { model, dom: built, target, original };
+  // The keyboard's own layout geometry drives the spatial walk — the
+  // engine sees the grid exactly as the model lays it out.
+  const pageItems = dp0Collect();
+  const keyItems = built.keys.map(({ id, key, rect, el }) => ({
+    id: `osk:${key}`, rect, el, oskKey: key,
+  }));
+  dp0.engine.setRoom(currentPage(), pageItems.concat(keyItems), false);
+  dp0.engine.pushTrap(keyItems.map((item) => item.id), () => {
+    built.overlay.remove();
+    const wasOsk = dp0.osk;
+    dp0.osk = null;
+    if (wasOsk && wasOsk.cancelled) {
+      wasOsk.target.value = wasOsk.original;
+      wasOsk.target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    dp0AfterRender(currentPage());
+  });
+}
+
+function dp0PressOskKey(item) {
+  if (!dp0.osk) return;
+  const result = dp0.osk.model.press(item.oskKey);
+  if (result === "done") dp0CloseDialog();
+  else if (result === "cancel") { dp0.osk.cancelled = true; dp0CloseDialog(); }
+}
+
+/* ---------------- the member session ---------------- */
+
+function dp0Invoke(command, args) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  return invoke ? invoke(command, args || {}) : null;
+}
+
+async function dp0SessionRequest(method, path, body, token) {
+  const viaShell = dp0Invoke("session_request", { method, path, body: body || null, token: token || null });
+  if (viaShell) return viaShell;
+  const response = await fetch(`http://127.0.0.1:7331${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`);
+  return data;
+}
+
+function dp0UpdateCrown(member) {
+  const chip = document.getElementById("crown-member");
+  const name = document.getElementById("crown-member-name");
+  const sub = document.getElementById("crown-member-sub");
+  if (!chip || !name || !sub) return;
+  if (member) {
+    chip.dataset.state = "in";
+    name.textContent = member.accountName.toUpperCase();
+    sub.textContent = "member of this house";
+  } else {
+    chip.dataset.state = "out";
+    name.textContent = "SIGN IN";
+    sub.textContent = "as a member";
+  }
+}
+
+function dp0SignInDialog() {
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Sign in">
+    <h2>Sign in to this house</h2>
+    <p>Your name and word at the node's own door. The word goes to this
+    house's Core and nowhere else.</p>
+    <label for="dp0-login-name">NAME</label>
+    <input id="dp0-login-name" type="text" autocomplete="username" />
+    <label for="dp0-login-pass">WORD</label>
+    <input id="dp0-login-pass" type="password" autocomplete="current-password" />
+    <p class="bp-error" id="dp0-login-error"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-login-go">SIGN IN</button>
+      <button type="button" id="dp0-login-cancel">BACK</button>
+    </div>
+    <p><small>A sign-in lasts about fifteen minutes; this machine cannot
+    yet renew it quietly, because renewal is bound to your first
+    device's key. The door will simply ask again.</small></p>
+  </section>`;
+  dp0OpenDialog(overlay);
+  overlay.querySelector("#dp0-login-cancel").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-login-go").addEventListener("click", async () => {
+    const name = overlay.querySelector("#dp0-login-name").value;
+    const pass = overlay.querySelector("#dp0-login-pass").value;
+    const error = overlay.querySelector("#dp0-login-error");
+    try {
+      const member = await dp0.session.login(name, pass);
+      dp0CloseDialog();
+      toast("Signed in", `This house is open to ${member.accountName}.`, "");
+    } catch (err) {
+      error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+    }
+  });
+}
+
+function dp0AccountDialog(member) {
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Member">
+    <h2>${escapeHtml(member.accountName)}</h2>
+    <p>You are signed in to this house as its member. Signing out kills
+    this session's whole family at the Core, on every device it rides.</p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-logout-go">SIGN OUT</button>
+      <button type="button" id="dp0-account-back">BACK</button>
+    </div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  overlay.querySelector("#dp0-account-back").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-logout-go").addEventListener("click", async () => {
+    await dp0.session.logout();
+    dp0CloseDialog();
+    toast("Signed out", "The house is a skeleton again until a member signs in.", "");
+  });
+}
+
+/* ---------------- engine boot ---------------- */
+
+function dp0Init() {
+  if (!window.MacksieFocus || dp0.engine) return;
+  dp0.engine = window.MacksieFocus.createFocusEngine({
+    onFocus: (item) => dp0ApplyFocus(item),
+    onActivate: (item) => {
+      if (!item || !item.el) return;
+      if (item.oskKey !== undefined && dp0.osk) { dp0PressOskKey(item); return; }
+      const tag = item.el.tagName;
+      if ((tag === "INPUT" || tag === "TEXTAREA") && item.el.type !== "checkbox" && item.el.type !== "radio") {
+        dp0OpenKeyboard(item.el);
+        return;
+      }
+      item.el.click();
+    },
+    onBack: () => {
+      if (wardDrawerOpen()) { setWardDrawer(false); return; }
+      const route = currentPage();
+      if (route !== "home") window.location.hash = "#/";
+    },
+  });
+  dp0.poller = window.MacksieFocus.createGamepadPoller(dp0.engine, null);
+  dp0.poller.start();
+  window.addEventListener("gamepadconnected", () => toast("Controller", "A gamepad is driving the shell. D-pad moves, A opens, B goes back.", ""));
+
+  // Keyboard parity, capture phase: arrows always drive the engine
+  // (a focused field still gets its letters; the OSK serves the pad).
+  document.addEventListener("keydown", (event) => {
+    const action = window.MacksieFocus.keyToAction(event.key);
+    if (!action) return;
+    const tag = document.activeElement?.tagName || "";
+    const typing = (tag === "TEXTAREA") || (tag === "INPUT" && !["checkbox", "radio", "button"].includes(document.activeElement.type));
+    if (action === "back" && (dp0.osk || dp0.dialog)) {
+      event.preventDefault(); event.stopPropagation();
+      dp0.engine.back();
+      return;
+    }
+    if (typing && action !== "back") return;
+    if (["up", "down", "left", "right"].includes(action)) {
+      event.preventDefault();
+      dp0.engine.move(action);
+    }
+  }, true);
+
+  // Any text field can summon the keyboard with a click too — the pad
+  // is never required, and neither is a physical keyboard.
+  document.addEventListener("click", (event) => {
+    const field = event.target.closest ? event.target.closest("input[type='text'], input[type='search'], input:not([type]), textarea") : null;
+    if (field && !dp0.osk && event.detail !== 0) dp0OpenKeyboard(field);
+  });
+
+  // The Crown's member chip.
+  document.getElementById("crown-member")?.addEventListener("click", () => {
+    const member = dp0.session ? dp0.session.member() : null;
+    if (member) dp0AccountDialog(member);
+    else dp0SignInDialog();
+  });
+
+  // The member session over the Core's accounts door. Tokens ride the
+  // platform Secret Service through the Rust bridge; the access token
+  // itself never leaves memory.
+  if (window.MacksieSession) {
+    dp0.session = window.MacksieSession.createSession({
+      request: dp0SessionRequest,
+      secretStore: (name, value) => dp0Invoke("secret_store", { name, value }) ?? Promise.reject(new Error("no shell")),
+      secretLookup: (name) => dp0Invoke("secret_lookup", { name }) ?? Promise.resolve(null),
+      secretClear: (name) => dp0Invoke("secret_clear", { name }) ?? Promise.resolve(),
+      onChange: (member) => dp0UpdateCrown(member),
+    });
+    dp0.session.restore();
+  }
+
+  dp0AfterRender(currentPage());
+  // The smoke driver and tests reach the layer through here.
+  window.MacksieDP0 = {
+    engine: () => dp0.engine,
+    poller: () => dp0.poller,
+    session: () => dp0.session,
+    osk: () => dp0.osk,
+    collect: () => dp0Collect(),
+    openKeyboard: (el) => dp0OpenKeyboard(el),
+  };
+}
+
+/* ------------------------------------------------------------------ *
  *  boot
  * ------------------------------------------------------------------ */
 
@@ -2364,6 +2677,7 @@ window.addEventListener("hashchange", () => {
 document.getElementById("global-search")?.addEventListener("click", openModuleSearch);
 
 bindShell();
+dp0Init();
 refreshAll();
 setInterval(refreshAll, 10000);
 

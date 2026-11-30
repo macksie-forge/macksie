@@ -145,6 +145,20 @@ pub async fn socket_request(
     token: &str,
     body: Option<&serde_json::Value>,
 ) -> Result<(u16, String, Vec<u8>), String> {
+    socket_request_opt(socket, method, path, Some(token), body).await
+}
+
+/// The same request with an optional bearer token. `None` sends no
+/// Authorization header at all — the member session's login door is
+/// reached before any token exists, and the dashboard token must
+/// never be presented as if it were a member credential.
+pub async fn socket_request_opt(
+    socket: &Path,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Option<&serde_json::Value>,
+) -> Result<(u16, String, Vec<u8>), String> {
     let stream = UnixStream::connect(socket)
         .await
         .map_err(|error| format!("Could not reach the Macksie socket: {error}"))?;
@@ -171,8 +185,10 @@ pub async fn socket_request(
         .method(method)
         .uri(path)
         // Core's local router requires a loopback Host header.
-        .header(hyper::header::HOST, "127.0.0.1")
-        .header(hyper::header::AUTHORIZATION, format!("Bearer {token}"));
+        .header(hyper::header::HOST, "127.0.0.1");
+    if let Some(token) = token {
+        builder = builder.header(hyper::header::AUTHORIZATION, format!("Bearer {token}"));
+    }
     if body.is_some() {
         builder = builder.header(hyper::header::CONTENT_TYPE, "application/json");
     }
