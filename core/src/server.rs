@@ -184,6 +184,11 @@ pub(crate) struct AppState {
     /// the house's meetings, resting in `meetings.json` beside
     /// the other door stores.
     pub(crate) meetings: crate::meetings::MeetingStore,
+    /// The Work Board's store (see `crate::work`): the posts of
+    /// the Board, resting in `work.json` beside the other door
+    /// stores, and the Work Records in their append-only
+    /// hash-chained `work-records.jsonl` beside it.
+    pub(crate) work: crate::work::WorkStore,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -348,6 +353,8 @@ pub async fn bind(
     let library = crate::library::load_library_store(state_dir.as_deref(), &config);
     let meetings = crate::meetings::load_meeting_store(state_dir.as_deref(), &config)
         .map_err(|error| format!("Could not load meetings store: {error}"))?;
+    let work = crate::work::load_work_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load work store: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -467,6 +474,7 @@ pub async fn bind(
         nav,
         library,
         meetings,
+        work,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -772,6 +780,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
+        .merge(routes::work::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -956,6 +965,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/label"
             | "/api/v1/meetings"
             | "/api/v1/lives"
+            | "/api/v1/work"
+            | "/api/v1/work/records"
+            | "/api/v1/work/mine"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
             | "/api/v1/location/share"
@@ -993,6 +1005,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/library/albums/")
         || path.starts_with("/api/v1/meetings/")
         || path.starts_with("/api/v1/lives/")
+        || path.starts_with("/api/v1/work/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1428,6 +1441,11 @@ mod tests {
                 crate::meetings::DEFAULT_HEARTH_CAP,
             )
             .expect("test meetings store"),
+            work: crate::work::WorkStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-work-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-work-records-test-{suffix}.jsonl")),
+            )
+            .expect("test work store"),
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -1851,6 +1869,13 @@ mod tests {
             "/api/v1/lives/some-live-id/marks",
             "/api/v1/lives/some-live-id/join",
             "/api/v1/lives/some-live-id/host",
+            "/api/v1/work",
+            "/api/v1/work/records",
+            "/api/v1/work/mine",
+            "/api/v1/work/some-post-id",
+            "/api/v1/work/some-post-id/take",
+            "/api/v1/work/some-post-id/close",
+            "/api/v1/work/some-post-id/withdraw",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1946,6 +1971,8 @@ mod tests {
             "/api/v1/meetingsx/some-room-id",
             "/api/v1/livesx",
             "/api/v1/livesx/some-live-id",
+            "/api/v1/workx",
+            "/api/v1/workx/some-post-id",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

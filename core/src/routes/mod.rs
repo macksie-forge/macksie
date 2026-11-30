@@ -55,5 +55,6 @@ pub mod table;
 pub mod shops;
 pub mod library;
 pub mod meetings;
+pub mod work;
 
 pub mod patronage;
