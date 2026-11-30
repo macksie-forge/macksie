@@ -1,0 +1,422 @@
+//! BENEVOLENCE B1 "TWO HANDS" over HTTP (BENEVOLENCE.md §7's
+//! proof bar): one Core on the wire, two lab members — knight
+//! offers brakes (WHEELS, Task), dame answers, knight accepts
+//! and a Talk thread opens, both close, the Book shows the act,
+//! and `standing.jsonl` gains the helper's 9 and the receiver's
+//! 3 with both names as witnesses. A card carrying a home
+//! address is refused in plain words and writes nothing, and a
+//! family account is refused at the roads. Lab accounts only;
+//! temp state only; accounts.json untouched by hand.
+
+use macksie_core::accounts;
+use serde_json::{Value, json};
+use std::{
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tempfile::TempDir;
+
+fn now_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock")
+        .as_secs()
+}
+
+struct RunningCore {
+    url: String,
+    _handle: macksie_core::CoreHandle,
+}
+
+async fn free_port() -> u16 {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind for a free port");
+    let port = listener.local_addr().expect("address").port();
+    drop(listener);
+    port
+}
+
+async fn spawn_core(dir: &Path) -> RunningCore {
+    let port = free_port().await;
+    let config = json!({
+        "listen_address": "127.0.0.1",
+        "listen_port": port,
+        "lan_enabled": false,
+        "mesh_enabled": false,
+    });
+    std::fs::write(dir.join("core.json"), config.to_string()).expect("write core.json");
+    let handle = macksie_core::start(Some(dir.to_path_buf()), "linux-desktop")
+        .await
+        .expect("start Core");
+    let core = RunningCore {
+        url: format!("http://127.0.0.1:{port}"),
+        _handle: handle,
+    };
+    let client = reqwest::Client::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    loop {
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
+        }
+        assert!(std::time::Instant::now() < deadline, "the Core never woke");
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
+    core
+}
+
+fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
+    let ticket = store
+        .begin_activation(name, code, now)
+        .expect("begin activation");
+    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+    let session = store
+        .complete_activation(
+            &ticket,
+            "correct horse battery",
+            &format!("{name}@example.com"),
+            &pubkey,
+            None,
+            now,
+        )
+        .expect("complete activation");
+    session.access_token
+}
+
+fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
+    let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
+    store.seed_account(name, now).expect("seed account");
+    store.mark_founding(name, now).expect("mark founding");
+    let code = store.issue_code(name, now).expect("issue code");
+    activate(&store, name, &code, now)
+}
+
+fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
+    let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    activate(&store, name, &invite.code, now)
+}
+
+async fn call(
+    client: &reqwest::Client,
+    base: &str,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+) -> (u16, Value) {
+    let mut request = match method {
+        "GET" => client.get(format!("{base}{path}")),
+        _ => client.post(format!("{base}{path}")),
+    };
+    if let Some(token) = token {
+        request = request.bearer_auth(token);
+    }
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    let response = request.send().await.expect("request");
+    let status = response.status().as_u16();
+    let parsed: Value = response.json().await.unwrap_or(Value::Null);
+    (status, parsed)
+}
+
+#[tokio::test]
+async fn benevolence_two_hands_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let kid = seed_invitee(dir.path(), "knight", "kid", now);
+    {
+        let store = accounts::load_accounts_store(Some(dir.path())).expect("accounts store");
+        store.set_family("kid", true, now).expect("mark family");
+    }
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session, no board: the roads refuse the anonymous.
+    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/boards", None, None).await;
+    assert_eq!(status, 401);
+
+    // The one board stands, empty.
+    let (status, boards) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{boards}");
+    assert_eq!(boards["places"][0]["place"], "Crestview");
+    assert_eq!(boards["places"][0]["open"], 0);
+    assert_eq!(boards["places"][0]["cards"], 0);
+
+    // The refused card: a home address in the words comes back
+    // in plain words and writes NOTHING.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&dame),
+        Some(json!({
+            "kind": "ask", "family": "WHEELS", "gift": "time",
+            "title": "Car won't start",
+            "words": "Come to 123 Main Street and jump it before my shift.",
+            "band": "errand"
+        })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert!(
+        refusal["error"]
+            .as_str()
+            .expect("error")
+            .contains("never carries a home address"),
+        "{refusal}"
+    );
+    let (status, board) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(board["cards"].as_array().expect("cards").len(), 0, "the refusal wrote nothing");
+    assert!(
+        !dir.path().join("benevolence.json").exists()
+            || !std::fs::read_to_string(dir.path().join("benevolence.json"))
+                .expect("read")
+                .contains("Car won't start"),
+        "no refused card rests in the store"
+    );
+
+    // Knight offers brakes: WHEELS, a Task, talent.
+    let (status, card) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
+        Some(json!({
+            "kind": "offer", "family": "WHEELS", "gift": "talent",
+            "title": "Brakes, batteries, alternators",
+            "words": "My driveway, your parts, Saturday.",
+            "band": "task"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{card}");
+    assert_eq!(card["family"], "WHEELS");
+    assert_eq!(card["band"], "task");
+    assert_eq!(card["risky"], false);
+    assert_eq!(card["state"], "open");
+    assert_eq!(card["board"], "Crestview");
+    let card_id = card["id"].as_str().expect("card id").to_string();
+
+    // Knight cannot answer his own card.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/answer"),
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert!(refusal["error"].as_str().expect("error").contains("your own card"));
+
+    // Dame answers: for an OFFER, she receives knight's help.
+    let (status, act) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/answer"),
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{act}");
+    assert_eq!(act["helper"], "knight");
+    assert_eq!(act["receiver"], "dame");
+    assert_eq!(act["state"], "open");
+    let act_id = act["id"].as_str().expect("act id").to_string();
+
+    // Dame cannot accept — the card is knight's.
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/accept"),
+        Some(&dame),
+        Some(json!({ "act_id": act_id })),
+    )
+    .await;
+    assert_eq!(status, 400);
+
+    // Knight accepts: the pair's Talk thread opens.
+    let (status, accepted) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/accept"),
+        Some(&knight),
+        Some(json!({ "act_id": act_id })),
+    )
+    .await;
+    assert_eq!(status, 200, "{accepted}");
+    assert_eq!(accepted["talk_thread_id"], "dame:knight");
+    assert_eq!(accepted["thread_opened"], true);
+    // The opening line stands in the pair's Talk conversation.
+    let (status, talk) = call(&client, base, "GET", "/api/v1/talk?since=0", Some(&dame), None).await;
+    assert_eq!(status, 200, "{talk}");
+    let bodies: Vec<String> = talk["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .filter_map(|message| message["body"].as_str().map(str::to_string))
+        .collect();
+    assert!(
+        bodies.iter().any(|body| body.contains("A Benevolence act is accepted")),
+        "the Talk thread opened with its line: {bodies:?}"
+    );
+
+    // The first key (dame) mints NOTHING.
+    let (status, first) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{first}");
+    assert_eq!(first["close_pending"], true);
+    assert_eq!(first["act"]["close_pending_by"], "dame");
+    assert_eq!(first["minted"].as_array().expect("minted").len(), 0);
+    assert!(!dir.path().join("standing.jsonl").exists(), "no mint before the close completes");
+
+    // The same key again completes nothing.
+    let (status, again) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(again["close_pending"], true);
+    assert_eq!(again["minted"].as_array().expect("minted").len(), 0);
+
+    // The other key (knight) completes it: helper 9, receiver 3.
+    let (status, closed) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{closed}");
+    assert_eq!(closed["close_pending"], false);
+    assert_eq!(closed["act"]["state"], "closed");
+    let minted = closed["minted"].as_array().expect("minted");
+    assert_eq!(minted.len(), 2);
+    assert_eq!(minted[0]["member"], "knight");
+    assert_eq!(minted[0]["amount"], 9);
+    assert_eq!(minted[0]["role"], "helper");
+    assert_eq!(minted[1]["member"], "dame");
+    assert_eq!(minted[1]["amount"], 3);
+    assert_eq!(minted[1]["role"], "receiver");
+    assert_eq!(minted[0]["witnesses"], json!(["knight", "dame"]));
+    assert_eq!(minted[0]["source"], "benevolence");
+
+    // The Book shows the act, to either member who asks.
+    let (status, book) = call(
+        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{book}");
+    let acts = book["acts"].as_array().expect("acts");
+    assert_eq!(acts.len(), 1);
+    assert_eq!(acts[0]["id"], act_id);
+    assert_eq!(acts[0]["title"], "Brakes, batteries, alternators");
+    // Another member's view of dame carries no standing field;
+    // dame's own Book does.
+    assert!(book.get("standing").is_none(), "{book}");
+    let (status, own_book) = call(
+        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(own_book["standing"], 3);
+
+    // The Standing roads read the totals from the ledger.
+    let (status, standing) = call(
+        &client, base, "GET", "/api/v1/benevolence/standing?member=knight", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{standing}");
+    assert_eq!(standing["total"], 9);
+    assert_eq!(standing["lines"].as_array().expect("lines").len(), 1);
+    let (status, standing) = call(
+        &client, base, "GET", "/api/v1/benevolence/standing?member=dame", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(standing["total"], 3);
+
+    // On disk: standing.jsonl holds the two chained lines at
+    // 0600, and benevolence.json rests at 0600.
+    let text = std::fs::read_to_string(dir.path().join("standing.jsonl")).expect("standing file");
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("line json"))
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        lines[0]["prev_hash"],
+        "0000000000000000000000000000000000000000000000000000000000000000"
+    );
+    assert_eq!(lines[1]["prev_hash"], lines[0]["hash"]);
+    use std::os::unix::fs::PermissionsExt;
+    for name in ["standing.jsonl", "benevolence.json"] {
+        let mode = std::fs::metadata(dir.path().join(name))
+            .expect("metadata")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "{name} must rest at 0600");
+    }
+
+    // A family account is refused at the roads, in the family
+    // sentence (§5.5).
+    let (status, refusal) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards", Some(&kid), None,
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert!(
+        refusal["error"]
+            .as_str()
+            .expect("error")
+            .contains("no Benevolence matching"),
+        "{refusal}"
+    );
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&kid),
+        Some(json!({
+            "kind": "offer", "family": "TABLE", "gift": "time",
+            "title": "Cookies", "words": "I baked too many.", "band": "errand"
+        })),
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+}

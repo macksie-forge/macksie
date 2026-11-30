@@ -1,0 +1,351 @@
+//! The Benevolence roads (BENEVOLENCE.md §7, slice B1 "TWO
+//! HANDS"): the one place board (Crestview), the cards, the
+//! lifecycle (answer → accept → close), the Book, and the
+//! Standing reading.
+//!
+//! Every handler resolves the member from the accounts access
+//! token (the work roads' `session_member` pattern) and acts
+//! only as that member. The paths are registered auth-exempt in
+//! the local router's fail-closed set, like the work roads: the
+//! member token is the credential, checked in every handler.
+//! Local listener only.
+//!
+//! The family gate (§5.5): the family version has NO Benevolence
+//! matching at all, so a family account is refused on EVERY road
+//! here, in one plain sentence, before anything is read or
+//! written.
+//!
+//! THE FLAG, named honestly: every card SHOULD carry the Round
+//! Table's flag (§5.1 rung 7), but the Table's flag path as it
+//! stands judges Talk messages by their numeric message id
+//! (`routes::table` / `TableStore::flag` take a u64 message id
+//! and snapshot a Talk message's words). A Benevolence card's id
+//! is a UUID and its words are not a Talk message, so the shape
+//! does not fit, and B1 does not force it: cards carry no flag
+//! road in this slice. That is a named limit of B1, recorded in
+//! the build log — the Table gains a card-shaped case kind in a
+//! later slice, or the limit stands until it does.
+
+use crate::benevolence::{act_json, card_json, standing_json};
+use crate::server::AppState;
+use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode, header},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{collections::HashMap, sync::Arc};
+
+pub fn router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/api/v1/benevolence/boards", get(list_boards))
+        .route("/api/v1/benevolence/boards/{place}", get(board_cards))
+        .route("/api/v1/benevolence/cards", post(create_card))
+        .route("/api/v1/benevolence/cards/{id}/answer", post(answer_card))
+        .route("/api/v1/benevolence/cards/{id}/accept", post(accept_card))
+        .route("/api/v1/benevolence/cards/{id}/withdraw", post(withdraw_card))
+        .route("/api/v1/benevolence/acts/{id}/close", post(close_act))
+        .route("/api/v1/benevolence/book", get(book))
+        .route("/api/v1/benevolence/standing", get(standing))
+        .with_state(state)
+}
+
+fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    let (account_name, _family_id) = state
+        .accounts
+        .authenticate_access(token, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    Ok(account_name)
+}
+
+fn now() -> Result<u64, ApiError> {
+    now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+fn bad_request(error: String) -> ApiError {
+    api_error(StatusCode::BAD_REQUEST, error)
+}
+
+fn server_error(error: String) -> ApiError {
+    api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
+}
+
+/// The family gate, checked before any read or write: a family
+/// account has no Benevolence (§5.5).
+fn family_gate(state: &AppState, member: &str) -> Result<(), ApiError> {
+    if state.accounts.is_family(member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            crate::benevolence::FAMILY_WORDS,
+        ));
+    }
+    Ok(())
+}
+
+fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiError> {
+    let now = now()?;
+    let member = session_member(state, headers, now)?;
+    family_gate(state, &member)?;
+    Ok((member, now))
+}
+
+/// A store error shaped for the roads: the no-such sentences
+/// are 404s, and every other plain refusal is a 400.
+fn store_error(error: String) -> ApiError {
+    if error == "No such card." || error == "No such act." || error == "No such board." {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        bad_request(error)
+    }
+}
+
+/// The member's place boards, with their counts (§7).
+async fn list_boards(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let (_member, _now) = member(&state, &headers)?;
+    let boards = state.benevolence.boards().map_err(server_error)?;
+    let places: Vec<Value> = boards
+        .iter()
+        .map(|(place, open, cards)| json!({ "place": place, "open": open, "cards": cards }))
+        .collect();
+    Ok(Json(json!({ "places": places })))
+}
+
+/// One board's cards, in the board's order (§4.3), under the
+/// board's own printed words (§5.7, §1.2).
+async fn board_cards(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(place): Path<String>,
+) -> ApiResult<Value> {
+    let (_member, _now) = member(&state, &headers)?;
+    let cards = state
+        .benevolence
+        .board_cards(&place)
+        .map_err(store_error)?;
+    let cards: Vec<Value> = cards.iter().map(card_json).collect();
+    Ok(Json(json!({
+        "place": crate::benevolence::PLACE,
+        "words": crate::benevolence::BOARD_WORDS,
+        "emergency": crate::benevolence::EMERGENCY_WORDS,
+        "cards": cards,
+    })))
+}
+
+#[derive(Deserialize)]
+struct CreateCardRequest {
+    #[serde(default)]
+    board: Option<String>,
+    kind: String,
+    family: String,
+    gift: String,
+    title: String,
+    #[serde(default)]
+    words: String,
+    band: String,
+}
+
+/// Post a card. The composer's refusals (the no-address and
+/// no-child rules, the WIRE credential rule) come back in plain
+/// words and write nothing.
+async fn create_card(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<CreateCardRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let card = state
+        .benevolence
+        .create_card(
+            &state.accounts,
+            &member,
+            request.board.as_deref(),
+            &request.kind,
+            &request.family,
+            &request.gift,
+            &request.title,
+            &request.words,
+            &request.band,
+            now,
+        )
+        .map_err(bad_request)?;
+    Ok(Json(card_json(&card)))
+}
+
+/// Answer a card: the act is born, helper and receiver derived
+/// from the card's kind by the store.
+async fn answer_card(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let act = state
+        .benevolence
+        .answer(&state.accounts, &member, &id, now)
+        .map_err(store_error)?;
+    Ok(Json(act_json(&act)))
+}
+
+#[derive(Deserialize)]
+struct AcceptRequest {
+    #[serde(default)]
+    act_id: Option<String>,
+}
+
+/// Accept an answer: the card's author only. The accept opens
+/// the pair's Talk thread — a house line stands in the pair's
+/// conversation, spoken by the author through the Talk store's
+/// own system-line machinery (the bond's precedent) — and the
+/// answer carries the thread's id.
+async fn accept_card(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Option<Json<AcceptRequest>>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let act_id = body.and_then(|Json(request)| request.act_id);
+    let outcome = state
+        .benevolence
+        .accept(&state.accounts, &member, &id, act_id.as_deref(), now)
+        .map_err(store_error)?;
+    if outcome.thread_opened {
+        // The opening line of the pair's thread for this act.
+        // Best-effort, like the bond's: the accept is the fact;
+        // the line is its knock on the thread's door.
+        let other = if outcome.act.helper == member {
+            outcome.act.receiver.clone()
+        } else {
+            outcome.act.helper.clone()
+        };
+        let line = format!(
+            "A Benevolence act is accepted: {}. You two can arrange the details here — exact addresses and phone numbers belong in this thread, never on the card. First meetings: in daylight, in a public place, and tell someone where you will be.",
+            outcome.act.title
+        );
+        let _ = state.talk_messages.send_system_line(&member, &other, &line, now);
+    }
+    Ok(Json(json!({
+        "act": act_json(&outcome.act),
+        "talk_thread_id": outcome.act.talk_thread_id,
+        "thread_opened": outcome.thread_opened,
+    })))
+}
+
+/// Withdraw a card: the author only.
+async fn withdraw_card(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let card = state
+        .benevolence
+        .withdraw(&state.accounts, &member, &id, now)
+        .map_err(store_error)?;
+    Ok(Json(card_json(&card)))
+}
+
+#[derive(Deserialize)]
+struct CloseRequest {
+    /// The Day band's named witness, when the close carries
+    /// one (§7): a member's name, spoken by either party.
+    #[serde(default)]
+    witness: Option<String>,
+}
+
+/// Close an act: the two-key witnessing event (§3.2). The
+/// first party's call mints nothing and answers
+/// `close_pending: true`; the other party's call completes it
+/// and answers the Standing lines it minted.
+async fn close_act(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Option<Json<CloseRequest>>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let witness = body.and_then(|Json(request)| request.witness);
+    let outcome = state
+        .benevolence
+        .close_act(&state.accounts, &member, &id, witness.as_deref(), now)
+        .map_err(store_error)?;
+    let minted: Vec<Value> = outcome.minted.iter().map(standing_json).collect();
+    Ok(Json(json!({
+        "act": act_json(&outcome.act),
+        "minted": minted,
+        "close_pending": outcome.act.state == crate::benevolence::ActState::ClosePending,
+    })))
+}
+
+/// The member named by `?member=`, read the work roads' way:
+/// the name must stand in this house.
+fn target_member(state: &AppState, query: &HashMap<String, String>) -> Result<String, ApiError> {
+    let Some(target) = query.get("member") else {
+        return Err(bad_request(
+            "Say which member you want.".to_string(),
+        ));
+    };
+    let target = target.trim().to_lowercase();
+    if !state.accounts.member_exists(&target) {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            format!("No member named '{target}' stands in this house."),
+        ));
+    }
+    Ok(target)
+}
+
+/// The Book (§1.2): one member's closed acts — public by
+/// default, like the Work Records. When the reader reads their
+/// OWN Book, the answer also carries their Standing total,
+/// read from the ledger (the one additive field; nobody else's
+/// view of them carries it — the totals road below is the
+/// public reading §7 sanctions).
+async fn book(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let target = target_member(&state, &query)?;
+    let acts = state.benevolence.book_for(&target).map_err(server_error)?;
+    let acts: Vec<Value> = acts.iter().map(act_json).collect();
+    let mut answer = json!({ "member": target, "acts": acts });
+    if target == member {
+        let (total, _lines) = state
+            .benevolence
+            .standing_for(&target)
+            .map_err(server_error)?;
+        answer["standing"] = json!(total);
+    }
+    Ok(Json(answer))
+}
+
+/// A member's Standing (§3): the total read from
+/// `standing.jsonl`, and their lines. Public by default — the
+/// ledger is the kingdom's public record of witnessed acts.
+async fn standing(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
+    let (_member, _now) = member(&state, &headers)?;
+    let target = target_member(&state, &query)?;
+    let (total, lines) = state
+        .benevolence
+        .standing_for(&target)
+        .map_err(server_error)?;
+    let lines: Vec<Value> = lines.iter().map(standing_json).collect();
+    Ok(Json(json!({ "member": target, "total": total, "lines": lines })))
+}

@@ -34,6 +34,7 @@ pub mod ledger;
 pub mod friends;
 pub mod kid_reports;
 pub mod planner;
+pub mod benevolence;
 pub mod glass;
 pub mod governance;
 pub mod guild;
