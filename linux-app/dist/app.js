@@ -451,7 +451,7 @@ function render() {
     window.location.href = `/ui/index.html#/${route.slice(5)}`;
     return;
   }
-  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games"
+  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/")
     ? "modules"
     : route === "messages" ? "messages" : route === "profile" ? "profile" : "home";
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
@@ -464,7 +464,7 @@ function render() {
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
   else if (route === "kin") el.innerHTML = renderKin();
-  else if (route === "games") el.innerHTML = renderGames();
+  else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
@@ -477,7 +477,8 @@ function render() {
     : route === "ward/ivy" ? "ivy"
     : route === "messages" ? "com"
     : route;
-  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy", "games"].includes(binding)) bindPage(binding);
+  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
+  if (route === "games" || route.startsWith("games/")) bindPlay(route);
   el.scrollTop = 0;
   playWardEnter(el);
   dp0AfterRender(route);
@@ -495,7 +496,7 @@ function wardEntry(slug) {
 function activeWardSlug(route) {
   if (route === "home") return "manor";
   if (route === "profile") return "portrait";
-  if (route === "games") return "games";
+  if (route === "games" || route.startsWith("games/")) return "games";
   if (route.startsWith("ward/")) return route.slice(5);
   return null;
 }
@@ -503,7 +504,7 @@ function activeWardSlug(route) {
 function setSystemWard(route) {
   const label = route === "modules" ? "All Modules"
     : route === "kin" ? "Kin Access"
-    : route === "games" ? "Games"
+    : route === "games" || route.startsWith("games/") ? "Play"
     : route === "messages" ? "Messages"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
@@ -642,69 +643,436 @@ function renderModules() {
     }).join("")}</div>`;
 }
 
-/* Games — a local convenience, not a Ward: browse and launch whatever is
- * already in the RetroDeck ROM library on this machine. No Core involved,
- * no identity-scoped state, nothing synced. See linux-app/src/games.rs. */
-let gamesState = { games: null, error: null };
+/* Play — DP1: Big Picture shelves and game pages over the Core Play
+ * API (MELEE-ARCADE §5.2/§5.3, PLAY-WITHOUT-RETRODECK §2/§5 DP1).
+ *
+ * This room replaces the old local RetroDECK scan: the node's own
+ * Core is the librarian now. Shelves arrive from GET /play/systems,
+ * entries from GET /play/systems/{system} with the Core's shelf-rule
+ * state on each one (ready = lit, dim = dimmed with the Core's plain
+ * reason, struck = never served). Art is the node's own media at
+ * GET /play/media/{entry} — where no art stands, the tile is an
+ * honest named tile, never a borrowed picture. Launch is
+ * POST /play/launch {entry_id} through the member session, exactly
+ * the API's shape (play.js builds the request); RetroDECK remains
+ * the invisible engine under that road in DP1, as the plan says.
+ *
+ * Kingdom Kart is a citizen here: its page (and the Kart shelf
+ * entry's page) carries host/join over the house's own launcher and
+ * session note, through the Rust bridge in src/kart.rs.
+ */
+const PlayLib = window.MacksiePlay;
 
-function renderGames() {
-  return `<header class="module-head"><div><span class="eyebrow">LOCAL LIBRARY</span><h1 class="page-title">Games</h1><p class="page-sub">Whatever RetroDeck already has installed on this machine, launched with one click.</p></div></header>
-    <label class="module-search"><span>SEARCH GAMES</span><input id="games-search" type="search" autocomplete="off" placeholder="Title or system" /><small id="games-search-count"></small></label>
-    <p id="games-status" class="hint">Scanning your library…</p>
-    <div class="module-grid" id="games-grid"></div>`;
+let playState = {
+  systems: null,          // PlayLib.buildShelves answer
+  shelves: new Map(),     // system -> {shelf, entries:[entryView]}
+  loading: false,
+  error: null,
+  kart: null,             // {noteText, board, kartHome}
+  kartStatus: "",
+  launchStatus: "",
+};
+const playMediaCache = new Map(); // entry id -> object URL
+
+function playFixture() { return window.__DP1_FIXTURE__ || null; }
+
+function playCleanError(error) {
+  let text = String(error && error.message ? error.message : error);
+  text = text.replace(/^Core returned HTTP \d+: /, "");
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && parsed.error) return parsed.error;
+  } catch { /* not JSON — the words stand as they are */ }
+  return text;
 }
 
-async function loadGames() {
-  const statusEl = document.getElementById("games-status");
-  if (!window.__TAURI_INTERNALS__?.invoke) {
-    gamesState = { games: [], error: "Games are only available in the Macksie desktop app." };
-    renderGamesGrid();
+async function playRequest(method, path, body) {
+  const fixture = playFixture();
+  if (fixture) {
+    if (method === "GET" && path === "/api/v1/play/systems") return fixture.systems;
+    if (method === "GET" && path.startsWith("/api/v1/play/systems/")) {
+      const system = decodeURIComponent(path.slice("/api/v1/play/systems/".length));
+      const shelf = fixture.shelves && fixture.shelves[system];
+      if (!shelf) throw new Error("No shelf stands under that name.");
+      return shelf;
+    }
+    if (method === "POST" && path === "/api/v1/play/launch") {
+      return fixture.launch ? fixture.launch(body) : { member: "fixture", status: "launched", command: "fixture" };
+    }
+    throw new Error(`The fixture does not serve ${method} ${path}`);
+  }
+  const token = dp0.session ? dp0.session.accessToken() : null;
+  if (!token) {
+    throw new Error("Play is your own library, and this house's Core serves it to its member only. Sign in with the chip at the top, then come back to this room.");
+  }
+  return dp0SessionRequest(method, path, body || null, token);
+}
+
+async function playLoadLibrary() {
+  if (playState.systems || playState.loading) return;
+  playState.loading = true;
+  playState.error = null;
+  try {
+    const answer = await playRequest("GET", "/api/v1/play/systems");
+    playState.systems = PlayLib.buildShelves(answer);
+    // Walk every shelf once: the home rows, the search walk, and the
+    // game pages all read from this one pass over the member's own
+    // library (the Core caches its own scan behind a short TTL).
+    await Promise.all(playState.systems.map(async (shelf) => {
+      try {
+        const shelfAnswer = await playRequest("GET", `/api/v1/play/systems/${encodeURIComponent(shelf.system)}`);
+        playState.shelves.set(shelf.system, { shelf, entries: PlayLib.shelfEntries(shelfAnswer) });
+      } catch {
+        playState.shelves.set(shelf.system, { shelf, entries: [] });
+      }
+    }));
+  } catch (error) {
+    playState.error = playCleanError(error);
+  }
+  playState.loading = false;
+  refreshPlay();
+}
+
+async function playLoadShelf(system) {
+  if (playState.shelves.has(system)) return;
+  try {
+    if (!playState.systems) {
+      const answer = await playRequest("GET", "/api/v1/play/systems");
+      playState.systems = PlayLib.buildShelves(answer);
+    }
+    const shelf = (playState.systems || []).find((s) => s.system === system) || { system, name: system, total: 0, ready: 0, dim: 0, allDim: false, empty: true };
+    const shelfAnswer = await playRequest("GET", `/api/v1/play/systems/${encodeURIComponent(system)}`);
+    playState.shelves.set(system, { shelf, entries: PlayLib.shelfEntries(shelfAnswer) });
+  } catch (error) {
+    playState.error = playCleanError(error);
+  }
+  refreshPlay();
+}
+
+function playTile(entry, shelf) {
+  const href = `#/games/game/${encodeURIComponent(entry.id)}`;
+  const sub = entry.isDim
+    ? `<span class="play-tile-reason">${escapeHtml(entry.dimReason)}</span>`
+    : `<span class="play-tile-sub">${escapeHtml(shelf ? shelf.name : entry.system)}</span>`;
+  const art = entry.hasMedia
+    ? `<span class="play-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></span>`
+    : `<span class="play-art play-art-named"><span class="play-art-name">${escapeHtml(entry.title)}</span></span>`;
+  return `<a class="play-tile${entry.isDim ? " play-dim" : ""}" href="${href}">${art}<span class="play-tile-title">${escapeHtml(entry.title)}</span>${sub}</a>`;
+}
+
+function playShelfSection(shelf) {
+  const data = playState.shelves.get(shelf.system);
+  const entries = data ? data.entries : [];
+  const shown = entries.slice(0, 12);
+  const more = entries.length > shown.length
+    ? `<a class="play-tile play-more" href="#/games/shelf/${encodeURIComponent(shelf.system)}"><span class="play-art play-art-named"><span class="play-art-name">The whole shelf &rarr;</span></span><span class="play-tile-title">${entries.length} games</span></a>`
+    : "";
+  const counts = `${shelf.ready} ready${shelf.dim ? ` · ${shelf.dim} not on this desk` : ""} · ${shelf.total} on the shelf`;
+  return `<section class="play-shelf${shelf.allDim ? " play-shelf-dim" : ""}">
+    <header class="play-shelf-head"><a class="play-shelf-name" href="#/games/shelf/${encodeURIComponent(shelf.system)}">${escapeHtml(shelf.name)}</a><span class="play-shelf-counts">${escapeHtml(counts)}</span></header>
+    <div class="play-row">${shown.map((entry) => playTile(entry, shelf)).join("")}${more}</div>
+  </section>`;
+}
+
+function renderPlayHome() {
+  const kartEntry = findKartEntry();
+  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>The kingdom's own kart game — a citizen of this room. Host a race night, join one, and read the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>`;
+  let shelvesHtml;
+  if (playState.error) shelvesHtml = `<div class="banner bad">${escapeHtml(playState.error)}</div>`;
+  else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
+  else if (!playState.systems.length) shelvesHtml = `<p class="hint">This desk has no library yet. When games stand on its shelves, they will stand here.</p>`;
+  else shelvesHtml = playState.systems.map(playShelfSection).join("");
+  return `<header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE MELEE ARCADE</span><h1 class="page-title">Play</h1><p class="page-sub">Your library on this desk, shelf by shelf. A game that cannot run on this desk stands dim, with its reason in plain words.</p></div></header>
+    <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
+    <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
+    <div id="play-search-results"></div>
+    ${kartCard}
+    <div id="play-shelves">${shelvesHtml}</div>`;
+}
+
+function renderPlayShelf(system) {
+  const data = playState.shelves.get(system);
+  if (playState.error && !data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><div class="banner bad">${escapeHtml(playState.error)}</div>`;
+  if (!data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching this shelf&hellip;</p>`;
+  const { shelf, entries } = data;
+  return `<p class="hint"><a href="#/games">&larr; All shelves</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; ONE SHELF</span><h1 class="page-title">${escapeHtml(shelf.name)}</h1><p class="page-sub">${shelf.ready} ready on this desk${shelf.dim ? ` · ${shelf.dim} standing dim, each with its reason` : ""} · ${shelf.total} on the shelf.</p></div></header>
+    <div class="play-grid">${entries.map((entry) => playTile(entry, shelf)).join("")}</div>`;
+}
+
+function findPlayEntry(entryId) {
+  for (const { shelf, entries } of playState.shelves.values()) {
+    const entry = entries.find((candidate) => candidate.id === entryId);
+    if (entry) return { entry, shelf };
+  }
+  return null;
+}
+
+function findKartEntry() {
+  for (const { entries } of playState.shelves.values()) {
+    const entry = entries.find((candidate) => PlayLib.isKartEntry(candidate));
+    if (entry) return entry;
+  }
+  return null;
+}
+
+function renderPlayGame(entryId) {
+  const found = findPlayEntry(entryId);
+  if (!found) {
+    if (playState.error) return `<p class="hint"><a href="#/games">&larr; Play</a></p><div class="banner bad">${escapeHtml(playState.error)}</div>`;
+    return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching that game&hellip;</p>`;
+  }
+  const { entry, shelf } = found;
+  const shelfHref = `#/games/shelf/${encodeURIComponent(entry.system)}`;
+  const played = entry.lastPlayedUnix
+    ? `<p class="play-fact">Last played ${escapeHtml(new Date(entry.lastPlayedUnix * 1000).toLocaleDateString())}${entry.playCount ? ` · played ${entry.playCount} time${entry.playCount === 1 ? "" : "s"}` : ""}</p>`
+    : "";
+  const stateBlock = entry.isDim
+    ? `<div class="play-dim-block"><h2>Not playable on this desk</h2><p>${escapeHtml(entry.dimReason)}</p></div>`
+    : `<p class="play-ready">Ready on this desk.</p>${played}
+       <div class="bp-dialog-actions"><button type="button" class="bp-primary play-launch" id="play-launch" data-entry="${escapeHtml(entry.id)}">&#9654; PLAY</button></div>
+       <p id="play-launch-status" class="hint">${escapeHtml(playState.launchStatus || "")}</p>`;
+  const kartBox = PlayLib.isKartEntry(entry)
+    ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Kart hosts and joins from its own page — race nights, the session note, and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
+    : "";
+  const art = entry.hasMedia
+    ? `<div class="play-page-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`
+    : `<div class="play-page-art play-art-named"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`;
+  return `<p class="hint"><a href="${shelfHref}">&larr; ${escapeHtml(shelf.name)}</a></p>
+    <section class="play-page${entry.isDim ? " play-dim-page" : ""}">${art}
+    <div class="play-page-info"><span class="eyebrow">${escapeHtml(shelf.name).toUpperCase()}</span><h1 class="page-title">${escapeHtml(entry.title)}</h1>
+    ${stateBlock}</div></section>${kartBox}`;
+}
+
+/* ---------------- Kingdom Kart's citizen page ---------------- */
+
+function kartFactsHtml() {
+  if (!playState.kart) return `<p class="hint">Reading the session note&hellip;</p>`;
+  const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
+  if (!playState.kart.kartHome) {
+    return `<p class="hint">Kingdom Kart's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
+  }
+  if (!facts.hosting) {
+    return `<p class="play-ready">Nobody is hosting right now. Host a session or a race night below, and the facts a joiner needs will stand here.</p>`;
+  }
+  const rows = [
+    ["Join at", facts.address],
+    facts.tailnetAddress ? ["Over the tailnet", facts.tailnetAddress] : null,
+    ["Session word", facts.password],
+    ["What is running", facts.mode === "night" ? `A race night${facts.night ? ` (${facts.night})` : ""}` : "A session"],
+    facts.track ? ["Track", facts.track] : null,
+    facts.started ? ["Started", facts.started] : null,
+  ].filter(Boolean);
+  return `<dl class="play-facts">${rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || "")}</dd></div>`).join("")}</dl>
+    <p class="hint">A joiner opens this same page on their desk, writes the address and the session word into Join below, and races. The note also syncs to the other desk on its own.</p>`;
+}
+
+function kartBoardHtml() {
+  if (!playState.kart) return "";
+  const board = PlayLib.kartBoardSummary(playState.kart.board);
+  if (!board.totalRaces && !board.nights) return `<p class="hint">The board stands empty — no finished kingdom race has been recorded yet. The first race night writes its first lines.</p>`;
+  const lines = board.tracks.filter((t) => t.races > 0).map((t) => `${escapeHtml(t.display)}: ${t.races} race${t.races === 1 ? "" : "s"}`).join(" · ");
+  return `<p class="play-ready">${board.totalRaces} recorded race${board.totalRaces === 1 ? "" : "s"} · ${board.nights} game night${board.nights === 1 ? "" : "s"}${lines ? ` — ${lines}` : ""}</p>`;
+}
+
+function renderKartPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; A CITIZEN OF THE KINGDOM</span><h1 class="page-title">Kingdom Kart</h1><p class="page-sub">The kingdom's own kart game. Megadesk always hosts (house law); the host's page hands the address and the session word to its joiners — no public server list, ever.</p></div></header>
+    <section class="play-section"><h2>The session, as it stands</h2><div id="kart-facts">${kartFactsHtml()}</div></section>
+    <section class="play-section"><h2>Host</h2>
+      <div class="bp-dialog-actions">
+        <button type="button" class="bp-primary" id="kart-host-session">HOST A SESSION</button>
+        <button type="button" id="kart-host-night">HOST A RACE NIGHT</button>
+      </div>
+      <p id="kart-host-status" class="hint">${escapeHtml(playState.kartStatus || "")}</p>
+    </section>
+    <section class="play-section"><h2>Join</h2>
+      <label class="play-field"><span>THE HOST'S ADDRESS</span><input id="kart-join-address" type="text" autocomplete="off" placeholder="192.168.1.138" /></label>
+      <label class="play-field"><span>THE SESSION WORD</span><input id="kart-join-word" type="text" autocomplete="off" placeholder="The word on the host's page" /></label>
+      <div class="bp-dialog-actions"><button type="button" class="bp-primary" id="kart-join-go">JOIN THE RACE</button></div>
+      <p id="kart-join-status" class="hint"></p>
+    </section>
+    <section class="play-section"><h2>The board</h2><div id="kart-board">${kartBoardHtml()}</div></section>`;
+}
+
+async function kartLoadSession() {
+  const fixture = playFixture();
+  if (fixture) {
+    playState.kart = { noteText: fixture.kartNote || null, board: fixture.board || null, kartHome: "the fixture desk" };
+  } else {
+    try {
+      const session = await dp0Invoke("kart_session", {});
+      if (!session) throw new Error("Kart's machinery is only available in the Macksie desktop app.");
+      playState.kart = { noteText: session.note_text, board: session.board, kartHome: session.kart_home };
+    } catch (error) {
+      playState.kart = { noteText: null, board: null, kartHome: null };
+      playState.kartStatus = playCleanError(error);
+    }
+  }
+  const factsEl = document.getElementById("kart-facts");
+  if (factsEl) factsEl.innerHTML = kartFactsHtml();
+  const boardEl = document.getElementById("kart-board");
+  if (boardEl) boardEl.innerHTML = kartBoardHtml();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
+}
+
+async function kartHost(mode) {
+  const statusEl = document.getElementById("kart-host-status");
+  if (statusEl) statusEl.textContent = mode === "night" ? "Starting the race night…" : "Starting the session…";
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not host real races.");
+    const words = await dp0Invoke("kart_host", { mode });
+    playState.kartStatus = words || "The session stands. Its facts are above.";
+  } catch (error) {
+    playState.kartStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.kartStatus;
+  kartLoadSession();
+}
+
+async function kartJoin() {
+  const statusEl = document.getElementById("kart-join-status");
+  const address = document.getElementById("kart-join-address")?.value || "";
+  const word = document.getElementById("kart-join-word")?.value || "";
+  const request = PlayLib.kartJoinRequest(address, word);
+  if (!request.ok) {
+    if (statusEl) statusEl.textContent = request.reason;
     return;
   }
+  if (statusEl) statusEl.textContent = `Joining ${request.connectNow}…`;
   try {
-    const games = await shellInvoke("list_games");
-    gamesState = { games: games || [], error: null };
+    if (playFixture()) throw new Error("The fixture desk does not join real races.");
+    await dp0Invoke("kart_join", { address: request.connectNow, password: request.serverPassword });
+    if (statusEl) statusEl.textContent = `SuperTuxKart is opening at ${request.connectNow}. Pick a kingdom track in the lobby.`;
   } catch (error) {
-    gamesState = { games: [], error: String(error) };
+    if (statusEl) statusEl.textContent = playCleanError(error);
   }
-  renderGamesGrid();
 }
 
-function renderGamesGrid() {
-  const statusEl = document.getElementById("games-status");
-  const gridEl = document.getElementById("games-grid");
-  const countEl = document.getElementById("games-search-count");
-  if (!gridEl) return;
+/* ---------------- room plumbing ---------------- */
 
-  if (gamesState.error) {
-    if (statusEl) statusEl.textContent = gamesState.error;
-    gridEl.innerHTML = "";
+function renderPlay(route) {
+  if (route === "games") return renderPlayHome();
+  if (route === "games/kart") return renderKartPage();
+  if (route.startsWith("games/shelf/")) return renderPlayShelf(decodeURIComponent(route.slice("games/shelf/".length)));
+  if (route.startsWith("games/game/")) return renderPlayGame(decodeURIComponent(route.slice("games/game/".length)));
+  return renderPlayHome();
+}
+
+function refreshPlay() {
+  const route = currentPage();
+  if (!(route === "games" || route.startsWith("games/"))) return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  const query = document.getElementById("play-search")?.value || "";
+  el.innerHTML = renderPlay(route);
+  bindPlay(route);
+  if (query && route === "games") {
+    const input = document.getElementById("play-search");
+    if (input) { input.value = query; renderPlaySearchResults(); }
+  }
+  hydratePlayMedia();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(route);
+}
+
+function renderPlaySearchResults() {
+  const resultsEl = document.getElementById("play-search-results");
+  const countEl = document.getElementById("play-search-count");
+  const query = document.getElementById("play-search")?.value || "";
+  if (!resultsEl) return;
+  if (!query.trim()) {
+    resultsEl.innerHTML = "";
+    if (countEl) countEl.textContent = "";
     return;
   }
-
-  const query = (document.getElementById("games-search")?.value || "").trim().toLowerCase();
-  const games = (gamesState.games || []).filter((g) => `${g.title} ${g.system}`.toLowerCase().includes(query));
-  if (statusEl) statusEl.textContent = `${gamesState.games.length} game${gamesState.games.length === 1 ? "" : "s"} in your library.`;
-  if (countEl) countEl.textContent = `${games.length} shown`;
-
-  gridEl.innerHTML = games.slice(0, 400).map((g) =>
-    `<button class="module-card" data-launch-system="${escapeHtml(g.system)}" data-launch-path="${escapeHtml(g.path)}"><span class="module-sigil" aria-hidden="true">${textGlyph("▶")}</span><span class="module-name">${escapeHtml(g.title)}</span><span class="module-subtitle">${escapeHtml(g.system)}</span></button>`
-  ).join("");
+  const shelves = [...playState.shelves.values()];
+  const hits = PlayLib.searchLibrary(shelves, query);
+  if (countEl) countEl.textContent = `${hits.length} found`;
+  resultsEl.innerHTML = hits.length
+    ? `<div class="play-grid">${hits.slice(0, 60).map(({ entry, shelf }) => playTile(entry, shelf)).join("")}</div>`
+    : `<p class="hint">Nothing on your shelves answers to &ldquo;${escapeHtml(query.trim())}&rdquo;.</p>`;
+  hydratePlayMedia();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
 }
 
-async function launchGameCard(card) {
-  const statusEl = document.getElementById("games-status");
-  const system = card.dataset.launchSystem;
-  const path = card.dataset.launchPath;
-  const title = card.querySelector(".module-name")?.textContent || "game";
-  if (statusEl) statusEl.textContent = `Launching ${title}…`;
+/** Fetch art for the tiles standing on the page, through the member
+ *  session's binary road. A tile whose art does not come back keeps
+ *  its honest named face. */
+function hydratePlayMedia() {
+  const fixture = playFixture();
+  document.querySelectorAll("[data-media-id]").forEach((holder) => {
+    const entryId = holder.getAttribute("data-media-id");
+    if (!entryId || holder.dataset.mediaDone) return;
+    holder.dataset.mediaDone = "1";
+    if (fixture) return;
+    if (playMediaCache.has(entryId)) {
+      holder.innerHTML = `<img class="play-art-img" alt="" src="${playMediaCache.get(entryId)}" />`;
+      return;
+    }
+    const token = dp0.session ? dp0.session.accessToken() : null;
+    if (!token) return;
+    dp0Invoke("session_binary_request", { method: "GET", path: PlayLib.mediaPath(entryId), body: null, token })
+      .then((response) => {
+        if (!response || !Array.isArray(response.bytes)) return;
+        const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/png" }));
+        playMediaCache.set(entryId, url);
+        holder.innerHTML = `<img class="play-art-img" alt="" src="${url}" />`;
+      })
+      .catch(() => { /* the named tile stands — no art is an honest face */ });
+  });
+}
+
+async function playLaunch(entryId, button) {
+  const statusEl = document.getElementById("play-launch-status");
+  const entry = (findPlayEntry(entryId) || {}).entry;
+  if (entry && entry.isDim) {
+    playState.launchStatus = entry.dimReason;
+    if (statusEl) statusEl.textContent = entry.dimReason;
+    return;
+  }
+  playState.launchStatus = "Launching…";
+  if (statusEl) statusEl.textContent = playState.launchStatus;
+  if (button) button.disabled = true;
   try {
-    await shellInvoke("launch_game", { system, path });
-    if (statusEl) statusEl.textContent = `Launched ${title}.`;
+    const request = PlayLib.launchRequest(entryId);
+    const answer = await playRequest(request.method, request.path, request.body);
+    playState.launchStatus = answer && answer.status === "launched"
+      ? "Launched — the game is starting on this desk."
+      : "The desk took the game.";
   } catch (error) {
-    if (statusEl) statusEl.textContent = String(error);
+    playState.launchStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.launchStatus;
+  if (button) button.disabled = false;
+}
+
+function bindPlay(route) {
+  hydratePlayMedia();
+  if (route === "games") {
+    document.getElementById("play-search")?.addEventListener("input", renderPlaySearchResults);
+    if (!playState.systems && !playState.loading) playLoadLibrary();
+    else if (playState.systems) renderPlaySearchResults();
+  } else if (route.startsWith("games/shelf/")) {
+    playLoadShelf(decodeURIComponent(route.slice("games/shelf/".length)));
+  } else if (route.startsWith("games/game/")) {
+    const entryId = decodeURIComponent(route.slice("games/game/".length));
+    const system = entryId.split("/")[0];
+    if (!playState.shelves.has(system)) playLoadShelf(system);
+    document.getElementById("play-launch")?.addEventListener("click", (event) => playLaunch(entryId, event.currentTarget));
+  } else if (route === "games/kart") {
+    document.getElementById("kart-host-session")?.addEventListener("click", () => kartHost("host"));
+    document.getElementById("kart-host-night")?.addEventListener("click", () => kartHost("night"));
+    document.getElementById("kart-join-go")?.addEventListener("click", kartJoin);
+    if (!playState.kart) kartLoadSession();
   }
 }
+
+window.MacksieDP1 = {
+  state: () => playState,
+  request: playRequest,
+  loadLibrary: playLoadLibrary,
+  findEntry: findPlayEntry,
+};
 
 /* A foretold door: the sigil, the name, the one sentence, and two ways in
  * for someone who wants to build it. Nothing else — no fake feed, no empty
@@ -1891,14 +2259,6 @@ async function bindPage(page) {
   if (page === "modules") {
     document.getElementById("module-search")?.addEventListener("input", filterModules);
   }
-  if (page === "games") {
-    document.getElementById("games-search")?.addEventListener("input", renderGamesGrid);
-    document.getElementById("games-grid")?.addEventListener("click", (event) => {
-      const card = event.target.closest("[data-launch-path]");
-      if (card) launchGameCard(card);
-    });
-    loadGames();
-  }
   if (page === "kin") {
     document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);
     document.getElementById("propose-submit")?.addEventListener("click", proposeRelationship);
@@ -2600,7 +2960,12 @@ function dp0Init() {
     onBack: () => {
       if (wardDrawerOpen()) { setWardDrawer(false); return; }
       const route = currentPage();
-      if (route !== "home") window.location.hash = "#/";
+      if (route.startsWith("games/game/")) {
+        const entryId = decodeURIComponent(route.slice("games/game/".length));
+        window.location.hash = `#/games/shelf/${encodeURIComponent(entryId.split("/")[0])}`;
+      } else if (route === "games/kart" || route.startsWith("games/shelf/")) {
+        window.location.hash = "#/games";
+      } else if (route !== "home") window.location.hash = "#/";
     },
   });
   dp0.poller = window.MacksieFocus.createGamepadPoller(dp0.engine, null);

@@ -21,6 +21,7 @@ const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
 mod games;
+mod kart;
 mod transport;
 
 #[derive(Clone)]
@@ -271,6 +272,21 @@ fn validate_secret_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The session request's binary twin (DP1): Play's media road answers
+/// art bytes, not JSON, so the shell needs the raw response — still
+/// member-token only, still over the verified socket, never the
+/// dashboard token.
+#[tauri::command]
+async fn session_binary_request(
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+    token: Option<String>,
+    api: State<'_, CoreApi>,
+) -> Result<CoreResponse, String> {
+    session_bytes_request(api.inner(), &method, &path, body.as_ref(), token.as_deref()).await
+}
+
 #[tauri::command]
 async fn secret_store(name: String, value: String) -> Result<(), String> {
     validate_secret_name(&name)?;
@@ -477,6 +493,7 @@ async fn main() {
         core_request,
         core_binary_request,
         session_request,
+        session_binary_request,
         secret_store,
         secret_lookup,
         secret_clear,
@@ -484,7 +501,10 @@ async fn main() {
         toggle_fullscreen,
         launch_kingdom,
         games::list_games,
-        games::launch_game
+        games::launch_game,
+        kart::kart_session,
+        kart::kart_host,
+        kart::kart_join
     ]);
     #[cfg(feature = "notifications")]
     let builder = builder.plugin(tauri_plugin_notification::init());
