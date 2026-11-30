@@ -36,6 +36,8 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/play/systems", get(list_systems))
+        .route("/api/v1/play/table", get(read_table))
+        .route("/api/v1/play/table/{system}", axum::routing::put(put_system))
         .route("/api/v1/play/systems/{system}", get(read_shelf))
         .route("/api/v1/play/media/{*entry_id}", get(read_media))
         .route("/api/v1/play/launch", post(launch_entry))
@@ -99,6 +101,91 @@ async fn list_systems(
         })
         .collect();
     Ok(Json(json!({ "member": member, "systems": systems })))
+}
+
+/// The Core-owned system table (DP2): every definition as the
+/// kingdom's own data stands — the seed's source is history; this
+/// is the truth the Play API reads.
+async fn read_table(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let member = session_member(&state, &headers, now()?)?;
+    let table = state
+        .play
+        .system_table()
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "This desk has no library."))?;
+    let systems: Vec<Value> = table
+        .systems
+        .iter()
+        .map(|def| {
+            let mut extensions: Vec<&String> = def.extensions.iter().collect();
+            extensions.sort();
+            json!({
+                "system": def.name,
+                "name": def.fullname,
+                "extensions": extensions,
+                "commands": def.commands,
+                "route": def.route,
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "member": member, "systems": systems })))
+}
+
+#[derive(Deserialize)]
+struct PutSystemRequest {
+    name: Option<String>,
+    extensions: Option<Vec<String>>,
+    commands: Option<Vec<String>>,
+    route: Option<String>,
+}
+
+/// Edit one system definition in the owned table — the editing
+/// road. Only the words given are changed; a route must be
+/// `direct` or `retrodeck`, in plain words or not at all.
+async fn put_system(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(system): Path<String>,
+    Json(request): Json<PutSystemRequest>,
+) -> ApiResult<Value> {
+    let member = session_member(&state, &headers, now()?)?;
+    if let Some(route) = &request.route {
+        if route != "direct" && route != "retrodeck" {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "A route is direct or retrodeck — no third road stands.",
+            ));
+        }
+    }
+    let play = state.play.clone();
+    let system_in = system.clone();
+    let updated = tokio::task::spawn_blocking(move || -> Result<_, String> {
+        let table = play
+            .system_table()
+            .ok_or("This desk has no library.")?;
+        let mut def = table
+            .get(&system_in)
+            .cloned()
+            .ok_or("No shelf stands under that name.")?;
+        if let Some(name) = request.name { def.fullname = name; }
+        if let Some(extensions) = request.extensions {
+            def.extensions = extensions.into_iter().collect();
+        }
+        if let Some(commands) = request.commands { def.commands = commands; }
+        if let Some(route) = request.route { def.route = route; }
+        play.update_system(def)
+    })
+    .await
+    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+    .map_err(|reason| api_error(StatusCode::BAD_REQUEST, reason))?;
+    let def = updated.get(&system).unwrap();
+    Ok(Json(json!({
+        "member": member,
+        "system": def.name,
+        "route": def.route,
+    })))
 }
 
 /// One shelf whole: its entries as the scan verified them —

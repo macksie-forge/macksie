@@ -20,7 +20,6 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
-mod games;
 mod kart;
 mod transport;
 
@@ -500,8 +499,6 @@ async fn main() {
         quit_app,
         toggle_fullscreen,
         launch_kingdom,
-        games::list_games,
-        games::launch_game,
         kart::kart_session,
         kart::kart_host,
         kart::kart_join

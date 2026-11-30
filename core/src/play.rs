@@ -8,14 +8,21 @@
 //! here migrates, re-scrapes, or keeps a second database. The index
 //! is a disposable cache over that tree, rebuilt on a short TTL.
 //!
-//! Launch is not re-implemented: an entry launches by speaking the
-//! node's own ES-DE system definition back to it — the first command
-//! in the installed ES-DE's `es_systems.xml` (the bundled Linux set
-//! inside the RetroDECK flatpak, overridden by the library's own
-//! `custom_systems`), with `%ROM%` and friends substituted and the
-//! find rules resolved the way ES-DE resolves them, executed inside
-//! the RetroDECK sandbox (`flatpak run`), which is the environment
-//! those commands were written for.
+//! DP2 — the Core owns the launch contract. System definitions
+//! (shelf shape, extensions, find rules, launch command per system)
+//! are Core data now: seeded ONCE from the installed ES-DE data
+//! (the bundled Linux set inside the RetroDECK flatpak, overridden
+//! by the library's own `custom_systems` — every custom block
+//! preserved, pcgames included) into the state dir's
+//! `play/systems.json` (mode 0600), then owned and edited as
+//! kingdom data (see the table roads in `routes::play`). The Play
+//! API reads systems FROM THE TABLE, never from ES-DE's files,
+//! after the seed. Each definition carries a `route`: `direct`
+//! systems (pcgames, wiiu/Cemu, switch/Eden — everything that
+//! already stands alone) launch on the host with no RetroDECK
+//! sandbox entry; `retrodeck` systems (the bundled-emulator
+//! families) keep speaking their ES-DE command inside the
+//! RetroDECK sandbox exactly as before, until DP3 moves them.
 //!
 //! The shelf rule (MELEE-ARCADE §3.4): an entry is `ready` only when
 //! the node verifies it — the file exists, its system's definition
@@ -135,7 +142,8 @@ impl PlayStore {
                 }
             }
         }
-        let library = Arc::new(scan_library(&root));
+        let table = self.load_table(&root);
+        let library = Arc::new(scan_library(&root, &table));
         if let Ok(mut cache) = self.cache.lock() {
             *cache = Some((Instant::now(), library.clone()));
         }
@@ -270,7 +278,8 @@ impl PlayStore {
             .root
             .clone()
             .ok_or("This node has no library to shelve into.")?;
-        let defs = system_definitions(&root);
+        let table = self.load_table(&root);
+        let defs = &table.systems;
         let extension = Path::new(filename)
             .extension()
             .map(|ext| format!(".{}", ext.to_string_lossy().to_lowercase()))
@@ -442,9 +451,13 @@ impl PlayStore {
 
     // -- launch ------------------------------------------------------
 
-    /// Launch one ready entry on this node, through the node's own
-    /// ES-DE machinery. Answers the command that was spoken, for the
-    /// record; a dim entry answers with its reason instead.
+    /// Launch one ready entry on this node. A `direct` entry
+    /// launches on the host — its per-machine launcher, its
+    /// standalone emulator flatpak — and no RetroDECK process
+    /// stands anywhere in its tree. A `retrodeck` entry speaks
+    /// its ES-DE command inside the RetroDECK sandbox, as before.
+    /// Answers the command that was spoken, for the record; a dim
+    /// entry answers with its reason instead.
     pub fn launch(&self, entry_id: &str) -> Result<String, String> {
         let root = self
             .root
@@ -462,12 +475,12 @@ impl PlayStore {
                 .clone()
                 .unwrap_or_else(|| "That game cannot be played on this desk.".to_string()));
         }
-        let defs = system_definitions(&root);
-        let def = defs
+        let table = self.load_table(&root);
+        let def = table
+            .systems
             .iter()
             .find(|def| def.name == entry.system)
             .ok_or("Its shelf has no definition on this desk.")?;
-        let rules = find_rules(&root);
         let rom_abs = root.join("roms").join(&entry.system).join(
             entry
                 .id
@@ -475,16 +488,34 @@ impl PlayStore {
                 .map(|(_, rel)| rel)
                 .unwrap_or(&entry.id),
         );
-        let command = build_command(def, &rules, &rom_abs, &root.join("roms"))?;
-
-        let mut process = std::process::Command::new("flatpak");
-        process.args([
-            "run",
-            "--command=sh",
-            "net.retrodeck.retrodeck",
-            "-c",
-            &command,
-        ]);
+        let plan = launch_plan(
+            def,
+            &table.find_rules,
+            &rom_abs,
+            &root.join("roms"),
+            &flatpak_app_installed,
+        )?;
+        let command = match &plan {
+            LaunchPlan::Direct(command) | LaunchPlan::Retrodeck(command) => command.clone(),
+        };
+        let mut process = match &plan {
+            LaunchPlan::Direct(_) => {
+                let mut process = std::process::Command::new("sh");
+                process.args(["-c", &command]);
+                process
+            }
+            LaunchPlan::Retrodeck(_) => {
+                let mut process = std::process::Command::new("flatpak");
+                process.args([
+                    "run",
+                    "--command=sh",
+                    "net.retrodeck.retrodeck",
+                    "-c",
+                    &command,
+                ]);
+                process
+            }
+        };
         process.current_dir(rom_abs.parent().unwrap_or(&root));
         // flatpak finds the member's installation under the
         // account's home, not under whatever HOME the Core process
@@ -516,6 +547,57 @@ impl PlayStore {
             .spawn()
             .map_err(|error| format!("The desk could not start it: {error}"))?;
         Ok(command)
+    }
+
+    // -- the system table (DP2) -------------------------------------
+
+    /// The Core-owned system table: seeded once from ES-DE, then
+    /// the kingdom's own data. `None` when this node has no library.
+    pub fn system_table(&self) -> Option<SystemTable> {
+        let root = self.root.clone()?;
+        Some(self.load_table(&root))
+    }
+
+    /// The table as it stands on this node: the stored table when
+    /// one stands in the state dir (it is the truth from the seed
+    /// on), else the seed itself — written to the state dir at
+    /// 0600 the first time, so the flip happens exactly once.
+    fn load_table(&self, root: &Path) -> SystemTable {
+        if let Some(dir) = self.play_dir() {
+            let path = dir.join("systems.json");
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                if let Ok(table) = serde_json::from_str::<SystemTable>(&text) {
+                    return table;
+                }
+            }
+            let table = seed_table(root);
+            let _ = write_table_file(&path, &table);
+            return table;
+        }
+        seed_table(root)
+    }
+
+    /// Replace (or add) one system definition in the owned table —
+    /// the editing road's write. The table file is rewritten whole
+    /// at 0600 and the scanned index forgotten, so the next read
+    /// speaks the new words.
+    pub fn update_system(&self, def: SystemDef) -> Result<SystemTable, String> {
+        let root = self
+            .root
+            .clone()
+            .ok_or("This node has no library whose table could be edited.")?;
+        let mut table = self.load_table(&root);
+        if let Some(slot) = table.systems.iter_mut().find(|d| d.name == def.name) {
+            *slot = def;
+        } else {
+            table.systems.push(def);
+        }
+        let dir = self
+            .play_dir()
+            .ok_or("This node keeps no state dir for its table.")?;
+        write_table_file(&dir.join("systems.json"), &table)?;
+        self.invalidate();
+        Ok(table)
     }
 }
 
@@ -601,12 +683,77 @@ fn home_dir() -> Option<PathBuf> {
 // ES-DE definitions (the node's own words for its shelves)
 // ---------------------------------------------------------------------
 
-#[derive(Clone, Debug)]
-struct SystemDef {
-    name: String,
-    fullname: String,
-    extensions: HashSet<String>,
-    commands: Vec<String>,
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SystemDef {
+    pub name: String,
+    pub fullname: String,
+    pub extensions: HashSet<String>,
+    pub commands: Vec<String>,
+    /// `direct` — launched on the host, no RetroDECK sandbox;
+    /// `retrodeck` — spoken inside the RetroDECK sandbox (the
+    /// bundled-emulator families, until DP3 moves them).
+    #[serde(default = "default_route")]
+    pub route: String,
+}
+
+fn default_route() -> String {
+    "retrodeck".to_string()
+}
+
+/// Which route a system takes at seed time: everything that
+/// already stands alone launches direct; the bundled-emulator
+/// families keep routing through RetroDECK.
+fn route_for(name: &str) -> String {
+    match name {
+        "pcgames" | "wiiu" | "switch" => "direct".to_string(),
+        _ => "retrodeck".to_string(),
+    }
+}
+
+/// The Core-owned system table (DP2): every system definition plus
+/// the find rules, as one stored record in the state dir.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SystemTable {
+    pub systems: Vec<SystemDef>,
+    pub find_rules: FindRules,
+}
+
+impl SystemTable {
+    pub fn get(&self, name: &str) -> Option<&SystemDef> {
+        self.systems.iter().find(|def| def.name == name)
+    }
+}
+
+/// Seed the table ONCE from the installed ES-DE data — the bundled
+/// set first, the library's custom_systems over it, ALL custom
+/// blocks preserved (the Oct 9 lesson: a rewrite that dropped the
+/// pcgames block hid a whole shelf; the seed is a transcription of
+/// both files whole, never a hand-pruned list).
+fn seed_table(root: &Path) -> SystemTable {
+    SystemTable {
+        systems: esde_system_definitions(root),
+        find_rules: esde_find_rules(root),
+    }
+}
+
+/// Write the table file whole, at mode 0600 where the platform
+/// allows — it is the node's own kingdom data, kept like the
+/// other state-dir records.
+fn write_table_file(path: &Path, table: &SystemTable) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not open the table's home: {error}"))?;
+    }
+    let text = serde_json::to_string_pretty(table).map_err(|error| error.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|error| format!("Could not write the table: {error}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+    std::fs::rename(&tmp, path).map_err(|error| format!("Could not write the table: {error}"))?;
+    Ok(())
 }
 
 /// Every system definition this node speaks: the bundled Linux set
@@ -614,7 +761,7 @@ struct SystemDef {
 /// own `custom_systems` over it (a custom system of the same name
 /// replaces the bundled one whole — the Oct 9 lesson is that the
 /// custom file is load-bearing, so it wins where it speaks).
-fn system_definitions(root: &Path) -> Vec<SystemDef> {
+fn esde_system_definitions(root: &Path) -> Vec<SystemDef> {
     let mut order: Vec<String> = Vec::new();
     let mut by_name: HashMap<String, SystemDef> = HashMap::new();
     let mut take = |defs: Vec<SystemDef>| {
@@ -711,11 +858,13 @@ fn parse_systems(xml: &str) -> Vec<SystemDef> {
             })
             .unwrap_or_default();
         let commands = all_tag_texts(block, "command");
+        let route = route_for(&name);
         defs.push(SystemDef {
             name,
             fullname,
             extensions,
             commands,
+            route,
         });
     }
     defs
@@ -725,8 +874,8 @@ fn parse_systems(xml: &str) -> Vec<SystemDef> {
 // Find rules (how ES-DE resolves %EMULATOR_X% and %CORE_X%)
 // ---------------------------------------------------------------------
 
-#[derive(Clone, Debug, Default)]
-struct FindRules {
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FindRules {
     /// Emulator name → its rule entries in order: (kind, entry) with
     /// kind `systempath` or `staticpath`.
     emulators: HashMap<String, Vec<(String, String)>>,
@@ -734,7 +883,7 @@ struct FindRules {
     core_paths: HashMap<String, Vec<String>>,
 }
 
-fn find_rules(root: &Path) -> FindRules {
+fn esde_find_rules(root: &Path) -> FindRules {
     let mut rules = FindRules::default();
     let mut take = |text: &str| {
         let stripped = strip_comments(text);
@@ -791,14 +940,14 @@ fn parse_rule_entries(block: &str) -> Vec<(String, String)> {
 // The scan — the shelf rule made code
 // ---------------------------------------------------------------------
 
-fn scan_library(root: &Path) -> Library {
-    let defs = system_definitions(root);
-    let rules = find_rules(root);
+fn scan_library(root: &Path, table: &SystemTable) -> Library {
+    let defs = &table.systems;
+    let rules = &table.find_rules;
     let bios = bios_filenames(root);
     let avx2 = cpu_has_avx2();
     let flatpak_present = bundled_file("es_systems.xml").is_some();
     let mut shelves = Vec::new();
-    for def in &defs {
+    for def in defs.iter() {
         let dir = root.join("roms").join(&def.name);
         if !dir.is_dir() {
             continue;
@@ -823,7 +972,7 @@ fn scan_library(root: &Path) -> Library {
             entry.has_media = media_exists(root, &entry.system, &rel);
         }
         for entry in &mut entries {
-            let reason = dim_reason(root, def, &rules, entry, &bios, avx2, flatpak_present);
+            let reason = dim_reason(root, def, rules, entry, &bios, avx2, flatpak_present);
             match reason {
                 Some(reason) => {
                     entry.state = "dim".to_string();
@@ -955,6 +1104,26 @@ fn dim_reason(
     }
     if def.name == "pcgames" {
         return pcgames_dim_reason(root, entry);
+    }
+    if def.route == "direct" {
+        // A direct shelf never asks for RetroDECK: it asks for its
+        // own standalone on this desk, and for a command the
+        // direct resolver can build.
+        match def.name.as_str() {
+            "wiiu" if !flatpak_app_installed("info.cemu.Cemu") => {
+                return Some("Cemu is not on this desk.".to_string());
+            }
+            "switch" if !flatpak_app_installed("dev.eden_emu.eden") => {
+                return Some("Eden is not on this desk.".to_string());
+            }
+            _ => {}
+        }
+        let rel = entry.id.split_once('/').map(|(_, rel)| rel).unwrap_or("");
+        let rom_abs = root.join("roms").join(&def.name).join(rel);
+        if launch_plan(def, rules, &rom_abs, &root.join("roms"), &flatpak_app_installed).is_err() {
+            return Some("Its launch path speaks a word this desk does not know yet.".to_string());
+        }
+        return None;
     }
     if !flatpak_present {
         return Some("RetroDECK is not on this desk.".to_string());
@@ -1233,6 +1402,124 @@ fn build_command(
     rom_abs: &Path,
     roms_root: &Path,
 ) -> Result<String, String> {
+    build_command_inner(def, rules, rom_abs, roms_root, false, &flatpak_app_installed)
+}
+
+/// The direct build: the same template, resolved for the HOST —
+/// an emulator word that names an installed flatpak runs through
+/// `flatpak run`, and the per-machine Eden wrapper (whose whole
+/// host act is `flatpak run dev.eden_emu.eden`) is spoken as that
+/// flatpak run directly, since the wrapper's `flatpak-spawn
+/// --host` escape only exists inside a sandbox.
+fn build_command_direct(
+    def: &SystemDef,
+    rules: &FindRules,
+    rom_abs: &Path,
+    roms_root: &Path,
+    installed: &dyn Fn(&str) -> bool,
+) -> Result<String, String> {
+    let mut command = build_command_inner(def, rules, rom_abs, roms_root, true, installed)?;
+    if let Some(home) = home_dir() {
+        let wrapper = home.join(".local/bin/eden").to_string_lossy().to_string();
+        if command == wrapper || command.starts_with(&format!("{wrapper} ")) {
+            if installed("dev.eden_emu.eden") {
+                command = format!("flatpak run dev.eden_emu.eden{}", &command[wrapper.len()..]);
+            }
+        }
+    }
+    Ok(command)
+}
+
+/// Resolve an emulator for a host launch: ES-DE's rules first;
+/// a resolved word that is an installed flatpak's id runs through
+/// `flatpak run`; a word the rules cannot resolve falls back to
+/// the standalone flatpak the house actually installs for the
+/// two standalone shelves (Cemu, Eden).
+fn resolve_emulator_direct(
+    rules: &FindRules,
+    name: &str,
+    installed: &dyn Fn(&str) -> bool,
+) -> Result<String, String> {
+    match resolve_emulator(rules, name) {
+        Ok(word) => {
+            if word.contains('.') && installed(&word) {
+                Ok(format!("flatpak run {word}"))
+            } else {
+                Ok(word)
+            }
+        }
+        Err(error) => {
+            let fallback = match name {
+                "CEMU" => "info.cemu.Cemu",
+                "EDEN" => "dev.eden_emu.eden",
+                _ => return Err(error),
+            };
+            if installed(fallback) {
+                Ok(format!("flatpak run {fallback}"))
+            } else {
+                Err(error)
+            }
+        }
+    }
+}
+
+/// Where one entry's launch goes: the host, direct — or the
+/// RetroDECK sandbox, as the bundled families still go.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum LaunchPlan {
+    Direct(String),
+    Retrodeck(String),
+}
+
+/// Build the launch plan for one entry from its table definition.
+/// Script entries (`.sh` — the pcgames and ports shelves) ARE
+/// their launchers: the script runs on the host with bash, which
+/// is exactly what the scripts were written to do from a shell
+/// (their flatpak-spawn escape only fires inside a sandbox, and
+/// is absent on the host). The two ECWolf scripts name
+/// RetroDECK-internal `/app/` paths, so they keep the sandbox
+/// until DP3 — the resolver reads the script and says so.
+fn launch_plan(
+    def: &SystemDef,
+    rules: &FindRules,
+    rom_abs: &Path,
+    roms_root: &Path,
+    installed: &dyn Fn(&str) -> bool,
+) -> Result<LaunchPlan, String> {
+    let extension = rom_abs
+        .extension()
+        .map(|ext| ext.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if extension == "sh" {
+        let text = std::fs::read_to_string(rom_abs).unwrap_or_default();
+        if text.contains("/app/") {
+            return Ok(LaunchPlan::Retrodeck(build_command(
+                def, rules, rom_abs, roms_root,
+            )?));
+        }
+        return Ok(LaunchPlan::Direct(format!(
+            "bash {}",
+            shell_quote(&rom_abs.to_string_lossy())
+        )));
+    }
+    if def.route == "direct" {
+        return Ok(LaunchPlan::Direct(build_command_direct(
+            def, rules, rom_abs, roms_root, installed,
+        )?));
+    }
+    Ok(LaunchPlan::Retrodeck(build_command(
+        def, rules, rom_abs, roms_root,
+    )?))
+}
+
+fn build_command_inner(
+    def: &SystemDef,
+    rules: &FindRules,
+    rom_abs: &Path,
+    roms_root: &Path,
+    direct: bool,
+    installed: &dyn Fn(&str) -> bool,
+) -> Result<String, String> {
     let template = def
         .commands
         .first()
@@ -1292,7 +1579,11 @@ fn build_command(
             "ENABLESHORTCUTS" | "RUNINBACKGROUND" => {}
             _ => {
                 if let Some(name) = token.strip_prefix("EMULATOR_") {
-                    out.push_str(&resolve_emulator(rules, name)?);
+                    if direct {
+                        out.push_str(&resolve_emulator_direct(rules, name, installed)?);
+                    } else {
+                        out.push_str(&resolve_emulator(rules, name)?);
+                    }
                 } else if let Some(name) = token.strip_prefix("CORE_") {
                     let paths = rules
                         .core_paths
@@ -1764,7 +2055,7 @@ mod tests {
     #[test]
     fn scan_marks_dreamcast_dim_for_its_bios() {
         let root = fixture_library();
-        let library = scan_library(&root);
+        let library = scan_library(&root, &seed_table(&root));
         let n64 = library.shelf("n64").expect("n64 shelf");
         assert_eq!(n64.entries.len(), 1);
         // The BIOS check speaks before any emulator check, so this
@@ -1797,7 +2088,7 @@ mod tests {
              <lastplayed>20261128T120000</lastplayed><playcount>3</playcount></game></gameList>",
         )
         .unwrap();
-        let library = scan_library(&root);
+        let library = scan_library(&root, &seed_table(&root));
         let n64 = library.shelf("n64").expect("n64 shelf");
         assert_eq!(n64.entries.len(), 1, "the ghost must not stand");
         assert_eq!(n64.entries[0].title, "Test Kart 64");
@@ -1914,11 +2205,214 @@ mod tests {
              </ruleList>",
         )
         .unwrap();
-        let rules = find_rules(&dir);
+        let rules = esde_find_rules(&dir);
         assert!(
             rules.emulators.get("COMMENTED_EMU").is_none(),
             "a commented emulator must not resolve"
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn table_fixture() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("play-table-{}", staging_id()));
+        std::fs::create_dir_all(dir.join("roms")).unwrap();
+        let custom = dir.join("ES-DE").join("custom_systems");
+        std::fs::create_dir_all(&custom).unwrap();
+        std::fs::write(
+            custom.join("es_systems.xml"),
+            r#"<?xml version="1.0"?>
+<systemList>
+  <system>
+    <name>pcgames</name>
+    <fullname>PC Games</fullname>
+    <extension>.sh .SH</extension>
+    <command>%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
+  </system>
+  <system>
+    <name>switch</name>
+    <fullname>Nintendo Switch</fullname>
+    <extension>.nsp .xci</extension>
+    <command>/home/maxwell/.local/bin/eden -f -g %ROM%</command>
+  </system>
+  <system>
+    <name>gb</name>
+    <fullname>Game Boy</fullname>
+    <extension>.gb</extension>
+    <command>%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/gambatte_libretro.so %ROM%</command>
+  </system>
+</systemList>"#,
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn seed_preserves_every_custom_block() {
+        // The Oct 9 lesson, as a test: the seed is a transcription
+        // of the ES-DE files whole — the custom pcgames and switch
+        // blocks stand in the table with their words intact, and
+        // the standalone classes are routed direct while a bundled
+        // family stays on RetroDECK.
+        let root = table_fixture();
+        let table = seed_table(&root);
+        let pcgames = table.get("pcgames").expect("pcgames stands in the table");
+        assert!(pcgames.extensions.contains(".sh"));
+        assert!(pcgames.commands[0].contains("OS-SHELL"));
+        assert_eq!(pcgames.route, "direct");
+        let switch = table.get("switch").expect("switch stands in the table");
+        assert_eq!(switch.route, "direct");
+        assert!(switch.commands[0].contains("eden"));
+        let gb = table.get("gb").expect("gb stands in the table");
+        assert_eq!(gb.route, "retrodeck");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn table_is_seeded_once_then_owned() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = table_fixture();
+        let state = std::env::temp_dir().join(format!("play-table-state-{}", staging_id()));
+        let store = PlayStore {
+            root: Some(root.clone()),
+            state_dir: Some(state.clone()),
+            cache: Mutex::new(None),
+        };
+        let table = store.system_table().expect("table");
+        assert!(table.get("pcgames").is_some());
+        let file = state.join("play").join("systems.json");
+        assert!(file.is_file(), "the seed wrote the table file");
+        assert_eq!(
+            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "the table file is 0600"
+        );
+        // The custom file changes behind the Core's back: the
+        // owned table does NOT re-seed — the kingdom's data wins.
+        let custom = root.join("ES-DE").join("custom_systems").join("es_systems.xml");
+        let mut text = std::fs::read_to_string(&custom).unwrap();
+        text = text.replace("<name>gb</name>", "<name>gbx</name>");
+        std::fs::write(&custom, text).unwrap();
+        let table = store.system_table().expect("table again");
+        assert!(table.get("gb").is_some(), "the owned table stands");
+        assert!(table.get("gbx").is_none(), "no silent re-seed");
+        // The editing road's write lands and persists.
+        let mut def = table.get("gb").unwrap().clone();
+        def.route = "direct".to_string();
+        let updated = store.update_system(def).unwrap();
+        assert_eq!(updated.get("gb").unwrap().route, "direct");
+        let reread = store.system_table().expect("table thrice");
+        assert_eq!(reread.get("gb").unwrap().route, "direct");
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::remove_dir_all(&state).ok();
+    }
+
+    #[test]
+    fn resolver_shapes_per_class() {
+        let installed = |id: &str| matches!(id, "info.cemu.Cemu" | "dev.eden_emu.eden");
+        let rules = FindRules::default();
+        let roms = Path::new("/library/roms");
+        // PC games: the script is the launcher, spoken to bash on
+        // the host — no sandbox anywhere in the shape.
+        let dir = std::env::temp_dir().join(format!("play-plan-{}", staging_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("Portal 2.sh");
+        std::fs::write(&script, "#!/bin/bash\nexec bash \"$HOME/launch-portal2.sh\"\n").unwrap();
+        let pcgames = parse_systems(
+            "<systemList><system><name>pcgames</name><extension>.sh</extension>\
+             <command>%EMULATOR_OS-SHELL% %ROM%</command></system></systemList>",
+        );
+        match launch_plan(&pcgames[0], &rules, &script, roms, &installed).unwrap() {
+            LaunchPlan::Direct(command) => {
+                assert_eq!(command, format!("bash '{}'", script.to_string_lossy()))
+            }
+            other => panic!("pcgames must be direct, got {other:?}"),
+        }
+        // An ECWolf script naming /app/ paths keeps the sandbox.
+        let wolf = dir.join("Wolfenstein 3D.sh");
+        std::fs::write(&wolf, "#!/bin/bash\nexec /app/retrodeck/components/retroarch/bin/retroarch\n").unwrap();
+        let mut shell_rules = FindRules::default();
+        shell_rules.emulators.insert(
+            "OS-SHELL".to_string(),
+            vec![("systempath".to_string(), "sh".to_string())],
+        );
+        match launch_plan(&pcgames[0], &shell_rules, &wolf, roms, &installed).unwrap() {
+            LaunchPlan::Retrodeck(_) => {}
+            other => panic!("an /app/ script must stay retrodeck, got {other:?}"),
+        }
+        // Cemu standalone: the find rules cannot resolve CEMU on
+        // the host, so the resolver names the installed flatpak.
+        let wiiu = parse_systems(
+            "<systemList><system><name>wiiu</name><extension>.wux</extension>\
+             <command>%EMULATOR_CEMU% -g %ROM%</command></system></systemList>",
+        );
+        match launch_plan(
+            &wiiu[0],
+            &rules,
+            Path::new("/library/roms/wiiu/Game.wux"),
+            roms,
+            &installed,
+        )
+        .unwrap()
+        {
+            LaunchPlan::Direct(command) => assert_eq!(
+                command,
+                "flatpak run info.cemu.Cemu -g '/library/roms/wiiu/Game.wux'"
+            ),
+            other => panic!("wiiu must be direct, got {other:?}"),
+        }
+        // Eden: the per-machine wrapper is spoken as its own host
+        // act — the flatpak run.
+        let switch = parse_systems(
+            "<systemList><system><name>switch</name><extension>.nsp</extension>\
+             <command>/home/maxwell/.local/bin/eden -f -g %ROM%</command></system></systemList>",
+        );
+        if let Some(home) = home_dir() {
+            if home == Path::new("/home/maxwell") {
+                match launch_plan(
+                    &switch[0],
+                    &rules,
+                    Path::new("/library/roms/switch/Game.nsp"),
+                    roms,
+                    &installed,
+                )
+                .unwrap()
+                {
+                    LaunchPlan::Direct(command) => assert_eq!(
+                        command,
+                        "flatpak run dev.eden_emu.eden -f -g '/library/roms/switch/Game.nsp'"
+                    ),
+                    other => panic!("switch must be direct, got {other:?}"),
+                }
+            }
+        }
+        // A bundled family still resolves through RetroDECK.
+        let gb = parse_systems(
+            "<systemList><system><name>gb</name><extension>.gb</extension>\
+             <command>%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/gambatte_libretro.so %ROM%</command></system></systemList>",
+        );
+        let mut ra_rules = FindRules::default();
+        ra_rules.emulators.insert(
+            "RETROARCH".to_string(),
+            vec![("systempath".to_string(), "sh".to_string())],
+        );
+        ra_rules.core_paths.insert(
+            "RETROARCH".to_string(),
+            vec!["/var/config/retroarch/cores".to_string()],
+        );
+        match launch_plan(
+            &gb[0],
+            &ra_rules,
+            Path::new("/library/roms/gb/Game.gb"),
+            roms,
+            &installed,
+        )
+        .unwrap()
+        {
+            LaunchPlan::Retrodeck(command) => {
+                assert!(command.contains("gambatte_libretro.so"), "command: {command}")
+            }
+            other => panic!("gb must stay retrodeck, got {other:?}"),
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 

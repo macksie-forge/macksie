@@ -1100,6 +1100,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/mail/send"
             | "/api/v1/boards"
             | "/api/v1/play/systems"
+            | "/api/v1/play/table"
             | "/api/v1/play/launch"
             | "/api/v1/play/uploads"
             | "/api/v1/play/tray"
@@ -1168,6 +1169,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/seeds/")
         || path.starts_with("/api/v1/boards/")
         || path.starts_with("/api/v1/play/systems/")
+        || path.starts_with("/api/v1/play/table/")
         || path.starts_with("/api/v1/play/media/")
         || path.starts_with("/api/v1/play/uploads/")
         || path.starts_with("/api/v1/play/tray/")
