@@ -87,12 +87,11 @@
 //! Founder's Door, and the table prints his all-in line like
 //! anyone's.
 //!
-//! THE SUSPENSION GATE, honestly: BENEVOLENCE §3.5.6's
-//! mint-suspension has no record anywhere in the Core yet — its
-//! enforcement is Benevolence B2's, and the Table keeps no such
-//! mark to read. The eligibility check below reads its suspended
-//! set from `mint_suspended`, which returns empty today and is
-//! the one door to change the day a suspension record exists.
+//! THE SUSPENSION GATE: BENEVOLENCE §3.5.6's mint-suspension
+//! record now stands in the Benevolence store (B2), and the
+//! eligibility check below reads its suspended set through
+//! `mint_suspended` — the one door, which now reads that record
+//! at the day's close.
 
 use crate::{
     accounts::AccountsStore,
@@ -895,15 +894,13 @@ impl SplitStore {
         self.data.lock().expect("split store lock").commons.clone()
     }
 
-    /// The members under a Round Table mint-suspension today
+    /// The members under a Round Table mint-suspension at `at`
     /// (BENEVOLENCE §3.5.6): the gate the eligibility below
-    /// reads. No suspension record exists anywhere in the Core
-    /// yet — §3.5's enforcement is Benevolence B2's, and the
-    /// Table keeps no such mark — so this returns empty, and
-    /// the day a suspension record exists, this is the one door
-    /// to change.
-    fn mint_suspended(&self, _accounts: &AccountsStore) -> HashSet<String> {
-        HashSet::new()
+    /// reads. The suspension record stands in the Benevolence
+    /// store (§3.5.6, B2), and this door reads it — the set of
+    /// members whose mint stands suspended at the day's close.
+    fn mint_suspended(&self, benevolence: &BenevolenceStore, at: u64) -> HashSet<String> {
+        benevolence.mint_suspended_set_at(at)
     }
 
     /// The day's eligible weights, read at the day's close
@@ -912,6 +909,7 @@ impl SplitStore {
     fn day_weights(
         &self,
         accounts: &AccountsStore,
+        benevolence: &BenevolenceStore,
         standing_lines: &[StandingLine],
         end_unix: u64,
     ) -> (Vec<MemberWeight>, u64, u64) {
@@ -933,7 +931,7 @@ impl SplitStore {
             }
         };
 
-        let suspended = self.mint_suspended(accounts);
+        let suspended = self.mint_suspended(benevolence, end_unix);
         let roster = accounts.list_accounts();
         // A kid (§1.2, §3.4): the family class, or a family link
         // standing on the record. Kids hold no citizenship slice
@@ -1062,7 +1060,7 @@ impl SplitStore {
                 rows[index - 1].balance_sats
             };
             let (weights, kid_ridden, kid_unridden) =
-                self.day_weights(accounts, &standing_lines, end_unix);
+                self.day_weights(accounts, benevolence, &standing_lines, end_unix);
             let reserve_before: i64 =
                 data.commons.iter().map(|record| record.sats_delta()).sum();
             let inputs = DayInputs {
@@ -2104,5 +2102,103 @@ mod tests {
 
         assert!(split.record_commons_cost(-1, 0, "backwards", T_ACT).is_err());
         assert!(split.record_commons_cost(1, 1, "  ", T_ACT).is_err());
+    }
+
+    #[test]
+    fn a_mint_suspension_excludes_the_member_from_the_day_and_the_lift_restores_them() {
+        // BENEVOLENCE §3.5.6 (B2): the Split's eligibility reads
+        // the suspension record standing in the Benevolence
+        // store, at the day's close.
+        let dir = tempdir().expect("tempdir");
+        let dir = dir.path();
+        write_accrual(dir, &[("2026-11-27", 10_000)]);
+        fs::write(
+            dir.join("standing.jsonl"),
+            format!(
+                "{}\n{}\n",
+                standing_line("knight", 9, T_ACT),
+                standing_line("dame", 3, T_ACT)
+            ),
+        )
+        .expect("standing fixture");
+
+        let (split, bank, accounts, benevolence) = stores(dir);
+        activate(&accounts, "knight", T_SEED);
+        activate(&accounts, "dame", T_SEED);
+        benevolence
+            .suspend_mint("dame", "knight", "Reciprocal closes, one afternoon.", T_SEED)
+            .expect("suspend dame");
+        // The door reads the record.
+        let day_one_end = end_of_day_unix("2026-11-27").expect("day end");
+        assert!(split.mint_suspended(&benevolence, day_one_end).contains("dame"));
+        assert!(!split.mint_suspended(&benevolence, day_one_end).contains("knight"));
+
+        let divided = split
+            .catch_up(&bank, &accounts, &benevolence)
+            .expect("catch up");
+        assert_eq!(divided, 1);
+        let records = split.records();
+        let day = match &records[0] {
+            SplitRecord::Day(day) => day,
+            _ => panic!("the day stands first"),
+        };
+        assert_eq!(
+            day.eligible,
+            vec!["knight".to_string()],
+            "the suspended member takes no slice of the day"
+        );
+        assert_eq!(day.total_weight, 9, "only knight's weight stands");
+        // The table still sums: knight's share plus the named
+        // residual is the whole Members' Door.
+        let share_total: i64 = records
+            .iter()
+            .filter_map(|record| match record {
+                SplitRecord::Share(share) => Some(share.citizenship_sats + share.standing_sats),
+                _ => None,
+            })
+            .sum();
+        assert_eq!(share_total + day.residual_sats, day.members_sats);
+        assert!(records.iter().all(|record| match record {
+            SplitRecord::Share(share) => share.member == "knight",
+            _ => true,
+        }));
+
+        // The lift lands after the first day closed and before
+        // the second does: the first day stays as divided, and
+        // the second day counts dame again.
+        benevolence
+            .lift_mint_suspension("dame", "knight", 1_795_850_000)
+            .expect("lift");
+        write_accrual(dir, &[("2026-11-27", 10_000), ("2026-11-28", 20_000)]);
+        let (split2, bank2, accounts2, benevolence2) = stores(dir);
+        let day_two_end = end_of_day_unix("2026-11-28").expect("day end");
+        assert!(
+            split2.mint_suspended(&benevolence2, day_one_end).contains("dame"),
+            "the suspension stood at the first day's close"
+        );
+        assert!(
+            split2.mint_suspended(&benevolence2, day_two_end).is_empty(),
+            "and stands no longer at the second"
+        );
+        let divided = split2
+            .catch_up(&bank2, &accounts2, &benevolence2)
+            .expect("second catch up");
+        assert_eq!(divided, 1, "only the new day divides");
+        let days: Vec<DayRecord> = split2
+            .records()
+            .iter()
+            .filter_map(|record| match record {
+                SplitRecord::Day(day) => Some(day.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[0].eligible, vec!["knight".to_string()]);
+        assert_eq!(
+            days[1].eligible,
+            vec!["dame".to_string(), "knight".to_string()],
+            "lifted, dame divides again"
+        );
+        assert_eq!(days[1].total_weight, 12);
     }
 }

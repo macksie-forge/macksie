@@ -421,6 +421,234 @@ async fn benevolence_two_hands_over_http() {
     assert_eq!(status, 403, "{refusal}");
 }
 
+/// One whole Errand close over HTTP: knight offers, dame
+/// answers, knight accepts, both keys turn. Returns the
+/// completing close's answer.
+async fn close_errand_over_http(
+    client: &reqwest::Client,
+    base: &str,
+    knight: &str,
+    dame: &str,
+) -> Value {
+    let (status, card) = call(
+        client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(knight),
+        Some(json!({
+            "kind": "offer", "family": "OTHER", "gift": "time",
+            "title": "A hand with the work",
+            "words": "A hand with the work, as the card says.",
+            "band": "errand"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{card}");
+    let card_id = card["id"].as_str().expect("card id").to_string();
+    let (status, act) = call(
+        client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/answer"),
+        Some(dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{act}");
+    let act_id = act["id"].as_str().expect("act id").to_string();
+    let (status, _) = call(
+        client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/accept"),
+        Some(knight),
+        Some(json!({ "act_id": act_id })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, first) = call(
+        client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{first}");
+    assert_eq!(first["close_pending"], true);
+    let (status, closed) = call(
+        client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{closed}");
+    assert_eq!(closed["close_pending"], false);
+    closed
+}
+
+#[tokio::test]
+async fn benevolence_suspensions_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let sage = seed_invitee(dir.path(), "knight", "sage", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session, no suspensions: the roads refuse the
+    // anonymous, reading and writing alike.
+    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/suspensions", None, None).await;
+    assert_eq!(status, 401);
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/benevolence/suspend", None,
+        Some(json!({ "member": "dame", "reason": "A pattern." })),
+    )
+    .await;
+    assert_eq!(status, 401);
+
+    // A member who holds no seat cannot suspend a mint.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/benevolence/suspend", Some(&sage),
+        Some(json!({ "member": "dame", "reason": "A pattern." })),
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "Only a seated member of the Round Table can suspend a mint."
+    );
+
+    // Knight takes his seat at the Table (the seat road is
+    // voluntary), then the suspension stands.
+    let (status, seat) = call(
+        &client, base, "POST", "/api/v1/table/seat", Some(&knight),
+        Some(json!({ "sit": true })),
+    )
+    .await;
+    assert_eq!(status, 200, "{seat}");
+    let (status, suspension) = call(
+        &client, base, "POST", "/api/v1/benevolence/suspend", Some(&knight),
+        Some(json!({ "member": "dame", "reason": "Reciprocal closes, one afternoon, no witnesses." })),
+    )
+    .await;
+    assert_eq!(status, 200, "{suspension}");
+    assert_eq!(suspension["member"], "dame");
+    assert_eq!(suspension["by"], "knight");
+    assert_eq!(suspension["reason"], "Reciprocal closes, one afternoon, no witnesses.");
+    assert_eq!(suspension["standing"], true);
+    assert_eq!(suspension["lifted_by"], Value::Null);
+    assert_eq!(suspension["lifted_at"], Value::Null);
+
+    // The standing road names it for the target.
+    let (status, standing) = call(
+        &client, base, "GET", "/api/v1/benevolence/standing?member=dame", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{standing}");
+    assert_eq!(standing["mint_suspended"], true);
+    assert_eq!(standing["suspension"]["member"], "dame");
+    assert_eq!(standing["suspension"]["standing"], true);
+
+    // A close under the suspension: dame's line rests at 0
+    // while knight's mints full, and the act carries the note.
+    let closed = close_errand_over_http(&client, base, &knight, &dame).await;
+    let minted = closed["minted"].as_array().expect("minted");
+    assert_eq!(minted.len(), 2);
+    assert_eq!(minted[0]["member"], "knight");
+    assert_eq!(minted[0]["amount"], 3);
+    assert_eq!(minted[1]["member"], "dame");
+    assert_eq!(minted[1]["amount"], 0);
+    let notes = closed["act"]["mint_notes"].as_array().expect("mint notes");
+    assert_eq!(notes.len(), 2);
+    assert_eq!(notes[1]["member"], "dame");
+    assert_eq!(notes[1]["rest"], "suspension");
+    assert_eq!(notes[0]["rest"], Value::Null);
+
+    // The suspensions road lists the record, standing.
+    let (status, list) = call(
+        &client, base, "GET", "/api/v1/benevolence/suspensions", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{list}");
+    let records = list["suspensions"].as_array().expect("suspensions");
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["member"], "dame");
+    assert_eq!(records[0]["standing"], true);
+
+    // The lift, by the seat: the record stands lifted, and the
+    // standing road reads clear again.
+    let (status, lifted) = call(
+        &client, base, "POST", "/api/v1/benevolence/suspend/lift", Some(&knight),
+        Some(json!({ "member": "dame" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{lifted}");
+    assert_eq!(lifted["standing"], false);
+    assert_eq!(lifted["lifted_by"], "knight");
+    assert!(lifted["lifted_at"].as_u64().is_some(), "{lifted}");
+    let (status, standing) = call(
+        &client, base, "GET", "/api/v1/benevolence/standing?member=dame", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{standing}");
+    assert_eq!(standing["mint_suspended"], false);
+    assert_eq!(standing["suspension"], Value::Null);
+
+    // A later close mints dame again.
+    let closed = close_errand_over_http(&client, base, &knight, &dame).await;
+    let minted = closed["minted"].as_array().expect("minted");
+    assert_eq!(minted[0]["amount"], 3);
+    assert_eq!(minted[1]["amount"], 3);
+}
+
+#[tokio::test]
+async fn benevolence_pair_cap_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // Three knight<->dame Errand closes mint full, both ways.
+    for _ in 0..3 {
+        let closed = close_errand_over_http(&client, base, &knight, &dame).await;
+        let minted = closed["minted"].as_array().expect("minted");
+        assert_eq!(minted[0]["amount"], 3);
+        assert_eq!(minted[1]["amount"], 3);
+    }
+    // The fourth rests under the pair rule: both lines stand
+    // at 0, and the close answer's act carries the pair notes.
+    let closed = close_errand_over_http(&client, base, &knight, &dame).await;
+    let minted = closed["minted"].as_array().expect("minted");
+    assert_eq!(minted.len(), 2);
+    assert_eq!(minted[0]["amount"], 0);
+    assert_eq!(minted[1]["amount"], 0);
+    let notes = closed["act"]["mint_notes"].as_array().expect("mint notes");
+    assert_eq!(notes.len(), 2);
+    for note in notes {
+        assert_eq!(note["amount"], 3);
+        assert_eq!(note["minted"], 0);
+        assert_eq!(note["rest"], "pair");
+        assert!(
+            note["words"]
+                .as_str()
+                .expect("words")
+                .starts_with("Mint rested by the pair rule."),
+            "{note}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn benevolence_mine_over_http() {
     let dir = TempDir::new().expect("tempdir");

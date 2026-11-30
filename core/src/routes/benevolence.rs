@@ -26,7 +26,7 @@
 //! the build log — the Table gains a card-shaped case kind in a
 //! later slice, or the limit stands until it does.
 
-use crate::benevolence::{act_json, card_json, mine_json, standing_json};
+use crate::benevolence::{act_json, card_json, mine_json, standing_json, suspension_json};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
@@ -51,6 +51,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/benevolence/mine", get(mine))
         .route("/api/v1/benevolence/book", get(book))
         .route("/api/v1/benevolence/standing", get(standing))
+        .route("/api/v1/benevolence/suspensions", get(list_suspensions))
+        .route("/api/v1/benevolence/suspend", post(suspend_mint))
+        .route("/api/v1/benevolence/suspend/lift", post(lift_suspension))
         .with_state(state)
 }
 
@@ -360,17 +363,115 @@ async fn book(
 /// A member's Standing (§3): the total read from
 /// `standing.jsonl`, and their lines. Public by default — the
 /// ledger is the kingdom's public record of witnessed acts.
+/// The answer also names the target's mint-suspension standing
+/// at this moment (§3.5.6): `mint_suspended`, and the record
+/// itself or null.
 async fn standing(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    let (_member, _now) = member(&state, &headers)?;
+    let (_member, now) = member(&state, &headers)?;
     let target = target_member(&state, &query)?;
     let (total, lines) = state
         .benevolence
         .standing_for(&target)
         .map_err(server_error)?;
     let lines: Vec<Value> = lines.iter().map(standing_json).collect();
-    Ok(Json(json!({ "member": target, "total": total, "lines": lines })))
+    let suspension = state.benevolence.suspension_standing_at(&target, now);
+    Ok(Json(json!({
+        "member": target,
+        "total": total,
+        "lines": lines,
+        "mint_suspended": suspension.is_some(),
+        "suspension": suspension.map(|record| suspension_json(&record)),
+    })))
+}
+
+/// The member named by a request body's `member` field, read
+/// the `target_member` way: the name must stand in this house.
+fn body_target_member(state: &AppState, raw: &str) -> Result<String, ApiError> {
+    let target = raw.trim().to_lowercase();
+    if !state.accounts.member_exists(&target) {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            format!("No member named '{target}' stands in this house."),
+        ));
+    }
+    Ok(target)
+}
+
+/// The Round Table's mint suspensions (§3.5.6), newest first:
+/// the record is public, like every exercise of the Table's
+/// power.
+async fn list_suspensions(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let (_member, _now) = member(&state, &headers)?;
+    let mut suspensions = state.benevolence.suspensions().map_err(server_error)?;
+    suspensions.reverse();
+    let suspensions: Vec<Value> = suspensions.iter().map(suspension_json).collect();
+    Ok(Json(json!({ "suspensions": suspensions })))
+}
+
+#[derive(Deserialize)]
+struct SuspendRequest {
+    #[serde(default)]
+    member: String,
+    #[serde(default)]
+    reason: String,
+}
+
+/// Suspend a member's mint (§3.5.6): a seated member of the
+/// Round Table only — the seat is the caller's credential for
+/// this power, checked before the record is written.
+async fn suspend_mint(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<SuspendRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let seated = state.table.is_seated(&member).map_err(server_error)?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only a seated member of the Round Table can suspend a mint.",
+        ));
+    }
+    let target = body_target_member(&state, &request.member)?;
+    let suspension = state
+        .benevolence
+        .suspend_mint(&target, &member, &request.reason, now)
+        .map_err(bad_request)?;
+    Ok(Json(suspension_json(&suspension)))
+}
+
+#[derive(Deserialize)]
+struct LiftRequest {
+    #[serde(default)]
+    member: String,
+}
+
+/// Lift a member's mint suspension (§3.5.6): seated members of
+/// the Round Table only, as with the laying.
+async fn lift_suspension(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<LiftRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let seated = state.table.is_seated(&member).map_err(server_error)?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only a seated member of the Round Table can lift a mint suspension.",
+        ));
+    }
+    let target = body_target_member(&state, &request.member)?;
+    let suspension = state
+        .benevolence
+        .lift_mint_suspension(&target, &member, now)
+        .map_err(bad_request)?;
+    Ok(Json(suspension_json(&suspension)))
 }

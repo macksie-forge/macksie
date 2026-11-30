@@ -17,12 +17,17 @@
 //! and no other module's records carry standing: paid work's
 //! records stay scoreless (a test cross-checks that here).
 //!
-//! THE CAPS (§3.5) EXIST AS CONSTANTS ONLY in B1: the weekly mint
-//! cap and the reciprocal-pair cap are named below with their B2
-//! note. Enforcement lands in B2, when the population makes them
-//! load-bearing; B1 does not half-enforce. Sybil resistance is
-//! UNSOLVED by design (BENEVOLENCE.md §8) — the guards raise the
-//! cost of farming; no stronger claim is made anywhere here.
+//! THE CAPS (§3.5) ARE ENFORCED (B2): the weekly mint cap, the
+//! reciprocal-pair cap, the cluster discount, and the Round
+//! Table's mint suspension (§3.5.6) all stand guard at the
+//! completing close, in that order after the suspension itself.
+//! Every candidate mint still appends exactly one Standing line;
+//! a guard may rest its amount to 0 (or clamp it to the week's
+//! headroom), and every mint — rested or not — leaves a
+//! [`MintNote`] on the act saying in plain words what stood.
+//! Sybil resistance is UNSOLVED by design (BENEVOLENCE.md §8) —
+//! the guards raise the cost of farming; no stronger claim is
+//! made anywhere here.
 //!
 //! THE DAY BAND'S THIRD KEY (§7): in B1's two-person world the
 //! independent-witness rule is exercised in its honest small
@@ -59,6 +64,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::HashSet,
     io::Write,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -98,19 +104,40 @@ pub const RECEIVER_AMOUNT: u64 = 3;
 /// constraint.
 pub const WITNESS_AMOUNT: u64 = 3;
 
-/// §3.5 cap, B1 CONSTANT ONLY (B2 enforces): a member's
-/// Benevolence mint is capped per week at 99 — three Days'
-/// worth. Acts beyond the cap are recorded in the Book at full
-/// honor and zero additional mint. NOT enforced in B1.
+/// §3.5 cap, ENFORCED at the close (B2): a member's Benevolence
+/// mint is capped per rolling week at 99 — three Days' worth.
+/// Acts beyond the cap are recorded in the Book at full honor
+/// and zero additional mint; a mint that only partly fits mints
+/// the part that fits.
 pub const WEEKLY_MINT_CAP: u64 = 99;
-/// §3.5 cap, B1 CONSTANT ONLY (B2 enforces): two members closing
+/// §3.5 cap, ENFORCED at the close (B2): two members closing
 /// acts for each other mint at full weight for the first 3
-/// closes in a season; beyond that the pair's mutual closes mint
-/// zero until each has closed acts with 3 other members. NOT
-/// enforced in B1.
+/// closes; beyond that the pair's mutual closes mint zero until
+/// each has closed acts with 3 other members.
 pub const PAIR_FULL_WEIGHT_CLOSES: u64 = 3;
 /// The other-members count of the pair rule above (§3.5).
 pub const PAIR_UNLOCK_OTHER_MEMBERS: u64 = 3;
+
+/// The rolling window of the weekly cap (§3.5.3): seven days,
+/// in seconds.
+pub const WEEK_SECONDS: u64 = 604_800;
+
+/// The plain words of a mint rested by the pair rule (§3.5.2).
+pub const PAIR_REST_WORDS: &str = "Mint rested by the pair rule. Three closes for each other already stand at full weight; the mint wakes when each of you has closed acts with three other members.";
+/// The plain words of a mint rested whole at the week's cap
+/// (§3.5.3).
+pub const WEEK_FULL_REST_WORDS: &str =
+    "Mint rested at the week's cap. Ninety-nine already stand in this member's week.";
+/// The plain words of a mint rested in part at the week's cap
+/// (§3.5.3).
+pub const WEEK_PARTIAL_REST_WORDS: &str = "Mint rested in part at the week's cap of ninety-nine.";
+/// The plain words of a mint rested by a Round Table suspension
+/// (§3.5.6).
+pub const SUSPENSION_REST_WORDS: &str =
+    "Mint rested. The Round Table has suspended this member's mint pending a panel.";
+/// The plain words of a witness mint rested by the cluster
+/// discount (§3.5.4).
+pub const CLUSTER_REST_WORDS: &str = "Mint rested. The witnesses on this close are a closed circle; a stranger's witness counts, a circle's is rested.";
 
 /// The families of §2, as §2 heads them — the wire names. (The
 /// doc's §7 calls them "the ten families"; §2 heads eleven, and
@@ -376,9 +403,85 @@ pub struct Act {
     /// sorted, and the same accept always returns the same id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub talk_thread_id: Option<String>,
+    /// The §3.5 guards' record of this act's mint (B2): one
+    /// note per minted line, in mint order, recorded at the
+    /// completing close. Empty until the act closes.
+    #[serde(default)]
+    pub mint_notes: Vec<MintNote>,
+    /// The cluster discount's visibility (§3.5.4): whether the
+    /// witness graph around a Day close's named witness stood
+    /// as a closed circle, counting this act. Set only when a
+    /// named member-witness stands on a Day close; None else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub witness_cluster_closed: Option<bool>,
     pub created_at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed_at: Option<u64>,
+}
+
+/// One mint's guard record (§3.5, B2): the member and role the
+/// line was minted for, the full band `amount` it would have
+/// carried, what actually `minted`, and — when a guard rested
+/// it — which guard (`rest`: "pair" | "week" | "suspension" |
+/// "cluster") and the plain `words` the Book shows. An unrested
+/// mint carries `rest: None` and empty words.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct MintNote {
+    pub member: String,
+    pub role: String,
+    pub amount: u64,
+    pub minted: u64,
+    #[serde(default)]
+    pub rest: Option<String>,
+    #[serde(default)]
+    pub words: String,
+}
+
+pub fn mint_note_json(note: &MintNote) -> Value {
+    json!({
+        "member": note.member,
+        "role": note.role,
+        "amount": note.amount,
+        "minted": note.minted,
+        "rest": note.rest,
+        "words": note.words,
+    })
+}
+
+/// One Round Table mint suspension (§3.5.6): the Table may
+/// suspend a member's *mint* pending a panel — their Book keeps
+/// recording; the score pauses. The record stands from `at`
+/// until it is lifted (`lifted_at`); a suspension stands at
+/// time t iff `at <= t && (lifted_at is none || lifted_at > t)`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct MintSuspension {
+    pub member: String,
+    pub by: String,
+    pub reason: String,
+    pub at: u64,
+    #[serde(default)]
+    pub lifted_by: Option<String>,
+    #[serde(default)]
+    pub lifted_at: Option<u64>,
+}
+
+impl MintSuspension {
+    /// Whether this suspension stands at time `t`.
+    pub fn stands_at(&self, t: u64) -> bool {
+        self.at <= t && self.lifted_at.map(|lifted| lifted > t).unwrap_or(true)
+    }
+}
+
+pub fn suspension_json(suspension: &MintSuspension) -> Value {
+    json!({
+        "member": suspension.member,
+        "by": suspension.by,
+        "reason": suspension.reason,
+        "at": suspension.at,
+        "lifted_by": suspension.lifted_by,
+        "lifted_at": suspension.lifted_at,
+        "standing": suspension.lifted_at.is_none(),
+    })
 }
 
 pub fn act_json(act: &Act) -> Value {
@@ -397,6 +500,8 @@ pub fn act_json(act: &Act) -> Value {
         "witness": act.witness,
         "third_key_form": act.third_key_form,
         "talk_thread_id": act.talk_thread_id,
+        "mint_notes": act.mint_notes.iter().map(mint_note_json).collect::<Vec<_>>(),
+        "witness_cluster_closed": act.witness_cluster_closed,
         "created_at": act.created_at,
         "closed_at": act.closed_at,
     })
@@ -507,6 +612,116 @@ fn standing_payload(line: &StandingLine) -> String {
         prev_hash: &line.prev_hash,
     };
     serde_json::to_string(&payload).unwrap_or_default()
+}
+
+// ── The §3.5 guards' arithmetic (B2) ─────────────────────────
+//
+// The guards read the witness graph the ledger already is:
+// prior Standing lines, grouped by act (one act's lines are
+// consecutive, in ledger order). Participants of an act are the
+// union of its lines' members and their witness lists.
+
+/// Prior lines grouped by act, in ledger order.
+fn act_groups<'a>(lines: &'a [StandingLine]) -> Vec<Vec<&'a StandingLine>> {
+    let mut groups: Vec<Vec<&StandingLine>> = Vec::new();
+    for line in lines {
+        match groups.last_mut() {
+            Some(group) if group.first().map(|first| first.act_id.as_str()) == Some(line.act_id.as_str()) => {
+                group.push(line)
+            }
+            _ => groups.push(vec![line]),
+        }
+    }
+    groups
+}
+
+/// One act's participants: every name its lines carry, as a
+/// member or in a witness list.
+fn group_participants(group: &[&StandingLine]) -> HashSet<String> {
+    let mut participants = HashSet::new();
+    for line in group {
+        participants.insert(line.member.clone());
+        for witness in &line.witnesses {
+            participants.insert(witness.clone());
+        }
+    }
+    participants
+}
+
+/// A member's partners across the grouped prior acts: everyone
+/// who stands in an act the member stands in, minus the member.
+fn partners_of(groups: &[Vec<&StandingLine>], member: &str) -> HashSet<String> {
+    let mut partners = HashSet::new();
+    for group in groups {
+        let participants = group_participants(group);
+        if participants.iter().any(|name| name == member) {
+            partners.extend(participants);
+        }
+    }
+    partners.remove(member);
+    partners
+}
+
+/// The reciprocal-pair rule (§3.5.2), replayed over the prior
+/// ledger for the pair {a, b}: the pair's mutual closes mint at
+/// full weight for the first [`PAIR_FULL_WEIGHT_CLOSES`]; beyond
+/// that the pair is capped until each side has closed acts with
+/// [`PAIR_UNLOCK_OTHER_MEMBERS`] other members, which wakes the
+/// mint again. True when the pair stands rested for a new close.
+fn pair_is_rested(prior: &[StandingLine], a: &str, b: &str) -> bool {
+    let groups = act_groups(prior);
+    let mut capped = false;
+    let mut full_used: u64 = 0;
+    let mut others_a: HashSet<String> = HashSet::new();
+    let mut others_b: HashSet<String> = HashSet::new();
+    let unlocked = |others_a: &HashSet<String>, others_b: &HashSet<String>| {
+        others_a.len() as u64 >= PAIR_UNLOCK_OTHER_MEMBERS
+            && others_b.len() as u64 >= PAIR_UNLOCK_OTHER_MEMBERS
+    };
+    for group in &groups {
+        let mut pair_names: HashSet<&str> = HashSet::new();
+        for line in group.iter() {
+            if line.role == "helper" || line.role == "receiver" {
+                pair_names.insert(line.member.as_str());
+            }
+        }
+        let mutual = pair_names.len() == 2 && pair_names.contains(a) && pair_names.contains(b);
+        let participants = group_participants(group);
+        if mutual {
+            if capped && unlocked(&others_a, &others_b) {
+                capped = false;
+                full_used = 0;
+                others_a.clear();
+                others_b.clear();
+            }
+            if !capped {
+                full_used += 1;
+                if full_used == PAIR_FULL_WEIGHT_CLOSES {
+                    capped = true;
+                    others_a.clear();
+                    others_b.clear();
+                }
+            }
+        } else if capped {
+            if participants.iter().any(|name| name == a) {
+                others_a.extend(
+                    participants
+                        .iter()
+                        .filter(|name| name.as_str() != a && name.as_str() != b)
+                        .cloned(),
+                );
+            }
+            if participants.iter().any(|name| name == b) {
+                others_b.extend(
+                    participants
+                        .iter()
+                        .filter(|name| name.as_str() != a && name.as_str() != b)
+                        .cloned(),
+                );
+            }
+        }
+    }
+    capped && !unlocked(&others_a, &others_b)
 }
 
 /// Verify a Standing chain as it stands, over the reused pair.
@@ -679,6 +894,11 @@ struct BenevolenceData {
     acts: Vec<Act>,
     #[serde(default = "default_boards")]
     boards: Vec<BoardRecord>,
+    /// The Round Table's mint suspensions (§3.5.6), in the
+    /// order they were laid. Serde-defaulted: a store written
+    /// before B2 loads with none standing.
+    #[serde(default)]
+    suspensions: Vec<MintSuspension>,
 }
 
 struct BenevolenceInner {
@@ -1030,6 +1250,8 @@ impl BenevolenceStore {
             witness: None,
             third_key_form: None,
             talk_thread_id: None,
+            mint_notes: Vec::new(),
+            witness_cluster_closed: None,
             created_at: now,
             closed_at: None,
         };
@@ -1276,9 +1498,12 @@ impl BenevolenceStore {
             }
         }
         // The mint (§3.3) — helper the band, receiver 3, and a
-        // named member-witness 3. The §3.5 caps stand as
-        // constants above; B2 enforces them, B1 does not
-        // half-enforce.
+        // named member-witness 3 — under the §3.5 guards (B2),
+        // applied per candidate in their order: suspension,
+        // pair, cluster, week. The first guard that rests a mint
+        // decides its note; every candidate still appends
+        // exactly one line, its amount rested to 0 or clamped,
+        // and every line leaves its note on the act.
         let mut mints: Vec<(String, u64, String)> = vec![
             (
                 act.helper.clone(),
@@ -1287,16 +1512,132 @@ impl BenevolenceStore {
             ),
             (act.receiver.clone(), RECEIVER_AMOUNT, "receiver".to_string()),
         ];
+        let mut witness_candidate: Option<String> = None;
         if let (Some(name), Some(_)) = (&witness_name, &third_key_form) {
             if name != &act.helper
                 && name != &act.receiver
                 && accounts.member_exists(name)
             {
                 mints.push((name.clone(), WITNESS_AMOUNT, "witness".to_string()));
+                witness_candidate = Some(name.clone());
             }
         }
+        // The guards' facts, all read from the PRIOR ledger —
+        // this close's lines are not yet in it.
+        let prior: Vec<StandingLine> = inner.standing.clone();
+        let prior_groups = act_groups(&prior);
+        let suspended_now: HashSet<String> = inner
+            .data
+            .suspensions
+            .iter()
+            .filter(|suspension| suspension.stands_at(now))
+            .map(|suspension| suspension.member.clone())
+            .collect();
+        let pair_rested = pair_is_rested(&prior, &act.helper, &act.receiver);
+        // The cluster discount (§3.5.4), for the witness line:
+        // the trio's prior witness graph is a closed circle and
+        // the witness is established in it.
+        let ring_discount = match &witness_candidate {
+            Some(witness) => {
+                let trio: HashSet<&str> = [
+                    act.helper.as_str(),
+                    act.receiver.as_str(),
+                    witness.as_str(),
+                ]
+                .into_iter()
+                .collect();
+                let closed_prior = [&act.helper, &act.receiver, witness].iter().all(|member| {
+                    partners_of(&prior_groups, member)
+                        .iter()
+                        .all(|partner| trio.contains(partner.as_str()))
+                });
+                let established = prior.iter().any(|line| {
+                    line.member == *witness || line.witnesses.contains(witness)
+                });
+                closed_prior && established
+            }
+            None => false,
+        };
+        // The cluster's visibility (§3.5.4), stored on the act
+        // whenever a named member-witness stands on a Day close:
+        // every participant's partners INCLUDING this act stay
+        // inside the trio, and at least one prior act already
+        // joins two or more of the trio.
+        let witness_cluster_closed = if act.band == Band::Day {
+            witness_name.as_ref().map(|witness| {
+                let trio: HashSet<&str> = [
+                    act.helper.as_str(),
+                    act.receiver.as_str(),
+                    witness.as_str(),
+                ]
+                .into_iter()
+                .collect();
+                let closed_including = trio.iter().all(|member| {
+                    let mut partners = partners_of(&prior_groups, member);
+                    partners.extend(
+                        trio.iter()
+                            .filter(|other| *other != member)
+                            .map(|other| other.to_string()),
+                    );
+                    partners
+                        .iter()
+                        .all(|partner| trio.contains(partner.as_str()))
+                });
+                let prior_joins = prior_groups.iter().any(|group| {
+                    group_participants(group)
+                        .iter()
+                        .filter(|name| trio.contains(name.as_str()))
+                        .count()
+                        >= 2
+                });
+                closed_including && prior_joins
+            })
+        } else {
+            None
+        };
+        // The week's standing sums (§3.5.3): amounts on lines
+        // closed in (now - 604800, now], before this close.
+        let week_floor = now.saturating_sub(WEEK_SECONDS);
+        let mut week_base: std::collections::HashMap<String, u64> =
+            std::collections::HashMap::new();
+        for line in &prior {
+            if line.closed_at > week_floor && line.closed_at <= now {
+                *week_base.entry(line.member.clone()).or_default() += line.amount;
+            }
+        }
+        let mut decided: std::collections::HashMap<String, u64> =
+            std::collections::HashMap::new();
+        let mut mint_notes: Vec<MintNote> = Vec::new();
         let mut minted: Vec<StandingLine> = Vec::new();
         for (member, amount, role) in mints {
+            let (minted_amount, rest, words): (u64, Option<&str>, &str) =
+                if suspended_now.contains(&member) {
+                    (0, Some("suspension"), SUSPENSION_REST_WORDS)
+                } else if (role == "helper" || role == "receiver") && pair_rested {
+                    (0, Some("pair"), PAIR_REST_WORDS)
+                } else if role == "witness" && ring_discount {
+                    (0, Some("cluster"), CLUSTER_REST_WORDS)
+                } else {
+                    let used = week_base.get(&member).copied().unwrap_or(0)
+                        + decided.get(&member).copied().unwrap_or(0);
+                    let headroom = WEEKLY_MINT_CAP as i64 - used as i64;
+                    if headroom <= 0 {
+                        (0, Some("week"), WEEK_FULL_REST_WORDS)
+                    } else if amount > headroom as u64 {
+                        (headroom as u64, Some("week"), WEEK_PARTIAL_REST_WORDS)
+                    } else {
+                        (amount, None, "")
+                    }
+                };
+            *decided.entry(member.clone()).or_default() += minted_amount;
+            mint_notes.push(MintNote {
+                member: member.clone(),
+                role: role.clone(),
+                amount,
+                minted: minted_amount,
+                rest: rest.map(str::to_string),
+                words: words.to_string(),
+            });
             let prev_hash = inner
                 .standing
                 .last()
@@ -1306,7 +1647,7 @@ impl BenevolenceStore {
                 id: Uuid::new_v4().to_string(),
                 act_id: act.id.clone(),
                 member,
-                amount,
+                amount: minted_amount,
                 band: act.band.as_str().to_string(),
                 role,
                 witnesses: witnesses.clone(),
@@ -1326,6 +1667,10 @@ impl BenevolenceStore {
             act.close_keys = keys;
             act.witness = witness_name.clone();
             act.third_key_form = third_key_form;
+            act.mint_notes = mint_notes;
+            if witness_cluster_closed.is_some() {
+                act.witness_cluster_closed = witness_cluster_closed;
+            }
             act.closed_at = Some(now);
         }
         if let Some(card) = inner
@@ -1429,6 +1774,116 @@ impl BenevolenceStore {
         let total: u64 = lines.iter().map(|line| line.amount).sum();
         lines.reverse();
         Ok((total, lines))
+    }
+
+    /// Lay a mint suspension (§3.5.6): the Round Table suspends
+    /// a member's mint pending a panel. A suspension names the
+    /// pattern it answers — an empty reason refuses — and one
+    /// member's mint cannot stand suspended twice.
+    pub fn suspend_mint(
+        &self,
+        member: &str,
+        by: &str,
+        reason: &str,
+        now: u64,
+    ) -> AppResult<MintSuspension> {
+        let member = normalize(member);
+        let by = normalize(by);
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return Err("A suspension names the pattern it answers.".to_string());
+        }
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        if inner
+            .data
+            .suspensions
+            .iter()
+            .any(|suspension| suspension.member == member && suspension.lifted_at.is_none())
+        {
+            return Err("That member's mint already stands suspended.".to_string());
+        }
+        let suspension = MintSuspension {
+            member,
+            by,
+            reason,
+            at: now,
+            lifted_by: None,
+            lifted_at: None,
+        };
+        inner.data.suspensions.push(suspension.clone());
+        self.save(&inner.data)?;
+        Ok(suspension)
+    }
+
+    /// Lift the mint suspension standing on a member (§3.5.6).
+    /// The record stays — lifted, named, and timed — it simply
+    /// stops standing.
+    pub fn lift_mint_suspension(
+        &self,
+        member: &str,
+        by: &str,
+        now: u64,
+    ) -> AppResult<MintSuspension> {
+        let member = normalize(member);
+        let by = normalize(by);
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let suspension = inner
+            .data
+            .suspensions
+            .iter_mut()
+            .find(|suspension| suspension.member == member && suspension.lifted_at.is_none())
+            .ok_or_else(|| "No mint suspension stands on that member.".to_string())?;
+        suspension.lifted_by = Some(by);
+        suspension.lifted_at = Some(now);
+        let suspension = suspension.clone();
+        self.save(&inner.data)?;
+        Ok(suspension)
+    }
+
+    /// Every mint suspension on the record, in the order they
+    /// were laid (§3.5.6).
+    pub fn suspensions(&self) -> AppResult<Vec<MintSuspension>> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        Ok(inner.data.suspensions.clone())
+    }
+
+    /// The suspension standing on a member at time `at`, if one
+    /// stands then: laid at or before `at`, and not lifted at or
+    /// before `at`.
+    pub fn suspension_standing_at(&self, member: &str, at: u64) -> Option<MintSuspension> {
+        let member = normalize(member);
+        let inner = self.inner.lock().ok()?;
+        inner
+            .data
+            .suspensions
+            .iter()
+            .find(|suspension| suspension.member == member && suspension.stands_at(at))
+            .cloned()
+    }
+
+    /// The members whose mint stands suspended at time `at`
+    /// (§3.5.6) — the set the guards at the close and the
+    /// Split's eligibility both read.
+    pub fn mint_suspended_set_at(&self, at: u64) -> HashSet<String> {
+        let Ok(inner) = self.inner.lock() else {
+            return HashSet::new();
+        };
+        inner
+            .data
+            .suspensions
+            .iter()
+            .filter(|suspension| suspension.stands_at(at))
+            .map(|suspension| suspension.member.clone())
+            .collect()
     }
 
     /// Every Standing line, in chain order.
@@ -1943,7 +2398,8 @@ mod tests {
 
     #[test]
     fn the_caps_stand_as_constants_for_b2() {
-        // §3.5 in B1: named, not enforced (see the module doc).
+        // §3.5's numbers, unchanged from B1 — B2 enforces them
+        // (see the module doc and the guard tests above).
         assert_eq!(WEEKLY_MINT_CAP, 99);
         assert_eq!(PAIR_FULL_WEIGHT_CLOSES, 3);
         assert_eq!(PAIR_UNLOCK_OTHER_MEMBERS, 3);
@@ -2053,6 +2509,291 @@ mod tests {
         store.withdraw(&accounts, "knight", &card.id, 120).expect("withdraw");
         assert!(store.mine_for("knight").expect("mine").is_empty());
         assert!(store.mine_for("dame").expect("mine").is_empty());
+    }
+
+    /// Drive one whole act at one moment: `helper` offers,
+    /// `receiver` answers, both keys turn at `now`. Returns the
+    /// closed act and the lines the completing close minted.
+    fn close_full(
+        store: &BenevolenceStore,
+        accounts: &AccountsStore,
+        helper: &str,
+        receiver: &str,
+        band: &str,
+        witness: Option<&str>,
+        now: u64,
+    ) -> (Act, Vec<StandingLine>) {
+        let card = store
+            .create_card(
+                accounts,
+                helper,
+                None,
+                "offer",
+                "OTHER",
+                "time",
+                "A hand with the work",
+                "A hand with the work, as the card says.",
+                band,
+                now,
+            )
+            .expect("card");
+        let act = store.answer(accounts, receiver, &card.id, now).expect("answer");
+        store
+            .accept(accounts, helper, &card.id, Some(&act.id), now)
+            .expect("accept");
+        let first = store
+            .close_act(accounts, helper, &act.id, witness, now)
+            .expect("first key");
+        assert!(first.minted.is_empty(), "the first key mints nothing");
+        let second = store
+            .close_act(accounts, receiver, &act.id, None, now)
+            .expect("second key");
+        (second.act, second.minted)
+    }
+
+    fn note_for<'a>(act: &'a Act, member: &str) -> &'a MintNote {
+        act.mint_notes
+            .iter()
+            .find(|note| note.member == member)
+            .expect("a note for the member")
+    }
+
+    #[test]
+    fn the_pair_cap_rests_the_fourth_mutual_close_and_wakes_after_three_others_each() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage", "rue", "ash"]);
+        let (_s, store) = store();
+        // Three knight<->dame Errands mint full, both ways.
+        for index in 0..3 {
+            let (_act, minted) = close_full(
+                &store, &accounts, "knight", "dame", "errand", None, 1_000 + index * 100,
+            );
+            assert_eq!(minted[0].amount, 3, "close {} helper full", index + 1);
+            assert_eq!(minted[1].amount, 3, "close {} receiver full", index + 1);
+        }
+        // The fourth mints 0/0 under the pair rule — and the act
+        // still closes and stands in both Books.
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "errand", None, 2_000);
+        assert_eq!(minted.len(), 2, "every candidate still appends its line");
+        assert_eq!(minted[0].amount, 0);
+        assert_eq!(minted[1].amount, 0);
+        assert_eq!(act.state, ActState::Closed);
+        for member in ["knight", "dame"] {
+            let note = note_for(&act, member);
+            assert_eq!(note.amount, 3, "the note carries the full band amount");
+            assert_eq!(note.minted, 0);
+            assert_eq!(note.rest.as_deref(), Some("pair"));
+            assert_eq!(note.words, PAIR_REST_WORDS);
+        }
+        assert_eq!(store.book_for("knight").expect("book").len(), 4);
+        assert_eq!(store.book_for("dame").expect("book").len(), 4);
+        // Each closes Errands with three other members.
+        for (index, other) in ["sage", "rue", "ash"].iter().enumerate() {
+            close_full(&store, &accounts, "knight", other, "errand", None, 3_000 + index as u64 * 100);
+            close_full(&store, &accounts, "dame", other, "errand", None, 4_000 + index as u64 * 100);
+        }
+        // The pair's mint wakes: the next mutual close is full.
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "errand", None, 5_000);
+        assert_eq!(minted[0].amount, 3);
+        assert_eq!(minted[1].amount, 3);
+        for member in ["knight", "dame"] {
+            let note = note_for(&act, member);
+            assert_eq!(note.rest, None);
+            assert_eq!(note.words, "");
+        }
+    }
+
+    #[test]
+    fn the_weekly_cap_rests_a_full_week_and_clamps_a_part_week() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage", "rue", "ash"]);
+        let (_s, store1) = store();
+        // Knight helps three Days for three different partners:
+        // 33 + 33 + 33 = 99, the week's whole cap.
+        for (index, partner) in ["dame", "sage", "rue"].iter().enumerate() {
+            let (_act, minted) = close_full(
+                &store1, &accounts, "knight", partner, "day", None, 10_000 + index as u64 * 100,
+            );
+            assert_eq!(minted[0].amount, 33);
+        }
+        // A fourth close in the week: knight's mint rests whole.
+        let (act, minted) = close_full(&store1, &accounts, "knight", "ash", "errand", None, 20_000);
+        assert_eq!(minted[0].member, "knight");
+        assert_eq!(minted[0].amount, 0);
+        assert_eq!(minted[1].amount, 3, "the receiver's own week is fresh");
+        let note = note_for(&act, "knight");
+        assert_eq!(note.rest.as_deref(), Some("week"));
+        assert_eq!(note.words, WEEK_FULL_REST_WORDS);
+
+        // A separate store, the partial shape: knight's week
+        // stands at 96 (33+33+9+9+9+3 across rotating partners),
+        // so a Task's 9 clamps to the 3 of headroom left.
+        let (_a2, accounts2) = accounts_with(&["knight", "dame", "sage", "rue", "ash"]);
+        let (_s2, store2) = store();
+        let plan: [(&str, &str); 6] = [
+            ("dame", "day"),
+            ("sage", "day"),
+            ("rue", "task"),
+            ("ash", "task"),
+            ("sage", "task"),
+            ("rue", "errand"),
+        ];
+        for (index, (partner, band)) in plan.iter().enumerate() {
+            close_full(&store2, &accounts2, "knight", partner, band, None, 10_000 + index as u64 * 100);
+        }
+        let (knight_total, _) = store2.standing_for("knight").expect("standing");
+        assert_eq!(knight_total, 96);
+        let (act, minted) = close_full(&store2, &accounts2, "knight", "ash", "task", None, 20_000);
+        assert_eq!(minted[0].amount, 3, "exactly the headroom mints");
+        let note = note_for(&act, "knight");
+        assert_eq!(note.amount, 9);
+        assert_eq!(note.minted, 3);
+        assert_eq!(note.rest.as_deref(), Some("week"));
+        assert_eq!(note.words, WEEK_PARTIAL_REST_WORDS);
+
+        // The window rolls: a close eight days after the first
+        // mints full again.
+        let (_a3, accounts3) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s3, store3) = store();
+        close_full(&store3, &accounts3, "knight", "dame", "day", None, 10_000);
+        let (_act, minted) = close_full(
+            &store3,
+            &accounts3,
+            "knight",
+            "sage",
+            "day",
+            None,
+            10_000 + 8 * 86_400,
+        );
+        assert_eq!(minted[0].amount, 33, "the first Day has rolled out of the week");
+    }
+
+    #[test]
+    fn a_mint_suspension_rests_the_mint_and_lifts_clean() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        // The refusals, in their exact sentences.
+        let err = store
+            .suspend_mint("dame", "knight", "  ", 900)
+            .unwrap_err();
+        assert_eq!(err, "A suspension names the pattern it answers.");
+        let err = store
+            .lift_mint_suspension("dame", "knight", 900)
+            .unwrap_err();
+        assert_eq!(err, "No mint suspension stands on that member.");
+
+        let record = store
+            .suspend_mint("dame", "knight", "Reciprocal closes, one afternoon, no witnesses.", 1_000)
+            .expect("suspend");
+        assert_eq!(record.member, "dame");
+        assert_eq!(record.by, "knight");
+        assert_eq!(record.at, 1_000);
+        assert_eq!(record.lifted_at, None);
+        let view = suspension_json(&record);
+        assert_eq!(view["standing"], json!(true));
+        assert_eq!(view["lifted_by"], Value::Null);
+        let err = store
+            .suspend_mint("dame", "knight", "Again.", 1_100)
+            .unwrap_err();
+        assert_eq!(err, "That member's mint already stands suspended.");
+        assert_eq!(store.suspensions().expect("suspensions").len(), 1);
+
+        // The set honors the record's own times.
+        assert!(store.mint_suspended_set_at(999).is_empty(), "before it was laid");
+        assert!(store.mint_suspended_set_at(1_500).contains("dame"), "while it stands");
+        assert!(store.suspension_standing_at("dame", 999).is_none());
+        assert!(store.suspension_standing_at("dame", 1_500).is_some());
+
+        // A close under the suspension: dame's line rests at 0,
+        // knight's mints full, and both lines still append.
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "errand", None, 2_000);
+        assert_eq!(minted.len(), 2);
+        assert_eq!(minted[0].amount, 3, "knight mints full");
+        assert_eq!(minted[1].amount, 0, "dame's mint rests");
+        let note = note_for(&act, "dame");
+        assert_eq!(note.rest.as_deref(), Some("suspension"));
+        assert_eq!(note.words, SUSPENSION_REST_WORDS);
+        assert_eq!(note_for(&act, "knight").rest, None);
+
+        // The lift: the record stands lifted, the set empties
+        // after it — and still reads standing before it.
+        let lifted = store
+            .lift_mint_suspension("dame", "knight", 2_500)
+            .expect("lift");
+        assert_eq!(lifted.lifted_by.as_deref(), Some("knight"));
+        assert_eq!(lifted.lifted_at, Some(2_500));
+        assert_eq!(suspension_json(&lifted)["standing"], json!(false));
+        assert!(store.mint_suspended_set_at(2_000).contains("dame"), "it stood then");
+        assert!(store.mint_suspended_set_at(3_000).is_empty(), "and stands no longer");
+        let err = store
+            .lift_mint_suspension("dame", "knight", 2_600)
+            .unwrap_err();
+        assert_eq!(err, "No mint suspension stands on that member.");
+
+        // The next close mints dame again.
+        let (_act, minted) = close_full(&store, &accounts, "knight", "dame", "errand", None, 3_000);
+        assert_eq!(minted[1].amount, 3);
+    }
+
+    #[test]
+    fn the_cluster_discount_rests_a_ring_witness_and_counts_a_stranger() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage", "rue"]);
+        let (_s, store) = store();
+        // Sage is new: her first witness counts, and with no
+        // prior act joining the trio the circle does not read
+        // closed.
+        let (act, minted) = close_full(
+            &store, &accounts, "knight", "dame", "day", Some("sage"), 10_000,
+        );
+        assert_eq!(minted.len(), 3);
+        assert_eq!(minted[2].member, "sage");
+        assert_eq!(minted[2].amount, 3, "a new witness counts");
+        assert_eq!(act.witness_cluster_closed, Some(false));
+        // The same trio again: sage's graph is now a closed
+        // circle of three, and her witness mint rests.
+        let (act, minted) = close_full(
+            &store, &accounts, "knight", "dame", "day", Some("sage"), 20_000,
+        );
+        assert_eq!(minted[2].member, "sage");
+        assert_eq!(minted[2].amount, 0);
+        let note = note_for(&act, "sage");
+        assert_eq!(note.rest.as_deref(), Some("cluster"));
+        assert_eq!(note.words, CLUSTER_REST_WORDS);
+        assert_eq!(act.witness_cluster_closed, Some(true));
+        // A stranger to the circle: rue closes an Errand with
+        // knight, then witnesses a knight+dame Day. Knight's
+        // graph reaches outside the trio (to sage), so rue's
+        // witness counts in full.
+        close_full(&store, &accounts, "rue", "knight", "errand", None, 30_000);
+        let (act, minted) = close_full(
+            &store, &accounts, "knight", "dame", "day", Some("rue"), 40_000,
+        );
+        assert_eq!(minted[2].member, "rue");
+        assert_eq!(minted[2].amount, 3, "a stranger's witness counts");
+        assert_eq!(note_for(&act, "rue").rest, None);
+        assert_eq!(act.witness_cluster_closed, Some(false));
+    }
+
+    #[test]
+    fn an_old_shape_store_loads_with_no_suspensions_and_no_notes() {
+        // A benevolence.json written before B2: no suspensions
+        // field, an act with no mint_notes and no
+        // witness_cluster_closed, and no standing file at all.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("benevolence.json");
+        std::fs::write(
+            &path,
+            r#"{"cards":[],"acts":[{"id":"act-1","card_id":"card-1","title":"Brakes","family":"WHEELS","band":"task","answerer":"dame","helper":"knight","receiver":"dame","state":"closed","created_at":100,"closed_at":140}],"boards":[]}"#,
+        )
+        .expect("write old shape");
+        let store = BenevolenceStore::load_from_paths(path, dir.path().join("standing.jsonl"))
+            .expect("load");
+        assert!(store.suspensions().expect("suspensions").is_empty());
+        assert!(store.mint_suspended_set_at(200).is_empty());
+        let act = store.act_by_id("act-1").expect("act").expect("act stands");
+        assert!(act.mint_notes.is_empty());
+        assert_eq!(act.witness_cluster_closed, None);
+        let view = act_json(&act);
+        assert_eq!(view["mint_notes"], json!([]));
+        assert_eq!(view["witness_cluster_closed"], Value::Null);
     }
 
     #[test]

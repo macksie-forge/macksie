@@ -1216,6 +1216,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/benevolence/book"
             | "/api/v1/benevolence/mine"
             | "/api/v1/benevolence/standing"
+            | "/api/v1/benevolence/suspensions"
+            | "/api/v1/benevolence/suspend"
+            | "/api/v1/benevolence/suspend/lift"
             | "/api/v1/places/tree"
             | "/api/v1/places/mine"
             | "/api/v1/places/declare"
@@ -1383,8 +1386,11 @@ fn is_auth_exempt(path: &str) -> bool {
 /// - `/api/v1/play/kart` — the Kingdom Kart board road, a
 ///   member-session reading face inside `routes::play`, exact.
 /// - `/api/v1/benevolence/boards`, `/api/v1/benevolence/cards`,
-///   `/api/v1/benevolence/book`, `/api/v1/benevolence/mine`, and
-///   `/api/v1/benevolence/standing`
+///   `/api/v1/benevolence/book`, `/api/v1/benevolence/mine`,
+///   `/api/v1/benevolence/standing`,
+///   `/api/v1/benevolence/suspensions`,
+///   `/api/v1/benevolence/suspend`, and
+///   `/api/v1/benevolence/suspend/lift`
 ///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
 ///   resolves the member from the accounts access token and acts
 ///   only as that member (see `routes::benevolence`), so these
@@ -2402,6 +2408,9 @@ mod tests {
             "/api/v1/benevolence/book",
             "/api/v1/benevolence/mine",
             "/api/v1/benevolence/standing",
+            "/api/v1/benevolence/suspensions",
+            "/api/v1/benevolence/suspend",
+            "/api/v1/benevolence/suspend/lift",
             "/api/v1/places/tree",
             "/api/v1/places/mine",
             "/api/v1/places/declare",
