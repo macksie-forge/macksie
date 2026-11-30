@@ -1102,6 +1102,18 @@ fn dim_reason(
             "This shelf waits on its BIOS — {missing} is not on this desk."
         ));
     }
+    // CD-i truth: same_cdi's machine ROMs live INSIDE the
+    // cdimono1.zip set, so a filename check on the bios tree cannot
+    // speak for it — the set can stand there holding another core
+    // generation's ROMs while the servo and slave chips this core
+    // loads are absent. Look inside the set (see cdimono1_missing).
+    if def.name == "cdimono1" {
+        if let Some(missing) = cdimono1_missing(root) {
+            return Some(format!(
+                "This shelf waits on its BIOS — {missing} is not on this desk."
+            ));
+        }
+    }
     if def.name == "pcgames" {
         return pcgames_dim_reason(root, entry);
     }
@@ -1198,6 +1210,9 @@ fn bios_missing(system: &str, bios: &HashSet<String>) -> Option<String> {
             ("dc_boot.bin", &["dc_boot.bin"]),
             ("dc_flash.bin", &["dc_flash.bin"]),
         ],
+        // O2EM loads exactly this one file for Odyssey2 content
+        // (its own log: "Error loading BIOS ROM (…/bios/o2rom.bin)").
+        "odyssey2" => &[("o2rom.bin", &["o2rom.bin"])],
         "psx" => &[("a PlayStation BIOS", &["scph*.bin"])],
         "ps2" => &[("a PlayStation 2 BIOS", &["*.bin"])],
         "segacd" => &[("a Sega CD BIOS", &["bios_cd_*.bin"])],
@@ -1221,6 +1236,127 @@ fn bios_missing(system: &str, bios: &HashSet<String>) -> Option<String> {
         }
     }
     None
+}
+
+/// The two machine ROMs the installed same_cdi core names when
+/// they are absent (its own words, 2026-11-30, megadesk: both
+/// "NOT FOUND (tried in cdimono1)" followed by "Fatal error:
+/// Required files are missing, the machine cannot be run."). The
+/// third file it mentions, vmpega.rom, is OPTIONAL and never dims.
+const CDI_SERVO_ROM: &str =
+    "zx405037p__cdi_servo_2.1__b43t__llek9215.mc68hc705c8a_withtestrom.7201";
+const CDI_SLAVE_ROM: &str =
+    "zx405042p__cdi_slave_2.0__b43t__zzmk9213.mc68hc705c8a_withtestrom.7206";
+
+/// What the cdimono1 machine set on this desk is missing — or
+/// `None`, and same_cdi would find its machine ROMs. The core
+/// looks for the set (MAME-style) as `cdimono1.zip` or a loose
+/// `cdimono1/` folder in the places this library keeps it: the
+/// bios folder itself, the core's own firmware path under it
+/// (`same_cdi/bios/`, per the core's .info), and beside the shelf's
+/// content. Presence is judged by the set's CONTENTS: an entry
+/// whose name carries the servo chip's name, and one for the
+/// slave's. An archive that holds only the older cdi200/cdi220b
+/// pair — what this library's set holds today — fails truthfully.
+fn cdimono1_missing(root: &Path) -> Option<String> {
+    let bios = root.join("bios");
+    let shelf = root.join("roms").join("cdimono1");
+    let archives = [
+        bios.join("cdimono1.zip"),
+        bios.join("same_cdi").join("bios").join("cdimono1.zip"),
+        shelf.join("cdimono1.zip"),
+    ];
+    let folders = [
+        bios.join("cdimono1"),
+        bios.join("same_cdi").join("bios").join("cdimono1"),
+        shelf.join("cdimono1"),
+    ];
+    let mut names: HashSet<String> = HashSet::new();
+    let mut any_set = false;
+    for archive in &archives {
+        if archive.is_file() {
+            any_set = true;
+            names.extend(zip_entry_names(archive));
+        }
+    }
+    for folder in &folders {
+        if folder.is_dir() {
+            any_set = true;
+            if let Ok(read) = std::fs::read_dir(folder) {
+                for entry in read.flatten() {
+                    if let Some(name) = entry.path().file_name() {
+                        names.insert(name.to_string_lossy().to_lowercase());
+                    }
+                }
+            }
+        }
+    }
+    if !any_set {
+        return Some("cdimono1.zip".to_string());
+    }
+    let holds = |chip: &str| {
+        names.iter().any(|name| {
+            name.rsplit('/').next().unwrap_or(name).contains(chip)
+        })
+    };
+    if !holds("cdi_servo") {
+        return Some(CDI_SERVO_ROM.to_string());
+    }
+    if !holds("cdi_slave") {
+        return Some(CDI_SLAVE_ROM.to_string());
+    }
+    None
+}
+
+/// The entry names inside a zip archive, lowercased, read from its
+/// central directory (names only — nothing is decompressed). An
+/// unreadable or malformed archive yields no names, so a set built
+/// on it fails its presence check rather than passing on a guess.
+fn zip_entry_names(path: &Path) -> HashSet<String> {
+    let mut names = HashSet::new();
+    let Ok(data) = std::fs::read(path) else {
+        return names;
+    };
+    // End-of-central-directory record: "PK\x05\x06", a 22-byte
+    // fixed part plus an optional comment of up to 64 KiB.
+    if data.len() < 22 {
+        return names;
+    }
+    let scan_from = data.len().saturating_sub(22 + 65_536);
+    let mut eocd = None;
+    for i in (scan_from..=data.len() - 22).rev() {
+        if &data[i..i + 4] == b"PK\x05\x06" {
+            eocd = Some(i);
+            break;
+        }
+    }
+    let Some(eocd) = eocd else { return names };
+    let count = u16::from_le_bytes([data[eocd + 10], data[eocd + 11]]) as usize;
+    let mut pos = u32::from_le_bytes([
+        data[eocd + 16],
+        data[eocd + 17],
+        data[eocd + 18],
+        data[eocd + 19],
+    ]) as usize;
+    for _ in 0..count {
+        if pos + 46 > data.len() || &data[pos..pos + 4] != b"PK\x01\x02" {
+            break;
+        }
+        let name_len = u16::from_le_bytes([data[pos + 28], data[pos + 29]]) as usize;
+        let extra_len = u16::from_le_bytes([data[pos + 30], data[pos + 31]]) as usize;
+        let comment_len =
+            u16::from_le_bytes([data[pos + 32], data[pos + 33]]) as usize;
+        let name_start = pos + 46;
+        if name_start + name_len > data.len() {
+            break;
+        }
+        names.insert(
+            String::from_utf8_lossy(&data[name_start..name_start + name_len])
+                .to_lowercase(),
+        );
+        pos = name_start + name_len + extra_len + comment_len;
+    }
+    names
 }
 
 /// Every file name in the node's bios tree, lowercased, two levels
@@ -2073,6 +2209,210 @@ mod tests {
             dc.entries[0].dim_reason
         );
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// A stored-entry zip with the given entry names — just enough
+    /// of the format for the shelf's own central-directory reader.
+    fn write_zip(path: &Path, entries: &[&str]) {
+        let mut out: Vec<u8> = Vec::new();
+        let mut central: Vec<u8> = Vec::new();
+        for name in entries {
+            let offset = out.len() as u32;
+            out.extend_from_slice(b"PK\x03\x04");
+            out.extend_from_slice(&20u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u32.to_le_bytes());
+            out.extend_from_slice(&4u32.to_le_bytes());
+            out.extend_from_slice(&4u32.to_le_bytes());
+            out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(name.as_bytes());
+            out.extend_from_slice(b"data");
+            central.extend_from_slice(b"PK\x01\x02");
+            central.extend_from_slice(&20u16.to_le_bytes());
+            central.extend_from_slice(&20u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u32.to_le_bytes());
+            central.extend_from_slice(&4u32.to_le_bytes());
+            central.extend_from_slice(&4u32.to_le_bytes());
+            central.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u32.to_le_bytes());
+            central.extend_from_slice(&offset.to_le_bytes());
+            central.extend_from_slice(name.as_bytes());
+        }
+        let cd_offset = out.len() as u32;
+        let cd_size = central.len() as u32;
+        out.extend_from_slice(&central);
+        out.extend_from_slice(b"PK\x05\x06");
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&cd_size.to_le_bytes());
+        out.extend_from_slice(&cd_offset.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        std::fs::write(path, out).unwrap();
+    }
+
+    /// gb (no BIOS need), dreamcast (the standing BIOS rule),
+    /// odyssey2 (o2rom.bin), cdimono1 (the same_cdi machine set).
+    /// The bios tree starts out holding the library's real trap: a
+    /// cdimono1.zip whose contents are the older cdi200/cdi220b pair.
+    fn honesty_library() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("play-honesty-{}", staging_id()));
+        let roms = dir.join("roms");
+        for (system, file) in [
+            ("gb", "Test.gb"),
+            ("dreamcast", "Test.cdi"),
+            ("odyssey2", "Test.zip"),
+            ("cdimono1", "Test.chd"),
+        ] {
+            std::fs::create_dir_all(roms.join(system)).unwrap();
+            std::fs::write(roms.join(system).join(file), b"rom-bytes").unwrap();
+        }
+        let bios = dir.join("bios");
+        std::fs::create_dir_all(&bios).unwrap();
+        write_zip(&bios.join("cdimono1.zip"), &["cdi200.rom", "cdi220b.rom"]);
+        let custom = dir.join("ES-DE").join("custom_systems");
+        std::fs::create_dir_all(&custom).unwrap();
+        std::fs::write(
+            custom.join("es_systems.xml"),
+            r#"<?xml version="1.0"?>
+<systemList>
+  <system>
+    <name>gb</name>
+    <fullname>Game Boy</fullname>
+    <extension>.gb</extension>
+    <command>%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/gambatte_libretro.so %ROM%</command>
+  </system>
+  <system>
+    <name>dreamcast</name>
+    <fullname>Dreamcast</fullname>
+    <extension>.cdi .chd</extension>
+    <command>%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/flycast_libretro.so %ROM%</command>
+  </system>
+  <system>
+    <name>odyssey2</name>
+    <fullname>Odyssey 2</fullname>
+    <extension>.zip .bin</extension>
+    <command>%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/o2em_libretro.so %ROM%</command>
+  </system>
+  <system>
+    <name>cdimono1</name>
+    <fullname>Philips CD-i</fullname>
+    <extension>.chd</extension>
+    <command>%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/same_cdi_libretro.so %ROM%</command>
+  </system>
+</systemList>"#,
+        )
+        .unwrap();
+        std::fs::write(
+            custom.join("es_find_rules.xml"),
+            r#"<?xml version="1.0"?>
+<findRules>
+  <emulator name="RETROARCH">
+    <rule type="systempath"><entry>retroarch</entry></rule>
+  </emulator>
+  <core name="RETROARCH">
+    <rule type="corepath"><entry>/var/config/retroarch/cores</entry></rule>
+  </core>
+</findRules>"#,
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn scan_dims_odyssey2_and_cdimono1_for_their_missing_roms() {
+        let root = honesty_library();
+        let library = scan_library(&root, &seed_table(&root));
+        // Odyssey2: o2rom.bin is nowhere in the fixture bios tree.
+        let o2 = library.shelf("odyssey2").expect("odyssey2 shelf");
+        assert_eq!(o2.entries[0].state, "dim");
+        assert_eq!(
+            o2.entries[0].dim_reason.as_deref(),
+            Some("This shelf waits on its BIOS — o2rom.bin is not on this desk.")
+        );
+        // CD-i: the set stands in the bios tree but holds only the
+        // older pair — the servo ROM the core loads is not in it.
+        let cdi = library.shelf("cdimono1").expect("cdimono1 shelf");
+        assert_eq!(cdi.entries[0].state, "dim");
+        assert_eq!(
+            cdi.entries[0].dim_reason.as_deref(),
+            Some(
+                "This shelf waits on its BIOS — \
+                 zx405037p__cdi_servo_2.1__b43t__llek9215.mc68hc705c8a_withtestrom.7201 \
+                 is not on this desk."
+            )
+        );
+        // The standing Dreamcast rule is unchanged, word for word.
+        let dc = library.shelf("dreamcast").expect("dreamcast shelf");
+        assert_eq!(dc.entries[0].state, "dim");
+        assert_eq!(
+            dc.entries[0].dim_reason.as_deref(),
+            Some("This shelf waits on its BIOS — dc_boot.bin is not on this desk.")
+        );
+        // An unrelated ready system is unaffected.
+        let gb = library.shelf("gb").expect("gb shelf");
+        assert_eq!(gb.entries[0].state, "ready");
+        assert_eq!(gb.entries[0].dim_reason, None);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn scan_readies_odyssey2_and_cdimono1_when_their_roms_stand() {
+        let root = honesty_library();
+        // o2rom.bin lands in the bios folder.
+        std::fs::write(root.join("bios").join("o2rom.bin"), b"bios-bytes").unwrap();
+        // The current machine set lands on the core's own firmware
+        // path, holding the servo and slave ROMs by name.
+        let fw = root.join("bios").join("same_cdi").join("bios");
+        std::fs::create_dir_all(&fw).unwrap();
+        write_zip(
+            &fw.join("cdimono1.zip"),
+            &[CDI_SERVO_ROM, CDI_SLAVE_ROM, "cdi220b.rom"],
+        );
+        let library = scan_library(&root, &seed_table(&root));
+        let o2 = library.shelf("odyssey2").expect("odyssey2 shelf");
+        assert_eq!(o2.entries[0].state, "ready", "{:?}", o2.entries[0].dim_reason);
+        let cdi = library.shelf("cdimono1").expect("cdimono1 shelf");
+        assert_eq!(cdi.entries[0].state, "ready", "{:?}", cdi.entries[0].dim_reason);
+        // Neighbours do not move: gb stays ready, Dreamcast stays dim.
+        assert_eq!(library.shelf("gb").unwrap().entries[0].state, "ready");
+        assert_eq!(library.shelf("dreamcast").unwrap().entries[0].state, "dim");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn cdimono1_set_judged_by_its_contents() {
+        // No set anywhere: the archive itself is what is missing.
+        let dir = std::env::temp_dir().join(format!("play-cdi-{}", staging_id()));
+        std::fs::create_dir_all(dir.join("bios")).unwrap();
+        assert_eq!(cdimono1_missing(&dir).as_deref(), Some("cdimono1.zip"));
+        // A set with the servo but not the slave names the slave.
+        write_zip(
+            &dir.join("bios").join("cdimono1.zip"),
+            &[CDI_SERVO_ROM, "cdi200.rom"],
+        );
+        assert_eq!(cdimono1_missing(&dir).as_deref(), Some(CDI_SLAVE_ROM));
+        // A loose folder holding both chips also satisfies the core.
+        std::fs::remove_file(dir.join("bios").join("cdimono1.zip")).unwrap();
+        let loose = dir.join("bios").join("cdimono1");
+        std::fs::create_dir_all(&loose).unwrap();
+        std::fs::write(loose.join(CDI_SERVO_ROM), b"x").unwrap();
+        std::fs::write(loose.join(CDI_SLAVE_ROM), b"x").unwrap();
+        assert_eq!(cdimono1_missing(&dir), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
