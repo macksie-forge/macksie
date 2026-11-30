@@ -23,6 +23,7 @@ async fn main() {
         Some("seeds") => run_seeds_command(&arguments[1..]),
         Some("bank") => run_bank_command(&arguments[1..]),
         Some("nav") => run_nav_command(&arguments[1..]),
+        Some("forge") => run_forge_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
     };
 
@@ -257,6 +258,38 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             Ok(())
         }
         _ => Err("Usage: macksie-core accounts <seed|issue-code|reset|rearm|revoke-all|founding|backup-holder|set-backup-holder|bridge-secret|claims|claim-redeem|hunt-duty|hunt-duty-off|family|family-off|devices|revoke-device|list> [name]".to_string()),
+    }
+}
+
+/// The Forge's shelf tool (KIT-WALL.md §4.4): publish a kit
+/// to this node's Wall, or read the Wall as it stands. The
+/// CLI works against whatever state dir the binary resolves —
+/// a lab HOME exactly as the live one — and never speaks to a
+/// running service.
+fn run_forge_command(arguments: &[String]) -> AppResult<()> {
+    match arguments.first().map(String::as_str) {
+        Some("publish") => {
+            let recipe_dir = arguments
+                .get(1)
+                .ok_or_else(|| "Usage: macksie-core forge publish <recipe-dir>".to_string())?;
+            let store = macksie_core::wall::load_wall_store(None)?;
+            let now = macksie_core::accounts::now_seconds();
+            let line = macksie_core::wall::publish_recipe(
+                &store,
+                std::path::Path::new(recipe_dir),
+                now,
+            )?;
+            println!("{line}");
+            Ok(())
+        }
+        Some("list") => {
+            let store = macksie_core::wall::load_wall_store(None)?;
+            for line in macksie_core::wall::list_lines(&store)? {
+                println!("{line}");
+            }
+            Ok(())
+        }
+        _ => Err("Usage: macksie-core forge <publish <recipe-dir>|list>".to_string()),
     }
 }
 

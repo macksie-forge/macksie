@@ -216,6 +216,14 @@ pub struct CoreConfig {
     #[serde(default)]
     pub world_pack_path: Option<String>,
 
+    /// KINGDOM KART: the directory the game server keeps its
+    /// store in — the Core reads `<path>/leaderboard.json` for
+    /// the board road (see `routes::play`). Unset — or set but
+    /// the board does not stand there — means the board is
+    /// unlit on this node and the road says so in plain words.
+    #[serde(default)]
+    pub kart_store_path: Option<String>,
+
     /// THE LIBRARY (PHOTOS-AND-FILES.md §0): the node's synced
     /// Pictures folder, served to members as the pictures shelf.
     /// Unset (or missing) means the shelf stands unlit and the
@@ -382,6 +390,7 @@ impl Default for CoreConfig {
             bank_fallback_base: None,
             nav_packs_dir: None,
             world_pack_path: None,
+            kart_store_path: None,
             library_pictures_dir: None,
             library_files_dir: None,
             livekit_hearth_url: None,

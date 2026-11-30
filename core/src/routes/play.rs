@@ -47,6 +47,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/play/tray", get(list_tray))
         .route("/api/v1/play/tray/{id}/shelve", post(tray_shelve))
         .route("/api/v1/play/tray/{id}", delete(tray_take_back))
+        .route("/api/v1/play/kart", get(read_kart_board))
         .with_state(state)
 }
 
@@ -428,6 +429,36 @@ async fn tray_take_back(
         .tray_take_back(&id)
         .map_err(|reason| api_error(StatusCode::NOT_FOUND, reason))?;
     Ok(Json(json!({ "member": member, "taken_back": true })))
+}
+
+/// The Kingdom Kart board: the game server's own store,
+/// passed through faithfully — its nights and its tracks, as
+/// they stand in `<kart_store_path>/leaderboard.json`. When
+/// no store stands (unset, missing, or unparsable), the road
+/// answers the honest unlit sentence at 200, the library's
+/// discipline. A reading face: session auth only, no family
+/// gate — Play stands in the family version.
+async fn read_kart_board(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let _member = session_member(&state, &headers, now()?)?;
+    let board = state.kart_store_path.as_deref().and_then(|dir| {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(dir).join("leaderboard.json"),
+        )
+        .ok()?;
+        let store: Value = serde_json::from_str(&text).ok()?;
+        let nights = store.get("nights")?.clone();
+        let tracks = store.get("tracks")?.clone();
+        Some(json!({ "nights": nights, "tracks": tracks }))
+    });
+    match board {
+        Some(board) => Ok(Json(board)),
+        None => Ok(Json(json!({
+            "unlit": "Kingdom Kart has no board on this node yet."
+        }))),
+    }
 }
 
 fn outcome_json(member: String, outcome: CompleteOutcome) -> Value {
