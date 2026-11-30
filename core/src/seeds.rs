@@ -361,6 +361,61 @@ impl SeedStore {
         plaza: &PlazaStore,
         keys: &DeviceKeys,
     ) -> AppResult<AnswerOutcome> {
+        self.answer_inner(
+            member,
+            seed_id,
+            kind,
+            body,
+            answered_at_unix,
+            tongue,
+            plaza,
+            keys,
+            false,
+        )
+    }
+
+    /// The family version's answer road (KIDS-MODE.md §1.1):
+    /// a kid's three answers stay inside the family version —
+    /// they found NO public Plaza boards, ever. The set still
+    /// completes and the member still enters; the boards list
+    /// simply stands empty, because a family-only board is not
+    /// a Plaza surface and none is founded in the child's name.
+    pub fn answer_family(
+        &self,
+        member: &str,
+        seed_id: &str,
+        kind: AnswerKind,
+        body: &str,
+        answered_at_unix: u64,
+        tongue: Option<&str>,
+        plaza: &PlazaStore,
+        keys: &DeviceKeys,
+    ) -> AppResult<AnswerOutcome> {
+        self.answer_inner(
+            member,
+            seed_id,
+            kind,
+            body,
+            answered_at_unix,
+            tongue,
+            plaza,
+            keys,
+            true,
+        )
+    }
+
+    fn answer_inner(
+        &self,
+        member: &str,
+        seed_id: &str,
+        kind: AnswerKind,
+        body: &str,
+        answered_at_unix: u64,
+        tongue: Option<&str>,
+        plaza: &PlazaStore,
+        keys: &DeviceKeys,
+        family_only: bool,
+    ) -> AppResult<AnswerOutcome> {
         match kind {
             AnswerKind::Text => require_text(body, "Answer", MAX_TEXT_ANSWER_BYTES)?,
             AnswerKind::Audio | AnswerKind::Video => {
@@ -408,8 +463,10 @@ impl SeedStore {
         }
 
         // All three answered: found the boards that do not exist yet.
+        // A family set founds none of them (see `answer_family`):
+        // the boards list stands empty and the set still enters.
         let mut boards = working.boards.clone();
-        for seed in &working.seeds {
+        for seed in if family_only { &[][..] } else { &working.seeds[..] } {
             if boards.iter().any(|board| board.gift == seed.gift) {
                 continue;
             }

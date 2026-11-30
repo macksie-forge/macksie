@@ -160,6 +160,35 @@ async fn send_letter(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    // The family version's contact rule (KIDS-MODE.md §§2–3):
+    // a kid's letters stay inside the kingdom, with family and
+    // approved friends only — no outside addresses — and a
+    // grown-up who is not a linked parent has no channel to a
+    // kid, by letter any more than by Talk. The address that
+    // names a kingdom member is that member's own address
+    // (`<name>@macksie.com`, `crate::mail::mail_address`); any
+    // other address is outside the kingdom. The one helper
+    // (`crate::friends::contact_allowed`) is asked exactly as
+    // Talk asks it.
+    {
+        let to = body.to.trim().to_lowercase();
+        let kingdom_member = to
+            .strip_suffix("@macksie.com")
+            .map(|local| local.trim().to_string())
+            .filter(|local| state.accounts.member_exists(local));
+        let allowed = match &kingdom_member {
+            Some(recipient) => {
+                crate::friends::contact_allowed(&state.accounts, &state.friends, &member, recipient)
+            }
+            None => !state.accounts.is_family(&member),
+        };
+        if !allowed {
+            return Err(api_error(
+                StatusCode::FORBIDDEN,
+                crate::friends::CONTACT_WORDS,
+            ));
+        }
+    }
     let from = mail::send_letter(&state.mail, &member, &body.to, &body.subject, &body.body)
         .await
         .map_err(|error| {

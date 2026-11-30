@@ -202,6 +202,15 @@ pub(crate) struct AppState {
     /// other door stores. No money moves in it; it is the
     /// money face, in piles.
     pub(crate) ledger: crate::ledger::LedgerStore,
+    /// The family version's friend connections (see
+    /// `crate::friends`): kid-to-kid connections with a parent's
+    /// yes on each side, resting in `friends.json` beside the
+    /// other door stores.
+    pub(crate) friends: crate::friends::FriendsStore,
+    /// The kids' reports (see `crate::kid_reports`): the THIS
+    /// FEELS BAD taps and their stones, resting in
+    /// `kid-reports.json` beside the other door stores.
+    pub(crate) kid_reports: crate::kid_reports::KidReportsStore,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -374,6 +383,10 @@ pub async fn bind(
         .map_err(|error| format!("Could not load houses store: {error}"))?;
     let ledger = crate::ledger::load_ledger_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load ledger store: {error}"))?;
+    let friends = crate::friends::load_friends_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load friends store: {error}"))?;
+    let kid_reports = crate::kid_reports::load_kid_reports_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load kid reports store: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -497,6 +510,8 @@ pub async fn bind(
         papers,
         houses,
         ledger,
+        friends,
+        kid_reports,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -806,6 +821,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::papers::router(state.clone()))
         .merge(routes::houses::router(state.clone()))
         .merge(routes::ledger::router(state.clone()))
+        .merge(routes::family::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -943,6 +959,13 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/family/unlink"
             | "/api/v1/accounts/family/graduate"
             | "/api/v1/accounts/family/graduate/accept"
+            | "/api/v1/family/friends"
+            | "/api/v1/family/friends/request"
+            | "/api/v1/family/friends/approve"
+            | "/api/v1/family/friends/end"
+            | "/api/v1/family/reports"
+            | "/api/v1/family/dashboard"
+            | "/api/v1/family/pins"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
             | "/api/v1/bond/answer"
@@ -1039,11 +1062,22 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/work/")
         || path.starts_with("/api/v1/papers/")
         || path.starts_with("/api/v1/houses/")
+        || path.starts_with("/api/v1/family/reports/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
+/// - `/api/v1/family/friends` and its request/approve/end roads,
+///   `/api/v1/family/reports`, `/api/v1/family/dashboard`, and
+///   `/api/v1/family/pins` — the family version's roads: every
+///   handler resolves the member from the accounts access token
+///   and acts only as that member (see `routes::family`), so
+///   these routes carry their own credential too. The list and
+///   action paths are exact; the report-state road rides the
+///   `/api/v1/family/reports/` prefix because the report id is
+///   part of it — everything under that prefix still lands in
+///   the same handlers and still needs a member session.
 /// - `/api/v1/houses`, `/api/v1/ledger`, `/api/v1/ledger/invoices`,
 ///   and `/api/v1/library/versions` — the Houses, the Ledger, and
 ///   the Workbench versions (W3): every handler resolves the
@@ -1513,6 +1547,14 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-ledger-test-{suffix}.json")),
             )
             .expect("test ledger store"),
+            friends: crate::friends::FriendsStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-friends-test-{suffix}.json")),
+            )
+            .expect("test friends store"),
+            kid_reports: crate::kid_reports::KidReportsStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-kid-reports-test-{suffix}.json")),
+            )
+            .expect("test kid reports store"),
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -1962,6 +2004,14 @@ mod tests {
             "/api/v1/library/versions",
             "/api/v1/library/versions/some-version-id/restore",
             "/api/v1/library/versions/some-version-id/forget",
+            "/api/v1/family/friends",
+            "/api/v1/family/friends/request",
+            "/api/v1/family/friends/approve",
+            "/api/v1/family/friends/end",
+            "/api/v1/family/reports",
+            "/api/v1/family/reports/some-report-id/state",
+            "/api/v1/family/dashboard",
+            "/api/v1/family/pins",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -2063,6 +2113,9 @@ mod tests {
             "/api/v1/papersx/some-paper-id",
             "/api/v1/housesx",
             "/api/v1/housesx/some-house-id",
+            "/api/v1/familyx",
+            "/api/v1/family/friendsx",
+            "/api/v1/family/dashboardx",
             "/api/v1/ledgerx",
             "/api/v1/library/versionsx",
         ] {

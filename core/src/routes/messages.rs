@@ -125,6 +125,23 @@ async fn send_message(
             format!("No account named '{to}' — messages go to members, not to names in the wind"),
         ));
     }
+    // The family version's contact rule (KIDS-MODE.md §3): a
+    // kid's whole world is their family circle plus their
+    // approved friends, and a grown-up who is not a linked
+    // parent has no channel to a kid at all. One helper asks
+    // the question for Talk and for the kingdom mail alike
+    // (`crate::friends::contact_allowed`), so the rule cannot
+    // drift between rooms. Talk has no vanishing-messages
+    // switch — no such setting stands anywhere in this store
+    // or these roads — so the family version's vanishing-off
+    // rule (§2, space 1) has nothing here to refuse; the words
+    // a kid sends rest in the pair's thread like anyone's.
+    if !crate::friends::contact_allowed(&state.accounts, &state.friends, &from, &to) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            crate::friends::CONTACT_WORDS,
+        ));
+    }
     // A voice note names its recording; the media store vouches
     // that the upload is the sender's own and not already sent.
     let attachment = match request.attachment.as_deref().map(str::trim) {

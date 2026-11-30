@@ -215,18 +215,36 @@ async fn answer_seed(
     // The tongue shades the placement's centre; read it at the
     // moment of the answer, as the member then speaks.
     let tongue = state.accounts.tongue(&member).flatten();
-    let outcome = state
-        .seeds
-        .answer(
-            &member,
-            &seed_id,
-            kind,
-            &request.body,
-            now,
-            tongue.as_deref(),
-            &state.plaza,
-            &state.device_keys,
-        )
+    // A kid's answers stay inside the family version
+    // (KIDS-MODE.md §1.1): they found family-only boards, never
+    // public seed boards — the family answer road founds none.
+    let family_only = state.accounts.is_family(&member);
+    let answer = |family_only: bool| {
+        if family_only {
+            state.seeds.answer_family(
+                &member,
+                &seed_id,
+                kind,
+                &request.body,
+                now,
+                tongue.as_deref(),
+                &state.plaza,
+                &state.device_keys,
+            )
+        } else {
+            state.seeds.answer(
+                &member,
+                &seed_id,
+                kind,
+                &request.body,
+                now,
+                tongue.as_deref(),
+                &state.plaza,
+                &state.device_keys,
+            )
+        }
+    };
+    let outcome = answer(family_only)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(json!({
         "state": outcome.state,
