@@ -382,3 +382,125 @@ async fn device_join_and_family_walk_over_http() {
     assert_eq!(status, 200);
     assert!(view["own_link"].is_null(), "the link is gone after graduation");
 }
+
+/// The website device face's CORS allowance, on the wire: a
+/// face road called from https://macksie.com carries the grant
+/// (on a refusal too, so the browser can read the Core's plain
+/// words); any other origin — or none — gains nothing; a
+/// preflight to a face road is answered 204 with the exact
+/// allowance, and a preflight anywhere else is not intercepted.
+#[tokio::test]
+async fn website_face_cors_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let dad = seed_member(dir.path(), "labcors", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = core.url.as_str();
+    let face = "https://macksie.com";
+
+    let acao = |response: &reqwest::Response| {
+        response
+            .headers()
+            .get("access-control-allow-origin")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+    };
+
+    // A refusal the browser must be able to read: tokenless /me
+    // from the face origin answers 401 WITH the grant.
+    let response = client
+        .get(format!("{base}/api/v1/accounts/me"))
+        .header("Origin", face)
+        .send()
+        .await
+        .expect("me with face origin");
+    assert_eq!(response.status().as_u16(), 401);
+    assert_eq!(acao(&response).as_deref(), Some(face));
+    let vary = response
+        .headers()
+        .get("vary")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    assert!(vary.contains("Origin"), "vary: {vary}");
+
+    // The same road with the member's token: 200 WITH the grant.
+    let response = client
+        .get(format!("{base}/api/v1/accounts/me"))
+        .header("Origin", face)
+        .bearer_auth(dad.access_token.as_str())
+        .send()
+        .await
+        .expect("me with token and face origin");
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(acao(&response).as_deref(), Some(face));
+
+    // Another origin gains nothing, on the refusal or the 200.
+    for origin in ["https://www.macksie.com", "http://macksie.com", "https://evil.example"] {
+        let response = client
+            .get(format!("{base}/api/v1/accounts/me"))
+            .header("Origin", origin)
+            .send()
+            .await
+            .expect("me with other origin");
+        assert_eq!(response.status().as_u16(), 401);
+        assert!(acao(&response).is_none(), "origin {origin} gained a grant");
+    }
+
+    // No Origin header at all (the app, curl): untouched.
+    let response = client
+        .get(format!("{base}/api/v1/accounts/me"))
+        .send()
+        .await
+        .expect("me without origin");
+    assert_eq!(response.status().as_u16(), 401);
+    assert!(acao(&response).is_none());
+
+    // A preflight to a face road: 204 with the exact allowance.
+    let response = client
+        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/accounts/devices"))
+        .header("Origin", face)
+        .header("Access-Control-Request-Method", "GET")
+        .send()
+        .await
+        .expect("preflight to a face road");
+    assert_eq!(response.status().as_u16(), 204);
+    assert_eq!(acao(&response).as_deref(), Some(face));
+    let header = |name: &str| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+    };
+    assert_eq!(header("access-control-allow-methods").as_deref(), Some("GET, POST"));
+    assert_eq!(
+        header("access-control-allow-headers").as_deref(),
+        Some("authorization, content-type")
+    );
+    assert_eq!(header("access-control-max-age").as_deref(), Some("600"));
+
+    // A preflight to a road outside the set is not intercepted
+    // and gains no grant.
+    let response = client
+        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/accounts/family"))
+        .header("Origin", face)
+        .header("Access-Control-Request-Method", "GET")
+        .send()
+        .await
+        .expect("preflight to a non-face road");
+    assert_ne!(response.status().as_u16(), 204);
+    assert!(acao(&response).is_none());
+
+    // A preflight from another origin is not intercepted either.
+    let response = client
+        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/accounts/devices"))
+        .header("Origin", "https://evil.example")
+        .header("Access-Control-Request-Method", "GET")
+        .send()
+        .await
+        .expect("preflight from another origin");
+    assert_ne!(response.status().as_u16(), 204);
+    assert!(acao(&response).is_none());
+}

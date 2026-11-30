@@ -921,6 +921,106 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::protocol::router(state.clone()))
         .layer(middleware::from_fn_with_state(state, require_local_auth))
         .layer(DefaultBodyLimit::max(70 * 1024 * 1024))
+        .layer(middleware::from_fn(website_face_cors))
+}
+
+/// The one browser origin the website device face calls from.
+/// The face is a page on macksie.com; its browser calls this
+/// Core's device roads directly (through the door tunnel), and a
+/// browser will not let the page read a response — not even a
+/// plain-words refusal — unless the Core itself grants the
+/// origin. No other origin ever receives the grant, and there is
+/// no wildcard and no credentials mode: the face carries bearer
+/// tokens, never cookies.
+const WEBSITE_FACE_ORIGIN: &str = "https://macksie.com";
+
+/// The exact roads the website device face calls — the same
+/// device/account roads `is_auth_exempt` enumerates for the
+/// face. Exact paths only: a near miss is not a face road and
+/// gains no CORS grant.
+fn is_website_face_path(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/v1/door/device-join"
+            | "/api/v1/door/device-join/poll"
+            | "/api/v1/accounts/me"
+            | "/api/v1/accounts/devices"
+            | "/api/v1/accounts/devices/pending"
+            | "/api/v1/accounts/devices/approve"
+            | "/api/v1/accounts/devices/deny"
+            | "/api/v1/accounts/devices/revoke"
+            | "/api/v1/accounts/refresh/challenge"
+            | "/api/v1/accounts/refresh"
+            | "/api/v1/accounts/logout"
+    )
+}
+
+/// The face origin, exactly: the scheme, the bare host, nothing
+/// else. `http://macksie.com`, `https://www.macksie.com`, and
+/// lookalike hosts are all refused.
+fn is_website_face_origin(value: Option<&str>) -> bool {
+    value == Some(WEBSITE_FACE_ORIGIN)
+}
+
+/// CORS for the website device face, the OUTERMOST layer of the
+/// local router (the router both the local listener and the door
+/// tunnel feed), so it answers preflights before auth and stamps
+/// the grant on every response a face road gives — a 401 or 422
+/// refusal included, because the browser must be able to read
+/// the Core's plain words. A request that is not a face road
+/// from the face origin — another path, another origin, or no
+/// Origin header at all (the app, curl, every existing client) —
+/// passes through completely untouched.
+async fn website_face_cors(request: AxumRequest, next: Next) -> Response {
+    let face_request = is_website_face_path(request.uri().path())
+        && is_website_face_origin(
+            request
+                .headers()
+                .get(header::ORIGIN)
+                .and_then(|value| value.to_str().ok()),
+        );
+    if !face_request {
+        return next.run(request).await;
+    }
+
+    // A preflight is answered here, before auth and before any
+    // handler: 204 with the face's exact allowance.
+    let is_preflight = *request.method() == axum::http::Method::OPTIONS
+        && request
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_REQUEST_METHOD);
+    if is_preflight {
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = StatusCode::NO_CONTENT;
+        let headers = response.headers_mut();
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            HeaderValue::from_static(WEBSITE_FACE_ORIGIN),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("authorization, content-type"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("600"),
+        );
+        headers.insert(header::VARY, HeaderValue::from_static("Origin"));
+        return response;
+    }
+
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        HeaderValue::from_static(WEBSITE_FACE_ORIGIN),
+    );
+    headers.insert(header::VARY, HeaderValue::from_static("Origin"));
+    response
 }
 
 /// Routes that stay reachable without a token on the local listener.
@@ -2370,6 +2470,203 @@ mod tests {
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
+    }
+
+    #[test]
+    fn website_face_cors_path_set_is_exact() {
+        for path in [
+            "/api/v1/door/device-join",
+            "/api/v1/door/device-join/poll",
+            "/api/v1/accounts/me",
+            "/api/v1/accounts/devices",
+            "/api/v1/accounts/devices/pending",
+            "/api/v1/accounts/devices/approve",
+            "/api/v1/accounts/devices/deny",
+            "/api/v1/accounts/devices/revoke",
+            "/api/v1/accounts/refresh/challenge",
+            "/api/v1/accounts/refresh",
+            "/api/v1/accounts/logout",
+        ] {
+            assert!(is_website_face_path(path), "expected face road for {path}");
+        }
+        // Near misses gain nothing: extra segments, suffixed
+        // names, trailing slashes, and member roads the face
+        // does not call.
+        for path in [
+            "/api/v1/accounts/devicesx",
+            "/api/v1/accounts/devices/extra",
+            "/api/v1/accounts/devices/",
+            "/api/v1/door/device-joinx",
+            "/api/v1/door/device-join/extra",
+            "/api/v1/accounts/me/extra",
+            "/api/v1/accounts/refresh/extra",
+            "/api/v1/accounts/logoutx",
+            "/api/v1/accounts/login",
+            "/api/v1/accounts/family",
+            "/api/v1/bond",
+            "/health",
+            "/",
+        ] {
+            assert!(!is_website_face_path(path), "unexpected face road for {path}");
+        }
+    }
+
+    #[test]
+    fn website_face_cors_origin_is_exact() {
+        assert!(is_website_face_origin(Some("https://macksie.com")));
+        for origin in [
+            "http://macksie.com",
+            "https://www.macksie.com",
+            "https://macksie.com/",
+            "https://macksie.com.evil.example",
+            "https://evil.example",
+            "null",
+            "",
+        ] {
+            assert!(
+                !is_website_face_origin(Some(origin)),
+                "unexpected face origin for {origin}"
+            );
+        }
+        assert!(!is_website_face_origin(None));
+    }
+
+    #[tokio::test]
+    async fn website_face_cors_preflight_and_grant_shape() {
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let app = build_local_router(test_state());
+
+        // A preflight to a face road from the face origin is
+        // answered by the middleware itself — 204 with the exact
+        // allowance — even under a non-loopback Host, which the
+        // auth layer behind it would refuse: the middleware is
+        // the outermost layer and answers before auth.
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("OPTIONS")
+                    .uri("/api/v1/accounts/me")
+                    .header(header::HOST, "door.macksie.com")
+                    .header(header::ORIGIN, "https://macksie.com")
+                    .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            Some(&HeaderValue::from_static("https://macksie.com"))
+        );
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_METHODS),
+            Some(&HeaderValue::from_static("GET, POST"))
+        );
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_HEADERS),
+            Some(&HeaderValue::from_static("authorization, content-type"))
+        );
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_MAX_AGE),
+            Some(&HeaderValue::from_static("600"))
+        );
+        assert_eq!(
+            response.headers().get(header::VARY),
+            Some(&HeaderValue::from_static("Origin"))
+        );
+
+        // A preflight to a road outside the set is NOT
+        // intercepted: it falls through and gains no grant.
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("OPTIONS")
+                    .uri("/api/v1/accounts/family")
+                    .header(header::HOST, "127.0.0.1")
+                    .header(header::ORIGIN, "https://macksie.com")
+                    .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_ne!(response.status(), StatusCode::NO_CONTENT);
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
+
+        // A preflight from another origin is NOT intercepted
+        // either, even to a face road.
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("OPTIONS")
+                    .uri("/api/v1/accounts/me")
+                    .header(header::HOST, "127.0.0.1")
+                    .header(header::ORIGIN, "https://www.macksie.com")
+                    .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_ne!(response.status(), StatusCode::NO_CONTENT);
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
+
+        // An actual face-road request from the face origin
+        // carries the grant on ANY status — here the handler's
+        // own 401 refusal, which the browser must be able to
+        // read. The same request with no Origin header is
+        // untouched.
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri("/api/v1/accounts/me")
+                    .header(header::HOST, "127.0.0.1")
+                    .header(header::ORIGIN, "https://macksie.com")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            Some(&HeaderValue::from_static("https://macksie.com"))
+        );
+        assert_eq!(
+            response.headers().get(header::VARY),
+            Some(&HeaderValue::from_static("Origin"))
+        );
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri("/api/v1/accounts/me")
+                    .header(header::HOST, "127.0.0.1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
     }
 
     #[test]
