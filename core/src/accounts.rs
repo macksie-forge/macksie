@@ -3689,6 +3689,16 @@ impl AccountsStore {
         })
     }
 
+    /// When this account's record was created. The Split's
+    /// day-close eligibility reads it: a member joins a day's
+    /// division only if they stood before that day closed
+    /// (PROFIT-SHARING.md section 3.2).
+    pub fn created_at(&self, name: &str) -> Option<u64> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).map(|account| account.created_at)
+    }
+
     /// The road a member carries, if any.
     pub fn carried(&self, name: &str) -> Option<CarriedRecord> {
         let name = normalize_name(name);

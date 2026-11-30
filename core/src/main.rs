@@ -22,6 +22,7 @@ async fn main() {
         Some("member-backup") => run_member_backup_command(&arguments[1..]),
         Some("seeds") => run_seeds_command(&arguments[1..]),
         Some("bank") => run_bank_command(&arguments[1..]),
+        Some("split") => run_split_command(&arguments[1..]),
         Some("nav") => run_nav_command(&arguments[1..]),
         Some("forge") => run_forge_command(&arguments[1..]),
         _ => run_standalone(&arguments).await,
@@ -942,5 +943,119 @@ fn run_bank_command(arguments: &[String]) -> AppResult<()> {
             Ok(())
         }
         _ => Err("usage: macksie-core bank <set-address|status>".to_string()),
+    }
+}
+
+/// The Split's founder verbs (PROFIT-SHARING.md §8.4): read the
+/// books, and record a Commons cost — the one write the sheet
+/// allows, a ledger line the founder signs in the open. There
+/// is deliberately no verb that pays anybody: settlement
+/// stands `counsel_pending` (§7.1), and no command here moves
+/// a satoshi.
+fn run_split_command(arguments: &[String]) -> AppResult<()> {
+    match arguments.first().map(String::as_str) {
+        Some("status") => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0);
+            let status = macksie_core::split::split_status(None, now)?;
+            let table = &status.table;
+            println!("The Split — the kingdom's profit-sharing books.");
+            println!(
+                "  settlement: {} — the machinery computes and shows; it does not pay.",
+                table.settlement_status
+            );
+            println!(
+                "  era standing now: {} ({} cents of inflow counted)",
+                status.config.era_for(table.cumulative_usd_cents).name,
+                table.cumulative_usd_cents
+            );
+            println!(
+                "  days divided: {} · inflow counted: {} sats",
+                table.days_divided, table.inflow_sats
+            );
+            println!(
+                "  doors: founder {} · commons {} · members {} · residual {} (sats)",
+                table.founder_sats, table.commons_sats, table.members_sats, table.residual_sats
+            );
+            println!(
+                "  commons reserve: {} sats against a cap of {} (33 months of published costs)",
+                table.reserve_sats, status.config.commons_target_usd_cents()
+            );
+            for member in &table.members {
+                println!(
+                    "    {}: {} sats (citizenship {} · standing {})",
+                    member.member, member.total_sats, member.citizenship_sats,
+                    member.standing_sats
+                );
+            }
+            Ok(())
+        }
+        Some("table") => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0);
+            let table = macksie_core::split::split_table_json(None, now)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&table).unwrap_or_else(|_| "{}".to_string())
+            );
+            Ok(())
+        }
+        Some("config") => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0);
+            let config = macksie_core::split::split_status(None, now)?.config;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&config)
+                    .unwrap_or_else(|_| "{}".to_string())
+            );
+            Ok(())
+        }
+        Some("commons-cost") => {
+            let usd_cents: i64 = arguments
+                .get(1)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| {
+                    "usage: macksie-core split commons-cost <usd_cents> <sats> <note…>"
+                        .to_string()
+                })?;
+            let sats: i64 = arguments
+                .get(2)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| {
+                    "usage: macksie-core split commons-cost <usd_cents> <sats> <note…>"
+                        .to_string()
+                })?;
+            let note = arguments[3..].join(" ");
+            if note.trim().is_empty() {
+                return Err(
+                    "usage: macksie-core split commons-cost <usd_cents> <sats> <note…>"
+                        .to_string(),
+                );
+            }
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0);
+            let record =
+                macksie_core::split::split_record_commons_cost(None, usd_cents, sats, &note, now)?;
+            println!(
+                "Recorded in the Commons ledger: {} sats for {} cents — {}.",
+                record.sats_delta(),
+                usd_cents,
+                note
+            );
+            Ok(())
+        }
+        _ => Err(
+            "usage: macksie-core split <status|table|config|commons-cost <usd_cents> <sats> <note…>>"
+                .to_string(),
+        ),
     }
 }

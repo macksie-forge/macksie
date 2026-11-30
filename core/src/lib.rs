@@ -35,6 +35,7 @@ pub mod friends;
 pub mod kid_reports;
 pub mod planner;
 pub mod benevolence;
+pub mod split;
 pub mod places;
 pub mod market;
 pub mod wall;
@@ -389,6 +390,11 @@ async fn start_inner(
     // bank::spawn_bank_watcher), and a planted one watches
     // whether or not this Core federates.
     bank::spawn_bank_watcher(bound.state());
+
+    // The Split's sweep answers to the books alone: it divides
+    // the pot days the Bank's ledger closes, on paper, and pays
+    // nobody — settlement stands counsel_pending (see split.rs).
+    split::spawn_split_sweep(bound.state());
 
     // The planner's reminder sweep answers to the wake
     // config alone, like the Bank's watcher: with no wake

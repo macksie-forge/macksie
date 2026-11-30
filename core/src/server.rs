@@ -153,6 +153,12 @@ pub(crate) struct AppState {
     /// the accrual ledger, and the latched triggers. Loaded here,
     /// beside the other door stores.
     pub(crate) bank: crate::bank::BankStore,
+    /// The Split's books (see `crate::split`): the Charter text,
+    /// the split-accrual ledger, and the Commons ledger — the
+    /// division machinery that computes and shows, and pays
+    /// nobody (settlement stands counsel_pending). Loaded here,
+    /// beside the Bank's store, whose ledger it divides.
+    pub(crate) split: crate::split::SplitStore,
     /// The location-sharing store (see `crate::location`): each
     /// member's consent flag and — only while it stands — their
     /// latest position. Loaded here, beside the other door
@@ -404,6 +410,8 @@ pub async fn bind(
         state_dir.as_deref(),
         config.play_library_root.as_deref(),
     ));
+    let split = crate::split::load_split_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load split store: {error}"))?;
     let bank = crate::bank::load_bank_store(state_dir.as_deref(), &config)
         .map_err(|error| format!("Could not load Bank store: {error}"))?;
     let location = crate::location::load_location_store(state_dir.as_deref())
@@ -582,6 +590,7 @@ pub async fn bind(
         mail,
         play,
         bank,
+        split,
         location,
         game,
         shops,
@@ -901,6 +910,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::accounts::router(state.clone()))
         .merge(routes::bond::router(state.clone()))
         .merge(routes::bank::router(state.clone()))
+        .merge(routes::split::router(state.clone()))
         .merge(routes::location::router(state.clone()))
         .merge(routes::game::router(state.clone()))
         .merge(routes::shops::router(state.clone()))
@@ -1280,6 +1290,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/versions"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
+            | "/api/v1/split"
+            | "/api/v1/split/table"
+            | "/api/v1/split/ledger"
             | "/api/v1/location/share"
             | "/api/v1/location/publish"
             | "/api/v1/location/circle"
@@ -1806,6 +1819,12 @@ mod tests {
                 &crate::config::CoreConfig::default(),
             )
             .expect("test bank store"),
+            split: crate::split::load_split_store(Some(
+                std::env::temp_dir()
+                    .join(format!("macksie-split-test-{suffix}"))
+                    .as_path(),
+            ))
+            .expect("test split store"),
             location: crate::location::load_location_store(Some(
                 std::env::temp_dir()
                     .join(format!("macksie-location-test-{suffix}"))
