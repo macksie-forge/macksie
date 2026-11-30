@@ -198,6 +198,16 @@ async fn face(
             .settlements_for(&member)
             .map_err(server_error)?,
     );
+    // The Fair's compute settlements ride the face the same
+    // way (Slice C1): a confirmed job's recorded fact —
+    // amount as written, payment hash. No money moves in
+    // this reading either; the record is the truth.
+    answer["compute_settlements"] = Value::Array(
+        state
+            .market
+            .compute_settlements_for(&member)
+            .map_err(server_error)?,
+    );
     Ok(Json(answer))
 }
 

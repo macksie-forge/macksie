@@ -112,6 +112,18 @@ fn build_node_manifest(state: &AppState) -> Result<NodeManifest, String> {
                 .unwrap_or_else(|| state.identity.display_name.to_lowercase());
             crate::market::storage_holder_info(&state.market, &member).ok()
         },
+        // §3, Slice C1: the compute advertisement, read from
+        // the same member's standing offer and the runner's
+        // heartbeat on this node.
+        compute: {
+            let member = state
+                .market
+                .state_dir()
+                .and_then(|dir| crate::config::load_core_config(Some(&dir)).ok())
+                .and_then(|config| config.backup_member_name)
+                .unwrap_or_else(|| state.identity.display_name.to_lowercase());
+            Some(crate::market::compute_info(&state.market, &member))
+        },
     })
 }
 

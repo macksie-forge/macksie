@@ -1009,6 +1009,18 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   is the node-to-node proof road: it carries the backup
 ///   pairing token instead, checked in its handler, and
 ///   answers only a hash.
+/// - `/api/v1/market/compute/offers`, `/api/v1/market/compute/offers/mine`,
+///   `/api/v1/market/compute/jobs`, and
+///   `/api/v1/market/compute/jobs/mine` — the Fair's compute
+///   roads (Slice C1): every handler resolves the member from
+///   the accounts access token and acts only as that member
+///   (see `routes::market`), so these routes carry their own
+///   credential too. The board/publish/mine paths are exact;
+///   the job action roads ride the
+///   `/api/v1/market/compute/jobs/` prefix because the job id
+///   is part of them — everything under that prefix still
+///   lands in the market handlers and still needs a member
+///   session.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -1066,6 +1078,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/market/storage/contracts"
             | "/api/v1/market/storage/contracts/mine"
             | "/api/v1/market/storage/challenge"
+            | "/api/v1/market/compute/offers"
+            | "/api/v1/market/compute/offers/mine"
+            | "/api/v1/market/compute/jobs"
+            | "/api/v1/market/compute/jobs/mine"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
             | "/api/v1/bond/answer"
@@ -1169,6 +1185,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/benevolence/acts/")
         || path.starts_with("/api/v1/places/")
         || path.starts_with("/api/v1/market/storage/contracts/")
+        || path.starts_with("/api/v1/market/compute/jobs/")
         || path.starts_with("/api/v1/planner/items/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
@@ -2203,6 +2220,20 @@ mod tests {
             "/api/v1/market/storage/contracts/some-contract-id/settle",
             "/api/v1/market/storage/contracts/some-contract-id/close",
             "/api/v1/market/storage/challenge",
+            "/api/v1/market/compute/offers",
+            "/api/v1/market/compute/offers/mine",
+            "/api/v1/market/compute/jobs",
+            "/api/v1/market/compute/jobs/mine",
+            "/api/v1/market/compute/jobs/some-job-id/accept",
+            "/api/v1/market/compute/jobs/some-job-id/decline",
+            "/api/v1/market/compute/jobs/some-job-id/inputs",
+            "/api/v1/market/compute/jobs/some-job-id/input",
+            "/api/v1/market/compute/jobs/some-job-id/running",
+            "/api/v1/market/compute/jobs/some-job-id/deliver",
+            "/api/v1/market/compute/jobs/some-job-id/fail",
+            "/api/v1/market/compute/jobs/some-job-id/result",
+            "/api/v1/market/compute/jobs/some-job-id/confirm",
+            "/api/v1/market/compute/jobs/some-job-id/dispute",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -2329,6 +2360,11 @@ mod tests {
             "/api/v1/market/storage/contractsx",
             "/api/v1/market/storage/challengex",
             "/api/v1/market/storage/challenge/extra",
+            "/api/v1/market/compute",
+            "/api/v1/market/computex",
+            "/api/v1/market/compute/offersx",
+            "/api/v1/market/compute/jobsx",
+            "/api/v1/market/compute/jobs-mine",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

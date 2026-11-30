@@ -155,6 +155,24 @@ pub struct NodeManifest {
     /// Additive and absent when the node holds nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_holder: Option<StorageHolderInfo>,
+    /// The compute-market advertisement (§3, Slice C1): this
+    /// member sells compute, and a job runner stands fresh on
+    /// this node. Additive and serde-defaulted, like the
+    /// storage reading above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compute: Option<ComputeInfo>,
+}
+
+/// A node's compute advertisement (§3): the member sells
+/// compute (a standing open offer), a job runner's heartbeat
+/// stands fresh on the node, and the model card that would
+/// listen, when the member sells.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ComputeInfo {
+    pub seller: bool,
+    pub job_runner: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 /// A node's storage-holder advertisement (§3): free space on
@@ -543,6 +561,7 @@ mod tests {
                 gift_free_gib: 20.0,
                 market_free_gib: 95.0,
             }),
+            compute: None,
         };
 
         let envelope = build_announce("maxwell.macksie.com", "device-001", manifest, &keys)
