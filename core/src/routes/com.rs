@@ -397,22 +397,15 @@ pub(crate) async fn post_federated_message(
         ));
     }
 
-    let Some(federation) = &state.federation else {
-        return Err(api_error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "Federation is not configured on this Core",
-        ));
-    };
-
-    let Some((_address, sender_public_key)) = federation
-        .resolve(&message.from_identity)
-        .await
-        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?
-    else {
-        return Err(api_error(
-            StatusCode::BAD_REQUEST,
-            format!("{} is not a known identity", message.from_identity),
-        ));
+    let sender_public_key = match resolve_sender_key(&state, &message.from_identity).await {
+        Ok(Some(key)) => key,
+        Ok(None) => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!("{} is not a known identity", message.from_identity),
+            ));
+        }
+        Err(error) => return Err(error),
     };
 
     verify_federated_message(&message, &sender_public_key)
@@ -439,6 +432,41 @@ pub(crate) async fn post_federated_message(
         )
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+/// Whose key must a federated message verify against? The Directory is
+/// authoritative whenever it can name the sender. But two Cores on one
+/// LAN with no internet have no Directory to ask — and they do not need
+/// one: a nearby node's announcement is signed by the identity it names
+/// and binds that identity to its key (see `mesh`), and the send side of
+/// this protocol already trusts the mesh table to find a peer and key
+/// its delivery. The receive side accepts the same evidence. Refusals
+/// are unchanged: an unknown sender is refused exactly as before, and
+/// when neither the Directory nor a nearby peer can name them, a
+/// Directory failure (or its absence) is reported as it always was.
+async fn resolve_sender_key(state: &AppState, identity: &str) -> Result<Option<String>, ApiError> {
+    if let Some(federation) = &state.federation {
+        match federation.resolve(identity).await {
+            Ok(Some((_address, key))) => return Ok(Some(key)),
+            Ok(None) => {}
+            Err(error) => {
+                if let Some(peer) = state.mesh_peers.resolve(identity) {
+                    return Ok(Some(peer.public_key));
+                }
+                return Err(api_error(StatusCode::BAD_GATEWAY, error));
+            }
+        }
+    }
+    if let Some(peer) = state.mesh_peers.resolve(identity) {
+        return Ok(Some(peer.public_key));
+    }
+    if state.federation.is_none() {
+        return Err(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Federation is not configured on this Core",
+        ));
+    }
+    Ok(None)
 }
 
 /// A trusted local device asks this Core to relay a message outward to

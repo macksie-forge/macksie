@@ -214,3 +214,223 @@ async fn list_keys_returns_only_local_identity_publication() {
         );
     }
 }
+
+// ===== Offline-LAN federation: a mesh peer's key names the sender =====
+//
+// The tests above pin the refusal when NO source can name the sender.
+// These pin the other half: with no Directory configured, a sender the
+// mesh already knows — a nearby node whose signed announcement bound
+// its identity to its key — is accepted, provided the message verifies
+// and sanctuary lets them write. A forged signature and a sender
+// sanctuary has not allowed are still refused.
+
+/// The exact signed bytes of a federated message (mirrors the wire
+/// proof in `federation.rs`; if that format changes, verification in
+/// these tests fails, which is the point).
+#[derive(serde::Serialize)]
+struct FederatedProof<'a> {
+    protocol_version: u8,
+    message_id: &'a str,
+    from_identity: &'a str,
+    to_identity: &'a str,
+    body: &'a str,
+    content_type: Option<&'a str>,
+    sent_at_unix: u64,
+}
+
+fn now_unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs()
+}
+
+fn signed_federated_message(
+    keys: &macksie_core::crypto::DeviceKeys,
+    from_identity: &str,
+    to_identity: &str,
+    body: &str,
+) -> Value {
+    let message_id = uuid::Uuid::new_v4().to_string();
+    let sent_at_unix = now_unix();
+    let proof = FederatedProof {
+        protocol_version: 1,
+        message_id: &message_id,
+        from_identity,
+        to_identity,
+        body,
+        content_type: None,
+        sent_at_unix,
+    };
+    let proof_bytes = serde_json::to_vec(&proof).expect("serialize proof");
+    serde_json::json!({
+        "protocol_version": 1,
+        "message_id": message_id,
+        "from_identity": from_identity,
+        "to_identity": to_identity,
+        "body": body,
+        "content_type": "text/plain",
+        "sent_at_unix": sent_at_unix,
+        "signature": keys.sign_base64(&proof_bytes),
+    })
+}
+
+/// Boots a Core whose mesh table already knows `peer.macksie.local`
+/// (keyed by `sender_keys`) and whose sanctuary allows exactly the
+/// identities in `allow_list` to write. The peer table and sanctuary
+/// files are seeded into the state dir before the serving boot, the
+/// same state a node that heard announcements on a LAN would hold.
+async fn spawn_core_with_mesh_peer(
+    sender_keys: &macksie_core::crypto::DeviceKeys,
+    allow_list: &[&str],
+) -> (common::TestCore, tempfile::TempDir) {
+    let dir = tempfile::TempDir::new().expect("state dir");
+    let path = dir.path().to_path_buf();
+
+    // First boot mints this Core's identity in the dir.
+    let probe = common::TestCore::spawn_in_dir(path.clone()).await;
+    let identity: Value = reqwest::Client::new()
+        .get(format!("{}/api/v1/identity", probe.url))
+        .bearer_auth(probe.token())
+        .send()
+        .await
+        .expect("GET identity")
+        .json()
+        .await
+        .expect("identity JSON");
+    let own_identity = identity["identity"].as_str().expect("own identity").to_string();
+    probe.stop().await;
+
+    let peer_table = serde_json::json!({
+        "peer.macksie.local": {
+            "identity": "peer.macksie.local",
+            "device_id": uuid::Uuid::new_v4().to_string(),
+            "address": "https://127.0.0.1:9",
+            "public_key": sender_keys.public_key_base64(),
+            "exchange_public_key": sender_keys.public_key_base64(),
+            "tls_certificate_sha256": null,
+            "relay_port": 47332,
+            "last_seen_unix": now_unix(),
+        }
+    });
+    std::fs::write(
+        path.join("mesh_peers.json"),
+        serde_json::to_string(&peer_table).expect("peer table JSON"),
+    )
+    .expect("seed mesh peers");
+
+    let sanctuary = serde_json::json!({
+        "policies": [{
+            "identity": own_identity,
+            "public_discovery": "open",
+            "contact_policy": {"allow_list": allow_list},
+            "voice_policy": "disabled",
+            "stream_policy": "disabled",
+            "updated_at_unix": now_unix(),
+        }]
+    });
+    std::fs::write(
+        path.join("sanctuary.json"),
+        serde_json::to_string(&sanctuary).expect("sanctuary JSON"),
+    )
+    .expect("seed sanctuary");
+
+    let core = common::TestCore::spawn_in_dir(path).await;
+    (core, dir)
+}
+
+async fn own_identity(core: &common::TestCore) -> String {
+    let identity: Value = reqwest::Client::new()
+        .get(format!("{}/api/v1/identity", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET identity")
+        .json()
+        .await
+        .expect("identity JSON");
+    identity["identity"].as_str().expect("own identity").to_string()
+}
+
+#[tokio::test]
+async fn federated_message_from_known_mesh_peer_accepted_without_directory() {
+    let sender_dir = tempfile::TempDir::new().expect("sender dir");
+    let sender_keys =
+        macksie_core::crypto::load_device_keys(Some(sender_dir.path())).expect("sender keys");
+    let (core, _dir) =
+        spawn_core_with_mesh_peer(&sender_keys, &["peer.macksie.local"]).await;
+    let to = own_identity(&core).await;
+
+    let message = signed_federated_message(&sender_keys, "peer.macksie.local", &to, "lan hello");
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/federation/messages", core.url))
+        .json(&message)
+        .send()
+        .await
+        .expect("POST federated message from a mesh peer");
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+
+    let messages: Value = reqwest::Client::new()
+        .get(format!("{}/api/v1/messages", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET messages")
+        .json()
+        .await
+        .expect("messages JSON");
+    assert!(
+        messages.as_array().is_some_and(|list| list
+            .iter()
+            .any(|m| m["body"].as_str() == Some("lan hello")
+                && m["identity"].as_str() == Some("peer.macksie.local"))),
+        "the accepted message must be stored: {messages}"
+    );
+    core.stop().await;
+}
+
+#[tokio::test]
+async fn federated_message_from_mesh_peer_with_forged_signature_refused() {
+    let sender_dir = tempfile::TempDir::new().expect("sender dir");
+    let sender_keys =
+        macksie_core::crypto::load_device_keys(Some(sender_dir.path())).expect("sender keys");
+    let forger_dir = tempfile::TempDir::new().expect("forger dir");
+    let forger_keys =
+        macksie_core::crypto::load_device_keys(Some(forger_dir.path())).expect("forger keys");
+    let (core, _dir) =
+        spawn_core_with_mesh_peer(&sender_keys, &["peer.macksie.local"]).await;
+    let to = own_identity(&core).await;
+
+    // The message claims the known peer's identity but is signed with
+    // a different key: the mesh table's key must refuse it.
+    let message = signed_federated_message(&forger_keys, "peer.macksie.local", &to, "forged");
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/federation/messages", core.url))
+        .json(&message)
+        .send()
+        .await
+        .expect("POST forged federated message");
+    assert_eq!(response.status(), reqwest::StatusCode::BAD_REQUEST);
+    core.stop().await;
+}
+
+#[tokio::test]
+async fn federated_message_from_mesh_peer_blocked_by_sanctuary() {
+    let sender_dir = tempfile::TempDir::new().expect("sender dir");
+    let sender_keys =
+        macksie_core::crypto::load_device_keys(Some(sender_dir.path())).expect("sender keys");
+    // The peer is known to the mesh, but sanctuary has NOT allowed them.
+    let (core, _dir) =
+        spawn_core_with_mesh_peer(&sender_keys, &["someone-else.macksie.local"]).await;
+    let to = own_identity(&core).await;
+
+    let message = signed_federated_message(&sender_keys, "peer.macksie.local", &to, "not allowed");
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/federation/messages", core.url))
+        .json(&message)
+        .send()
+        .await
+        .expect("POST federated message blocked by sanctuary");
+    assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+    core.stop().await;
+}
