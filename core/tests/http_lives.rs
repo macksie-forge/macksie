@@ -413,11 +413,27 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     assert_eq!(status, 400, "pull_up of an absent member: {answer}");
     assert!(answer["error"].as_str().unwrap().contains("not in the live"), "{answer}");
 
+    // pull_up and drop without a member refuse plainly (a 400
+    // in words, never the 422 a mandatory field would give).
+    for action in ["pull_up", "drop"] {
+        let (status, answer) = call(
+            &client, base, "POST", &format!("/api/v1/lives/{live_id}/host"), Some(&knight),
+            Some(json!({ "action": action })),
+        )
+        .await;
+        assert_eq!(status, 400, "{action} without a member: {answer}");
+        assert!(
+            answer["error"].as_str().unwrap().contains("needs a member"),
+            "{answer}"
+        );
+    }
+
     // End: DeleteRoom lands at the relay stub, the record closes,
-    // and the closing announcement is pushed.
+    // and the closing announcement is pushed. The contract's
+    // {action:"end"} carries NO member field at all.
     let (status, detail) = call(
         &client, base, "POST", &format!("/api/v1/lives/{live_id}/host"), Some(&knight),
-        Some(json!({ "action": "end", "member": "knight" })),
+        Some(json!({ "action": "end" })),
     )
     .await;
     assert_eq!(status, 200, "end: {detail}");

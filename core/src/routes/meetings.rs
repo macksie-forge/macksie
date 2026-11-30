@@ -419,10 +419,25 @@ async fn set_hand(
     Ok(Json(door_json(&room, present)))
 }
 
+/// Every meetings host action aims at one member (stage,
+/// floor, voice, unvoice, mute, remove, pass_host), so
+/// `member` stays mandatory here. Lives are different: their
+/// `end` takes no member — see LiveHostRequest below.
 #[derive(Deserialize)]
 struct HostRequest {
     action: String,
     member: String,
+}
+
+/// A lives host act: `member` is present only for the acts
+/// that aim at one (pull_up, drop). `end` carries no member,
+/// so the field is optional at the wire; pull_up and drop
+/// refuse plainly when it is absent, and end ignores it.
+#[derive(Deserialize)]
+struct LiveHostRequest {
+    action: String,
+    #[serde(default)]
+    member: Option<String>,
 }
 
 async fn host_action(
@@ -682,7 +697,7 @@ async fn live_host_action(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    Json(request): Json<HostRequest>,
+    Json(request): Json<LiveHostRequest>,
 ) -> ApiResult<Value> {
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
@@ -691,7 +706,23 @@ async fn live_host_action(
     if live.host != member {
         return Err(bad_request("Only the live's host may do that.".to_string()));
     }
-    let target = request.member.trim().to_lowercase();
+    let target = match request.action.as_str() {
+        "pull_up" | "drop" => match request
+            .member
+            .as_deref()
+            .map(|held| held.trim().to_lowercase())
+            .filter(|held| !held.is_empty())
+        {
+            Some(target) => target,
+            None => {
+                return Err(bad_request(
+                    "That host action needs a member.".to_string(),
+                ))
+            }
+        },
+        "end" => String::new(),
+        _ => return Err(bad_request("That is not a host action.".to_string())),
+    };
     match request.action.as_str() {
         "pull_up" => {
             if live.ended_at.is_some() {
