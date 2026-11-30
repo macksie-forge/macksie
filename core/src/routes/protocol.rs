@@ -93,6 +93,25 @@ fn build_node_manifest(state: &AppState) -> Result<NodeManifest, String> {
         storage_quota_bytes: None,
         storage_used_bytes: Some(storage_used),
         uptime_seconds: None,
+        // §3: the signed info gains the storage-holder reading
+        // — this node's own name is the member its shelves
+        // speak for in the lab shape (backup_member_name's
+        // fallback is the node identity; the market store's
+        // offers key on the member name, and a node with no
+        // standing offer advertises a market shelf of zero).
+        storage_holder: {
+            // The member this node's shelves speak for: the
+            // backup config's member name when set, else the
+            // node's display name (member_backup's own
+            // fallback shape).
+            let member = state
+                .market
+                .state_dir()
+                .and_then(|dir| crate::config::load_core_config(Some(&dir)).ok())
+                .and_then(|config| config.backup_member_name)
+                .unwrap_or_else(|| state.identity.display_name.to_lowercase());
+            crate::market::storage_holder_info(&state.market, &member).ok()
+        },
     })
 }
 

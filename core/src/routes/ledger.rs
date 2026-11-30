@@ -187,6 +187,17 @@ async fn face(
         None => Value::Null,
     };
     answer["shop"] = shop_face(&state, &member)?;
+    // The Fair's settlements ride the face additively (§2.4):
+    // the recorded settlement facts standing between the
+    // caller and anyone — amount as written, payment hash,
+    // proof rate. No money moves in this reading; the record
+    // is the truth the settle road wrote.
+    answer["market_settlements"] = Value::Array(
+        state
+            .market
+            .settlements_for(&member)
+            .map_err(server_error)?,
+    );
     Ok(Json(answer))
 }
 

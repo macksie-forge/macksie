@@ -1265,6 +1265,52 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
             let body = serde_json::to_vec(&ids).unwrap_or_default();
             respond(stream, 200, &body);
         }
+        ("PUT", ["market", contract, "chunks", id]) => {
+            // The Fair's intake: the contract's own quota and
+            // namespace, never the gift's (see put_market_chunk).
+            match put_market_chunk(Some(&holder.state), contract, id, &body) {
+                Ok(201) => respond(stream, 201, b"stored"),
+                Ok(200) => respond(stream, 200, b"already held"),
+                Ok(400) => respond(stream, 400, b"chunk body does not match its content address"),
+                Ok(404) => respond(stream, 404, b"no such market contract on this holder"),
+                Ok(413) => respond(stream, 413, b"contract quota"),
+                Ok(status) => respond(stream, status, b"market store refused"),
+                Err(_) => respond(stream, 500, b"store failed"),
+            }
+        }
+        ("GET", ["market", contract, "chunks", id]) => {
+            match read_market_chunk_by_id(Some(&holder.state), contract, id) {
+                Some(bytes) => respond(stream, 200, &bytes),
+                None => respond(stream, 404, b"not held"),
+            }
+        }
+        ("POST", ["market", contract, "challenge"]) => {
+            // §2.3: the answer is ONLY the hash, never bytes.
+            let parsed: serde_json::Value = match serde_json::from_slice(&body) {
+                Ok(parsed) => parsed,
+                Err(_) => {
+                    respond(stream, 400, b"invalid challenge");
+                    return;
+                }
+            };
+            let chunk_index = parsed.get("chunk_index").and_then(|v| v.as_u64());
+            let nonce = parsed.get("nonce").and_then(|v| v.as_str());
+            match (chunk_index, nonce) {
+                (Some(index), Some(nonce)) => {
+                    match answer_market_challenge(Some(&holder.state), contract, index, nonce) {
+                        Some(hash) => {
+                            let body = serde_json::to_vec(
+                                &serde_json::json!({ "hash": hash }),
+                            )
+                            .unwrap_or_default();
+                            respond(stream, 200, &body);
+                        }
+                        None => respond(stream, 404, b"not held"),
+                    }
+                }
+                _ => respond(stream, 400, b"invalid challenge"),
+            }
+        }
         ("GET", ["snapshots", id]) => {
             match fs::read(member_dir.join("snapshots").join(format!("{id}.json"))) {
                 Ok(bytes) => respond(stream, 200, &bytes),
@@ -1303,6 +1349,294 @@ pub fn serve_holder(base_dir: Option<&Path>) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+
+// ---------------------------------------------------------------------------
+// Market holding (the Fair, Slice S1): contract-scoped shelves
+// ---------------------------------------------------------------------------
+//
+// The market destination class (§2.1/§2.2): intake under
+// `held-market/<contract-id>/`, with the contract's quota
+// enforced separately from the gift quota. The gift shelf
+// (`held-backups/`, per-member quota) is untouched by every
+// function here, and a market write can never land in the gift
+// namespace: the two roots are different directories and the
+// market paths are built only from the market root.
+//
+// Per-contract quotas rest in `market-quotas.json` (0600) in
+// the holder's state dir: contract id -> {quota_bytes,
+// expedited}. The Core sets an entry when a contract is
+// accepted (and flags it expedited during the §2.5 exit
+// ceremony, when the quitter's node honours the expedited
+// exit trickle — market intake is never trickle-capped on the
+// holder side, and the flag stands on the record so the
+// ceremony is honoured in the open).
+//
+// Authentication is the backup holder's own: the per-member
+// pairing token (`X-Backup-Token`), exactly as the gift roads.
+
+const MARKET_DIR: &str = "held-market";
+const MARKET_QUOTAS_FILE: &str = "market-quotas.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MarketQuota {
+    pub quota_bytes: u64,
+    #[serde(default)]
+    pub expedited: bool,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct MarketQuotas {
+    #[serde(default)]
+    quotas: std::collections::BTreeMap<String, MarketQuota>,
+}
+
+fn sanitize_contract_id(contract_id: &str) -> AppResult<String> {
+    if contract_id.is_empty()
+        || !contract_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    {
+        return Err(format!(
+            "Invalid contract id for market storage: {contract_id:?}"
+        ));
+    }
+    Ok(contract_id.to_string())
+}
+
+/// The market shelf directory for one contract.
+pub fn market_contract_dir(state: &Path, contract_id: &str) -> PathBuf {
+    state.join(MARKET_DIR).join(contract_id)
+}
+
+fn market_quotas_path(state: &Path) -> PathBuf {
+    state.join(MARKET_QUOTAS_FILE)
+}
+
+fn load_market_quotas(state: &Path) -> MarketQuotas {
+    fs::read_to_string(market_quotas_path(state))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_market_quotas(state: &Path, quotas: &MarketQuotas) -> AppResult<()> {
+    let text = serde_json::to_string_pretty(quotas)
+        .map_err(|e| format!("Could not serialize market quotas: {e}"))?;
+    write_private_file(&market_quotas_path(state), format!("{text}\n"))
+}
+
+/// Set (or replace) a contract's market quota on this holder.
+/// Called by the Core when a contract is accepted; the lab
+/// calls it directly. `expedited` marks the §2.5 ceremony
+/// window for this contract.
+pub fn set_market_quota(
+    base_dir: Option<&Path>,
+    contract_id: &str,
+    quota_bytes: u64,
+    expedited: bool,
+) -> AppResult<()> {
+    let contract_id = sanitize_contract_id(contract_id)?;
+    let state = secure_state_dir(base_dir)?;
+    let mut quotas = load_market_quotas(&state);
+    quotas.quotas.insert(
+        contract_id,
+        MarketQuota {
+            quota_bytes,
+            expedited,
+        },
+    );
+    save_market_quotas(&state, &quotas)
+}
+
+/// A contract's standing market quota on this holder, if any.
+pub fn market_quota(base_dir: Option<&Path>, contract_id: &str) -> Option<MarketQuota> {
+    let state = state_dir(base_dir).ok()?;
+    load_market_quotas(&state).quotas.get(contract_id).cloned()
+}
+
+/// Bytes this holder currently holds for one contract.
+pub fn market_held_usage(base_dir: Option<&Path>, contract_id: &str) -> u64 {
+    let Ok(state) = state_dir(base_dir) else {
+        return 0;
+    };
+    let chunks = market_contract_dir(&state, contract_id).join("chunks");
+    let mut total = 0_u64;
+    if let Ok(entries) = fs::read_dir(&chunks) {
+        for entry in entries.flatten() {
+            total += entry.metadata().map(|m| m.len()).unwrap_or(0);
+        }
+    }
+    total
+}
+
+fn market_index_path(state: &Path, contract_id: &str) -> PathBuf {
+    market_contract_dir(state, contract_id).join("index.json")
+}
+
+fn load_market_index(state: &Path, contract_id: &str) -> Vec<String> {
+    fs::read_to_string(market_index_path(state, contract_id))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_market_index(state: &Path, contract_id: &str, index: &[String]) -> AppResult<()> {
+    let text = serde_json::to_string_pretty(index)
+        .map_err(|e| format!("Could not serialize market index: {e}"))?;
+    write_private_file(&market_index_path(state, contract_id), format!("{text}\n"))
+}
+
+/// Store one sealed chunk on a contract's market shelf,
+/// enforcing the CONTRACT's quota — never the gift quota, and
+/// never the gift namespace. The chunk's content address is
+/// its SHA-256, as on the gift shelf. Returns the HTTP-shaped
+/// status the holder service answers with.
+pub fn put_market_chunk(
+    base_dir: Option<&Path>,
+    contract_id: &str,
+    chunk_id: &str,
+    body: &[u8],
+) -> AppResult<u16> {
+    let contract_id = sanitize_contract_id(contract_id)?;
+    let state = state_dir(base_dir)?;
+    if sha256_hex(body) != chunk_id {
+        return Ok(400);
+    }
+    let Some(quota) = load_market_quotas(&state).quotas.get(&contract_id).cloned() else {
+        return Ok(404);
+    };
+    let path = market_contract_dir(&state, &contract_id)
+        .join("chunks")
+        .join(chunk_id);
+    if path.exists() {
+        return Ok(200);
+    }
+    if market_held_usage(base_dir, &contract_id) + body.len() as u64 > quota.quota_bytes {
+        return Ok(413);
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
+    }
+    fs::write(&path, body).map_err(|e| format!("Could not store a market chunk: {e}"))?;
+    let mut index = load_market_index(&state, &contract_id);
+    if !index.iter().any(|id| id == chunk_id) {
+        index.push(chunk_id.to_string());
+        save_market_index(&state, &contract_id, &index)?;
+    }
+    Ok(201)
+}
+
+/// Read one sealed chunk from a contract's market shelf by
+/// its content address.
+pub fn read_market_chunk_by_id(
+    base_dir: Option<&Path>,
+    contract_id: &str,
+    chunk_id: &str,
+) -> Option<Vec<u8>> {
+    let state = state_dir(base_dir).ok()?;
+    fs::read(
+        market_contract_dir(&state, contract_id)
+            .join("chunks")
+            .join(chunk_id),
+    )
+    .ok()
+}
+
+/// Answer a proof-of-storage challenge (§2.3) from this
+/// holder's market shelf: for the contract's chunk at
+/// `chunk_index` (the holder's arrival index of sealed chunk
+/// ids — hashes only), return H(chunk_bytes ‖ nonce) as hex.
+/// The road answers ONLY the hash, never bytes. `None` when
+/// the chunk is not held.
+pub fn answer_market_challenge(
+    base_dir: Option<&Path>,
+    contract_id: &str,
+    chunk_index: u64,
+    nonce: &str,
+) -> Option<String> {
+    let state = state_dir(base_dir).ok()?;
+    let index = load_market_index(&state, contract_id);
+    let chunk_id = index.get(chunk_index as usize)?;
+    let bytes = read_market_chunk_by_id(base_dir, contract_id, chunk_id)?;
+    let mut hasher = Sha256::new();
+    hasher.update(&bytes);
+    hasher.update(nonce.as_bytes());
+    let digest = hasher.finalize();
+    Some(digest.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Authenticate a backup pairing token against this holder's
+/// pairings — the node-to-node credential the challenge road
+/// carries, the same check the gift roads run.
+pub fn authenticate_token(base_dir: Option<&Path>, token: &str) -> Option<String> {
+    let state = state_dir(base_dir).ok()?;
+    authenticate(&state, token)
+}
+
+/// The buyer's side: send one sealed chunk to a market
+/// destination — the existing backup client with the contract
+/// id attached (the holder address + pairing token shape is
+/// the gift's own).
+pub fn send_market_chunk(
+    address: &str,
+    token: &str,
+    contract_id: &str,
+    body: &[u8],
+) -> AppResult<u16> {
+    let contract_id = sanitize_contract_id(contract_id)?;
+    let chunk_id = sha256_hex(body);
+    let response = http_request(
+        address,
+        "PUT",
+        &format!("/market/{contract_id}/chunks/{chunk_id}"),
+        token,
+        body,
+    )?;
+    Ok(response.status)
+}
+
+/// The buyer's side: challenge a holder's node (§2.3) —
+/// {contract, chunk_index, nonce} out, the hash answer back.
+/// `Ok(None)` when the holder does not hold that chunk.
+pub fn market_challenge(
+    address: &str,
+    token: &str,
+    contract_id: &str,
+    chunk_index: u64,
+    nonce: &str,
+) -> AppResult<Option<String>> {
+    let contract_id = sanitize_contract_id(contract_id)?;
+    let body = serde_json::to_vec(&serde_json::json!({
+        "contract": contract_id,
+        "chunk_index": chunk_index,
+        "nonce": nonce,
+    }))
+    .map_err(|e| format!("Could not serialize a challenge: {e}"))?;
+    let response = http_request(
+        address,
+        "POST",
+        &format!("/market/{contract_id}/challenge"),
+        token,
+        &body,
+    )?;
+    if response.status == 404 {
+        return Ok(None);
+    }
+    if response.status != 200 {
+        return Err(format!(
+            "The market holder answered {} to a challenge; counting it missed",
+            response.status
+        ));
+    }
+    let parsed: serde_json::Value = serde_json::from_slice(&response.body)
+        .map_err(|e| format!("The market holder's challenge answer was not readable: {e}"))?;
+    Ok(parsed
+        .get("hash")
+        .and_then(|hash| hash.as_str())
+        .map(|hash| hash.to_string()))
 }
 
 // ---------------------------------------------------------------------------

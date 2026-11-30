@@ -227,6 +227,11 @@ pub(crate) struct AppState {
     /// what, what is lit, what stands dormant — resting in
     /// `place-activations.json` beside the other door stores.
     pub(crate) places: crate::places::PlacesStore,
+    /// The Fair's storage-market store (see `crate::market`):
+    /// offers, contracts, proof records, and recorded
+    /// settlements, resting in `market.json` beside the other
+    /// door stores.
+    pub(crate) market: crate::market::MarketStore,
     /// The World Pack skeleton, loaded read-only at bind from
     /// `CoreConfig::world_pack_path`. `None` when the world is
     /// not shelved on this house: the places roads then answer
@@ -414,6 +419,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load benevolence store: {error}"))?;
     let places = crate::places::load_places_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load places store: {error}"))?;
+    let market = crate::market::load_market_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load market store: {error}"))?;
     // The World Pack loads read-only, and never fails the
     // bind: a missing or unreadable pack means the world is
     // not shelved on this house, said plainly in the log.
@@ -570,6 +577,7 @@ pub async fn bind(
         planner,
         benevolence,
         places,
+        market,
         places_tree,
         livekit,
         livekit_relay,
@@ -884,6 +892,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::planner::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
         .merge(routes::places::router(state.clone()))
+        .merge(routes::market::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -985,6 +994,21 @@ fn build_local_router(state: Arc<AppState>) -> Router {
 ///   `routes::table`), so these routes carry their own credential
 ///   too. Exact paths only, the same fail-closed rule for
 ///   anything longer.
+/// - `/api/v1/market/storage/offers`, `/api/v1/market/storage/offers/mine`,
+///   `/api/v1/market/storage/contracts`, and
+///   `/api/v1/market/storage/contracts/mine` — the Fair's
+///   storage roads (Slice S1): every handler resolves the
+///   member from the accounts access token and acts only as
+///   that member (see `routes::market`), so these routes
+///   carry their own credential too. The list/create/mine
+///   paths are exact; the contract action roads ride the
+///   `/api/v1/market/storage/contracts/` prefix because the
+///   contract id is part of them — everything under that
+///   prefix still lands in the market handlers and still
+///   needs a member session. `/api/v1/market/storage/challenge`
+///   is the node-to-node proof road: it carries the backup
+///   pairing token instead, checked in its handler, and
+///   answers only a hash.
 /// - Federation inbox routes — authenticate by Ed25519 signature, not by
 ///   bearer token.
 fn is_auth_exempt(path: &str) -> bool {
@@ -1037,6 +1061,11 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/places/tree"
             | "/api/v1/places/mine"
             | "/api/v1/places/declare"
+            | "/api/v1/market/storage/offers"
+            | "/api/v1/market/storage/offers/mine"
+            | "/api/v1/market/storage/contracts"
+            | "/api/v1/market/storage/contracts/mine"
+            | "/api/v1/market/storage/challenge"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
             | "/api/v1/bond/answer"
@@ -1139,6 +1168,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/benevolence/cards/")
         || path.starts_with("/api/v1/benevolence/acts/")
         || path.starts_with("/api/v1/places/")
+        || path.starts_with("/api/v1/market/storage/contracts/")
         || path.starts_with("/api/v1/planner/items/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
@@ -1678,6 +1708,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-places-test-{suffix}.json")),
             )
             .expect("test places store"),
+            market: crate::market::MarketStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-market-test-{suffix}.json")),
+            )
+            .expect("test market store"),
             places_tree: None,
             livekit: None,
             livekit_relay: None,
@@ -2159,6 +2193,16 @@ mod tests {
             "/api/v1/places/declare",
             "/api/v1/places/pl:US:FL:Okaloosa:4152311",
             "/api/v1/places/pl:US:FL:Okaloosa:4152311/board",
+            "/api/v1/market/storage/offers",
+            "/api/v1/market/storage/offers/mine",
+            "/api/v1/market/storage/contracts",
+            "/api/v1/market/storage/contracts/mine",
+            "/api/v1/market/storage/contracts/some-contract-id/accept",
+            "/api/v1/market/storage/contracts/some-contract-id/decline",
+            "/api/v1/market/storage/contracts/some-contract-id/envelope",
+            "/api/v1/market/storage/contracts/some-contract-id/settle",
+            "/api/v1/market/storage/contracts/some-contract-id/close",
+            "/api/v1/market/storage/challenge",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -2277,6 +2321,14 @@ mod tests {
             "/api/v1/places",
             "/api/v1/placesx",
             "/api/v1/places-tree",
+            "/api/v1/market",
+            "/api/v1/marketx",
+            "/api/v1/market/storage",
+            "/api/v1/market/storagex",
+            "/api/v1/market/storage/offersx",
+            "/api/v1/market/storage/contractsx",
+            "/api/v1/market/storage/challengex",
+            "/api/v1/market/storage/challenge/extra",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

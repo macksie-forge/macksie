@@ -63,5 +63,6 @@ pub mod family;
 pub mod planner;
 pub mod benevolence;
 pub mod places;
+pub mod market;
 
 pub mod patronage;

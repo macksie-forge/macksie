@@ -150,6 +150,20 @@ pub struct NodeManifest {
     pub storage_quota_bytes: Option<u64>,
     pub storage_used_bytes: Option<u64>,
     pub uptime_seconds: Option<u64>,
+    /// The Fair's storage-holder reading (Slice S1, §3): this
+    /// node's gift + market free GiB, when it holds for others.
+    /// Additive and absent when the node holds nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_holder: Option<StorageHolderInfo>,
+}
+
+/// A node's storage-holder advertisement (§3): free space on
+/// the gift shelf and on the market shelf, in GiB, read from
+/// the shelves themselves.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct StorageHolderInfo {
+    pub gift_free_gib: f64,
+    pub market_free_gib: f64,
 }
 
 /// A single Ward this node runs, with its readiness level.
@@ -525,6 +539,10 @@ mod tests {
             storage_quota_bytes: Some(1_073_741_824),
             storage_used_bytes: Some(524_288_000),
             uptime_seconds: Some(86_400),
+            storage_holder: Some(StorageHolderInfo {
+                gift_free_gib: 20.0,
+                market_free_gib: 95.0,
+            }),
         };
 
         let envelope = build_announce("maxwell.macksie.com", "device-001", manifest, &keys)

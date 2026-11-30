@@ -36,6 +36,7 @@ pub mod kid_reports;
 pub mod planner;
 pub mod benevolence;
 pub mod places;
+pub mod market;
 pub mod glass;
 pub mod governance;
 pub mod guild;
@@ -391,6 +392,11 @@ async fn start_inner(
     // config alone, like the Bank's watcher: with no wake
     // server it spawns nothing (see planner::spawn_reminder_sweep).
     planner::spawn_reminder_sweep(bound.state());
+
+    // The Fair's proof sweep answers to nothing but the
+    // market store itself: contracts held elsewhere are
+    // skipped, never stormed (see market::spawn_proof_sweep).
+    market::spawn_proof_sweep(bound.state());
 
     if mesh_enabled {
         server::spawn_mesh_relay(bound.state(), mesh_relay_port);
