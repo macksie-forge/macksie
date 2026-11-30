@@ -1029,6 +1029,10 @@ impl LiveKit {
 
     /// The server token the Twirp calls ride on: room admin for
     /// the one room in question, ten minutes, spoken as the Core.
+    /// `roomCreate` rides along because the real relay demands it
+    /// for DeleteRoom on top of roomAdmin (verified against the
+    /// live relay: roomAdmin alone answers 401 there, while the
+    /// other Twirp methods accept this shared token as-is).
     fn server_token(&self, room_id: &str, now: u64) -> String {
         let claims = json!({
             "iss": self.api_key,
@@ -1037,7 +1041,7 @@ impl LiveKit {
             "nbf": now,
             "exp": now + 10 * 60,
             "jti": Uuid::new_v4().to_string(),
-            "video": { "roomAdmin": true, "room": room_id },
+            "video": { "roomAdmin": true, "roomCreate": true, "room": room_id },
         });
         jwt_hs256(&self.secret, &claims)
     }
@@ -1168,10 +1172,30 @@ impl LiveKit {
     }
 
     /// Delete the room at the SFU, clearing its whole session —
-    /// the live-end act on the relay.
+    /// the live-end act on the relay. This call gets its own
+    /// handling of the answer's status (not the shared `twirp`
+    /// helper) because the real SFU answers 404 for a room it has
+    /// never heard of — a live nobody joined — and that room
+    /// being already gone IS the goal of ending it, so a 404
+    /// counts as success here. Every other non-success answer
+    /// still refuses plainly, exactly as `twirp` would.
     pub async fn delete_room(&self, room_id: &str, now: u64) -> AppResult<()> {
-        self.twirp(room_id, "DeleteRoom", json!({ "room": room_id }), now).await?;
-        Ok(())
+        let url = format!("{}/twirp/livekit.RoomService/DeleteRoom", self.api_url);
+        let response = self
+            .http
+            .post(&url)
+            .header("Authorization", format!("Bearer {}", self.server_token(room_id, now)))
+            .header("Content-Type", "application/json")
+            .json(&json!({ "room": room_id }))
+            .timeout(std::time::Duration::from_secs(5))
+            .send()
+            .await
+            .map_err(|error| format!("The meeting room could not be reached ({error})."))?;
+        let status = response.status();
+        if status.is_success() || status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        Err(format!("The meeting room answered {status} to DeleteRoom."))
     }
 
     /// Remove a participant from the live session.
@@ -1660,6 +1684,10 @@ mod tests {
         let server = relay.server_token("live-1", now);
         let (_, claims) = verify_hs256(&server, "relay-secret");
         assert_eq!(claims["video"]["roomAdmin"], true);
+        // DeleteRoom on the real relay additionally demands
+        // roomCreate; the shared server token carries it.
+        assert_eq!(claims["video"]["roomCreate"], true);
+        assert_eq!(claims["video"]["room"], "live-1");
     }
 
     /// A stub LiveKit Twirp server: answers ListParticipants with
@@ -1680,7 +1708,7 @@ mod tests {
             axum::extract::Path(method): axum::extract::Path<String>,
             headers: axum::http::HeaderMap,
             axum::Json(body): axum::Json<Value>,
-        ) -> axum::Json<Value> {
+        ) -> (axum::http::StatusCode, axum::Json<Value>) {
             let auth = headers
                 .get("authorization")
                 .and_then(|value| value.to_str().ok())
@@ -1688,14 +1716,25 @@ mod tests {
                 .to_string();
             stub.calls.lock().unwrap().push((method.clone(), body, auth));
             if method == "ListParticipants" {
-                return axum::Json(json!({
-                    "participants": [
-                        { "identity": "knight", "tracks": [{ "sid": "TR_1" }, { "sid": "TR_2" }] },
-                        { "identity": "dame", "tracks": [] }
-                    ]
-                }));
+                return (
+                    axum::http::StatusCode::OK,
+                    axum::Json(json!({
+                        "participants": [
+                            { "identity": "knight", "tracks": [{ "sid": "TR_1" }, { "sid": "TR_2" }] },
+                            { "identity": "dame", "tracks": [] }
+                        ]
+                    })),
+                );
             }
-            axum::Json(json!({}))
+            if method == "DeleteRoom" {
+                // The real SFU's answer for a room it never heard
+                // of; delete_room must read it as success.
+                return (
+                    axum::http::StatusCode::NOT_FOUND,
+                    axum::Json(json!({ "code": "not_found" })),
+                );
+            }
+            (axum::http::StatusCode::OK, axum::Json(json!({})))
         }
         let app = axum::Router::new()
             .route("/twirp/livekit.RoomService/{method}", axum::routing::post(handle))
@@ -1722,6 +1761,9 @@ mod tests {
             .expect("update");
         livekit.mute_participant("room-1", "knight", now).await.expect("mute");
         livekit.remove_participant("room-1", "dame", now).await.expect("remove");
+        // DeleteRoom's 404 (a room the SFU never heard of) is
+        // success for delete_room — the room is already gone.
+        livekit.delete_room("room-1", now).await.expect("delete tolerates the SFU's 404");
         let calls = calls.lock().unwrap().clone();
         let methods: Vec<&str> = calls.iter().map(|(method, _, _)| method.as_str()).collect();
         assert_eq!(
@@ -1732,7 +1774,8 @@ mod tests {
                 "ListParticipants",
                 "MutePublishedTrack",
                 "MutePublishedTrack",
-                "RemoveParticipant"
+                "RemoveParticipant",
+                "DeleteRoom"
             ]
         );
         // The update carried the stage permission in Twirp's enum spelling.
@@ -1748,12 +1791,14 @@ mod tests {
         assert_eq!(calls[3].1["track_sid"], "TR_1");
         assert_eq!(calls[3].1["muted"], true);
         assert_eq!(calls[4].1["track_sid"], "TR_2");
-        // Every call rode a server token claiming roomAdmin for the room.
+        // Every call rode a server token claiming roomAdmin (and
+        // roomCreate, which DeleteRoom demands) for the room.
         for (_, _, auth) in &calls {
             let token = auth.strip_prefix("Bearer ").expect("bearer");
             let (_, claims) = verify_hs256(token, "test-secret");
             assert_eq!(claims["sub"], "macksie-core");
             assert_eq!(claims["video"]["roomAdmin"], true);
+            assert_eq!(claims["video"]["roomCreate"], true);
             assert_eq!(claims["video"]["room"], "room-1");
         }
     }

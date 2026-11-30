@@ -4,7 +4,13 @@
 //! changing houses, and a public live: create (announcement
 //! captured at a stub entrance) → watch join → marks → pull_up
 //! refused for an absent member → end with DeleteRoom observed
-//! at the relay stub and the closing announcement captured.
+//! at the relay stub and the closing announcement captured →
+//! a second live nobody ever joined ends the same way. The
+//! relay stub models the REAL relay's DeleteRoom contract
+//! (verified live): without the `roomCreate` grant in the
+//! presented server token it answers 401, and with it, for a
+//! room it has never heard of, it answers 404 — which the Core
+//! must read as the room already being gone, i.e. success.
 //! Lab accounts only; temp state only.
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -126,16 +132,58 @@ struct Stub {
     calls: TwirpCalls,
 }
 
+/// Decode a JWT's claims in the stub without verifying the
+/// signature — test code only; the point is reading the grants
+/// the Core actually presented, not trusting a stranger.
+fn decode_claims_lenient(token: &str) -> Option<Value> {
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let bytes = URL_SAFE_NO_PAD.decode(parts[1]).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
 async fn stub_handle(
     axum::extract::State(stub): axum::extract::State<Stub>,
     axum::extract::Path(method): axum::extract::Path<String>,
+    headers: axum::http::HeaderMap,
     axum::Json(body): axum::Json<Value>,
-) -> axum::Json<Value> {
+) -> (axum::http::StatusCode, axum::Json<Value>) {
     stub.calls.lock().unwrap().push((method.clone(), body));
     if method == "ListParticipants" {
-        return axum::Json(json!({ "participants": [] }));
+        return (axum::http::StatusCode::OK, axum::Json(json!({ "participants": [] })));
     }
-    axum::Json(json!({}))
+    if method == "DeleteRoom" {
+        // The real relay's contract: DeleteRoom demands the
+        // roomCreate grant on top of roomAdmin — without it the
+        // answer is 401 "permissions denied" — and a room the
+        // SFU has never heard of (every room here: the stub's
+        // rooms are all empty and unregistered) answers 404
+        // "requested room does not exist" once authorized.
+        let presented = headers
+            .get("authorization")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .and_then(decode_claims_lenient);
+        let room_create = presented
+            .as_ref()
+            .and_then(|claims| claims.get("video"))
+            .and_then(|video| video.get("roomCreate"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if !room_create {
+            return (
+                axum::http::StatusCode::UNAUTHORIZED,
+                axum::Json(json!({ "code": "unauthenticated", "message": "permissions denied" })),
+            );
+        }
+        return (
+            axum::http::StatusCode::NOT_FOUND,
+            axum::Json(json!({ "code": "not_found", "message": "requested room does not exist" })),
+        );
+    }
+    (axum::http::StatusCode::OK, axum::Json(json!({})))
 }
 
 async fn spawn_stub() -> (String, TwirpCalls) {
@@ -428,8 +476,10 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
         );
     }
 
-    // End: DeleteRoom lands at the relay stub, the record closes,
-    // and the closing announcement is pushed. The contract's
+    // End: DeleteRoom lands at the relay stub (which answers
+    // the real relay's 404 for this unregistered room — the
+    // Core must tolerate it), the record closes, and the
+    // closing announcement is pushed. The contract's
     // {action:"end"} carries NO member field at all.
     let (status, detail) = call(
         &client, base, "POST", &format!("/api/v1/lives/{live_id}/host"), Some(&knight),
@@ -463,4 +513,75 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     .await;
     assert_eq!(status, 400);
     assert_eq!(answer["error"], "This live has ended.");
+
+    // --- A live nobody ever joined ends the same way ---
+    // No join was ever made on this one, so the relay has never
+    // heard of its room: its stub answers DeleteRoom with the
+    // real relay's 404 (the roomCreate grant is in the token —
+    // without it the stub would have answered 401 and the end
+    // would refuse, as it did against the live relay before the
+    // fix). The 404 is the room already being gone, so the
+    // record still closes.
+    let (status, quiet) = call(
+        &client, base, "POST", "/api/v1/lives", Some(&knight),
+        Some(json!({ "title": "Quiet room", "door": "public" })),
+    )
+    .await;
+    assert_eq!(status, 200, "never-joined live create: {quiet}");
+    let quiet_id = quiet["id"].as_str().expect("quiet live id").to_string();
+    assert_eq!(quiet["on_air"], true);
+    assert_eq!(announce_calls.lock().unwrap().len(), 3, "the quiet live's start announcement");
+
+    let (status, detail) = call(
+        &client, base, "POST", &format!("/api/v1/lives/{quiet_id}/host"), Some(&knight),
+        Some(json!({ "action": "end" })),
+    )
+    .await;
+    assert_eq!(status, 200, "never-joined end (DeleteRoom answered 404): {detail}");
+    assert_eq!(detail["on_air"], false);
+    assert!(detail["ended_at"].is_number());
+    let posts = detail["posts"].as_array().unwrap();
+    assert_eq!(posts.last().unwrap()["body"], "The live has ended.");
+    {
+        let calls = relay_calls.lock().unwrap();
+        assert!(
+            calls.iter().any(|(method, body)| method == "DeleteRoom" && body["room"] == quiet_id),
+            "the relay stub must see DeleteRoom for the quiet live: {calls:?}"
+        );
+    }
+    {
+        let calls = announce_calls.lock().unwrap();
+        assert_eq!(calls.len(), 4, "start + end for both public lives: {calls:?}");
+        assert_eq!(calls[3].1["id"], quiet_id);
+        assert_eq!(calls[3].1["on_air"], false);
+        assert!(calls[3].1["ended_at"].is_number());
+    }
+
+    // --- The stub's DeleteRoom contract, pinned directly ---
+    // A hand-minted server token WITHOUT roomCreate (the
+    // pre-fix shape) is refused 401 by the stub, exactly as the
+    // real relay refused it; the same token WITH roomCreate is
+    // authorized and meets the 404 for an unknown room. (The
+    // stub decodes the JWT payload only — test code, no trust.)
+    let fake_token = |video: Value| {
+        format!(
+            "{}.{}.{}",
+            URL_SAFE_NO_PAD.encode("{}"),
+            URL_SAFE_NO_PAD.encode(json!({ "video": video }).to_string()),
+            URL_SAFE_NO_PAD.encode("sig")
+        )
+    };
+    for (video, expected) in [
+        (json!({ "roomAdmin": true, "room": "no-such-room" }), 401),
+        (json!({ "roomAdmin": true, "roomCreate": true, "room": "no-such-room" }), 404),
+    ] {
+        let response = client
+            .post(format!("{relay_url}/twirp/livekit.RoomService/DeleteRoom"))
+            .bearer_auth(fake_token(video))
+            .json(&json!({ "room": "no-such-room" }))
+            .send()
+            .await
+            .expect("direct DeleteRoom at the stub");
+        assert_eq!(response.status().as_u16(), expected, "the stub's DeleteRoom contract");
+    }
 }
