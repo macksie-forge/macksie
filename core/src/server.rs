@@ -189,6 +189,10 @@ pub(crate) struct AppState {
     /// stores, and the Work Records in their append-only
     /// hash-chained `work-records.jsonl` beside it.
     pub(crate) work: crate::work::WorkStore,
+    /// The Papers' store (see `crate::papers`): the member's
+    /// private papers and signed agreements, resting in
+    /// `papers.json` beside the other door stores.
+    pub(crate) papers: crate::papers::PapersStore,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -355,6 +359,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load meetings store: {error}"))?;
     let work = crate::work::load_work_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load work store: {error}"))?;
+    let papers = crate::papers::load_papers_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load papers store: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -475,6 +481,7 @@ pub async fn bind(
         library,
         meetings,
         work,
+        papers,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -781,6 +788,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::library::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
         .merge(routes::work::router(state.clone()))
+        .merge(routes::papers::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -968,6 +976,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/work"
             | "/api/v1/work/records"
             | "/api/v1/work/mine"
+            | "/api/v1/papers"
+            | "/api/v1/papers/agreements"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
             | "/api/v1/location/share"
@@ -1006,9 +1016,19 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/meetings/")
         || path.starts_with("/api/v1/lives/")
         || path.starts_with("/api/v1/work/")
+        || path.starts_with("/api/v1/papers/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
+/// - `/api/v1/papers` and `/api/v1/papers/agreements` — the
+///   Papers: every handler resolves the member from the accounts
+///   access token and acts only as that member (see
+///   `routes::papers`), so these routes carry their own
+///   credential too. The two list/create paths are exact; the
+///   paper roads ride the `/api/v1/papers/` prefix because the
+///   paper id is part of them — everything under that prefix
+///   still lands in the papers handlers and still needs a
+///   member session.
 /// token, except the auth-exempt page/health routes. Fail closed: a missing
 /// or wrong token is a 401, never a pass-through. A short sliding window of
 /// failures also trips a 429 to slow down any local brute-forcer.
@@ -1446,6 +1466,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-work-records-test-{suffix}.jsonl")),
             )
             .expect("test work store"),
+            papers: crate::papers::PapersStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-papers-test-{suffix}.json")),
+            )
+            .expect("test papers store"),
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -1876,6 +1900,14 @@ mod tests {
             "/api/v1/work/some-post-id/take",
             "/api/v1/work/some-post-id/close",
             "/api/v1/work/some-post-id/withdraw",
+            "/api/v1/papers",
+            "/api/v1/papers/agreements",
+            "/api/v1/papers/some-paper-id",
+            "/api/v1/papers/some-paper-id/grant",
+            "/api/v1/papers/some-paper-id/revoke-grant",
+            "/api/v1/papers/some-paper-id/edit",
+            "/api/v1/papers/some-paper-id/sign",
+            "/api/v1/papers/some-paper-id/verify",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1973,6 +2005,8 @@ mod tests {
             "/api/v1/livesx/some-live-id",
             "/api/v1/workx",
             "/api/v1/workx/some-post-id",
+            "/api/v1/papersx",
+            "/api/v1/papersx/some-paper-id",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

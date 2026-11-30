@@ -28,6 +28,7 @@ pub mod shop;
 pub mod library;
 pub mod meetings;
 pub mod work;
+pub mod papers;
 pub mod glass;
 pub mod governance;
 pub mod guild;

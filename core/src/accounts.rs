@@ -1618,6 +1618,25 @@ impl AccountsStore {
         }
     }
 
+    /// Every LIVE registered device key on the member's
+    /// record, in record order (the derived activation device
+    /// standing in for records written before devices
+    /// existed). The Papers' signing check (slice W2) reads
+    /// this: a signature counts only when the key it names
+    /// stands live here right now.
+    pub fn live_device_keys(&self, name: &str) -> Vec<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| {
+                live_devices(account)
+                    .into_iter()
+                    .map(|device| device.key)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// The id of the device a session rides, resolved the
     /// same way as its key (the derived device when the
     /// session predates recorded devices).
@@ -4063,6 +4082,23 @@ pub fn verify_device_join_signature(
         &device_join_signed_bytes(join_id, device_pubkey, user_code),
         &signature,
     )
+}
+
+/// Verifies a device-key signature over an exact message,
+/// in the device-join grant's own formats (ECDSA P-256 over
+/// SHA-256, ASN.1 DER signature, base64 — the signature is
+/// decoded leniently, like the grant's). The Papers' signing
+/// (slice W2) rides this: the message there is the 32 raw
+/// bytes of an agreement text's SHA-256 hash.
+pub fn verify_device_signature_base64(
+    pubkey_b64: &str,
+    message: &[u8],
+    signature_b64: &str,
+) -> bool {
+    let Some(signature) = decode_b64_lenient(signature_b64) else {
+        return false;
+    };
+    verify_device_signature(pubkey_b64, message, &signature)
 }
 
 fn verify_device_signature(pubkey_b64: &str, message: &[u8], signature: &[u8]) -> bool {
