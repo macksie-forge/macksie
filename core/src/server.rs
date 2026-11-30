@@ -193,6 +193,15 @@ pub(crate) struct AppState {
     /// private papers and signed agreements, resting in
     /// `papers.json` beside the other door stores.
     pub(crate) papers: crate::papers::PapersStore,
+    /// The Houses store (see `crate::houses`): the kingdom's
+    /// named business houses — an owner and their named hands —
+    /// resting in `houses.json` beside the other door stores.
+    pub(crate) houses: crate::houses::HousesStore,
+    /// The Ledger store (see `crate::ledger`): the invoices of
+    /// members and houses, resting in `ledger.json` beside the
+    /// other door stores. No money moves in it; it is the
+    /// money face, in piles.
+    pub(crate) ledger: crate::ledger::LedgerStore,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -361,6 +370,10 @@ pub async fn bind(
         .map_err(|error| format!("Could not load work store: {error}"))?;
     let papers = crate::papers::load_papers_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load papers store: {error}"))?;
+    let houses = crate::houses::load_houses_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load houses store: {error}"))?;
+    let ledger = crate::ledger::load_ledger_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load ledger store: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -482,6 +495,8 @@ pub async fn bind(
         meetings,
         work,
         papers,
+        houses,
+        ledger,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -789,6 +804,8 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::meetings::router(state.clone()))
         .merge(routes::work::router(state.clone()))
         .merge(routes::papers::router(state.clone()))
+        .merge(routes::houses::router(state.clone()))
+        .merge(routes::ledger::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -978,6 +995,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/work/mine"
             | "/api/v1/papers"
             | "/api/v1/papers/agreements"
+            | "/api/v1/houses"
+            | "/api/v1/ledger"
+            | "/api/v1/ledger/invoices"
+            | "/api/v1/library/versions"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
             | "/api/v1/location/share"
@@ -1017,9 +1038,23 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/lives/")
         || path.starts_with("/api/v1/work/")
         || path.starts_with("/api/v1/papers/")
+        || path.starts_with("/api/v1/houses/")
+        || path.starts_with("/api/v1/ledger/")
+        || path.starts_with("/api/v1/library/versions/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
+/// - `/api/v1/houses`, `/api/v1/ledger`, `/api/v1/ledger/invoices`,
+///   and `/api/v1/library/versions` — the Houses, the Ledger, and
+///   the Workbench versions (W3): every handler resolves the
+///   member from the accounts access token and acts only as that
+///   member (see `routes::houses`, `routes::ledger`, and the
+///   versions roads in `routes::library`), so these routes carry
+///   their own credential too. The list/create paths are exact;
+///   the id roads ride the `/api/v1/houses/`, `/api/v1/ledger/`,
+///   and `/api/v1/library/versions/` prefixes because the id is
+///   part of them — everything under those prefixes still lands
+///   in the same handlers and still needs a member session.
 /// - `/api/v1/papers` and `/api/v1/papers/agreements` — the
 ///   Papers: every handler resolves the member from the accounts
 ///   access token and acts only as that member (see
@@ -1470,6 +1505,14 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-papers-test-{suffix}.json")),
             )
             .expect("test papers store"),
+            houses: crate::houses::HousesStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-houses-test-{suffix}.json")),
+            )
+            .expect("test houses store"),
+            ledger: crate::ledger::LedgerStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-ledger-test-{suffix}.json")),
+            )
+            .expect("test ledger store"),
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -1908,6 +1951,17 @@ mod tests {
             "/api/v1/papers/some-paper-id/edit",
             "/api/v1/papers/some-paper-id/sign",
             "/api/v1/papers/some-paper-id/verify",
+            "/api/v1/houses",
+            "/api/v1/houses/some-house-id",
+            "/api/v1/houses/some-house-id/hands",
+            "/api/v1/houses/some-house-id/room",
+            "/api/v1/ledger",
+            "/api/v1/ledger/invoices",
+            "/api/v1/ledger/invoices/some-invoice-id/paid",
+            "/api/v1/ledger/invoices/some-invoice-id/unpaid",
+            "/api/v1/library/versions",
+            "/api/v1/library/versions/some-version-id/restore",
+            "/api/v1/library/versions/some-version-id/forget",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -2007,6 +2061,10 @@ mod tests {
             "/api/v1/workx/some-post-id",
             "/api/v1/papersx",
             "/api/v1/papersx/some-paper-id",
+            "/api/v1/housesx",
+            "/api/v1/housesx/some-house-id",
+            "/api/v1/ledgerx",
+            "/api/v1/library/versionsx",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

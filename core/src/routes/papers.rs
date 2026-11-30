@@ -19,18 +19,19 @@
 //! here, in one plain sentence, before anything is read or
 //! written.
 
-use crate::papers::{paper_json, verify_json};
+use crate::houses::house_ref_json;
+use crate::papers::{Paper, paper_json, verify_json};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
@@ -74,6 +75,31 @@ fn no_such_paper() -> ApiError {
     api_error(StatusCode::NOT_FOUND, "No such paper.")
 }
 
+/// A paper as the roads show it, from one reader's seat, with
+/// the house it rests under carried as its id and name (W3,
+/// §4.5) — the store's view names the id; the name over the
+/// door is resolved here, where the houses store stands.
+fn paper_view(state: &AppState, paper: &Paper, reader: &str, now: u64) -> Value {
+    let mut view = paper_json(paper, reader, now);
+    if let Some(house_id) = &paper.house {
+        view["house"] = match state.houses.house(house_id) {
+            Ok(Some(house)) => house_ref_json(&house),
+            _ => json!({ "id": house_id, "name": Value::Null }),
+        };
+    }
+    view
+}
+
+/// A store error from a housed creation: the house's
+/// no-oracle sentence is a 404, the rest follow `store_error`.
+fn housed_error(error: String) -> ApiError {
+    if error == "No such house." {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        store_error(error)
+    }
+}
+
 /// A store error shaped for the roads: the no-oracle sentence
 /// is a 404, the family sentence is a 403 (the gate below
 /// answers it first; this keeps the two in step), and every
@@ -109,6 +135,11 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
 
 #[derive(Deserialize)]
 struct CreateRequest {
+    /// The house this paper rests under, when it rests under
+    /// one (W3): the house's id. Only its owner and hands may
+    /// rest a paper in its drawer.
+    #[serde(default)]
+    house: Option<String>,
     title: String,
     #[serde(default)]
     text: String,
@@ -120,11 +151,25 @@ async fn create_private(
     Json(request): Json<CreateRequest>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let paper = state
-        .papers
-        .create_private(&state.accounts, &member, &request.title, &request.text, now)
-        .map_err(store_error)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    let paper = match &request.house {
+        Some(house_id) => state
+            .papers
+            .create_private_housed(
+                &state.accounts,
+                &state.houses,
+                &member,
+                house_id,
+                &request.title,
+                &request.text,
+                now,
+            )
+            .map_err(housed_error)?,
+        None => state
+            .papers
+            .create_private(&state.accounts, &member, &request.title, &request.text, now)
+            .map_err(store_error)?,
+    };
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 /// The caller's Papers: their own papers, papers under a live
@@ -133,15 +178,30 @@ async fn create_private(
 async fn list_papers(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
+    // ?house=<id> lists one house's drawer (W3): the papers
+    // that rest under the house's name, read by its owner and
+    // hands only — anyone else gets the no-oracle answer.
+    if let Some(house_id) = query.get("house") {
+        let papers = state
+            .papers
+            .list_for_house(&state.accounts, &state.houses, &member, house_id, now)
+            .map_err(housed_error)?;
+        let papers: Vec<Value> = papers
+            .iter()
+            .map(|paper| paper_view(&state, paper, &member, now))
+            .collect();
+        return Ok(Json(json!({ "papers": papers })));
+    }
     let papers = state
         .papers
         .list_for_caller(&state.accounts, &member, now)
         .map_err(store_error)?;
     let papers: Vec<Value> = papers
         .iter()
-        .map(|paper| paper_json(paper, &member, now))
+        .map(|paper| paper_view(&state, paper, &member, now))
         .collect();
     Ok(Json(json!({ "papers": papers })))
 }
@@ -152,12 +212,19 @@ async fn paper_detail(
     Path(id): Path<String>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let paper = state
+    let paper = match state
         .papers
         .paper_for_caller(&state.accounts, &id, &member, now)
         .map_err(server_error)?
-        .ok_or_else(no_such_paper)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    {
+        Some(paper) => Some(paper),
+        None => state
+            .papers
+            .house_paper_for_member(&state.accounts, &state.houses, &id, &member, now)
+            .map_err(server_error)?,
+    }
+    .ok_or_else(no_such_paper)?;
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 #[derive(Deserialize)]
@@ -184,7 +251,7 @@ async fn grant_paper(
             now,
         )
         .map_err(store_error)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 #[derive(Deserialize)]
@@ -203,7 +270,7 @@ async fn revoke_grant(
         .papers
         .revoke_grant(&state.accounts, &id, &member, &request.member, now)
         .map_err(store_error)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 #[derive(Deserialize)]
@@ -222,11 +289,15 @@ async fn edit_paper(
         .papers
         .edit(&state.accounts, &id, &member, &request.text, now)
         .map_err(store_error)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 #[derive(Deserialize)]
 struct AgreementRequest {
+    /// The house this agreement rests under, when it rests
+    /// under one (W3): the house's id.
+    #[serde(default)]
+    house: Option<String>,
     other: String,
     title: String,
     #[serde(default)]
@@ -239,18 +310,33 @@ async fn create_agreement(
     Json(request): Json<AgreementRequest>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let paper = state
-        .papers
-        .create_agreement(
-            &state.accounts,
-            &member,
-            &request.other,
-            &request.title,
-            &request.text,
-            now,
-        )
-        .map_err(store_error)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    let paper = match &request.house {
+        Some(house_id) => state
+            .papers
+            .create_agreement_housed(
+                &state.accounts,
+                &state.houses,
+                &member,
+                house_id,
+                &request.other,
+                &request.title,
+                &request.text,
+                now,
+            )
+            .map_err(housed_error)?,
+        None => state
+            .papers
+            .create_agreement(
+                &state.accounts,
+                &member,
+                &request.other,
+                &request.title,
+                &request.text,
+                now,
+            )
+            .map_err(store_error)?,
+    };
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 #[derive(Deserialize)]
@@ -277,7 +363,7 @@ async fn sign_paper(
             now,
         )
         .map_err(store_error)?;
-    Ok(Json(paper_json(&paper, &member, now)))
+    Ok(Json(paper_view(&state, &paper, &member, now)))
 }
 
 /// The verify road: for the agreement's two parties only —

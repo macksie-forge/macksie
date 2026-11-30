@@ -139,6 +139,12 @@ pub struct PaperSignature {
 pub struct Paper {
     pub id: String,
     pub owner: String,
+    /// The house this paper rests under, when it rests under
+    /// one (W3, §4.5): the house's id. The paper's view carries
+    /// the house's name beside it — the routes resolve the id
+    /// against the houses store when they build the view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub house: Option<String>,
     pub kind: PaperKind,
     pub title: String,
     pub text: String,
@@ -193,6 +199,7 @@ pub fn paper_json(paper: &Paper, reader: &str, now: u64) -> Value {
     json!({
         "id": paper.id,
         "owner": paper.owner,
+        "house": paper.house,
         "kind": paper.kind.as_str(),
         "title": paper.title,
         "text": paper.text,
@@ -305,6 +312,25 @@ fn no_such_paper() -> String {
     "No such paper.".to_string()
 }
 
+/// The house gate for a housed paper (W3, §4.5): the caller
+/// must be the named house's owner or a hand, and the answer
+/// for anyone else is the no-oracle sentence — the same as a
+/// house that does not stand. Returns the house's id.
+fn check_house(
+    accounts: &AccountsStore,
+    houses: &crate::houses::HousesStore,
+    caller: &str,
+    house_id: &str,
+) -> AppResult<String> {
+    let caller = normalize(caller);
+    family_refusal(accounts, &caller)?;
+    let house = houses
+        .house(house_id)?
+        .filter(|house| crate::houses::is_house_hand_or_owner(house, &caller))
+        .ok_or_else(|| "No such house.".to_string())?;
+    Ok(house.id)
+}
+
 pub fn load_papers_store(base_dir: Option<&Path>) -> AppResult<PapersStore> {
     let dir = state_dir(base_dir)?;
     std::fs::create_dir_all(&dir)
@@ -351,6 +377,36 @@ impl PapersStore {
         text: &str,
         now: u64,
     ) -> AppResult<Paper> {
+        self.create_private_inner(accounts, caller, None, title, text, now)
+    }
+
+    /// Make a private paper under a house's name (§4.5): only
+    /// the house's owner and hands may rest a paper in its
+    /// drawer — anyone else learns nothing (the no-oracle
+    /// answer).
+    pub fn create_private_housed(
+        &self,
+        accounts: &AccountsStore,
+        houses: &crate::houses::HousesStore,
+        caller: &str,
+        house_id: &str,
+        title: &str,
+        text: &str,
+        now: u64,
+    ) -> AppResult<Paper> {
+        let house = check_house(accounts, houses, caller, house_id)?;
+        self.create_private_inner(accounts, caller, Some(house), title, text, now)
+    }
+
+    fn create_private_inner(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        house: Option<String>,
+        title: &str,
+        text: &str,
+        now: u64,
+    ) -> AppResult<Paper> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
         let title = check_title(title)?;
@@ -358,6 +414,7 @@ impl PapersStore {
         let paper = Paper {
             id: Uuid::new_v4().to_string(),
             owner: caller,
+            house,
             kind: PaperKind::Private,
             title,
             text: text.to_string(),
@@ -385,6 +442,39 @@ impl PapersStore {
         text: &str,
         now: u64,
     ) -> AppResult<Paper> {
+        self.create_agreement_inner(accounts, caller, None, other, title, text, now)
+    }
+
+    /// Make an agreement under a house's name (§4.5): the
+    /// caller must be the house's owner or a hand — anyone else
+    /// learns nothing (the no-oracle answer).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_agreement_housed(
+        &self,
+        accounts: &AccountsStore,
+        houses: &crate::houses::HousesStore,
+        caller: &str,
+        house_id: &str,
+        other: &str,
+        title: &str,
+        text: &str,
+        now: u64,
+    ) -> AppResult<Paper> {
+        let house = check_house(accounts, houses, caller, house_id)?;
+        self.create_agreement_inner(accounts, caller, Some(house), other, title, text, now)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn create_agreement_inner(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        house: Option<String>,
+        other: &str,
+        title: &str,
+        text: &str,
+        now: u64,
+    ) -> AppResult<Paper> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
         let other = normalize(other);
@@ -399,6 +489,7 @@ impl PapersStore {
         let paper = Paper {
             id: Uuid::new_v4().to_string(),
             owner: caller,
+            house,
             kind: PaperKind::Agreement,
             title,
             text: text.to_string(),
@@ -434,6 +525,75 @@ impl PapersStore {
             .collect();
         papers.reverse();
         Ok(papers)
+    }
+
+    /// One house's Papers drawer (W3, §4.5): the papers that
+    /// rest under the house's name, read by its owner and hands
+    /// only — anyone else gets the no-oracle house answer. A
+    /// private paper in the drawer is the house's paper: its
+    /// own people read it. An agreement in the drawer keeps
+    /// W2's law whole: only its two parties read it, house or
+    /// no house.
+    pub fn list_for_house(
+        &self,
+        accounts: &AccountsStore,
+        houses: &crate::houses::HousesStore,
+        caller: &str,
+        house_id: &str,
+        now: u64,
+    ) -> AppResult<Vec<Paper>> {
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let house = houses
+            .house(house_id)?
+            .filter(|house| crate::houses::is_house_member(house, &caller))
+            .ok_or_else(|| "No such house.".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut papers: Vec<Paper> = data
+            .papers
+            .iter()
+            .filter(|paper| paper.house.as_deref() == Some(house.id.as_str()))
+            .filter(|paper| match paper.kind {
+                PaperKind::Private => true,
+                PaperKind::Agreement => paper.is_party(&caller) || paper.visible_to(&caller, now),
+            })
+            .cloned()
+            .collect();
+        papers.reverse();
+        Ok(papers)
+    }
+
+    /// One private paper in a house's drawer, read by the
+    /// house's owner or a hand who is not the paper's owner
+    /// (W3): the drawer's reading seat. Agreements never read
+    /// this way — their two parties only, by W2's law. `None`
+    /// is the no-oracle answer, as everywhere in this room.
+    pub fn house_paper_for_member(
+        &self,
+        accounts: &AccountsStore,
+        houses: &crate::houses::HousesStore,
+        id: &str,
+        caller: &str,
+        now: u64,
+    ) -> AppResult<Option<Paper>> {
+        let _ = now;
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let Some(paper) = data.papers.iter().find(|paper| paper.id == id) else {
+            return Ok(None);
+        };
+        if paper.kind != PaperKind::Private {
+            return Ok(None);
+        }
+        let Some(house_id) = &paper.house else {
+            return Ok(None);
+        };
+        let seated = match houses.house(house_id)? {
+            Some(house) => crate::houses::is_house_member(&house, &caller),
+            None => false,
+        };
+        Ok(if seated { Some(paper.clone()) } else { None })
     }
 
     /// One paper as the caller may know it: `None` when the

@@ -120,6 +120,11 @@ pub struct Room {
     pub id: String,
     pub name: String,
     pub host: String,
+    /// The house this room is the morning room of, when it is
+    /// one (W3, §4.5): the house's id. A house holds ONE such
+    /// room; `MeetingStore::create_house_room` keeps that law.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub house_id: Option<String>,
     #[serde(default)]
     pub members: Vec<String>,
     pub placement: Placement,
@@ -438,6 +443,7 @@ impl MeetingStore {
             id: Uuid::new_v4().to_string(),
             name,
             host: caller.clone(),
+            house_id: None,
             members,
             placement,
             cap,
@@ -453,6 +459,73 @@ impl MeetingStore {
         };
         let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         data.rooms.push(room.clone());
+        self.save(&data)?;
+        Ok(room)
+    }
+
+    /// The room that stands as one house's morning room
+    /// (§4.5), when one stands: the room whose `house_id` names
+    /// the house. A house holds at most one.
+    pub fn house_room(&self, house_id: &str) -> AppResult<Option<Room>> {
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        Ok(data
+            .rooms
+            .iter()
+            .find(|room| room.house_id.as_deref() == Some(house_id))
+            .cloned())
+    }
+
+    /// Stand up a house's morning room, or answer the one that
+    /// already stands (§4.5, W3): a house holds ONE persistent
+    /// room. It is created in the owner's name — the owner is
+    /// its host, whoever of the house's people asked — with the
+    /// owner and the house's hands as its members, on the
+    /// hearth, persistent. A room that already stands is
+    /// answered as it stands; its member list is not rewritten
+    /// (hands named later join the room's own roads as the
+    /// owner seats them — the room is a room, not a mirror).
+    pub fn create_house_room(
+        &self,
+        accounts: &AccountsStore,
+        owner: &str,
+        hands: &[String],
+        house_id: &str,
+        name: &str,
+        now: u64,
+    ) -> AppResult<Room> {
+        if let Some(room) = self.house_room(house_id)? {
+            return Ok(room);
+        }
+        let room = self.create_room(
+            accounts,
+            owner,
+            name,
+            hands,
+            Placement::Hearth,
+            true,
+            None,
+            None,
+            now,
+        )?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        // A second room for this house may have stood up in the
+        // same moment; if one did, it is the house's room and
+        // this new one stands as a plain room beside it.
+        if let Some(standing) = data
+            .rooms
+            .iter()
+            .find(|held| held.house_id.as_deref() == Some(house_id))
+            .cloned()
+        {
+            return Ok(standing);
+        }
+        let held = data
+            .rooms
+            .iter_mut()
+            .find(|held| held.id == room.id)
+            .ok_or_else(|| "No such meeting room.".to_string())?;
+        held.house_id = Some(house_id.to_string());
+        let room = held.clone();
         self.save(&data)?;
         Ok(room)
     }
@@ -827,6 +900,7 @@ pub fn door_json(room: &Room, present: Option<usize>) -> Value {
         "id": room.id,
         "name": room.name,
         "host": room.host,
+        "house_id": room.house_id,
         "members": room.members,
         "placement": room.placement.as_str(),
         "cap": room.cap,

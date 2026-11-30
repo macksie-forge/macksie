@@ -148,6 +148,12 @@ impl WorkState {
 pub struct WorkPost {
     pub id: String,
     pub author: String,
+    /// The house this post stands under, when it stands under
+    /// one (W3, §4.5): the house's id. The post's view carries
+    /// the house's name beside it — the routes resolve the id
+    /// against the houses store when they build the view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub house: Option<String>,
     pub kind: WorkKind,
     pub title: String,
     #[serde(default)]
@@ -176,6 +182,7 @@ pub fn post_json(post: &WorkPost) -> Value {
     json!({
         "id": post.id,
         "author": post.author,
+        "house": post.house,
         "kind": post.kind.as_str(),
         "title": post.title,
         "body": post.body,
@@ -201,6 +208,10 @@ pub fn post_json(post: &WorkPost) -> Value {
 pub struct WorkRecord {
     pub id: String,
     pub post_id: String,
+    /// The house the closed post stood under, when it stood
+    /// under one (W3, §4.5): the act was the house's act.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub house: Option<String>,
     pub poster: String,
     pub worker: String,
     pub title: String,
@@ -219,6 +230,7 @@ pub fn record_json(record: &WorkRecord) -> Value {
     json!({
         "id": record.id,
         "post_id": record.post_id,
+        "house": record.house,
         "poster": record.poster,
         "worker": record.worker,
         "title": record.title,
@@ -236,6 +248,11 @@ pub fn record_json(record: &WorkRecord) -> Value {
 struct RecordPayload<'a> {
     id: &'a str,
     post_id: &'a str,
+    // A record written before houses carries no house field in
+    // its payload, so its hash still recomputes exactly as it
+    // did when the chain link was made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    house: Option<&'a str>,
     poster: &'a str,
     worker: &'a str,
     title: &'a str,
@@ -249,6 +266,7 @@ fn record_payload(record: &WorkRecord) -> String {
     let payload = RecordPayload {
         id: &record.id,
         post_id: &record.post_id,
+        house: record.house.as_deref(),
         poster: &record.poster,
         worker: &record.worker,
         title: &record.title,
@@ -434,6 +452,64 @@ impl WorkStore {
         when_text: &str,
         now: u64,
     ) -> AppResult<WorkPost> {
+        self.create_post_inner(
+            accounts, caller, kind_raw, title, body, price, where_, when_text, None, now,
+        )
+    }
+
+    /// Post work under a house's name (§4.5): only the house's
+    /// owner and hands may post under it — anyone else learns
+    /// nothing (the no-oracle answer, the same as a house that
+    /// does not stand).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_post_housed(
+        &self,
+        accounts: &AccountsStore,
+        houses: &crate::houses::HousesStore,
+        caller: &str,
+        house_id: &str,
+        kind_raw: &str,
+        title: &str,
+        body: &str,
+        price: &str,
+        where_: &str,
+        when_text: &str,
+        now: u64,
+    ) -> AppResult<WorkPost> {
+        let caller_now = normalize(caller);
+        family_refusal(accounts, &caller_now)?;
+        let house = houses
+            .house(house_id)?
+            .filter(|house| crate::houses::is_house_hand_or_owner(house, &caller_now))
+            .ok_or_else(|| "No such house.".to_string())?;
+        self.create_post_inner(
+            accounts,
+            caller,
+            kind_raw,
+            title,
+            body,
+            price,
+            where_,
+            when_text,
+            Some(house.id),
+            now,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn create_post_inner(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        kind_raw: &str,
+        title: &str,
+        body: &str,
+        price: &str,
+        where_: &str,
+        when_text: &str,
+        house: Option<String>,
+        now: u64,
+    ) -> AppResult<WorkPost> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
         let kind = WorkKind::parse(kind_raw)
@@ -461,6 +537,7 @@ impl WorkStore {
         let post = WorkPost {
             id: Uuid::new_v4().to_string(),
             author: caller,
+            house,
             kind,
             title,
             body,
@@ -649,8 +726,9 @@ impl WorkStore {
                 WorkKind::Skill => post.author.clone(),
             };
             let receipt = receipt_ref.or_else(|| post.close_pending_receipt.clone());
-            let (post_id, poster, title, price) = (
+            let (post_id, post_house, poster, title, price) = (
                 post.id.clone(),
+                post.house.clone(),
                 post.author.clone(),
                 post.title.clone(),
                 post.price.clone(),
@@ -663,6 +741,7 @@ impl WorkStore {
             let mut record = WorkRecord {
                 id: Uuid::new_v4().to_string(),
                 post_id,
+                house: post_house,
                 poster,
                 worker,
                 title,
@@ -734,6 +813,31 @@ impl WorkStore {
         let post = post.clone();
         self.save_posts(&inner.data)?;
         Ok(post)
+    }
+
+    /// One post by its id, with no seat asked: the internal
+    /// look other rooms use when a post is named as a source
+    /// (the Ledger names one on an invoice, W3).
+    pub fn post_by_id(&self, id: &str) -> AppResult<Option<WorkPost>> {
+        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        Ok(inner.data.posts.iter().find(|post| post.id == id).cloned())
+    }
+
+    /// One house's Work Records, newest first (W3): the acts
+    /// that stood under the house's name. The records road
+    /// reads these only for the house's owner and hands; any
+    /// member may still read a person's acts through
+    /// `records_for`, as the Board's law has always stood.
+    pub fn records_for_house(&self, house_id: &str) -> AppResult<Vec<WorkRecord>> {
+        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let mut records: Vec<WorkRecord> = inner
+            .records
+            .iter()
+            .filter(|record| record.house.as_deref() == Some(house_id))
+            .cloned()
+            .collect();
+        records.reverse();
+        Ok(records)
     }
 
     /// One member's Work Records, newest first: the acts where
@@ -1013,6 +1117,7 @@ mod tests {
         let record = WorkRecord {
             id: "r".to_string(),
             post_id: "p".to_string(),
+            house: None,
             poster: "knight".to_string(),
             worker: "dame".to_string(),
             title: "Fix the gate".to_string(),
@@ -1066,5 +1171,54 @@ mod tests {
         let post = post_need(&store, &accounts);
         let error = store.take(&accounts, &post.id, "dame", 110).unwrap_err();
         assert_eq!(error, FAMILY_WORDS);
+    }
+
+    #[test]
+    fn housed_posts_stand_under_the_house_and_the_record_carries_it() {
+        let (_adir, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let hdir = tempdir().expect("tempdir");
+        let houses = crate::houses::HousesStore::load_from_path(hdir.path().join("houses.json"))
+            .expect("houses");
+        let house = houses
+            .create_house(&accounts, "knight", "Knight's Shirts", 100)
+            .expect("house");
+        houses
+            .set_hand(&accounts, &house.id, "knight", "dame", "add", 101)
+            .expect("hand");
+        let (_dir, store) = store();
+        // A stranger cannot post under the house's name, and
+        // learns nothing by trying.
+        let error = store
+            .create_post_housed(
+                &accounts, &houses, "sage", &house.id, "need", "Print shirts", "", "40 dollars",
+                "", "", 110,
+            )
+            .unwrap_err();
+        assert_eq!(error, "No such house.");
+        // A hand can. The post carries the house.
+        let post = store
+            .create_post_housed(
+                &accounts, &houses, "dame", &house.id, "need", "Print shirts", "", "40 dollars",
+                "", "", 120,
+            )
+            .expect("housed post");
+        assert_eq!(post.house.as_deref(), Some(house.id.as_str()));
+        assert_eq!(post.author, "dame");
+        // The close writes the house onto the Work Record.
+        store.take(&accounts, &post.id, "knight", 130).expect("take");
+        store.close(&accounts, &post.id, "dame", None, 140).expect("one key");
+        let done = store
+            .close(&accounts, &post.id, "knight", None, 150)
+            .expect("two keys");
+        let record = done.record.expect("record");
+        assert_eq!(record.house.as_deref(), Some(house.id.as_str()));
+        assert!(store.verify_records().expect("verify"));
+        let housed = store.records_for_house(&house.id).expect("house records");
+        assert_eq!(housed.len(), 1);
+        assert_eq!(housed[0].id, record.id);
+        assert!(store
+            .records_for_house("no-such-house")
+            .expect("none")
+            .is_empty());
     }
 }

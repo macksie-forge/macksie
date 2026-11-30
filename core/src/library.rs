@@ -34,6 +34,26 @@ use std::{
 
 pub const KEEPINGS_FILE: &str = "library-keepings.json";
 
+/// The Workbench versions index (W3, §4.4): the list of the
+/// versions members have taken of library files. It rests in
+/// the state dir beside the keepings, and the version bytes
+/// rest under `versions/` in the state dir — never inside the
+/// synced roots, so a version is the node's own keeping, not a
+/// second copy riding the sync.
+pub const VERSIONS_FILE: &str = "versions.json";
+pub const VERSIONS_DIR: &str = "versions";
+
+/// The one plain sentence a family account is answered with on
+/// every Versions road (MEETINGS-AND-WORK §5: the Workbench is
+/// a work room, and work rooms are absent in the family
+/// version).
+pub const VERSIONS_FAMILY_WORDS: &str =
+    "A family member cannot use Versions. The family version has no Versions.";
+
+/// A version note's bound: the maker's plain words for what
+/// this version is.
+pub const VERSION_NOTE_MAX_CHARS: usize = 120;
+
 /// The upload caps (§2): a picture may be 100 MiB, a file 2 GiB.
 pub const PICTURES_UPLOAD_CAP: u64 = 100 * 1024 * 1024;
 pub const FILES_UPLOAD_CAP: u64 = 2 * 1024 * 1024 * 1024;
@@ -124,6 +144,50 @@ struct Keepings {
     labels: HashMap<String, Vec<String>>,
 }
 
+/// One Workbench version of one library file (§4.4): a
+/// snapshot of the file's bytes at one moment, named by its
+/// maker in plain words, restorable. The bytes rest in the
+/// state dir under `versions/<id>.bin`; this entry is the
+/// index card. `shelf` names the shelf the path stands on —
+/// library paths are shelf-relative, so the card must say
+/// which shelf it means.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FileVersion {
+    pub id: String,
+    #[serde(default = "default_version_shelf")]
+    pub shelf: String,
+    pub path: String,
+    pub note: String,
+    pub size: u64,
+    pub sha256: String,
+    pub taken_at: u64,
+    pub by: String,
+}
+
+fn default_version_shelf() -> String {
+    "files".to_string()
+}
+
+/// A version as the roads show it.
+pub fn version_json(version: &FileVersion) -> Value {
+    json!({
+        "id": version.id,
+        "shelf": version.shelf,
+        "path": version.path,
+        "note": version.note,
+        "size": version.size,
+        "sha256": version.sha256,
+        "taken_at": version.taken_at,
+        "by": version.by,
+    })
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct VersionsData {
+    #[serde(default)]
+    versions: Vec<FileVersion>,
+}
+
 /// The Library store: the two roots, the in-memory index, and
 /// the keepings (albums + labels).
 pub struct LibraryStore {
@@ -133,6 +197,9 @@ pub struct LibraryStore {
     keepings: Mutex<Keepings>,
     keepings_path: Option<PathBuf>,
     temp_dir: PathBuf,
+    versions: Mutex<VersionsData>,
+    versions_path: Option<PathBuf>,
+    versions_dir: PathBuf,
 }
 
 fn lit_root(raw: Option<&String>) -> Option<PathBuf> {
@@ -180,6 +247,32 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         }
         Err(_) => (Keepings::default(), None, std::env::temp_dir()),
     };
+    // The Workbench versions rest in the state dir beside the
+    // keepings: the index at `versions.json`, the bytes under
+    // `versions/`. When the state dir itself would not stand,
+    // the versions fall back to the temp dir with the uploads.
+    let (versions, versions_path, versions_dir) = {
+        let state_base = keepings_path
+            .as_ref()
+            .and_then(|path| path.parent().map(|parent| parent.to_path_buf()))
+            .unwrap_or_else(|| temp_dir.clone());
+        let index_path = state_base.join(VERSIONS_FILE);
+        let versions = if index_path.exists() {
+            std::fs::read(&index_path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<VersionsData>(&bytes).ok())
+                .unwrap_or_else(|| {
+                    eprintln!(
+                        "library: {} would not read — versions start empty",
+                        index_path.display()
+                    );
+                    VersionsData::default()
+                })
+        } else {
+            VersionsData::default()
+        };
+        (versions, Some(index_path), state_base.join(VERSIONS_DIR))
+    };
     let store = LibraryStore {
         pictures_root,
         files_root,
@@ -187,6 +280,9 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         keepings: Mutex::new(keepings),
         keepings_path,
         temp_dir,
+        versions: Mutex::new(versions),
+        versions_path,
+        versions_dir,
     };
     store.rescan();
     store
@@ -643,6 +739,258 @@ impl LibraryStore {
         }
         Ok((rel, metadata.len(), stripped))
     }
+}
+
+// ----- the Workbench versions (§4.4, W3) -----
+
+impl LibraryStore {
+    fn save_versions(&self, data: &VersionsData) -> Result<(), String> {
+        let Some(path) = &self.versions_path else {
+            return Ok(());
+        };
+        let text = serde_json::to_string_pretty(data)
+            .map_err(|error| format!("Could not serialize the versions index: {error}"))?;
+        write_private_file_atomic(path, format!("{text}\n"))
+    }
+
+    fn snapshot_path(&self, id: &str) -> PathBuf {
+        self.versions_dir.join(format!("{id}.bin"))
+    }
+
+    /// Which shelf a path stands on, for a version: the named
+    /// shelf when one is named; else the one shelf whose index
+    /// holds the path. A path on both shelves refuses plainly
+    /// and asks for the shelf to be named; a path on neither is
+    /// answered by the files shelf's own confinement words.
+    fn version_shelf(&self, shelf: Option<Shelf>, path: &str) -> Result<Shelf, String> {
+        if let Some(shelf) = shelf {
+            return Ok(shelf);
+        }
+        let on_files = self
+            .entries(Shelf::Files)
+            .iter()
+            .any(|entry| entry.path == path);
+        let on_pictures = self
+            .entries(Shelf::Pictures)
+            .iter()
+            .any(|entry| entry.path == path);
+        match (on_files, on_pictures) {
+            (true, false) => Ok(Shelf::Files),
+            (false, true) => Ok(Shelf::Pictures),
+            (true, true) => Err(
+                "That name stands on both shelves. Say which shelf the version is of."
+                    .to_string(),
+            ),
+            (false, false) => Ok(Shelf::Files),
+        }
+    }
+
+    /// Take a version of one library file (§4.4): the file's
+    /// current bytes are copied into the state dir's versions
+    /// folder, hashed as they pass, and the index card is
+    /// written. The path must resolve inside a library root by
+    /// this store's own confinement (`resolve_bytes`) — the
+    /// same gate the bytes road uses, not a second, looser one.
+    /// A file larger than the files shelf's upload cap refuses
+    /// plainly: a version holds no more than an upload may land.
+    pub fn snapshot_version(
+        &self,
+        by: &str,
+        shelf: Option<Shelf>,
+        path: &str,
+        note: &str,
+        now: u64,
+    ) -> Result<FileVersion, String> {
+        let note = note.trim().to_string();
+        if note.is_empty() || note.chars().count() > VERSION_NOTE_MAX_CHARS {
+            return Err("A version's note is 1 to 120 letters.".to_string());
+        }
+        let path = path.trim().to_string();
+        let shelf = self.version_shelf(shelf, &path)?;
+        let source = self.resolve_bytes(shelf, &path)?;
+        let size = std::fs::metadata(&source)
+            .map_err(|error| format!("That file would not speak: {error}"))?
+            .len();
+        if size > FILES_UPLOAD_CAP {
+            return Err("That file is larger than a version can hold.".to_string());
+        }
+        std::fs::create_dir_all(&self.versions_dir).map_err(|error| {
+            format!("The versions folder would not open: {error}")
+        })?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let dest = self.snapshot_path(&id);
+        let (written, sha256) = copy_and_hash(&source, &dest)?;
+        if written != size {
+            let _ = std::fs::remove_file(&dest);
+            return Err("That file changed while its version was taken.".to_string());
+        }
+        let version = FileVersion {
+            id,
+            shelf: shelf.as_str().to_string(),
+            path,
+            note,
+            size: written,
+            sha256,
+            taken_at: now,
+            by: by.trim().to_lowercase(),
+        };
+        let mut data = self
+            .versions
+            .lock()
+            .map_err(|_| "The versions index is tangled.".to_string())?;
+        data.versions.push(version.clone());
+        if let Err(error) = self.save_versions(&data) {
+            let _ = std::fs::remove_file(self.snapshot_path(&version.id));
+            return Err(error);
+        }
+        Ok(version)
+    }
+
+    /// One file's versions, newest first.
+    pub fn versions_for(&self, path: &str) -> Vec<FileVersion> {
+        let path = path.trim();
+        let mut versions: Vec<FileVersion> = self
+            .versions
+            .lock()
+            .map(|data| {
+                data.versions
+                    .iter()
+                    .filter(|version| version.path == path)
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        versions.reverse();
+        versions
+    }
+
+    /// Restore one version (§4.4): its bytes are written back
+    /// over the file it was taken from. The write lands through
+    /// the same root the upload machinery writes into; if the
+    /// file's folder no longer stands, the restore refuses
+    /// plainly and writes nothing.
+    pub fn restore_version(&self, id: &str) -> Result<FileVersion, String> {
+        let version = self
+            .versions
+            .lock()
+            .map_err(|_| "The versions index is tangled.".to_string())?
+            .versions
+            .iter()
+            .find(|version| version.id == id)
+            .cloned()
+            .ok_or_else(|| "No such version.".to_string())?;
+        let shelf = Shelf::parse(&version.shelf)
+            .ok_or_else(|| "No such version.".to_string())?;
+        let root = self
+            .root(shelf)
+            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let snapshot = self.snapshot_path(&version.id);
+        if !snapshot.is_file() {
+            return Err("That version's bytes no longer stand.".to_string());
+        }
+        let dest = root.join(&version.path);
+        let folder = dest
+            .parent()
+            .ok_or_else(|| "The file's folder no longer stands.".to_string())?;
+        if !folder.is_dir() {
+            return Err("The file's folder no longer stands.".to_string());
+        }
+        let canonical_folder = folder
+            .canonicalize()
+            .map_err(|_| "The file's folder no longer stands.".to_string())?;
+        if !canonical_folder.starts_with(root) {
+            return Err("That path steps outside the shelf.".to_string());
+        }
+        std::fs::copy(&snapshot, &dest)
+            .map_err(|error| format!("The version would not land: {error}"))?;
+        self.refresh_entry(shelf, &dest, &version.path);
+        Ok(version)
+    }
+
+    /// Forget one version: its index card and its bytes both
+    /// go. The library file itself is untouched.
+    pub fn forget_version(&self, id: &str) -> Result<FileVersion, String> {
+        let mut data = self
+            .versions
+            .lock()
+            .map_err(|_| "The versions index is tangled.".to_string())?;
+        let position = data
+            .versions
+            .iter()
+            .position(|version| version.id == id)
+            .ok_or_else(|| "No such version.".to_string())?;
+        let version = data.versions.remove(position);
+        self.save_versions(&data)?;
+        let _ = std::fs::remove_file(self.snapshot_path(&version.id));
+        Ok(version)
+    }
+
+    /// Bring the in-memory index back in step for one file
+    /// after a write landed on it outside the upload road (a
+    /// version restore): the entry is rebuilt from the file on
+    /// disk, in the shape `finish_upload` leaves behind.
+    fn refresh_entry(&self, shelf: Shelf, dest: &Path, rel: &str) {
+        let Ok(metadata) = std::fs::metadata(dest) else {
+            return;
+        };
+        let name = dest
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let entry = LibEntry {
+            path: rel.to_string(),
+            name,
+            size: metadata.len(),
+            modified: metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0),
+            kind: kind_for(rel),
+        };
+        if let Ok(mut index) = self.index.lock() {
+            let entries = index.entry(shelf).or_default();
+            entries.retain(|held| held.path != entry.path);
+            entries.push(entry);
+        }
+    }
+}
+
+/// Copy a file while hashing it: the version's bytes and its
+/// SHA-256 in one pass, in plain chunks.
+fn copy_and_hash(source: &Path, dest: &Path) -> Result<(u64, String), String> {
+    use sha2::{Digest, Sha256};
+    use std::io::{Read, Write};
+    let mut input = std::fs::File::open(source)
+        .map_err(|error| format!("That file would not open: {error}"))?;
+    let mut output = std::fs::File::create(dest)
+        .map_err(|error| format!("The version would not rest: {error}"))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    let mut written: u64 = 0;
+    loop {
+        let read = input
+            .read(&mut buffer)
+            .map_err(|error| format!("That file would not read: {error}"))?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+        output
+            .write_all(&buffer[..read])
+            .map_err(|error| format!("The version would not rest: {error}"))?;
+        written += read as u64;
+    }
+    output
+        .sync_all()
+        .map_err(|error| format!("The version would not rest: {error}"))?;
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(64);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    Ok((written, hex))
 }
 
 /// One shelf's recursive scan (§2): dot-directories and

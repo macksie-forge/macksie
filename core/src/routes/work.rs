@@ -21,9 +21,10 @@
 //! version, so a family account is refused on every road here,
 //! in one plain sentence, before anything is read or written.
 
+use crate::houses::house_ref_json;
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
-use crate::work::{post_json, record_json};
+use crate::work::{WorkPost, WorkRecord, post_json, record_json};
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
@@ -94,8 +95,41 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
     Ok((member, now))
 }
 
+/// A post as the roads show it: the post's own view, with the
+/// house it stands under carried as its id and name (W3,
+/// §4.5) — the store's view names the id; the name over the
+/// door is resolved here, where the houses store stands.
+fn post_view(state: &AppState, post: &WorkPost) -> Value {
+    let mut view = post_json(post);
+    if let Some(house_id) = &post.house {
+        view["house"] = match state.houses.house(house_id) {
+            Ok(Some(house)) => house_ref_json(&house),
+            _ => json!({ "id": house_id, "name": Value::Null }),
+        };
+    }
+    view
+}
+
+/// A Work Record as the roads show it, with the house the act
+/// stood under carried the same way as a post's.
+fn record_view(state: &AppState, record: &WorkRecord) -> Value {
+    let mut view = record_json(record);
+    if let Some(house_id) = &record.house {
+        view["house"] = match state.houses.house(house_id) {
+            Ok(Some(house)) => house_ref_json(&house),
+            _ => json!({ "id": house_id, "name": Value::Null }),
+        };
+    }
+    view
+}
+
 #[derive(Deserialize)]
 struct CreateRequest {
+    /// The house this post stands under, when it stands under
+    /// one (W3): the house's id. Only its owner and hands may
+    /// post under it.
+    #[serde(default)]
+    house: Option<String>,
     kind: String,
     title: String,
     #[serde(default)]
@@ -114,21 +148,45 @@ async fn create_post(
     Json(request): Json<CreateRequest>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let post = state
-        .work
-        .create_post(
-            &state.accounts,
-            &member,
-            &request.kind,
-            &request.title,
-            &request.body,
-            &request.price,
-            &request.where_,
-            &request.when_text,
-            now,
-        )
-        .map_err(bad_request)?;
-    Ok(Json(post_json(&post)))
+    let post = match &request.house {
+        Some(house_id) => state
+            .work
+            .create_post_housed(
+                &state.accounts,
+                &state.houses,
+                &member,
+                house_id,
+                &request.kind,
+                &request.title,
+                &request.body,
+                &request.price,
+                &request.where_,
+                &request.when_text,
+                now,
+            )
+            .map_err(|error| {
+                if error == "No such house." {
+                    api_error(StatusCode::NOT_FOUND, error)
+                } else {
+                    bad_request(error)
+                }
+            })?,
+        None => state
+            .work
+            .create_post(
+                &state.accounts,
+                &member,
+                &request.kind,
+                &request.title,
+                &request.body,
+                &request.price,
+                &request.where_,
+                &request.when_text,
+                now,
+            )
+            .map_err(bad_request)?,
+    };
+    Ok(Json(post_view(&state, &post)))
 }
 
 async fn list_posts(
@@ -137,11 +195,17 @@ async fn list_posts(
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
-    let posts = state
+    let mut posts = state
         .work
         .list_visible(&member, query.get("kind").map(String::as_str))
         .map_err(bad_request)?;
-    let posts: Vec<Value> = posts.iter().map(post_json).collect();
+    // ?house=<id> narrows the Board to one house's section
+    // (§4.5): its open posts, which stand open to every member
+    // as the Board's open posts do.
+    if let Some(house_id) = query.get("house") {
+        posts.retain(|post| post.house.as_deref() == Some(house_id.as_str()));
+    }
+    let posts: Vec<Value> = posts.iter().map(|post| post_view(&state, post)).collect();
     Ok(Json(json!({ "posts": posts })))
 }
 
@@ -156,7 +220,7 @@ async fn post_detail(
         .post_for_caller(&id, &member)
         .map_err(server_error)?
         .ok_or_else(no_such_post)?;
-    Ok(Json(post_json(&post)))
+    Ok(Json(post_view(&state, &post)))
 }
 
 async fn take_post(
@@ -175,7 +239,7 @@ async fn take_post(
                 bad_request(error)
             }
         })?;
-    Ok(Json(post_json(&post)))
+    Ok(Json(post_view(&state, &post)))
 }
 
 #[derive(Deserialize)]
@@ -203,8 +267,8 @@ async fn close_post(
             }
         })?;
     Ok(Json(json!({
-        "post": post_json(&outcome.post),
-        "record": outcome.record.as_ref().map(record_json),
+        "post": post_view(&state, &outcome.post),
+        "record": outcome.record.as_ref().map(|record| record_view(&state, record)),
         "close_pending": outcome.record.is_none()
             && outcome.post.state == crate::work::WorkState::Taken,
     })))
@@ -226,7 +290,7 @@ async fn withdraw_post(
                 bad_request(error)
             }
         })?;
-    Ok(Json(post_json(&post)))
+    Ok(Json(post_view(&state, &post)))
 }
 
 /// One member's Work Records (§4.1.1): public by default — any
@@ -237,7 +301,29 @@ async fn list_records(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    let (_member, _now) = member(&state, &headers)?;
+    let (member, _now) = member(&state, &headers)?;
+    // ?house=<id> reads one house's acts (W3): the house's own
+    // record list is the house's face, read only by its owner
+    // and hands — anyone else gets the no-oracle answer. A
+    // member's own acts stay public by default through the
+    // ?member= road below, house acts among them, as the
+    // Board's law has always stood (§4.1.1).
+    if let Some(house_id) = query.get("house") {
+        let house = state
+            .houses
+            .house_for_member(house_id, &member)
+            .map_err(server_error)?
+            .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No such house."))?;
+        let records = state
+            .work
+            .records_for_house(&house.id)
+            .map_err(server_error)?;
+        let records: Vec<Value> = records
+            .iter()
+            .map(|record| record_view(&state, record))
+            .collect();
+        return Ok(Json(json!({ "house": house.id, "records": records })));
+    }
     let Some(target) = query.get("member") else {
         return Err(bad_request(
             "Say which member's work records you want.".to_string(),
@@ -251,7 +337,10 @@ async fn list_records(
         ));
     }
     let records = state.work.records_for(&target).map_err(server_error)?;
-    let records: Vec<Value> = records.iter().map(record_json).collect();
+    let records: Vec<Value> = records
+        .iter()
+        .map(|record| record_view(&state, record))
+        .collect();
     Ok(Json(json!({ "member": target, "records": records })))
 }
 
@@ -265,7 +354,10 @@ async fn mine(
     let (member, _now) = member(&state, &headers)?;
     let posts = state.work.posts_by(&member).map_err(server_error)?;
     let records = state.work.records_for(&member).map_err(server_error)?;
-    let posts: Vec<Value> = posts.iter().map(post_json).collect();
-    let records: Vec<Value> = records.iter().map(record_json).collect();
+    let posts: Vec<Value> = posts.iter().map(|post| post_view(&state, post)).collect();
+    let records: Vec<Value> = records
+        .iter()
+        .map(|record| record_view(&state, record))
+        .collect();
     Ok(Json(json!({ "posts": posts, "records": records })))
 }

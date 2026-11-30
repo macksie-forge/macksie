@@ -12,7 +12,7 @@
 //! unlit shelf, a path outside the root, an upload over the
 //! cap, a malformed strippable image, an unknown album.
 
-use crate::library::{Shelf, UNLIT_WORDS, content_type_for};
+use crate::library::{Shelf, UNLIT_WORDS, VERSIONS_FAMILY_WORDS, content_type_for, version_json};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
@@ -46,6 +46,12 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/library/albums/{id}/remove", post(album_remove))
         .route("/api/v1/library/albums/{id}/drop", post(album_drop))
         .route("/api/v1/library/label", post(label))
+        .route(
+            "/api/v1/library/versions",
+            get(list_versions).post(snapshot_version),
+        )
+        .route("/api/v1/library/versions/{id}/restore", post(restore_version))
+        .route("/api/v1/library/versions/{id}/forget", post(forget_version))
         .with_state(state)
 }
 
@@ -451,4 +457,99 @@ async fn label(
         "path": request.path,
         "labels": labels,
     })))
+}
+
+// ----- the Workbench versions (§4.4, W3) -----
+//
+// Versions are a work room: the family gate stands on these
+// roads alone in this module (§5 — the Library's shelves are
+// the house's shelves, but the Workbench is a business room,
+// absent in the family version), answered in the Versions
+// room's own plain sentence.
+
+/// The family gate for the versions roads: a family account
+/// keeps no versions (§5).
+fn versions_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiError> {
+    let now = now()?;
+    let member = session_member(state, headers, now)?;
+    if state.accounts.is_family(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            VERSIONS_FAMILY_WORDS,
+        ));
+    }
+    Ok((member, now))
+}
+
+#[derive(Deserialize)]
+struct VersionRequest {
+    path: String,
+    note: String,
+    #[serde(default)]
+    shelf: Option<String>,
+}
+
+/// `POST /api/v1/library/versions` — take a version of one
+/// library file: a snapshot of its bytes as they stand now,
+/// named in the maker's plain words.
+async fn snapshot_version(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<VersionRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = versions_member(&state, &headers)?;
+    let shelf = match &request.shelf {
+        Some(raw) => Some(
+            Shelf::parse(raw)
+                .ok_or_else(|| bad_request("A shelf is pictures or files.".to_string()))?,
+        ),
+        None => None,
+    };
+    let version = state
+        .library
+        .snapshot_version(&member, shelf, &request.path, &request.note, now)
+        .map_err(bad_request)?;
+    Ok(Json(version_json(&version)))
+}
+
+/// `GET /api/v1/library/versions?path=<path>` — one file's
+/// versions, newest first.
+async fn list_versions(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
+    let (_member, _now) = versions_member(&state, &headers)?;
+    let Some(path) = query.get("path") else {
+        return Err(bad_request(
+            "Say which file's versions you want.".to_string(),
+        ));
+    };
+    let versions = state.library.versions_for(path);
+    let versions: Vec<Value> = versions.iter().map(version_json).collect();
+    Ok(Json(json!({ "path": path, "versions": versions })))
+}
+
+/// `POST /api/v1/library/versions/{id}/restore` — write one
+/// version's bytes back over its file.
+async fn restore_version(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    let (_member, _now) = versions_member(&state, &headers)?;
+    let version = state.library.restore_version(&id).map_err(bad_request)?;
+    Ok(Json(version_json(&version)))
+}
+
+/// `POST /api/v1/library/versions/{id}/forget` — drop one
+/// version: its card and its bytes. The file stands untouched.
+async fn forget_version(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    let (_member, _now) = versions_member(&state, &headers)?;
+    let version = state.library.forget_version(&id).map_err(bad_request)?;
+    Ok(Json(json!({ "forgotten": version_json(&version) })))
 }
