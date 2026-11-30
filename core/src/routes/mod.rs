@@ -65,5 +65,6 @@ pub mod benevolence;
 pub mod places;
 pub mod market;
 pub mod wall;
+pub mod teddy;
 
 pub mod patronage;

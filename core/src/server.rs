@@ -237,6 +237,11 @@ pub(crate) struct AppState {
     /// each member's taken set, resting in `wall.json` beside
     /// the other door stores.
     pub(crate) wall: crate::wall::WallStore,
+    /// The Teddy Quest store (see `crate::teddy`): the
+    /// specimens standing on the members' shelves — a name, a
+    /// story, and a Library photo path each — resting in
+    /// `teddy.json` beside the other door stores.
+    pub(crate) teddy: crate::teddy::TeddyStore,
     /// KINGDOM KART: where the game server's store rests on
     /// this node (`CoreConfig::kart_store_path`), read by the
     /// board road on each ask. None — or a store that does not
@@ -433,6 +438,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load market store: {error}"))?;
     let wall = crate::wall::load_wall_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load wall store: {error}"))?;
+    let teddy = crate::teddy::load_teddy_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load teddy store: {error}"))?;
     let kart_store_path = config.kart_store_path.clone();
     // The World Pack loads read-only, and never fails the
     // bind: a missing or unreadable pack means the world is
@@ -592,6 +599,7 @@ pub async fn bind(
         places,
         market,
         wall,
+        teddy,
         kart_store_path,
         places_tree,
         livekit,
@@ -909,6 +917,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::places::router(state.clone()))
         .merge(routes::market::router(state.clone()))
         .merge(routes::wall::router(state.clone()))
+        .merge(routes::teddy::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -1184,6 +1193,11 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/wall"
             | "/api/v1/wall/install"
             | "/api/v1/wall/remove"
+            | "/api/v1/teddy"
+            | "/api/v1/teddy/catalog"
+            | "/api/v1/teddy/edit"
+            | "/api/v1/teddy/portrait"
+            | "/api/v1/teddy/drop"
             | "/api/v1/play/kart"
             | "/api/v1/benevolence/boards"
             | "/api/v1/benevolence/cards"
@@ -1340,6 +1354,14 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   acts only as that member (see `routes::wall`), so these
 ///   routes carry their own credential too. All three paths
 ///   are exact; there are no id roads on the Wall.
+/// - `/api/v1/teddy`, `/api/v1/teddy/catalog`,
+///   `/api/v1/teddy/edit`, `/api/v1/teddy/portrait`, and
+///   `/api/v1/teddy/drop` — the Teddy Quest roads: every
+///   handler resolves the member from the accounts access
+///   token and acts only as that member (see
+///   `routes::teddy`), so these routes carry their own
+///   credential too. All five paths are exact; there are no
+///   id roads on the shelf.
 /// - `/api/v1/play/kart` — the Kingdom Kart board road, a
 ///   member-session reading face inside `routes::play`, exact.
 /// - `/api/v1/benevolence/boards`, `/api/v1/benevolence/cards`,
@@ -1859,6 +1881,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )
             .expect("test wall store"),
+            teddy: crate::teddy::TeddyStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-teddy-test-{suffix}.json")),
+            )
+            .expect("test teddy store"),
             kart_store_path: None,
             market: crate::market::MarketStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-market-test-{suffix}.json")),
@@ -2314,6 +2340,11 @@ mod tests {
             "/api/v1/wall",
             "/api/v1/wall/install",
             "/api/v1/wall/remove",
+            "/api/v1/teddy",
+            "/api/v1/teddy/catalog",
+            "/api/v1/teddy/edit",
+            "/api/v1/teddy/portrait",
+            "/api/v1/teddy/drop",
             "/api/v1/play/kart",
             "/api/v1/planner/lists/some-list-id",
             "/api/v1/planner/lists/some-list-id/items",
