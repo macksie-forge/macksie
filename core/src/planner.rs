@@ -22,11 +22,20 @@
 //!
 //! Habits: an item in a kind=habits list carries `days` — the
 //! set of day-stamps (YYYY-MM-DD) it was done on — instead of a
-//! single done flag. Marking a habit done marks TODAY. "Today"
-//! here is the Core's day, in UTC (the Core keeps one clock for
-//! every member; the app renders its own day from the stamps).
-//! The kept set is capped at [`HABIT_DAYS_CAP`] stamps; the
-//! oldest are shed first.
+//! single done flag. Marking a habit done marks TODAY, and a
+//! member's day is the day where they are, as their phone
+//! reports it: the phone offers its local day, and the Core
+//! reads habits by that day everywhere — stamps, done_today,
+//! open counts, and the reminder sweep. The Core keeps the
+//! last offered day as the member's anchor, so even the
+//! reminder sweep reads habits by the member's day, advanced
+//! by the whole UTC days elapsed since the offer; a member
+//! whose phone has never offered a day reads by the Core's
+//! UTC day. An offer that does not parse or stands more than
+//! two days from the Core's UTC day is never an error — the
+//! reading falls back silently, because a member's act must
+//! never fail over a clock. The kept set is capped at
+//! [`HABIT_DAYS_CAP`] stamps; the oldest are shed first.
 //!
 //! Repeat: a plain list item may repeat daily or weekly. When
 //! a repeating item is marked done, it stands done for that
@@ -110,13 +119,59 @@ fn repeat_none() -> String {
     "none".to_string()
 }
 
-/// The Core's day for a unix time: the UTC calendar day as a
-/// YYYY-MM-DD stamp (see the module note — one clock for every
-/// member; the app renders its own day from the stamps).
+/// The Core's UTC day for a unix time, as a YYYY-MM-DD stamp.
+/// This is the fallback day — a member's own day, when their
+/// phone has offered one, stands in [`PlannerStore::resolve_day`].
 pub fn day_stamp(now: u64) -> String {
     // Civil-from-days (Howard Hinnant's algorithm): days since
     // 1970-01-01 -> year, month, day, with plain arithmetic.
-    let days = (now / DAY_SECONDS) as i64;
+    stamp_from_days((now / DAY_SECONDS) as i64)
+}
+
+/// Render a count of days since 1970-01-01 as a YYYY-MM-DD
+/// stamp (the same civil math [`day_stamp`] renders by).
+pub fn day_at(days: i64) -> String {
+    stamp_from_days(days)
+}
+
+/// Parse a strict YYYY-MM-DD stamp into days since
+/// 1970-01-01. Strict means exactly ten characters, dashes at
+/// positions 4 and 7, digits everywhere else, and a REAL
+/// calendar date: the days-from-civil count (Howard Hinnant's
+/// inverse of the civil-from-days math in [`stamp_from_days`])
+/// must render back to the very same stamp, so a day like
+/// 2026-02-30 — which the arithmetic would roll into March —
+/// parses to nothing.
+pub fn parse_day(stamp: &str) -> Option<i64> {
+    let bytes = stamp.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    if !bytes
+        .iter()
+        .enumerate()
+        .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
+    {
+        return None;
+    }
+    let year: i64 = stamp[0..4].parse().ok()?;
+    let month: i64 = stamp[5..7].parse().ok()?;
+    let day: i64 = stamp[8..10].parse().ok()?;
+    let shifted = if month <= 2 { year - 1 } else { year };
+    let era = if shifted >= 0 { shifted } else { shifted - 399 } / 400;
+    let yoe = shifted - era * 400;
+    let mp = if month > 2 { month - 3 } else { month + 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    if day_at(days) == stamp {
+        Some(days)
+    } else {
+        None
+    }
+}
+
+fn stamp_from_days(days: i64) -> String {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -132,7 +187,7 @@ pub fn day_stamp(now: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// Whether this item reads done on the Core's day `today`:
+/// Whether this item reads done on the day `today`:
 /// a habit by its stamps, a plain item by its flag.
 fn done_on(item: &PlannerItem, habit: bool, today: &str) -> bool {
     if habit {
@@ -185,12 +240,44 @@ pub fn item_json(item: &PlannerItem, habit: bool, today: &str) -> Value {
     }
 }
 
+/// A member's own day as their phone last reported it: the
+/// day stamp the phone offered, and the Core time (`at`, a
+/// unix time) of the report. The anchor lets every reading
+/// that has no fresh offer — above all the reminder sweep —
+/// still read habits by the member's day: the anchor's day
+/// advanced by the whole UTC days elapsed since the report.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DayAnchor {
+    pub owner: String,
+    pub day: String,
+    pub at: u64,
+}
+
+/// A standing anchor's reading of a member's day at `now`:
+/// the anchor's day advanced by the whole UTC days elapsed
+/// since the report (never backwards — a report from a clock
+/// ahead of the Core's still reads as its own day).
+fn anchored_day(anchors: &[DayAnchor], owner: &str, now: u64) -> Option<String> {
+    let anchor = anchors.iter().find(|anchor| anchor.owner == owner)?;
+    let anchor_days = parse_day(&anchor.day)?;
+    let elapsed = (now / DAY_SECONDS) as i64 - (anchor.at / DAY_SECONDS) as i64;
+    if elapsed <= 0 {
+        Some(anchor.day.clone())
+    } else {
+        Some(day_at(anchor_days + elapsed))
+    }
+}
+
 #[derive(Default, Deserialize, Serialize)]
 struct PlannerData {
     #[serde(default)]
     lists: Vec<PlannerList>,
     #[serde(default)]
     items: Vec<PlannerItem>,
+    /// Members' day anchors. Defaulted so planner files from
+    /// before anchors stood load unchanged.
+    #[serde(default)]
+    day_anchors: Vec<DayAnchor>,
 }
 
 /// File-backed store for the planner: one snapshot file.
@@ -276,11 +363,65 @@ impl PlannerStore {
         Ok(list)
     }
 
-    /// Every list the caller owns, oldest first, each with its
-    /// open count for the Core's day at `now`.
-    pub fn lists_for(&self, caller: &str, now: u64) -> AppResult<Vec<(PlannerList, usize)>> {
+    /// Resolve the caller's day for a reading at `now`: the
+    /// day where the member is, as their phone reports it.
+    ///
+    /// An offered day that parses and stands within two days
+    /// of the Core's UTC day is honored, and stands as the
+    /// caller's anchor (saved only when the anchor changed).
+    /// With no usable offer, a standing anchor answers — its
+    /// day advanced by the whole UTC days elapsed since the
+    /// report. With no anchor, the Core's UTC day answers.
+    /// An invalid or out-of-window offer is never an error:
+    /// it falls back silently, because a member's act must
+    /// never fail over a clock.
+    pub fn resolve_day(
+        &self,
+        caller: &str,
+        now: u64,
+        offered: Option<&str>,
+    ) -> AppResult<String> {
         let caller = normalize(caller);
-        let today = day_stamp(now);
+        if let Some(offered) = offered {
+            if let Some(offered_days) = parse_day(offered) {
+                let utc_days = (now / DAY_SECONDS) as i64;
+                if (offered_days - utc_days).abs() <= 2 {
+                    let anchor = DayAnchor {
+                        owner: caller.clone(),
+                        day: offered.to_string(),
+                        at: now,
+                    };
+                    let mut data =
+                        self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+                    match data
+                        .day_anchors
+                        .iter_mut()
+                        .find(|standing| standing.owner == caller)
+                    {
+                        Some(standing) if *standing == anchor => {}
+                        Some(standing) => {
+                            *standing = anchor;
+                            self.save(&data)?;
+                        }
+                        None => {
+                            data.day_anchors.push(anchor);
+                            self.save(&data)?;
+                        }
+                    }
+                    return Ok(offered.to_string());
+                }
+            }
+        }
+        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        Ok(anchored_day(&data.day_anchors, &caller, now)
+            .unwrap_or_else(|| day_stamp(now)))
+    }
+
+    /// Every list the caller owns, oldest first, each with its
+    /// open count for the member's day `today` (resolved by
+    /// [`Self::resolve_day`] at the roads).
+    pub fn lists_for(&self, caller: &str, today: &str) -> AppResult<Vec<(PlannerList, usize)>> {
+        let caller = normalize(caller);
         let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
         Ok(data
             .lists
@@ -402,18 +543,19 @@ impl PlannerStore {
     }
 
     /// Mark an item done. On a habits list this stamps the
-    /// Core's today (UTC) onto the item's days — stamping a day
-    /// that already stands changes nothing. On a plain list the
-    /// item stands done, and a repeating item also births its
-    /// next instance, which is answered beside it.
+    /// member's day `today` (resolved by [`Self::resolve_day`])
+    /// onto the item's days — stamping a day that already
+    /// stands changes nothing. On a plain list the item stands
+    /// done, and a repeating item also births its next
+    /// instance, which is answered beside it.
     pub fn mark_done(
         &self,
         caller: &str,
         item_id: &str,
         now: u64,
+        today: &str,
     ) -> AppResult<(PlannerItem, Option<PlannerItem>)> {
         let caller = normalize(caller);
-        let today = day_stamp(now);
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
         let (item, list) = Self::item_and_list(&data, &caller, item_id)?;
         let habit = list.kind == "habits";
@@ -425,8 +567,8 @@ impl PlannerStore {
                 .find(|stored| stored.id == item.id)
                 .expect("item stands");
             if habit {
-                if !stored.days.iter().any(|day| day == &today) {
-                    stored.days.push(today);
+                if !stored.days.iter().any(|day| day.as_str() == today) {
+                    stored.days.push(today.to_string());
                     // Shed the oldest stamps past the cap, so
                     // the recent record always stands whole.
                     if stored.days.len() > HABIT_DAYS_CAP {
@@ -473,13 +615,19 @@ impl PlannerStore {
         Ok((item, next))
     }
 
-    /// Mark an item not done: a habit loses today's stamp; a
+    /// Mark an item not done: a habit loses the member's day
+    /// `today`'s stamp; a
     /// plain item's done flag clears. An instance a repeat
     /// already birthed stands as its own item — undoing the
     /// parent does not unbirth it.
-    pub fn mark_undone(&self, caller: &str, item_id: &str, now: u64) -> AppResult<PlannerItem> {
+    pub fn mark_undone(
+        &self,
+        caller: &str,
+        item_id: &str,
+        now: u64,
+        today: &str,
+    ) -> AppResult<PlannerItem> {
         let caller = normalize(caller);
-        let today = day_stamp(now);
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
         let (item, list) = Self::item_and_list(&data, &caller, item_id)?;
         let stored = data
@@ -488,7 +636,7 @@ impl PlannerStore {
             .find(|stored| stored.id == item.id)
             .expect("item stands");
         if list.kind == "habits" {
-            stored.days.retain(|day| day != &today);
+            stored.days.retain(|day| day.as_str() != today);
         } else {
             stored.done = false;
             stored.done_at = None;
@@ -544,7 +692,9 @@ impl PlannerStore {
 
     /// The reminder sweep's read: every item whose remind time
     /// has passed, that does not read done, and that has not
-    /// knocked yet — across all members. Each is marked
+    /// knocked yet — across all members. A habit reads done
+    /// by its owner's day (see [`Self::resolve_day`]), a plain
+    /// item by its flag. Each is marked
     /// reminded at `now` and saved BEFORE any knock is
     /// attempted, so a restart never re-fires a reminder that
     /// already knocked. A done item never knocks.
@@ -555,6 +705,20 @@ impl PlannerStore {
             .lists
             .iter()
             .map(|list| (list.id.clone(), (list.owner.clone(), list.kind == "habits")))
+            .collect();
+        // A habit's done check reads its OWNER's day: the
+        // owner's anchor advanced to now, the UTC day when no
+        // anchor stands. Plain items read by their flag alone.
+        let owner_days: std::collections::HashMap<String, String> = data
+            .lists
+            .iter()
+            .map(|list| {
+                (
+                    list.id.clone(),
+                    anchored_day(&data.day_anchors, &list.owner, now)
+                        .unwrap_or_else(|| today.clone()),
+                )
+            })
             .collect();
         let mut due = Vec::new();
         for item in data.items.iter_mut() {
@@ -567,7 +731,12 @@ impl PlannerStore {
             let Some((owner, habit)) = kinds.get(&item.list_id) else {
                 continue;
             };
-            if done_on(item, *habit, &today) {
+            let day = if *habit {
+                owner_days.get(&item.list_id).unwrap_or(&today)
+            } else {
+                &today
+            };
+            if done_on(item, *habit, day) {
                 continue;
             }
             item.reminded_at = Some(now);
@@ -693,9 +862,9 @@ mod tests {
             .expect("habits list");
         planner.create_list("dame", "Dame's list", "list", 102).expect("dame list");
         // Each member reads only their own lists.
-        let mine = planner.lists_for("knight", DAY_ONE).expect("lists");
+        let mine = planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists");
         assert_eq!(mine.len(), 2);
-        assert_eq!(planner.lists_for("dame", DAY_ONE).expect("lists").len(), 1);
+        assert_eq!(planner.lists_for("dame", &day_stamp(DAY_ONE)).expect("lists").len(), 1);
         // Another member's list is the no-oracle answer.
         assert!(planner
             .list_for_owner(&bills.id, "dame")
@@ -745,21 +914,21 @@ mod tests {
             .expect("item");
         assert!(!item.done);
         // Open count reads one, then none once done.
-        assert_eq!(planner.lists_for("knight", DAY_ONE).expect("lists")[0].1, 1);
-        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE).expect("done");
+        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 1);
+        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("done");
         assert!(done.done);
         assert_eq!(done.done_at, Some(DAY_ONE));
         assert!(next.is_none());
-        assert_eq!(planner.lists_for("knight", DAY_ONE).expect("lists")[0].1, 0);
+        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 0);
         // Another member cannot touch the item at all.
-        let error = planner.mark_done("dame", &item.id, DAY_ONE).unwrap_err();
+        let error = planner.mark_done("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).unwrap_err();
         assert_eq!(error, "No such item.");
-        let error = planner.mark_undone("dame", &item.id, DAY_ONE).unwrap_err();
+        let error = planner.mark_undone("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).unwrap_err();
         assert_eq!(error, "No such item.");
         let error = planner.remove_item("dame", &item.id).unwrap_err();
         assert_eq!(error, "No such item.");
         // Undone, then removed.
-        let item = planner.mark_undone("knight", &item.id, DAY_ONE).expect("undone");
+        let item = planner.mark_undone("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("undone");
         assert!(!item.done);
         assert_eq!(item.done_at, None);
         planner.remove_item("knight", &item.id).expect("remove");
@@ -782,7 +951,7 @@ mod tests {
                 DAY_ONE,
             )
             .expect("item");
-        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 100).expect("done");
+        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 100, &day_stamp(DAY_ONE + 100)).expect("done");
         assert!(done.done);
         let next = next.expect("a next instance is born");
         assert!(!next.done);
@@ -792,14 +961,14 @@ mod tests {
         assert_eq!(next.repeat, "daily");
         assert_eq!(next.reminded_at, None);
         // Marking the same instance done again births nothing.
-        let (_done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 200).expect("again");
+        let (_done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 200, &day_stamp(DAY_ONE + 200)).expect("again");
         assert!(next.is_none());
         assert_eq!(planner.items_of(&list.id).expect("items").len(), 2);
         // Weekly with no due: the next due stands one week from now.
         let weekly = planner
             .add_item("knight", &list.id, "call mom", None, None, Some("weekly"), DAY_ONE)
             .expect("weekly");
-        let (_done, next) = planner.mark_done("knight", &weekly.id, DAY_ONE + 300).expect("done");
+        let (_done, next) = planner.mark_done("knight", &weekly.id, DAY_ONE + 300, &day_stamp(DAY_ONE + 300)).expect("done");
         let next = next.expect("born");
         assert_eq!(next.due_at, Some(DAY_ONE + 300 + 7 * DAY_SECONDS));
         // A habit refuses a repeat in plain words.
@@ -820,24 +989,24 @@ mod tests {
             .add_item("knight", &habits.id, "push-ups", None, None, None, DAY_ONE)
             .expect("habit");
         // Open today, done today, still open tomorrow.
-        assert_eq!(planner.lists_for("knight", DAY_ONE).expect("lists")[0].1, 1);
-        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 60).expect("done");
+        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 1);
+        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 60, &day_stamp(DAY_ONE + 60)).expect("done");
         assert!(next.is_none());
         assert_eq!(done.days, vec!["2026-01-01".to_string()]);
-        assert_eq!(planner.lists_for("knight", DAY_ONE).expect("lists")[0].1, 0);
+        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 0);
         assert_eq!(
-            planner.lists_for("knight", DAY_ONE + DAY_SECONDS).expect("lists")[0].1,
+            planner.lists_for("knight", &day_stamp(DAY_ONE + DAY_SECONDS)).expect("lists")[0].1,
             1
         );
         // Marking twice in one day counts once.
-        let (done, _) = planner.mark_done("knight", &item.id, DAY_ONE + 120).expect("again");
+        let (done, _) = planner.mark_done("knight", &item.id, DAY_ONE + 120, &day_stamp(DAY_ONE + 120)).expect("again");
         assert_eq!(done.days.len(), 1);
         // Undone takes today's stamp back.
-        let item = planner.mark_undone("knight", &item.id, DAY_ONE + 180).expect("undone");
+        let item = planner.mark_undone("knight", &item.id, DAY_ONE + 180, &day_stamp(DAY_ONE + 180)).expect("undone");
         assert!(item.days.is_empty());
         // The next day stamps its own day.
         let (done, _) = planner
-            .mark_done("knight", &item.id, DAY_ONE + DAY_SECONDS)
+            .mark_done("knight", &item.id, DAY_ONE + DAY_SECONDS, &day_stamp(DAY_ONE + DAY_SECONDS))
             .expect("next day");
         assert_eq!(done.days, vec!["2026-01-02".to_string()]);
     }
@@ -854,7 +1023,7 @@ mod tests {
         let mut last = item.clone();
         for day in 0..(HABIT_DAYS_CAP as u64 + 5) {
             let (done, _) = planner
-                .mark_done("knight", &item.id, DAY_ONE + day * DAY_SECONDS)
+                .mark_done("knight", &item.id, DAY_ONE + day * DAY_SECONDS, &day_stamp(DAY_ONE + day * DAY_SECONDS))
                 .expect("done");
             last = done;
         }
@@ -880,7 +1049,7 @@ mod tests {
         let done_item = planner
             .add_item("knight", &list.id, "pay light", None, Some(DAY_ONE - 20), None, 100)
             .expect("done item");
-        planner.mark_done("knight", &done_item.id, DAY_ONE).expect("done");
+        planner.mark_done("knight", &done_item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("done");
         let dame_list = planner.create_list("dame", "Dame", "list", 100).expect("dame list");
         let dame_due = planner
             .add_item("dame", &dame_list.id, "her thing", None, Some(DAY_ONE - 5), None, 100)
@@ -906,7 +1075,7 @@ mod tests {
         let item = planner
             .add_item("knight", &list.id, "pay rent", Some(500), None, Some("weekly"), 110)
             .expect("item");
-        planner.mark_done("knight", &item.id, DAY_ONE).expect("done");
+        planner.mark_done("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("done");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -918,13 +1087,167 @@ mod tests {
         }
         let reloaded =
             PlannerStore::load_from_path(dir.path().join("planner.json")).expect("reload");
-        let lists = reloaded.lists_for("knight", DAY_ONE).expect("lists");
+        let lists = reloaded.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists");
         assert_eq!(lists.len(), 1);
         assert_eq!(lists[0].0.name, "Bills");
         let items = reloaded.items_of(&list.id).expect("items");
         assert_eq!(items.len(), 2);
         assert!(items.iter().any(|stored| stored.done));
         assert!(items.iter().any(|stored| !stored.done));
+    }
+
+
+    #[test]
+    fn parse_day_reads_only_real_calendar_days() {
+        assert_eq!(parse_day("1970-01-01"), Some(0));
+        assert_eq!(parse_day("2026-01-01"), Some(DAY_ONE as i64 / 86_400));
+        assert_eq!(parse_day("2024-02-29"), Some(19_782));
+        assert_eq!(day_at(0), "1970-01-01");
+        assert_eq!(day_at(DAY_ONE as i64 / 86_400), "2026-01-01");
+        // Not real dates, and not the strict shape.
+        assert_eq!(parse_day("2026-02-29"), None);
+        assert_eq!(parse_day("2026-02-30"), None);
+        assert_eq!(parse_day("2026-13-01"), None);
+        assert_eq!(parse_day("2026-00-10"), None);
+        assert_eq!(parse_day("2026-01-32"), None);
+        assert_eq!(parse_day("2026-1-01"), None);
+        assert_eq!(parse_day("20260101"), None);
+        assert_eq!(parse_day("not-a-day"), None);
+        assert_eq!(parse_day(""), None);
+    }
+
+    #[test]
+    fn offered_day_is_honored_for_habit_stamps_and_counts() {
+        let (_dir, planner) = store();
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
+        let item = planner
+            .add_item("knight", &habits.id, "push-ups", None, None, None, DAY_ONE)
+            .expect("habit");
+        // The Core's UTC day is 2026-01-01; the member's phone
+        // says it is already 2026-01-02 where they are.
+        let today = planner
+            .resolve_day("knight", DAY_ONE, Some("2026-01-02"))
+            .expect("resolve");
+        assert_eq!(today, "2026-01-02");
+        let (done, _) = planner
+            .mark_done("knight", &item.id, DAY_ONE, &today)
+            .expect("done");
+        assert_eq!(done.days, vec!["2026-01-02".to_string()]);
+        // The open counts agree with the day each reading uses:
+        // none open by the member's day, one open by the UTC day.
+        assert_eq!(planner.lists_for("knight", "2026-01-02").expect("lists")[0].1, 0);
+        assert_eq!(planner.lists_for("knight", "2026-01-01").expect("lists")[0].1, 1);
+        // Undone by the member's day removes that day's stamp.
+        let item = planner
+            .mark_undone("knight", &item.id, DAY_ONE, "2026-01-02")
+            .expect("undone");
+        assert!(item.days.is_empty());
+        // The other direction: where the member is, the day
+        // has not turned yet — the stamp is yesterday's.
+        let today = planner
+            .resolve_day("knight", DAY_ONE, Some("2025-12-31"))
+            .expect("resolve");
+        assert_eq!(today, "2025-12-31");
+        let (done, _) = planner
+            .mark_done("knight", &item.id, DAY_ONE, &today)
+            .expect("done");
+        assert_eq!(done.days, vec!["2025-12-31".to_string()]);
+        assert_eq!(planner.lists_for("knight", "2025-12-31").expect("lists")[0].1, 0);
+        assert_eq!(planner.lists_for("knight", "2026-01-01").expect("lists")[0].1, 1);
+    }
+
+    #[test]
+    fn garbage_offers_fall_back_to_the_utc_day() {
+        let (_dir, planner) = store();
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
+        // Garbage, a day that does not stand on the calendar,
+        // and a real day ten days out: none is an error, each
+        // reads as the Core's UTC day, and no anchor is planted.
+        for offered in ["not-a-day", "2026-02-30", "2026-01-11"] {
+            let today = planner
+                .resolve_day("knight", DAY_ONE, Some(offered))
+                .expect("resolve never fails over a clock");
+            assert_eq!(today, "2026-01-01", "offer {offered}");
+            let item = planner
+                .add_item("knight", &habits.id, "walk", None, None, None, DAY_ONE)
+                .expect("habit");
+            let (done, _) = planner
+                .mark_done("knight", &item.id, DAY_ONE, &today)
+                .expect("done");
+            assert_eq!(done.days, vec!["2026-01-01".to_string()], "offer {offered}");
+        }
+        // And with no offer at all the UTC day still answers:
+        // the garbage planted no anchor.
+        assert_eq!(
+            planner.resolve_day("knight", DAY_ONE, None).expect("resolve"),
+            "2026-01-01"
+        );
+    }
+
+    #[test]
+    fn the_sweep_reads_habits_by_the_owners_anchor_day() {
+        let (_dir, planner) = store();
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
+        let done_habit = planner
+            .add_item("knight", &habits.id, "push-ups", None, Some(DAY_ONE - 10), None, 100)
+            .expect("done habit");
+        let open_habit = planner
+            .add_item("knight", &habits.id, "walk", None, Some(DAY_ONE - 10), None, 100)
+            .expect("open habit");
+        // The Core's UTC day is already 2026-01-02, but where
+        // the member is it is still 2026-01-01, and the habit
+        // was done on the member's day.
+        let now = DAY_ONE + DAY_SECONDS;
+        let today = planner
+            .resolve_day("knight", now, Some("2026-01-01"))
+            .expect("resolve");
+        assert_eq!(today, "2026-01-01");
+        planner
+            .mark_done("knight", &done_habit.id, now, &today)
+            .expect("done");
+        // The sweep at that same now knocks only for the habit
+        // that is open on the member's day.
+        let fired = planner.due_reminders(now).expect("sweep");
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0], ("knight".to_string(), open_habit.id.clone()));
+    }
+
+    #[test]
+    fn a_standing_anchor_advances_with_the_utc_days() {
+        let (_dir, planner) = store();
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
+        let item = planner
+            .add_item("knight", &habits.id, "push-ups", None, Some(DAY_ONE - 10), None, 100)
+            .expect("habit");
+        // Anchored on 2026-01-02 (offered while the UTC day
+        // was 2026-01-01) and stamped done that member day.
+        let today = planner
+            .resolve_day("knight", DAY_ONE, Some("2026-01-02"))
+            .expect("resolve");
+        planner
+            .mark_done("knight", &item.id, DAY_ONE, &today)
+            .expect("done");
+        // The reminder that same moment draws no knock: the
+        // sweep reads the habit done by its anchor day.
+        assert!(planner.due_reminders(DAY_ONE).expect("sweep").is_empty());
+        // Two UTC days later, with no fresh offer, the fallback
+        // reads the anchor advanced by two days — and the habit
+        // stands open again on that day.
+        let later = DAY_ONE + 2 * DAY_SECONDS;
+        let resolved = planner.resolve_day("knight", later, None).expect("resolve");
+        assert_eq!(resolved, "2026-01-04");
+        assert_eq!(planner.lists_for("knight", &resolved).expect("lists")[0].1, 1);
+        // The sweep reads it the same way: open, so it knocks.
+        let fired = planner.due_reminders(later).expect("sweep");
+        assert_eq!(fired, vec![("knight".to_string(), item.id.clone())]);
     }
 
     /// The sweep's knock, end to end against a stub ntfy: one

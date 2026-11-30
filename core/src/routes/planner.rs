@@ -23,7 +23,7 @@ use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
@@ -85,6 +85,16 @@ fn store_error(error: String) -> ApiError {
     }
 }
 
+/// The member's own day, offered by their phone as a
+/// `?today=YYYY-MM-DD` query word on the readings and the
+/// marks. Absent — an old client — the Core falls back to
+/// the member's standing anchor, then to its UTC day (see
+/// `PlannerStore::resolve_day`).
+#[derive(Deserialize)]
+struct TodayQuery {
+    today: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct CreateListRequest {
     name: String,
@@ -110,9 +120,17 @@ async fn create_list(
 async fn list_lists(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
+    Query(query): Query<TodayQuery>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let lists = state.planner.lists_for(&member, now).map_err(server_error)?;
+    let today = state
+        .planner
+        .resolve_day(&member, now, query.today.as_deref())
+        .map_err(server_error)?;
+    let lists = state
+        .planner
+        .lists_for(&member, &today)
+        .map_err(server_error)?;
     let lists: Vec<Value> = lists
         .iter()
         .map(|(list, open)| list_json(list, *open))
@@ -126,6 +144,7 @@ async fn list_detail(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(query): Query<TodayQuery>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
     let list = state
@@ -134,7 +153,10 @@ async fn list_detail(
         .map_err(server_error)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::planner::no_such_list()))?;
     let habit = list.kind == "habits";
-    let today = crate::planner::day_stamp(now);
+    let today = state
+        .planner
+        .resolve_day(&member, now, query.today.as_deref())
+        .map_err(server_error)?;
     let items = state.planner.items_of(&list.id).map_err(server_error)?;
     let open = items
         .iter()
@@ -197,11 +219,16 @@ async fn mark_done(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(query): Query<TodayQuery>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
+    let today = state
+        .planner
+        .resolve_day(&member, now, query.today.as_deref())
+        .map_err(server_error)?;
     let (item, next) = state
         .planner
-        .mark_done(&member, &id, now)
+        .mark_done(&member, &id, now, &today)
         .map_err(store_error)?;
     let list = state
         .planner
@@ -209,7 +236,6 @@ async fn mark_done(
         .map_err(server_error)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::planner::no_such_list()))?;
     let habit = list.kind == "habits";
-    let today = crate::planner::day_stamp(now);
     Ok(Json(json!({
         "item": item_json(&item, habit, &today),
         "next": next.map(|born| item_json(&born, habit, &today)),
@@ -222,18 +248,22 @@ async fn mark_undone(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(query): Query<TodayQuery>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
+    let today = state
+        .planner
+        .resolve_day(&member, now, query.today.as_deref())
+        .map_err(server_error)?;
     let item = state
         .planner
-        .mark_undone(&member, &id, now)
+        .mark_undone(&member, &id, now, &today)
         .map_err(store_error)?;
     let list = state
         .planner
         .list_for_owner(&item.list_id, &member)
         .map_err(server_error)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::planner::no_such_list()))?;
-    let today = crate::planner::day_stamp(now);
     Ok(Json(item_json(&item, list.kind == "habits", &today)))
 }
 
@@ -261,6 +291,7 @@ async fn rename_list(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(query): Query<TodayQuery>,
     Json(request): Json<RenameRequest>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
@@ -268,7 +299,14 @@ async fn rename_list(
         .planner
         .rename_list(&member, &id, &request.name)
         .map_err(store_error)?;
-    let lists = state.planner.lists_for(&member, now).map_err(server_error)?;
+    let today = state
+        .planner
+        .resolve_day(&member, now, query.today.as_deref())
+        .map_err(server_error)?;
+    let lists = state
+        .planner
+        .lists_for(&member, &today)
+        .map_err(server_error)?;
     let open = lists
         .iter()
         .find(|(standing, _)| standing.id == list.id)

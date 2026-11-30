@@ -126,6 +126,27 @@ async fn call(
     (status, parsed)
 }
 
+
+/// The YYYY-MM-DD stamp of the UTC day AFTER the day holding
+/// `now` — a tiny civil-from-days helper, so the offered-day
+/// wire test can name a member day one ahead of the server's.
+fn day_after_today(now: u64) -> String {
+    let days = (now / 86_400) as i64 + 1;
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    if month <= 2 {
+        year += 1;
+    }
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
 #[tokio::test]
 async fn planner_walk_over_http() {
     let dir = TempDir::new().expect("tempdir");
@@ -462,4 +483,88 @@ async fn planner_walk_over_http() {
             .mode();
         assert_eq!(mode & 0o777, 0o600);
     }
+}
+
+/// The member's day over the wire: a habit marked done with
+/// `?today=` naming the UTC day after the server's today is
+/// stamped with THAT day — the day where the member is — and
+/// reads back done by the same offered day. The same detail
+/// without the word still answers: the standing anchor (or
+/// the UTC fallback) carries old clients.
+#[tokio::test]
+async fn planner_habit_done_by_the_members_offered_day_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    let (status, habits) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/planner/lists",
+        Some(&knight),
+        Some(json!({ "name": "Habits", "kind": "habits" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{habits}");
+    let habits_id = habits["id"].as_str().expect("list id").to_string();
+    let (status, habit) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/planner/lists/{habits_id}/items"),
+        Some(&knight),
+        Some(json!({ "words": "push-ups" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{habit}");
+    let habit_id = habit["id"].as_str().expect("habit id").to_string();
+
+    // The member's phone says tomorrow: the stamp is the
+    // offered day, not the server's UTC day.
+    let offered = day_after_today(now);
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/planner/items/{habit_id}/done?today={offered}"),
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["item"]["days"], json!([offered]));
+    assert_eq!(answer["item"]["done_today"], true);
+
+    // Read back with the same offered day: the stamp stands
+    // and the habit reads done today, the list closed.
+    let (status, detail) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/planner/lists/{habits_id}?today={offered}"),
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(detail["items"][0]["days"], json!([offered]));
+    assert_eq!(detail["items"][0]["done_today"], true);
+    assert_eq!(detail["list"]["open"], 0);
+
+    // Without the word the road still answers 200 — the
+    // fallback chain (anchor, else UTC) carries old clients.
+    let (status, _detail) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/planner/lists/{habits_id}"),
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
 }
