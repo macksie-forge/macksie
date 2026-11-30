@@ -27,6 +27,7 @@
 
 use crate::{
     accounts::AccountsStore,
+    table::{Mark, MarkCounts},
     config::CoreConfig,
     error::AppResult,
     paths::{state_dir, write_private_file_atomic},
@@ -48,6 +49,17 @@ pub const MEETINGS_FILE: &str = "meetings.json";
 /// road speaks this one sentence — never a fake empty room list
 /// (the Library's unlit precedent).
 pub const UNLIT_WORDS: &str = "Meetings are not set on this house yet.";
+
+/// The plain words a relay act is answered with when the
+/// kingdom's relay keys are not set on this house (M2).
+pub const RELAY_UNLIT_WORDS: &str = "The kingdom's relay is not set on this house yet.";
+
+/// Relay rooms hold at most 100 present (§1.3).
+pub const RELAY_CAP: u32 = 100;
+/// A live holds at most 200 watchers (§3).
+pub const LIVE_CAP: u32 = 200;
+/// A live's title bound, in letters.
+pub const TITLE_MAX_CHARS: usize = 80;
 
 /// The stage holds 9 (§1.1): a 3×3 of faces big enough to read.
 pub const STAGE_CAP: usize = 9;
@@ -134,6 +146,143 @@ pub struct Room {
 struct MeetingData {
     #[serde(default)]
     rooms: Vec<Room>,
+    #[serde(default)]
+    lives: Vec<Live>,
+}
+
+/// A live's door (§3): who may watch.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LiveDoor {
+    Public,
+    Members,
+    Invited,
+}
+
+impl LiveDoor {
+    pub fn as_str(&self) -> &'static str {
+        match self { LiveDoor::Public => "public", LiveDoor::Members => "members", LiveDoor::Invited => "invited" }
+    }
+    pub fn parse(raw: &str) -> Option<LiveDoor> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "public" => Some(LiveDoor::Public),
+            "members" => Some(LiveDoor::Members),
+            "invited" => Some(LiveDoor::Invited),
+            _ => None,
+        }
+    }
+}
+
+/// One member's Ten Mark on one live — the toggle semantics of
+/// table.rs mirrored here: PlacedMark there is welded to Talk
+/// message ids (u64) plus the Table's collapse ledger, so lives
+/// keep their own placed-mark list while reusing the Mark and
+/// MarkCounts types themselves.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LiveMark {
+    pub member: String,
+    pub mark: Mark,
+}
+
+/// One Go Live (§3): a stage with the doors open, riding the
+/// relay only. Its thread and marks live here, in the meetings
+/// store, under the same file discipline as the rooms.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Live {
+    pub id: String,
+    pub host: String,
+    pub title: String,
+    pub door: LiveDoor,
+    #[serde(default)]
+    pub members: Vec<String>,
+    #[serde(default)]
+    pub stage: Vec<String>,
+    #[serde(default)]
+    pub posts: Vec<RoomPost>,
+    #[serde(default)]
+    pub marks: Vec<LiveMark>,
+    pub started_at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<u64>,
+    pub cap: u32,
+}
+
+pub fn live_mark_counts(live: &Live) -> MarkCounts {
+    let mut counts = MarkCounts::default();
+    for placed in &live.marks {
+        match placed.mark {
+            Mark::Rise => counts.rise += 1,
+            Mark::Sink => counts.sink += 1,
+            Mark::Witness => counts.witness += 1,
+            Mark::Protect => counts.protect += 1,
+            Mark::Flag => counts.flag += 1,
+            Mark::Dispute => counts.dispute += 1,
+            Mark::Appeal => counts.appeal += 1,
+            Mark::Validate => counts.validate += 1,
+            Mark::Quarantine => counts.quarantine += 1,
+            Mark::Redeem => counts.redeem += 1,
+        }
+    }
+    counts
+}
+
+/// Whether `caller` may see `live` at all — the visibility rule
+/// the lives roads share. The host always may. A family caller
+/// may never see a public live, and may see a members/invited
+/// live only when the host and every listed member stand inside
+/// their family circle (the rooms' family_circle rule). Anyone
+/// else: public and members doors stand open to members of the
+/// house; invited stands open to the listed. An ended live is a
+/// record: only its host, its listed members, and its stage may
+/// read it.
+pub fn live_visible(live: &Live, accounts: &AccountsStore, caller: &str) -> bool {
+    let caller = caller.trim().to_lowercase();
+    if live.host == caller {
+        return true;
+    }
+    if live.ended_at.is_some() {
+        return live.members.iter().any(|m| m == &caller) || live.stage.iter().any(|m| m == &caller);
+    }
+    if accounts.is_family(&caller) {
+        if live.door == LiveDoor::Public {
+            return false;
+        }
+        let mut others = vec![live.host.clone()];
+        others.extend(live.members.clone());
+        return family_gate(accounts, &caller, &others).is_ok();
+    }
+    match live.door {
+        LiveDoor::Public | LiveDoor::Members => true,
+        LiveDoor::Invited => live.members.iter().any(|m| m == &caller) || live.stage.iter().any(|m| m == &caller),
+    }
+}
+
+/// A live as its door shows it: the view the create and list
+/// roads answer. `watchers` is the relay's own present count —
+/// a number when the relay answered, null when it could not be
+/// reached, 0 when the SFU has no such room.
+pub fn live_json(live: &Live, watchers: Option<usize>) -> Value {
+    json!({
+        "id": live.id,
+        "host": live.host,
+        "title": live.title,
+        "door": live.door.as_str(),
+        "members": live.members,
+        "stage": live.stage,
+        "marks": live_mark_counts(live),
+        "watchers": watchers,
+        "cap": live.cap,
+        "started_at": live.started_at,
+        "ended_at": live.ended_at,
+        "on_air": live.ended_at.is_none(),
+    })
+}
+
+/// The live view plus its thread.
+pub fn live_detail_json(live: &Live, watchers: Option<usize>) -> Value {
+    let mut view = live_json(live, watchers);
+    view["posts"] = json!(live.posts);
+    view
 }
 
 /// File-backed store for the meeting rooms.
@@ -231,16 +380,29 @@ impl MeetingStore {
         requested_cap: Option<u32>,
         now: u64,
     ) -> AppResult<Room> {
+        self.create_room_ex(accounts, caller, name, members_in, placement, persistent, scheduled_at, requested_cap, None, now)
+    }
+
+    /// Create with an explicit seal choice: hearth defaults
+    /// sealed, relay defaults unsealed; an explicit word wins.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_room_ex(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        name: &str,
+        members_in: &[String],
+        placement: Placement,
+        persistent: bool,
+        scheduled_at: Option<u64>,
+        requested_cap: Option<u32>,
+        sealed_in: Option<bool>,
+        now: u64,
+    ) -> AppResult<Room> {
         let caller = normalize(caller);
         let name = name.trim().to_string();
         if name.is_empty() || name.chars().count() > NAME_MAX_CHARS {
             return Err("a meeting room's name is spoken in 1 to 80 letters".to_string());
-        }
-        if placement == Placement::Relay {
-            return Err(
-                "Relay rooms are not open yet — meetings run on this house's hearth for now."
-                    .to_string(),
-            );
         }
         let mut members: Vec<String> = vec![caller.clone()];
         for raw in members_in {
@@ -256,13 +418,14 @@ impl MeetingStore {
             members.push(member);
         }
         family_gate(accounts, &caller, &members)?;
-        let cap = requested_cap
-            .unwrap_or(self.hearth_cap)
-            .min(self.hearth_cap);
+        let cap = match placement {
+            Placement::Hearth => requested_cap.unwrap_or(self.hearth_cap).min(self.hearth_cap),
+            Placement::Relay => requested_cap.unwrap_or(RELAY_CAP).min(RELAY_CAP),
+        };
         if cap == 0 {
             return Err("a meeting room must hold at least one person".to_string());
         }
-        let sealed = placement == Placement::Hearth;
+        let sealed = sealed_in.unwrap_or(placement == Placement::Hearth);
         let e2ee_key = if sealed {
             let mut bytes = [0_u8; 32];
             getrandom::fill(&mut bytes)
@@ -470,6 +633,187 @@ impl MeetingStore {
         self.save(&data)?;
         Ok(room)
     }
+
+    /// THE MOVE (§1.3): flip a room's placement, host-only, with
+    /// its system line spoken in the thread in plain words. The
+    /// road checks the target pipe is lit before calling; the
+    /// store refuses a move to where the room already stands.
+    /// No live connection migrates — the door view is the truth
+    /// and the app re-enters.
+    pub fn move_room(&self, id: &str, host: &str, to: Placement, now: u64) -> AppResult<Room> {
+        let host = normalize(host);
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let room = data.rooms.iter_mut().find(|room| room.id == id)
+            .ok_or_else(|| "No such meeting room.".to_string())?;
+        if room.host != host {
+            return Err("Only the room's host may do that.".to_string());
+        }
+        if !room.members.iter().any(|m| m == &host) {
+            return Err("No such meeting room.".to_string());
+        }
+        if room.placement == to {
+            return Err(match to {
+                Placement::Relay => "This room already stands on the relay.".to_string(),
+                Placement::Hearth => "This room already stands on the hearth.".to_string(),
+            });
+        }
+        room.placement = to;
+        let line = match to {
+            Placement::Relay => "This room has outgrown the house — it stands on the kingdom's relay now. The relay carries it and can see it.".to_string(),
+            Placement::Hearth => "This room came home — it stands in the host's house now.".to_string(),
+        };
+        room.posts.push(RoomPost { author: host.clone(), body: line, at: now, system: true });
+        Self::keep_posts_capped(room);
+        let room = room.clone();
+        self.save(&data)?;
+        Ok(room)
+    }
+
+    // ---- Lives ----
+
+    /// Start a live. Family callers are refused plainly — the
+    /// family version has no stage of its own to start. An
+    /// invited live names its list, non-empty; every named
+    /// member must stand in the house.
+    pub fn create_live(&self, accounts: &AccountsStore, caller: &str, title: &str, door: LiveDoor, members_in: &[String], now: u64) -> AppResult<Live> {
+        let caller = normalize(caller);
+        if accounts.is_family(&caller) {
+            return Err("A family member cannot start a live.".to_string());
+        }
+        let title = title.trim().to_string();
+        if title.is_empty() || title.chars().count() > TITLE_MAX_CHARS {
+            return Err("a live's title is spoken in 1 to 80 letters".to_string());
+        }
+        let mut members: Vec<String> = Vec::new();
+        for raw in members_in {
+            let member = normalize(raw);
+            if member.is_empty() || member == caller || members.iter().any(|h| h == &member) { continue; }
+            if !accounts.member_exists(&member) {
+                return Err(format!("No member named '{member}' stands in this house, so the live cannot name them."));
+            }
+            members.push(member);
+        }
+        if door == LiveDoor::Invited && members.is_empty() {
+            return Err("an invited live names at least one member".to_string());
+        }
+        let live = Live {
+            id: Uuid::new_v4().to_string(),
+            host: caller.clone(),
+            title,
+            door,
+            members,
+            stage: vec![caller],
+            posts: Vec::new(),
+            marks: Vec::new(),
+            started_at: now,
+            ended_at: None,
+            cap: LIVE_CAP,
+        };
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        data.lives.push(live.clone());
+        self.save(&data)?;
+        Ok(live)
+    }
+
+    pub fn live_by_id(&self, id: &str) -> AppResult<Option<Live>> {
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        Ok(data.lives.iter().find(|live| live.id == id).cloned())
+    }
+
+    /// Lives the caller may see, on-air first, then newest.
+    pub fn lives_for(&self, accounts: &AccountsStore, caller: &str) -> AppResult<Vec<Live>> {
+        let caller = normalize(caller);
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let mut lives: Vec<Live> = data.lives.iter().filter(|live| live_visible(live, accounts, &caller)).cloned().collect();
+        lives.sort_by(|a, b| {
+            let air = |l: &Live| if l.ended_at.is_none() { 0 } else { 1 };
+            air(a).cmp(&air(b)).then(b.started_at.cmp(&a.started_at))
+        });
+        Ok(lives)
+    }
+
+    fn live_mut<'a>(data: &'a mut MeetingData, id: &str) -> AppResult<&'a mut Live> {
+        data.lives.iter_mut().find(|live| live.id == id).ok_or_else(|| "No such live.".to_string())
+    }
+
+    fn keep_live_posts_capped(live: &mut Live) {
+        if live.posts.len() > POSTS_CAP {
+            let excess = live.posts.len() - POSTS_CAP;
+            live.posts.drain(..excess);
+        }
+    }
+
+    pub fn post_to_live(&self, id: &str, caller: &str, body: &str, now: u64) -> AppResult<Live> {
+        let caller = normalize(caller);
+        let body = body.trim().to_string();
+        if body.is_empty() { return Err("a post needs words".to_string()); }
+        if body.chars().count() > POST_MAX_CHARS { return Err("a post is spoken in at most 2000 letters".to_string()); }
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let live = Self::live_mut(&mut data, id)?;
+        live.posts.push(RoomPost { author: caller, body, at: now, system: false });
+        Self::keep_live_posts_capped(live);
+        let live = live.clone();
+        self.save(&data)?;
+        Ok(live)
+    }
+
+    /// Toggle one of the Ten Marks on a live (table.rs semantics
+    /// mirrored: one of each kind per member; placing a held
+    /// kind withdraws it). Answers the live, whether the mark
+    /// now stands, and the whole count.
+    pub fn toggle_live_mark(&self, id: &str, caller: &str, mark: Mark) -> AppResult<(Live, bool, MarkCounts)> {
+        let caller = normalize(caller);
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let live = Self::live_mut(&mut data, id)?;
+        let held = live.marks.iter().any(|placed| placed.member == caller && placed.mark == mark);
+        if held {
+            live.marks.retain(|placed| !(placed.member == caller && placed.mark == mark));
+        } else {
+            live.marks.push(LiveMark { member: caller, mark });
+        }
+        let counts = live_mark_counts(live);
+        let live = live.clone();
+        self.save(&data)?;
+        Ok((live, !held, counts))
+    }
+
+    /// Host stage acts on a live, recorded only after the road
+    /// has spoken the media truth to the relay. `end` also sets
+    /// ended_at and speaks its line in the thread.
+    pub fn apply_live_host_action(&self, id: &str, host: &str, action: &str, member: &str, now: u64) -> AppResult<Live> {
+        let host = normalize(host);
+        let member = normalize(member);
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let live = Self::live_mut(&mut data, id)?;
+        if live.host != host {
+            return Err("Only the live's host may do that.".to_string());
+        }
+        match action {
+            "pull_up" => {
+                if live.ended_at.is_some() { return Err("This live has ended.".to_string()); }
+                if !live.stage.iter().any(|held| held == &member) {
+                    if live.stage.len() >= STAGE_CAP {
+                        return Err("The stage holds 9 — drop someone first.".to_string());
+                    }
+                    live.stage.push(member.clone());
+                }
+            }
+            "drop" => {
+                live.stage.retain(|held| held != &member);
+            }
+            "end" => {
+                if live.ended_at.is_none() {
+                    live.ended_at = Some(now);
+                    live.posts.push(RoomPost { author: host.clone(), body: "The live has ended.".to_string(), at: now, system: true });
+                    Self::keep_live_posts_capped(live);
+                }
+            }
+            _ => return Err("That is not a host action.".to_string()),
+        }
+        let live = live.clone();
+        self.save(&data)?;
+        Ok(live)
+    }
 }
 
 /// A room as its door shows it (§1.3, §2.1): name, host, members,
@@ -597,7 +941,7 @@ pub fn grant_for(stage: bool, voice: bool) -> Grant {
 /// unlit sentence and nothing here is ever reached.
 #[derive(Clone)]
 pub struct LiveKit {
-    pub hearth_url: String,
+    pub client_url: String,
     api_url: String,
     api_key: String,
     secret: String,
@@ -610,25 +954,34 @@ impl LiveKit {
     /// never sits in the config). A secret file that cannot be
     /// read leaves the house unlit, logged plainly — never fatal.
     pub fn from_config(config: &CoreConfig, http: reqwest::Client) -> Option<LiveKit> {
-        let hearth_url = config.livekit_hearth_url.clone()?;
-        let api_url = config.livekit_api_url.clone()?;
-        let api_key = config.livekit_api_key.clone()?;
-        let secret_path = config.livekit_api_secret_file.clone()?;
+        Self::from_parts(config.livekit_hearth_url.clone(), config.livekit_api_url.clone(), config.livekit_api_key.clone(), config.livekit_api_secret_file.clone(), http, "hearth")
+    }
+
+    /// The relay pipe (M2): same shape, the relay keys.
+    pub fn from_config_relay(config: &CoreConfig, http: reqwest::Client) -> Option<LiveKit> {
+        Self::from_parts(config.livekit_relay_url.clone(), config.livekit_relay_api_url.clone(), config.livekit_relay_api_key.clone(), config.livekit_relay_api_secret_file.clone(), http, "relay")
+    }
+
+    fn from_parts(client_url: Option<String>, api_url: Option<String>, api_key: Option<String>, secret_file: Option<String>, http: reqwest::Client, label: &str) -> Option<LiveKit> {
+        let hearth_url = client_url?;
+        let api_url = api_url?;
+        let api_key = api_key?;
+        let secret_path = secret_file?;
         let secret = match std::fs::read_to_string(&secret_path) {
             Ok(text) => text.trim().to_string(),
             Err(error) => {
                 eprintln!(
-                    "meetings: could not read LiveKit secret file {secret_path} ({error}); meetings stand unlit"
+                    "meetings: could not read LiveKit {label} secret file {secret_path} ({error}); that placement stands unlit"
                 );
                 return None;
             }
         };
         if secret.is_empty() {
-            eprintln!("meetings: the LiveKit secret file {secret_path} is empty; meetings stand unlit");
+            eprintln!("meetings: the LiveKit {label} secret file {secret_path} is empty; that placement stands unlit");
             return None;
         }
         Some(LiveKit {
-            hearth_url,
+            client_url: hearth_url,
             api_url: api_url.trim_end_matches('/').to_string(),
             api_key,
             secret,
@@ -637,9 +990,9 @@ impl LiveKit {
     }
 
     /// A directly-built pipe for tests and lab states.
-    pub fn new(hearth_url: String, api_url: String, api_key: String, secret: String) -> LiveKit {
+    pub fn new(client_url: String, api_url: String, api_key: String, secret: String) -> LiveKit {
         LiveKit {
-            hearth_url,
+            client_url,
             api_url: api_url.trim_end_matches('/').to_string(),
             api_key,
             secret,
@@ -814,6 +1167,13 @@ impl LiveKit {
         Ok(())
     }
 
+    /// Delete the room at the SFU, clearing its whole session —
+    /// the live-end act on the relay.
+    pub async fn delete_room(&self, room_id: &str, now: u64) -> AppResult<()> {
+        self.twirp(room_id, "DeleteRoom", json!({ "room": room_id }), now).await?;
+        Ok(())
+    }
+
     /// Remove a participant from the live session.
     pub async fn remove_participant(
         &self,
@@ -896,11 +1256,13 @@ mod tests {
             )
             .unwrap_err();
         assert!(error.contains("ghost"), "{error}");
-        // Relay refuses plainly until M2.
-        let error = store
-            .create_room(&accounts, "knight", "Big", &[], Placement::Relay, false, None, None, 100)
-            .unwrap_err();
-        assert!(error.contains("Relay"), "{error}");
+        // Relay (M2): cap clamps at 100, unsealed by default.
+        let relay = store
+            .create_room(&accounts, "knight", "Big", &[], Placement::Relay, false, None, Some(500), 100)
+            .unwrap();
+        assert_eq!(relay.cap, 100);
+        assert!(!relay.sealed, "relay rooms are unsealed by default");
+        assert!(relay.e2ee_key.is_none());
         // The cap clamps to the house cap; the host is a member
         // and stands on the stage from creation.
         let room = store
@@ -1162,6 +1524,142 @@ mod tests {
         let parts: Vec<&str> = token.split('.').collect();
         let input = format!("{}.{}", parts[0], parts[1]);
         assert_ne!(parts[2], sign_hs256("other-secret", &input));
+    }
+
+
+    #[test]
+    fn seal_defaults_per_placement_and_explicit_wins() {
+        let (_adir, accounts) = accounts_with(&["knight", "dame"]);
+        let (_dir, store) = store(12);
+        let h = store.create_room_ex(&accounts, "knight", "H", &[], Placement::Hearth, false, None, None, None, 100).unwrap();
+        assert!(h.sealed && h.e2ee_key.is_some());
+        let h2 = store.create_room_ex(&accounts, "knight", "H2", &[], Placement::Hearth, false, None, None, Some(false), 100).unwrap();
+        assert!(!h2.sealed && h2.e2ee_key.is_none());
+        let r = store.create_room_ex(&accounts, "knight", "R", &[], Placement::Relay, false, None, None, Some(true), 100).unwrap();
+        assert!(r.sealed && r.e2ee_key.is_some());
+        let r2 = store.create_room_ex(&accounts, "knight", "R2", &[], Placement::Relay, false, None, None, None, 100).unwrap();
+        assert_eq!(r2.cap, 100, "relay default cap is 100");
+    }
+
+    #[test]
+    fn move_flips_speaks_and_refuses_same() {
+        let (_adir, accounts) = accounts_with(&["knight", "dame"]);
+        let (_dir, store) = store(12);
+        let room = store.create_room(&accounts, "knight", "Tea", &["dame".to_string()], Placement::Hearth, false, None, None, 100).unwrap();
+        // Same placement refuses; a non-host refuses.
+        assert!(store.move_room(&room.id, "knight", Placement::Hearth, 110).unwrap_err().contains("already stands"));
+        assert!(store.move_room(&room.id, "dame", Placement::Relay, 110).is_err());
+        let moved = store.move_room(&room.id, "knight", Placement::Relay, 120).unwrap();
+        assert_eq!(moved.placement, Placement::Relay);
+        let line = &moved.posts.last().unwrap();
+        assert!(line.system);
+        assert_eq!(line.body, "This room has outgrown the house — it stands on the kingdom's relay now. The relay carries it and can see it.");
+        let back = store.move_room(&room.id, "knight", Placement::Hearth, 130).unwrap();
+        assert_eq!(back.posts.last().unwrap().body, "This room came home — it stands in the host's house now.");
+    }
+
+    #[test]
+    fn lives_visibility_marks_end_and_family_rules() {
+        // Family fixture mirrors the family-gate test's shape.
+        let dir = tempdir().expect("tempdir");
+        let accounts = crate::accounts::load_accounts_store(Some(dir.path())).expect("accounts");
+        let now = 1_800_000_000;
+        accounts.seed_account("knight", now).expect("seed parent");
+        accounts.mark_founding("knight", now).expect("founding");
+        let code = accounts.issue_code("knight", now).expect("code");
+        let ticket = accounts.begin_activation("knight", &code, now).expect("ticket");
+        let pubkey = B64.encode([7_u8; 32]);
+        accounts.complete_activation(&ticket, "correct horse battery", "k@example.com", &pubkey, None, now).expect("activate parent");
+        accounts.bring_in_child("knight", "kid", 2018, true, now + 10).expect("bring in");
+        accounts.seed_account("dame", now).expect("seed dame");
+        accounts.seed_account("sage", now).expect("seed sage");
+        let (_dir, store) = store(12);
+
+        // A family caller may not start a live.
+        assert!(store.create_live(&accounts, "kid", "Kid live", LiveDoor::Members, &[], 100).unwrap_err().contains("family"));
+
+        // Public: everyone but family callers sees it.
+        let public = store.create_live(&accounts, "knight", "Plaza", LiveDoor::Public, &[], 100).unwrap();
+        assert_eq!(public.cap, 200);
+        assert_eq!(public.stage, vec!["knight".to_string()]);
+        assert!(live_visible(&public, &accounts, "dame"));
+        assert!(!live_visible(&public, &accounts, "kid"), "family callers never see a public live");
+
+        // Invited: only the listed (+ host); the list is required.
+        assert!(store.create_live(&accounts, "knight", "No list", LiveDoor::Invited, &[], 100).is_err());
+        let invited = store.create_live(&accounts, "knight", "Small", LiveDoor::Invited, &["dame".to_string()], 100).unwrap();
+        assert!(live_visible(&invited, &accounts, "dame"));
+        assert!(!live_visible(&invited, &accounts, "sage"));
+
+        // Members door + family circle: kid sees a members live
+        // whose people are all in the circle, not one with a stranger.
+        let fam = store.create_live(&accounts, "knight", "Fam", LiveDoor::Members, &[], 100).unwrap();
+        assert!(live_visible(&fam, &accounts, "kid"));
+        let mixed = store.create_live(&accounts, "knight", "Mixed", LiveDoor::Invited, &["dame".to_string()], 100).unwrap();
+        assert!(!live_visible(&mixed, &accounts, "kid"), "dame stands outside kid's circle");
+
+        // Marks toggle with table semantics: place, withdraw, counts.
+        let (live, placed, counts) = store.toggle_live_mark(&public.id, "dame", Mark::Rise).unwrap();
+        assert!(placed && counts.rise == 1 && counts.of(Mark::Rise) == 1);
+        let (_, placed, counts) = store.toggle_live_mark(&public.id, "dame", Mark::Rise).unwrap();
+        assert!(!placed && counts.rise == 0);
+        store.toggle_live_mark(&public.id, "dame", Mark::Witness).unwrap();
+        let (_, _, counts) = store.toggle_live_mark(&public.id, "sage", Mark::Rise).unwrap();
+        assert_eq!(counts.rise, 1);
+        assert_eq!(counts.witness, 1);
+        let _ = live;
+
+        // Posts cap and end semantics: ended is a record for
+        // host + listed/stage only, and its line stands.
+        store.post_to_live(&invited.id, "dame", "hello", 200).unwrap();
+        let ended = store.apply_live_host_action(&invited.id, "knight", "end", "knight", 300).unwrap();
+        assert_eq!(ended.ended_at, Some(300));
+        assert_eq!(ended.posts.last().unwrap().body, "The live has ended.");
+        assert!(ended.posts.last().unwrap().system);
+        assert!(live_visible(&ended, &accounts, "dame"), "a listed member keeps the record");
+        assert!(!live_visible(&ended, &accounts, "sage"));
+        // Stage acts: pull_up adds, drop removes, host-only.
+        assert!(store.apply_live_host_action(&public.id, "dame", "pull_up", "sage", 300).is_err());
+        let live = store.apply_live_host_action(&public.id, "knight", "pull_up", "sage", 300).unwrap();
+        assert!(live.stage.contains(&"sage".to_string()));
+        let live = store.apply_live_host_action(&public.id, "knight", "drop", "sage", 300).unwrap();
+        assert!(!live.stage.contains(&"sage".to_string()));
+        // Title bounds.
+        assert!(store.create_live(&accounts, "knight", &"x".repeat(81), LiveDoor::Public, &[], 100).is_err());
+        assert!(store.create_live(&accounts, "knight", "Ok", LiveDoor::Invited, &["ghost".to_string()], 100).is_err());
+    }
+
+
+    #[test]
+    fn relay_pipe_tokens_verify_against_the_relay_secret() {
+        // A live's two standings on the relay pipe: stage
+        // publishes (the meeting stage grant), watch subscribes.
+        let relay = LiveKit::new(
+            "wss://live.example".to_string(),
+            "http://127.0.0.1:7881".to_string(),
+            "APIrelay".to_string(),
+            "relay-secret".to_string(),
+        );
+        let now = 1_800_000_000;
+        let token = relay.access_token("live-1", "knight", &grant_for(true, false), now);
+        let (_, claims) = verify_hs256(&token, "relay-secret");
+        assert_eq!(claims["iss"], "APIrelay");
+        assert_eq!(claims["video"]["room"], "live-1");
+        assert_eq!(claims["video"]["canPublish"], true);
+        let token = relay.access_token("live-1", "dame", &grant_for(false, false), now);
+        let (_, claims) = verify_hs256(&token, "relay-secret");
+        assert_eq!(claims["video"]["canPublish"], false);
+        assert_eq!(claims["video"]["canSubscribe"], true);
+        // The hearth secret does not verify a relay token.
+        let parts: Vec<&str> = token.split('.').collect();
+        let input = format!("{}.{}", parts[0], parts[1]);
+        assert_ne!(parts[2], sign_hs256("test-secret", &input));
+        // DeleteRoom rides the same Twirp hand (shape pinned in
+        // the stub test's method list is ListParticipants-led;
+        // here the server token claim is what matters).
+        let server = relay.server_token("live-1", now);
+        let (_, claims) = verify_hs256(&server, "relay-secret");
+        assert_eq!(claims["video"]["roomAdmin"], true);
     }
 
     /// A stub LiveKit Twirp server: answers ListParticipants with

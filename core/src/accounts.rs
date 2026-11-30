@@ -2407,6 +2407,14 @@ impl AccountsStore {
             .map_err(|error| format!("Could not secure {}: {error}", path.display()))
     }
 
+    /// The bridge word for the Core's own outbound bridge calls
+    /// (the public-live announcement push to the entrance, which
+    /// speaks the same X-Bridge-Secret the troll bridge uses).
+    /// Read fresh, like every verification.
+    pub fn bridge_secret_value(&self) -> Option<String> {
+        self.bridge_secret()
+    }
+
     /// The bridge word, read fresh at every verification (the mail
     /// credentials pattern: a founder change takes effect without
     /// a restart). `None` when unset, empty, or unreadable.

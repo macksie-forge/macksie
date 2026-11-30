@@ -249,6 +249,29 @@ pub struct CoreConfig {
     /// real deployment; 12 is the default the sheet names.
     #[serde(default = "default_meetings_hearth_cap")]
     pub meetings_hearth_cap: u32,
+
+    /// MEETINGS M2 (§1.3): the kingdom's relay LiveKit URL handed
+    /// to clients (e.g. "wss://live.macksie.com"). Unset means
+    /// relay rooms, moves to the relay, and lives refuse plainly.
+    #[serde(default)]
+    pub livekit_relay_url: Option<String>,
+
+    /// The base URL the Core speaks to the relay's Twirp API at.
+    #[serde(default)]
+    pub livekit_relay_api_url: Option<String>,
+
+    /// The relay LiveKit API key the Core signs relay tokens with.
+    #[serde(default)]
+    pub livekit_relay_api_key: Option<String>,
+
+    /// Path to the file holding the relay LiveKit API secret.
+    #[serde(default)]
+    pub livekit_relay_api_secret_file: Option<String>,
+
+    /// The public entrance's base URL for the public-live
+    /// announcement push. Absent = no push, silently.
+    #[serde(default)]
+    pub entrance_base_url: Option<String>,
 }
 
 fn default_meetings_hearth_cap() -> u32 {
@@ -355,6 +378,11 @@ impl Default for CoreConfig {
             livekit_api_key: None,
             livekit_api_secret_file: None,
             meetings_hearth_cap: default_meetings_hearth_cap(),
+            livekit_relay_url: None,
+            livekit_relay_api_url: None,
+            livekit_relay_api_key: None,
+            livekit_relay_api_secret_file: None,
+            entrance_base_url: None,
         }
     }
 }
@@ -399,6 +427,7 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
         &mut config.lan_tls_certificate_path,
         &mut config.lan_tls_private_key_path,
         &mut config.livekit_api_secret_file,
+        &mut config.livekit_relay_api_secret_file,
     ]
     .into_iter()
     .flatten()
@@ -487,6 +516,20 @@ impl CoreConfig {
             if key.trim().is_empty() {
                 return Err("livekit_api_key must not be empty".to_string());
             }
+        }
+        if let Some(url) = &self.livekit_relay_url {
+            validate_ws_url(url, "livekit_relay_url")?;
+        }
+        if let Some(base) = &self.livekit_relay_api_url {
+            validate_base_url(base, true, "livekit_relay_api_url")?;
+        }
+        if let Some(key) = &self.livekit_relay_api_key {
+            if key.trim().is_empty() {
+                return Err("livekit_relay_api_key must not be empty".to_string());
+            }
+        }
+        if let Some(base) = &self.entrance_base_url {
+            validate_base_url(base, true, "entrance_base_url")?;
         }
         if self.meetings_hearth_cap == 0 || self.meetings_hearth_cap > 100 {
             return Err("meetings_hearth_cap must be between 1 and 100".to_string());

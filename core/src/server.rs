@@ -190,6 +190,13 @@ pub(crate) struct AppState {
     /// set — meetings then stand unlit and every meetings road
     /// answers in the one plain sentence.
     pub(crate) livekit: Option<crate::meetings::LiveKit>,
+    /// The relay LiveKit pipe (M2): `None` when the relay keys
+    /// are not set — relay rooms, moves, and lives then refuse
+    /// plainly while the hearth is unaffected.
+    pub(crate) livekit_relay: Option<crate::meetings::LiveKit>,
+    /// The public entrance's base URL for the public-live
+    /// announcement push; absent = no push, silently.
+    pub(crate) entrance_base_url: Option<String>,
     /// The Talk call store: invitations + signaling envelopes
     /// between the two members (see `crate::calls`). Loaded here,
     /// beside the Talk stores — a call is a Talk act.
@@ -342,6 +349,9 @@ pub async fn bind(
     let meetings = crate::meetings::load_meeting_store(state_dir.as_deref(), &config)
         .map_err(|error| format!("Could not load meetings store: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
+    let livekit_relay =
+        crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
+    let entrance_base_url = config.entrance_base_url.clone();
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
@@ -458,6 +468,8 @@ pub async fn bind(
         library,
         meetings,
         livekit,
+        livekit_relay,
+        entrance_base_url,
         wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
         network,
         federation,
@@ -943,6 +955,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/albums"
             | "/api/v1/library/label"
             | "/api/v1/meetings"
+            | "/api/v1/lives"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
             | "/api/v1/location/share"
@@ -979,6 +992,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/nav/packs/")
         || path.starts_with("/api/v1/library/albums/")
         || path.starts_with("/api/v1/meetings/")
+        || path.starts_with("/api/v1/lives/")
 }
 
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
@@ -1415,6 +1429,8 @@ mod tests {
             )
             .expect("test meetings store"),
             livekit: None,
+            livekit_relay: None,
+            entrance_base_url: None,
             seeds: SeedStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )
@@ -1828,6 +1844,13 @@ mod tests {
             "/api/v1/meetings/some-room-id/hand",
             "/api/v1/meetings/some-room-id/host",
             "/api/v1/meetings/some-room-id/leave",
+            "/api/v1/meetings/some-room-id/move",
+            "/api/v1/lives",
+            "/api/v1/lives/some-live-id",
+            "/api/v1/lives/some-live-id/posts",
+            "/api/v1/lives/some-live-id/marks",
+            "/api/v1/lives/some-live-id/join",
+            "/api/v1/lives/some-live-id/host",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -1921,6 +1944,8 @@ mod tests {
             "/api/v1/library/albumsx",
             "/api/v1/meetingsx",
             "/api/v1/meetingsx/some-room-id",
+            "/api/v1/livesx",
+            "/api/v1/livesx/some-live-id",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }
