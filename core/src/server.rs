@@ -222,6 +222,16 @@ pub(crate) struct AppState {
     /// Standing lines in their append-only hash-chained
     /// `standing.jsonl` beside it.
     pub(crate) benevolence: crate::benevolence::BenevolenceStore,
+    /// The Commons places store (see `crate::places`): this
+    /// house's activations on the world tree — who declared
+    /// what, what is lit, what stands dormant — resting in
+    /// `place-activations.json` beside the other door stores.
+    pub(crate) places: crate::places::PlacesStore,
+    /// The World Pack skeleton, loaded read-only at bind from
+    /// `CoreConfig::world_pack_path`. `None` when the world is
+    /// not shelved on this house: the places roads then answer
+    /// one plain sentence and nothing else is affected.
+    pub(crate) places_tree: Option<Arc<crate::places::WorldTree>>,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -402,6 +412,36 @@ pub async fn bind(
         .map_err(|error| format!("Could not load planner store: {error}"))?;
     let benevolence = crate::benevolence::load_benevolence_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load benevolence store: {error}"))?;
+    let places = crate::places::load_places_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load places store: {error}"))?;
+    // The World Pack loads read-only, and never fails the
+    // bind: a missing or unreadable pack means the world is
+    // not shelved on this house, said plainly in the log.
+    let places_tree = match config.world_pack_path.as_deref() {
+        Some(pack_path) => match crate::places::WorldTree::load(std::path::Path::new(pack_path)) {
+            Ok(tree) => {
+                eprintln!(
+                    "places: the world is shelved here — {} places from {} ({})",
+                    tree.len(),
+                    pack_path,
+                    tree.pack_version
+                );
+                Some(Arc::new(tree))
+            }
+            Err(error) => {
+                eprintln!(
+                    "places: the World Pack at {pack_path} could not be read ({error}) — the world is not shelved on this house"
+                );
+                None
+            }
+        },
+        None => {
+            eprintln!(
+                "places: no World Pack is configured — the world is not shelved on this house"
+            );
+            None
+        }
+    };
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -529,6 +569,8 @@ pub async fn bind(
         kid_reports,
         planner,
         benevolence,
+        places,
+        places_tree,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -841,6 +883,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::family::router(state.clone()))
         .merge(routes::planner::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
+        .merge(routes::places::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
         .merge(routes::chronicle::router(state.clone()))
@@ -991,6 +1034,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/benevolence/book"
             | "/api/v1/benevolence/mine"
             | "/api/v1/benevolence/standing"
+            | "/api/v1/places/tree"
+            | "/api/v1/places/mine"
+            | "/api/v1/places/declare"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
             | "/api/v1/bond/answer"
@@ -1092,6 +1138,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/benevolence/boards/")
         || path.starts_with("/api/v1/benevolence/cards/")
         || path.starts_with("/api/v1/benevolence/acts/")
+        || path.starts_with("/api/v1/places/")
         || path.starts_with("/api/v1/planner/items/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
@@ -1130,6 +1177,16 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   and `/api/v1/benevolence/acts/` prefixes because the ids are
 ///   part of them - everything under those prefixes still lands
 ///   in the same handlers and still needs a member session.
+/// - `/api/v1/places/tree`, `/api/v1/places/mine`, and
+///   `/api/v1/places/declare` — the Commons places roads
+///   (COMMONS-WORLD.md Slice 1): every handler resolves the
+///   member from the accounts access token and acts only as
+///   that member (see `routes::places`), so these routes carry
+///   their own credential too. The navigation paths are exact;
+///   the room and board roads ride the `/api/v1/places/`
+///   prefix because the place id is part of them — everything
+///   under that prefix still lands in the same handlers and
+///   still needs a member session.
 /// - `/api/v1/houses`, `/api/v1/ledger`, `/api/v1/ledger/invoices`,
 ///   and `/api/v1/library/versions` — the Houses, the Ledger, and
 ///   the Workbench versions (W3): every handler resolves the
@@ -1617,6 +1674,11 @@ mod tests {
                     .join(format!("macksie-standing-test-{suffix}.jsonl")),
             )
             .expect("test benevolence store"),
+            places: crate::places::PlacesStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-places-test-{suffix}.json")),
+            )
+            .expect("test places store"),
+            places_tree: None,
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -2092,6 +2154,11 @@ mod tests {
             "/api/v1/benevolence/book",
             "/api/v1/benevolence/mine",
             "/api/v1/benevolence/standing",
+            "/api/v1/places/tree",
+            "/api/v1/places/mine",
+            "/api/v1/places/declare",
+            "/api/v1/places/pl:US:FL:Okaloosa:4152311",
+            "/api/v1/places/pl:US:FL:Okaloosa:4152311/board",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
         }
@@ -2207,6 +2274,9 @@ mod tests {
             "/api/v1/benevolence/cardsx",
             "/api/v1/benevolence/minex",
             "/api/v1/benevolence/actsx",
+            "/api/v1/places",
+            "/api/v1/placesx",
+            "/api/v1/places-tree",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

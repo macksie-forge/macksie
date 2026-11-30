@@ -333,6 +333,51 @@ impl SeedStore {
             .collect())
     }
 
+    /// Mirror a member's declared places (COMMONS-WORLD.md
+    /// §4.1) onto their placement record, in the placement's
+    /// own shape: the declare road calls this after the tree's
+    /// own record is written, so the door's record and the
+    /// tree's record agree. A member who holds no completed set
+    /// (the founders, who were never seeded) has no placement
+    /// to mirror onto \u2014 that is not an error, and the
+    /// tree's record stands alone for them. Returns whether a
+    /// placement was updated.
+    pub fn record_declared_places(
+        &self,
+        member: &str,
+        home: &str,
+        roots: &[String],
+        road: &[String],
+    ) -> AppResult<bool> {
+        let mut sets = self
+            .sets
+            .lock()
+            .map_err(|_| "Seeds lock failed".to_string())?;
+        let Some(set) = sets
+            .iter_mut()
+            .find(|set| set.invitee == member && set.is_entered())
+        else {
+            return Ok(false);
+        };
+        let placement = set.placement.get_or_insert_with(|| Placement {
+            member: member.to_string(),
+            leaning: Vec::new(),
+            first_spaces: Vec::new(),
+            centre_shade: "gold".to_string(),
+            sentence: String::new(),
+            placed_at_unix: 0,
+            home_place: None,
+            roots_places: Vec::new(),
+            road_places: Vec::new(),
+        });
+        placement.home_place = Some(home.to_string());
+        placement.roots_places = roots.to_vec();
+        placement.road_places = road.to_vec();
+        let snapshot = sets.clone();
+        self.save(&snapshot)?;
+        Ok(true)
+    }
+
     /// Derive the member's entry state from their seed sets.
     pub fn entry_state(&self, member: &str) -> AppResult<EntryState> {
         if self.completed_for(member)?.is_some() {
@@ -620,6 +665,20 @@ pub struct Placement {
     /// everyone and nobody is ranked by it.
     pub sentence: String,
     pub placed_at_unix: u64,
+    /// The member's declared places on the Commons tree
+    /// (COMMONS-WORLD.md §4.1), mirrored by the places
+    /// declare road from the tree's own record: the home place
+    /// (a declaration requires one), and the roots and road
+    /// lists. Absent on every placement written before places
+    /// existed \u2014 declaring is a member's own later act,
+    /// never part of the door's sorting, and it never touches
+    /// the leans, the spaces, or the sentence above.
+    #[serde(default)]
+    pub home_place: Option<String>,
+    #[serde(default)]
+    pub roots_places: Vec<String>,
+    #[serde(default)]
+    pub road_places: Vec<String>,
 }
 
 // DRAFT word-lists (founder strikes/extends). Drafted from the
@@ -821,6 +880,9 @@ pub fn compute_placement(set: &SeedSet, tongue: Option<&str>, placed_at_unix: u6
         },
         sentence,
         placed_at_unix,
+        home_place: None,
+        roots_places: Vec::new(),
+        road_places: Vec::new(),
     }
 }
 

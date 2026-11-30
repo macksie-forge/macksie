@@ -206,6 +206,16 @@ pub struct CoreConfig {
     #[serde(default)]
     pub nav_packs_dir: Option<String>,
 
+    /// Path of the World Pack (the Commons place skeleton,
+    /// COMMONS-WORLD.md Slice 0/1): a gzipped JSON-Lines tree
+    /// shelved beside the nav packs. When set, the Core loads
+    /// the skeleton read-only at boot and the places roads
+    /// walk it. Unset — or set but unreadable — means the
+    /// world is not shelved on this house: the places roads
+    /// answer one plain sentence and nothing else is affected.
+    #[serde(default)]
+    pub world_pack_path: Option<String>,
+
     /// THE LIBRARY (PHOTOS-AND-FILES.md §0): the node's synced
     /// Pictures folder, served to members as the pictures shelf.
     /// Unset (or missing) means the shelf stands unlit and the
@@ -371,6 +381,7 @@ impl Default for CoreConfig {
             bank_primary_base: None,
             bank_fallback_base: None,
             nav_packs_dir: None,
+            world_pack_path: None,
             library_pictures_dir: None,
             library_files_dir: None,
             livekit_hearth_url: None,

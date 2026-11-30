@@ -651,12 +651,34 @@ pub fn validate_card_text(family: &str, title: &str, words: &str) -> AppResult<(
     Ok(())
 }
 
+/// One Benevolence board's record: its name (the board's
+/// address on the Benevolence roads) and the place it stands
+/// in, by tree id (COMMONS-WORLD.md §1's reconciliation:
+/// declaration is how a member joins a place board; the tree
+/// id is how the board is addressed \u2014 both ride the same
+/// record). B1 stands one board: Crestview's.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct BoardRecord {
+    pub name: String,
+    #[serde(default)]
+    pub place_id: Option<String>,
+}
+
+fn default_boards() -> Vec<BoardRecord> {
+    vec![BoardRecord {
+        name: PLACE.to_string(),
+        place_id: Some(crate::places::CRESTVIEW_PLACE_ID.to_string()),
+    }]
+}
+
 #[derive(Default, Deserialize, Serialize)]
 struct BenevolenceData {
     #[serde(default)]
     cards: Vec<Card>,
     #[serde(default)]
     acts: Vec<Act>,
+    #[serde(default = "default_boards")]
+    boards: Vec<BoardRecord>,
 }
 
 struct BenevolenceInner {
@@ -865,6 +887,26 @@ impl BenevolenceStore {
         inner.data.cards.push(card.clone());
         self.save(&inner.data)?;
         Ok(card)
+    }
+
+    /// The tree id a board stands in, by the board's name:
+    /// the place-room's way of answering its Benevolence slot.
+    /// `None` for a board that does not stand, or one recorded
+    /// without a place.
+    pub fn board_place_id(&self, board: &str) -> AppResult<Option<String>> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let boards = if inner.data.boards.is_empty() {
+            default_boards()
+        } else {
+            inner.data.boards.clone()
+        };
+        Ok(boards
+            .iter()
+            .find(|record| record.name == board)
+            .and_then(|record| record.place_id.clone()))
     }
 
     /// The member's place boards with their counts (§7): in B1
