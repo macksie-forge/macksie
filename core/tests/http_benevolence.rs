@@ -420,3 +420,243 @@ async fn benevolence_two_hands_over_http() {
     .await;
     assert_eq!(status, 403, "{refusal}");
 }
+
+#[tokio::test]
+async fn benevolence_mine_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let sage = seed_invitee(dir.path(), "knight", "sage", now);
+    let kid = seed_invitee(dir.path(), "knight", "kid", now);
+    {
+        let store = accounts::load_accounts_store(Some(dir.path())).expect("accounts store");
+        store.set_family("kid", true, now).expect("mark family");
+    }
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session, no mine.
+    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/mine", None, None).await;
+    assert_eq!(status, 401);
+
+    // Empty hands at the start.
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    assert_eq!(mine["member"], "knight");
+    assert_eq!(mine["acts"].as_array().expect("acts").len(), 0);
+
+    // Knight offers brakes (Task); dame answers.
+    let (status, card) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
+        Some(json!({
+            "kind": "offer", "family": "WHEELS", "gift": "talent",
+            "title": "Brakes, batteries, alternators",
+            "words": "My driveway, your parts, Saturday.",
+            "band": "task"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{card}");
+    let card_id = card["id"].as_str().expect("card id").to_string();
+    let (status, act) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/answer"),
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{act}");
+    let act_id = act["id"].as_str().expect("act id").to_string();
+
+    // The answered act stands in BOTH parties' mine, each view
+    // naming the other party and the caller's own role.
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    let acts = mine["acts"].as_array().expect("acts");
+    assert_eq!(acts.len(), 1, "{mine}");
+    assert_eq!(acts[0]["id"], act_id);
+    assert_eq!(acts[0]["card_id"], card_id);
+    assert_eq!(acts[0]["title"], "Brakes, batteries, alternators");
+    assert_eq!(acts[0]["family"], "WHEELS");
+    assert_eq!(acts[0]["kind"], "offer");
+    assert_eq!(acts[0]["band"], "task");
+    assert_eq!(acts[0]["other"], "knight");
+    assert_eq!(acts[0]["role"], "receiver");
+    assert_eq!(acts[0]["state"], "open");
+    assert_eq!(acts[0]["close_pending_by"], Value::Null);
+    assert!(acts[0]["created_at"].as_u64().is_some(), "{mine}");
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    let acts = mine["acts"].as_array().expect("acts");
+    assert_eq!(acts.len(), 1);
+    assert_eq!(acts[0]["other"], "dame");
+    assert_eq!(acts[0]["role"], "helper");
+
+    // A ?member= query names nobody: knight asking for dame's
+    // hand still reads knight's own acts, and sage's hand is
+    // empty even when he asks for knight's.
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine?member=dame", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    assert_eq!(mine["member"], "knight");
+    assert_eq!(mine["acts"].as_array().expect("acts").len(), 1);
+    assert_eq!(mine["acts"][0]["other"], "dame");
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine?member=knight", Some(&sage), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    assert_eq!(mine["member"], "sage");
+    assert_eq!(mine["acts"].as_array().expect("acts").len(), 0);
+
+    // Accept, then the first close key: the act stands in mine
+    // as close_pending, naming who holds the key.
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/accept"),
+        Some(&knight),
+        Some(json!({ "act_id": act_id })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    let acts = mine["acts"].as_array().expect("acts");
+    assert_eq!(acts.len(), 1);
+    assert_eq!(acts[0]["state"], "close_pending");
+    assert_eq!(acts[0]["close_pending_by"], "dame");
+
+    // The second key closes it: the act leaves BOTH mines and
+    // stands in the Book.
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    for token in [&knight, &dame] {
+        let (status, mine) = call(
+            &client, base, "GET", "/api/v1/benevolence/mine", Some(token), None,
+        )
+        .await;
+        assert_eq!(status, 200, "{mine}");
+        assert_eq!(mine["acts"].as_array().expect("acts").len(), 0, "{mine}");
+    }
+    let (status, book) = call(
+        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{book}");
+    assert_eq!(book["acts"].as_array().expect("acts").len(), 1);
+    assert_eq!(book["acts"][0]["id"], act_id);
+
+    // A withdrawn card's act never stands in mine: dame asks,
+    // sage answers, dame withdraws, and both hands read empty.
+    let (status, card2) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&dame),
+        Some(json!({
+            "kind": "ask", "family": "TABLE", "gift": "time",
+            "title": "Ride to the store",
+            "words": "My car is in the shop this week.",
+            "band": "errand"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{card2}");
+    let card2_id = card2["id"].as_str().expect("card id").to_string();
+    let (status, act2) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card2_id}/answer"),
+        Some(&sage),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{act2}");
+    // While it stands, sage (the helper on an ask) holds it.
+    let (status, mine) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine", Some(&sage), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{mine}");
+    assert_eq!(mine["acts"].as_array().expect("acts").len(), 1);
+    assert_eq!(mine["acts"][0]["role"], "helper");
+    assert_eq!(mine["acts"][0]["other"], "dame");
+    assert_eq!(mine["acts"][0]["kind"], "ask");
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card2_id}/withdraw"),
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    for token in [&dame, &sage] {
+        let (status, mine) = call(
+            &client, base, "GET", "/api/v1/benevolence/mine", Some(token), None,
+        )
+        .await;
+        assert_eq!(status, 200, "{mine}");
+        assert_eq!(mine["acts"].as_array().expect("acts").len(), 0, "{mine}");
+    }
+
+    // A family account is refused on the mine road too, in the
+    // family sentence.
+    let (status, refusal) = call(
+        &client, base, "GET", "/api/v1/benevolence/mine", Some(&kid), None,
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert!(
+        refusal["error"]
+            .as_str()
+            .expect("error")
+            .contains("no Benevolence matching"),
+        "{refusal}"
+    );
+}

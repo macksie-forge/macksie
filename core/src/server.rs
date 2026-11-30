@@ -989,6 +989,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/benevolence/boards"
             | "/api/v1/benevolence/cards"
             | "/api/v1/benevolence/book"
+            | "/api/v1/benevolence/mine"
             | "/api/v1/benevolence/standing"
             | "/api/v1/bond"
             | "/api/v1/bond/ask"
@@ -1118,7 +1119,8 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   under those prefixes still lands in the same handlers
 ///   and still needs a member session.
 /// - `/api/v1/benevolence/boards`, `/api/v1/benevolence/cards`,
-///   `/api/v1/benevolence/book`, and `/api/v1/benevolence/standing`
+///   `/api/v1/benevolence/book`, `/api/v1/benevolence/mine`, and
+///   `/api/v1/benevolence/standing`
 ///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
 ///   resolves the member from the accounts access token and acts
 ///   only as that member (see `routes::benevolence`), so these
@@ -2088,6 +2090,7 @@ mod tests {
             "/api/v1/benevolence/cards/some-card-id/withdraw",
             "/api/v1/benevolence/acts/some-act-id/close",
             "/api/v1/benevolence/book",
+            "/api/v1/benevolence/mine",
             "/api/v1/benevolence/standing",
         ] {
             assert!(is_auth_exempt(path), "expected exact exemption for {path}");
@@ -2202,6 +2205,7 @@ mod tests {
             "/api/v1/benevolencex",
             "/api/v1/benevolence/boardsx",
             "/api/v1/benevolence/cardsx",
+            "/api/v1/benevolence/minex",
             "/api/v1/benevolence/actsx",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");

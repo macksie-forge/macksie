@@ -402,6 +402,37 @@ pub fn act_json(act: &Act) -> Value {
     })
 }
 
+/// One open act as MY HAND reads it (the `/mine` answer's
+/// entry): the act's own facts, the card's kind, the other
+/// party's name, and the caller's role in the act — `helper`
+/// when the caller is the act's helper, `receiver` when they
+/// receive. The Day band's witness facts ride as they stand:
+/// `witness` is the named witness carried on a close key so
+/// far (or at the close), and `third_key_form` is set only
+/// once a Day act has closed — an open act answers null for it.
+pub fn mine_json(act: &Act, kind: CardKind, caller: &str) -> Value {
+    let (other, role) = if act.helper == caller {
+        (act.receiver.as_str(), "helper")
+    } else {
+        (act.helper.as_str(), "receiver")
+    };
+    json!({
+        "id": act.id,
+        "card_id": act.card_id,
+        "title": act.title,
+        "family": act.family,
+        "kind": kind.as_str(),
+        "band": act.band.as_str(),
+        "other": other,
+        "role": role,
+        "state": act.state.as_str(),
+        "close_pending_by": act.close_pending_by,
+        "third_key_form": act.third_key_form,
+        "witness": act.witness,
+        "created_at": act.created_at,
+    })
+}
+
 /// The Talk thread id of a pair: the two names, sorted, joined —
 /// Talk's conversation IS the pair, so the pair names the thread.
 pub fn pair_thread_id(a: &str, b: &str) -> String {
@@ -1300,6 +1331,45 @@ impl BenevolenceStore {
         Ok(acts)
     }
 
+    /// MY HAND: one member's OPEN acts — every act that is not
+    /// closed and whose card is not withdrawn, where the member
+    /// is the helper or the receiver, newest first. This is the
+    /// re-listing road's store half: after a restart the app can
+    /// ask what still stands in the caller's hand, including an
+    /// act born when they answered someone else's card. Closed
+    /// acts are NOT here — they are the Book's business
+    /// (`book_for`). Each act rides with its card's kind, which
+    /// the act itself does not copy at the answer.
+    pub fn mine_for(&self, member: &str) -> AppResult<Vec<(Act, CardKind)>> {
+        let member = normalize(member);
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let mut acts: Vec<(Act, CardKind)> = inner
+            .data
+            .acts
+            .iter()
+            .filter(|act| {
+                act.state != ActState::Closed
+                    && (act.helper == member || act.receiver == member)
+            })
+            .filter_map(|act| {
+                let card = inner
+                    .data
+                    .cards
+                    .iter()
+                    .find(|card| card.id == act.card_id)?;
+                if card.state == CardState::Withdrawn {
+                    return None;
+                }
+                Some((act.clone(), card.kind))
+            })
+            .collect();
+        acts.reverse();
+        Ok(acts)
+    }
+
     /// One member's Standing: the total read from the ledger,
     /// and their lines, newest first.
     pub fn standing_for(&self, member: &str) -> AppResult<(u64, Vec<StandingLine>)> {
@@ -1840,6 +1910,107 @@ mod tests {
         assert_eq!(Band::Day.helper_amount(), 33);
         assert_eq!(RECEIVER_AMOUNT, 3);
         assert_eq!(WITNESS_AMOUNT, 3);
+    }
+
+    #[test]
+    fn mine_lists_open_acts_for_both_parties_and_only_them() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s, store) = store();
+        let card = offer_brakes(&store, &accounts);
+        // Nothing stands before an answer.
+        assert!(store.mine_for("knight").expect("mine").is_empty());
+        assert!(store.mine_for("dame").expect("mine").is_empty());
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
+        // The answered act stands in BOTH parties' mine — the
+        // answerer (dame, the receiver on an offer) and the
+        // author (knight, the helper) — and in no one else's.
+        for member in ["knight", "dame"] {
+            let mine = store.mine_for(member).expect("mine");
+            assert_eq!(mine.len(), 1, "{member}");
+            let (found, kind) = &mine[0];
+            assert_eq!(found.id, act.id);
+            assert_eq!(kind.as_str(), "offer");
+            assert_eq!(found.state, ActState::Open);
+        }
+        assert!(store.mine_for("sage").expect("mine").is_empty());
+        // The wire shape names the other party and the role.
+        let dame_view = mine_json(&act, CardKind::Offer, "dame");
+        assert_eq!(dame_view["other"], "knight");
+        assert_eq!(dame_view["role"], "receiver");
+        assert_eq!(dame_view["kind"], "offer");
+        assert_eq!(dame_view["family"], "WHEELS");
+        assert_eq!(dame_view["band"], "task");
+        assert_eq!(dame_view["state"], "open");
+        assert_eq!(dame_view["close_pending_by"], Value::Null);
+        let knight_view = mine_json(&act, CardKind::Offer, "knight");
+        assert_eq!(knight_view["other"], "dame");
+        assert_eq!(knight_view["role"], "helper");
+    }
+
+    #[test]
+    fn mine_shows_a_close_pending_act_and_who_holds_the_key() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s, store) = store();
+        // A Day card, so the witness facts ride too.
+        let card = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "YARD & LAND",
+                "time",
+                "A full day clearing the back lot",
+                "Bring gloves; I have the tools.",
+                "day",
+                100,
+            )
+            .expect("day offer");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
+        store
+            .accept(&accounts, "knight", &card.id, Some(&act.id), 120)
+            .expect("accept");
+        let first = store
+            .close_act(&accounts, "dame", &act.id, Some("sage"), 130)
+            .expect("first key");
+        assert_eq!(first.act.state, ActState::ClosePending);
+        // Both parties still hold the act in mine, pending, and
+        // the view says who turned the first key and which
+        // witness name rides so far.
+        for member in ["knight", "dame"] {
+            let mine = store.mine_for(member).expect("mine");
+            assert_eq!(mine.len(), 1, "{member}");
+            let view = mine_json(&mine[0].0, mine[0].1, member);
+            assert_eq!(view["state"], "close_pending");
+            assert_eq!(view["close_pending_by"], "dame");
+            assert_eq!(view["witness"], "sage");
+            // The third key's form is labelled only at the close.
+            assert_eq!(view["third_key_form"], Value::Null);
+        }
+        // The close completes: the act leaves BOTH mines and
+        // stands in the Book instead.
+        store
+            .close_act(&accounts, "knight", &act.id, None, 140)
+            .expect("second key");
+        assert!(store.mine_for("knight").expect("mine").is_empty());
+        assert!(store.mine_for("dame").expect("mine").is_empty());
+        let book = store.book_for("dame").expect("book");
+        assert_eq!(book.len(), 1);
+        assert_eq!(book[0].id, act.id);
+        assert_eq!(book[0].third_key_form.as_deref(), Some("named_witness"));
+        assert_eq!(book[0].witness.as_deref(), Some("sage"));
+    }
+
+    #[test]
+    fn mine_never_shows_a_withdrawn_cards_act() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let card = offer_brakes(&store, &accounts);
+        store.answer(&accounts, "dame", &card.id, 110).expect("answer");
+        assert_eq!(store.mine_for("dame").expect("mine").len(), 1);
+        store.withdraw(&accounts, "knight", &card.id, 120).expect("withdraw");
+        assert!(store.mine_for("knight").expect("mine").is_empty());
+        assert!(store.mine_for("dame").expect("mine").is_empty());
     }
 
     #[test]

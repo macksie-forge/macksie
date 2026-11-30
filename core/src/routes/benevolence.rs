@@ -26,7 +26,7 @@
 //! the build log — the Table gains a card-shaped case kind in a
 //! later slice, or the limit stands until it does.
 
-use crate::benevolence::{act_json, card_json, standing_json};
+use crate::benevolence::{act_json, card_json, mine_json, standing_json};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
@@ -48,6 +48,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/benevolence/cards/{id}/accept", post(accept_card))
         .route("/api/v1/benevolence/cards/{id}/withdraw", post(withdraw_card))
         .route("/api/v1/benevolence/acts/{id}/close", post(close_act))
+        .route("/api/v1/benevolence/mine", get(mine))
         .route("/api/v1/benevolence/book", get(book))
         .route("/api/v1/benevolence/standing", get(standing))
         .with_state(state)
@@ -304,6 +305,30 @@ fn target_member(state: &AppState, query: &HashMap<String, String>) -> Result<St
         ));
     }
     Ok(target)
+}
+
+/// MY HAND: the caller's own open acts — every act that is
+/// not closed and whose card is not withdrawn, where the
+/// caller is the helper or the receiver. This is the road the
+/// app's MY HAND face re-lists from after a restart, including
+/// an act the caller answered on someone else's card. Closed
+/// acts are not here; they are the Book's business.
+///
+/// The road reads the caller only and takes no member
+/// parameter: a `?member=` query names nobody and is ignored —
+/// the answer is always the caller's own acts, never another
+/// member's.
+async fn mine(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let acts = state.benevolence.mine_for(&member).map_err(server_error)?;
+    let acts: Vec<Value> = acts
+        .iter()
+        .map(|(act, kind)| mine_json(act, *kind, &member))
+        .collect();
+    Ok(Json(json!({ "member": member, "acts": acts })))
 }
 
 /// The Book (§1.2): one member's closed acts — public by
