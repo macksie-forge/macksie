@@ -2,48 +2,48 @@
 
 **Building a free and open internet, together.**
 
-Welcome to Macksie: a project for people who want to help build an internet that serves its communities. Developers, designers, researchers, writers, organizers, and curious newcomers all have a place here.
+Macksie is a personal internet: your own page, your own files, your own people — running on computers you own instead of being rented back to you by a company. One account works on the website, the desktop app, and the phone app, and everything syncs between your machines.
 
-This repository begins with documentation and project organization. It does not yet contain a working application. Our first product priority is a **Commons prototype**: a searchable public knowledge database where people can follow information back to its sources.
+![The Macksie porch](images/porch-desktop.png)
 
-## How the pieces fit together
+## What it is, in plain words
 
-These introductions describe the intended direction. Detailed responsibilities and interfaces remain proposals for review.
+- **A place, not a feed.** No ads, no tracking, and no algorithm deciding what you see. Things are in the order people made them.
+- **You own your data.** It lives on your machines. The network only helps your machines find each other.
+- **Free.** Members are never charged for anything, and the platform takes no cut of anything sold.
+- **Invite-only.** Macksie grows slowly, between friends, the way the early internet did.
 
-| Part | Purpose | Starting point |
-| --- | --- | --- |
-| **Foundry** | Coordinate the people, decisions, research, and resources that help Macksie grow. Its eight Glances give contributors different views of that work. | [Foundry and its eight Glances](foundry/README.md) |
-| **Forge** | The place for builders to develop, share, and connect applications and tools within the Macksie ecosystem. | Define its relationship to the Core as concrete product needs emerge; no Forge implementation is included here. |
-| **Commons** | A searchable, sourced public knowledge database that people can explore, improve, and connect. | [Commons prototype brief](commons/README.md) |
-| **Shared Core** | The common technical foundation that Macksie applications can use, with consistent contracts for capabilities such as identity, permissions, and shared data access. | Identify only the capabilities the Commons actually needs before choosing implementations or expanding the platform. |
+## What's live today
 
-The Foundry coordinates the work. The Forge supports builders and their applications. The Commons is the first product focus. The shared Core supports reuse across that ecosystem without requiring every part to be built before the Commons can be useful.
+The public porch at [macksie.com](https://macksie.com):
 
-## Start here
+- **The Charter** — the rules of the place, in plain language.
+- **The Herald** — writing by members.
+- **The Library** — 85 public-domain works: books, audio, and film, free to read, hear, and watch.
+- **The Museum** — a public gallery of found and made things.
+- **The Bank** — a public, watch-only treasury page. Anyone can check it; no one can quietly change it.
+- **The Commons directory** — every business in Florida (1.45 million), each with its own page and comment thread.
+- **The door game** — the front door is a game. It explains itself before it starts, and you can always leave.
 
-- Read the [roadmap](docs/ROADMAP.md) for the path to a working Commons prototype and its review checkpoints.
-- Visit the [contribution guide](CONTRIBUTING.md) to find useful work, including ways to help without writing code.
-- Review the [draft Accords](docs/ACCORDS.md). **The Ten Foundations are not supplied or finalized in this repository.**
-- Explore the [Foundry Glances](foundry/README.md): Time, Architects, Roundtable, Sentinel, Benevolence, Treasure, Talent, and Looking Glass.
+| | |
+|---|---|
+| ![The door game](images/game-desktop.png) | ![The Herald](images/herald-desktop.png) |
+| ![The Library](images/library-desktop.png) | ![The Museum](images/museum-desktop.png) |
 
-## Repository map
+On your own machines, the desktop and Android apps carry the full place: talk, mail, photos, files, your game library, shops, meetings, and lists — syncing between your computers and your phone.
 
-```text
-README.md            Project introduction
-CONTRIBUTING.md      Ways to help and the review workflow
-docs/
-  ACCORDS.md         Draft framework; Ten Foundations pending
-  ROADMAP.md         Commons-first milestones
-commons/
-  README.md         Proposed knowledge model and prototype scope
-foundry/
-  README.md         Eight Glances and proposed responsibilities
-```
+![Macksie on a phone](images/porch-phone.png)
 
-## Current boundaries
+## The shape of it
 
-This foundation contains documentation only. Technology choices, hosting, implementation, and release dates remain open. Future application work should arrive in separate, reviewable changes after the prototype scope is agreed.
+Macksie is one butterfly with 33 spaces — rooms for talking, mail, photos, games, shops, a library, a herald, meetings, and the rest of a person's online life. The butterfly is your page, your settings, and your identity. Every room explains itself in one plain sentence at the top; symbols are decoration, never a puzzle you have to solve to get in.
 
-Macksie is being organized as an open-source project. No license has been selected or added to this repository yet; license selection is an explicit follow-up decision, not something this documentation settles.
+## This repository
 
-Bring a question, a source, a design, or a small improvement. Start with an [issue](https://github.com/MacksieOS/macksie/issues) or a focused pull request, and help make the next step understandable to the next person.
+This is Macksie's public home on GitHub: the founding documents, the design record, and the Commons research live here. The living product is at [macksie.com](https://macksie.com). Code is published here through the Forge as it is finished.
+
+## Links
+
+- [macksie.com](https://macksie.com) — the porch
+- [The Charter](https://macksie.com/charter) — the rules of the place
+- [The Forge](https://macksie.com/forge) — where the software is made
