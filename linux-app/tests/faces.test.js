@@ -573,3 +573,182 @@ test("talk roads: createFaces speaks the live Core roads in their exact shapes",
   assert.deepEqual(calls[3], ["POST", "/api/v1/talk/media", { bodyBase64: "QUJD", headers: { "Content-Type": "audio/mp4" } }]);
   await assert.rejects(() => faces.talkUploadVoice("QUJD", "audio/webm"), /m4a \(audio\/mp4\) or ogg/);
 });
+
+/* ---- Batch B (Wave 3B) — fixtures shaped from the actual Core
+ * route bodies (core/src/routes/{boards,accounts,rooms,places,
+ * directory,shops,meetings,work,papers,houses,market,wall}.rs) ---- */
+function fakeBatchB() {
+  const calls = [];
+  const authedRequest = async (method, path, body) => {
+    calls.push([method, path, body]);
+    if (path === "/api/v1/boards") return { member: "knight", boards: [{ gift: "time", topic_id: "t-1", name: "The Long Road", inviter: "knight", invitee: "ana", founded_at_unix: 1795000000 }] };
+    if (path === "/api/v1/boards/t-1" && method === "GET") return {
+      member: "knight",
+      board: { gift: "time", topic_id: "t-1", name: "The Long Road", inviter: "knight", invitee: "ana", founded_at_unix: 1795000000 },
+      topic: { name: "The Long Road", rules: "Speak plainly." },
+      posts: [
+        { post_id: "p1", author: "ana", body: "First words.", created_at_unix: 1795000100, held: false, placed_by: null, refused_by: null },
+        { post_id: "p2", author: "knight", body: "Held words.", created_at_unix: 1795000200, held: true, placed_by: null, refused_by: null },
+      ],
+    };
+    if (path === "/api/v1/boards/t-1" && method === "POST") return { post_id: "p3", author: "knight", body: body.body, created_at_unix: 1795000300, held: false, placed_by: null, refused_by: null };
+    if (path === "/api/v1/accounts/me") return { account_name: "knight", invites_used: 1, invites_left: 2, is_family: false };
+    if (path === "/api/v1/accounts/invite") return { inviter: "knight", invitee: body.invitee, code: "CODE-ONCE", code_expires_at_ms: 1795600000000 };
+    if (path === "/api/v1/rooms") return { member: "knight", rooms: [{ topic_id: "t-1", name: "The Long Road", host: "ana", door: "public", invited: [], allow_trolls: false, slow_seconds: 30, open: true, kept_stretch: 50, presence: [{ member: "ana", worn_name: "ana", joined_at: 1795000000 }] }] };
+    if (path === "/api/v1/rooms/t-1" && method === "GET") return { topic_id: "t-1", name: "The Long Road", host: "ana", door: "public", invited: [], allow_trolls: false, slow_seconds: 30, open: true, kept_stretch: 50, presence: [], messages: [{ id: 5, author: "ana", worn_name: "ana", body: "A line.", at: 1795000500, pinned: false }] };
+    if (path === "/api/v1/rooms/t-1/posts") return { id: 6, author: "knight", worn_name: "knight", body: body.body, at: 1795000600 };
+    if (path === "/api/v1/rooms/t-1/marks") return { placed: true, rise: 3 };
+    if (path === "/api/v1/rooms/t-1/pin") return { post_id: "p9", author: "ana", body: "A line.", created_at_unix: 1795000700 };
+    if (path === "/api/v1/rooms/t-1/join") return { topic_id: "t-1", member: "knight", worn_name: "knight", presence: [] };
+    if (path.startsWith("/api/v1/places/tree")) return { pack_version: "v1", place: { id: "pl:EARTH", name: "Earth", level: "world", retired: false }, state: "lit", light: "lit", member_count: 3, ancestors: [], children: [{ id: "pl:US", name: "United States", level: "country", retired: false, state: "lit", light: "lit", member_count: 2, hands_raised: 0 }] };
+    if (path === "/api/v1/places/pl%3AUS") return { place: { id: "pl:US", name: "United States", level: "country", retired: false, furniture: { businesses: { count: 7 } } }, state: "lit", light: "lit", member_count: 2, hands_raised: 1, chapter: { tier: "seedling", court: "held in trust by the founding Table", steward: null, welcome_words: "", chapter_stands: false } };
+    if (path === "/api/v1/directory/coverage") return { total: 1453755, regions: [], words: "The directory." };
+    if (path.startsWith("/api/v1/directory/search")) return { query: "bakery", place: null, count: 1, businesses: [{ id: "biz:US:FL:1", name: "Sunrise Bakery", basic_category: "bakery", address: { freeform: "1 Main St" }, anchor: { words: "in Crestview" }, thread: { founded: false } }] };
+    if (path === "/api/v1/directory/businesses/biz%3AUS%3AFL%3A1") return { business: { id: "biz:US:FL:1", name: "Sunrise Bakery", basic_category: "bakery", address: { freeform: "1 Main St" }, phones: ["555-0100"], websites: [], brand: null, anchor: { place_id: "pl:US:FL:X", words: "in Crestview" }, sources: [{ dataset: "overture", id: null, license: "CDLA" }], retired: false }, thread: { founded: false }, corrections: 0 };
+    if (path === "/api/v1/shops") return { shops: [{ member: "ana", sign: "Ana's Shelf", open: true, listings: [{ id: "l1", title: "Jam", words: "Plum.", price_cents: 450, kind: "goods" }] }] };
+    if (path.startsWith("/api/v1/shops?member=")) return { member: "ana", sign: "Ana's Shelf", open: true, listings: [{ id: "l1", title: "Jam", words: "Plum.", price_cents: 450, kind: "goods" }] };
+    if (path === "/api/v1/pulse") return { announcements: [{ id: 2, shop: "ana", title: "Jam day", words: "Fresh.", listing_id: "l1", at: 1795001000 }, { id: 1, shop: "ana", title: "Opened", words: "", listing_id: null, at: 1795000900 }] };
+    if (path === "/api/v1/meetings") return { rooms: [{ id: "m1", name: "Council", host: "knight", house_id: null, members: ["knight", "ana"], placement: "hearth", cap: 8, sealed: false, persistent: true, scheduled_at: null, present: 1, stage: [], hands: [], voice: [], created_at: 1795000000 }] };
+    if (path === "/api/v1/meetings/m1") return { id: "m1", name: "Council", host: "knight", members: ["knight", "ana"], placement: "hearth", cap: 8, sealed: false, persistent: true, scheduled_at: null, present: 1, stage: [], hands: [], voice: [], created_at: 1795000000, posts: [{ author: "ana", body: "Morrow.", at: 1795000100 }] };
+    if (path === "/api/v1/lives") return { lives: [{ id: "lv1", host: "ana", title: "Morning", door: "public", members: [], stage: [], marks: {}, watchers: 3, cap: 100, started_at: 1795000000, ended_at: null, on_air: true }] };
+    if (path === "/api/v1/work") return { posts: [{ id: "w1", author: "ana", house: null, kind: "offer", title: "Fix a fence", body: "Two panels.", price: "20 coins", where: "Crestview", when_text: "Saturday", state: "open", taken_by: null, close_pending_by: null, created_at: 1795000000, closed_at: null }] };
+    if (path === "/api/v1/work/mine") return { posts: [], records: [{ id: "r1", post_id: "w0", house: null, poster: "knight", worker: "ana", title: "Old job", price: "5", receipt_ref: "", closed_at: 1794000000, prev_hash: "", hash: "h" }] };
+    if (path === "/api/v1/papers") return { papers: [{ id: "pp1", owner: "knight", house: null, kind: "private", title: "Note", text: "Words.", other: null, grants: [], granted: false, grant_expires_at: null, signatures: [], signed: false, created_at: 1795000000, text_hash: "x" }] };
+    if (path === "/api/v1/houses") return { houses: [{ id: "h1", name: "Rose House", owner: "knight", hands: ["ana"], created_at: 1795000000 }] };
+    if (path === "/api/v1/market/storage/offers") return { offers: [{ member: "ana", gib_offered: 100, gib_free: 40, price: "1 coin", trickle_gib_day: 2, min_months: 3, created_at: 1795000000, holding: { months_held: 2, proofs_answered: 9, proofs_missed: 0 } }] };
+    if (path === "/api/v1/market/compute/offers") return { offers: [{ member: "ana", class: "gpu", hardware: { cpu: "Ryzen", cores: 8, gpu: "1060" }, price: "2 coins", window: { start_hour: 22, end_hour: 6, words: "overnight" }, max_queue: 2, model: "m", state: "open", created_at: 1795000000, record: {} }] };
+    if (path === "/api/v1/market/storage/contracts/mine") return { contracts: [{ id: "c1", buyer: "knight", holder: "ana", gib: 10, price: "1 coin", months: 3, trickle_gib_day: 2, state: "standing", envelope_id: null, envelope_chunks: 0, exit: null, settled_months: [] }] };
+    if (path === "/api/v1/market/compute/jobs/mine") return { jobs: [{ id: "j1", buyer: "knight", seller: "ana", class: "gpu", privacy: "personal", input_ref: "", input_hash: "h", input_bytes: 10, price: "2 coins", model: "m", state: "proposed", metering: null, result: null }] };
+    if (path === "/api/v1/wall") return { kits: [{ id: "kit-hands", name: "Hands", one_word: "share", sigil: "H", version: "1.0", maker: "macksie", tier: "house", tier_words: "A house kit — made by Macksie itself.", open: true, price: "", binding: {}, label: {}, source: {}, published_at: 1795000000 }], installed: [], index_hash: "abc" };
+    if (path === "/api/v1/wall/install") return { installed: ["kit-hands"] };
+    if (path === "/api/v1/wall/remove") return { installed: [] };
+    throw new Error(`unexpected ${method} ${path}`);
+  };
+  const faces = Faces.createFaces({ authedRequest, rawRequest: async () => { throw new Error("no raw"); } });
+  return { faces, calls };
+}
+
+test("batch B spaces: the nine new faces are doors in the SPACES table", () => {
+  const doors = { 4: "#/know", 6: "#/invite", 10: "#/rooms", 14: "#/commons", 15: "#/shops", 16: "#/meetings", 18: "#/workbench", 21: "#/fair", 31: "#/wall" };
+  for (const [n, route] of Object.entries(doors)) {
+    const space = Faces.spaceByNumber(Number(n));
+    assert.equal(space.route, route, `space ${n}`);
+    assert.ok(space.face, `space ${n} names its face`);
+  }
+  assert.equal(Faces.spaceByNumber(22).route, null, "Du is never a door");
+  const doorCount = Faces.SPACES.filter((s) => s.route).length;
+  assert.equal(doorCount, 25, "25 spaces carry a route (16 route entries before Batch B, +9)");
+});
+
+test("know: board list, a board read with held posts marked, and the post road", async () => {
+  const { faces, calls } = fakeBatchB();
+  const list = await faces.boardsList();
+  assert.equal(list.boards[0].topicId, "t-1");
+  const read = await faces.boardRead("t-1");
+  assert.equal(read.posts.length, 2);
+  assert.match(read.posts[1].heldWords, /only you can see/);
+  const posted = await faces.boardPost("t-1", "New words.");
+  assert.equal(posted.postId, "p3");
+  assert.deepEqual(calls[2], ["POST", "/api/v1/boards/t-1", { body: "New words." }]);
+  assert.deepEqual(Faces.boardPostRequest(" x "), { body: " x " });
+});
+
+test("invite: the standing reads the Core's own counts; a founder's null stays unnumbered", async () => {
+  const { faces } = fakeBatchB();
+  const standing = await faces.inviteStanding();
+  assert.deepEqual([standing.invitesUsed, standing.invitesLeft], [1, 2]);
+  assert.equal(standing.leftWords, "You have 2 invites left.");
+  const founder = Faces.inviteStandingView({ account_name: "max", invites_used: 9, invites_left: null });
+  assert.equal(founder.invitesLeft, null);
+  assert.match(founder.leftWords, /unnumbered/);
+  const issued = await faces.inviteIssue("newname");
+  assert.equal(issued.code, "CODE-ONCE");
+});
+
+test("rooms: list and read shape, slow words whole, join/post/mark/pin roads", async () => {
+  const { faces, calls } = fakeBatchB();
+  const list = await faces.roomsList();
+  assert.match(list.rooms[0].slowWords, /one line every 30 seconds/);
+  assert.equal(list.rooms[0].keptStretch, 50);
+  const room = await faces.roomRead("t-1");
+  assert.equal(room.messages[0].body, "A line.");
+  assert.deepEqual(Faces.roomJoinRequest(""), {});
+  assert.deepEqual(Faces.roomJoinRequest("mask"), { worn_name: "mask" });
+  const said = await faces.roomPost("t-1", "Hello room.");
+  assert.equal(said.id, 6);
+  const marked = await faces.roomMark("t-1", 5, "rise");
+  assert.deepEqual(marked, { placed: true, rise: 3 });
+  const pinned = await faces.roomPin("t-1", 5);
+  assert.equal(pinned.postId, "p9");
+  assert.equal(Faces.ROOMS_FAMILY_WORDS, "A family member cannot use Rooms. The family version has no chatrooms.");
+  assert.ok(calls.some(([m, p]) => m === "POST" && p === "/api/v1/rooms/t-1/join") === false, "no join without the member's hand");
+});
+
+test("commons: tree walk, a place room with its businesses count, directory search and page", async () => {
+  const { faces } = fakeBatchB();
+  const tree = await faces.placesTree();
+  assert.equal(tree.children[0].id, "pl:US");
+  const room = await faces.placeRoom("pl:US");
+  assert.equal(room.businessesCount, 7);
+  const found = await faces.directorySearch("bakery", null);
+  assert.equal(found.businesses[0].anchorWords, "in Crestview");
+  const page = await faces.businessPage("biz:US:FL:1");
+  assert.equal(page.retired, false);
+  assert.deepEqual(page.phones, ["555-0100"]);
+});
+
+test("shops and pulse: a shop page prices in dollars; pulse keeps the Core's order", async () => {
+  const { faces } = fakeBatchB();
+  const list = await faces.shopsList();
+  assert.equal(list.shops[0].listings[0].priceWords, "$4.50");
+  const pulse = await faces.pulseList();
+  assert.deepEqual(pulse.announcements.map((a) => a.id), [2, 1], "newest first, exactly as answered — never re-ranked");
+});
+
+test("meetings: rooms and lives shape; the join words say the desk does not join", async () => {
+  const { faces } = fakeBatchB();
+  const list = await faces.meetingsList();
+  assert.equal(list.rooms[0].stateWords, "Standing now.");
+  const lives = await faces.livesList();
+  assert.equal(lives.lives[0].stateWords, "On air now.");
+  assert.match(Faces.MEETINGS_JOIN_WORDS, /does not pretend to join/);
+});
+
+test("workbench: work, papers and houses views in the Android shape", async () => {
+  const { faces } = fakeBatchB();
+  const work = await faces.workList();
+  assert.equal(work.posts[0].state, "open");
+  const mine = await faces.workMine();
+  assert.equal(mine.records[0].worker, "ana");
+  const papers = await faces.papersList();
+  assert.equal(papers.papers[0].signed, false);
+  const houses = await faces.housesList();
+  assert.deepEqual(houses.houses[0].hands, ["ana"]);
+  assert.deepEqual(Faces.workCreateRequest("offer", "T", "B", "1", "W", "Sat"), { kind: "offer", title: "T", body: "B", price: "1", where: "W", when_text: "Sat" });
+});
+
+test("fair: storage and compute boards, and the member's own contracts and jobs", async () => {
+  const { faces } = fakeBatchB();
+  const storage = await faces.fairStorageOffers();
+  assert.equal(storage.offers[0].gibFree, 40);
+  const compute = await faces.fairComputeOffers();
+  assert.equal(compute.offers[0].klass, "gpu");
+  const mine = await faces.fairMine();
+  assert.equal(mine.contracts[0].state, "standing");
+  assert.equal(mine.jobs[0].privacy, "personal");
+  assert.match(Faces.FAIR_SEALED_WORDS, /refuses sealed jobs/);
+});
+
+test("wall: the shelf carries trust words, installed state, and hang as data", async () => {
+  const { faces } = fakeBatchB();
+  const shelf = await faces.wallShelf(null);
+  assert.equal(shelf.kits[0].installed, false);
+  assert.equal(shelf.kits[0].hang, null, "nothing hangs yet — and that is data, not a hardcode");
+  assert.match(shelf.kits[0].tierWords, /house kit/);
+  const hung = Faces.wallView({ kits: shelf.kits.map((k) => ({ id: k.id, name: k.name, one_word: k.oneWord, version: k.version, maker: k.maker, tier: k.tier, tier_words: k.tierWords, open: true, price: "" })), installed: ["kit-hands"], index_hash: "abc" }, { "kit-hands": { space: 10 } });
+  assert.equal(hung.kits[0].installed, true);
+  assert.deepEqual(hung.kits[0].hang, { space: 10 });
+  const taken = await faces.wallInstall("kit-hands");
+  assert.deepEqual(taken.installed, ["kit-hands"]);
+  assert.equal(Faces.WALL_FAMILY_WORDS, "A family member cannot use the Wall. The family version keeps every kit.");
+});

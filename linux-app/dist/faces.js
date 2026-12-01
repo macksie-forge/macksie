@@ -510,6 +510,555 @@ function mailDateWords(unix) {
   return new Date(seconds * 1000).toISOString().replace("T", " ").slice(0, 16);
 }
 
+/* ---------------- Batch B — the nine new doors (Wave 3B) ----------------
+ *
+ * Real faces over Core roads that already stand, in the Mail/Talk
+ * idiom: pure shaping + wire here, rendering in app.js, the Core's
+ * own sentences carried whole as constants. Roads (verified
+ * against core/src/routes/ on 2026-12-01):
+ *   Know (4):    GET /api/v1/boards -> {member, boards:[{gift,
+ *                topic_id, name, inviter, invitee, founded_at_unix}]}
+ *                GET /api/v1/boards/{topic_id} -> {member, board,
+ *                topic:{name, rules}, posts:[{post_id, author, body,
+ *                created_at_unix, held, placed_by, refused_by}]}
+ *                POST /api/v1/boards/{topic_id} {body} -> the post
+ *   Invite (6):  GET /api/v1/accounts/me -> {..., invites_used,
+ *                invites_left (null = a founder's unnumbered giving)}
+ *                POST /api/v1/accounts/invite {invitee} ->
+ *                {inviter, invitee, code, code_expires_at_ms}
+ *   Rooms (10):  GET /api/v1/rooms -> {member, rooms:[room]}
+ *                GET /api/v1/rooms/{topic_id} -> room + messages
+ *                POST .../open {door, invited, allow_trolls,
+ *                slow_seconds} · .../close · .../settings
+ *                {slow_seconds?, allow_trolls?} · .../join
+ *                {worn_name?} · .../leave · .../heartbeat ·
+ *                .../posts {body} · .../marks {message_id, mark} ·
+ *                .../pin {message_id} · .../report {from_id?, to_id?}
+ *                room = {topic_id, name, host, door, invited,
+ *                allow_trolls, slow_seconds, open, kept_stretch,
+ *                presence:[{member, worn_name, joined_at}],
+ *                messages?:[{id, author, worn_name, body, at, pinned}]}
+ *   Commons (14): GET /api/v1/places/tree?from= -> {pack_version,
+ *                place, state, light, member_count, ancestors,
+ *                children} · GET /api/v1/places/{id} -> the room
+ *                GET /api/v1/directory/coverage · /directory/search
+ *                ?q=&place= · /directory/places/{place_id} ·
+ *                /directory/businesses/{biz_id}
+ *   Shops (15):  GET /api/v1/shops -> {shops:[{member, sign, open,
+ *                listings:[{id, title, words, price_cents, kind}]}]}
+ *                GET /api/v1/shops?member= -> one shop's page
+ *                GET /api/v1/pulse -> {announcements:[{id, shop,
+ *                title, words, listing_id, at}]} (the member's own
+ *                follows only, newest first — the Core's order is
+ *                kept, never re-ranked here)
+ *   Meetings (16): GET /api/v1/meetings -> {rooms:[door]} ·
+ *                GET /api/v1/meetings/{id} -> door + posts ·
+ *                POST /api/v1/meetings {name, members, scheduled_at?,
+ *                ...} · POST /api/v1/meetings/{id}/join -> {url,
+ *                token, sealed, stage, voice} — a LiveKit stand:
+ *                the desktop face does NOT join the call itself (no
+ *                LiveKit client stands in this shell); it shows the
+ *                stand in words and never fakes a join. Lives:
+ *                GET /api/v1/lives -> {lives:[live]}.
+ *   Workbench (18): GET /api/v1/work -> {posts} · /work/mine ->
+ *                {posts, records} · POST /work {kind, title, body,
+ *                price, where, when_text} · /work/{id}/take|close|
+ *                withdraw · GET /api/v1/papers -> {papers} ·
+ *                GET /api/v1/houses -> {houses}
+ *   The Fair (21): GET /api/v1/market/storage/offers -> {offers} ·
+ *                /storage/contracts/mine -> {contracts} ·
+ *                /compute/offers -> {offers} · /compute/jobs/mine
+ *                -> {jobs}. A SEALED compute job is refused by the
+ *                Core itself; this face never offers one.
+ *   The Wall (31): GET /api/v1/wall -> {kits, installed, index_hash}
+ *                POST /wall/install {kit} · /wall/remove {kit} ->
+ *                {installed}. Each kit carries a `hang` field in
+ *                the view below — data, not hardcode: Wave 1 of the
+ *                Modules Plan reads/writes where a kit hangs from
+ *                this same shape.
+ */
+
+const FROZEN_WORDS =
+  "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+const ROOMS_FAMILY_WORDS = "A family member cannot use Rooms. The family version has no chatrooms.";
+const WALL_FAMILY_WORDS = "A family member cannot use the Wall. The family version keeps every kit.";
+const COMMONS_FAMILY_WORDS =
+  "A family member's words stay inside the family. The family version has no business directory.";
+const ROOMS_INTRO =
+  "Many voices in one room, talking as it happens. A room keeps only its last stretch of talk — pin a line to the board to keep it.";
+const MEETINGS_JOIN_WORDS =
+  "Joining the call itself happens in the phone app or a LiveKit room — this desk shows the meeting, its people and its words, and does not pretend to join.";
+const FAIR_SEALED_WORDS = "The Fair refuses sealed jobs — every job here stands open to its parties.";
+
+/* ---- Know (4) ---- */
+function boardSummaryView(board) {
+  if (!board) return null;
+  return {
+    gift: String(board.gift || ""),
+    topicId: String(board.topic_id || ""),
+    name: board.name != null ? String(board.name) : null,
+    inviter: String(board.inviter || ""),
+    invitee: String(board.invitee || ""),
+    foundedAtUnix: board.founded_at_unix != null ? Number(board.founded_at_unix) : null,
+  };
+}
+function boardsListView(answer) {
+  return {
+    member: String((answer && answer.member) || ""),
+    boards: ((answer && answer.boards) || []).map(boardSummaryView).filter(Boolean),
+  };
+}
+function boardPostView(post) {
+  if (!post) return null;
+  return {
+    postId: String(post.post_id || ""),
+    author: String(post.author || ""),
+    body: String(post.body || ""),
+    createdAtUnix: Number(post.created_at_unix) || 0,
+    held: !!post.held,
+    heldWords: post.held ? "Held — only you can see this post until the Table places it." : null,
+    placedBy: post.placed_by != null ? String(post.placed_by) : null,
+    refusedBy: post.refused_by != null ? String(post.refused_by) : null,
+  };
+}
+function boardReadView(answer) {
+  if (!answer) return null;
+  return {
+    member: String(answer.member || ""),
+    board: boardSummaryView(answer.board),
+    topicName: String((answer.topic && answer.topic.name) || ""),
+    topicRules: String((answer.topic && answer.topic.rules) || ""),
+    posts: ((answer.posts) || []).map(boardPostView).filter(Boolean),
+  };
+}
+function boardPostRequest(body) {
+  return { body: String(body || "") };
+}
+
+/* ---- Invite (6) ---- */
+/** The member's invite standing, from /accounts/me. The numbers
+ *  are the Core's own counts — invites_left null is a founder's
+ *  unnumbered giving, spoken as such, never as a made-up cap. */
+function inviteStandingView(answer) {
+  const left = answer && answer.invites_left;
+  return {
+    member: String((answer && answer.account_name) || ""),
+    invitesUsed: Number(answer && answer.invites_used) || 0,
+    invitesLeft: left == null ? null : Number(left),
+    leftWords: left == null
+      ? "Your giving is unnumbered — you are a founding member."
+      : Number(left) === 1 ? "You have 1 invite left." : `You have ${Number(left)} invites left.`,
+  };
+}
+function inviteRequest(invitee) {
+  return { invitee: String(invitee || "").trim() };
+}
+function inviteIssueView(answer) {
+  if (!answer) return null;
+  return {
+    inviter: String(answer.inviter || ""),
+    invitee: String(answer.invitee || ""),
+    code: String(answer.code || ""),
+    codeExpiresAtMs: Number(answer.code_expires_at_ms) || 0,
+  };
+}
+
+/* ---- Rooms (10) ---- */
+function roomPresenceView(person) {
+  return {
+    member: String((person && person.member) || ""),
+    wornName: String((person && person.worn_name) || (person && person.member) || ""),
+    joinedAt: Number(person && person.joined_at) || 0,
+  };
+}
+function roomMessageView(message) {
+  if (!message) return null;
+  return {
+    id: Number(message.id) || 0,
+    author: String(message.author || ""),
+    wornName: String(message.worn_name || message.author || ""),
+    body: String(message.body || ""),
+    at: Number(message.at) || 0,
+    pinned: !!message.pinned,
+  };
+}
+function roomView(room) {
+  if (!room) return null;
+  return {
+    topicId: String(room.topic_id || ""),
+    name: String(room.name || ""),
+    host: String(room.host || ""),
+    door: String(room.door || ""),
+    invited: Array.isArray(room.invited) ? room.invited.map(String) : [],
+    allowTrolls: !!room.allow_trolls,
+    slowSeconds: Number(room.slow_seconds) || 0,
+    slowWords: Number(room.slow_seconds) > 0
+      ? `Slow mode stands: one line every ${Number(room.slow_seconds)} seconds.`
+      : "No slow mode stands in this room.",
+    trollWords: room.allow_trolls
+      ? "Troll costumes are allowed in this room."
+      : "No troll costumes in this room — everyone stands under a name.",
+    open: !!room.open,
+    keptStretch: Number(room.kept_stretch) || 50,
+    presence: ((room.presence) || []).map(roomPresenceView),
+    messages: Array.isArray(room.messages) ? room.messages.map(roomMessageView).filter(Boolean) : null,
+  };
+}
+function roomsListView(answer) {
+  return {
+    member: String((answer && answer.member) || ""),
+    rooms: ((answer && answer.rooms) || []).map(roomView).filter(Boolean),
+  };
+}
+function roomJoinRequest(wornName) {
+  const worn = String(wornName || "").trim();
+  return worn ? { worn_name: worn } : {};
+}
+function roomPostRequest(body) {
+  return { body: String(body || "") };
+}
+function roomMarkRequest(messageId, mark) {
+  return { message_id: Number(messageId) || 0, mark: String(mark || "") };
+}
+function roomPinRequest(messageId) {
+  return { message_id: Number(messageId) || 0 };
+}
+function roomOpenRequest(door, invited, allowTrolls, slowSeconds) {
+  return {
+    door: String(door || "public"),
+    invited: Array.isArray(invited) ? invited.map((n) => String(n).trim()).filter(Boolean) : [],
+    allow_trolls: !!allowTrolls,
+    slow_seconds: Number(slowSeconds) || 0,
+  };
+}
+
+/* ---- Commons (14) ---- */
+function placeDoorView(place) {
+  if (!place) return null;
+  return {
+    id: String(place.id || ""),
+    name: String(place.name || ""),
+    level: String(place.level || ""),
+    retired: !!place.retired,
+    state: place.state != null ? String(place.state) : null,
+    light: place.light != null ? String(place.light) : null,
+    memberCount: place.member_count != null ? Number(place.member_count) : null,
+    handsRaised: place.hands_raised != null ? Number(place.hands_raised) : null,
+  };
+}
+function placesTreeView(answer) {
+  if (!answer) return null;
+  return {
+    packVersion: String(answer.pack_version || ""),
+    place: placeDoorView(answer.place),
+    state: String(answer.state || ""),
+    light: String(answer.light || ""),
+    memberCount: Number(answer.member_count) || 0,
+    ancestors: ((answer.ancestors) || []).map(placeDoorView).filter(Boolean),
+    children: ((answer.children) || []).map(placeDoorView).filter(Boolean),
+  };
+}
+function placeRoomView(answer) {
+  if (!answer) return null;
+  const chapter = answer.chapter || {};
+  const furniture = (answer.place && answer.place.furniture) || answer.furniture || {};
+  return {
+    place: placeDoorView(answer.place),
+    state: String(answer.state || ""),
+    light: String(answer.light || ""),
+    memberCount: Number(answer.member_count) || 0,
+    handsRaised: answer.hands_raised != null ? Number(answer.hands_raised) : null,
+    chapter: {
+      tier: String(chapter.tier || ""),
+      court: String(chapter.court || ""),
+      steward: chapter.steward != null ? String(chapter.steward) : null,
+      welcomeWords: String(chapter.welcome_words || ""),
+      chapterStands: !!chapter.chapter_stands,
+    },
+    businessesCount: furniture.businesses && furniture.businesses.count != null
+      ? Number(furniture.businesses.count) : null,
+  };
+}
+function directoryCoverageView(answer) {
+  if (!answer) return null;
+  return {
+    total: Number(answer.total) || 0,
+    words: String(answer.words || answer.sentence || ""),
+    regions: Array.isArray(answer.regions) ? answer.regions : [],
+    raw: answer,
+  };
+}
+function businessSummaryView(biz) {
+  if (!biz) return null;
+  return {
+    id: String(biz.id || ""),
+    name: String(biz.name || ""),
+    category: String(biz.basic_category || biz.category || ""),
+    addressWords: String((biz.address && biz.address.freeform) || biz.address_words || ""),
+    anchorWords: String((biz.anchor && biz.anchor.words) || ""),
+    threadFounded: !!(biz.thread && biz.thread.founded),
+  };
+}
+function businessListView(answer) {
+  return {
+    count: Number(answer && answer.count) || 0,
+    businesses: ((answer && answer.businesses) || []).map(businessSummaryView).filter(Boolean),
+  };
+}
+function businessPageView(answer) {
+  if (!answer) return null;
+  if (answer.business && answer.business.retired) {
+    return { retired: true, id: String(answer.business.id || ""), words: String(answer.words || ""), thread: answer.thread || null };
+  }
+  const biz = answer.business || {};
+  return {
+    retired: false,
+    id: String(biz.id || ""),
+    name: String(biz.name || ""),
+    category: String(biz.basic_category || ""),
+    address: biz.address || {},
+    phones: Array.isArray(biz.phones) ? biz.phones.map(String) : [],
+    websites: Array.isArray(biz.websites) ? biz.websites.map(String) : [],
+    brand: biz.brand != null ? String(biz.brand) : null,
+    anchorWords: String((biz.anchor && biz.anchor.words) || ""),
+    anchorPlaceId: String((biz.anchor && biz.anchor.place_id) || ""),
+    sources: Array.isArray(biz.sources) ? biz.sources : [],
+    thread: answer.thread || null,
+    corrections: Number(answer.corrections) || 0,
+  };
+}
+
+/* ---- Shops (15) ---- */
+function shopListingView(listing) {
+  return {
+    id: String((listing && listing.id) || ""),
+    title: String((listing && listing.title) || ""),
+    words: String((listing && listing.words) || ""),
+    priceCents: Number(listing && listing.price_cents) || 0,
+    priceWords: `$${((Number(listing && listing.price_cents) || 0) / 100).toFixed(2)}`,
+    kind: String((listing && listing.kind) || ""),
+  };
+}
+function shopView(shop) {
+  if (!shop) return null;
+  return {
+    member: String(shop.member || ""),
+    sign: String(shop.sign || ""),
+    open: !!shop.open,
+    listings: ((shop.listings) || []).map(shopListingView),
+  };
+}
+function shopsListView(answer) {
+  return { shops: ((answer && answer.shops) || []).map(shopView).filter(Boolean) };
+}
+function pulseView(answer) {
+  // Chronological, exactly as the Core answers (newest first,
+  // from the member's own follows only). No re-ranking, no counts.
+  const announcements = ((answer && answer.announcements) || []).map((a) => ({
+    id: Number(a && a.id) || 0,
+    shop: String((a && a.shop) || ""),
+    title: String((a && a.title) || ""),
+    words: String((a && a.words) || ""),
+    listingId: a && a.listing_id != null ? String(a.listing_id) : null,
+    at: Number(a && a.at) || 0,
+  }));
+  return { announcements };
+}
+
+/* ---- Meetings (16) ---- */
+function meetingRoomView(room) {
+  if (!room) return null;
+  return {
+    id: String(room.id || ""),
+    name: String(room.name || ""),
+    host: String(room.host || ""),
+    members: Array.isArray(room.members) ? room.members.map(String) : [],
+    placement: String(room.placement || ""),
+    cap: Number(room.cap) || 0,
+    sealed: !!room.sealed,
+    persistent: !!room.persistent,
+    scheduledAt: room.scheduled_at != null ? Number(room.scheduled_at) : null,
+    present: room.present != null ? Number(room.present) : null,
+    createdAt: Number(room.created_at) || 0,
+    posts: Array.isArray(room.posts) ? room.posts : null,
+    stateWords: room.scheduled_at != null && Number(room.scheduled_at) > 0
+      ? "Scheduled — it stands at its named time."
+      : "Standing now.",
+  };
+}
+function meetingsListView(answer) {
+  return { rooms: ((answer && answer.rooms) || []).map(meetingRoomView).filter(Boolean) };
+}
+function liveView(live) {
+  if (!live) return null;
+  return {
+    id: String(live.id || ""),
+    host: String(live.host || ""),
+    title: String(live.title || ""),
+    door: String(live.door || ""),
+    onAir: !!live.on_air,
+    startedAt: Number(live.started_at) || 0,
+    endedAt: live.ended_at != null ? Number(live.ended_at) : null,
+    watchers: live.watchers != null ? Number(live.watchers) : null,
+    stateWords: live.on_air ? "On air now." : "Off air.",
+  };
+}
+function livesListView(answer) {
+  return { lives: ((answer && answer.lives) || []).map(liveView).filter(Boolean) };
+}
+function meetingCreateRequest(name, members, scheduledAt) {
+  const request = { name: String(name || "").trim(), members: Array.isArray(members) ? members : [] };
+  if (scheduledAt) request.scheduled_at = Number(scheduledAt);
+  return request;
+}
+
+/* ---- Workbench (18) ---- */
+function workPostView(post) {
+  if (!post) return null;
+  return {
+    id: String(post.id || ""),
+    author: String(post.author || ""),
+    kind: String(post.kind || ""),
+    title: String(post.title || ""),
+    body: String(post.body || ""),
+    price: String(post.price || ""),
+    where: String(post.where || ""),
+    whenText: String(post.when_text || ""),
+    state: String(post.state || ""),
+    takenBy: post.taken_by != null ? String(post.taken_by) : null,
+    houseName: post.house && post.house.name != null ? String(post.house.name) : null,
+    createdAt: Number(post.created_at) || 0,
+  };
+}
+function workListView(answer) {
+  return { posts: ((answer && answer.posts) || []).map(workPostView).filter(Boolean) };
+}
+function workMineView(answer) {
+  return {
+    posts: ((answer && answer.posts) || []).map(workPostView).filter(Boolean),
+    records: ((answer && answer.records) || []).map((r) => ({
+      id: String((r && r.id) || ""), title: String((r && r.title) || ""),
+      poster: String((r && r.poster) || ""), worker: String((r && r.worker) || ""),
+      price: String((r && r.price) || ""), closedAt: Number(r && r.closed_at) || 0,
+    })),
+  };
+}
+function workCreateRequest(kind, title, body, price, where, whenText) {
+  return {
+    kind: String(kind || ""), title: String(title || ""), body: String(body || ""),
+    price: String(price || ""), where: String(where || ""), when_text: String(whenText || ""),
+  };
+}
+function paperView(paper) {
+  if (!paper) return null;
+  return {
+    id: String(paper.id || ""), owner: String(paper.owner || ""),
+    kind: String(paper.kind || ""), title: String(paper.title || ""),
+    text: String(paper.text || ""), other: paper.other != null ? String(paper.other) : null,
+    signed: !!paper.signed, granted: !!paper.granted,
+    createdAt: Number(paper.created_at) || 0,
+  };
+}
+function papersListView(answer) {
+  return { papers: ((answer && answer.papers) || []).map(paperView).filter(Boolean) };
+}
+function houseView(house) {
+  if (!house) return null;
+  return {
+    id: String(house.id || ""), name: String(house.name || ""),
+    owner: String(house.owner || ""),
+    hands: Array.isArray(house.hands) ? house.hands.map(String) : [],
+    createdAt: Number(house.created_at) || 0,
+  };
+}
+function housesListView(answer) {
+  return { houses: ((answer && answer.houses) || []).map(houseView).filter(Boolean) };
+}
+
+/* ---- The Fair (21) ---- */
+function storageOfferView(offer) {
+  if (!offer) return null;
+  return {
+    member: String(offer.member || ""),
+    gibOffered: Number(offer.gib_offered) || 0,
+    gibFree: Number(offer.gib_free) || 0,
+    price: String(offer.price || ""),
+    trickleGibDay: Number(offer.trickle_gib_day) || 0,
+    minMonths: Number(offer.min_months) || 0,
+    createdAt: Number(offer.created_at) || 0,
+  };
+}
+function storageOffersView(answer) {
+  return { offers: ((answer && answer.offers) || []).map(storageOfferView).filter(Boolean) };
+}
+function computeOfferView(offer) {
+  if (!offer) return null;
+  return {
+    member: String(offer.member || ""),
+    klass: String(offer.class || ""),
+    cpu: String((offer.hardware && offer.hardware.cpu) || ""),
+    cores: Number(offer.hardware && offer.hardware.cores) || 0,
+    gpu: String((offer.hardware && offer.hardware.gpu) || ""),
+    price: String(offer.price || ""),
+    windowWords: String((offer.window && offer.window.words) || ""),
+    state: String(offer.state || ""),
+    createdAt: Number(offer.created_at) || 0,
+  };
+}
+function computeOffersView(answer) {
+  return { offers: ((answer && answer.offers) || []).map(computeOfferView).filter(Boolean) };
+}
+function fairMineView(contractsAnswer, jobsAnswer) {
+  return {
+    contracts: ((contractsAnswer && contractsAnswer.contracts) || []).map((c) => ({
+      id: String((c && c.id) || ""), buyer: String((c && c.buyer) || ""),
+      holder: String((c && c.holder) || ""), gib: Number(c && c.gib) || 0,
+      price: String((c && c.price) || ""), months: Number(c && c.months) || 0,
+      state: String((c && c.state) || ""),
+    })),
+    jobs: ((jobsAnswer && jobsAnswer.jobs) || []).map((j) => ({
+      id: String((j && j.id) || ""), buyer: String((j && j.buyer) || ""),
+      seller: String((j && j.seller) || ""), klass: String((j && j.class) || ""),
+      privacy: String((j && j.privacy) || ""), state: String((j && j.state) || ""),
+      price: String((j && j.price) || ""),
+    })),
+  };
+}
+
+/* ---- The Wall (31) ---- */
+/** One kit on the shelf. `hang` is DATA: null today (nothing
+ *  hangs anywhere yet on this desk), and Modules Plan Wave 1
+ *  will carry {space: <n>} here when a kit is hung in a space —
+ *  the shelf renders from this field, never from a hardcode. */
+function kitView(kit, installedIds, hangMap) {
+  if (!kit) return null;
+  const id = String(kit.id || "");
+  return {
+    id,
+    name: String(kit.name || ""),
+    oneWord: String(kit.one_word || ""),
+    version: String(kit.version || ""),
+    maker: String(kit.maker || ""),
+    tier: String(kit.tier || ""),
+    tierWords: String(kit.tier_words || ""),
+    open: !!kit.open,
+    price: String(kit.price || ""),
+    installed: Array.isArray(installedIds) ? installedIds.map(String).includes(id) : false,
+    hang: hangMap && hangMap[id] != null ? hangMap[id] : null,
+  };
+}
+function wallView(answer, hangMap) {
+  const installed = Array.isArray(answer && answer.installed) ? answer.installed.map(String) : [];
+  return {
+    kits: ((answer && answer.kits) || []).map((kit) => kitView(kit, installed, hangMap)),
+    installed,
+    indexHash: String((answer && answer.index_hash) || ""),
+  };
+}
+function kitRequest(kitId) {
+  return { kit: String(kitId || "") };
+}
+
 /* ---------------- the faces object ---------------- */
 
 function createFaces(deps) {
@@ -627,6 +1176,166 @@ function createFaces(deps) {
         mime: String((answer && answer.mime) || mime),
         sizeBytes: Number(answer && answer.size_bytes) || 0,
       };
+    },
+    /* Batch B — Know (4) */
+    async boardsList() {
+      return boardsListView(await authedRequest("GET", "/api/v1/boards", null));
+    },
+    async boardRead(topicId) {
+      return boardReadView(await authedRequest("GET", `/api/v1/boards/${encodeURIComponent(topicId)}`, null));
+    },
+    async boardPost(topicId, body) {
+      const answer = await authedRequest("POST", `/api/v1/boards/${encodeURIComponent(topicId)}`, boardPostRequest(body));
+      return boardPostView(answer);
+    },
+
+    /* Batch B — Invite (6) */
+    async inviteStanding() {
+      return inviteStandingView(await authedRequest("GET", "/api/v1/accounts/me", null));
+    },
+    async inviteIssue(invitee) {
+      return inviteIssueView(await authedRequest("POST", "/api/v1/accounts/invite", inviteRequest(invitee)));
+    },
+
+    /* Batch B — Rooms (10) */
+    async roomsList() {
+      return roomsListView(await authedRequest("GET", "/api/v1/rooms", null));
+    },
+    async roomRead(topicId) {
+      return roomView(await authedRequest("GET", `/api/v1/rooms/${encodeURIComponent(topicId)}`, null));
+    },
+    async roomOpen(topicId, door, invited, allowTrolls, slowSeconds) {
+      return roomView(await authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/open`, roomOpenRequest(door, invited, allowTrolls, slowSeconds)));
+    },
+    async roomClose(topicId) {
+      return roomView(await authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/close`, {}));
+    },
+    async roomJoin(topicId, wornName) {
+      return authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/join`, roomJoinRequest(wornName));
+    },
+    async roomLeave(topicId) {
+      return authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/leave`, {});
+    },
+    async roomHeartbeat(topicId) {
+      return authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/heartbeat`, {});
+    },
+    async roomPost(topicId, body) {
+      return roomMessageView(await authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/posts`, roomPostRequest(body)));
+    },
+    async roomMark(topicId, messageId, mark) {
+      const answer = await authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/marks`, roomMarkRequest(messageId, mark));
+      return { placed: !!(answer && answer.placed), rise: Number(answer && answer.rise) || 0 };
+    },
+    async roomPin(topicId, messageId) {
+      const answer = await authedRequest("POST", `/api/v1/rooms/${encodeURIComponent(topicId)}/pin`, roomPinRequest(messageId));
+      return { postId: String((answer && answer.post_id) || ""), author: String((answer && answer.author) || "") };
+    },
+
+    /* Batch B — Commons (14) */
+    async placesTree(from) {
+      const path = `/api/v1/places/tree?from=${encodeURIComponent(from || "pl:EARTH")}`;
+      return placesTreeView(await authedRequest("GET", path, null));
+    },
+    async placeRoom(placeId) {
+      return placeRoomView(await authedRequest("GET", `/api/v1/places/${encodeURIComponent(placeId)}`, null));
+    },
+    async directoryCoverage() {
+      return directoryCoverageView(await authedRequest("GET", "/api/v1/directory/coverage", null));
+    },
+    async directorySearch(query, place) {
+      let path = `/api/v1/directory/search?q=${encodeURIComponent(query || "")}`;
+      if (place) path += `&place=${encodeURIComponent(place)}`;
+      return businessListView(await authedRequest("GET", path, null));
+    },
+    async directoryPlace(placeId) {
+      return businessListView(await authedRequest("GET", `/api/v1/directory/places/${encodeURIComponent(placeId)}`, null));
+    },
+    async businessPage(bizId) {
+      return businessPageView(await authedRequest("GET", `/api/v1/directory/businesses/${encodeURIComponent(bizId)}`, null));
+    },
+
+    /* Batch B — Shops (15) */
+    async shopsList() {
+      return shopsListView(await authedRequest("GET", "/api/v1/shops", null));
+    },
+    async shopPage(member) {
+      return shopView(await authedRequest("GET", `/api/v1/shops?member=${encodeURIComponent(member)}`, null));
+    },
+    async pulseList() {
+      return pulseView(await authedRequest("GET", "/api/v1/pulse", null));
+    },
+
+    /* Batch B — Meetings (16): list, detail, schedule/create, and
+     * the go-live state of lives. The join road answers a LiveKit
+     * url+token; this shell carries no LiveKit client, so the face
+     * never calls it and never shows a join button — see
+     * MEETINGS_JOIN_WORDS. */
+    async meetingsList() {
+      return meetingsListView(await authedRequest("GET", "/api/v1/meetings", null));
+    },
+    async meetingDetail(id) {
+      return meetingRoomView(await authedRequest("GET", `/api/v1/meetings/${encodeURIComponent(id)}`, null));
+    },
+    async meetingCreate(name, members, scheduledAt) {
+      return meetingRoomView(await authedRequest("POST", "/api/v1/meetings", meetingCreateRequest(name, members, scheduledAt)));
+    },
+    async meetingPost(id, body) {
+      return meetingRoomView(await authedRequest("POST", `/api/v1/meetings/${encodeURIComponent(id)}/posts`, { body: String(body || "") }));
+    },
+    async livesList() {
+      return livesListView(await authedRequest("GET", "/api/v1/lives", null));
+    },
+
+    /* Batch B — Workbench (18) */
+    async workList() {
+      return workListView(await authedRequest("GET", "/api/v1/work", null));
+    },
+    async workMine() {
+      return workMineView(await authedRequest("GET", "/api/v1/work/mine", null));
+    },
+    async workCreate(kind, title, body, price, where, whenText) {
+      return workPostView(await authedRequest("POST", "/api/v1/work", workCreateRequest(kind, title, body, price, where, whenText)));
+    },
+    async workTake(id) {
+      return workPostView(await authedRequest("POST", `/api/v1/work/${encodeURIComponent(id)}/take`, {}));
+    },
+    async workClose(id) {
+      return authedRequest("POST", `/api/v1/work/${encodeURIComponent(id)}/close`, {});
+    },
+    async workWithdraw(id) {
+      return workPostView(await authedRequest("POST", `/api/v1/work/${encodeURIComponent(id)}/withdraw`, {}));
+    },
+    async papersList() {
+      return papersListView(await authedRequest("GET", "/api/v1/papers", null));
+    },
+    async housesList() {
+      return housesListView(await authedRequest("GET", "/api/v1/houses", null));
+    },
+
+    /* Batch B — The Fair (21) */
+    async fairStorageOffers() {
+      return storageOffersView(await authedRequest("GET", "/api/v1/market/storage/offers", null));
+    },
+    async fairComputeOffers() {
+      return computeOffersView(await authedRequest("GET", "/api/v1/market/compute/offers", null));
+    },
+    async fairMine() {
+      const contracts = await authedRequest("GET", "/api/v1/market/storage/contracts/mine", null);
+      const jobs = await authedRequest("GET", "/api/v1/market/compute/jobs/mine", null);
+      return fairMineView(contracts, jobs);
+    },
+
+    /* Batch B — The Wall (31) */
+    async wallShelf(hangMap) {
+      return wallView(await authedRequest("GET", "/api/v1/wall", null), hangMap);
+    },
+    async wallInstall(kitId, hangMap) {
+      const answer = await authedRequest("POST", "/api/v1/wall/install", kitRequest(kitId));
+      return { installed: ((answer && answer.installed) || []).map(String) };
+    },
+    async wallRemove(kitId) {
+      const answer = await authedRequest("POST", "/api/v1/wall/remove", kitRequest(kitId));
+      return { installed: ((answer && answer.installed) || []).map(String) };
     },
   };
 }
@@ -851,24 +1560,24 @@ const SPACES = [
   { n: 1, name: "Talk", line: "One person, spoken to directly — text, voice notes, and calls.", route: "#/talk", face: "Talk" },
   { n: 2, name: "Mail", line: "Letters: the member's own mailbox inside the kingdom.", route: "#/mail", face: "Mail" },
   { n: 3, name: "Play", line: "The games — Kingdom Kart, Kingdom Clash, Melee, and the road Teddy Quest starts on.", route: "#/games", face: "Play — shelves, Melee, Kart and Clash" },
-  { n: 4, name: "Know", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: null, note: "The boards stand on the website and in the phone app. No desktop face yet — this space is a name and a line here, not a door." },
+  { n: 4, name: "Know", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: "#/know", face: "Know — the boards: read a board, speak on it" },
   { n: 5, name: "The Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side" },
-  { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: null, note: "Invites ride the account door: the member chip at the top carries device-join approvals. No separate desktop Invite face yet." },
+  { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
   { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/ward/portrait", face: "Portrait — your photos, albums and grants" },
   { n: 8, name: "The Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
   { n: 9, name: "The Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/ward/portrait", face: "The Library shelves stand inside the Portrait face, beside Photos and Files" },
-  { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: null, note: "Rooms are built in the Core and stand beside the boards there. No desktop face yet." },
+  { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: "#/rooms", face: "Rooms — stand in a room, speak, pin a line to its board" },
   { n: 11, name: "Ivy", line: "The video house: short, middle, and long films. Your own channels (your IPTV, your lists) are kept in this room.", route: "#/ward/ivy", face: "Ivy — films, and your own channels" },
   { n: 12, name: "The Plaza", line: "The town square — sealed work stands here where everyone can see it.", route: "#/ward/plaza", face: "Plaza — topics and sealed work" },
   { n: 13, name: "The Table", line: "The Round Table: the court. Cases, panels, appeals, and the public ledger of every judgement.", route: "#/ward/court", face: "The Court — proposals, voting, appeals" },
-  { n: 14, name: "The Commons", line: "The common ground — every place's chapter stands here: its board, its steward, its raised hands.", route: null, note: "The Commons stands on the website and in the phone app. No desktop face yet." },
-  { n: 15, name: "Shops", line: "Every member's shop, and Pulse — the announcements of the shops you follow, newest first, nothing boosted.", route: null, note: "Shops and Pulse stand in the phone app. No desktop face yet." },
-  { n: 16, name: "Meetings", line: "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded.", route: null, note: "Meetings live in the phone app, inside Talk's house. No desktop face yet — Talk (space 1) is this desk's speaking room." },
+  { n: 14, name: "The Commons", line: "The common ground — every place's chapter stands here: its board, its steward, its raised hands.", route: "#/commons", face: "The Commons — places, their rooms, and the business directory" },
+  { n: 15, name: "Shops", line: "Every member's shop, and Pulse — the announcements of the shops you follow, newest first, nothing boosted.", route: "#/shops", face: "Shops — every open shop, and Pulse" },
+  { n: 16, name: "Meetings", line: "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded.", route: "#/meetings", face: "Meetings — the rooms, their words, and the lives" },
   { n: 17, name: "The Forge", line: "Where software is made and published — the kingdom's own workshop and storefront wall.", route: "#/ward/forge", face: "Forge — code and repos" },
-  { n: 18, name: "The Workbench", line: "The member's own makings: what their hands have built, hung where they can tend it.", route: null, note: "The Workbench stands in the phone app. No desktop face yet." },
+  { n: 18, name: "The Workbench", line: "The member's own makings: what their hands have built, hung where they can tend it.", route: "#/workbench", face: "The Workbench — Work, Papers and Houses" },
   { n: 19, name: "The Ledger", line: "Standing, shown plain, and the member's own record. The Bank is this space's face: the public watch-only treasury.", route: "#/ward/treasury", face: "Treasury — terms and splits; the Bank is its public face" },
   { n: 20, name: "The Strings", line: "The Harp: music and podcasts — and the member's tip strings, hung on the same wall.", route: "#/ward/harp", face: "Harp — music and podcasts" },
-  { n: 21, name: "The Fair", line: "The market of storage and compute: members sell room and machine-time to members, in the open.", route: null, note: "The Fair stands in the phone app. (The old Faire ward was a different, foretold thing.) No desktop face yet." },
+  { n: 21, name: "The Fair", line: "The market of storage and compute: members sell room and machine-time to members, in the open.", route: "#/fair", face: "The Fair — the storage and compute market, and your own part in it" },
   { n: 22, name: "Dù", line: "The fairy's post. Dù the Macksie Fairy lives here — a companion, not a room; this space is never assigned to anything else.", route: null, note: "Dù is a companion, not a room — she is never a door, on any surface." },
   { n: 23, name: "The Field", line: "The GPS game: the world outside, played on foot.", route: null, note: "The Field is played on foot — it lives in the phone app." },
   { n: 24, name: "The Watchpost", line: "The first of the sensing three: the house's watch — what its devices notice, kept plain.", route: null, note: "The Watchpost is still being built — a design pass comes before any face, on every surface." },
@@ -878,7 +1587,7 @@ const SPACES = [
   { n: 28, name: "The Road", line: "Navigation: the kingdom's maps and the way home, working with no signal.", route: null, note: "The Road lives in the phone app, where the road is." },
   { n: 29, name: "Meet", line: "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.", route: null, note: "Meet stands on the website and in the phone app. No desktop face yet." },
   { n: 30, name: "All-Apps", line: "The drawer: every app and kit the member keeps, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
-  { n: 31, name: "The Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: null, note: "The Wall stands in the phone app. No desktop face yet." },
+  { n: 31, name: "The Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: "#/wall", face: "The Wall — your kit shelf: take a kit down, give it back" },
   { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/sync", face: "File Sync — Syncthing, backup and the mesh; your files also browse inside Portrait (space 7)" },
   { n: 33, name: "The Centre — Heaven and Hell", line: "The member themselves — their mark, their name, their keys and devices. The middle circle represents heaven and hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
 ];
@@ -935,6 +1644,9 @@ if (typeof window !== "undefined") {
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
     talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
     TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
     SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
@@ -954,6 +1666,8 @@ if (typeof module !== "undefined" && module.exports) {
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
     talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
     TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
     SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
