@@ -3743,6 +3743,21 @@ function dp0CloseDialog() {
 
 function dp0OpenKeyboard(target) {
   if (dp0.osk || !target) return;
+  // Founder ruling 2026-12-01: the on-screen keyboard is for Android
+  // TV and touchscreens only — in the desktop shell it must never
+  // summon, whatever field is focused. Every summon path funnels
+  // through here (the click handler below, the focus engine's
+  // activation, and MacksieDP0.openKeyboard), so this one gate is
+  // the whole law: MacksieOSK.keyboardSummonAllowed answers false
+  // whenever the desktop (Tauri) shell is present, and on any
+  // fine-pointer surface without touch; TV / touch-first surfaces
+  // keep the behaviour they had.
+  if (
+    !window.MacksieOSK ||
+    !window.MacksieOSK.keyboardSummonAllowed(window.MacksieOSK.detectKeyboardEnv(window))
+  ) {
+    return;
+  }
   const original = target.value || "";
   const model = window.MacksieOSK.createKeyboardModel(original, (text) => {
     target.value = text;
@@ -4015,7 +4030,9 @@ function dp0Init() {
   }, true);
 
   // Any text field can summon the keyboard with a click too — the pad
-  // is never required, and neither is a physical keyboard.
+  // is never required, and neither is a physical keyboard. (On the
+  // desktop shell the gate in dp0OpenKeyboard refuses every summon:
+  // the keyboard is a TV / touchscreen surface only.)
   document.addEventListener("click", (event) => {
     const field = event.target.closest ? event.target.closest("input[type='text'], input[type='search'], input:not([type]), textarea") : null;
     if (field && !dp0.osk && event.detail !== 0) dp0OpenKeyboard(field);
