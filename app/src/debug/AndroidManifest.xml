@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: the dev account door is plain HTTP on the
+     host loopback (reached from the emulator as 10.0.2.2). This
+     overlay permits cleartext to exactly those dev addresses via the
+     network security config; release builds keep Android's default
+     cleartext ban and will use the TLS endpoint. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

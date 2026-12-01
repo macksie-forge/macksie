@@ -1,0 +1,42 @@
+# --- Macksie Android app — generated / local only, never source ---
+
+# Gradle / build outputs
+.gradle/
+build/
+app/build/
+*/build/
+.kotlin/
+captures/
+output.json
+
+# Local machine config
+local.properties
+
+# Signing material — never commit
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pkcs12
+
+# Binary build artifacts (verification APKs at repo root included)
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Rollback snapshots — history on disk only, not source
+*.bak
+*.bak-*
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Misc generated
+*.log
+.externalNativeBuild/
+.cxx/

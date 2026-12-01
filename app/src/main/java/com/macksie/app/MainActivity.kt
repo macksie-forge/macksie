@@ -1,0 +1,226 @@
+package com.macksie.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.macksie.app.seeds.EntryState
+import com.macksie.app.ui.activation.ActivationScreen
+import com.macksie.app.ui.antechamber.AntechamberScreen
+import com.macksie.app.ui.butterfly.ButterflyHomeScreen
+import com.macksie.app.ui.opening.OpeningCeremony
+import com.macksie.app.ui.openworld.OpenGridScreen
+import com.macksie.app.ui.theme.CosmicField
+import com.macksie.app.ui.theme.GoldBright
+import com.macksie.app.ui.theme.GoldPale
+import com.macksie.app.ui.theme.MacksieTheme
+
+class MainActivity : ComponentActivity() {
+
+    /** The widget host's listening follows the activity's own
+     *  standing (the AppWidgetHost contract): listening while the
+     *  home stands in front, silent while it does not. */
+    private var widgetHostManager: com.macksie.app.launcher.WidgetHostManager? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = application as MacksieApp
+        val manager = com.macksie.app.launcher.WidgetHostManager(this)
+        widgetHostManager = manager
+        app.widgetHostManager = manager
+        setContent {
+            MacksieTheme {
+                CosmicField(modifier = Modifier.fillMaxSize()) {
+                    MacksieRoot(app)
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching { widgetHostManager?.host?.startListening() }
+    }
+
+    override fun onStop() {
+        runCatching { widgetHostManager?.host?.stopListening() }
+        super.onStop()
+    }
+
+    /**
+     * Launcher mode (Slice B): a HOME press on the standing home
+     * app arrives here (singleTask). Raise the pulse; the grid
+     * screens fold their open rooms back to the butterfly, so
+     * HOME always lands on the grid itself. A plain launcher-icon
+     * re-entry carries no HOME category and changes nothing.
+     */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.categories?.contains(android.content.Intent.CATEGORY_HOME) == true) {
+            val app = application as MacksieApp
+            app.homePulse.value += 1
+        }
+    }
+}
+
+/**
+ * The navigation model (APP-OPEN-WORLD.md): the butterfly grid is
+ * the world, present from the first frame. No session -> the open
+ * grid in its stranger state (public rooms lit, member rooms
+ * knocking, the centre asleep); a session -> the entry gate;
+ * entered -> the butterfly, lit. Being logged out is a state of
+ * the grid, not a wall in front of it.
+ *
+ * The opening ceremony (APP-OPENING-AND-LAUNCHER.md §3) still
+ * stands in front of the stranger's first entry: Dù flies, the
+ * grid assembles — and now she lands on the open grid itself,
+ * where the visitor may wander before ever knocking. A session's
+ * road keeps its blink over the grid. A cold start asks the
+ * session manager for the current session once — its own
+ * documented contract — so a stored session is restored into the
+ * flow. The door, activation, and login logic are unchanged; the
+ * door has simply become space 33's sheet.
+ */
+@Composable
+private fun MacksieRoot(app: MacksieApp) {
+    val session by app.sessionManager.session.collectAsState()
+    LaunchedEffect(Unit) {
+        runCatching { app.sessionManager.current() }
+    }
+    val current = session
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (current == null) {
+            OpenWorldRoot(app)
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                EntryGate(app, member = current.accountName)
+                var openingSeen by remember { mutableStateOf(false) }
+                if (!openingSeen) {
+                    OpeningCeremony(
+                        loggedIn = true,
+                        modifier = Modifier.fillMaxSize(),
+                        onFinished = { openingSeen = true },
+                    )
+                }
+            }
+        }
+        // The player's dock stands at the foot of every road —
+        // porch and butterfly alike — whenever something plays
+        // (completion item (b)); silent, it is simply not there.
+        com.macksie.app.ui.player.PlayerDock(
+            host = app.playerHost,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+        )
+    }
+}
+
+/**
+ * The stranger's road: the ceremony in the open grid's own frame
+ * (the same chrome, the same rect the standing grid will occupy),
+ * then the open grid itself — so the assembled butterfly lands
+ * seamlessly on the standing one. The member door, when knocked
+ * for, is a sheet over the porch — the ActivationScreen untouched,
+ * with a way back to the grid standing in its corner.
+ */
+@Composable
+private fun OpenWorldRoot(app: MacksieApp) {
+    var ceremonyDone by remember { mutableStateOf(false) }
+    var doorOpen by remember { mutableStateOf(false) }
+    var joinOpen by remember { mutableStateOf(false) }
+    if (doorOpen && joinOpen) {
+        com.macksie.app.ui.devices.DeviceJoinScreen(onBack = { joinOpen = false })
+        return
+    }
+    if (doorOpen) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            ActivationScreen()
+            TextButton(
+                onClick = { doorOpen = false },
+                modifier = Modifier.padding(8.dp),
+            ) { Text("\u2190") }
+            // LOG IN ONCE (item (g)): beside the activation/login
+            // door stands the join road — this device asks, a
+            // device already inside says YES to its code.
+            androidx.compose.material3.Button(
+                onClick = { joinOpen = true },
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                    .padding(24.dp),
+            ) { Text("JOIN WITH A CODE") }
+        }
+        return
+    }
+    if (!ceremonyDone) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("MACKSIE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                Text("✿", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+            }
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
+                OpeningCeremony(
+                    loggedIn = false,
+                    modifier = Modifier.fillMaxSize(),
+                    onFinished = { ceremonyDone = true },
+                )
+            }
+        }
+    } else {
+        OpenGridScreen(
+            repository = app.entranceRepository,
+            trollRepository = app.trollRepository,
+            onOpenDoor = { doorOpen = true },
+            homePulse = app.homePulse,
+        )
+    }
+}
+
+@Composable
+private fun EntryGate(app: MacksieApp, member: String) {
+    var gate by remember(member) { mutableStateOf<EntryState?>(null) }
+    LaunchedEffect(member) {
+        gate = runCatching { app.seedsRepository.entryState() }
+            .getOrDefault(EntryState.UNKNOWN)
+    }
+    when (gate) {
+        null -> Box(modifier = Modifier.fillMaxSize()) { }
+        EntryState.SEEDED -> AntechamberScreen(
+            onEntered = { gate = EntryState.ENTERED },
+        )
+        else -> ButterflyHomeScreen()
+    }
+}

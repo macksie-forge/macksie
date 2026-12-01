@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dù herself: the butterfly mark. Bold teal-to-violet wings, a pale
+  gold body, brass antennae, the three-eye hint on her head. Drawn
+  inside the adaptive icon's safe zone; the master art lives in
+  icon-master/macksie-icon.svg at the project root.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,52 C47,33 35,24 27,29 C18,35 21,50 31,55 C41,59 50,57 54,54 Z M54,52 C61,33 73,24 81,29 C90,35 87,50 77,55 C67,59 58,57 54,54 Z M54,58 C44,55 31,57 28,66 C25,76 37,82 45,76 C50,71 53,64 54,59 Z M54,58 C64,55 77,57 80,66 C83,76 71,82 63,76 C58,71 55,64 54,59 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0" android:color="#FF34F5C5" />
+                <item android:offset="0.55" android:color="#FF57C8FF" />
+                <item android:offset="1" android:color="#FF9D6BFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:strokeColor="#FFF0C75E"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,45 C50,36 45,31 38,27 M54,45 C58,36 63,31 70,27" />
+    <path
+        android:fillColor="#FFF0C75E"
+        android:pathData="M37,23.9a2.1,2.1 0,1 1,0.01,0M71,23.9a2.1,2.1 0,1 1,0.01,0" />
+    <path
+        android:fillColor="#FFFFE9A8"
+        android:pathData="M54,42 C56.5,42 57.5,48 57.5,58 C57.5,68 56,76 54,76 C52,76 50.5,68 50.5,58 C50.5,48 51.5,42 54,42 Z" />
+    <path
+        android:fillColor="#FF1B0B33"
+        android:pathData="M54,44.8a1.7,1.7 0,1 1,0.01,0M50,47.25a1.25,1.25 0,1 1,0.01,0M58,47.25a1.25,1.25 0,1 1,0.01,0" />
+</vector>

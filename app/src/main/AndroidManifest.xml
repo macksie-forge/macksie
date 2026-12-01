@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- INTERNET: the account door (activation / login / refresh)
+         talks to the Macksie server. Later steps: CAMERA for
+         WebRTC calls, POST_NOTIFICATIONS + foreground-service
+         types for the wake channels. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- RECORD_AUDIO: Talk voice notes (v2). Asked for in
+         context, at the moment the member first reaches for the
+         microphone — never at first launch. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- CAMERA: video calls. Asked for only when a video call starts. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- ACCESS_WIFI_STATE + CHANGE_WIFI_MULTICAST_STATE: the Beacon
+         (mesh presence, core/src/mesh.rs) holds a Wi-Fi multicast
+         lock while it listens for nearby Cores and phones on the
+         local subnet. Both are normal permissions, granted at
+         install; nothing is asked at runtime. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <!-- The wake (push/wake for Talk): FOREGROUND_SERVICE +
+         FOREGROUND_SERVICE_REMOTE_MESSAGING let the ear hold its
+         ntfy subscription as a remoteMessaging foreground service
+         (Android 14's shape for a messaging app's own persistent
+         connection); POST_NOTIFICATIONS is asked for in context,
+         at the moment the member opens the ear — never at first
+         launch. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <!-- The house player's shadow + the DVR (completion item (b)):
+         media playback and scheduled keepings are foreground
+         work, declared and visible, never silent. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Meetings (slice M1): a stage member may share this
+         device's screen — the system's own consent prompt
+         stands first, and LiveKit's merged ScreenCaptureService
+         (foreground type mediaProjection) carries the capture. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Location sharing (the Sentry, space 27): the member may
+         share where they are with their invite circle — and only
+         them, and only while their own switch stands on. FINE +
+         COARSE are asked for in context, at the moment the member
+         turns the switch on — never at first launch; BACKGROUND
+         ("Allow all the time") is a separate, later ask, made only
+         after sharing is already on, and the system settings page
+         is where the member answers it. FOREGROUND_SERVICE_LOCATION
+         lets the sharing service hold its standing while it is on
+         (Android 14's shape), with its notice always up — the
+         member never shares unknowing. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Launcher mode (APP-OPENING-AND-LAUNCHER.md §5, Slice B):
+         the ALL APPS drawer must SEE every launchable app. This
+         <queries> declaration grants visibility of exactly the
+         apps that carry a launcher activity — no QUERY_ALL_PACKAGES,
+         nothing broader than the drawer itself needs. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- Widget hosting (launcher Slice D): the declaration the
+         platform asks a widget HOST to make. It grants nothing by
+         itself — BIND_APPWIDGET is a signature-level permission,
+         so every binding still needs the member's own grant
+         through the system's ACTION_APPWIDGET_BIND consent (or a
+         provider that allows this host outright). Declaring it
+         without that honesty would be a costume; the panel asks,
+         every time the platform says ask. -->
+    <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+
+    <application
+        android:name=".MacksieApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="Macksie"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Macksie"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <!-- Launcher mode (Slice B): MainActivity also carries the
+             HOME intent, so the system may choose Macksie as the
+             phone's home app — always the user's act in system
+             settings or the Home-role request, never forced.
+             singleTask: a HOME press is delivered to the standing
+             instance (onNewIntent), which folds any open room back
+             to the butterfly — HOME lands on the grid. The stock
+             launcher is never removed or disabled; "My old home"
+             in the drawer leads back to it. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The wake ear: holds the member's ntfy subscription
+             while the ear is open. Not exported; nothing else
+             can raise or address it. -->
+        <service
+            android:name=".wake.WakeService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
+
+        <!-- The Sentry's legs: while a member's sharing stands on,
+             this service carries the phone's position home at a
+             slow beat. Not exported; it starts only from the
+             member's own switch (or its own sticky return, where
+             it re-reads the Core's word before it carries
+             anything). -->
+        <service
+            android:name=".location.LocationSharingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <!-- THE ROAD's dark-screen body: while a drive stands,
+             this foreground service holds the location watch,
+             speaks the guidance, and wears the ongoing
+             notification. It starts only from the driver's own
+             START and ends with the drive. -->
+        <service
+            android:name=".nav.NavGuidanceService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <!-- The house player's shadow (completion item (b)):
+             keeps the sound standing while the app steps back,
+             with pause and stop in the notification's hands. -->
+        <service
+            android:name=".player.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The DVR's hands: keeps a channel the member chose,
+             one-touch or by the clock. -->
+        <service
+            android:name=".iptv.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- The DVR's clock: an alarm the member set themselves. -->
+        <receiver
+            android:name=".iptv.RecordAlarmReceiver"
+            android:exported="false" />
+
+        <!-- A reboot re-arms the keepings still ahead. -->
+        <receiver
+            android:name=".iptv.RecordBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
