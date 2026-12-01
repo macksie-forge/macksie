@@ -404,6 +404,11 @@ async fn start_inner(
     // server it spawns nothing (see planner::spawn_reminder_sweep).
     planner::spawn_reminder_sweep(bound.state());
 
+    // The vanishing sweep answers to the Talk stores alone:
+    // a fuse lit is a promise kept on the minute, whether or
+    // not any reader comes (see messages::spawn_vanish_sweep).
+    crate::messages::spawn_vanish_sweep(bound.state());
+
     // The Fair's proof sweep answers to nothing but the
     // market store itself: contracts held elsewhere are
     // skipped, never stormed (see market::spawn_proof_sweep).

@@ -297,3 +297,52 @@ test("kin propose request: the identity comes from the pick, never typed; the la
     proposer_label: "bob",
   });
 });
+
+/* ---------------- Talk — vanishing (EXPANSION.md §1) ---------------- */
+
+test("talk send request: a staying message carries no fuse field, as before", () => {
+  assert.deepEqual(Faces.talkSendRequest("dame", "I stay."), { to: "dame", body: "I stay." });
+  assert.deepEqual(Faces.talkSendRequest("dame", "I stay.", null), { to: "dame", body: "I stay." });
+});
+
+test("talk send request: the three fuses ride, and no other fuse is lit", () => {
+  for (const seconds of [3600, 86400, 604800]) {
+    assert.deepEqual(Faces.talkSendRequest("dame", "Gone.", seconds), {
+      to: "dame", body: "Gone.", vanish_after_seconds: seconds,
+    });
+  }
+  assert.throws(() => Faces.talkSendRequest("dame", "Gone.", 300), /an hour, a day, or a week/);
+  assert.equal(Faces.TALK_VANISH_CHOICES.length, 4);
+});
+
+test("talk message view: a vanishing message shows its fate to both sides", () => {
+  const view = Faces.talkMessageView(
+    { id: 5, from: "knight", to: "dame", body: "Gone in a day.", sent_at_unix: 100, vanish_after_seconds: 86400, vanishes_at_unix: 86500 },
+    200,
+  );
+  assert.equal(view.body, "Gone in a day.");
+  assert.equal(view.vanishWords, "This message vanishes after a day.");
+  const plain = Faces.talkMessageView(
+    { id: 6, from: "dame", to: "knight", body: "I stay.", sent_at_unix: 100 }, 200,
+  );
+  assert.equal(plain.vanishWords, null);
+});
+
+test("talk thread view: an expired message is gone — no body, no place, no count", () => {
+  const view = Faces.talkThreadView(
+    {
+      member: "knight", latest: 7,
+      messages: [
+        { id: 5, from: "knight", to: "dame", body: "Gone in a day.", sent_at_unix: 100, vanish_after_seconds: 86400, vanishes_at_unix: 86500 },
+        { id: 6, from: "dame", to: "knight", body: "I stay.", sent_at_unix: 200 },
+        { id: 7, from: "dame", to: "knight", body: "", sent_at_unix: 300, removed: true },
+      ],
+    },
+    86500,
+  );
+  assert.deepEqual(view.messages.map((m) => m.id), [6, 7]);
+  // A removed message keeps its place and mark, words withheld —
+  // the house shape vanishing deliberately does NOT take.
+  assert.equal(view.messages[1].removed, true);
+  assert.equal(view.messages[1].body, "");
+});

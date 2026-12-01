@@ -108,6 +108,13 @@ struct SendRequest {
     /// carries one. Absent for plain words.
     #[serde(default)]
     attachment: Option<String>,
+    /// The fuse, when the sender lights one (EXPANSION.md §1):
+    /// how many seconds the message stands before it vanishes —
+    /// an hour, a day, or a week, and nothing else. Absent (or
+    /// null) means the message stays, exactly as before vanishing
+    /// existed.
+    #[serde(default)]
+    vanish_after_seconds: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -141,17 +148,35 @@ async fn send_message(
             format!("No account named '{to}' — messages go to members, not to names in the wind"),
         ));
     }
+    // Vanishing (EXPANSION.md §1): a fuse must be one of the
+    // three the pillar names, and the family version does not
+    // offer vanishing at all (KIDS-MODE.md §2, space 1) — a
+    // vanishing message offered by or to a family-class account
+    // is refused whole, in the store's own sentence, before any
+    // words are recorded. An ordinary message from a kid stands
+    // exactly as before: the rule refuses the fuse, never the
+    // kid's words.
+    if let Some(seconds) = request.vanish_after_seconds {
+        if !crate::messages::vanish_lifetime_supported(seconds) {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                crate::messages::VANISH_FUSE_WORDS,
+            ));
+        }
+        if state.accounts.is_family(&from) || state.accounts.is_family(&to) {
+            return Err(api_error(
+                StatusCode::FORBIDDEN,
+                crate::messages::VANISH_FAMILY_WORDS,
+            ));
+        }
+    }
     // The family version's contact rule (KIDS-MODE.md §3): a
     // kid's whole world is their family circle plus their
     // approved friends, and a grown-up who is not a linked
     // parent has no channel to a kid at all. One helper asks
     // the question for Talk and for the kingdom mail alike
     // (`crate::friends::contact_allowed`), so the rule cannot
-    // drift between rooms. Talk has no vanishing-messages
-    // switch — no such setting stands anywhere in this store
-    // or these roads — so the family version's vanishing-off
-    // rule (§2, space 1) has nothing here to refuse; the words
-    // a kid sends rest in the pair's thread like anyone's.
+    // drift between rooms.
     if !crate::friends::contact_allowed(&state.accounts, &state.friends, &from, &to) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
@@ -169,11 +194,22 @@ async fn send_message(
         ),
         _ => None,
     };
-    let message = match &attachment {
-        Some(attachment) => state
+    let message = match (&attachment, request.vanish_after_seconds) {
+        (Some(attachment), Some(seconds)) => state.talk_messages.send_voice_vanishing(
+            &from,
+            &to,
+            &request.body,
+            attachment.clone(),
+            seconds,
+            now,
+        ),
+        (Some(attachment), None) => state
             .talk_messages
             .send_voice(&from, &to, &request.body, attachment.clone(), now),
-        None => state.talk_messages.send(&from, &to, &request.body, now),
+        (None, Some(seconds)) => state
+            .talk_messages
+            .send_vanishing(&from, &to, &request.body, seconds, now),
+        (None, None) => state.talk_messages.send(&from, &to, &request.body, now),
     }
     .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     if let Some(attachment) = &attachment {
@@ -212,9 +248,14 @@ async fn list_messages(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    // The read runs the vanishing sweep's pass first (the
+    // Split's catch-up idiom): an expired message is gone from
+    // the store — and its recording from the media store —
+    // before the answer is shaped, not merely hidden from it.
+    crate::messages::sweep_vanished_once(&state, now);
     let messages = state
         .talk_messages
-        .list_for(&member, params.since.unwrap_or(0))
+        .list_for(&member, params.since.unwrap_or(0), now)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     // The marks' arithmetic rides along: a message the Ten
     // Marks have collapsed is named as such, its words still
@@ -304,6 +345,9 @@ async fn download_media(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let not_found = || api_error(StatusCode::NOT_FOUND, "No voice note by that name.");
+    // The same catch-up: a vanished note's bytes have left the
+    // media store, so its name answers like any unknown name.
+    crate::messages::sweep_vanished_once(&state, now);
     let entry = state
         .talk_media
         .entry(&params.id)

@@ -469,6 +469,98 @@ function createFaces(deps) {
   };
 }
 
+/* ---------------- Talk — vanishing (EXPANSION.md §1) ----------------
+ *
+ * The desktop shell has no Talk screen of its own yet (the
+ * census stands in the lane report: linux-app carries Library,
+ * Play, Sync, Kin, and the Launcher faces, and no Talk face) —
+ * so this is the Talk face's pure heart, in the same idiom as
+ * every other face here: the send body the road takes, the
+ * fuse choices in plain words, and the shape a message wears
+ * in a thread, ready for the screen that renders Talk and
+ * proven by the node tests today.
+ *
+ * The road (core/src/routes/messages.rs):
+ *   POST /api/v1/talk {to, body, vanish_after_seconds?}
+ *   GET  /api/v1/talk -> {member, messages:[...], latest}
+ * A vanishing message carries vanish_after_seconds (the fuse:
+ * an hour, a day, or a week — nothing else is lit) and
+ * vanishes_at_unix. Both sides see the fuse. A message whose
+ * fuse has ended is GONE from the Core's answer; the view
+ * below also drops one whose moment has passed, so a stale
+ * answer can never show words the Core has already taken.
+ * The family version offers no fuse: the Core refuses one
+ * there, and a Talk screen in the family version shows no
+ * picker — these choices are for the grown-up composer only.
+ */
+
+const TALK_VANISH_CHOICES = [
+  { seconds: null, label: "Stays" },
+  { seconds: 3600, label: "An hour" },
+  { seconds: 86400, label: "A day" },
+  { seconds: 604800, label: "A week" },
+];
+
+const TALK_VANISH_FUSE_WORDS =
+  "A message can vanish after an hour, a day, or a week — or stay. No other fuse is lit.";
+
+function talkVanishSupported(seconds) {
+  return TALK_VANISH_CHOICES.some((choice) => choice.seconds === seconds && seconds !== null);
+}
+
+/** The fate of one message, in plain words; null if it stays. */
+function talkVanishWords(message) {
+  const seconds = message && message.vanish_after_seconds;
+  if (seconds === 3600) return "This message vanishes after an hour.";
+  if (seconds === 86400) return "This message vanishes after a day.";
+  if (seconds === 604800) return "This message vanishes after a week.";
+  if (seconds != null) return "This message will vanish.";
+  return null;
+}
+
+/** The POST body for one Talk send. A fuse that is not one of
+ *  the three is refused here in the Core's own sentence, before
+ *  anything is sent. No fuse field at all when the message
+ *  stays — the road reads it exactly as it did before. */
+function talkSendRequest(to, body, vanishAfterSeconds) {
+  const request = { to: String(to || ""), body: String(body || "") };
+  if (vanishAfterSeconds != null) {
+    if (!talkVanishSupported(vanishAfterSeconds)) throw new Error(TALK_VANISH_FUSE_WORDS);
+    request.vanish_after_seconds = vanishAfterSeconds;
+  }
+  return request;
+}
+
+/** One message as a thread renders it, or null when its fuse
+ *  has ended by `nowUnix` — gone is gone, even in a stale
+ *  answer. A Table-removed message keeps the house shape the
+ *  Core gives it (its place and mark, its words withheld);
+ *  vanishing leaves no such place at all. */
+function talkMessageView(message, nowUnix) {
+  if (!message) return null;
+  const vanishesAt = message.vanishes_at_unix;
+  if (vanishesAt != null && Number(vanishesAt) <= Number(nowUnix || 0)) return null;
+  return {
+    id: Number(message.id) || 0,
+    from: String(message.from || ""),
+    to: String(message.to || ""),
+    body: String(message.body || ""),
+    sentAtUnix: Number(message.sent_at_unix) || 0,
+    removed: !!message.removed,
+    vanishWords: talkVanishWords(message),
+  };
+}
+
+/** A whole conversation answer, vanished messages dropped. */
+function talkThreadView(answer, nowUnix) {
+  const items = (answer && answer.messages) || [];
+  return {
+    member: String((answer && answer.member) || ""),
+    messages: items.map((m) => talkMessageView(m, nowUnix)).filter(Boolean),
+    latest: Number(answer && answer.latest) || 0,
+  };
+}
+
 if (typeof window !== "undefined") {
   window.MacksieFaces = {
     createFaces, librarySummaryView, libraryListView, libraryEntryView,
@@ -478,6 +570,8 @@ if (typeof window !== "undefined") {
     comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
     launcherAppView, launcherAppsView, launcherInitial, launcherSearch, launcherLaunchView,
     kinPersonView, kinPeopleView, kinProposeRequest,
+    TALK_VANISH_CHOICES, TALK_VANISH_FUSE_WORDS, talkVanishSupported,
+    talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
   };
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -489,5 +583,7 @@ if (typeof module !== "undefined" && module.exports) {
     comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
     launcherAppView, launcherAppsView, launcherInitial, launcherSearch, launcherLaunchView,
     kinPersonView, kinPeopleView, kinProposeRequest,
+    TALK_VANISH_CHOICES, TALK_VANISH_FUSE_WORDS, talkVanishSupported,
+    talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
   };
 }

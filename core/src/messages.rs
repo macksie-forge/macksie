@@ -16,9 +16,29 @@
 //!
 //! Deliberately NOT here: live voice or video calls,
 //! transcription, group conversations, read receipts, editing,
-//! deletion. The record is append-only. Voice notes — a recording
-//! carried by a message, held by the media store below — arrived
-//! in v2 and live beside the words.
+//! and a member's own deletion of words already sent. The record
+//! is append-only — with ONE exception, below.
+//!
+//! VANISHING (EXPANSION.md §1, the founder's 2026-11-27 pillar):
+//! a sender may give a message a fuse — an hour, a day, or a
+//! week — chosen before sending and shown to both sides. When
+//! the fuse ends the message is GONE: the record leaves this
+//! store and any recording it carried leaves the media store
+//! (see [`MessageStore::sweep_expired`], ridden by the sweep
+//! spawned at boot and by the Talk reads themselves). There is
+//! no tombstone in the store: what remains is nothing. The one
+//! preservation is the standing report rule — words brought
+//! before the Table are snapshotted into the case at the flag
+//! (see `crate::table`), so a reported message's evidence
+//! survives its vanishing exactly as EXPANSION §1 says, and
+//! abuse cannot vanish out from under a report already made.
+//! The "after first view" fuse EXPANSION names is NOT built:
+//! Talk has no read receipts (above, deliberately), and a fuse
+//! lit by a first view would need one. Vanishing is refused in
+//! the family version at the road (see `routes::messages`):
+//! a kid's words rest in the pair's thread like anyone's.
+//! Voice notes — a recording carried by a message, held by the
+//! media store below — arrived in v2 and live beside the words.
 
 use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
@@ -37,6 +57,37 @@ pub const MESSAGES_PROTOCOL_VERSION: u8 = 1;
 /// is a letter, not a document — longer texts belong to Mail and
 /// the commons.
 pub const MAX_MESSAGE_BODY_BYTES: usize = 4 * 1024;
+
+/// The fuses a sender may choose (EXPANSION.md §1): an hour, a
+/// day, or a week. No other lifetime is a message's to carry —
+/// the set is small and plain on purpose, not a settings maze.
+pub const VANISH_AFTER_AN_HOUR: u64 = 3_600;
+pub const VANISH_AFTER_A_DAY: u64 = 86_400;
+pub const VANISH_AFTER_A_WEEK: u64 = 604_800;
+
+/// Whether `seconds` is one of the three fuses.
+pub fn vanish_lifetime_supported(seconds: u64) -> bool {
+    matches!(
+        seconds,
+        VANISH_AFTER_AN_HOUR | VANISH_AFTER_A_DAY | VANISH_AFTER_A_WEEK
+    )
+}
+
+/// The sentence the roads speak when a fuse is not one of the
+/// three — the store and the road share it so they cannot drift.
+pub const VANISH_FUSE_WORDS: &str =
+    "A message can vanish after an hour, a day, or a week — or stay. No other fuse is lit.";
+
+/// The sentence the road speaks when a vanishing message is
+/// offered in the family version (KIDS-MODE.md §2, space 1:
+/// vanishing messages OFF there; EXPANSION.md §1: vanishing is
+/// disabled in the kids' experience).
+pub const VANISH_FAMILY_WORDS: &str =
+    "Vanishing messages are not part of the family version. In the family version, words stay where they were spoken.";
+
+/// How often the vanishing sweep wakes (beside the planner
+/// sweep's sixty seconds).
+pub const VANISH_SWEEP_SECONDS: u64 = 60;
 
 const MAX_NAME_BYTES: usize = 128;
 
@@ -110,6 +161,20 @@ pub struct DirectMessage {
     /// false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub system: bool,
+    /// The fuse the sender chose, in seconds (EXPANSION.md §1):
+    /// one of the three in [`vanish_lifetime_supported`], chosen
+    /// before sending and shown to both sides. Absent — and
+    /// omitted from the JSON — for a message that stays, so a
+    /// message written before vanishing existed, or sent without
+    /// a fuse, serializes exactly as it always did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vanish_after_seconds: Option<u64>,
+    /// When this message vanishes: `sent_at_unix` plus the fuse.
+    /// Stored beside the fuse so the sweep and every reader
+    /// agree on the moment without re-deriving it. Absent for a
+    /// message that stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vanishes_at_unix: Option<u64>,
 }
 
 /// The name the house speaks under when the Table itself has
@@ -120,6 +185,54 @@ pub const TABLE_SENDER: &str = "the-table";
 
 fn is_false(value: &bool) -> bool {
     !value
+}
+
+/// Whether a message's fuse has ended by `now`. A message with
+/// no fuse never expires.
+fn message_expired(message: &DirectMessage, now: u64) -> bool {
+    message
+        .vanishes_at_unix
+        .map(|at| at <= now)
+        .unwrap_or(false)
+}
+
+/// One pass of the vanishing sweep over the running Core's
+/// stores: expired messages leave the message store, and the
+/// recordings they carried leave the media store — bytes, index
+/// entry, all of it. The Talk reads run this same pass first
+/// (the Split's read-catch-up idiom), so a reader never waits
+/// on the sweep's minute to see a true answer.
+pub(crate) fn sweep_vanished_once(state: &crate::server::AppState, now: u64) {
+    let carried = match state.talk_messages.sweep_expired(now) {
+        Ok(carried) => carried,
+        Err(error) => {
+            eprintln!("messages: the vanishing sweep could not read the store: {error}");
+            return;
+        }
+    };
+    for attachment in &carried {
+        if let Err(error) = state.talk_media.delete(&attachment.id) {
+            eprintln!("messages: a vanished note's bytes would not leave: {error}");
+        }
+    }
+}
+
+/// The vanishing sweep, spawned at boot beside the planner's
+/// reminder sweep: a tokio interval over [`sweep_vanished_once`].
+/// It answers to nothing but the stores themselves — no wake
+/// server, no config gate: a fuse lit is a promise kept whether
+/// or not anyone is listening.
+pub(crate) fn spawn_vanish_sweep(state: std::sync::Arc<crate::server::AppState>) {
+    println!("messages: the vanishing sweep wakes every {VANISH_SWEEP_SECONDS}s");
+    tokio::spawn(async move {
+        let mut ticker =
+            tokio::time::interval(std::time::Duration::from_secs(VANISH_SWEEP_SECONDS));
+        loop {
+            ticker.tick().await;
+            let now = crate::accounts::now_seconds();
+            sweep_vanished_once(&state, now);
+        }
+    });
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -169,7 +282,31 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, None, false, None, sent_at_unix)
+        self.send_inner(from, to, body, None, false, None, None, sent_at_unix)
+    }
+
+    /// Record a message carrying a fuse (EXPANSION.md §1): the
+    /// words vanish — record and all — when the fuse ends. The
+    /// fuse must be one of the three; anything else is refused
+    /// in the shared sentence ([`VANISH_FUSE_WORDS`]).
+    pub fn send_vanishing(
+        &self,
+        from: &str,
+        to: &str,
+        body: &str,
+        vanish_after_seconds: u64,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
+        self.send_inner(
+            from,
+            to,
+            body,
+            None,
+            false,
+            None,
+            Some(vanish_after_seconds),
+            sent_at_unix,
+        )
     }
 
     /// Record a notice from the house itself: the Table
@@ -186,7 +323,7 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(TABLE_SENDER, to, body, None, true, None, sent_at_unix)
+        self.send_inner(TABLE_SENDER, to, body, None, true, None, None, sent_at_unix)
     }
 
     /// Record a voice note: a message whose payload is a recording
@@ -201,7 +338,30 @@ impl MessageStore {
         attachment: AttachmentRef,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, Some(attachment), false, None, sent_at_unix)
+        self.send_inner(from, to, body, Some(attachment), false, None, None, sent_at_unix)
+    }
+
+    /// Record a voice note carrying a fuse: when the fuse ends
+    /// the message and its recording both leave their stores.
+    pub fn send_voice_vanishing(
+        &self,
+        from: &str,
+        to: &str,
+        body: &str,
+        attachment: AttachmentRef,
+        vanish_after_seconds: u64,
+        sent_at_unix: u64,
+    ) -> AppResult<DirectMessage> {
+        self.send_inner(
+            from,
+            to,
+            body,
+            Some(attachment),
+            false,
+            None,
+            Some(vanish_after_seconds),
+            sent_at_unix,
+        )
     }
 
     /// Record a proposal's delivery (§7): a message of the
@@ -230,6 +390,7 @@ impl MessageStore {
                 proposal_id: proposal_id.to_string(),
                 stone: stone.to_string(),
             }),
+            None,
             sent_at_unix,
         )
     }
@@ -250,7 +411,7 @@ impl MessageStore {
         body: &str,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(from, to, body, None, true, None, sent_at_unix)
+        self.send_inner(from, to, body, None, true, None, None, sent_at_unix)
     }
 
     fn send_inner(
@@ -261,8 +422,14 @@ impl MessageStore {
         attachment: Option<AttachmentRef>,
         system: bool,
         proposal: Option<ProposalRef>,
+        vanish_after_seconds: Option<u64>,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
+        if let Some(seconds) = vanish_after_seconds {
+            if !vanish_lifetime_supported(seconds) {
+                return Err(VANISH_FUSE_WORDS.to_string());
+            }
+        }
         require_name(from, "Sender")?;
         require_name(to, "Recipient")?;
         if from == to {
@@ -304,6 +471,9 @@ impl MessageStore {
             removed: false,
             quarantined: false,
             system,
+            vanish_after_seconds,
+            vanishes_at_unix: vanish_after_seconds
+                .map(|seconds| sent_at_unix.saturating_add(seconds)),
         };
         file.items.push(message.clone());
         file.next_id = id + 1;
@@ -311,14 +481,18 @@ impl MessageStore {
         Ok(message)
     }
 
-    /// The conversation as `member` sees it: every message the
-    /// member sent or received with an id after `since`, oldest
-    /// first. In the two-member world that is the whole pair
-    /// conversation; a name outside it sees nothing. A message
-    /// the Round Table removed keeps its place in the order —
-    /// id, author, recipient, the removed mark — but its words
-    /// and any recording it carried are withheld.
-    pub fn list_for(&self, member: &str, since: u64) -> AppResult<Vec<DirectMessage>> {
+    /// The conversation as `member` sees it at `now`: every
+    /// message the member sent or received with an id after
+    /// `since`, oldest first. In the two-member world that is
+    /// the whole pair conversation; a name outside it sees
+    /// nothing. A message the Round Table removed keeps its
+    /// place in the order — id, author, recipient, the removed
+    /// mark — but its words and any recording it carried are
+    /// withheld. A message whose fuse has ended is not in the
+    /// answer at all: no words, no place, no count — as if it
+    /// had never been spoken (the sweep makes the store itself
+    /// match this answer; see [`MessageStore::sweep_expired`]).
+    pub fn list_for(&self, member: &str, since: u64, now: u64) -> AppResult<Vec<DirectMessage>> {
         let file = self
             .file
             .lock()
@@ -327,7 +501,9 @@ impl MessageStore {
             .items
             .iter()
             .filter(|message| {
-                message.id > since && (message.from == member || message.to == member)
+                message.id > since
+                    && (message.from == member || message.to == member)
+                    && !message_expired(message, now)
             })
             .cloned()
             .map(|mut message| {
@@ -424,6 +600,35 @@ impl MessageStore {
             .lock()
             .map_err(|_| "Messages lock failed".to_string())?;
         Ok(file.items.last().map(|message| message.id).unwrap_or(0))
+    }
+
+    /// The sweep's pass (EXPANSION.md §1): every message whose
+    /// fuse has ended by `now` LEAVES the store — the record is
+    /// deleted, not hidden, and the file is rewritten without
+    /// it. The answer names the recordings the vanished messages
+    /// carried, so the caller can take their bytes out of the
+    /// media store too (see [`TalkMediaStore::delete`]): a
+    /// vanished voice note leaves no bytes behind. Messages
+    /// without a fuse are never the sweep's business.
+    /// (Words already snapshotted into a Table case at a flag
+    /// live in the case, not here; see the module's headnote.)
+    pub fn sweep_expired(&self, now: u64) -> AppResult<Vec<AttachmentRef>> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        let carried: Vec<AttachmentRef> = file
+            .items
+            .iter()
+            .filter(|message| message_expired(message, now))
+            .filter_map(|message| message.attachment.clone())
+            .collect();
+        let before = file.items.len();
+        file.items.retain(|message| !message_expired(message, now));
+        if file.items.len() != before {
+            self.save(&file)?;
+        }
+        Ok(carried)
     }
 
     /// The message carrying the voice note `media_id`, if any —
@@ -662,6 +867,28 @@ impl TalkMediaStore {
         let path = self.dir.join(&entry.file_name);
         fs::read(&path).map_err(|error| format!("Could not read {}: {error}", path.display()))
     }
+
+    /// Take a recording out of the store entirely — the index
+    /// entry and the bytes both (the vanishing sweep's media
+    /// half). A name the store does not hold is not an error:
+    /// gone is gone, asked twice or once.
+    pub fn delete(&self, id: &str) -> AppResult<()> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Media lock failed".to_string())?;
+        let Some(position) = file.items.iter().position(|entry| entry.id == id) else {
+            return Ok(());
+        };
+        let entry = file.items.remove(position);
+        self.save(&file)?;
+        let path = self.dir.join(&entry.file_name);
+        if path.exists() {
+            fs::remove_file(&path)
+                .map_err(|error| format!("Could not remove {}: {error}", path.display()))?;
+        }
+        Ok(())
+    }
 }
 
 fn require_name(value: &str, label: &str) -> AppResult<()> {
@@ -760,7 +987,7 @@ mod tests {
 
         // Both members see the whole pair conversation, oldest first.
         for member in ["knight", "dame"] {
-            let all = store.list_for(member, 0).unwrap();
+            let all = store.list_for(member, 0, 1_000).unwrap();
             assert_eq!(
                 all.iter().map(|m| m.id).collect::<Vec<_>>(),
                 vec![1, 2, 3],
@@ -769,15 +996,15 @@ mod tests {
         }
 
         // The cursor returns only what is newer than it.
-        let newer = store.list_for("dame", first.id).unwrap();
+        let newer = store.list_for("dame", first.id, 1_000).unwrap();
         assert_eq!(
             newer.iter().map(|m| m.id).collect::<Vec<_>>(),
             vec![2, 3]
         );
-        assert!(store.list_for("knight", third.id).unwrap().is_empty());
+        assert!(store.list_for("knight", third.id, 1_000).unwrap().is_empty());
 
         // A name outside the pair has no conversation here.
-        assert!(store.list_for("linz", 0).unwrap().is_empty());
+        assert!(store.list_for("linz", 0, 1_000).unwrap().is_empty());
     }
 
     #[test]
@@ -792,7 +1019,7 @@ mod tests {
         let at_cap = "x".repeat(MAX_MESSAGE_BODY_BYTES);
         assert!(store.send("knight", "dame", &at_cap, 1).is_ok());
         // The refusals recorded nothing.
-        assert_eq!(store.list_for("knight", 0).unwrap().len(), 1);
+        assert_eq!(store.list_for("knight", 0, 1_000).unwrap().len(), 1);
     }
 
     #[test]
@@ -805,7 +1032,7 @@ mod tests {
             store.send("dame", "knight", "First answer.", 43).unwrap();
         }
         let reopened = MessageStore::load_from_path(path).expect("reopened store");
-        let all = reopened.list_for("knight", 0).unwrap();
+        let all = reopened.list_for("knight", 0, 1_000).unwrap();
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].body, "First words.");
         assert_eq!(all[1].from, "dame");
@@ -820,7 +1047,7 @@ mod tests {
         let message = store.send("dame", "knight", "Held words.", 100).unwrap();
         store.mark_quarantined(message.id).unwrap();
         // The listing keeps the place and the mark, not the words.
-        let listing = store.list_for("knight", 0).unwrap();
+        let listing = store.list_for("knight", 0, 1_000).unwrap();
         assert_eq!(listing.len(), 1);
         assert!(listing[0].quarantined);
         assert_eq!(listing[0].body, "");
@@ -830,12 +1057,12 @@ mod tests {
         // Restoration returns them to the listing, and also
         // lifts a removal: one verb for the panel's word.
         store.mark_restored(message.id).unwrap();
-        let listing = store.list_for("knight", 0).unwrap();
+        let listing = store.list_for("knight", 0, 1_000).unwrap();
         assert!(!listing[0].quarantined);
         assert_eq!(listing[0].body, "Held words.");
         store.mark_removed(message.id).unwrap();
         store.mark_restored(message.id).unwrap();
-        let listing = store.list_for("dame", 0).unwrap();
+        let listing = store.list_for("dame", 0, 1_000).unwrap();
         assert!(!listing[0].removed);
         assert_eq!(listing[0].body, "Held words.");
     }
@@ -849,13 +1076,13 @@ mod tests {
             .unwrap();
         assert_eq!(notice.from, TABLE_SENDER);
         assert!(notice.system);
-        let listing = store.list_for("dame", 0).unwrap();
+        let listing = store.list_for("dame", 0, 1_000).unwrap();
         assert_eq!(listing.len(), 2);
         assert!(listing[1].system);
         assert_eq!(listing[1].body, "🔥 The Hunt rides.");
         // The notice is addressed: the other member's listing
         // does not carry dame's copy.
-        let listing = store.list_for("knight", 0).unwrap();
+        let listing = store.list_for("knight", 0, 1_000).unwrap();
         assert_eq!(listing.len(), 1);
     }
 
@@ -1035,7 +1262,7 @@ mod tests {
         // The listing keeps the message's place and mark, and
         // withholds its words — for both members.
         for member in ["knight", "dame"] {
-            let all = store.list_for(member, 0).unwrap();
+            let all = store.list_for(member, 0, 1_000).unwrap();
             assert_eq!(all.len(), 2);
             assert!(all[0].removed);
             assert!(all[0].body.is_empty(), "{member} saw removed words");
@@ -1053,8 +1280,114 @@ mod tests {
 
         // And the mark survives a reload.
         let reopened = MessageStore::load_from_path(path).expect("reopened store");
-        let all = reopened.list_for("knight", 0).unwrap();
+        let all = reopened.list_for("knight", 0, 1_000).unwrap();
         assert!(all[0].removed && all[0].body.is_empty());
     }
+
+    #[test]
+    fn a_vanishing_message_round_trips_and_then_is_gone() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("talk-messages.json");
+        let store = MessageStore::load_from_path(path.clone()).expect("store");
+        // Sent at 1_000 with a day's fuse: it stands until 87_400.
+        let lit = store
+            .send_vanishing("knight", "dame", "Burn after a day.", VANISH_AFTER_A_DAY, 1_000)
+            .unwrap();
+        assert_eq!(lit.vanish_after_seconds, Some(VANISH_AFTER_A_DAY));
+        assert_eq!(lit.vanishes_at_unix, Some(1_000 + VANISH_AFTER_A_DAY));
+        let staying = store.send("dame", "knight", "I stay.", 1_100).unwrap();
+        // A staying message serializes exactly as it did in v1:
+        // no fuse fields on the wire at all.
+        let json = serde_json::to_string(&staying).unwrap();
+        assert!(!json.contains("vanish"), "unfused JSON changed shape: {json}");
+
+        // Before the fuse ends, both members read the words.
+        for member in ["knight", "dame"] {
+            let all = store.list_for(member, 0, 87_399).unwrap();
+            assert_eq!(all.len(), 2, "{member} should see both before the fuse ends");
+            assert_eq!(all[0].body, "Burn after a day.");
+        }
+        // At the fuse's end the listing answers as if the words
+        // were never spoken: no body, no place, no count.
+        for member in ["knight", "dame"] {
+            let all = store.list_for(member, 0, 87_400).unwrap();
+            assert_eq!(all.len(), 1);
+            assert_eq!(all[0].body, "I stay.");
+        }
+        // The sweep makes the store itself match: the record is
+        // deleted, and a reload does not resurrect it.
+        let carried = store.sweep_expired(87_400).unwrap();
+        assert!(carried.is_empty(), "a text message carries no recording");
+        assert!(store.message_by_id(lit.id).unwrap().is_none());
+        let reopened = MessageStore::load_from_path(path).expect("reopened store");
+        assert_eq!(reopened.list_for("knight", 0, 87_400).unwrap().len(), 1);
+        // The staying message is never the sweep's business.
+        assert_eq!(reopened.sweep_expired(u64::MAX - 1).unwrap().len(), 0);
+        assert_eq!(reopened.list_for("knight", 0, 0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn only_the_three_fuses_are_lit() {
+        let (_dir, store) = store();
+        for bad in [0u64, 59, 3_601, 90_000, u64::MAX] {
+            let refused = store.send_vanishing("knight", "dame", "Words.", bad, 100);
+            assert!(refused.is_err(), "fuse {bad} must be refused");
+            assert_eq!(refused.unwrap_err(), VANISH_FUSE_WORDS);
+        }
+        for good in [VANISH_AFTER_AN_HOUR, VANISH_AFTER_A_DAY, VANISH_AFTER_A_WEEK] {
+            assert!(store.send_vanishing("knight", "dame", "Words.", good, 100).is_ok());
+        }
+        // The refusals recorded nothing.
+        assert_eq!(store.list_for("knight", 0, 100).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_vanishing_voice_note_takes_its_bytes_with_it() {
+        let (dir, media) = media_store();
+        let messages = MessageStore::load_from_path(dir.path().join("talk-messages.json"))
+            .expect("messages store");
+        let bytes = tiny_m4a();
+        let entry = media.store_upload("knight", "audio/mp4", &bytes, 10).unwrap();
+        let reference = media.claim("knight", &entry.id).unwrap();
+        let note = messages
+            .send_voice_vanishing("knight", "dame", "", reference, VANISH_AFTER_AN_HOUR, 1_000)
+            .unwrap();
+        media.mark_attached(&entry.id, note.id).unwrap();
+        // Before the fuse ends the note stands and its bytes read.
+        assert_eq!(messages.list_for("dame", 0, 4_599).unwrap().len(), 1);
+        let held = media.entry(&entry.id).unwrap().expect("entry");
+        assert_eq!(media.read(&held).unwrap(), bytes);
+        // The sweep names the recording; deleting it takes the
+        // index entry and the file both.
+        let carried = messages.sweep_expired(4_600).unwrap();
+        assert_eq!(carried.len(), 1);
+        assert_eq!(carried[0].id, entry.id);
+        media.delete(&carried[0].id).unwrap();
+        assert!(media.entry(&entry.id).unwrap().is_none());
+        assert!(!dir.path().join("talk-media").join(&held.file_name).exists());
+        // Gone is gone, asked twice or once.
+        media.delete(&entry.id).unwrap();
+        assert!(messages.list_for("dame", 0, 4_600).unwrap().is_empty());
+    }
+
+    #[test]
+    fn old_messages_without_a_fuse_load_unchanged() {
+        // A file written before vanishing existed: no fuse
+        // fields anywhere. It loads, lists, and never expires.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("talk-messages.json");
+        std::fs::write(
+            &path,
+            r#"{"next_id":2,"items":[{"id":1,"from":"knight","to":"dame","body":"Old words.","sent_at_unix":50}]}"#,
+        )
+        .unwrap();
+        let store = MessageStore::load_from_path(path).expect("store");
+        let all = store.list_for("dame", 0, u64::MAX - 1).unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].body, "Old words.");
+        assert_eq!(all[0].vanish_after_seconds, None);
+        assert!(store.sweep_expired(u64::MAX - 1).unwrap().is_empty());
+    }
+
 }
 
