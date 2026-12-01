@@ -216,6 +216,19 @@ pub struct CoreConfig {
     #[serde(default)]
     pub world_pack_path: Option<String>,
 
+    /// Path of the business packs shelf (the Commons Business
+    /// Directory, BUSINESS-DIRECTORY.md §3.1/§5): a DIRECTORY
+    /// holding the region packs (`biz-*.mbk-biz.gz`, gzipped
+    /// JSON-Lines, one per region) shelved beside the nav packs
+    /// — the path is used as given, like `world_pack_path`'s.
+    /// When set, the Core loads every pack on the shelf
+    /// read-only at boot and the directory roads walk them.
+    /// Unset — or set but unreadable — means the directory is
+    /// not shelved on this house: the directory roads answer one
+    /// plain sentence and nothing else is affected.
+    #[serde(default)]
+    pub business_packs_dir: Option<String>,
+
     /// KINGDOM KART: the directory the game server keeps its
     /// store in — the Core reads `<path>/leaderboard.json` for
     /// the board road (see `routes::play`). Unset — or set but
@@ -390,6 +403,7 @@ impl Default for CoreConfig {
             bank_fallback_base: None,
             nav_packs_dir: None,
             world_pack_path: None,
+            business_packs_dir: None,
             kart_store_path: None,
             library_pictures_dir: None,
             library_files_dir: None,

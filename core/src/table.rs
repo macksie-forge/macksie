@@ -311,6 +311,20 @@ pub enum CaseKind {
     /// appealable — the road back is a new photograph and a
     /// new ask (§4.2.3).
     Photo,
+    /// A business-comment case (BUSINESS-DIRECTORY.md §5): the
+    /// Table judging one comment on a business's directory
+    /// thread, by the photo road's precedent. The case carries
+    /// `message_id` = the comment's namespaced id
+    /// (`crate::directory::DIRECTORY_ID_BASE` + its comment
+    /// number), `from` = the comment's author, `body` = the
+    /// snapshot of its words, `place_id` = the business's
+    /// anchor place, and `business` = the reference that finds
+    /// the comment again at the verdict. A Hunt case on a
+    /// directory comment keeps `kind: Hunt` — the Hunt's lane
+    /// is the kind — and carries the same `business` payload,
+    /// which is what the verdict's execution branch reads.
+    #[serde(rename = "business_comment")]
+    BusinessComment,
 }
 
 impl CaseKind {
@@ -336,6 +350,23 @@ pub struct PhotoRef {
     pub owner: String,
     pub specimen_id: String,
     pub photo_path: String,
+}
+
+/// The directory comment a business-comment case judges
+/// (BUSINESS-DIRECTORY.md §5): which business its thread
+/// stands on, which Plaza post carries its words, and its
+/// number in the directory store's sequence (its Table key is
+/// `crate::directory::DIRECTORY_ID_BASE` + this number, also
+/// the case's `message_id`). Carried on the case
+/// (serde-defaulted, like `photo`, so every case written
+/// before directory cases loads unchanged) so the verdict's
+/// execution can find the comment in the directory store
+/// without guessing.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct BusinessRef {
+    pub biz_id: String,
+    pub post_id: String,
+    pub comment_no: u64,
 }
 
 /// Why the Hunt rides: the three lanes of §16.5. Suspected
@@ -704,6 +735,13 @@ pub struct Case {
     /// every case written before photo cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<PhotoRef>,
+    /// The directory comment this case judges, when it is a
+    /// business-comment case (BUSINESS-DIRECTORY.md §5) — an
+    /// ordinary directory case, or a Hunt case opened on a
+    /// directory comment. Absent on every other case, and on
+    /// every case written before directory cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub business: Option<BusinessRef>,
 }
 
 /// What a line of the ledger records. The grammar is the
@@ -1075,6 +1113,7 @@ impl TableStore {
             carried_by: None,
             carried_at_unix: None,
             photo: None,
+            business: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1194,6 +1233,7 @@ impl TableStore {
             carried_by: None,
             carried_at_unix: None,
             photo: Some(photo),
+            business: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1263,6 +1303,7 @@ impl TableStore {
             carried_by: None,
             carried_at_unix: None,
             photo: Some(photo),
+            business: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1277,6 +1318,227 @@ impl TableStore {
         );
         self.save(&file)?;
         Ok(case)
+    }
+
+    /// Bring a directory comment before the Table
+    /// (BUSINESS-DIRECTORY.md §5): the photo road's shape for
+    /// the directory. The case carries `message_id` = the
+    /// comment's namespaced id (DIRECTORY_ID_BASE + its
+    /// number), `kind: BusinessComment`, the `business`
+    /// payload that names the comment on its business, and
+    /// `place_id` = the business's anchor place — so place-born
+    /// case birth, chapters, and trusteeship work exactly as
+    /// they do for place content. The routes resolve the
+    /// comment in the directory store (never in Talk) and pass
+    /// its author and words for the snapshot. One open case may
+    /// stand on one comment.
+    #[allow(clippy::too_many_arguments)]
+    pub fn flag_business(
+        &self,
+        message_id: u64,
+        from: &str,
+        body: &str,
+        flagged_by: &str,
+        business: BusinessRef,
+        place_id: Option<&str>,
+        trustee: bool,
+        now: u64,
+    ) -> AppResult<Case> {
+        require_name(from, "Author")?;
+        require_name(flagged_by, "Flagger")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        if file
+            .cases
+            .iter()
+            .any(|case| case.message_id == message_id && case.status == CaseStatus::Open)
+        {
+            return Err("Those words are already before the Table".to_string());
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id,
+            from: from.to_string(),
+            body: body.to_string(),
+            flagged_by: flagged_by.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind: CaseKind::BusinessComment,
+            category: None,
+            content_hash: None,
+            quarantined: false,
+            cited: Vec::new(),
+            panel: None,
+            appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: None,
+            place_id: place_id.map(str::to_string),
+            trustee: trustee && place_id.is_some(),
+            carried_by: None,
+            carried_at_unix: None,
+            photo: None,
+            business: Some(business),
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger(&mut file, LedgerKind::CaseOpened, id, flagged_by, None, now);
+        self.save(&file)?;
+        Ok(case)
+    }
+
+    /// Bring a directory comment before the Hunt
+    /// (BUSINESS-DIRECTORY.md §5): `hunt_flag_in_place` with the
+    /// business payload carried — the case stands as a Hunt
+    /// case (its card carries the words' hash and its lane,
+    /// never the words), and the payload is what the verdict's
+    /// execution branch reads to find the comment again. An
+    /// ordinary business case already open is escalated in
+    /// place, its payload untouched. The quarantine itself —
+    /// the directory store's hold and the author's freeze — is
+    /// the routes' step, as it is for Talk words.
+    #[allow(clippy::too_many_arguments)]
+    pub fn flag_business_hunt(
+        &self,
+        message_id: u64,
+        from: &str,
+        body: &str,
+        actor: &str,
+        category: HuntCategory,
+        duty: bool,
+        business: BusinessRef,
+        place_id: Option<&str>,
+        trustee: bool,
+        now: u64,
+    ) -> AppResult<HuntOutcome> {
+        require_name(from, "Author")?;
+        require_name(actor, "Caller")?;
+        let hash = content_hash(body);
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let open_index = file
+            .cases
+            .iter()
+            .position(|case| case.message_id == message_id && case.status == CaseStatus::Open);
+        if let Some(index) = open_index {
+            if file.cases[index].kind == CaseKind::Hunt {
+                return Err("Those words are already before the Hunt".to_string());
+            }
+            let case = &mut file.cases[index];
+            case.kind = CaseKind::Hunt;
+            case.category = Some(category);
+            case.content_hash = Some(hash.clone());
+            case.body.clear();
+            let quarantined_now = duty && !case.quarantined;
+            if quarantined_now {
+                case.quarantined = true;
+                case.quarantined_at_unix = Some(now);
+            }
+            let case = case.clone();
+            if quarantined_now {
+                seal_evidence(&mut file, case.id, actor, now);
+            }
+            append_ledger_hunt(
+                &mut file,
+                LedgerKind::HuntEscalation,
+                case.id,
+                actor,
+                category,
+                &hash,
+                now,
+            );
+            if quarantined_now {
+                append_ledger_hunt(
+                    &mut file,
+                    LedgerKind::HuntQuarantine,
+                    case.id,
+                    actor,
+                    category,
+                    &hash,
+                    now,
+                );
+            }
+            self.save(&file)?;
+            return Ok(HuntOutcome {
+                case,
+                opened: false,
+                escalated: true,
+                quarantined_now,
+            });
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id,
+            from: from.to_string(),
+            body: String::new(),
+            flagged_by: actor.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind: CaseKind::Hunt,
+            category: Some(category),
+            content_hash: Some(hash.clone()),
+            quarantined: duty,
+            cited: Vec::new(),
+            panel: None,
+            appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: if duty { Some(now) } else { None },
+            place_id: place_id.map(str::to_string),
+            trustee: trustee && place_id.is_some(),
+            carried_by: None,
+            carried_at_unix: None,
+            photo: None,
+            business: Some(business),
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger_hunt(
+            &mut file,
+            LedgerKind::CaseOpened,
+            id,
+            actor,
+            category,
+            &hash,
+            now,
+        );
+        if duty {
+            append_ledger_hunt(
+                &mut file,
+                LedgerKind::HuntQuarantine,
+                id,
+                actor,
+                category,
+                &hash,
+                now,
+            );
+            seal_evidence(&mut file, id, actor, now);
+        }
+        self.save(&file)?;
+        Ok(HuntOutcome {
+            case,
+            opened: true,
+            escalated: false,
+            quarantined_now: duty,
+        })
     }
 
     /// Bring a conduct case AS A CASE OF A PLACE: a place's
@@ -1419,6 +1681,7 @@ impl TableStore {
             carried_by: None,
             carried_at_unix: None,
             photo: None,
+            business: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1600,6 +1863,7 @@ impl TableStore {
             carried_by: None,
             carried_at_unix: None,
             photo: None,
+            business: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -3877,6 +4141,30 @@ mod tests {
     }
 
     // ---- Appeals ----
+
+    #[test]
+    fn a_case_written_before_business_cases_loads_unchanged() {
+        // The photo precedent's law, carried to the directory:
+        // a case JSON with no `business` field loads as an
+        // ordinary case with no business standing on it
+        // (BUSINESS-DIRECTORY.md §5).
+        let spoken = r#"{"id":7,"message_id":42,"from":"dame","body":"Words that will be judged.","flagged_by":"knight","status":"open","votes":[],"opened_at_unix":100}"#;
+        let case: Case = serde_json::from_str(spoken).expect("legacy case loads");
+        assert_eq!(case.kind, CaseKind::Ordinary);
+        assert_eq!(case.business, None);
+        // And the new kind speaks its own word on the wire.
+        let business = BusinessRef {
+            biz_id: "biz:US:FL:1".to_string(),
+            post_id: "post-1".to_string(),
+            comment_no: 3,
+        };
+        let mut case = case.clone();
+        case.kind = CaseKind::BusinessComment;
+        case.business = Some(business);
+        let written = serde_json::to_value(&case).expect("case writes");
+        assert_eq!(written["kind"], "business_comment");
+        assert_eq!(written["business"]["comment_no"], 3);
+    }
 
     fn removed_case(store: &TableStore) -> Case {
         store.set_seat("knight", true).unwrap();

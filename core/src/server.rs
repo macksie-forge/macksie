@@ -276,6 +276,19 @@ pub(crate) struct AppState {
     /// roads then answer one plain sentence and nothing else
     /// is affected.
     pub(crate) places_tree: Option<Arc<std::sync::RwLock<crate::places::WorldTree>>>,
+    /// The Business Directory's community store (see
+    /// `crate::directory`): which Plaza topic carries each
+    /// business's thread, and each comment's bridge record —
+    /// resting in `directory.json` beside the other stores.
+    pub(crate) directory: crate::directory::DirectoryStore,
+    /// The business packs, loaded at bind from
+    /// `CoreConfig::business_packs_dir` and held read-only:
+    /// every record the shelf holds, indexed by id, by anchor
+    /// place (ancestors included), and by name. `None` when the
+    /// directory is not shelved on this house: the directory
+    /// roads then answer one plain sentence and nothing else is
+    /// affected.
+    pub(crate) directory_index: Option<Arc<crate::directory::BusinessIndex>>,
     /// The Scroll's raised hands (see `crate::places`): the
     /// Core's five-minute cache of the entrance's per-place
     /// hand counts, read by the places tree and room roads.
@@ -466,6 +479,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load places store: {error}"))?;
     let place_petitions = crate::places::load_place_petitions_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load place petitions store: {error}"))?;
+    let directory = crate::directory::load_directory_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load directory store: {error}"))?;
     let chapters = crate::chapters::load_chapters_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load chapters store: {error}"))?;
     let market = crate::market::load_market_store(state_dir.as_deref())
@@ -525,6 +540,41 @@ pub async fn bind(
         .as_ref()
         .map(|tree| tree.pack_version.clone())
         .unwrap_or_default();
+    // The business packs load read-only, with the World Pack's
+    // discipline: never failing the bind. A missing or
+    // unreadable shelf means the directory is not shelved on
+    // this house, said plainly in the log. The records hang on
+    // the place tree, so the tree — when it stands — is read
+    // for the ancestor indexing.
+    let directory_index = match config.business_packs_dir.as_deref() {
+        Some(packs_dir) => {
+            match crate::directory::BusinessIndex::load_dir(
+                std::path::Path::new(packs_dir),
+                places_tree.as_ref(),
+            ) {
+                Ok(index) => {
+                    eprintln!(
+                        "directory: the business directory is shelved here — {} businesses from {}",
+                        index.len(),
+                        packs_dir
+                    );
+                    Some(Arc::new(index))
+                }
+                Err(error) => {
+                    eprintln!(
+                        "directory: the business packs at {packs_dir} could not be read ({error}) — the directory is not shelved on this house"
+                    );
+                    None
+                }
+            }
+        }
+        None => {
+            eprintln!(
+                "directory: no business packs are configured — the directory is not shelved on this house"
+            );
+            None
+        }
+    };
     let places_tree = places_tree.map(|tree| Arc::new(std::sync::RwLock::new(tree)));
     place_petitions
         .write_overlay_beside(&places_pack_version)
@@ -666,6 +716,8 @@ pub async fn bind(
         teddy,
         kart_store_path,
         places_tree,
+        directory,
+        directory_index,
         livekit,
         livekit_relay,
         entrance_base_url,
@@ -990,6 +1042,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::planner::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
         .merge(routes::places::router(state.clone()))
+        .merge(routes::directory::router(state.clone()))
         .merge(routes::market::router(state.clone()))
         .merge(routes::wall::router(state.clone()))
         .merge(routes::teddy::router(state.clone()))
@@ -1313,6 +1366,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/places/declare"
             | "/api/v1/places/petitions"
             | "/api/v1/places/petitions/decide"
+            | "/api/v1/directory/coverage"
+            | "/api/v1/directory/search"
             | "/api/v1/market/storage/offers"
             | "/api/v1/market/storage/offers/mine"
             | "/api/v1/market/storage/contracts"
@@ -1435,6 +1490,8 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/benevolence/gifts/")
         || path.starts_with("/api/v1/benevolence/hearths/")
         || path.starts_with("/api/v1/places/")
+        || path.starts_with("/api/v1/directory/places/")
+        || path.starts_with("/api/v1/directory/businesses/")
         || path.starts_with("/api/v1/market/storage/contracts/")
         || path.starts_with("/api/v1/market/compute/jobs/")
         || path.starts_with("/api/v1/planner/items/")
@@ -1530,6 +1587,18 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   rest of the places (the decide road is additionally
 ///   seat-gated inside its handler), so these routes carry
 ///   their own credential too. Both paths are exact.
+/// - `/api/v1/directory/coverage`, `/api/v1/directory/search`,
+///   and the roads under `/api/v1/directory/places/` and
+///   `/api/v1/directory/businesses/` — the Commons Business
+///   Directory (BUSINESS-DIRECTORY.md §6): every handler
+///   resolves the member from the accounts access token and
+///   acts only as that member (see `routes::directory`), so
+///   these routes carry their own credential too. The coverage
+///   and search paths are exact; the place, page, comment, and
+///   mark roads ride the two prefixes because the place id and
+///   the business id are part of them — everything under those
+///   prefixes still lands in the directory handlers and still
+///   needs a member session.
 /// - `/api/v1/houses`, `/api/v1/ledger`, `/api/v1/ledger/invoices`,
 ///   and `/api/v1/library/versions` — the Houses, the Ledger, and
 ///   the Workbench versions (W3): every handler resolves the
@@ -2051,6 +2120,11 @@ mod tests {
             )
             .expect("test market store"),
             places_tree: None,
+            directory: crate::directory::DirectoryStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-directory-test-{suffix}.json")),
+            )
+            .expect("test directory store"),
+            directory_index: None,
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
@@ -2576,6 +2650,12 @@ mod tests {
             "/api/v1/places/petitions/decide",
             "/api/v1/places/pl:US:FL:Okaloosa:4152311",
             "/api/v1/places/pl:US:FL:Okaloosa:4152311/board",
+            "/api/v1/directory/coverage",
+            "/api/v1/directory/search",
+            "/api/v1/directory/places/pl:US:FL:Okaloosa:4152311",
+            "/api/v1/directory/businesses/biz:US:FL:1",
+            "/api/v1/directory/businesses/biz:US:FL:1/comments",
+            "/api/v1/directory/businesses/biz:US:FL:1/comments/some-post-id/mark",
             "/api/v1/market/storage/offers",
             "/api/v1/market/storage/offers/mine",
             "/api/v1/market/storage/contracts",
@@ -2641,6 +2721,12 @@ mod tests {
             "/api/v1/talk/call/ice/extra",
             "/api/v1/talk/call/icex",
             "/api/v1/boardsx",
+            "/api/v1/directory",
+            "/api/v1/directoryx",
+            "/api/v1/directory/coveragex",
+            "/api/v1/directory/search/extra",
+            "/api/v1/directory/placesx",
+            "/api/v1/directory/businessesx",
             "/api/v1/table/extra",
             "/api/v1/tablex",
             "/api/v1/table/seat/extra",

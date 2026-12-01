@@ -19,6 +19,7 @@ pub mod continuity;
 pub mod crypto;
 pub mod device;
 pub mod device_join;
+pub mod directory;
 pub mod door;
 pub mod error;
 pub mod event_delivery;

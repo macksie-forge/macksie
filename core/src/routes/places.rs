@@ -379,6 +379,18 @@ fn room_json(
                 "topic_id": activation.as_ref().and_then(|record| record.board_topic_id.clone()),
             },
             "benevolence": benevolence,
+            // The directory's count (BUSINESS-DIRECTORY.md §6):
+            // the place subtree's true pack count, 0 when the
+            // directory is not shelved — the full list lives on
+            // the directory's own road, as the chapter's whole
+            // reading lives on its own surfaces.
+            "businesses": {
+                "count": state
+                    .directory_index
+                    .as_ref()
+                    .map(|index| index.count_under(place_id))
+                    .unwrap_or(0),
+            },
             "table_chapter": table_chapter_words,
             "topic_boards": [],
             "ledger_window": { "entries": ledger_window.len() },

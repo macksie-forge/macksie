@@ -406,7 +406,17 @@ async fn table_state(
         "duty": state.accounts.hunt_duty_roster(),
         "cases": cases,
         "ledger": ledger,
-        "marks": state.table.marks_view(&member).map_err(store_error)?,
+        // The directory's marks never render here (§5's one
+        // containment edit): a directory comment's namespaced
+        // id is not a Talk message, and its marks render on
+        // the directory's own surface via counts_for.
+        "marks": state
+            .table
+            .marks_view(&member)
+            .map_err(store_error)?
+            .into_iter()
+            .filter(|view| view.message_id < crate::directory::DIRECTORY_ID_BASE)
+            .collect::<Vec<_>>(),
         "accounting": accounting,
     })))
 }
@@ -583,6 +593,40 @@ async fn cast_vote(
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     match outcome.decided {
+        Some(verdict) if outcome.case.business.is_some() => {
+            // A directory comment's verdict executes on the
+            // directory store (BUSINESS-DIRECTORY.md §5) — never
+            // on Talk (the case's message_id is the comment's
+            // namespaced id; no Talk message stands under it).
+            // Remove takes the comment out of every read,
+            // preserved in the directory record; a Hunt
+            // removal is the account judgment besides, as it is
+            // for Talk words. Keep on a quarantined comment
+            // lifts the directory hold and the freeze the
+            // quarantine set, with the words' restoration.
+            let business = outcome.case.business.clone().expect("business case");
+            if verdict == Verdict::Remove {
+                state
+                    .directory
+                    .apply_verdict(&business.post_id, false)
+                    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+                if outcome.case.kind == CaseKind::Hunt {
+                    state
+                        .accounts
+                        .set_banned(&outcome.case.from, outcome.case.id, now)
+                        .map_err(fail_account)?;
+                }
+            } else if outcome.case.quarantined {
+                state
+                    .directory
+                    .apply_verdict(&business.post_id, true)
+                    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+                state
+                    .accounts
+                    .clear_frozen_for_case(&outcome.case.from, outcome.case.id, now)
+                    .map_err(fail_account)?;
+            }
+        }
         Some(verdict) if outcome.case.photo.is_some() => {
             // A photo case's verdict executes on the teddy
             // gate record (TEDDY-QUEST.md §4.2), in this same
@@ -1023,6 +1067,29 @@ async fn cast_appeal_vote(
                 // the standing appeal road does not re-set it —
                 // a fresh demotion case is the road back, with
                 // its citations. Nothing executes here.
+            }
+            _ if outcome.case.business.is_some() => {
+                // A directory comment's appeal restore stands
+                // its words again in the directory store —
+                // never in Talk, where no message stands under
+                // the comment's namespaced id — and a Hunt
+                // case's restore lifts the ban and freeze its
+                // case set, as it does for Talk words.
+                let business = outcome.case.business.clone().expect("business case");
+                state
+                    .directory
+                    .restore_comment(&business.post_id)
+                    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+                if outcome.case.kind == CaseKind::Hunt {
+                    state
+                        .accounts
+                        .clear_banned_for_case(&outcome.case.from, outcome.case.id, now)
+                        .map_err(fail_account)?;
+                    state
+                        .accounts
+                        .clear_frozen_for_case(&outcome.case.from, outcome.case.id, now)
+                        .map_err(fail_account)?;
+                }
             }
             _ => {
                 state
