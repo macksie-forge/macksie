@@ -1,46 +1,68 @@
 :root {
-  /* ── Macksie canonical tokens — mirror of frontend/src/styles/tokens.css ── */
-  /* Visual contract: docs/MACKSIE_FINAL_VISION_V1.md                          */
+  /* ── Macksie canonical tokens — the Midnight Garden (DESIGN.md, 2026-12-01) ──
+   * ONE visual system for the website, the desktop app and Android. The
+   * Garden values stand here; legacy variable names (--gold, --panel,
+   * --text…) are kept as handles so every existing rule keeps working —
+   * --gold's VALUE is the iris accent now, exactly as on the web. */
 
-  /* canvas */
-  --bg:        #050606;   /* base black */
-  --panel:     #0b0d0d;   /* raised panel */
-  --panel-2:   #141412;   /* double-raised */
+  /* the Garden tokens */
+  --bg:        #0E1220;   /* the midnight ground */
+  --surface:   #171D30;   /* cards, panels, inputs */
+  --surface2:  #1F2740;   /* raised surface, hover */
+  --surface-2: var(--surface2);  /* legacy alias (Portrait / Library faces) */
+  --line:      #2E3852;   /* hairline borders */
+  --ink:       #F7F5FF;   /* primary text */
+  --dim:       #B9BED6;   /* secondary text */
+  --ink-dim:   var(--dim);       /* legacy alias */
+  --faint:     #7C84A3;   /* labels, quiet text */
+  --gold:      #B79CFF;   /* THE ACCENT — iris (legacy name, Garden value) */
+  --gold2:     #E4D9FF;   /* the accent at reading brightness */
+  --accent:    var(--gold);
+  --accent-bright: var(--gold2);
+  --err:       #FF8A93;   /* error words and marks */
+  --text-on-accent: #17102B;
+  --wing: linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A);
 
-  /* gold — the color of the neon. only primary action color */
-  --gold:      #f5b916;
-  --gold-dim:  rgba(245, 185, 22, 0.25);   /* hairline borders */
-  --gold-mid:  rgba(245, 185, 22, 0.58);   /* stronger borders */
-  --gold-bright: #ffd44a;                  /* hover / focus */
-
-  /* text */
-  --text:      #eee4ca;   /* warm parchment */
-  --text-dim:  #8d8674;   /* muted / secondary */
-  --text-faint:#5a5248;   /* very dim labels */
-  --paper-ink: #17140e;   /* text on light */
+  /* shell aliases — the same Garden values under the shell's old names */
+  --panel:     var(--surface);
+  --panel-2:   var(--surface2);
+  --gold-dim:  rgba(183, 156, 255, 0.25);   /* hairline borders */
+  --gold-mid:  rgba(183, 156, 255, 0.58);   /* stronger borders */
+  --gold-bright: var(--gold2);              /* hover / focus */
+  --text:      var(--ink);
+  --text-dim:  var(--dim);
+  --text-faint: var(--faint);
+  --paper-ink: var(--text-on-accent);   /* text on the accent / the gradient */
 
   /* state — always paired with plain-language text */
   --green:     #68d477;
   --green-bg:  rgba(104, 212, 119, 0.08);
-  --amber:     #dc922a;
-  --amber-bg:  rgba(220, 146, 42, 0.08);
-  --red:       #b7594b;
-  --red-bg:    rgba(183, 89, 75, 0.08);
+  --amber:     #FFC98A;   /* the wing gradient's peach stop */
+  --amber-bg:  rgba(255, 201, 138, 0.08);
+  --red:       var(--err);
+  --red-bg:    rgba(255, 138, 147, 0.08);
+  --blue:      #8FD0FF;   /* the wing gradient's sky stop */
+  --blue-bg:   rgba(143, 208, 255, 0.08);
 
   /* borders — legacy aliases kept for class compat */
-  --border:    var(--gold-dim);
+  --border:    var(--line);
   --border-2:  var(--gold-mid);
 
-  /* typography */
-  --font-mono: "IBM Plex Mono", "Roboto Mono", "DejaVu Sans Mono", ui-monospace, monospace;
-  /* mirrors --m-serif in frontend/src/styles/tokens.css. This used to point at
-     itself, which made every `font:` shorthand using it invalid at
-     computed-value time — ward titles and sigils silently fell back to 14px. */
+  /* typography — Georgia for display, sans for body/UI, mono for
+     numbers, codes and tallies only */
   --font-serif: Georgia, "Times New Roman", serif;
-  --font-sans:  Inter, ui-sans-serif, system-ui, sans-serif;
+  --serif: var(--font-serif);
+  --font-sans:  Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "IBM Plex Mono", monospace;
+  --mono: var(--font-mono);
 
-  /* geometry */
-  --radius: 4px;
+  /* geometry — the Garden scale: cards 16–20px, inputs 12px, buttons 999px */
+  --radius: 18px;
+  --radius-input: 12px;
+
+  /* motion — the Garden timing */
+  --ease: cubic-bezier(.22,.61,.21,1);
 
   /* shell — the frameless chrome Macksie draws for itself */
   --systembar-h: 46px;
@@ -59,10 +81,15 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -12%, rgba(183, 156, 255, 0.08), transparent 70%),
+    radial-gradient(ellipse 90% 55% at 50% 112%, rgba(242, 167, 195, 0.07), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
-  /* Monospace is the default — protocol data, labels, addresses per spec */
-  font-family: var(--font-mono);
+  /* Sans is the default — Inter where present, a clean system stack
+     otherwise. Monospace is for numbers, codes and tallies only. */
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -90,7 +117,7 @@ a {
 /* Even the scrollbars belong to the keep. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3a3520 transparent;
+  scrollbar-color: #2E3852 transparent;
 }
 
 *::-webkit-scrollbar {
@@ -103,7 +130,7 @@ a {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #322d1c;
+  background: #2E3852;
   border: 2px solid transparent;
   background-clip: content-box;
   border-radius: 999px;
@@ -128,7 +155,7 @@ a:hover {
   gap: 16px;
   padding: 0 14px;
   border-bottom: 1px solid var(--gold-dim);
-  background: linear-gradient(180deg, #0d0e0c, #070807);
+  background: linear-gradient(180deg, #171D30, #0E1220);
   z-index: 20;
   /* the whole bar is the window handle — child controls opt back out */
   -webkit-app-region: drag;
@@ -142,13 +169,6 @@ a:hover {
 
 .sigil-smiley {
   color: var(--gold);
-  /* the neon hums */
-  animation: neon-hum 4.5s ease-in-out infinite;
-}
-
-@keyframes neon-hum {
-  0%, 100% { opacity: 0.82; filter: drop-shadow(0 0 1px rgba(245, 185, 22, 0.3)); }
-  50%      { opacity: 1;    filter: drop-shadow(0 0 5px rgba(245, 185, 22, 0.55)); }
 }
 
 /* Desktop search: the wide field from the concept art. It is a button, not an
@@ -159,15 +179,15 @@ a:hover {
   gap: 10px;
   width: min(560px, 46vw);
   padding: 7px 12px;
-  border: 1px solid #332d1a;
+  border: 1px solid #2E3852;
   border-radius: 999px;
-  background: #0a0b0a;
+  background: #0E1220;
   color: var(--text-faint);
-  font: 11px var(--font-mono);
+  font: 11px var(--font-sans);
   letter-spacing: 0.04em;
   text-align: left;
   cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), color 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .global-search:hover,
@@ -191,10 +211,10 @@ a:hover {
 
 .global-search kbd {
   padding: 1px 6px;
-  border: 1px solid #3b3320;
+  border: 1px solid #2E3852;
   border-radius: 3px;
   color: var(--text-faint);
-  font: 10px var(--font-mono);
+  font: 10px var(--font-sans);
 }
 
 .system-ward {
@@ -240,7 +260,7 @@ a:hover {
   display: grid;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-faint);
   font-size: 13px;
@@ -256,7 +276,7 @@ a:hover {
 .sys-quit:hover,
 .sys-quit:focus-visible {
   color: var(--red);
-  border-color: rgba(183, 89, 75, 0.5);
+  border-color: rgba(255, 138, 147, 0.5);
 }
 
 .brand {
@@ -301,13 +321,13 @@ a:hover {
 .core-pill[data-state="ok"] {
   background: var(--green-bg);
   color: var(--green);
-  border-color: #2a5a2a;
+  border-color: #2E5A3C;
 }
 
 .core-pill[data-state="error"] {
   background: var(--red-bg);
   color: var(--red);
-  border-color: #5a2a2a;
+  border-color: #6E3540;
 }
 
 .core-pill[data-state="unknown"] {
@@ -417,7 +437,7 @@ h2.section-title .count {
 .badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -500,11 +520,11 @@ h2.section-title .count {
 /* ---------- buttons / forms ---------- */
 
 .btn {
-  background: var(--panel-2);
+  background: transparent;
   color: var(--text);
-  border: 1px solid var(--border-2);
-  border-radius: 6px;
-  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -521,18 +541,20 @@ h2.section-title .count {
 }
 
 .btn.primary {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: #090909;
+  background: var(--wing);
+  border-color: transparent;
+  color: var(--text-on-accent);
+  font-weight: 700;
 }
 
 .btn.primary:hover:not(:disabled) {
-  background: #ffd94a;
-  color: #090909;
+  background: var(--wing);
+  color: var(--text-on-accent);
+  filter: brightness(1.07);
 }
 
 .btn.danger {
-  border-color: #5a2a2a;
+  border-color: #6E3540;
   color: var(--red);
 }
 
@@ -550,9 +572,9 @@ input[type="text"],
 input[type="email"],
 textarea {
   width: 100%;
-  background: #0d0d0d;
+  background: var(--surface);
   border: 1px solid var(--border-2);
-  border-radius: 6px;
+  border-radius: var(--radius-input);
   color: var(--text);
   padding: 8px 10px;
   font-size: 13px;
@@ -561,7 +583,8 @@ textarea {
 
 input:focus,
 textarea:focus {
-  outline: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
   border-color: var(--gold);
 }
 
@@ -607,7 +630,7 @@ textarea {
   gap: 8px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 10px 12px;
   color: var(--text);
 }
@@ -640,18 +663,18 @@ textarea {
 
 .banner.warn {
   border-color: var(--gold-dim);
-  background: #141005;
+  background: #1F2740;
   color: var(--gold);
 }
 
 .banner.bad {
-  border-color: #5a2a2a;
+  border-color: #6E3540;
   background: var(--red-bg);
   color: var(--red);
 }
 
 .banner.ok {
-  border-color: #2a5a2a;
+  border-color: #2E5A3C;
   background: var(--green-bg);
   color: var(--green);
 }
@@ -668,10 +691,10 @@ textarea {
 }
 
 .toast {
-  background: #1c1c1c;
+  background: var(--surface2);
   border: 1px solid var(--gold-dim);
   border-left: 3px solid var(--gold);
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 10px 12px;
   font-size: 12px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
@@ -780,9 +803,9 @@ textarea {
 }
 
 .modal {
-  background: #161616;
+  background: var(--surface2);
   border: 1px solid var(--border-2);
-  border-radius: 10px;
+  border-radius: 18px;
   padding: 20px;
   max-width: 440px;
   width: 90%;
@@ -807,25 +830,13 @@ textarea {
 
 /* ---------- final sovereign shell ---------- */
 
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.22;
-  background-image:
-    linear-gradient(rgba(245, 185, 22, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 185, 22, 0.018) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
-
 .top-action {
   color: var(--text-faint);
   border: 0;
   border-left: 1px solid var(--border);
   background: transparent;
   padding-left: 14px;
-  font: 10px var(--font-mono);
+  font: 10px var(--font-sans);
   letter-spacing: 0.12em;
   cursor: pointer;
 }
@@ -848,7 +859,7 @@ body::before {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #070807;
+  background: #0E1220;
   border-right: 1px solid var(--gold-dim);
 }
 
@@ -866,9 +877,9 @@ body::before {
   padding: 8px 10px;
   margin-bottom: 1px;
   border-left: 2px solid transparent;
-  border-radius: 2px;
-  color: #9a9382;
-  transition: color 110ms ease, background 110ms ease;
+  border-radius: 10px;
+  color: #B9BED6;
+  transition: color 200ms cubic-bezier(.22,.61,.21,1), background 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .side-glyph {
@@ -906,7 +917,7 @@ body::before {
 .side-ward:hover {
   color: var(--text);
   text-decoration: none;
-  background: rgba(245, 185, 22, 0.05);
+  background: rgba(183, 156, 255, 0.05);
 }
 
 .side-ward:hover .side-glyph {
@@ -917,7 +928,7 @@ body::before {
   color: var(--gold);
   text-decoration: none;
   border-left-color: var(--gold);
-  background: linear-gradient(90deg, rgba(245, 185, 22, 0.14), transparent 82%);
+  background: linear-gradient(90deg, rgba(183, 156, 255, 0.14), transparent 82%);
 }
 
 .side-ward.active .side-glyph {
@@ -931,7 +942,7 @@ body::before {
 .ward-sidebar .rail-kin {
   margin-top: 8px;
   padding-top: 12px;
-  border-top: 1px solid #2f2918;
+  border-top: 1px solid #2E3852;
   border-radius: 0;
 }
 
@@ -942,7 +953,7 @@ body::before {
   gap: 10px;
   padding: 11px 12px;
   border-top: 1px solid var(--gold-dim);
-  background: #0a0b0a;
+  background: #0E1220;
 }
 
 .side-avatar {
@@ -1011,7 +1022,7 @@ body::before {
   inset: 0;
   background: rgba(3, 4, 3, 0.74);
   backdrop-filter: blur(3px);
-  animation: drawer-fade 160ms ease-out;
+  animation: drawer-fade 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .drawer-panel {
@@ -1022,10 +1033,10 @@ body::before {
   flex-direction: column;
   gap: 12px;
   padding: 16px 20px 20px;
-  background: linear-gradient(180deg, #0a0b0a, #060706);
+  background: linear-gradient(180deg, #0E1220, #0E1220);
   border-top: 1px solid var(--gold-mid);
   box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.66);
-  animation: drawer-rise 190ms cubic-bezier(0.22, 0.8, 0.3, 1);
+  animation: drawer-rise 210ms cubic-bezier(.22,.61,.21,1);
 }
 
 @keyframes drawer-fade {
@@ -1044,19 +1055,19 @@ body::before {
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #2f2918;
+  border-bottom: 1px solid #2E3852;
 }
 
 .drawer-all {
   color: var(--gold);
-  font: 10px var(--font-mono);
+  font: 10px var(--font-sans);
   letter-spacing: 0.16em;
 }
 
 .rail-label,
 .eyebrow {
-  color: #7d6a35;
-  font: 9px var(--font-mono);
+  color: #7C84A3;
+  font: 9px var(--font-sans);
   letter-spacing: 0.16em;
 }
 
@@ -1076,14 +1087,14 @@ body::before {
   justify-content: center;
   gap: 6px;
   padding: 10px 6px;
-  border: 1px solid #2c2718;
-  border-radius: 2px;
-  background: linear-gradient(160deg, #101110, #080908);
-  color: #b6ad97;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(160deg, #171D30, #0E1220);
+  color: #B9BED6;
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  transition: border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), color 200ms cubic-bezier(.22,.61,.21,1), box-shadow 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .rail-ward span {
@@ -1104,7 +1115,7 @@ body::before {
   color: var(--gold);
   text-decoration: none;
   border-color: var(--gold-mid);
-  box-shadow: 0 0 0 1px var(--gold-dim), 0 0 16px rgba(245, 185, 22, 0.13);
+  box-shadow: 0 0 0 1px var(--gold-dim), 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 
 .rail-ward.active span,
@@ -1117,9 +1128,9 @@ body::before {
   display: block;
   margin-top: 4px;
   padding: 10px 8px;
-  border-top: 1px solid #2f2918;
-  color: #8e8b80;
-  font: 9px var(--font-mono);
+  border-top: 1px solid #2E3852;
+  color: #B9BED6;
+  font: 9px var(--font-sans);
   letter-spacing: 0.14em;
 }
 
@@ -1143,7 +1154,7 @@ body::before {
 
 /* Wards are rooms you walk into, not documents that reload. */
 .page.ward-enter {
-  animation: ward-enter 210ms cubic-bezier(0.22, 0.8, 0.3, 1);
+  animation: ward-enter 210ms cubic-bezier(.22,.61,.21,1);
 }
 
 @keyframes ward-enter {
@@ -1157,7 +1168,7 @@ body::before {
   justify-content: space-between;
   gap: 24px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #4a3e1d;
+  border-bottom: 1px solid #2E3852;
   margin-bottom: 18px;
 }
 
@@ -1185,23 +1196,24 @@ body::before {
   align-items: center;
   gap: 12px;
   margin-bottom: 10px;
-  color: #887438;
-  font: 9px var(--font-mono);
+  color: #7C84A3;
+  font: 9px var(--font-sans);
   letter-spacing: 0.14em;
 }
 
 .module-search input {
   width: 100%;
-  padding: 9px 10px;
-  border: 1px solid #40371f;
-  border-radius: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
   color: var(--text);
-  background: #090a09;
-  font: 12px var(--font-mono);
+  background: var(--surface);
+  font: 13px var(--font-sans);
 }
 
 .module-search input:focus {
-  outline: 1px solid var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
   border-color: var(--gold);
 }
 
@@ -1222,11 +1234,11 @@ body::before {
   gap: 9px;
   padding: 22px 14px 14px;
   color: var(--text);
-  background: linear-gradient(160deg, #131311, #090a09 72%);
-  border: 1px solid #37301b;
-  border-radius: 2px;
+  background: linear-gradient(160deg, #171D30, #0E1220 72%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
   overflow: hidden;
-  transition: border-color 130ms ease, box-shadow 130ms ease, transform 130ms ease;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), box-shadow 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 /* the gold rises out of the floor when you reach for a ward */
@@ -1237,8 +1249,8 @@ body::before {
   height: 64px;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(ellipse at 50% 130%, rgba(245, 185, 22, 0.28), transparent 68%);
-  transition: opacity 130ms ease;
+  background: radial-gradient(ellipse at 50% 130%, rgba(183, 156, 255, 0.16), transparent 68%);
+  transition: opacity 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .module-card:hover,
@@ -1246,7 +1258,7 @@ body::before {
   text-decoration: none;
   transform: translateY(-2px);
   border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(245, 185, 22, 0.14), 0 0 22px rgba(245, 185, 22, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(183, 156, 255, 0.14), 0 12px 28px rgba(0, 0, 0, 0.35);
 }
 
 .module-card:hover::after,
@@ -1258,8 +1270,8 @@ body::before {
   position: absolute;
   top: 9px;
   left: 11px;
-  color: #66582c;
-  font: 9px var(--font-mono);
+  color: #7C84A3;
+  font: 9px var(--font-sans);
 }
 
 .module-sigil {
@@ -1268,7 +1280,6 @@ body::before {
   font-size: 32px;
   line-height: 1;
   opacity: 0.86;
-  text-shadow: 0 0 14px rgba(245, 185, 22, 0.22);
 }
 
 .module-card:hover .module-sigil {
@@ -1276,7 +1287,7 @@ body::before {
 }
 
 .module-name {
-  color: #f0e4c3;
+  color: #F7F5FF;
   font: 24px var(--font-serif);
   letter-spacing: 0.02em;
 }
@@ -1300,8 +1311,8 @@ body::before {
   gap: 30px;
   padding: 30px;
   margin-bottom: 12px;
-  border: 1px solid #39301b;
-  background: radial-gradient(circle at 18% 50%, rgba(245, 185, 22, 0.1), transparent 32%), #0b0c0b;
+  border: 1px solid #2E3852;
+  background: radial-gradient(circle at 18% 50%, rgba(183, 156, 255, 0.08), transparent 32%), var(--surface);
 }
 
 .ward-sigil {
@@ -1310,19 +1321,18 @@ body::before {
   line-height: 1;
   text-align: center;
   opacity: 0.82;
-  text-shadow: 0 0 34px rgba(245, 185, 22, 0.24);
 }
 
 .ward-stage h2 {
   color: var(--gold);
-  font: 12px var(--font-mono);
+  font: 12px var(--font-sans);
   letter-spacing: 0.16em;
 }
 
 .honest-note {
   max-width: 680px;
   color: var(--text-dim);
-  border-left: 2px solid #5b4b22;
+  border-left: 2px solid #2E3852;
   padding-left: 12px;
 }
 
@@ -1338,7 +1348,7 @@ body::before {
   display: none;
   grid-template-columns: repeat(5, 1fr);
   align-items: stretch;
-  background: linear-gradient(180deg, #0a0b0a, #040504);
+  background: linear-gradient(180deg, #0E1220, #0E1220);
   border-top: 1px solid var(--gold-mid);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
 }
@@ -1349,11 +1359,11 @@ body::before {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  color: #858278;
-  font: 9px var(--font-mono);
+  color: #B9BED6;
+  font: 9px var(--font-sans);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  transition: color 120ms ease;
+  transition: color 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .bottom-dock a span {
@@ -1379,7 +1389,6 @@ body::before {
   width: 34px;
   height: 2px;
   background: var(--gold);
-  box-shadow: 0 0 10px rgba(245, 185, 22, 0.7);
 }
 
 .bottom-dock a:not(.dock-mark) {
@@ -1394,15 +1403,15 @@ body::before {
   place-items: center;
   border: 1px solid var(--gold);
   border-radius: 50%;
-  color: #050505;
-  background: radial-gradient(circle at 50% 35%, var(--gold-bright), var(--gold) 70%);
-  box-shadow: 0 0 22px rgba(245, 185, 22, 0.35);
-  transition: box-shadow 140ms ease, transform 140ms ease;
+  color: var(--text-on-accent);
+  background: var(--wing);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .bottom-dock .dock-mark:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 34px rgba(245, 185, 22, 0.55);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
 }
 
 :focus-visible {
@@ -1516,7 +1525,7 @@ body::before {
   padding: 40px 32px 32px 32px;
   background:
     radial-gradient(ellipse at top left, var(--gold-dim) 0%, transparent 60%),
-    radial-gradient(ellipse at bottom right, rgba(245, 185, 22, 0.12) 0%, transparent 70%),
+    radial-gradient(ellipse at bottom right, rgba(183, 156, 255, 0.12) 0%, transparent 70%),
     var(--bg);
   border-bottom: 1px solid var(--gold-dim);
   overflow: hidden;
@@ -1526,8 +1535,6 @@ body::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image:
-    repeating-linear-gradient(45deg, transparent 0 24px, rgba(245, 185, 22, 0.02) 24px 25px);
   pointer-events: none;
 }
 
@@ -1543,7 +1550,6 @@ body::before {
   line-height: 1;
   color: var(--gold);
   margin-bottom: 12px;
-  text-shadow: 0 0 24px rgba(245, 185, 22, 0.35);
 }
 
 .portrait-hero .page-title {
@@ -1633,20 +1639,20 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition: transform 200ms cubic-bezier(.22,.61,.21,1), border-color 200ms cubic-bezier(.22,.61,.21,1), box-shadow 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .portrait-frame:hover {
   transform: translateY(-2px);
   border-color: var(--gold-bright);
-  box-shadow: 0 8px 20px rgba(245, 185, 22, 0.15);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 .portrait-frame svg {
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 2px;
+  border-radius: 10px;
 }
 
 .portrait-frame-label {
@@ -1708,7 +1714,7 @@ body::before {
   text-align: center;
 }
 
-.the-neon { /* it hums */ }
+.garden-dress { /* the butterfly dress stands at the end of this file */ }
 
 /* ==================================================================== *
  *  FORETOLD DOORS
@@ -1737,8 +1743,7 @@ body::before {
 .foretold-sigil {
   font-size: clamp(4rem, 12vw, 7.5rem);
   line-height: 1;
-  color: var(--macksie-gold, #d49a3c);
-  text-shadow: 0 0 42px rgba(212, 154, 60, 0.45);
+  color: var(--macksie-gold, #B79CFF);
   margin-bottom: 1.6rem;
 }
 
@@ -1747,7 +1752,7 @@ body::before {
   font-size: clamp(2.6rem, 7vw, 4rem);
   font-weight: 600;
   line-height: 1.05;
-  color: var(--macksie-parchment, #f4e8d0);
+  color: var(--macksie-parchment, #F7F5FF);
   margin: 0 0 1rem;
 }
 
@@ -1755,18 +1760,18 @@ body::before {
   font-family: var(--macksie-sans, system-ui, sans-serif);
   font-size: clamp(1rem, 2.2vw, 1.15rem);
   line-height: 1.6;
-  color: var(--macksie-ink, #e8dcbf);
+  color: var(--macksie-ink, #F7F5FF);
   max-width: 46ch;
   margin: 0 0 1.4rem;
 }
 
 /* Honest state, stated rather than implied. */
 .foretold-state {
-  font-family: var(--macksie-mono, monospace);
+  font-family: var(--macksie-sans, system-ui, sans-serif);
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--macksie-ink-faint, #6e6450);
+  color: var(--macksie-ink-faint, #7C84A3);
   margin: 0 0 2.4rem;
 }
 
@@ -1778,14 +1783,14 @@ body::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .foretold-sigil { text-shadow: 0 0 20px rgba(212, 154, 60, 0.3); }
+  .foretold-sigil { text-shadow: none; }
 }
 
 .foretold-soon {
-  font-family: var(--macksie-mono, monospace);
+  font-family: var(--macksie-sans, system-ui, sans-serif);
   font-size: 0.72rem;
   letter-spacing: 0.06em;
-  color: var(--macksie-ink-faint, #6e6450);
+  color: var(--macksie-ink-faint, #7C84A3);
   align-self: center;
 }
 
@@ -1811,8 +1816,7 @@ body::before {
 .kingdom-sigil {
   font-size: clamp(4rem, 12vw, 7.5rem);
   line-height: 1;
-  color: var(--macksie-gold, #d49a3c);
-  text-shadow: 0 0 42px rgba(212, 154, 60, 0.45);
+  color: var(--macksie-gold, #B79CFF);
   margin-bottom: 1.6rem;
 }
 
@@ -1821,7 +1825,7 @@ body::before {
   font-size: clamp(2.6rem, 7vw, 4rem);
   font-weight: 600;
   line-height: 1.05;
-  color: var(--macksie-parchment, #f4e8d0);
+  color: var(--macksie-parchment, #F7F5FF);
   margin: 0 0 1rem;
 }
 
@@ -1829,7 +1833,7 @@ body::before {
   font-family: var(--macksie-sans, system-ui, sans-serif);
   font-size: clamp(1rem, 2.2vw, 1.15rem);
   line-height: 1.6;
-  color: var(--macksie-ink, #e8dcbf);
+  color: var(--macksie-ink, #F7F5FF);
   max-width: 46ch;
   margin: 0 0 1.4rem;
 }
@@ -1867,7 +1871,7 @@ body::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kingdom-sigil { text-shadow: 0 0 20px rgba(212, 154, 60, 0.3); }
+  .kingdom-sigil { text-shadow: none; }
   .loader-inline { animation: none; }
 }
 
@@ -1929,12 +1933,12 @@ body::before {
   color: var(--text);
   font: inherit;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), background 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .plaza-topic-card:hover {
   border-color: var(--gold-mid);
-  background: rgba(245, 185, 22, 0.04);
+  background: rgba(183, 156, 255, 0.04);
   text-decoration: none;
 }
 
@@ -1981,7 +1985,7 @@ body::before {
   color: var(--text);
   font: inherit;
   cursor: pointer;
-  transition: border-color 120ms ease;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1);
 }
 
 .plaza-post-card:hover {
@@ -2024,7 +2028,7 @@ body::before {
   font-family: var(--font-mono);
 }
 
-/* Comment threads — nested lists with gold hairline on the left so the
+/* Comment threads — nested lists with an iris hairline on the left so the
    reader can see the conversation shape at a glance. */
 
 .plaza-comment-thread {
@@ -2113,7 +2117,7 @@ body::before {
   background: var(--panel-2);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-input);
   font-size: 14px;
   font-family: var(--font-sans);
   margin-bottom: 8px;
@@ -2121,7 +2125,8 @@ body::before {
 }
 
 .plaza-compose-panel select:focus {
-  outline: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
   border-color: var(--gold-mid);
 }
 
@@ -2134,6 +2139,49 @@ body::before {
 }
 
 /* Stage 2 Library faces: picture frames hold real thumbnails now. */
-.lib-thumb { display:flex; align-items:center; justify-content:center; min-height:90px; background: var(--surface-2, #141416); overflow:hidden; }
+.lib-thumb { display:flex; align-items:center; justify-content:center; min-height:90px; background: var(--surface-2, #1F2740); overflow:hidden; }
 .lib-thumb-img { width:100%; height:120px; object-fit:cover; display:block; }
 .lib-thumb-name { font-size:12px; opacity:.75; padding:8px; text-align:center; word-break:break-all; }
+
+/* ---------- Midnight Garden: the butterfly dress ----------
+ * The base dress only (DESIGN.md density law): one butterfly beside the
+ * page title, .bfly-rule dividers (hairline–butterfly–hairline) available
+ * for at most two places per view, the wing gradient on primary buttons
+ * (above). Decorative butterflies are aria-hidden in markup and never
+ * take pointer events. */
+.bfly {
+  display: inline-block;
+  pointer-events: none;
+}
+.module-head .page-title,
+.portrait-hero .page-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.module-head .page-title::before,
+.portrait-hero .page-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27wg%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%238FD0FF%27%2F%3E%3Cstop%20offset%3D%27.45%27%20stop-color%3D%27%23B79CFF%27%2F%3E%3Cstop%20offset%3D%27.8%27%20stop-color%3D%27%23F2A7C3%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23FFC98A%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%27url%28%23wg%29%27%3E%3Cpath%20d%3D%27M47%2042C33%2016%2010%2010%206%2026c-3%2013%2014%2020%2041%2024Z%27%2F%3E%3Cpath%20d%3D%27M47%2056C29%2054%2012%2060%2014%2072c2%2011%2022%2010%2033-4Z%27%2F%3E%3Cpath%20d%3D%27M53%2042c14-26%2037-32%2041-16%203%2013-14%2020-41%2024Z%27%2F%3E%3Cpath%20d%3D%27M53%2056c18-2%2035%204%2033%2016-2%2011-22%2010-33-4Z%27%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%2750%27%20cy%3D%2754%27%20rx%3D%273.4%27%20ry%3D%2717%27%20fill%3D%27%234A3F75%27%2F%3E%3Cpath%20d%3D%27M48%2038C44%2028%2038%2022%2031%2019M52%2038c4-10%2010-16%2017-19%27%20stroke%3D%27%234A3F75%27%20stroke-width%3D%272.4%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+}
+.bfly-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+.bfly-rule::before,
+.bfly-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.bfly-rule .bfly {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}

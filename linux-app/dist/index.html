@@ -7,13 +7,14 @@
     <title>Macksie — Manor</title>
     <!-- The shared palette comes first so styles.css can override it where
          the desktop shell needs to. One source of truth for the landing
-         page, this app, the ward sites, and the game sites — see
-         art/MACKSIE_SHARED_PALETTE.md. -->
+         page, this app, the ward sites, and the game sites: the Midnight
+         Garden (DESIGN.md, 2026-12-01). -->
     <link rel="stylesheet" href="shared/palette.css" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="bigpicture.css" />
   </head>
   <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FD0FF"/><stop offset=".45" stop-color="#B79CFF"/><stop offset=".8" stop-color="#F2A7C3"/><stop offset="1" stop-color="#FFC98A"/></linearGradient></defs></svg>
     <!-- The system bar. There is no window chrome behind it: this IS the
          chrome, and it is also the drag region for the frameless window. -->
     <header class="systembar" data-tauri-drag-region>
@@ -41,6 +42,7 @@
             <rect x="8" y="7" width="1" height="1" />
           </g>
         </svg>
+        <svg class="bfly" width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#4A3F75"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#4A3F75" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
         <span class="brand-text">
           <strong>MACKSIE</strong>
           <small>PROTOCOL</small>
