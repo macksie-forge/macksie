@@ -1099,3 +1099,304 @@ async fn teddy_public_gate_walk_over_http() {
     assert_eq!(status, 400, "{refusal}");
     assert!(refusal["error"].as_str().expect("error").contains("could not read that photo"), "{refusal}");
 }
+
+// TEDDY QUEST slice 4 over HTTP (TEDDY-QUEST.md §1, §5, §6,
+// §8 slice 4): the game layer on the wire — the founding
+// quests standing for everyone, a founder's open quest
+// answered by a lab member with their own thing and the
+// duplicate refusal naming it, an offer to a name nobody
+// holds refused in plain words, a child's quests coming
+// only from their family, shelves lighting after
+// cataloging, and the pile: no number at all for the child,
+// a true count for a grown reader once a photo clears the
+// gate (the slice-3 walk's ask/vote pattern).
+#[tokio::test]
+async fn teddy_game_layer_walk_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_founder(dir.path(), "dame", now);
+    let kiddo = seed_child(dir.path(), "knight", "kiddo", now);
+    let pal = seed_invitee(dir.path(), "knight", "pal", now);
+
+    let pictures = dir.path().join("pics");
+    std::fs::create_dir_all(&pictures).expect("pictures dir");
+    std::fs::write(pictures.join("bear.png"), build_png(false)).expect("photo");
+    std::fs::write(pictures.join("fox.png"), build_png(false)).expect("photo");
+
+    let core = spawn_core(
+        dir.path(),
+        json!({ "library_pictures_dir": pictures.to_string_lossy() }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // The game roads refuse the anonymous.
+    for (method, path, body) in [
+        ("GET", "/api/v1/teddy/quests", None),
+        (
+            "POST",
+            "/api/v1/teddy/quests/offer",
+            Some(json!({ "text": "Find a thing." })),
+        ),
+        (
+            "POST",
+            "/api/v1/teddy/quests/answer",
+            Some(json!({ "quest_id": "quest:1", "specimen_id": "x" })),
+        ),
+        ("GET", "/api/v1/teddy/shelves", None),
+    ] {
+        let (status, _) = call(&client, base, method, path, None, body).await;
+        assert_eq!(status, 401, "{method} {path}");
+    }
+
+    // The founding set stands for everyone, offered by no
+    // one, answered by no one yet.
+    let (status, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&pal), None).await;
+    assert_eq!(status, 200, "{answer}");
+    let quests = answer["quests"].as_array().expect("quests");
+    assert_eq!(quests.len(), 4);
+    let texts: Vec<&str> = quests.iter().map(|q| q["text"].as_str().expect("text")).collect();
+    assert_eq!(
+        texts,
+        vec![
+            "Find something older than you.",
+            "Find a red thing that rolls.",
+            "Find a thing that was a gift.",
+            "Find the softest thing in your house.",
+        ]
+    );
+    assert!(quests.iter().all(|q| q["offered_by"] == Value::Null));
+    assert!(quests.iter().all(|q| q["offered_to"] == Value::Null));
+    assert!(quests.iter().all(|q| q["answered"] == Value::Null));
+    assert_eq!(answer["offered"].as_array().expect("offered").len(), 0);
+
+    // The founder offers an open quest; it stands for the pal
+    // at once, and on the founder's offered list.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&knight),
+        Some(json!({ "text": "Find a thing with stripes." })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let quest = &answer["quest"];
+    assert_eq!(quest["text"], "Find a thing with stripes.");
+    assert_eq!(quest["offered_by"], "knight");
+    assert_eq!(quest["offered_to"], Value::Null);
+    let quest_id = quest["id"].as_str().expect("quest id").to_string();
+    assert!(quest_id.starts_with("quest:"));
+    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&knight), None).await;
+    let offered = answer["offered"].as_array().expect("offered");
+    assert_eq!(offered.len(), 1);
+    assert_eq!(offered[0]["id"], quest_id.as_str());
+
+    // The offer refusals, in plain words: no words, too many
+    // words, a name nobody holds.
+    for (body, words) in [
+        (json!({ "text": "   " }), "A quest needs its words first."),
+        (
+            json!({ "text": "q".repeat(201) }),
+            "That quest is too long. A quest is a small, kind errand.",
+        ),
+        (
+            json!({ "text": "Find a ghost.", "to": "ghost" }),
+            "There is no member by that name in this house.",
+        ),
+    ] {
+        let (status, refusal) = call(
+            &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&knight), Some(body),
+        )
+        .await;
+        assert_eq!(status, 400, "{refusal}");
+        assert_eq!(refusal["error"], words);
+    }
+
+    // A child's quests come from their family: the pal is
+    // refused; the linked parent is not, and the quest then
+    // stands for the child alone.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&pal),
+        Some(json!({ "text": "Find a soft thing.", "to": "kiddo" })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"], "Quests for a child come from their family.");
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&knight),
+        Some(json!({ "text": "Find a soft thing.", "to": "kiddo" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["quest"]["offered_to"], "kiddo");
+    let kid_quest_id = answer["quest"]["id"].as_str().expect("quest id").to_string();
+    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&kiddo), None).await;
+    assert!(answer["quests"].as_array().expect("quests").iter().any(|q| q["id"] == kid_quest_id.as_str()));
+    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&pal), None).await;
+    assert!(answer["quests"].as_array().expect("quests").iter().all(|q| q["id"] != kid_quest_id.as_str()));
+
+    // The pal catalogs a bear under Bears and answers the
+    // founder's open quest with it: the mark stands on the
+    // thing's card and on the pal's quest reading.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/catalog", Some(&pal),
+        Some(json!({
+            "photo_path": "bear.png",
+            "name": "Stripes",
+            "story": "s",
+            "kind_id": "kind:bears",
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let bear_id = answer["specimen"]["id"].as_str().expect("id").to_string();
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&pal),
+        Some(json!({ "quest_id": quest_id, "specimen_id": bear_id })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["quest"]["id"], quest_id.as_str());
+    assert_eq!(answer["quest"]["answered"]["specimen_id"], bear_id.as_str());
+    assert_eq!(answer["quest"]["answered"]["specimen_name"], "Stripes");
+    let marks = answer["specimen"]["quests"].as_array().expect("marks");
+    assert_eq!(marks.len(), 1);
+    assert_eq!(marks[0]["id"], quest_id.as_str());
+    assert_eq!(marks[0]["text"], "Find a thing with stripes.");
+    assert_eq!(marks[0]["offered_by"], "knight");
+
+    // Answering again hears the duplicate refusal, naming
+    // the thing that carries the mark.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&pal),
+        Some(json!({ "quest_id": quest_id, "specimen_id": bear_id })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"], "You have answered this quest — Stripes carries its mark.");
+
+    // The no-oracle sentence covers the rest alike: another
+    // member's thing, an unknown quest, and a quest that does
+    // not stand for the caller.
+    for body in [
+        json!({ "quest_id": quest_id, "specimen_id": bear_id }),
+        json!({ "quest_id": "quest:999", "specimen_id": bear_id }),
+    ] {
+        let (status, refusal) = call(
+            &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&knight), Some(body),
+        )
+        .await;
+        assert_eq!(status, 404, "{refusal}");
+        assert_eq!(refusal["error"], NO_SUCH);
+    }
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&pal),
+        Some(json!({ "quest_id": kid_quest_id, "specimen_id": bear_id })),
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["error"], NO_SUCH);
+
+    // Shelves light after cataloging: the pal's bear lights
+    // the Bears hole on their own shelf; the knight's own
+    // shelf stays dark there, and their family shelf — which
+    // reaches the child, not the pal — stays dark too, until
+    // the child catalogs a bear of their own.
+    let hole_lit = |answer: &Value, scope: &str, shelf: &str, hole: &str| -> bool {
+        answer[scope]
+            .as_array()
+            .expect("shelves")
+            .iter()
+            .find(|s| s["kind_id"] == shelf)
+            .unwrap_or_else(|| panic!("{shelf} stands in {scope}"))
+            ["holes"]
+            .as_array()
+            .expect("holes")
+            .iter()
+            .find(|h| h["kind_id"] == hole)
+            .unwrap_or_else(|| panic!("{hole} stands on {shelf}"))
+            ["lit"]
+            .as_bool()
+            .expect("lit")
+    };
+    let (status, answer) = call(&client, base, "GET", "/api/v1/teddy/shelves", Some(&pal), None).await;
+    assert_eq!(status, 200, "{answer}");
+    assert!(hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:bears"));
+    assert!(!hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:dolls"));
+    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/shelves", Some(&knight), None).await;
+    assert!(!hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:bears"));
+    assert!(!hole_lit(&answer, "family", "kind:stuffed-animals", "kind:bears"));
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/catalog", Some(&kiddo),
+        Some(json!({
+            "photo_path": "fox.png",
+            "name": "Cubby",
+            "story": "s",
+            "kind_id": "kind:brown-bear-stuffy",
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/shelves", Some(&knight), None).await;
+    // The child's cub stands under Brown Bear Stuffy, so the
+    // family scope lights Bears by descent — and the
+    // knight's own shelf still does not.
+    assert!(hole_lit(&answer, "family", "kind:stuffed-animals", "kind:bears"));
+    assert!(hole_lit(&answer, "family", "kind:bears", "kind:brown-bear-stuffy"));
+    assert!(!hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:bears"));
+
+    // The pile: the child reads no number at all; a grown
+    // reader counts zero while nothing stands public.
+    let (status, answer) = call(
+        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&kiddo), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["pile"], Value::Null);
+    let (status, answer) = call(
+        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["pile"], 0);
+
+    // The pal asks for the bear's photo; both founders judge
+    // (the case is the pal's, so both seats are eligible),
+    // and YES sets the pile at one for grown readers — while
+    // the child's reading still carries no number.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&pal),
+        Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let case_id = answer["case"]["id"].as_u64().expect("case id");
+    for token in [&knight, &dame] {
+        let (status, _) = call(
+            &client, base, "POST", "/api/v1/table/seat", Some(token),
+            Some(json!({ "sit": true })),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    for token in [&knight, &dame] {
+        let (status, _) = call(
+            &client, base, "POST", "/api/v1/table/vote", Some(token),
+            Some(json!({ "case_id": case_id, "verdict": "keep", "reason": "Only the bear." })),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    let (status, answer) = call(
+        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["pile"], 1);
+    let (status, answer) = call(
+        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&kiddo), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["pile"], Value::Null);
+}

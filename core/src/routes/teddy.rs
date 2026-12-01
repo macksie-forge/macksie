@@ -30,6 +30,16 @@
 //! photographs, and only to members — the no-account porch
 //! museum is the website lane's, not this room's.
 //!
+//! Slice 4 stands the game layer (§1, §5, §6): the quest
+//! roads (standing quests, offering, answering), the family
+//! shelves with their shaped holes, the pile on a kind page
+//! (a number for grown readers, no number at all for a
+//! family account), and the museum push — the porch museum's
+//! Core half, fired at startup and whenever the public shelf
+//! changes (a verdict lands, a flag, a narrow, a drop, a
+//! merge), mirroring the meetings announcement's discipline:
+//! quiet without an entrance, best-effort always.
+//!
 //! The photo is the Library's: cataloging and adding a photo
 //! first prove the named photo stands on the pictures shelf
 //! as an image — the app uploaded it through the library
@@ -53,6 +63,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc};
@@ -77,6 +88,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/teddy/narrow", post(narrow))
         .route("/api/v1/teddy/flag", post(flag_photo))
         .route("/api/v1/teddy/public", get(public_shelf))
+        .route("/api/v1/teddy/quests", get(read_quests))
+        .route("/api/v1/teddy/quests/offer", post(offer_quest))
+        .route("/api/v1/teddy/quests/answer", post(answer_quest))
+        .route("/api/v1/teddy/shelves", get(read_shelves))
         .with_state(state)
 }
 
@@ -284,6 +299,9 @@ async fn drop(
         .teddy
         .drop(&member, &request.id)
         .map_err(store_error)?;
+    // A dropped thing leaves the public shelf with it: the
+    // porch's museum is stale until the push lands (§6).
+    spawn_museum_push(&state);
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -349,6 +367,9 @@ async fn merge(
         .teddy
         .merge_specimens(&member, &request.id, &request.into_id, now()?)
         .map_err(store_error)?;
+    // Cleared photographs ride a merge onto the survivor:
+    // the porch's museum follows (§6).
+    spawn_museum_push(&state);
     Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
@@ -390,10 +411,28 @@ async fn kind_page(
         .iter()
         .map(|specimen| state.teddy.specimen_json(specimen))
         .collect();
+    // The pile (§5): how many public specimens stand placed
+    // directly on this kind — a fact about the catalog's
+    // fullness for grown readers, and no number at all for a
+    // family account: kids see no popularity numbers, ever.
+    let kind_value = kind_json(&kind, count);
+    let caller_is_family = state
+        .accounts
+        .family_view(&member)
+        .map(|view| view.own_link.is_some())
+        .unwrap_or(false);
+    // The pile stands on the page, beside the kind — the
+    // shape the app's kind-page reader speaks.
+    let pile = if caller_is_family {
+        Value::Null
+    } else {
+        json!(state.teddy.public_pile(&kind.id))
+    };
     Ok(Json(json!({
-        "kind": kind_json(&kind, count),
+        "kind": kind_value,
         "children": children,
         "specimens": specimens,
+        "pile": pile,
     })))
 }
 
@@ -652,6 +691,9 @@ async fn narrow(
         .teddy
         .narrow(&owner, &request.id, &request.photo_path)
         .map_err(store_error)?;
+    // A narrowed photo leaves the public shelf in this act:
+    // the porch's museum follows (§6).
+    spawn_museum_push(&state);
     Ok(Json(json!({ "specimen": state.teddy.specimen_json(&narrowed) })))
 }
 
@@ -723,6 +765,9 @@ async fn flag_photo(
         .teddy
         .stamp_case(&owner, &request.id, &request.photo_path, case.id)
         .map_err(server_error)?;
+    // A flagged photo leaves the public shelf in this act:
+    // the porch's museum follows (§6).
+    spawn_museum_push(&state);
     Ok(Json(json!({
         "specimen": state.teddy.specimen_json(&stamped),
         "case": case,
@@ -767,4 +812,254 @@ async fn keepers(
     }
     .map_err(server_error)?;
     Ok(Json(json!({ "ok": true, "keepers": keepers })))
+}
+
+// ---- The game layer (slice 4, §1, §5, §6) ----
+
+/// The quests standing for this member, and the quests they
+/// have offered (§1): gentle errands with no streak, no
+/// timer, and no expiry. A standing quest carries the
+/// member's own answer when they have answered — the
+/// answering thing's id and name, and when — and no one
+/// else's answers are counted or shown anywhere.
+async fn read_quests(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    let (standing, offered) = state.teddy.quest_views(&member).map_err(server_error)?;
+    let quests: Vec<Value> = standing
+        .iter()
+        .map(|(quest, answer)| {
+            crate::teddy::quest_json(
+                quest,
+                answer.as_ref().map(|(specimen_id, specimen_name, at)| {
+                    json!({
+                        "specimen_id": specimen_id,
+                        "specimen_name": specimen_name,
+                        "at": at,
+                    })
+                }),
+            )
+        })
+        .collect();
+    let offered: Vec<Value> = offered
+        .iter()
+        .map(|quest| crate::teddy::quest_json(quest, None))
+        .collect();
+    Ok(Json(json!({ "quests": quests, "offered": offered })))
+}
+
+#[derive(Deserialize)]
+struct OfferQuestRequest {
+    text: String,
+    #[serde(default)]
+    to: Option<String>,
+}
+
+/// Offer a gentle quest (§1): to the whole house, or to one
+/// member in particular. The refusals are plain words: no
+/// words at all, too many words, a name nobody in this house
+/// holds, and — for a child's quests — anyone but their
+/// linked parent: a child's quests come from their family.
+async fn offer_quest(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<OfferQuestRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    // The words are lawed first, before anything can stand.
+    crate::teddy::valid_quest_text(&request.text)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let offered_to = match &request.to {
+        Some(name) if !name.trim().is_empty() => {
+            let name = name.trim().to_lowercase();
+            if !state.accounts.member_exists(&name) {
+                return Err(api_error(
+                    StatusCode::BAD_REQUEST,
+                    "There is no member by that name in this house.",
+                ));
+            }
+            let target_is_family = state
+                .accounts
+                .family_view(&name)
+                .map(|view| view.own_link.is_some())
+                .unwrap_or(false);
+            if target_is_family && !is_linked_parent(&state, &member, &name) {
+                return Err(api_error(
+                    StatusCode::BAD_REQUEST,
+                    "Quests for a child come from their family.",
+                ));
+            }
+            Some(name)
+        }
+        _ => None,
+    };
+    let quest = state
+        .teddy
+        .offer_quest(&member, &request.text, offered_to, now()?)
+        .map_err(store_error)?;
+    Ok(Json(json!({ "quest": crate::teddy::quest_json(&quest, None) })))
+}
+
+#[derive(Deserialize)]
+struct AnswerQuestRequest {
+    quest_id: String,
+    specimen_id: String,
+}
+
+/// Answer a quest with one of the member's own things (§1):
+/// the thing's card carries the quest's mark from here on.
+/// An unknown quest, a quest not standing for the caller,
+/// and a thing that is not theirs all hear the one no-oracle
+/// sentence; a quest answered already refuses in plain
+/// words, naming the thing that carries its mark.
+async fn answer_quest(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<AnswerQuestRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    let at = now()?;
+    let (specimen, quest) = state
+        .teddy
+        .answer_quest(&member, &request.quest_id, &request.specimen_id, at)
+        .map_err(store_error)?;
+    Ok(Json(json!({
+        "specimen": state.teddy.specimen_json(&specimen),
+        "quest": crate::teddy::quest_json(&quest, Some(json!({
+            "specimen_id": specimen.id,
+            "specimen_name": specimen.name,
+            "at": at,
+        }))),
+    })))
+}
+
+/// Family shelves with shaped holes (§1): the member's own
+/// shelf and the family's, side by side. A shelf is a kind
+/// with children; a hole is lit when the scope's things
+/// include one placed on that kind or anywhere beneath it.
+async fn read_shelves(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    let circle = state.accounts.family_circle(&member);
+    let mut family = vec![member.clone()];
+    family.extend(circle);
+    let (mine, family_shelves) = state
+        .teddy
+        .shelves(std::slice::from_ref(&member), &family)
+        .map_err(server_error)?;
+    Ok(Json(json!({
+        "mine": shelves_json(&mine),
+        "family": shelves_json(&family_shelves),
+    })))
+}
+
+fn shelves_json(shelves: &[crate::teddy::Shelf]) -> Vec<Value> {
+    shelves
+        .iter()
+        .map(|shelf| {
+            json!({
+                "kind_id": shelf.kind.id,
+                "name": shelf.kind.name,
+                "holes": shelf.holes.iter().map(|hole| {
+                    json!({
+                        "kind_id": hole.kind.id,
+                        "name": hole.kind.name,
+                        "lit": hole.lit,
+                    })
+                }).collect::<Vec<Value>>(),
+            })
+        })
+        .collect()
+}
+
+/// A museum photograph's content type, by its path: the
+/// gate's screen reads JPEG and PNG, so a cleared photograph
+/// is one of the two, and its name says which.
+fn museum_content_type(photo_path: &str) -> &'static str {
+    let name = photo_path.rsplit('/').next().unwrap_or(photo_path);
+    let extension = name.rsplit('.').next().unwrap_or("");
+    if extension.eq_ignore_ascii_case("png") {
+        "image/png"
+    } else {
+        "image/jpeg"
+    }
+}
+
+/// Push the museum to the porch (§6): the Core's half of the
+/// porch museum. It mirrors the meetings announcement's
+/// discipline exactly — a no-op when the entrance is not
+/// named, the bridge word from the accounts store (a stderr
+/// note when it is unset), and best-effort always: a failed
+/// push is a note on stderr, never a failed road. The
+/// catalog is the museum view; the photographs ride as
+/// their museum keys with their bytes, resolved through the
+/// pictures shelf the same way the gate resolves them — and
+/// a photograph whose bytes cannot be read is left out of
+/// the push, with a line on stderr saying so.
+pub(crate) async fn push_museum(state: &AppState) {
+    let Some(base) = state.entrance_base_url.as_deref() else {
+        return;
+    };
+    let Some(secret) = state.accounts.bridge_secret_value() else {
+        eprintln!("museum: no bridge word set; the museum was not pushed");
+        return;
+    };
+    let catalog = state.teddy.museum_view(now().unwrap_or(0));
+    let mut photos = Vec::new();
+    for (key, owner, photo_path) in state.teddy.museum_photo_refs() {
+        let bytes = state
+            .library
+            .resolve_bytes(Shelf::Pictures, &photo_path)
+            .and_then(|resolved| {
+                std::fs::read(&resolved).map_err(|error| error.to_string())
+            });
+        match bytes {
+            Ok(bytes) => photos.push(json!({
+                "key": key,
+                "content_type": museum_content_type(&photo_path),
+                "data": STANDARD.encode(&bytes),
+            })),
+            Err(_) => {
+                eprintln!(
+                    "museum: the photo {photo_path} of {owner} could not be read; it was left out of the push"
+                );
+            }
+        }
+    }
+    let url = format!("{}/internal/museum/publish", base.trim_end_matches('/'));
+    let body = json!({ "catalog": catalog, "photos": photos });
+    let sent = state
+        .http
+        .post(&url)
+        .header("X-Bridge-Secret", secret)
+        .json(&body)
+        .timeout(std::time::Duration::from_secs(3))
+        .send()
+        .await;
+    match sent {
+        Ok(response) if response.status().is_success() => {}
+        Ok(response) => {
+            eprintln!(
+                "museum: the entrance answered {} to the museum push",
+                response.status()
+            );
+        }
+        Err(error) => {
+            eprintln!("museum: the museum could not be pushed ({error})");
+        }
+    }
+}
+
+/// Fire the museum push off a road's back (§6): the public
+/// shelf changed, so the porch's copy is stale until this
+/// lands — and the road never waits on it.
+pub(crate) fn spawn_museum_push(state: &Arc<AppState>) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        push_museum(&state).await;
+    });
 }

@@ -713,6 +713,16 @@ pub async fn bind(
     #[cfg(not(target_os = "linux"))]
     let _ = state_dir;
 
+    // The porch museum opens with the house (TEDDY-QUEST.md
+    // §6): the public catalog is pushed to the entrance once
+    // at startup, and again whenever the public shelf changes.
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            crate::server::routes::teddy::push_museum(&state).await;
+        });
+    }
+
     // Another brain comes online. The network grows. Dame is pleased.
     println!("Macksie Core {}", util::VERSION);
     println!("Private dashboard: http://{local_address}");
@@ -1279,6 +1289,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/teddy/narrow"
             | "/api/v1/teddy/flag"
             | "/api/v1/teddy/public"
+            | "/api/v1/teddy/quests"
+            | "/api/v1/teddy/quests/offer"
+            | "/api/v1/teddy/quests/answer"
+            | "/api/v1/teddy/shelves"
             | "/api/v1/play/kart"
             | "/api/v1/benevolence/boards"
             | "/api/v1/benevolence/cards"
@@ -1455,11 +1469,14 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/teddy/proposals`, `/api/v1/teddy/kinds/confirm`,
 ///   `/api/v1/teddy/kinds/merge`, `/api/v1/teddy/keepers`,
 ///   `/api/v1/teddy/ask`, `/api/v1/teddy/narrow`,
-///   `/api/v1/teddy/flag`, and `/api/v1/teddy/public`
+///   `/api/v1/teddy/flag`, `/api/v1/teddy/public`,
+///   `/api/v1/teddy/quests`, `/api/v1/teddy/quests/offer`,
+///   `/api/v1/teddy/quests/answer`, and
+///   `/api/v1/teddy/shelves`
 ///   — the Teddy Quest roads: every handler resolves the
 ///   member from the accounts access token and acts only as
 ///   that member (see `routes::teddy`), so these routes carry
-///   their own credential too. All eighteen paths are exact;
+///   their own credential too. All twenty-two paths are exact;
 ///   the kind page's id rides its query, so there are no id
 ///   roads on the shelf.
 /// - `/api/v1/play/kart` — the Kingdom Kart board road, a
@@ -2487,6 +2504,10 @@ mod tests {
             "/api/v1/teddy/narrow",
             "/api/v1/teddy/flag",
             "/api/v1/teddy/public",
+            "/api/v1/teddy/quests",
+            "/api/v1/teddy/quests/offer",
+            "/api/v1/teddy/quests/answer",
+            "/api/v1/teddy/shelves",
             "/api/v1/play/kart",
             "/api/v1/planner/lists/some-list-id",
             "/api/v1/planner/lists/some-list-id/items",
@@ -2689,6 +2710,10 @@ mod tests {
             "/api/v1/market/compute/offersx",
             "/api/v1/market/compute/jobsx",
             "/api/v1/market/compute/jobs-mine",
+            "/api/v1/teddyx",
+            "/api/v1/teddy/questsx",
+            "/api/v1/teddy/quests/offerx",
+            "/api/v1/teddy/shelvesx",
         ] {
             assert!(!is_auth_exempt(path), "unexpected exemption for {path}");
         }

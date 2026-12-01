@@ -22,6 +22,18 @@
 //! only its cleared photographs; the rest of the collection
 //! does not exist from out there.
 //!
+//! Slice 4 stands the game layer (§1, §5, §6): gentle quests
+//! offered by members and answered by cataloging a thing —
+//! no streak, no timer, no expiry, no count of anyone else's
+//! answers, and no standing of any kind; family shelves with
+//! shaped holes, a derivation over the tree and the shelf
+//! that a reader's scope lights or leaves dark; piles on the
+//! kind pages (§5) — a public count for grown readers, and
+//! no number at all for a child; and the museum view (§6),
+//! the public catalog as the porch will show it, which
+//! `routes::teddy` pushes to the entrance whenever the
+//! public shelf changes.
+//!
 //! Slice 2 grows the kind-tree (§3): every thing takes its
 //! place on a shelf of kinds. The seed tree ships small and
 //! real — the three great limbs (made, grown, found) and the
@@ -77,6 +89,7 @@ pub const NAME_MAX_CHARS: usize = 120;
 pub const STORY_MAX_CHARS: usize = 2000;
 pub const KIND_NAME_MAX_CHARS: usize = 80;
 pub const KIND_LINE_MAX_CHARS: usize = 200;
+pub const QUEST_TEXT_MAX_CHARS: usize = 200;
 
 /// One photograph of a specimen beyond the first: the path on
 /// the pictures shelf and the moment it was added — a thing
@@ -194,6 +207,39 @@ impl Publication {
     }
 }
 
+/// One gentle quest (§1): a small, kind errand — *find
+/// something older than you* — offered by a member, to one
+/// member or to the whole house, and answered by cataloging
+/// a thing that answers it. A quest carries no streak, no
+/// timer, and no expiry; it waits like a friend does.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Quest {
+    pub id: String,
+    pub text: String,
+    /// The member who offered it; the founding set is the
+    /// house's own and names no one.
+    #[serde(default)]
+    pub offered_by: Option<String>,
+    /// The one member it stands for, when it was offered to
+    /// someone in particular; open to the whole house when
+    /// it names no one.
+    #[serde(default)]
+    pub offered_to: Option<String>,
+    pub created_at: u64,
+}
+
+/// One member's answer to one quest: the specimen that
+/// carries the quest's mark, and when it was answered. A
+/// member answers a quest once — the mark stands on one
+/// thing, and the thing's card names the quest forever.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct QuestAnswer {
+    pub quest_id: String,
+    pub member: String,
+    pub specimen_id: String,
+    pub at: u64,
+}
+
 /// One kind: what a thing *is* — a brown bear stuffy, a claw
 /// hammer, a monstera. Kinds are never deleted; a merged kind
 /// stands retired with the shelf it was folded into.
@@ -231,6 +277,17 @@ struct TeddyData {
     /// founders have opened the keeping to.
     #[serde(default)]
     keepers: Vec<String>,
+    /// The quests (slice 4, §1), founding set first, then in
+    /// the order members offered them.
+    #[serde(default)]
+    quests: Vec<Quest>,
+    /// The answers, in the order they were given.
+    #[serde(default)]
+    quest_answers: Vec<QuestAnswer>,
+    /// The next quest number: ids stand as "quest:{n}" and
+    /// are never reused.
+    #[serde(default)]
+    next_quest: u64,
 }
 
 /// How a cataloged thing takes its place: under a standing
@@ -312,6 +369,30 @@ fn seed_kinds() -> Vec<Kind> {
     kinds
 }
 
+/// The founding set of quests (§1): the knight's four,
+/// shipped with the game, offered by no one and standing
+/// for everyone.
+const FOUNDING_QUESTS: &[&str] = &[
+    "Find something older than you.",
+    "Find a red thing that rolls.",
+    "Find a thing that was a gift.",
+    "Find the softest thing in your house.",
+];
+
+fn seed_quests() -> Vec<Quest> {
+    FOUNDING_QUESTS
+        .iter()
+        .enumerate()
+        .map(|(index, text)| Quest {
+            id: format!("quest:{}", index + 1),
+            text: text.to_string(),
+            offered_by: None,
+            offered_to: None,
+            created_at: 0,
+        })
+        .collect()
+}
+
 fn normalize(name: &str) -> String {
     name.trim().to_lowercase()
 }
@@ -364,6 +445,25 @@ fn specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
         .iter()
         .map(|path| publication_json(specimen, path))
         .collect();
+    // The quests this thing answers (slice 4, §1), in the
+    // order it answered them: the mark stands on the card.
+    let quests: Vec<Value> = data
+        .quest_answers
+        .iter()
+        .filter(|answer| answer.specimen_id == specimen.id)
+        .filter_map(|answer| {
+            data.quests
+                .iter()
+                .find(|quest| quest.id == answer.quest_id)
+                .map(|quest| {
+                    json!({
+                        "id": quest.id,
+                        "text": quest.text,
+                        "offered_by": quest.offered_by,
+                    })
+                })
+        })
+        .collect();
     json!({
         "id": specimen.id,
         "owner": specimen.owner,
@@ -381,6 +481,7 @@ fn specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
         "placement": placement,
         "merged_names": specimen.merged_names,
         "publications": publications,
+        "quests": quests,
     })
 }
 
@@ -484,6 +585,122 @@ pub fn kind_json(kind: &Kind, specimen_count: usize) -> Value {
     })
 }
 
+/// A quest as the Teddy roads show it, with the reader's
+/// own answer standing on it when they have answered — the
+/// mark, never a count of anyone else's answers (§1).
+pub fn quest_json(quest: &Quest, answer: Option<Value>) -> Value {
+    json!({
+        "id": quest.id,
+        "text": quest.text,
+        "offered_by": quest.offered_by,
+        "offered_to": quest.offered_to,
+        "created_at": quest.created_at,
+        "answered": answer,
+    })
+}
+
+/// The museum key of one photograph (§6): the SHA-256 hex of
+/// "{owner}\n{photo_path}" — the porch names a cleared
+/// photograph by this key and by nothing else.
+pub fn museum_photo_key(owner: &str, photo_path: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{owner}\n{photo_path}").as_bytes());
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    hex
+}
+
+/// The museum view over the store (§6): the public catalog
+/// as the porch shows it. A kind stands in the museum when
+/// its subtree holds a public specimen; specimens stand
+/// under their own kind only, newest first as the public
+/// shelf orders them, and show only their cleared
+/// photographs, each named by its museum key.
+fn museum_view_in(data: &TeddyData, now: u64) -> Value {
+    let mut public: Vec<&Specimen> = data
+        .specimens
+        .iter()
+        .filter(|specimen| {
+            specimen
+                .publications
+                .iter()
+                .any(|record| record.state == "public")
+        })
+        .collect();
+    public.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
+    let kinds: Vec<Value> = data
+        .kinds
+        .iter()
+        .filter(|kind| kind.status != "merged")
+        .filter_map(|kind| {
+            let in_subtree = |specimen: &Specimen| {
+                specimen
+                    .kind_id
+                    .as_deref()
+                    .map(|placed| data.is_self_or_descendant(&kind.id, placed))
+                    .unwrap_or(false)
+            };
+            if !public.iter().any(|specimen| in_subtree(specimen)) {
+                return None;
+            }
+            let direct: Vec<&Specimen> = public
+                .iter()
+                .copied()
+                .filter(|specimen| specimen.kind_id.as_deref() == Some(kind.id.as_str()))
+                .collect();
+            let specimens: Vec<Value> = direct
+                .iter()
+                .map(|specimen| {
+                    let photos: Vec<Value> = TeddyData::photo_paths(specimen)
+                        .iter()
+                        .filter(|path| {
+                            specimen.publications.iter().any(|record| {
+                                &record.path == *path && record.state == "public"
+                            })
+                        })
+                        .map(|path| Value::String(museum_photo_key(&specimen.owner, path)))
+                        .collect();
+                    json!({
+                        "id": specimen.id,
+                        "name": specimen.name,
+                        "story": specimen.story,
+                        "owner": specimen.owner,
+                        "kind_id": specimen.kind_id,
+                        "photos": photos,
+                    })
+                })
+                .collect();
+            Some(json!({
+                "id": kind.id,
+                "name": kind.name,
+                "line": kind.line,
+                "parent_id": kind.parent_id,
+                "pile": direct.len(),
+                "specimens": specimens,
+            }))
+        })
+        .collect();
+    json!({ "kinds": kinds, "grown_at": now })
+}
+
+/// One family shelf (§1): a kind with children, and its
+/// children standing as shaped holes, each lit or dark for
+/// the reader's scope.
+pub struct Shelf {
+    pub kind: Kind,
+    pub holes: Vec<ShelfHole>,
+}
+
+/// One shaped hole on a family shelf: a child kind, and
+/// whether the reader's scope has placed a thing on it or
+/// anywhere beneath it.
+pub struct ShelfHole {
+    pub kind: Kind,
+    pub lit: bool,
+}
+
 /// The name law, shared by catalog and edit: a thing needs its
 /// name first, and a name is a few words. Answers the trimmed
 /// name as it will stand.
@@ -527,6 +744,22 @@ fn valid_kind_line(line: &str) -> AppResult<String> {
         return Err("That line is too long. One line is enough.".to_string());
     }
     Ok(line)
+}
+
+/// The quest text law (§1): a quest needs its words first,
+/// and a quest is a small, kind errand — two hundred letters
+/// is plenty. Answers the trimmed words as they will stand.
+pub fn valid_quest_text(text: &str) -> AppResult<String> {
+    let text = text.trim().to_string();
+    if text.is_empty() {
+        return Err("A quest needs its words first.".to_string());
+    }
+    if text.chars().count() > QUEST_TEXT_MAX_CHARS {
+        return Err(
+            "That quest is too long. A quest is a small, kind errand.".to_string(),
+        );
+    }
+    Ok(text)
 }
 
 impl TeddyData {
@@ -695,8 +928,21 @@ impl TeddyStore {
         // A store with no kinds at all — a fresh shelf, or a
         // slice-1 file — grows the seed tree, and the seeding
         // is saved so the tree stands on disk from the start.
+        // The same law grows the founding quests (slice 4)
+        // into any store that holds none.
+        let mut grew = false;
         if data.kinds.is_empty() {
             data.kinds = seed_kinds();
+            grew = true;
+        }
+        if data.quests.is_empty() {
+            data.quests = seed_quests();
+            grew = true;
+        }
+        if data.next_quest == 0 {
+            data.next_quest = data.quests.len() as u64 + 1;
+        }
+        if grew {
             store.save(&data)?;
         }
         *store.inner.lock().map_err(|_| "Teddy lock failed".to_string())? = data;
@@ -914,6 +1160,11 @@ impl TeddyStore {
         if data.specimens.len() == before {
             return Err(NO_SUCH_SPECIMEN.to_string());
         }
+        // The dropped thing's quest answers go with it
+        // (slice 4): no mark stands on a thing that is no
+        // longer here.
+        data.quest_answers
+            .retain(|answer| answer.specimen_id != id);
         self.save(&data)
     }
 
@@ -1062,6 +1313,14 @@ impl TeddyStore {
             return Err("A thing cannot be merged into itself.".to_string());
         }
         let from = data.specimens.remove(from_index);
+        // Quest answers naming the folded-in thing move to
+        // the survivor (slice 4): the mark stands on the
+        // thing that carries its photographs now.
+        for answer in data.quest_answers.iter_mut() {
+            if answer.specimen_id == from_id {
+                answer.specimen_id = into_id.to_string();
+            }
+        }
         let into_index = if from_index < into_index {
             into_index - 1
         } else {
@@ -1713,6 +1972,267 @@ impl TeddyStore {
             .collect();
         proposed.sort_by(|a, b| a.0.created_at.cmp(&b.0.created_at));
         Ok(proposed)
+    }
+
+    // ---- The game layer (slice 4, §1, §5, §6) ----
+
+    /// Every quest standing for this member — offered to the
+    /// whole house, or to them in particular — each with the
+    /// member's own answer standing on it when they have
+    /// answered: the answering specimen's id and name, and
+    /// when. And every quest this member has offered, in the
+    /// order they offered them. No one else's answers are
+    /// counted or shown anywhere (§1).
+    pub fn quest_views(
+        &self,
+        member: &str,
+    ) -> AppResult<(Vec<(Quest, Option<(String, String, u64)>)>, Vec<Quest>)> {
+        let member = normalize(member);
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let answer_for = |quest_id: &str| {
+            data.quest_answers
+                .iter()
+                .find(|answer| answer.quest_id == quest_id && answer.member == member)
+                .map(|answer| {
+                    let name = data
+                        .specimens
+                        .iter()
+                        .find(|specimen| specimen.id == answer.specimen_id)
+                        .map(|specimen| specimen.name.clone())
+                        .unwrap_or_default();
+                    (answer.specimen_id.clone(), name, answer.at)
+                })
+        };
+        let standing: Vec<(Quest, Option<(String, String, u64)>)> = data
+            .quests
+            .iter()
+            .filter(|quest| {
+                quest.offered_to.is_none()
+                    || quest.offered_to.as_deref() == Some(member.as_str())
+            })
+            .map(|quest| (quest.clone(), answer_for(&quest.id)))
+            .collect();
+        let offered: Vec<Quest> = data
+            .quests
+            .iter()
+            .filter(|quest| quest.offered_by.as_deref() == Some(member.as_str()))
+            .cloned()
+            .collect();
+        Ok((standing, offered))
+    }
+
+    /// Offer a gentle quest (§1): to one member, or to the
+    /// whole house when it names no one. The words are lawed
+    /// here; that the named member stands in the house, and
+    /// that a child's quests come from their family, are the
+    /// road's checks, made against the accounts store before
+    /// this is called.
+    pub fn offer_quest(
+        &self,
+        offered_by: &str,
+        text: &str,
+        offered_to: Option<String>,
+        now: u64,
+    ) -> AppResult<Quest> {
+        let offered_by = normalize(offered_by);
+        let text = valid_quest_text(text)?;
+        let offered_to = offered_to.map(|name| normalize(&name));
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let quest = Quest {
+            id: format!("quest:{}", data.next_quest),
+            text,
+            offered_by: Some(offered_by),
+            offered_to,
+            created_at: now,
+        };
+        data.next_quest += 1;
+        data.quests.push(quest.clone());
+        self.save(&data)?;
+        Ok(quest)
+    }
+
+    /// Answer a quest with one of the member's own things
+    /// (§1): the thing's card carries the quest's mark from
+    /// here on. An unknown quest, a quest that does not stand
+    /// for this member, and a thing that is not theirs all
+    /// answer the one no-oracle sentence. A quest answered
+    /// already refuses in plain words, naming the thing that
+    /// carries its mark.
+    pub fn answer_quest(
+        &self,
+        member: &str,
+        quest_id: &str,
+        specimen_id: &str,
+        now: u64,
+    ) -> AppResult<(Specimen, Quest)> {
+        let member = normalize(member);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let quest = data
+            .quests
+            .iter()
+            .find(|quest| quest.id == quest_id)
+            .filter(|quest| {
+                quest.offered_to.is_none()
+                    || quest.offered_to.as_deref() == Some(member.as_str())
+            })
+            .cloned()
+            .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
+        let specimen = data
+            .specimens
+            .iter()
+            .find(|specimen| specimen.id == specimen_id && specimen.owner == member)
+            .cloned()
+            .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
+        if let Some(answer) = data
+            .quest_answers
+            .iter()
+            .find(|answer| answer.quest_id == quest_id && answer.member == member)
+        {
+            let standing = data
+                .specimens
+                .iter()
+                .find(|held| held.id == answer.specimen_id)
+                .map(|held| held.name.clone())
+                .unwrap_or_default();
+            return Err(format!(
+                "You have answered this quest — {standing} carries its mark."
+            ));
+        }
+        data.quest_answers.push(QuestAnswer {
+            quest_id: quest_id.to_string(),
+            member,
+            specimen_id: specimen_id.to_string(),
+            at: now,
+        });
+        self.save(&data)?;
+        Ok((specimen, quest))
+    }
+
+    /// Family shelves with shaped holes (§1): every standing
+    /// kind that has a standing child, in the tree's order,
+    /// its children standing as holes. A hole is lit for a
+    /// scope when the scope's specimens include one placed on
+    /// that kind or anywhere beneath it. Two scopes answer at
+    /// once: the member's own things, and the family's.
+    pub fn shelves(
+        &self,
+        mine: &[String],
+        family: &[String],
+    ) -> AppResult<(Vec<Shelf>, Vec<Shelf>)> {
+        let mine: Vec<String> = mine.iter().map(|name| normalize(name)).collect();
+        let family: Vec<String> = family.iter().map(|name| normalize(name)).collect();
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let build = |owners: &[String]| -> Vec<Shelf> {
+            data.kinds
+                .iter()
+                .filter(|kind| kind.status != "merged")
+                .filter_map(|kind| {
+                    let holes: Vec<ShelfHole> = data
+                        .kinds
+                        .iter()
+                        .filter(|child| {
+                            child.status != "merged"
+                                && child.parent_id.as_deref() == Some(kind.id.as_str())
+                        })
+                        .map(|child| {
+                            let lit = data.specimens.iter().any(|specimen| {
+                                owners.iter().any(|owner| owner == &specimen.owner)
+                                    && specimen
+                                        .kind_id
+                                        .as_deref()
+                                        .map(|placed| {
+                                            data.is_self_or_descendant(&child.id, placed)
+                                        })
+                                        .unwrap_or(false)
+                            });
+                            ShelfHole {
+                                kind: child.clone(),
+                                lit,
+                            }
+                        })
+                        .collect();
+                    if holes.is_empty() {
+                        None
+                    } else {
+                        Some(Shelf {
+                            kind: kind.clone(),
+                            holes,
+                        })
+                    }
+                })
+                .collect()
+        };
+        Ok((build(&mine), build(&family)))
+    }
+
+    /// The pile on a kind page (§5): how many public
+    /// specimens — the public shelf's set, the specimens
+    /// carrying a cleared photograph — stand placed directly
+    /// on this kind. A fact about the catalog's fullness,
+    /// never a score beside a name.
+    pub fn public_pile(&self, kind_id: &str) -> usize {
+        match self.inner.lock() {
+            Ok(data) => data
+                .specimens
+                .iter()
+                .filter(|specimen| {
+                    specimen.kind_id.as_deref() == Some(kind_id)
+                        && specimen
+                            .publications
+                            .iter()
+                            .any(|record| record.state == "public")
+                })
+                .count(),
+            Err(_) => 0,
+        }
+    }
+
+    /// The museum view (§6): the public catalog as the porch
+    /// shows it — see [`museum_view_in`].
+    pub fn museum_view(&self, now: u64) -> Value {
+        match self.inner.lock() {
+            Ok(data) => museum_view_in(&data, now),
+            Err(_) => json!({ "kinds": [], "grown_at": now }),
+        }
+    }
+
+    /// Every cleared photograph in the museum, as the push
+    /// needs it: its museum key, its owner, and its path on
+    /// the pictures shelf, so the road can fetch the bytes.
+    pub fn museum_photo_refs(&self) -> Vec<(String, String, String)> {
+        let data = match self.inner.lock() {
+            Ok(data) => data,
+            Err(_) => return Vec::new(),
+        };
+        let mut refs = Vec::new();
+        for specimen in data.specimens.iter() {
+            for path in TeddyData::photo_paths(specimen) {
+                if specimen
+                    .publications
+                    .iter()
+                    .any(|record| record.path == path && record.state == "public")
+                {
+                    refs.push((
+                        museum_photo_key(&specimen.owner, &path),
+                        specimen.owner.clone(),
+                        path,
+                    ));
+                }
+            }
+        }
+        refs
     }
 }
 
@@ -2906,4 +3426,392 @@ mod tests {
         let keepers = store.lift_keeper("maxwell").expect("lift again");
         assert!(keepers.is_empty());
     }
+    // ---- Slice 4: the game layer (§1, §5, §6) ----
+
+    #[test]
+    fn the_founding_quests_stand_verbatim() {
+        let (_dir, store) = store();
+        let (standing, offered) = store.quest_views("scarlett").expect("quests");
+        assert!(offered.is_empty());
+        let texts: Vec<&str> = standing.iter().map(|(quest, _)| quest.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            vec![
+                "Find something older than you.",
+                "Find a red thing that rolls.",
+                "Find a thing that was a gift.",
+                "Find the softest thing in your house.",
+            ]
+        );
+        for (index, (quest, answer)) in standing.iter().enumerate() {
+            assert_eq!(quest.id, format!("quest:{}", index + 1));
+            assert_eq!(quest.offered_by, None);
+            assert_eq!(quest.offered_to, None);
+            assert_eq!(quest.created_at, 0);
+            assert!(answer.is_none());
+        }
+        // The founding set stands for every member.
+        let (standing, _) = store.quest_views("maxwell").expect("quests");
+        assert_eq!(standing.len(), 4);
+    }
+
+    #[test]
+    fn a_slice_three_file_loads_and_grows_the_founding_quests() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("teddy.json");
+        // A slice-3-shaped record: kinds stand (so no seed
+        // tree grows), a specimen carries a gate record, and
+        // there are no quest fields anywhere.
+        std::fs::write(
+            &path,
+            r#"{"specimens":[{"id":"s1","owner":"scarlett","photo_path":"old.jpg","name":"Old Bear","story":"from before","cataloged_at":42,"portrait_state":"none","publications":[{"path":"old.jpg","state":"public","asked_by":"maxwell","case_id":7}]}],"kinds":[{"id":"kind:bears","name":"Bears","parent_id":null,"line":"Every kind of stuffed bear.","status":"confirmed","created_at":0}],"keepers":[]}"#,
+        )
+        .expect("write slice-3 file");
+        let store = TeddyStore::load_from_path(path).expect("load");
+        let (standing, _) = store.quest_views("scarlett").expect("quests");
+        assert_eq!(standing.len(), 4);
+        assert_eq!(standing[0].0.text, "Find something older than you.");
+        // The slice-3 record stands untouched beside them.
+        let visible = store.visible("scarlett", &[]).expect("visible");
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].publications.len(), 1);
+        assert_eq!(visible[0].publications[0].state, "public");
+        // And the first offered quest takes the next number.
+        let quest = store
+            .offer_quest("scarlett", "Find a shiny thing.", None, 100)
+            .expect("offer");
+        assert_eq!(quest.id, "quest:5");
+    }
+
+    #[test]
+    fn offer_and_answer_quest_rules() {
+        let (_dir, store) = store();
+        // The words are lawed: nothing, and too much.
+        assert_eq!(
+            store.offer_quest("maxwell", "   ", None, 1).expect_err("must refuse"),
+            "A quest needs its words first."
+        );
+        let long = "q".repeat(QUEST_TEXT_MAX_CHARS + 1);
+        assert_eq!(
+            store.offer_quest("maxwell", &long, None, 1).expect_err("must refuse"),
+            "That quest is too long. A quest is a small, kind errand."
+        );
+        // An open quest and one offered to a single member.
+        let open = store
+            .offer_quest("maxwell", "  Find a thing with stripes.  ", None, 10)
+            .expect("offer open");
+        assert_eq!(open.id, "quest:5");
+        assert_eq!(open.text, "Find a thing with stripes.");
+        assert_eq!(open.offered_by.as_deref(), Some("maxwell"));
+        assert_eq!(open.offered_to, None);
+        let directed = store
+            .offer_quest("maxwell", "Find your oldest sock.", Some("Scarlett".to_string()), 11)
+            .expect("offer directed");
+        assert_eq!(directed.offered_to.as_deref(), Some("scarlett"));
+
+        // Standing: the directed quest stands for scarlett
+        // alone; the open one stands for everyone; the
+        // offerer's own list carries both.
+        let (standing, _) = store.quest_views("stranger").expect("quests");
+        assert!(standing.iter().all(|(quest, _)| quest.id != directed.id));
+        assert!(standing.iter().any(|(quest, _)| quest.id == open.id));
+        let (standing, offered) = store.quest_views("maxwell").expect("quests");
+        assert!(standing.iter().all(|(quest, _)| quest.id != directed.id));
+        assert_eq!(offered.len(), 2);
+        let (standing, _) = store.quest_views("scarlett").expect("quests");
+        assert!(standing.iter().any(|(quest, _)| quest.id == directed.id));
+
+        // Answering: scarlett answers the directed quest with
+        // her own thing, and the mark stands on its card.
+        let bear = store
+            .catalog("scarlett", "bear.jpg", "Barnaby", "s", CatalogPlacement::None, 20)
+            .expect("catalog");
+        let (answered, quest) = store
+            .answer_quest("scarlett", &directed.id, &bear.id, 30)
+            .expect("answer");
+        assert_eq!(answered.id, bear.id);
+        assert_eq!(quest.id, directed.id);
+        let shown = store.specimen_json(&answered);
+        let marks = shown["quests"].as_array().expect("marks");
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0]["id"], directed.id.as_str());
+        assert_eq!(marks[0]["text"], "Find your oldest sock.");
+        assert_eq!(marks[0]["offered_by"], "maxwell");
+        // Her quest view carries the answer, specimen and all.
+        let (standing, _) = store.quest_views("scarlett").expect("quests");
+        let (_, answer) = standing
+            .iter()
+            .find(|(quest, _)| quest.id == directed.id)
+            .expect("the directed quest");
+        let (specimen_id, specimen_name, at) = answer.clone().expect("answered");
+        assert_eq!(specimen_id, bear.id);
+        assert_eq!(specimen_name, "Barnaby");
+        assert_eq!(at, 30);
+
+        // Answering again refuses, naming the standing thing —
+        // with this specimen or with another of hers.
+        let other = store
+            .catalog("scarlett", "fox.jpg", "Fenn", "s", CatalogPlacement::None, 21)
+            .expect("catalog");
+        for specimen_id in [&bear.id, &other.id] {
+            assert_eq!(
+                store
+                    .answer_quest("scarlett", &directed.id, specimen_id, 31)
+                    .expect_err("must refuse"),
+                "You have answered this quest — Barnaby carries its mark."
+            );
+        }
+        // The no-oracle sentence covers the rest alike: an
+        // unknown quest, a quest not standing for the caller,
+        // and a thing that is not the caller's own.
+        assert_eq!(
+            store.answer_quest("scarlett", "quest:999", &bear.id, 32).expect_err("must refuse"),
+            NO_SUCH_SPECIMEN
+        );
+        assert_eq!(
+            store.answer_quest("maxwell", &directed.id, &bear.id, 32).expect_err("must refuse"),
+            NO_SUCH_SPECIMEN
+        );
+        assert_eq!(
+            store.answer_quest("maxwell", &open.id, &bear.id, 32).expect_err("must refuse"),
+            NO_SUCH_SPECIMEN
+        );
+    }
+
+    #[test]
+    fn quest_answers_ride_a_merge_and_die_with_a_drop() {
+        let (_dir, store) = store();
+        let first = store
+            .catalog("scarlett", "a.jpg", "First", "s", CatalogPlacement::None, 1)
+            .expect("catalog");
+        let second = store
+            .catalog("scarlett", "b.jpg", "Second", "s", CatalogPlacement::None, 2)
+            .expect("catalog");
+        store.answer_quest("scarlett", "quest:1", &first.id, 10).expect("answer");
+        store.answer_quest("scarlett", "quest:2", &second.id, 11).expect("answer");
+        // Merging the first into the second: both marks stand
+        // on the survivor's card.
+        let survivor = store
+            .merge_specimens("scarlett", &first.id, &second.id, 12)
+            .expect("merge");
+        let shown = store.specimen_json(&survivor);
+        let marks = shown["quests"].as_array().expect("marks");
+        assert_eq!(marks.len(), 2);
+        assert_eq!(marks[0]["id"], "quest:1");
+        assert_eq!(marks[1]["id"], "quest:2");
+        // The answer view follows the survivor too.
+        let (standing, _) = store.quest_views("scarlett").expect("quests");
+        let (_, answer) = standing
+            .iter()
+            .find(|(quest, _)| quest.id == "quest:1")
+            .expect("quest:1");
+        assert_eq!(answer.clone().expect("answered").0, second.id);
+        // Dropping the survivor takes its answers with it:
+        // both quests stand unanswered again.
+        store.drop("scarlett", &second.id).expect("drop");
+        let (standing, _) = store.quest_views("scarlett").expect("quests");
+        assert!(standing.iter().all(|(_, answer)| answer.is_none()));
+    }
+
+    #[test]
+    fn shelves_light_for_own_and_descendant_placements_in_both_scopes() {
+        let (_dir, store) = store();
+        // Scarlett places a brown bear: the placement stands
+        // on the deepest shelf, and lights every hole above it.
+        store
+            .catalog(
+                "scarlett",
+                "bear.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::Under("kind:brown-bear-stuffy".to_string()),
+                10,
+            )
+            .expect("catalog");
+        let mine = vec!["scarlett".to_string()];
+        let family = vec!["scarlett".to_string(), "maxwell".to_string()];
+        let (mine_shelves, family_shelves) = store.shelves(&mine, &family).expect("shelves");
+        let hole = |shelves: &[Shelf], shelf_id: &str, hole_id: &str| -> bool {
+            shelves
+                .iter()
+                .find(|shelf| shelf.kind.id == shelf_id)
+                .unwrap_or_else(|| panic!("{shelf_id} stands as a shelf"))
+                .holes
+                .iter()
+                .find(|hole| hole.kind.id == hole_id)
+                .unwrap_or_else(|| panic!("{hole_id} stands as a hole"))
+                .lit
+        };
+        // Every shelf with a standing child stands; a leaf
+        // kind (no children) is no shelf at all.
+        assert!(mine_shelves.iter().any(|shelf| shelf.kind.id == "kind:made-things"));
+        assert!(mine_shelves.iter().all(|shelf| !shelf.holes.is_empty()));
+        assert!(mine_shelves.iter().all(|shelf| shelf.kind.id != "kind:brown-bear-stuffy"));
+        // Direct and descendant lighting, in both scopes.
+        for shelves in [&mine_shelves, &family_shelves] {
+            assert!(hole(shelves, "kind:bears", "kind:brown-bear-stuffy"), "the bear's own hole");
+            assert!(hole(shelves, "kind:stuffed-animals", "kind:bears"), "lit by a descendant");
+            assert!(hole(shelves, "kind:made-things", "kind:stuffed-animals"), "lit two shelves up");
+            assert!(!hole(shelves, "kind:stuffed-animals", "kind:dolls"), "an empty family stays dark");
+            assert!(!hole(shelves, "kind:made-things", "kind:tools"), "tools stay dark");
+        }
+        // Maxwell's scope alone: the bear is not his, and his
+        // family scope (which reaches scarlett) lights where
+        // his own shelf stays dark.
+        let (his_mine, his_family) = store
+            .shelves(&["maxwell".to_string()], &family)
+            .expect("shelves");
+        assert!(!hole(&his_mine, "kind:bears", "kind:brown-bear-stuffy"));
+        assert!(hole(&his_family, "kind:bears", "kind:brown-bear-stuffy"));
+    }
+
+    #[test]
+    fn the_pile_counts_only_public_specimens_placed_right_here() {
+        let (_dir, store) = store();
+        let public = store
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Public Bear",
+                "s",
+                CatalogPlacement::Under("kind:bears".to_string()),
+                1,
+            )
+            .expect("catalog");
+        store
+            .catalog(
+                "maxwell",
+                "b.jpg",
+                "Private Bear",
+                "s",
+                CatalogPlacement::Under("kind:bears".to_string()),
+                2,
+            )
+            .expect("catalog");
+        let child = store
+            .catalog(
+                "maxwell",
+                "c.jpg",
+                "Public Cub",
+                "s",
+                CatalogPlacement::Under("kind:brown-bear-stuffy".to_string()),
+                3,
+            )
+            .expect("catalog");
+        // Nothing is public yet: every pile is empty.
+        assert_eq!(store.public_pile("kind:bears"), 0);
+        // Clear one photograph on each of two specimens.
+        for (owner, specimen, case) in
+            [("scarlett", &public, 41_u64), ("maxwell", &child, 42_u64)]
+        {
+            store
+                .begin_ask(owner, owner, &specimen.id, &specimen.photo_path, vec![], 10)
+                .expect("ask");
+            store
+                .stamp_case(owner, &specimen.id, &specimen.photo_path, case)
+                .expect("stamp");
+            store
+                .apply_verdict(case, true, "maxwell", "", 11)
+                .expect("verdict");
+        }
+        // The pile counts the public specimens placed directly
+        // on the kind — not the private one beside them, and
+        // not the public one on the child shelf below.
+        assert_eq!(store.public_pile("kind:bears"), 1);
+        assert_eq!(store.public_pile("kind:brown-bear-stuffy"), 1);
+        assert_eq!(store.public_pile("kind:stuffed-animals"), 0);
+    }
+
+    #[test]
+    fn the_museum_view_shows_only_the_public_catalog() {
+        let (_dir, store) = store();
+        let bear = store
+            .catalog(
+                "scarlett",
+                "bear.jpg",
+                "Barnaby",
+                "A bear of great dignity.",
+                CatalogPlacement::Under("kind:brown-bear-stuffy".to_string()),
+                100,
+            )
+            .expect("catalog");
+        store
+            .add_photo("scarlett", &bear.id, "bear-later.jpg", 200)
+            .expect("add photo");
+        // A second, wholly private specimen of another kind.
+        store
+            .catalog(
+                "maxwell",
+                "fern.jpg",
+                "Freda",
+                "s",
+                CatalogPlacement::Under("kind:fern".to_string()),
+                300,
+            )
+            .expect("catalog");
+        // Only the first photograph clears the gate.
+        store
+            .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 400)
+            .expect("ask");
+        store.stamp_case("scarlett", &bear.id, "bear.jpg", 51).expect("stamp");
+        store.apply_verdict(51, true, "maxwell", "", 401).expect("verdict");
+
+        let museum = store.museum_view(999);
+        assert_eq!(museum["grown_at"], 999);
+        let kinds = museum["kinds"].as_array().expect("kinds");
+        let ids: Vec<&str> = kinds.iter().map(|kind| kind["id"].as_str().expect("id")).collect();
+        // The bear's whole line of shelves stands, and nothing
+        // of the fern's: a kind stands only when its subtree
+        // holds a public specimen.
+        assert_eq!(
+            ids,
+            vec![
+                "kind:made-things",
+                "kind:stuffed-animals",
+                "kind:bears",
+                "kind:brown-bear-stuffy",
+            ]
+        );
+        let by_id = |id: &str| kinds.iter().find(|kind| kind["id"] == id).expect("kind stands");
+        // Piles count the public specimens placed directly on
+        // each kind; ancestors carry none of their own.
+        assert_eq!(by_id("kind:brown-bear-stuffy")["pile"], 1);
+        assert_eq!(by_id("kind:bears")["pile"], 0);
+        assert_eq!(by_id("kind:made-things")["parent_id"], Value::Null);
+        assert_eq!(by_id("kind:bears")["parent_id"], "kind:stuffed-animals");
+        assert!(!by_id("kind:bears")["line"].as_str().expect("line").is_empty());
+        // The specimen stands under its own kind only, with
+        // only its cleared photograph, named by its key.
+        let shown = by_id("kind:brown-bear-stuffy")["specimens"].as_array().expect("specimens");
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0]["id"], bear.id.as_str());
+        assert_eq!(shown[0]["name"], "Barnaby");
+        assert_eq!(shown[0]["story"], "A bear of great dignity.");
+        assert_eq!(shown[0]["owner"], "scarlett");
+        assert_eq!(shown[0]["kind_id"], "kind:brown-bear-stuffy");
+        let photos = shown[0]["photos"].as_array().expect("photos");
+        assert_eq!(photos.len(), 1, "the never-asked photograph does not stand in the museum");
+        assert_eq!(
+            photos[0],
+            Value::String(museum_photo_key("scarlett", "bear.jpg"))
+        );
+        // The key is the SHA-256 hex of "{owner}\n{photo_path}".
+        {
+            use sha2::{Digest, Sha256};
+            let digest = Sha256::digest("scarlett\nbear.jpg".as_bytes());
+            let mut hex = String::new();
+            for byte in digest {
+                hex.push_str(&format!("{byte:02x}"));
+            }
+            assert_eq!(photos[0], Value::String(hex));
+        }
+        assert!(by_id("kind:bears")["specimens"].as_array().expect("specimens").is_empty());
+        // The push's photo refs carry exactly the cleared one.
+        let refs = store.museum_photo_refs();
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].1, "scarlett");
+        assert_eq!(refs[0].2, "bear.jpg");
+        assert_eq!(refs[0].0, museum_photo_key("scarlett", "bear.jpg"));
+    }
+
 }

@@ -613,6 +613,10 @@ async fn cast_vote(
                     now,
                 )
                 .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            // The verdict moved the public shelf: the porch's
+            // museum follows (TEDDY-QUEST.md §6), fired off
+            // this road's back, best-effort as every push is.
+            crate::server::routes::teddy::spawn_museum_push(&state);
         }
         Some(Verdict::Remove) if outcome.case.kind.is_conduct() => {
             // A conduct verdict executes on the member's
