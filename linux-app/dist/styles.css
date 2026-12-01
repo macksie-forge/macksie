@@ -2318,6 +2318,12 @@ button.kin-pick.selected {
 button.space-nondoor { background: var(--surface); border: 1px dashed var(--gold-dim); cursor: pointer; }
 button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); background: var(--surface2); }
 .space-quiet { opacity: 0.55; }
+.space-pinned { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
+.space-stacked { background: var(--surface); border: 1px solid var(--gold-dim); cursor: pointer; }
+.space-stacked[aria-pressed="true"] { border-color: var(--gold-mid); background: var(--surface2); }
+.pinned-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.pinned-row-label { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--dim); }
+.pinned-chip { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); color: inherit; background: var(--surface); cursor: pointer; text-decoration: none; }
 .space-centre { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #8FD0FF, #B79CFF, #F2A7C3, #FFC98A) border-box; }
 .space-detail { margin-top: 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--gold-dim); border-radius: 12px; }
 .space-detail p { margin: 4px 0; }

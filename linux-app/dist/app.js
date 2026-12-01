@@ -507,6 +507,7 @@ function render() {
   else if (route === "workbench") el.innerHTML = renderWorkbenchFace();
   else if (route === "fair") el.innerHTML = renderFairFace();
   else if (route === "wall") el.innerHTML = renderWallFace();
+  else if (route === "arrange") el.innerHTML = renderArrangeFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
@@ -532,6 +533,7 @@ function render() {
   if (route === "workbench") bindWorkbenchFace();
   if (route === "fair") bindFairFace();
   if (route === "wall") bindWallFace();
+  if (route === "arrange") bindArrangeFace();
   if (route !== "rooms") stopRoomsHeartbeat();
   if (route === "apps") bindAllApps();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
@@ -573,7 +575,8 @@ function setSystemWard(route) {
     : route === "meetings" ? "Meetings — Space 16"
     : route === "workbench" ? "The Workbench — Space 18"
     : route === "fair" ? "The Fair — Space 21"
-    : route === "wall" ? "The Wall — Space 31" 
+    : route === "wall" ? "The Wall — Space 31"
+    : route === "arrange" ? "Arrange my butterfly"
     : route === "apps" ? "All Apps — Space 30"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
@@ -746,12 +749,38 @@ function renderWardRail(route) {
 let spaceDetailN = 33; // the space the detail line is standing on
 
 function resolvedSpaces() {
-  return FacesLib.resolveSpaces(window.__MACKSIE_LAYOUT__ || null);
+  return FacesLib.resolveSpaces(window.__MACKSIE_LAYOUT__ || null, window.__MACKSIE_KITS__ || null);
+}
+
+/* The member's arrangement, loaded once per session from the
+ * Core's arrangement road (the layout file), with the Wall
+ * shelf's kit directory beside it. Until it lands — and if the
+ * Core cannot be reached — the grid draws the house set, as it
+ * always has. A family member's shelf does not stand (the Wall
+ * refuses them), so their kit directory stays empty and their
+ * parent-set quiet/pins still draw. */
+let arrangementLoaded = false;
+let arrangementLoading = false;
+async function ensureArrangementLoaded() {
+  if (arrangementLoaded || arrangementLoading) return;
+  arrangementLoading = true;
+  try {
+    const arrangement = await dp0Faces().arrangementRead();
+    window.__MACKSIE_LAYOUT__ = arrangement;
+    try {
+      const shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangement));
+      window.__MACKSIE_KITS__ = FacesLib.kitDirectory(shelf.kits);
+    } catch (error) { window.__MACKSIE_KITS__ = {}; }
+    arrangementLoaded = true;
+  } catch (error) { /* the house set stands until the Core answers */ }
+  arrangementLoading = false;
+  if (arrangementLoaded && ["", "#/", "#/modules"].includes(location.hash)) render();
 }
 
 function spaceCardHtml(space) {
   const num = String(space.n).padStart(2, "0");
-  const search = escapeHtml(`${space.name} ${space.line} ${space.face || ""} ${space.note || ""}`.toLowerCase());
+  const search = escapeHtml(`${space.name} ${space.line} ${space.face || ""} ${space.note || ""} ${space.hungKit ? space.hungKit.name : ""}`.toLowerCase());
+  const pinBadge = space.pinned ? `<span class="badge warn">PINNED</span>` : "";
   if (space.centre) {
     return `<a class="module-card space-card space-centre" data-module-search="${search}" href="#/">
       <span class="module-number">${num}</span>
@@ -759,39 +788,80 @@ function spaceCardHtml(space) {
       <span class="module-subtitle">${escapeHtml(space.line)}</span>
       <span class="badge info">YOU — YOUR OWN PAGE</span></a>`;
   }
+  if (space.hungKit) {
+    return `<button type="button" class="module-card space-card space-stacked${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">Hangs here: ${escapeHtml(space.hungKit.name)}</span>
+      <span class="badge info">A STACK — THE HOME ROOM IS ONE FLIP BEHIND</span>${pinBadge}</button>`;
+  }
   if (space.route) {
-    return `<a class="module-card space-card${space.quiet ? " space-quiet" : ""}" data-module-search="${search}" href="${escapeHtml(space.route)}">
+    return `<a class="module-card space-card${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" href="${escapeHtml(space.route)}">
       <span class="module-number">${num}</span>
       <span class="space-name">${escapeHtml(space.name)}</span>
       <span class="module-subtitle">${escapeHtml(space.line)}</span>
-      <span class="badge ok">OPENS A ROOM</span></a>`;
+      <span class="badge ok">OPENS A ROOM</span>${pinBadge}</a>`;
   }
-  return `<button type="button" class="module-card space-card space-nondoor${space.quiet ? " space-quiet" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+  return `<button type="button" class="module-card space-card space-nondoor${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
     <span class="module-number">${num}</span>
     <span class="space-name">${escapeHtml(space.name)}</span>
     <span class="module-subtitle">${escapeHtml(space.line)}</span>
-    <span class="badge neutral">NAME &amp; LINE — NO DOOR HERE</span></button>`;
+    <span class="badge neutral">NAME &amp; LINE — NO DOOR HERE</span>${pinBadge}</button>`;
 }
 
+let spaceFlipped = false; // the detail stack's hand-flip: false = the hung kit in front
+
 function spaceDetailHtml() {
-  const space = FacesLib.spaceByNumber(spaceDetailN) || FacesLib.spaceByNumber(33);
+  const space = resolvedSpaces().find((s) => s.n === spaceDetailN) || FacesLib.spaceByNumber(33);
   if (!space) return "";
-  const standing = space.centre
-    ? `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p>`
-    : space.route
-      ? `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`
-      : `<p>${escapeHtml(space.line)}</p><p class="hint">${escapeHtml(space.note || "")}</p>`;
+  let standing = "";
+  if (space.centre) {
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p>`;
+  } else if (space.hungKit) {
+    const front = spaceFlipped
+      ? `<p><b>Home room:</b> ${escapeHtml(space.homeRoom.name)}${space.homeRoom.route ? ` — <a href="${escapeHtml(space.homeRoom.route)}">open the home room</a>` : ""}.</p>`
+      : `<p><b>Hangs here:</b> ${escapeHtml(space.hungKit.name)}${space.route ? ` — <a href="${escapeHtml(space.route)}">open it</a>` : " — this kit has no door on this desk yet; its name stands here in words."}</p>`;
+    standing = `<p>${escapeHtml(space.line)}</p>${front}<p class="hint">This space holds a stack of two cards, turned by hand — nothing here rotates on its own. The card behind is the <b>home room</b>.</p><button type="button" class="btn small" data-space-flip="1">${spaceFlipped ? "Flip to the hung kit" : "Flip to the home room"}</button>`;
+  } else if (space.route) {
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`;
+  } else {
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">${escapeHtml(space.note || "")}</p>`;
+  }
+  if (space.pinned) standing += `<p class="hint">Pinned — this space wears your accent and stands in your pinned row.</p>`;
+  if (space.quiet) standing += `<p class="hint">Quiet — this space sits quieter on your butterfly. It still opens.</p>`;
   return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</h2>${standing}</section>`;
 }
 
+function pinnedRowHtml() {
+  const pinned = FacesLib.pinnedRow(resolvedSpaces());
+  if (pinned.length === 0) return "";
+  const chip = (space) => space.route && !space.hungKit
+    ? `<a class="pinned-chip" href="${escapeHtml(space.route)}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? ` — ${escapeHtml(space.hungKit.name)}` : ""}</a>`
+    : `<button type="button" class="pinned-chip" data-space-detail="${space.n}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? ` — ${escapeHtml(space.hungKit.name)}` : ""}</button>`;
+  return `<div class="pinned-row" aria-label="Your pinned spaces"><span class="pinned-row-label">YOUR ROW — PINNED SPACES</span>${pinned.map(chip).join("")}</div>`;
+}
+
 function renderSpaceGrid() {
-  return `<div class="module-grid space-grid">${resolvedSpaces().map(spaceCardHtml).join("")}</div>${spaceDetailHtml()}`;
+  return `${pinnedRowHtml()}<div class="module-grid space-grid">${resolvedSpaces().map(spaceCardHtml).join("")}</div>${spaceDetailHtml()}`;
 }
 
 function bindSpaceGrid() {
+  document.querySelectorAll("[data-space-flip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      spaceFlipped = !spaceFlipped;
+      const detail = document.querySelector(".space-detail");
+      if (detail) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = spaceDetailHtml();
+        detail.replaceWith(tmp.firstElementChild);
+        bindSpaceGrid();
+      }
+    });
+  });
   document.querySelectorAll("[data-space-detail]").forEach((card) => {
     card.addEventListener("click", () => {
       spaceDetailN = Number(card.getAttribute("data-space-detail")) || 33;
+      spaceFlipped = false;
       const detail = document.querySelector(".space-detail");
       if (detail) {
         const tmp = document.createElement("div");
@@ -800,13 +870,16 @@ function bindSpaceGrid() {
       }
       document.querySelectorAll("[data-space-detail]").forEach((c) =>
         c.setAttribute("aria-pressed", String(Number(c.getAttribute("data-space-detail")) === spaceDetailN)));
+      bindSpaceGrid();
     });
   });
+  ensureArrangementLoaded();
 }
 
 function renderModules() {
   return `<header class="module-head"><div><span class="eyebrow">THE BUTTERFLY</span><h1 class="page-title">The 33 Spaces</h1><p class="page-sub">Every space in the butterfly, named in words. A space with a room on this desk is a door; a space without one shows its line and says where it lives — it is never a dead click.</p></div><span class="badge neutral">33 SPACES</span></header>
     ${renderCoreBanner()}
+    <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — hang kits, quiet spaces, pin favorites. The deep tools live behind that one door, never on the everyday screens.</p>
     <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
     ${renderSpaceGrid()}`;
 }
@@ -5567,7 +5640,7 @@ function renderWallFace() {
 async function loadWallFace() {
   if (wallState.loading) return;
   wallState.loading = true;
-  try { wallState.shelf = await dp0Faces().wallShelf(null); wallState.failed = false; wallState.error = null; }
+  try { await ensureArrangementLoaded(); wallState.shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(window.__MACKSIE_LAYOUT__ || null)); wallState.failed = false; wallState.error = null; }
   catch (error) { wallState.failed = true; wallState.error = playCleanError(error); }
   wallState.loading = false;
   bbRepaint("wall", renderWallFace, bindWallFace);
@@ -5584,4 +5657,175 @@ function bindWallFace() {
     bbRepaint("wall", renderWallFace, bindWallFace); loadWallFace();
   }));
   if (!wallState.shelf && !wallState.loading) loadWallFace();
+}
+
+/* ---------------- Arrange my butterfly — the tinker drawer ----------------
+ *
+ * Modules Plan Wave 1: one labelled door, off the everyday
+ * screens. Pick a space; hang a kit from your Wall shelf or
+ * give the hung kit back; quiet or unquiet; pin or unpin.
+ * Every change writes the whole layout file through the
+ * Core's arrangement road (the Core validates the whole file
+ * and refuses a bad write whole — its sentence stands here
+ * when it refuses). Undo is an in-session stack of the earlier
+ * arrangements, written back whole; Reset restores the house
+ * set through the Core's reset road. No counts, no follows,
+ * no rotation — the stack in a space turns only by hand.
+ */
+const ARRANGE_FRAME = { 1: "Talk", 13: "the Table — the house's safety court", 31: "the Wall itself", 32: "Files — sync and backup" };
+let arrangeState = { arrangement: null, shelf: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false };
+
+function arrangeEntry(n) {
+  return FacesLib.arrangementEntry(arrangeState.arrangement || FacesLib.defaultArrangement(), n);
+}
+
+function renderArrangeFace() {
+  let body = "";
+  if (!arrangeState.arrangement) {
+    body = bbLoading(arrangeState, "Arrange my butterfly");
+  } else {
+    const resolved = resolvedSpaces();
+    const rows = resolved.map((space) => {
+      const entry = arrangeEntry(space.n);
+      const status = space.n === 22 || space.n === 33
+        ? "Never arranged — this space stands as it is."
+        : entry.kit
+          ? `Hangs here: ${(window.__MACKSIE_KITS__ || {})[entry.kit]?.name || entry.kit} · home room behind it${entry.quiet ? " · quiet" : ""}${entry.pinned ? " · pinned" : ""}`
+          : `Home room stands${entry.quiet ? " · quiet" : ""}${entry.pinned ? " · pinned" : ""}${ARRANGE_FRAME[space.n] ? " · house frame" : ""}`;
+      return `<div class="item"><div class="item-title"><span>${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span><span class="badge ${arrangeState.selected === space.n ? "warn" : "neutral"}">${arrangeState.selected === space.n ? "Chosen" : "Space"}</span></div><div class="item-meta">${escapeHtml(status)}</div><div class="item-actions"><button class="btn small" data-arrange-pick="${space.n}">Choose this space</button></div></div>`;
+    }).join("");
+    const n = arrangeState.selected;
+    const space = FacesLib.spaceByNumber(n);
+    const entry = arrangeEntry(n);
+    let panel = "";
+    if (n === 22 || n === 33) {
+      panel = `<div class="item"><div class="item-title"><span>${escapeHtml(space.name)}</span></div><div class="item-meta">${n === 22 ? "Dù's post — the fairy lives here. It is never assigned to anything else." : "The Centre is you — your mark, your name, your keys. Nothing is ever hung in it."}</div></div>`;
+    } else {
+      const hangMap = FacesLib.hangMapFromArrangement(arrangeState.arrangement);
+      const shelfKits = (arrangeState.shelf && arrangeState.shelf.kits) || [];
+      const kitButtons = ARRANGE_FRAME[n]
+        ? `<div class="item-meta">This space is part of the house frame (${escapeHtml(ARRANGE_FRAME[n])}) — its home room cannot be unhung. It can be quieted or pinned.</div>`
+        : shelfKits.filter((k) => k.installed).map((k) => {
+            if (entry.kit === k.id) return `<button class="btn small" data-arrange-unhang="${escapeHtml(k.id)}">Give ${escapeHtml(k.name)} back to the Wall</button>`;
+            if (hangMap[k.id] != null) return `<span class="item-meta">${escapeHtml(k.name)} already hangs in space ${escapeHtml(String(hangMap[k.id]))}.</span>`;
+            if (k.homeSpace === n) return `<span class="item-meta">${escapeHtml(k.name)} already lives here — it is this space's home room.</span>`;
+            return `<button class="btn small" data-arrange-hang="${escapeHtml(k.id)}">Hang ${escapeHtml(k.name)} here</button>`;
+          }).join(" ") || `<div class="item-meta">Your Wall shelf is empty — take a kit down at the Wall first.</div>`;
+      panel = `<div class="item"><div class="item-title"><span>${escapeHtml(String(n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span></div>
+        <div class="item-meta">${entry.kit ? `Hangs here: ${escapeHtml((window.__MACKSIE_KITS__ || {})[entry.kit]?.name || entry.kit)}. The home room (${escapeHtml(space.name)}) stays as the first card of this space's stack, one flip behind.` : `The home room stands here: ${escapeHtml(space.line)}`}</div>
+        <div class="item-actions">${kitButtons}</div>
+        <div class="item-actions">
+          <button class="btn small" data-arrange-quiet="1">${entry.quiet ? "Unquiet this space" : "Quiet this space"}</button>
+          <button class="btn small" data-arrange-pin="1">${entry.pinned ? "Unpin this space" : "Pin this space"}</button>
+        </div></div>`;
+    }
+    body = `${panel}<div class="item"><div class="item-actions">
+      <button class="btn small" data-arrange-undo="1" ${arrangeState.undo.length === 0 ? "disabled" : ""}>Undo the last change</button>
+      ${arrangeState.confirmReset
+        ? `<button class="btn small" data-arrange-reset-yes="1">Yes — reset to the house set</button><button class="btn small" data-arrange-reset-no="1">Keep my arrangement</button>`
+        : `<button class="btn small" data-arrange-reset="1">Reset to the house set</button>`}
+      </div><div class="item-meta">Reset puts the canonical 33 back, exactly as a new member gets them. Undo steps back one change at a time, this session only.</div></div>
+      <div class="item-list">${rows}</div>`;
+  }
+  return bbHead("Arrange my butterfly", "The tinker drawer — hang kits, quiet spaces, pin favorites.", FacesLib.ARRANGEMENT_INTRO, arrangeState) + body;
+}
+
+async function loadArrangeFace() {
+  if (arrangeState.loading) return;
+  arrangeState.loading = true;
+  try {
+    arrangeState.arrangement = await dp0Faces().arrangementRead();
+    window.__MACKSIE_LAYOUT__ = arrangeState.arrangement;
+    arrangementLoaded = true;
+    try {
+      arrangeState.shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangeState.arrangement));
+      window.__MACKSIE_KITS__ = FacesLib.kitDirectory(arrangeState.shelf.kits);
+    } catch (error) { arrangeState.shelf = null; }
+    arrangeState.failed = false; arrangeState.error = null;
+  } catch (error) { arrangeState.failed = true; arrangeState.error = playCleanError(error); }
+  arrangeState.loading = false;
+  bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+}
+
+async function arrangeWrite(next, noteWords) {
+  const previous = arrangeState.arrangement;
+  try {
+    const saved = await dp0Faces().arrangementWrite(next);
+    arrangeState.undo.push(previous);
+    if (arrangeState.undo.length > 50) arrangeState.undo.shift();
+    arrangeState.arrangement = saved;
+    window.__MACKSIE_LAYOUT__ = saved;
+    arrangeState.note = noteWords; arrangeState.noteTone = "ok";
+    arrangeState.confirmReset = false;
+    if (arrangeState.shelf) arrangeState.shelf = null;
+  } catch (error) {
+    arrangeState.note = playCleanError(error); arrangeState.noteTone = "err";
+  }
+  bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  loadArrangeFace();
+}
+
+function bindArrangeFace() {
+  document.querySelectorAll("[data-arrange-pick]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.selected = Number(btn.getAttribute("data-arrange-pick")) || 23;
+    arrangeState.confirmReset = false;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-hang]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, kit: btn.getAttribute("data-arrange-hang") }), "Hung. The home room stays one flip behind it.");
+  }));
+  document.querySelectorAll("[data-arrange-unhang]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, kit: null }), "Given back — the home room stands in front again.");
+  }));
+  document.querySelectorAll("[data-arrange-quiet]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, quiet: !entry.quiet }), entry.quiet ? "Unquieted." : "Quieted — the name stays, and it still opens.");
+  }));
+  document.querySelectorAll("[data-arrange-pin]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, pinned: !entry.pinned }), entry.pinned ? "Unpinned." : "Pinned — it wears your accent and stands in your row.");
+  }));
+  document.querySelectorAll("[data-arrange-undo]").forEach((btn) => btn.addEventListener("click", async () => {
+    const previous = arrangeState.undo.pop();
+    if (!previous) return;
+    try {
+      const saved = await dp0Faces().arrangementWrite(previous);
+      arrangeState.arrangement = saved;
+      window.__MACKSIE_LAYOUT__ = saved;
+      arrangeState.note = "Undone."; arrangeState.noteTone = "ok";
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  document.querySelectorAll("[data-arrange-reset]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmReset = true;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-reset-no]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmReset = false;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-reset-yes]").forEach((btn) => btn.addEventListener("click", async () => {
+    const previous = arrangeState.arrangement;
+    try {
+      const saved = await dp0Faces().arrangementReset();
+      arrangeState.undo.push(previous);
+      arrangeState.arrangement = saved;
+      window.__MACKSIE_LAYOUT__ = saved;
+      arrangeState.note = "Reset to the house set — the canonical 33 stand again."; arrangeState.noteTone = "ok";
+      arrangeState.confirmReset = false;
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  if (!arrangeState.arrangement && !arrangeState.loading) loadArrangeFace();
+  else if (!arrangeState.shelf && !arrangeState.loading && arrangeState.arrangement) loadArrangeFace();
 }

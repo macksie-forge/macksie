@@ -1,8 +1,11 @@
 //! The family version's roads (KIDS-MODE.md §§1.2, 2, 3, 5 —
 //! the family-version mode item, Core half): friends between
 //! kids with a parent's yes on each side, the THIS FEELS BAD
-//! reports and their stones, the parent dashboard, and a
-//! parent's hand on their child's Drawer pins (space 30).
+//! reports and their stones, the parent dashboard, a
+//! parent's hand on their child's Drawer pins (space 30),
+//! and a parent's hand on their child's butterfly
+//! arrangement (Modules Plan Wave 1: quiet and pins are the
+//! parent's to choose, and the parent's reset stands).
 //!
 //! Every handler resolves the member from the accounts access
 //! token (the houses roads' `session_member` pattern) and acts
@@ -44,6 +47,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/family/reports/{id}/state", post(set_report_state))
         .route("/api/v1/family/dashboard", get(dashboard))
         .route("/api/v1/family/pins", post(set_child_pins))
+        .route("/api/v1/family/arrangement", post(set_child_arrangement))
         .with_state(state)
 }
 
@@ -407,4 +411,43 @@ async fn set_child_pins(
         }
     })?;
     Ok(Json(json!({ "child": child, "pins": saved })))
+}
+
+// ---------------------------------------------------------------------
+// The child's arrangement (Modules Plan Wave 1)
+// ---------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct ChildArrangementRequest {
+    child: String,
+    arrangement: crate::arrangement::Arrangement,
+}
+
+/// A linked parent writes their child's whole arrangement:
+/// the quiet spaces and the pins are the parent's to choose,
+/// and writing the house set is the parent's reset. A hang is
+/// refused by the store's family validation — the family
+/// version keeps every kit, so nothing hangs on a child's
+/// butterfly. A child the caller is not a linked parent of
+/// answers with the same plain 404 as a child who does not
+/// stand at all — no oracle, as everywhere in this module.
+async fn set_child_arrangement(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ChildArrangementRequest>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let child = request.child.trim().to_lowercase();
+    if !is_linked_parent(&state.accounts, &member, &child) {
+        return Err(no_such_child());
+    }
+    let ctx = crate::server::routes::arrangement::hang_context(&state, &child)?;
+    let saved = state
+        .arrangement
+        .set(&child, request.arrangement, &ctx)
+        .map_err(bad_request)?;
+    Ok(Json(json!({
+        "child": child,
+        "arrangement": crate::arrangement::arrangement_json(&saved),
+    })))
 }

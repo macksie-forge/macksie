@@ -350,6 +350,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "carried": state.accounts.carried(&account_name),
         "bond": state.accounts.bond_brief(&account_name),
         "layout": state.accounts.layout(&account_name),
+        "arrangement": crate::arrangement::arrangement_json(&state.arrangement.for_member(&account_name)),
         "pins": state.accounts.pins(&account_name),
         "iptv": state.accounts.iptv(&account_name),
         "shop": state.accounts.shop(&account_name),

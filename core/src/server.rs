@@ -261,6 +261,12 @@ pub(crate) struct AppState {
     /// each member's taken set, resting in `wall.json` beside
     /// the other door stores.
     pub(crate) wall: crate::wall::WallStore,
+    /// The members' butterfly arrangements (see
+    /// `crate::arrangement`): what hangs in each space, what
+    /// sits quiet, what is pinned - resting in
+    /// `arrangements.json` beside the other door stores, and
+    /// carried by the member backup's walk of the state dir.
+    pub(crate) arrangement: crate::arrangement::ArrangementStore,
     /// The Teddy Quest store (see `crate::teddy`): the
     /// specimens standing on the members' shelves — a name, a
     /// story, and a Library photo path each — resting in
@@ -494,6 +500,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load market store: {error}"))?;
     let wall = crate::wall::load_wall_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load wall store: {error}"))?;
+    let arrangement = crate::arrangement::load_arrangement_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load arrangement store: {error}"))?;
     let teddy = crate::teddy::load_teddy_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load teddy store: {error}"))?;
     let kart_store_path = config.kart_store_path.clone();
@@ -721,6 +729,7 @@ pub async fn bind(
         scroll_hands: crate::places::ScrollHands::new(),
         market,
         wall,
+        arrangement,
         teddy,
         kart_store_path,
         places_tree,
@@ -1054,6 +1063,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::directory::router(state.clone()))
         .merge(routes::market::router(state.clone()))
         .merge(routes::wall::router(state.clone()))
+        .merge(routes::arrangement::router(state.clone()))
         .merge(routes::teddy::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
@@ -1340,6 +1350,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/wall"
             | "/api/v1/wall/install"
             | "/api/v1/wall/remove"
+            | "/api/v1/arrangement"
+            | "/api/v1/arrangement/reset"
+            | "/api/v1/family/arrangement"
             | "/api/v1/teddy"
             | "/api/v1/teddy/catalog"
             | "/api/v1/teddy/edit"
@@ -1520,7 +1533,7 @@ fn is_auth_exempt(path: &str) -> bool {
 /// Rejects every local request that lacks a valid `Authorization: Bearer`
 /// - `/api/v1/family/friends` and its request/approve/end roads,
 ///   `/api/v1/family/reports`, `/api/v1/family/dashboard`, and
-///   `/api/v1/family/pins` — the family version's roads: every
+///   `/api/v1/family/pins` and `/api/v1/family/arrangement` — the family version's roads: every
 ///   handler resolves the member from the accounts access token
 ///   and acts only as that member (see `routes::family`), so
 ///   these routes carry their own credential too. The list and
@@ -2132,6 +2145,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )
             .expect("test wall store"),
+            arrangement: crate::arrangement::ArrangementStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-arrangements-test-{suffix}.json")),
+            )
+            .expect("test arrangement store"),
             teddy: crate::teddy::TeddyStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-teddy-test-{suffix}.json")),
             )
@@ -2657,6 +2674,9 @@ mod tests {
             "/api/v1/family/reports/some-report-id/state",
             "/api/v1/family/dashboard",
             "/api/v1/family/pins",
+            "/api/v1/family/arrangement",
+            "/api/v1/arrangement",
+            "/api/v1/arrangement/reset",
             "/api/v1/benevolence/boards",
             "/api/v1/benevolence/boards/Crestview",
             "/api/v1/benevolence/cards",

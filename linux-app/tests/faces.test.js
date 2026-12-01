@@ -752,3 +752,74 @@ test("wall: the shelf carries trust words, installed state, and hang as data", a
   assert.deepEqual(taken.installed, ["kit-hands"]);
   assert.equal(Faces.WALL_FAMILY_WORDS, "A family member cannot use the Wall. The family version keeps every kit.");
 });
+
+/* ---- Modules Plan Wave 1: the arrangement ---- */
+
+const WAVE1_KITS = Faces.kitDirectory([
+  { id: "sentry", name: "Sentry", homeSpace: 27 },
+  { id: "road", name: "The Road", homeSpace: 28 },
+  { id: "channels", name: "Channels", homeSpace: null },
+]);
+
+test("wave 1: resolveSpaces hangs a kit with the home room one flip behind", () => {
+  const layout = { version: 1, spaces: { 23: { kit: "sentry", pinned: true }, 4: { quiet: true } }, devices: {} };
+  const resolved = Faces.resolveSpaces(layout, WAVE1_KITS);
+  const field = resolved.find((s) => s.n === 23);
+  assert.equal(field.hungKit.name, "Sentry");
+  assert.equal(field.homeRoom.name, "The Field");
+  assert.equal(field.pinned, true);
+  assert.equal(field.name, "The Field", "the space keeps its name — what lives in it is the member's call");
+  const know = resolved.find((s) => s.n === 4);
+  assert.equal(know.quiet, true);
+  assert.equal(know.hungKit, undefined);
+  // The frame in the face too: Du and the Centre never take an entry.
+  const framed = Faces.resolveSpaces({ spaces: { 22: { kit: "sentry", quiet: true }, 33: { pinned: true } } }, WAVE1_KITS);
+  assert.equal(framed.find((s) => s.n === 22).hungKit, undefined);
+  assert.equal(framed.find((s) => s.n === 33).pinned, false);
+  // An unknown kit falls back to the home room, honestly.
+  const unknown = Faces.resolveSpaces({ spaces: { 23: { kit: "nope" } } }, WAVE1_KITS);
+  assert.equal(unknown.find((s) => s.n === 23).hungKit, undefined);
+});
+
+test("wave 1: arrangement shaping, one-space changes, and the hang map", () => {
+  const shaped = Faces.arrangementView({ arrangement: { version: 1, spaces: { "23": { kit: "sentry", pinned: true }, "4": { quiet: true }, "99": { quiet: true }, "5": {} }, devices: {} } });
+  assert.deepEqual(Object.keys(shaped.spaces).sort(), ["23", "4"]);
+  assert.deepEqual(Faces.arrangementRequest(shaped), { arrangement: shaped });
+  const next = Faces.withSpaceEntry(shaped, 23, { kit: null, quiet: false, pinned: true });
+  assert.deepEqual(next.spaces[23], { pinned: true });
+  assert.equal(shaped.spaces[23].kit, "sentry", "the input is never mutated — undo holds it whole");
+  const cleared = Faces.withSpaceEntry(next, 23, { kit: null, quiet: false, pinned: false });
+  assert.equal(cleared.spaces[23], undefined, "a house-default entry leaves the file");
+  assert.deepEqual(Faces.hangMapFromArrangement(shaped), { sentry: 23 });
+  assert.deepEqual(Faces.arrangementEntry(shaped, 4), { kit: null, quiet: true, pinned: false });
+  assert.deepEqual(Faces.defaultArrangement(), { version: 1, spaces: {}, devices: {} });
+});
+
+test("wave 1: the pinned row gathers pinned spaces in butterfly order", () => {
+  const resolved = Faces.resolveSpaces({ spaces: { 9: { pinned: true }, 3: { pinned: true }, 33: { pinned: true } } }, WAVE1_KITS);
+  assert.deepEqual(Faces.pinnedRow(resolved).map((s) => s.n), [3, 9]);
+});
+
+test("wave 1: the arrangement transports ride the Core's roads", async () => {
+  const calls = [];
+  const faces = Faces.createFaces({
+    authedRequest: async (method, path, body) => {
+      calls.push({ method, path, body });
+      if (path === "/api/v1/arrangement" && method === "GET") return { arrangement: { version: 1, spaces: { "23": { kit: "sentry" } }, devices: {} } };
+      return { arrangement: { version: 1, spaces: {}, devices: {} } };
+    },
+    rawRequest: async () => { throw new Error("not used"); },
+  });
+  const read = await faces.arrangementRead();
+  assert.deepEqual(read.spaces, { 23: { kit: "sentry" } });
+  await faces.arrangementWrite(Faces.defaultArrangement());
+  await faces.arrangementReset();
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["GET /api/v1/arrangement", "POST /api/v1/arrangement", "POST /api/v1/arrangement/reset"]);
+  assert.deepEqual(calls[1].body, { arrangement: { version: 1, spaces: {}, devices: {} } });
+});
+
+test("wave 1: the Wall shelf carries where a kit hangs, from the arrangement", () => {
+  const view = Faces.wallView({ kits: [{ id: "sentry", name: "Sentry", binding: { kind: "space", space: 27 } }], installed: ["sentry"], index_hash: "x" }, Faces.hangMapFromArrangement({ spaces: { 23: { kit: "sentry" } } }));
+  assert.equal(view.kits[0].hang, 23);
+  assert.equal(view.kits[0].homeSpace, 27);
+});

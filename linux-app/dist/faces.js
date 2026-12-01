@@ -1045,6 +1045,8 @@ function kitView(kit, installedIds, hangMap) {
     price: String(kit.price || ""),
     installed: Array.isArray(installedIds) ? installedIds.map(String).includes(id) : false,
     hang: hangMap && hangMap[id] != null ? hangMap[id] : null,
+    bindingKind: String((kit.binding && kit.binding.kind) || ""),
+    homeSpace: kit.binding && kit.binding.space != null ? Number(kit.binding.space) : null,
   };
 }
 function wallView(answer, hangMap) {
@@ -1337,6 +1339,21 @@ function createFaces(deps) {
       const answer = await authedRequest("POST", "/api/v1/wall/remove", kitRequest(kitId));
       return { installed: ((answer && answer.installed) || []).map(String) };
     },
+
+    /* Modules Plan Wave 1 — the arrangement (the layout file) */
+    async arrangementRead() {
+      return arrangementView(await authedRequest("GET", "/api/v1/arrangement", null));
+    },
+    async arrangementWrite(arrangement) {
+      return arrangementView(await authedRequest("POST", "/api/v1/arrangement", arrangementRequest(arrangement)));
+    },
+    async arrangementReset() {
+      return arrangementView(await authedRequest("POST", "/api/v1/arrangement/reset", {}));
+    },
+    async familyArrangementWrite(child, arrangement) {
+      const answer = await authedRequest("POST", "/api/v1/family/arrangement", { child: String(child || ""), arrangement: arrangementRequest(arrangement).arrangement });
+      return arrangementView(answer);
+    },
   };
 }
 
@@ -1604,19 +1621,141 @@ function spaceByNumber(n) {
  *  rename a space, move it, or touch Dù's post (22) or the
  *  Centre (33) — those entries are returned untouched, exactly
  *  as the fixed frame demands. Unknown numbers are ignored. */
-function resolveSpaces(layout) {
+function resolveSpaces(layout, kitsById) {
   const overrides = (layout && layout.spaces) || {};
   return SPACES.map((space) => {
-    if (space.n === 22 || space.n === 33) return { ...space, quiet: false };
+    if (space.n === 22 || space.n === 33) return { ...space, quiet: false, pinned: false };
     const over = overrides[space.n] || overrides[String(space.n)];
-    if (!over) return { ...space, quiet: false };
-    return {
-      ...space,
-      route: over.route != null ? String(over.route) : space.route,
-      face: over.face != null ? String(over.face) : space.face,
-      quiet: !!over.quiet,
-    };
+    if (!over) return { ...space, quiet: false, pinned: false };
+    const resolved = { ...space, quiet: !!over.quiet, pinned: !!over.pinned };
+    if (over.kit) {
+      const kit = kitsById && (kitsById[over.kit] || kitsById[String(over.kit)]);
+      if (kit) {
+        // Decided default 1: the hung kit stands in front; the
+        // home room stays as the first card of the stack, one
+        // hand-flip behind, labelled in words. Nothing rotates
+        // on its own, ever.
+        resolved.hungKit = { id: String(over.kit), name: String(kit.name || over.kit) };
+        resolved.homeRoom = { name: space.name, face: space.face || null, route: space.route || null };
+        resolved.route = kit.route != null ? kit.route : space.route;
+        resolved.face = kit.face || kit.name || space.face;
+      }
+      return resolved;
+    }
+    if (over.route != null) resolved.route = String(over.route);
+    if (over.face != null) resolved.face = String(over.face);
+    return resolved;
   });
+}
+
+/** The kit directory resolveSpaces reads: kit id -> the face
+ *  that kit opens. Built from the Wall shelf's kits: a kit
+ *  bound to a space opens that space's face; a kit bound
+ *  elsewhere (the channels door, the Kart board) opens its
+ *  home space's face when it has one, and otherwise keeps the
+ *  hung space's own route — the kit's name still stands in
+ *  the space, in words. */
+function kitDirectory(kits) {
+  const byId = {};
+  for (const kit of kits || []) {
+    if (!kit || !kit.id) continue;
+    const home = kit.homeSpace != null ? spaceByNumber(kit.homeSpace) : null;
+    byId[String(kit.id)] = {
+      id: String(kit.id),
+      name: String(kit.name || kit.id),
+      route: home ? home.route : null,
+      face: home ? home.face : null,
+      homeSpace: kit.homeSpace != null ? Number(kit.homeSpace) : null,
+    };
+  }
+  return byId;
+}
+
+/* ---------------- the arrangement (Modules Plan Wave 1) ----------------
+ *
+ * The member's layout file, as the Core's arrangement roads
+ * carry it: {version, spaces: {<n>: {kit, quiet, pinned}},
+ * devices: {}}. Only spaces that differ from the house set
+ * stand in the map. The helpers below are the arrange door's
+ * pure heart: shaping, one-space changes, the hang map the
+ * Wall shelf renders from, and the pinned row.
+ */
+
+const ARRANGEMENT_VERSION = 1;
+const ARRANGEMENT_INTRO =
+  "Arrange your butterfly: hang a kit from your Wall shelf in a space, quiet the spaces you do not use, and pin your favorites. Your home rooms never go missing — a hung kit stands in front, and the home room stays one flip behind it.";
+const ARRANGEMENT_FAMILY_WORDS =
+  "A family member's butterfly is arranged by their parent. The family version keeps every kit.";
+
+function defaultArrangement() {
+  return { version: ARRANGEMENT_VERSION, spaces: {}, devices: {} };
+}
+
+/** Shape a Core answer (or a raw arrangement) into the one
+ *  arrangement shape the faces read. Unknown spaces and
+ *  malformed entries are dropped, never guessed at. */
+function arrangementView(answer) {
+  const raw = (answer && answer.arrangement) || answer || {};
+  const spaces = {};
+  for (const [key, entry] of Object.entries(raw.spaces || {})) {
+    const n = Number(key);
+    if (!Number.isInteger(n) || n < 1 || n > 33 || !entry || typeof entry !== "object") continue;
+    const shaped = {};
+    if (entry.kit != null && String(entry.kit) !== "") shaped.kit = String(entry.kit);
+    if (entry.quiet) shaped.quiet = true;
+    if (entry.pinned) shaped.pinned = true;
+    if (Object.keys(shaped).length > 0) spaces[n] = shaped;
+  }
+  return {
+    version: Number(raw.version) || ARRANGEMENT_VERSION,
+    spaces,
+    devices: raw.devices && typeof raw.devices === "object" ? raw.devices : {},
+  };
+}
+
+/** The whole-file write body the arrangement road takes. */
+function arrangementRequest(arrangement) {
+  const view = arrangementView(arrangement);
+  return { arrangement: view };
+}
+
+/** One space's entry in an arrangement, or the default. */
+function arrangementEntry(arrangement, n) {
+  const entry = arrangementView(arrangement).spaces[Number(n)] || {};
+  return { kit: entry.kit || null, quiet: !!entry.quiet, pinned: !!entry.pinned };
+}
+
+/** A NEW arrangement with one space's entry set. An entry
+ *  that is the house default for the space leaves the map —
+ *  the file records only what differs. The input is never
+ *  mutated, so the arrange door's undo stack can hold the
+ *  earlier arrangements whole. */
+function withSpaceEntry(arrangement, n, entry) {
+  const next = arrangementView(arrangement);
+  const num = Number(n);
+  const shaped = {};
+  if (entry && entry.kit) shaped.kit = String(entry.kit);
+  if (entry && entry.quiet) shaped.quiet = true;
+  if (entry && entry.pinned) shaped.pinned = true;
+  if (Object.keys(shaped).length > 0) next.spaces[num] = shaped;
+  else delete next.spaces[num];
+  return next;
+}
+
+/** Where each kit hangs: kit id -> space number. The Wall
+ *  shelf renders its `hang` field from this map. */
+function hangMapFromArrangement(arrangement) {
+  const map = {};
+  for (const [key, entry] of Object.entries(arrangementView(arrangement).spaces)) {
+    if (entry.kit) map[entry.kit] = Number(key);
+  }
+  return map;
+}
+
+/** The pinned row: the resolved spaces that wear the accent,
+ *  in butterfly order. */
+function pinnedRow(resolved) {
+  return (resolved || []).filter((space) => space.pinned && !space.centre);
 }
 
 /** Search over the spaces, the module search's own discipline:
@@ -1644,9 +1783,9 @@ if (typeof window !== "undefined") {
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
     talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
     TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
     SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
@@ -1666,8 +1805,8 @@ if (typeof module !== "undefined" && module.exports) {
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
     talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
     TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, inviteStandingView, inviteRequest, inviteIssueView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
     SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
