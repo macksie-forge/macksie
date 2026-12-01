@@ -1275,6 +1275,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/teddy/catalog"
             | "/api/v1/teddy/edit"
             | "/api/v1/teddy/portrait"
+            | "/api/v1/teddy/portrait-queue"
+            | "/api/v1/teddy/portrait-source"
+            | "/api/v1/teddy/portrait-fulfill"
             | "/api/v1/teddy/drop"
             | "/api/v1/teddy/place"
             | "/api/v1/teddy/add-photo"
@@ -1468,6 +1471,9 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   are exact; there are no id roads on the Wall.
 /// - `/api/v1/teddy`, `/api/v1/teddy/catalog`,
 ///   `/api/v1/teddy/edit`, `/api/v1/teddy/portrait`,
+///   `/api/v1/teddy/portrait-queue`,
+///   `/api/v1/teddy/portrait-source`,
+///   `/api/v1/teddy/portrait-fulfill`,
 ///   `/api/v1/teddy/drop`, `/api/v1/teddy/place`,
 ///   `/api/v1/teddy/add-photo`, `/api/v1/teddy/merge`,
 ///   `/api/v1/teddy/tree`, `/api/v1/teddy/kind`,
@@ -1481,9 +1487,11 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   — the Teddy Quest roads: every handler resolves the
 ///   member from the accounts access token and acts only as
 ///   that member (see `routes::teddy`), so these routes carry
-///   their own credential too. All twenty-two paths are exact;
-///   the kind page's id rides its query, so there are no id
-///   roads on the shelf.
+///   their own credential too — the three portrait-hand roads
+///   carrying the bridge word instead, the node's operator
+///   word, checked in their handlers the same way. All
+///   twenty-five paths are exact; the kind page's id rides
+///   its query, so there are no id roads on the shelf.
 /// - `/api/v1/play/kart` — the Kingdom Kart board road, a
 ///   member-session reading face inside `routes::play`, exact.
 /// - `/api/v1/benevolence/boards`, `/api/v1/benevolence/cards`,
@@ -2500,6 +2508,9 @@ mod tests {
             "/api/v1/teddy/catalog",
             "/api/v1/teddy/edit",
             "/api/v1/teddy/portrait",
+            "/api/v1/teddy/portrait-queue",
+            "/api/v1/teddy/portrait-source",
+            "/api/v1/teddy/portrait-fulfill",
             "/api/v1/teddy/drop",
             "/api/v1/teddy/place",
             "/api/v1/teddy/add-photo",
@@ -2731,6 +2742,9 @@ mod tests {
             "/api/v1/market/compute/jobsx",
             "/api/v1/market/compute/jobs-mine",
             "/api/v1/teddyx",
+            "/api/v1/teddy/portrait-queuex",
+            "/api/v1/teddy/portrait-sourcex",
+            "/api/v1/teddy/portrait-fulfillx",
             "/api/v1/teddy/questsx",
             "/api/v1/teddy/quests/offerx",
             "/api/v1/teddy/shelvesx",

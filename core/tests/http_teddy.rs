@@ -1400,3 +1400,262 @@ async fn teddy_game_layer_walk_over_http() {
     assert_eq!(status, 200, "{answer}");
     assert_eq!(answer["pile"], Value::Null);
 }
+
+/// A call carrying the bridge word instead of a member
+/// session: the portrait hand's roads open to that word
+/// alone.
+async fn call_word(
+    client: &reqwest::Client,
+    base: &str,
+    method: &str,
+    path: &str,
+    word: Option<&str>,
+    body: Option<Value>,
+) -> (u16, Value) {
+    let mut request = match method {
+        "GET" => client.get(format!("{base}{path}")),
+        _ => client.post(format!("{base}{path}")),
+    };
+    if let Some(word) = word {
+        request = request.header("x-bridge-secret", word);
+    }
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    let response = request.send().await.expect("request");
+    let status = response.status().as_u16();
+    let parsed: Value = response.json().await.unwrap_or(Value::Null);
+    (status, parsed)
+}
+
+const BRIDGE_WORD: &str = "a long enough bridge word for the lab";
+
+#[tokio::test]
+async fn teddy_portrait_making_walk_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    // The node's operator word, set before the Core wakes.
+    let store = accounts::load_accounts_store(Some(dir.path())).expect("accounts store");
+    store.set_bridge_word(BRIDGE_WORD).expect("bridge word");
+
+    // Two decodable photographs: a plain thing, and one with
+    // a large smooth skin-tone region standing in it.
+    let pictures = dir.path().join("pics");
+    std::fs::create_dir_all(&pictures).expect("pictures dir");
+    let bear_png = build_png(false);
+    std::fs::write(pictures.join("bear.png"), &bear_png).expect("bear photo");
+    std::fs::write(pictures.join("held.png"), build_png(true)).expect("held photo");
+
+    let core = spawn_core(
+        dir.path(),
+        json!({ "library_pictures_dir": pictures.to_string_lossy() }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // Catalog both things and ask for both portraits.
+    let mut ids = Vec::new();
+    for (photo, name) in [("bear.png", "Sir Buttons"), ("held.png", "The Held Thing")] {
+        let (status, answer) = call(
+            &client,
+            base,
+            "POST",
+            "/api/v1/teddy/catalog",
+            Some(&knight),
+            Some(json!({ "photo_path": photo, "name": name, "story": "s" })),
+        )
+        .await;
+        assert_eq!(status, 200, "{answer}");
+        let id = answer["specimen"]["id"].as_str().expect("id").to_string();
+        let (status, _) = call(
+            &client,
+            base,
+            "POST",
+            "/api/v1/teddy/portrait",
+            Some(&knight),
+            Some(json!({ "id": id })),
+        )
+        .await;
+        assert_eq!(status, 200);
+        ids.push(id);
+    }
+    let (bear_id, held_id) = (ids[0].clone(), ids[1].clone());
+
+    // The hand's roads open to the bridge word alone: no
+    // word, a wrong word, and a member session all refuse.
+    for word in [None, Some("the wrong word entirely")] {
+        let (status, _) = call_word(&client, base, "GET", "/api/v1/teddy/portrait-queue", word, None).await;
+        assert_eq!(status, 401, "word: {word:?}");
+    }
+    let (status, _) = call(&client, base, "GET", "/api/v1/teddy/portrait-queue", Some(&knight), None).await;
+    assert_eq!(status, 401);
+
+    // The work list carries both asks, oldest first, each
+    // with the photograph it is made from.
+    let (status, answer) = call_word(
+        &client, base, "GET", "/api/v1/teddy/portrait-queue", Some(BRIDGE_WORD), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let work = answer["work"].as_array().expect("work list");
+    assert_eq!(work.len(), 2);
+    assert_eq!(work[0]["owner"], "knight");
+    assert_eq!(work[0]["source_path"], "bear.png");
+    assert_eq!(work[1]["source_path"], "held.png");
+
+    // The bear's photograph is released whole — the exact
+    // bytes that stand on the shelf.
+    let (status, answer) = call_word(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/teddy/portrait-source?owner=knight&id={bear_id}"),
+        Some(BRIDGE_WORD),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let released = base64::Engine::decode(
+        &base64::engine::general_purpose::STANDARD,
+        answer["data"].as_str().expect("data"),
+    )
+    .expect("released bytes");
+    assert_eq!(released, bear_png);
+
+    // The held thing's photograph is never released: the
+    // first look holds the ask, with its words, and the
+    // answer carries no bytes at all.
+    let (status, answer) = call_word(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/teddy/portrait-source?owner=knight&id={held_id}"),
+        Some(BRIDGE_WORD),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["held"], true);
+    assert!(answer["data"].is_null());
+    assert!(
+        answer["reason"]
+            .as_str()
+            .expect("reason")
+            .contains("A person may be in this photograph"),
+        "{answer}"
+    );
+    let (status, answer) = call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
+    assert_eq!(status, 200);
+    let held = answer["specimens"]
+        .as_array()
+        .expect("specimens")
+        .iter()
+        .find(|specimen| specimen["id"] == held_id)
+        .expect("the held thing");
+    assert_eq!(held["portrait"]["state"], "held");
+    assert!(
+        held["portrait"]["held_reason"]
+            .as_str()
+            .expect("held words")
+            .contains("just the thing"),
+        "{held}"
+    );
+    // A held ask cannot be fulfilled.
+    let (status, refusal) = call_word(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/portrait-fulfill",
+        Some(BRIDGE_WORD),
+        Some(json!({
+            "owner": "knight", "id": held_id, "maker": "the lab hand",
+            "data": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &bear_png),
+        })),
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["error"], NO_SUCH);
+
+    // Garbage art is refused before anything lands, and the
+    // ask still stands queued.
+    let (status, refusal) = call_word(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/portrait-fulfill",
+        Some(BRIDGE_WORD),
+        Some(json!({
+            "owner": "knight", "id": bear_id, "maker": "the lab hand",
+            "data": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b"not a picture"),
+        })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"], "A portrait is a PNG or a JPEG picture.");
+
+    // The making lands: the portrait stands on the pictures
+    // shelf under Portraits/, and the record stands ready
+    // with its maker and the label words.
+    let (status, answer) = call_word(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/portrait-fulfill",
+        Some(BRIDGE_WORD),
+        Some(json!({
+            "owner": "knight", "id": bear_id, "maker": "the lab hand",
+            "data": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &bear_png),
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let portrait = &answer["specimen"]["portrait"];
+    assert_eq!(portrait["state"], "ready");
+    let portrait_path = portrait["path"].as_str().expect("portrait path").to_string();
+    assert!(portrait_path.starts_with("Portraits/portrait-"), "{portrait_path}");
+    assert_eq!(portrait["maker"], "the lab hand");
+    assert_eq!(portrait["makes"], 1);
+    assert_eq!(portrait["label"], "generated portrait");
+    assert!(pictures.join(&portrait_path).is_file(), "the portrait stands on the shelf");
+    // The queue now holds nothing: the bear is made and the
+    // held thing is held.
+    let (status, answer) = call_word(
+        &client, base, "GET", "/api/v1/teddy/portrait-queue", Some(BRIDGE_WORD), None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(answer["work"].as_array().expect("work").len(), 0);
+
+    // A re-making: asking again queues, the first portrait
+    // stands on the card meanwhile, and the second making
+    // replaces it with the count risen.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/portrait",
+        Some(&knight),
+        Some(json!({ "id": bear_id })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(answer["specimen"]["portrait"]["state"], "queued");
+    assert_eq!(answer["specimen"]["portrait"]["path"], portrait_path);
+    let (status, answer) = call_word(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/portrait-fulfill",
+        Some(BRIDGE_WORD),
+        Some(json!({
+            "owner": "knight", "id": bear_id, "maker": "the lab hand",
+            "data": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &bear_png),
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["specimen"]["portrait"]["state"], "ready");
+    assert_eq!(answer["specimen"]["portrait"]["makes"], 2);
+}

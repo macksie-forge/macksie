@@ -56,6 +56,35 @@
 //! the ask and remembers when it was made; the portrait work
 //! itself is named here, not built.
 //!
+//! The portrait making (the last piece of §8, §2): the ask
+//! now has somewhere to go. A portrait hand — a neighbour
+//! process on the member's own node, speaking under the
+//! bridge word (routes::teddy) — takes the queued asks one by
+//! one. Before any photograph is released as work, the house's
+//! first look (crate::photoscreen) reads it here as it does at
+//! the public gate: a photograph the screen cannot read, or
+//! one where a person may stand, is HELD — the ask stands
+//! "held" with the soft words on the owner's card, and the
+//! photograph's bytes never leave the node for a maker's hand.
+//! The screen flags and holds; it never clears, here as there.
+//! A made portrait lands on the pictures shelf like any
+//! photograph (the Library's door, its strip, its index) under
+//! `Portraits/`, and the record then stands "ready" with the
+//! portrait's path, its moment, its maker's name, and the
+//! count of makings. The portrait is the card art, never the
+//! truth: every face shows it beside the original, under the
+//! plain words "generated portrait", and the original is
+//! always shown first. Asking again from "ready" queues a
+//! re-making — the standing portrait stays on the card until
+//! the new one lands. A portrait shows publicly only where
+//! its specimen already stands public through the gate (§4):
+//! it inherits the specimen's gate standing, and the museum
+//! carries it beside the cleared photographs by the same key
+//! law. The portrait's source is the specimen's newest
+//! photograph — the thing as it most recently stands — so a
+//! held ask's remedy is the design's own: photograph just the
+//! thing, and ask again.
+//!
 //! Storage follows the wall/planner idiom: the shelf rests in
 //! `teddy.json` in the state dir (0600, tmp+rename through the
 //! atomic private-file helper), held behind a Mutex.
@@ -123,10 +152,36 @@ pub struct Specimen {
     /// The thing's story: its personality and backstory.
     pub story: String,
     pub cataloged_at: u64,
-    /// "none" | "queued" — the portrait ask, as it stands.
+    /// "none" | "queued" | "ready" | "held" — the portrait
+    /// ask, as it stands: never asked, waiting for the
+    /// portrait hand, standing made beside the photograph, or
+    /// held back by the house's first look with its words in
+    /// `portrait_held_reason`.
     pub portrait_state: String,
     #[serde(default)]
     pub portrait_queued_at: Option<u64>,
+    /// The made portrait's path on the pictures shelf, when
+    /// one stands. The portrait is a picture ON the shelf like
+    /// any other — this record only names it.
+    #[serde(default)]
+    pub portrait_path: Option<String>,
+    /// When the standing portrait was made.
+    #[serde(default)]
+    pub portrait_made_at: Option<u64>,
+    /// The maker's name, as the hand that made it gave it.
+    #[serde(default)]
+    pub portrait_maker: Option<String>,
+    /// How many portraits have been made for this thing —
+    /// a re-making replaces the art, and the count remembers
+    /// that it was re-made.
+    #[serde(default)]
+    pub portrait_makes: u32,
+    /// The soft words when the ask stands held: why the
+    /// house's first look would not release the photograph,
+    /// spoken to be read by the owner (and, for a child, by
+    /// parent and child together). Empty in every other state.
+    #[serde(default)]
+    pub portrait_held_reason: String,
     /// The kind this specimen stands under, if it has been
     /// placed. Slice-1 records carry none.
     #[serde(default)]
@@ -474,6 +529,15 @@ fn specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
         "portrait": {
             "state": specimen.portrait_state,
             "queued_at": specimen.portrait_queued_at,
+            "path": specimen.portrait_path,
+            "made_at": specimen.portrait_made_at,
+            "maker": specimen.portrait_maker,
+            "makes": specimen.portrait_makes,
+            "held_reason": specimen.portrait_held_reason,
+            // The plain words every worded surface carries
+            // beside the art (§2): nobody mistakes the
+            // portrait for the photograph.
+            "label": "generated portrait",
         },
         "photos": photos,
         "kind_id": specimen.kind_id,
@@ -562,6 +626,17 @@ fn public_specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
             .filter(|record| record["state"] == Value::String("public".to_string()))
             .collect(),
     );
+    // The portrait inherits the specimen's gate standing
+    // (§2 + §4): its path stands in a public answer only when
+    // the portrait stands made AND at least one of the thing's
+    // own photographs stands cleared beside it — the portrait
+    // never appears without its original reachable in the same
+    // breath, and a portrait of an ungated specimen is never
+    // public. In every other case the public answer names no
+    // portrait path at all.
+    if !(specimen.portrait_state == "ready" && !public_paths.is_empty()) {
+        whole["portrait"]["path"] = Value::Null;
+    }
     whole["public"] = Value::Bool(true);
     whole
 }
@@ -662,6 +737,18 @@ fn museum_view_in(data: &TeddyData, now: u64) -> Value {
                         })
                         .map(|path| Value::String(museum_photo_key(&specimen.owner, path)))
                         .collect();
+                    // The made portrait rides beside the
+                    // cleared photographs under the same key
+                    // law (§2, §6): a specimen stands in the
+                    // museum only with a cleared photograph, so
+                    // a ready portrait here always stands with
+                    // its original in the same breath.
+                    let portrait = match (&specimen.portrait_state, &specimen.portrait_path) {
+                        (state, Some(path)) if state == "ready" => {
+                            Value::String(museum_photo_key(&specimen.owner, path))
+                        }
+                        _ => Value::Null,
+                    };
                     json!({
                         "id": specimen.id,
                         "name": specimen.name,
@@ -669,6 +756,7 @@ fn museum_view_in(data: &TeddyData, now: u64) -> Value {
                         "owner": specimen.owner,
                         "kind_id": specimen.kind_id,
                         "photos": photos,
+                        "portrait": portrait,
                     })
                 })
                 .collect();
@@ -1043,6 +1131,11 @@ impl TeddyStore {
             cataloged_at: now,
             portrait_state: "none".to_string(),
             portrait_queued_at: None,
+            portrait_path: None,
+            portrait_made_at: None,
+            portrait_maker: None,
+            portrait_makes: 0,
+            portrait_held_reason: String::new(),
             kind_id: kind_id.clone(),
             extra_photos: Vec::new(),
             placement: Vec::new(),
@@ -1129,7 +1222,12 @@ impl TeddyStore {
 
     /// Ask for the thing's portrait. Owner only. Idempotent:
     /// a thing already queued answers as it stands, keeping
-    /// the first moment it was queued.
+    /// the first moment it was queued. Asking from "ready"
+    /// queues a re-making (§2: the cataloger may re-make a
+    /// portrait they don't like) — the standing portrait stays
+    /// on the card until the new one lands. Asking from
+    /// "held" asks again, and the house's first look reads
+    /// the newest photograph afresh when the hand comes.
     pub fn queue_portrait(&self, owner: &str, id: &str, now: u64) -> AppResult<Specimen> {
         let owner = normalize(owner);
         let mut data = self
@@ -1140,7 +1238,128 @@ impl TeddyStore {
         if specimen.portrait_state != "queued" {
             specimen.portrait_state = "queued".to_string();
             specimen.portrait_queued_at = Some(now);
+            specimen.portrait_held_reason = String::new();
         }
+        let specimen = specimen.clone();
+        self.save(&data)?;
+        Ok(specimen)
+    }
+
+    /// The portrait hand's work list: every specimen whose ask
+    /// stands queued, oldest ask first — the hand works the
+    /// queue in the order the asks were made. Each entry is
+    /// the specimen as it stands; the road derives the source
+    /// photograph from it ([`TeddyStore::portrait_source_path`]).
+    pub fn portrait_queue(&self) -> AppResult<Vec<Specimen>> {
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let mut queued: Vec<Specimen> = data
+            .specimens
+            .iter()
+            .filter(|specimen| specimen.portrait_state == "queued")
+            .cloned()
+            .collect();
+        queued.sort_by_key(|specimen| specimen.portrait_queued_at.unwrap_or(0));
+        Ok(queued)
+    }
+
+    /// The photograph a portrait is made from: the specimen's
+    /// newest — its latest added photograph, or the cataloging
+    /// photograph when there is only the one. The thing as it
+    /// most recently stands.
+    pub fn portrait_source_path(specimen: &Specimen) -> String {
+        specimen
+            .extra_photos
+            .last()
+            .map(|photo| photo.path.clone())
+            .unwrap_or_else(|| specimen.photo_path.clone())
+    }
+
+    /// One queued ask, found for the portrait hand by its
+    /// owner's name and the thing's id. A thing not standing
+    /// queued — unknown, another member's, already made, or
+    /// held — answers the one no-oracle sentence, so the hand
+    /// learns nothing about any other collection.
+    pub fn portrait_work(&self, owner: &str, id: &str) -> AppResult<Specimen> {
+        let owner = normalize(owner);
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        data.specimens
+            .iter()
+            .find(|specimen| {
+                specimen.id == id
+                    && specimen.owner == owner
+                    && specimen.portrait_state == "queued"
+            })
+            .cloned()
+            .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())
+    }
+
+    /// Hold a queued ask back: the house's first look would
+    /// not release the photograph, and its words stand on the
+    /// owner's card. Only a queued ask can be held; anything
+    /// else answers the no-oracle sentence.
+    pub fn hold_portrait(&self, owner: &str, id: &str, reason: &str) -> AppResult<Specimen> {
+        let owner = normalize(owner);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = data
+            .specimens
+            .iter_mut()
+            .find(|specimen| {
+                specimen.id == id
+                    && specimen.owner == owner
+                    && specimen.portrait_state == "queued"
+            })
+            .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
+        specimen.portrait_state = "held".to_string();
+        specimen.portrait_held_reason = reason.to_string();
+        let specimen = specimen.clone();
+        self.save(&data)?;
+        Ok(specimen)
+    }
+
+    /// Land a made portrait on a queued ask: the portrait's
+    /// path on the pictures shelf (the road landed the bytes
+    /// through the Library's door first), the maker's name as
+    /// the hand gave it, and the moment. The record stands
+    /// "ready"; the making count rises, so a re-making is
+    /// remembered as one. Only a queued ask can be fulfilled;
+    /// anything else answers the no-oracle sentence.
+    pub fn fulfill_portrait(
+        &self,
+        owner: &str,
+        id: &str,
+        portrait_path: &str,
+        maker: &str,
+        now: u64,
+    ) -> AppResult<Specimen> {
+        let owner = normalize(owner);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = data
+            .specimens
+            .iter_mut()
+            .find(|specimen| {
+                specimen.id == id
+                    && specimen.owner == owner
+                    && specimen.portrait_state == "queued"
+            })
+            .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
+        specimen.portrait_state = "ready".to_string();
+        specimen.portrait_path = Some(portrait_path.to_string());
+        specimen.portrait_made_at = Some(now);
+        specimen.portrait_maker = Some(maker.to_string());
+        specimen.portrait_makes += 1;
+        specimen.portrait_held_reason = String::new();
         let specimen = specimen.clone();
         self.save(&data)?;
         Ok(specimen)
@@ -1350,9 +1569,18 @@ impl TeddyStore {
         merged_names.push(from.name.clone());
         merged_names.extend(from.merged_names.iter().cloned());
         survivor.merged_names = merged_names;
-        if survivor.portrait_state == "none" && from.portrait_state == "queued" {
-            survivor.portrait_state = "queued".to_string();
+        // The portrait standing rides whole when the survivor
+        // carries none of its own: a queued ask with its first
+        // moment, a held ask with its words, or a made portrait
+        // with its path, moment, maker, and count.
+        if survivor.portrait_state == "none" && from.portrait_state != "none" {
+            survivor.portrait_state = from.portrait_state.clone();
             survivor.portrait_queued_at = from.portrait_queued_at;
+            survivor.portrait_path = from.portrait_path.clone();
+            survivor.portrait_made_at = from.portrait_made_at;
+            survivor.portrait_maker = from.portrait_maker.clone();
+            survivor.portrait_makes = from.portrait_makes;
+            survivor.portrait_held_reason = from.portrait_held_reason.clone();
         }
         // The folded-in thing's gate records ride with its
         // photographs (slice 3): a photo that stood public,
@@ -2231,6 +2459,25 @@ impl TeddyStore {
                     ));
                 }
             }
+            // The made portrait rides the same push (§2, §6),
+            // under the same key law, when the specimen stands
+            // in the museum at all — which is to say, when one
+            // of its own photographs stands cleared beside it.
+            if specimen.portrait_state == "ready" {
+                if let Some(portrait_path) = &specimen.portrait_path {
+                    if specimen
+                        .publications
+                        .iter()
+                        .any(|record| record.state == "public")
+                    {
+                        refs.push((
+                            museum_photo_key(&specimen.owner, portrait_path),
+                            specimen.owner.clone(),
+                            portrait_path.clone(),
+                        ));
+                    }
+                }
+            }
         }
         refs
     }
@@ -2479,6 +2726,244 @@ mod tests {
                 .expect_err("must refuse"),
             NO_SUCH_SPECIMEN
         );
+    }
+
+    #[test]
+    fn a_made_portrait_stands_ready_with_its_maker_and_its_label() {
+        let (_dir, store) = store();
+        let specimen = store
+            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .expect("catalog");
+        store
+            .queue_portrait("scarlett", &specimen.id, 500)
+            .expect("queue");
+        // The hand's work list carries the ask, and the work
+        // lookup finds it by owner and id.
+        let queue = store.portrait_queue().expect("queue list");
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue[0].id, specimen.id);
+        let work = store
+            .portrait_work("scarlett", &specimen.id)
+            .expect("work stands");
+        assert_eq!(TeddyStore::portrait_source_path(&work), "a.jpg");
+        let made = store
+            .fulfill_portrait(
+                "scarlett",
+                &specimen.id,
+                "Portraits/portrait-a.png",
+                "the portrait hand",
+                900,
+            )
+            .expect("fulfill");
+        assert_eq!(made.portrait_state, "ready");
+        assert_eq!(made.portrait_path.as_deref(), Some("Portraits/portrait-a.png"));
+        assert_eq!(made.portrait_made_at, Some(900));
+        assert_eq!(made.portrait_maker.as_deref(), Some("the portrait hand"));
+        assert_eq!(made.portrait_makes, 1);
+        // The card carries the whole standing, under the plain
+        // words that keep the art from ever posing as the truth.
+        let shown = store.specimen_json(&made);
+        assert_eq!(shown["portrait"]["state"], "ready");
+        assert_eq!(shown["portrait"]["path"], "Portraits/portrait-a.png");
+        assert_eq!(shown["portrait"]["label"], "generated portrait");
+        assert_eq!(shown["portrait"]["held_reason"], "");
+        // And the queue is empty again.
+        assert!(store.portrait_queue().expect("queue list").is_empty());
+    }
+
+    #[test]
+    fn portrait_work_hold_and_fulfill_refuse_anything_not_queued() {
+        let (_dir, store) = store();
+        let specimen = store
+            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .expect("catalog");
+        // Never asked: no work, no hold, no fulfill.
+        assert_eq!(
+            store.portrait_work("scarlett", &specimen.id).expect_err("no work"),
+            NO_SUCH_SPECIMEN
+        );
+        assert_eq!(
+            store
+                .hold_portrait("scarlett", &specimen.id, "words")
+                .expect_err("no hold"),
+            NO_SUCH_SPECIMEN
+        );
+        assert_eq!(
+            store
+                .fulfill_portrait("scarlett", &specimen.id, "Portraits/p.png", "hand", 5)
+                .expect_err("no fulfill"),
+            NO_SUCH_SPECIMEN
+        );
+        // Queued, but under another name the hand learns nothing.
+        store
+            .queue_portrait("scarlett", &specimen.id, 500)
+            .expect("queue");
+        assert_eq!(
+            store.portrait_work("maxwell", &specimen.id).expect_err("not yours"),
+            NO_SUCH_SPECIMEN
+        );
+        assert_eq!(
+            store
+                .fulfill_portrait("maxwell", &specimen.id, "Portraits/p.png", "hand", 5)
+                .expect_err("not yours"),
+            NO_SUCH_SPECIMEN
+        );
+    }
+
+    #[test]
+    fn a_held_ask_carries_its_words_and_may_be_asked_again() {
+        let (_dir, store) = store();
+        let specimen = store
+            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .expect("catalog");
+        store
+            .queue_portrait("scarlett", &specimen.id, 500)
+            .expect("queue");
+        let held = store
+            .hold_portrait(
+                "scarlett",
+                &specimen.id,
+                "A person may be in this photograph.",
+            )
+            .expect("hold");
+        assert_eq!(held.portrait_state, "held");
+        let shown = store.specimen_json(&held);
+        assert_eq!(
+            shown["portrait"]["held_reason"],
+            "A person may be in this photograph."
+        );
+        // A held ask is not work, and cannot be fulfilled.
+        assert!(store.portrait_queue().expect("queue list").is_empty());
+        assert_eq!(
+            store
+                .fulfill_portrait("scarlett", &specimen.id, "Portraits/p.png", "hand", 5)
+                .expect_err("held is not fulfillable"),
+            NO_SUCH_SPECIMEN
+        );
+        // Asking again clears the words and queues afresh.
+        let again = store
+            .queue_portrait("scarlett", &specimen.id, 900)
+            .expect("ask again");
+        assert_eq!(again.portrait_state, "queued");
+        assert_eq!(again.portrait_queued_at, Some(900));
+        assert_eq!(again.portrait_held_reason, "");
+    }
+
+    #[test]
+    fn asking_from_ready_queues_a_remaking_and_the_old_portrait_stands() {
+        let (_dir, store) = store();
+        let specimen = store
+            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .expect("catalog");
+        store
+            .queue_portrait("scarlett", &specimen.id, 100)
+            .expect("queue");
+        store
+            .fulfill_portrait("scarlett", &specimen.id, "Portraits/one.png", "hand", 200)
+            .expect("fulfill");
+        let requeued = store
+            .queue_portrait("scarlett", &specimen.id, 300)
+            .expect("re-queue");
+        assert_eq!(requeued.portrait_state, "queued");
+        assert_eq!(requeued.portrait_queued_at, Some(300));
+        // The first making stands on the card until the new
+        // one lands.
+        let shown = store.specimen_json(&requeued);
+        assert_eq!(shown["portrait"]["path"], "Portraits/one.png");
+        assert_eq!(shown["portrait"]["makes"], 1);
+        let remade = store
+            .fulfill_portrait("scarlett", &specimen.id, "Portraits/two.png", "hand", 400)
+            .expect("fulfill the remaking");
+        assert_eq!(remade.portrait_state, "ready");
+        assert_eq!(remade.portrait_path.as_deref(), Some("Portraits/two.png"));
+        assert_eq!(remade.portrait_made_at, Some(400));
+        assert_eq!(remade.portrait_makes, 2);
+    }
+
+    #[test]
+    fn the_portrait_queue_works_oldest_ask_first_and_reads_the_newest_photo() {
+        let (_dir, store) = store();
+        let first = store
+            .catalog("scarlett", "one.jpg", "One", "s", CatalogPlacement::None, 1)
+            .expect("catalog one");
+        let second = store
+            .catalog("scarlett", "two.jpg", "Two", "s", CatalogPlacement::None, 2)
+            .expect("catalog two");
+        store
+            .add_photo("scarlett", &second.id, "two-later.jpg", 50)
+            .expect("add photo");
+        store.queue_portrait("scarlett", &second.id, 900).expect("queue second");
+        store.queue_portrait("scarlett", &first.id, 700).expect("queue first");
+        let queue = store.portrait_queue().expect("queue list");
+        assert_eq!(queue.len(), 2);
+        assert_eq!(queue[0].id, first.id);
+        assert_eq!(queue[1].id, second.id);
+        // The source is the newest photograph of the thing.
+        assert_eq!(TeddyStore::portrait_source_path(&queue[1]), "two-later.jpg");
+        assert_eq!(TeddyStore::portrait_source_path(&queue[0]), "one.jpg");
+    }
+
+    #[test]
+    fn the_portrait_is_public_only_beside_a_cleared_photograph() {
+        let (_dir, store) = store();
+        let bear = store
+            .catalog(
+                "scarlett",
+                "bear.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::Under("kind:brown-bear-stuffy".to_string()),
+                100,
+            )
+            .expect("catalog");
+        store.queue_portrait("scarlett", &bear.id, 110).expect("queue");
+        store
+            .fulfill_portrait("scarlett", &bear.id, "Portraits/barnaby.png", "hand", 120)
+            .expect("fulfill");
+        // Nothing cleared: the public answer names no portrait.
+        let public = store.public_specimen_json(
+            &store
+                .visible("scarlett", &[])
+                .expect("visible")
+                .into_iter()
+                .next()
+                .expect("the bear"),
+        );
+        assert_eq!(public["portrait"]["path"], Value::Null);
+        // Clear the photograph at the gate, and the portrait
+        // stands beside it in the public answer and the museum.
+        store
+            .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 200)
+            .expect("ask");
+        store.stamp_case("scarlett", &bear.id, "bear.jpg", 61).expect("stamp");
+        store.apply_verdict(61, true, "maxwell", "", 201).expect("verdict");
+        let public = store.public_specimen_json(
+            &store
+                .visible("scarlett", &[])
+                .expect("visible")
+                .into_iter()
+                .next()
+                .expect("the bear"),
+        );
+        assert_eq!(public["portrait"]["path"], "Portraits/barnaby.png");
+        let museum = store.museum_view(999);
+        let kinds = museum["kinds"].as_array().expect("kinds");
+        let shelf = kinds
+            .iter()
+            .find(|kind| kind["id"] == "kind:brown-bear-stuffy")
+            .expect("the shelf stands");
+        let shown = &shelf["specimens"][0];
+        assert_eq!(
+            shown["portrait"],
+            museum_photo_key("scarlett", "Portraits/barnaby.png")
+        );
+        // The portrait's bytes ride the push under that key.
+        let refs = store.museum_photo_refs();
+        assert!(refs.iter().any(|(key, owner, path)| {
+            key == &museum_photo_key("scarlett", "Portraits/barnaby.png")
+                && owner == "scarlett"
+                && path == "Portraits/barnaby.png"
+        }));
     }
 
     #[test]

@@ -52,6 +52,19 @@
 //! keepers road). Only a keeper sees the kind queue and
 //! confirms or merges kinds; only a founding member grants
 //! or lifts the keeping.
+//!
+//! The portrait making (§2, the last piece of §8): three
+//! further roads belong not to a member but to the portrait
+//! hand — a neighbour process on the member's own node (the
+//! `macksie-portrait-hand` bin) — and they open only under
+//! the bridge word, the node's own operator word, compared
+//! the way the entrance compares it. The hand reads the work
+//! list, takes one ask's source photograph (released only
+//! after the house's first look has read it: a photograph it
+//! cannot read, or one where a person may stand, is held
+//! back in the store and its bytes never leave the node),
+//! and lands the made portrait through the Library's own
+//! door, where the store records it beside the original.
 
 use crate::library::Shelf;
 use crate::server::AppState;
@@ -74,6 +87,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/teddy/catalog", post(catalog))
         .route("/api/v1/teddy/edit", post(edit))
         .route("/api/v1/teddy/portrait", post(portrait))
+        .route("/api/v1/teddy/portrait-queue", get(portrait_queue))
+        .route("/api/v1/teddy/portrait-source", get(portrait_source))
+        .route("/api/v1/teddy/portrait-fulfill", post(portrait_fulfill))
         .route("/api/v1/teddy/drop", post(drop))
         .route("/api/v1/teddy/place", post(place))
         .route("/api/v1/teddy/add-photo", post(add_photo))
@@ -284,6 +300,230 @@ async fn portrait(
         .teddy
         .queue_portrait(&member, &request.id, now()?)
         .map_err(store_error)?;
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
+}
+
+/// The bridge word, or the portrait hand's roads stay shut:
+/// the node's own operator word, held by the accounts store,
+/// compared without an early exit — the same discipline the
+/// entrance's museum publish keeps. No word set on this node
+/// means no hand can work here at all.
+fn bridge_word_ok(state: &AppState, headers: &HeaderMap) -> bool {
+    let Some(want) = state.accounts.bridge_secret_value() else {
+        return false;
+    };
+    let Some(got) = headers
+        .get("x-bridge-secret")
+        .and_then(|value| value.to_str().ok())
+    else {
+        return false;
+    };
+    let (a, b) = (got.as_bytes(), want.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn bridge_gate(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+    if bridge_word_ok(state, headers) {
+        Ok(())
+    } else {
+        Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "That word does not open this door.",
+        ))
+    }
+}
+
+/// The portrait hand's work list: every queued ask in the
+/// order it was made, each with the photograph it is made
+/// from. Bridge word only — the list names other members'
+/// things, and no member session opens it.
+async fn portrait_queue(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    bridge_gate(&state, &headers)?;
+    let queued = state.teddy.portrait_queue().map_err(server_error)?;
+    let work: Vec<Value> = queued
+        .iter()
+        .map(|specimen| {
+            json!({
+                "owner": specimen.owner,
+                "id": specimen.id,
+                "name": specimen.name,
+                "story": specimen.story,
+                "source_path": crate::teddy::TeddyStore::portrait_source_path(specimen),
+                "queued_at": specimen.portrait_queued_at,
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "work": work })))
+}
+
+/// Take one ask's source photograph, for the hand to make
+/// from. The house's first look reads the photograph here
+/// first, as it does at the public gate: it flags and holds,
+/// it never clears. A photograph it cannot read, or one
+/// where a person may stand, is held in the store with the
+/// soft words and its bytes are NOT answered — the maker's
+/// hand is never fed a photograph of a person. Print in the
+/// background does not hold a portrait: the portrait is the
+/// owner's own card art, and the public gate still stands
+/// over every public showing of the thing itself.
+async fn portrait_source(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
+    bridge_gate(&state, &headers)?;
+    let owner = query.get("owner").cloned().unwrap_or_default();
+    let id = query.get("id").cloned().unwrap_or_default();
+    let work = state
+        .teddy
+        .portrait_work(&owner, &id)
+        .map_err(store_error)?;
+    let source_path = crate::teddy::TeddyStore::portrait_source_path(&work);
+    let bytes = photo_bytes(&state, &source_path)?;
+    let reading = crate::photoscreen::screen_photo(&bytes);
+    if !reading.readable {
+        let reason = "The house could not read this photograph, so its portrait \
+                      cannot be made from it yet. The photograph itself is \
+                      untouched — it still stands on the shelf."
+            .to_string();
+        state
+            .teddy
+            .hold_portrait(&owner, &id, &reason)
+            .map_err(store_error)?;
+        return Ok(Json(json!({ "held": true, "reason": reason })));
+    }
+    if reading
+        .flags
+        .iter()
+        .any(|flag| flag.contains("a person may be in this photo"))
+    {
+        let reason = "A person may be in this photograph. A portrait is made \
+                      only from a photograph of the thing itself. Add a \
+                      photograph of just the thing, and ask again."
+            .to_string();
+        state
+            .teddy
+            .hold_portrait(&owner, &id, &reason)
+            .map_err(store_error)?;
+        return Ok(Json(json!({ "held": true, "reason": reason })));
+    }
+    Ok(Json(json!({
+        "owner": work.owner,
+        "id": work.id,
+        "name": work.name,
+        "source_path": source_path,
+        "content_type": museum_content_type(&source_path),
+        "data": STANDARD.encode(&bytes),
+    })))
+}
+
+#[derive(Deserialize)]
+struct PortraitFulfillRequest {
+    owner: String,
+    id: String,
+    maker: String,
+    data: String,
+}
+
+/// Land a made portrait. The bytes enter through the
+/// Library's own door — its strip, its naming, its index —
+/// under `Portraits/` on the pictures shelf, and only then
+/// does the record stand ready; a fulfillment for an ask
+/// that no longer stands queued lands nothing and refuses
+/// with the no-oracle sentence.
+async fn portrait_fulfill(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PortraitFulfillRequest>,
+) -> ApiResult<Value> {
+    bridge_gate(&state, &headers)?;
+    let maker = request.maker.trim().to_string();
+    if maker.is_empty() || maker.chars().count() > 80 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "A portrait names its maker in a few words.".to_string(),
+        ));
+    }
+    // The ask must stand queued before any byte lands, so a
+    // stale fulfillment leaves nothing behind on the shelf.
+    state
+        .teddy
+        .portrait_work(&request.owner, &request.id)
+        .map_err(store_error)?;
+    let bytes = STANDARD
+        .decode(request.data.as_bytes())
+        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "That portrait could not be read.".to_string()))?;
+    if bytes.len() > 16 * 1024 * 1024 {
+        return Err(api_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "That portrait is larger than a card can hold.".to_string(),
+        ));
+    }
+    let extension = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "png"
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "jpg"
+    } else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "A portrait is a PNG or a JPEG picture.".to_string(),
+        ));
+    };
+    let stem: String = request.id.chars().take(8).collect();
+    let name = format!("portrait-{stem}.{extension}");
+    let temp = state.library.new_upload_temp();
+    std::fs::write(&temp, &bytes).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("The portrait would not rest: {error}"),
+        )
+    })?;
+    let landed = state.library.finish_upload(
+        Shelf::Pictures,
+        &name,
+        Some("Portraits"),
+        &temp,
+        now()?,
+    );
+    let (landed_path, _size, _stripped) = match landed {
+        Ok(landed) => landed,
+        Err(error) => {
+            let _ = std::fs::remove_file(&temp);
+            return Err(api_error(StatusCode::BAD_REQUEST, error));
+        }
+    };
+    let specimen = match state.teddy.fulfill_portrait(
+        &request.owner,
+        &request.id,
+        &landed_path,
+        &maker,
+        now()?,
+    ) {
+        Ok(specimen) => specimen,
+        Err(error) => {
+            // The ask stopped standing between the peek and
+            // the landing: take the orphaned bytes back off
+            // the shelf rather than leave art no record names.
+            if let Some(root) = state.library.root(Shelf::Pictures) {
+                let _ = std::fs::remove_file(root.join(&landed_path));
+            }
+            return Err(store_error(error));
+        }
+    };
+    // A public specimen's new portrait belongs in the museum
+    // beside its cleared photographs: push, as every public
+    // change pushes.
+    spawn_museum_push(&state);
     Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
