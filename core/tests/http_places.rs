@@ -66,14 +66,25 @@ fn write_fixture_pack(dir: &Path) -> String {
 }
 
 async fn spawn_core(dir: &Path, pack_path: &str) -> RunningCore {
+    spawn_core_with_entrance(dir, pack_path, None).await
+}
+
+async fn spawn_core_with_entrance(
+    dir: &Path,
+    pack_path: &str,
+    entrance_base_url: Option<&str>,
+) -> RunningCore {
     let port = free_port().await;
-    let config = json!({
+    let mut config = json!({
         "listen_address": "127.0.0.1",
         "listen_port": port,
         "lan_enabled": false,
         "mesh_enabled": false,
         "world_pack_path": pack_path,
     });
+    if let Some(base) = entrance_base_url {
+        config["entrance_base_url"] = json!(base);
+    }
     std::fs::write(dir.join("core.json"), config.to_string()).expect("write core.json");
     let handle = macksie_core::start(Some(dir.to_path_buf()), "linux-desktop")
         .await
@@ -402,4 +413,316 @@ async fn places_the_lit_path_over_http() {
     )
     .await;
     assert_eq!(status, 400);
+}
+
+/// A stub entrance on loopback: a tiny HTTP responder the
+/// test spawns, serving the one Scroll hands reading the Core
+/// asks for. It answers every request with the same hands
+/// JSON — the Core only ever asks the one road.
+async fn spawn_hands_stub(body: String) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind hands stub");
+    let port = listener.local_addr().expect("address").port();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
+            let body = body.clone();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let _ = socket.read(&mut buf).await;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = socket.write_all(response.as_bytes()).await;
+            });
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+async fn seat(client: &reqwest::Client, base: &str, token: &str) {
+    let (status, answer) = call(
+        client,
+        base,
+        "POST",
+        "/api/v1/table/seat",
+        Some(token),
+        Some(json!({ "sit": true })),
+    )
+    .await;
+    assert_eq!(status, 200, "take a seat: {answer}");
+}
+
+#[tokio::test]
+async fn places_petitions_and_raised_hands_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let pack = write_fixture_pack(dir.path());
+    let now = now_unix();
+    let ada = seed_founder(dir.path(), "ada", now);
+    let bob = seed_invitee(dir.path(), "ada", "bob", now);
+    let cara = seed_invitee(dir.path(), "ada", "cara", now);
+    let kiddo = seed_invitee(dir.path(), "ada", "kiddo", now);
+    {
+        let store = accounts::load_accounts_store(Some(dir.path())).expect("accounts store");
+        store.set_family("kiddo", true, now).expect("mark family");
+    }
+    // The stub entrance counts hands by place name — lowercase
+    // "crestview" in the stub must count for "Crestview".
+    let entrance = spawn_hands_stub(
+        json!({
+            "hands": [
+                { "place": "crestview", "count": 7 },
+                { "place": "wrights", "count": 3 },
+            ]
+        })
+        .to_string(),
+    )
+    .await;
+    let core = spawn_core_with_entrance(dir.path(), &pack, Some(&entrance)).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // A family account is refused at propose, as at declare.
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions",
+        Some(&kiddo),
+        Some(json!({ "name": "Wrights", "parent_id": CRESTVIEW })),
+    )
+    .await;
+    assert_eq!(status, 403);
+    assert!(
+        refused["error"].as_str().unwrap_or("").contains("family version"),
+        "{refused}"
+    );
+
+    // Ada petitions for Wrights under Crestview: the pack does
+    // not hold it, and the ask stands open before the Table.
+    let (status, petition) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions",
+        Some(&ada),
+        Some(json!({ "name": "Wrights", "parent_id": CRESTVIEW })),
+    )
+    .await;
+    assert_eq!(status, 200, "{petition}");
+    assert_eq!(petition["id"], 1);
+    assert_eq!(petition["status"], "open");
+    assert_eq!(petition["parent_name"], "Crestview");
+    assert_eq!(petition["mine"], true);
+    assert_eq!(petition["decidable"], false);
+    assert_eq!(petition["place_id"], Value::Null);
+
+    // The same ask again, from anyone, refuses: it stands open.
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions",
+        Some(&bob),
+        Some(json!({ "name": " wrights ", "parent_id": CRESTVIEW })),
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert!(
+        refused["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("already asked for under Crestview"),
+        "{refused}"
+    );
+
+    // Bob holds no seat: the seat gate refuses his decision.
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions/decide",
+        Some(&bob),
+        Some(json!({ "id": 1, "decision": "place" })),
+    )
+    .await;
+    assert_eq!(status, 403);
+    assert_eq!(
+        refused["error"],
+        "Only a seated member of the Round Table can decide a place petition."
+    );
+
+    // Ada and cara take their seats at the Table.
+    seat(&client, base, &ada).await;
+    seat(&client, base, &cara).await;
+
+    // Ada may not decide her own petition, seated or not.
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions/decide",
+        Some(&ada),
+        Some(json!({ "id": 1, "decision": "place" })),
+    )
+    .await;
+    assert_eq!(status, 403);
+    assert_eq!(
+        refused["error"],
+        "A member does not decide their own petition. Another seat of the Table decides it."
+    );
+
+    // An unknown number is a plain 404.
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions/decide",
+        Some(&cara),
+        Some(json!({ "id": 999, "decision": "place" })),
+    )
+    .await;
+    assert_eq!(status, 404);
+    assert_eq!(refused["error"], "No petition by that number stands.");
+
+    // Cara places it: Wrights is planted under Crestview with
+    // its planted id, one level down.
+    let planted_id = format!("{CRESTVIEW}:local:wrights");
+    let (status, decided) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions/decide",
+        Some(&cara),
+        Some(json!({ "id": 1, "decision": "place", "words": "The map missed it." })),
+    )
+    .await;
+    assert_eq!(status, 200, "{decided}");
+    assert_eq!(decided["status"], "placed");
+    assert_eq!(decided["place_id"], planted_id);
+    assert_eq!(decided["decided_by"], "cara");
+    assert_eq!(decided["decision_words"], "The map missed it.");
+
+    // The tree now walks to it: Crestview's children include
+    // Wrights, carrying the hands the entrance counted for it.
+    let (status, tree) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/places/tree?from={CRESTVIEW}"),
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let children = tree["children"].as_array().expect("children");
+    assert_eq!(children.len(), 1, "{tree}");
+    assert_eq!(children[0]["id"], planted_id);
+    assert_eq!(children[0]["name"], "Wrights");
+    assert_eq!(children[0]["level"], 6);
+    assert_eq!(children[0]["hands_raised"], 3);
+    // And Crestview's own door carries its hands.
+    assert_eq!(tree["place"]["hands_raised"], 7);
+
+    // Ada declares the planted place home and its room lights.
+    let (status, declared) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/declare",
+        Some(&ada),
+        Some(json!({ "home": planted_id })),
+    )
+    .await;
+    assert_eq!(status, 200, "{declared}");
+    assert_eq!(declared["newly_woken"], json!([planted_id]));
+    let (status, room) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/places/{planted_id}"),
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(room["state"], "lit");
+    assert_eq!(room["light"], "first light");
+
+    // Crestview's room reads the hands raised for its name —
+    // the stub's lowercase "crestview" counts for "Crestview".
+    let (status, room) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/places/{CRESTVIEW}"),
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(room["hands_raised"], 7);
+    assert_eq!(room["place"]["hands_raised"], 7);
+
+    // A declined petition plants nothing.
+    let (status, petition) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions",
+        Some(&ada),
+        Some(json!({ "name": "Nowhereville", "parent_id": CRESTVIEW })),
+    )
+    .await;
+    assert_eq!(status, 200, "{petition}");
+    assert_eq!(petition["id"], 2);
+    let (status, decided) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/places/petitions/decide",
+        Some(&cara),
+        Some(json!({ "id": 2, "decision": "decline", "words": "Not a place." })),
+    )
+    .await;
+    assert_eq!(status, 200, "{decided}");
+    assert_eq!(decided["status"], "declined");
+    assert_eq!(decided["place_id"], Value::Null);
+    let (status, tree) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/places/tree?from={CRESTVIEW}"),
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(tree["children"].as_array().expect("children").len(), 1);
+
+    // The list reads decided newest first once nothing stands
+    // open: the decline (2) before the placement (1).
+    let (status, list) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/places/petitions",
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let petitions = list["petitions"].as_array().expect("petitions");
+    assert_eq!(petitions.len(), 2, "{list}");
+    assert_eq!(petitions[0]["id"], 2);
+    assert_eq!(petitions[0]["status"], "declined");
+    assert_eq!(petitions[1]["id"], 1);
+    assert_eq!(petitions[1]["status"], "placed");
+    assert_eq!(petitions[1]["decidable"], false);
 }

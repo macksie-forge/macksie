@@ -233,6 +233,12 @@ pub(crate) struct AppState {
     /// what, what is lit, what stands dormant — resting in
     /// `place-activations.json` beside the other door stores.
     pub(crate) places: crate::places::PlacesStore,
+    /// The Commons place petitions (see `crate::places`): the
+    /// asks for places the pack does not hold and the Table's
+    /// decisions on them, resting in `place-petitions.json`
+    /// beside the other door stores, with the planted places'
+    /// overlay artifact (`place-overlay.jsonl`) beside it.
+    pub(crate) place_petitions: crate::places::PlacePetitionsStore,
     /// The Fair's storage-market store (see `crate::market`):
     /// offers, contracts, proof records, and recorded
     /// settlements, resting in `market.json` beside the other
@@ -253,11 +259,20 @@ pub(crate) struct AppState {
     /// board road on each ask. None — or a store that does not
     /// stand — means the board is unlit here.
     pub(crate) kart_store_path: Option<String>,
-    /// The World Pack skeleton, loaded read-only at bind from
-    /// `CoreConfig::world_pack_path`. `None` when the world is
-    /// not shelved on this house: the places roads then answer
-    /// one plain sentence and nothing else is affected.
-    pub(crate) places_tree: Option<Arc<crate::places::WorldTree>>,
+    /// The World Pack skeleton, loaded at bind from
+    /// `CoreConfig::world_pack_path` and held behind a lock:
+    /// read-only for every reading, writable only by a decided
+    /// place petition, which plants its place on the served
+    /// tree (Slice 2 — the pack file itself is never rewritten;
+    /// the placed petitions are re-applied at bind). `None`
+    /// when the world is not shelved on this house: the places
+    /// roads then answer one plain sentence and nothing else
+    /// is affected.
+    pub(crate) places_tree: Option<Arc<std::sync::RwLock<crate::places::WorldTree>>>,
+    /// The Scroll's raised hands (see `crate::places`): the
+    /// Core's five-minute cache of the entrance's per-place
+    /// hand counts, read by the places tree and room roads.
+    pub(crate) scroll_hands: crate::places::ScrollHands,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -442,6 +457,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load benevolence store: {error}"))?;
     let places = crate::places::load_places_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load places store: {error}"))?;
+    let place_petitions = crate::places::load_place_petitions_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load place petitions store: {error}"))?;
     let market = crate::market::load_market_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load market store: {error}"))?;
     let wall = crate::wall::load_wall_store(state_dir.as_deref())
@@ -452,7 +469,7 @@ pub async fn bind(
     // The World Pack loads read-only, and never fails the
     // bind: a missing or unreadable pack means the world is
     // not shelved on this house, said plainly in the log.
-    let places_tree = match config.world_pack_path.as_deref() {
+    let mut places_tree = match config.world_pack_path.as_deref() {
         Some(pack_path) => match crate::places::WorldTree::load(std::path::Path::new(pack_path)) {
             Ok(tree) => {
                 eprintln!(
@@ -461,7 +478,7 @@ pub async fn bind(
                     pack_path,
                     tree.pack_version
                 );
-                Some(Arc::new(tree))
+                Some(tree)
             }
             Err(error) => {
                 eprintln!(
@@ -477,6 +494,32 @@ pub async fn bind(
             None
         }
     };
+    // The planted places (Slice 2): the petitions the Table
+    // placed are this house's amendment to the pack, re-applied
+    // to the freshly loaded tree in petition order before the
+    // tree is wrapped, and the overlay artifact is rewritten
+    // once here so it always matches the petitions store.
+    if let Some(tree) = &mut places_tree {
+        for planted in place_petitions
+            .planted_nodes()
+            .map_err(|error| format!("Could not read the planted places: {error}"))?
+        {
+            tree.insert_planted(
+                &planted.place_id,
+                &planted.parent_id,
+                &planted.name,
+                planted.level,
+            );
+        }
+    }
+    let places_pack_version = places_tree
+        .as_ref()
+        .map(|tree| tree.pack_version.clone())
+        .unwrap_or_default();
+    let places_tree = places_tree.map(|tree| Arc::new(std::sync::RwLock::new(tree)));
+    place_petitions
+        .write_overlay_beside(&places_pack_version)
+        .map_err(|error| format!("Could not write the place overlay artifact: {error}"))?;
     let livekit = crate::meetings::LiveKit::from_config(&config, reqwest::Client::new());
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
@@ -606,6 +649,8 @@ pub async fn bind(
         planner,
         benevolence,
         places,
+        place_petitions,
+        scroll_hands: crate::places::ScrollHands::new(),
         market,
         wall,
         teddy,
@@ -1222,6 +1267,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/places/tree"
             | "/api/v1/places/mine"
             | "/api/v1/places/declare"
+            | "/api/v1/places/petitions"
+            | "/api/v1/places/petitions/decide"
             | "/api/v1/market/storage/offers"
             | "/api/v1/market/storage/offers/mine"
             | "/api/v1/market/storage/contracts"
@@ -1410,6 +1457,12 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   prefix because the place id is part of them — everything
 ///   under that prefix still lands in the same handlers and
 ///   still needs a member session.
+/// - `/api/v1/places/petitions` and
+///   `/api/v1/places/petitions/decide` — the Commons place
+///   petitions (Slice 2): the same member-session roads as the
+///   rest of the places (the decide road is additionally
+///   seat-gated inside its handler), so these routes carry
+///   their own credential too. Both paths are exact.
 /// - `/api/v1/houses`, `/api/v1/ledger`, `/api/v1/ledger/invoices`,
 ///   and `/api/v1/library/versions` — the Houses, the Ledger, and
 ///   the Workbench versions (W3): every handler resolves the
@@ -1907,6 +1960,12 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-places-test-{suffix}.json")),
             )
             .expect("test places store"),
+            place_petitions: crate::places::PlacePetitionsStore::load_from_path(
+                std::env::temp_dir()
+                    .join(format!("macksie-place-petitions-test-{suffix}.json")),
+            )
+            .expect("test place petitions store"),
+            scroll_hands: crate::places::ScrollHands::new(),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )
@@ -2414,6 +2473,8 @@ mod tests {
             "/api/v1/places/tree",
             "/api/v1/places/mine",
             "/api/v1/places/declare",
+            "/api/v1/places/petitions",
+            "/api/v1/places/petitions/decide",
             "/api/v1/places/pl:US:FL:Okaloosa:4152311",
             "/api/v1/places/pl:US:FL:Okaloosa:4152311/board",
             "/api/v1/market/storage/offers",
@@ -2562,6 +2623,7 @@ mod tests {
             "/api/v1/places",
             "/api/v1/placesx",
             "/api/v1/places-tree",
+            "/api/v1/places-petitions",
             "/api/v1/market",
             "/api/v1/marketx",
             "/api/v1/market/storage",

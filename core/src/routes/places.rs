@@ -42,8 +42,19 @@
 //! sentence (KIDS-MODE.md: the Commons is not a room of the
 //! family version; a kid's leaf is the family's business).
 //! Place READING follows the grown-up roads for every member.
+//!
+//! Slice 2 adds the petition roads: any member may propose a
+//! place the pack does not hold (family accounts refused, as
+//! at declare), the petitions list reads open first then
+//! decided, and the decide road is seat-gated twice over —
+//! only a seated member of the Round Table decides, and never
+//! their own petition. A placement takes the tree's WRITE
+//! guard, plants the node, and rewrites the overlay artifact
+//! so the artifact always matches the petitions store. The
+//! tree and room readings also carry the Scroll's raised
+//! hands for the place being read (see `places::ScrollHands`).
 
-use crate::places::{DeclaredPlaces, PlaceLight, PlacesStore, WorldTree};
+use crate::places::{DeclaredPlaces, PlaceLight, PlacePetition, PlacesStore, WorldTree};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
@@ -54,13 +65,18 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::sync::{Arc, RwLockReadGuard, RwLockWriteGuard};
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/places/tree", get(tree))
         .route("/api/v1/places/mine", get(mine))
         .route("/api/v1/places/declare", post(declare))
+        .route(
+            "/api/v1/places/petitions",
+            get(list_petitions).post(propose_petition),
+        )
+        .route("/api/v1/places/petitions/decide", post(decide_petition))
         .route("/api/v1/places/{id}", get(room))
         .route(
             "/api/v1/places/{id}/board",
@@ -94,12 +110,30 @@ fn server_error(error: String) -> ApiError {
     api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
 }
 
-/// The house's tree, or the one plain not-shelved sentence.
-fn shelved(state: &AppState) -> Result<&Arc<WorldTree>, ApiError> {
-    state
+/// The house's tree behind its read guard, or the one plain
+/// not-shelved sentence. The served tree is mutable since
+/// Slice 2 (a decided petition plants a place on it), so every
+/// reader holds the guard for the reading. Lock order
+/// everywhere: the tree guard first, then store locks — never
+/// the reverse.
+fn shelved(state: &AppState) -> Result<RwLockReadGuard<'_, WorldTree>, ApiError> {
+    let tree = state
         .places_tree
         .as_ref()
-        .ok_or_else(|| api_error(StatusCode::SERVICE_UNAVAILABLE, crate::places::NOT_SHELVED))
+        .ok_or_else(|| api_error(StatusCode::SERVICE_UNAVAILABLE, crate::places::NOT_SHELVED))?;
+    tree.read()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Places lock failed"))
+}
+
+/// The tree behind its write guard — only the petition
+/// decision plants, and only it writes.
+fn shelved_mut(state: &AppState) -> Result<RwLockWriteGuard<'_, WorldTree>, ApiError> {
+    let tree = state
+        .places_tree
+        .as_ref()
+        .ok_or_else(|| api_error(StatusCode::SERVICE_UNAVAILABLE, crate::places::NOT_SHELVED))?;
+    tree.write()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Places lock failed"))
 }
 
 /// One place as the roads speak of it: its door.
@@ -125,7 +159,12 @@ fn light_of(
 /// The room reading for one place (§3.3's furniture, §4.2's
 /// people shelf, §5's light) — shared by the room road and
 /// embedded nowhere else.
-fn room_json(state: &AppState, tree: &WorldTree, place_id: &str) -> Result<Value, ApiError> {
+fn room_json(
+    state: &AppState,
+    tree: &WorldTree,
+    place_id: &str,
+    hands_raised: usize,
+) -> Result<Value, ApiError> {
     tree.get(place_id).ok_or_else(|| {
         api_error(
             StatusCode::NOT_FOUND,
@@ -133,6 +172,12 @@ fn room_json(state: &AppState, tree: &WorldTree, place_id: &str) -> Result<Value
         )
     })?;
     let (light, count) = light_of(&state.places, tree, place_id)?;
+    // The Scroll's raised hands for this place's name (Slice
+    // 2), counted by the room handler and handed in: the count
+    // is fetched without the tree guard held, so the reading
+    // never waits on the entrance with the tree locked.
+    let mut place = door_json(tree, place_id);
+    place["hands_raised"] = json!(hands_raised);
     let activation = state.places.activation(place_id).map_err(server_error)?;
     let ancestors: Vec<Value> = tree
         .ancestors_of(place_id)
@@ -154,7 +199,8 @@ fn room_json(state: &AppState, tree: &WorldTree, place_id: &str) -> Result<Value
         _ => Value::Null,
     };
     Ok(json!({
-        "place": door_json(tree, place_id),
+        "place": place,
+        "hands_raised": hands_raised,
         "ancestors": ancestors,
         "state": light.state(),
         "light": light.word(count),
@@ -280,35 +326,70 @@ async fn tree(
 ) -> ApiResult<Value> {
     let now = now()?;
     let _member = session_member(&state, &headers, now)?;
-    let tree = shelved(&state)?;
-    let from = query.from.as_deref().unwrap_or("pl:EARTH");
-    let node = tree.get(from).ok_or_else(|| {
-        api_error(
-            StatusCode::NOT_FOUND,
-            "That place is not on the tree. The tree holds the places the World Pack names.",
-        )
-    })?;
-    let ancestors: Vec<Value> = tree
-        .ancestors_of(from)
-        .iter()
-        .map(|ancestor| door_json(tree, &ancestor.id))
-        .collect();
-    let mut children = Vec::new();
-    for child in tree.children_of(from) {
-        let (light, count) = light_of(&state.places, tree, &child.id)?;
-        let mut entry = door_json(tree, &child.id);
-        entry["state"] = json!(light.state());
-        entry["light"] = json!(light.word(count));
-        entry["member_count"] = json!(count);
-        children.push(entry);
+    let from = query.from.as_deref().unwrap_or("pl:EARTH").to_string();
+    // The whole reading is assembled under the tree's read
+    // guard; the raised-hands counts are fetched afterwards,
+    // with no guard held — the reading never waits on the
+    // entrance with the tree locked, and the guard never has
+    // to cross an await.
+    let (pack_version, mut place, state_word, light_word, member_count, ancestors, mut children, place_name, child_names) =
+        {
+            let tree = shelved(&state)?;
+            let node = tree.get(&from).ok_or_else(|| {
+                api_error(
+                    StatusCode::NOT_FOUND,
+                    "That place is not on the tree. The tree holds the places the World Pack names.",
+                )
+            })?;
+            let ancestors: Vec<Value> = tree
+                .ancestors_of(&from)
+                .iter()
+                .map(|ancestor| door_json(&tree, &ancestor.id))
+                .collect();
+            let mut children = Vec::new();
+            let mut child_names = Vec::new();
+            for child in tree.children_of(&from) {
+                let (light, count) = light_of(&state.places, &tree, &child.id)?;
+                let mut entry = door_json(&tree, &child.id);
+                entry["state"] = json!(light.state());
+                entry["light"] = json!(light.word(count));
+                entry["member_count"] = json!(count);
+                child_names.push(child.name.clone());
+                children.push(entry);
+            }
+            let (light, count) = light_of(&state.places, &tree, &from)?;
+            (
+                tree.pack_version.clone(),
+                door_json(&tree, &node.id),
+                light.state(),
+                light.word(count),
+                count,
+                ancestors,
+                children,
+                node.name.clone(),
+                child_names,
+            )
+        };
+    place["hands_raised"] = json!(
+        state
+            .scroll_hands
+            .count_for(state.entrance_base_url.as_deref(), &place_name, now)
+            .await
+    );
+    for (entry, name) in children.iter_mut().zip(child_names.iter()) {
+        entry["hands_raised"] = json!(
+            state
+                .scroll_hands
+                .count_for(state.entrance_base_url.as_deref(), name, now)
+                .await
+        );
     }
-    let (light, count) = light_of(&state.places, tree, from)?;
     Ok(Json(json!({
-        "pack_version": tree.pack_version,
-        "place": door_json(tree, &node.id),
-        "state": light.state(),
-        "light": light.word(count),
-        "member_count": count,
+        "pack_version": pack_version,
+        "place": place,
+        "state": state_word,
+        "light": light_word,
+        "member_count": member_count,
         "ancestors": ancestors,
         "children": children,
     })))
@@ -322,8 +403,25 @@ async fn room(
 ) -> ApiResult<Value> {
     let now = now()?;
     let _member = session_member(&state, &headers, now)?;
+    // The raised-hands count is fetched before the tree guard
+    // is taken (the name is read under a short guard first);
+    // an unknown place counts nothing and the room reading
+    // itself answers the 404.
+    let place_name = {
+        let tree = shelved(&state)?;
+        tree.get(&place_id).map(|node| node.name.clone())
+    };
+    let hands_raised = match &place_name {
+        Some(name) => {
+            state
+                .scroll_hands
+                .count_for(state.entrance_base_url.as_deref(), name, now)
+                .await
+        }
+        None => 0,
+    };
     let tree = shelved(&state)?;
-    Ok(Json(room_json(&state, tree, &place_id)?))
+    Ok(Json(room_json(&state, &tree, &place_id, hands_raised)?))
 }
 
 #[derive(Deserialize)]
@@ -358,7 +456,7 @@ async fn declare(
     let outcome = state
         .places
         .declare(
-            tree,
+            &tree,
             &member,
             &request.home,
             &request.roots,
@@ -367,7 +465,7 @@ async fn declare(
         )
         .map_err(bad_request)?;
     for place_id in &outcome.newly_woken {
-        waking_stone(&state, tree, place_id, &member, now)?;
+        waking_stone(&state, &tree, place_id, &member, now)?;
     }
     // The mirror onto the placement record: the door's record
     // and the tree's record agree, in the placement's own shape.
@@ -475,7 +573,7 @@ async fn read_board(
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
     let tree = shelved(&state)?;
-    Ok(Json(board_json(&state, tree, &place_id, &member)?))
+    Ok(Json(board_json(&state, &tree, &place_id, &member)?))
 }
 
 #[derive(Deserialize)]
@@ -504,7 +602,7 @@ async fn post_to_board(
     }
     if !state
         .places
-        .belongs(tree, &member, &place_id)
+        .belongs(&tree, &member, &place_id)
         .map_err(server_error)?
     {
         return Err(api_error(
@@ -512,7 +610,7 @@ async fn post_to_board(
             "Only members of this place can post to its board. Declare this place, or a place under it, and the board is yours to speak on.",
         ));
     }
-    let topic_id = ensure_board(&state, tree, &place_id, &member, now)?.ok_or_else(|| {
+    let topic_id = ensure_board(&state, &tree, &place_id, &member, now)?.ok_or_else(|| {
         api_error(
             StatusCode::FORBIDDEN,
             "This place is dark. Its board opens when its first member wakes it.",
@@ -537,4 +635,157 @@ async fn post_to_board(
         "created_at_unix": post.created_at_unix,
         "held": post.held,
     })))
+}
+
+// ----------------------------------------------------------------
+// Petitions (Slice 2)
+// ----------------------------------------------------------------
+
+/// One petition as the roads speak of it. `mine` and
+/// `decidable` are read against the caller: a petition is
+/// decidable by this caller when it stands open, the caller
+/// is seated at the Table, and the petition is not their own.
+fn petition_json(petition: &PlacePetition, tree: &WorldTree, caller: &str, seated: bool) -> Value {
+    let parent_name = tree
+        .get(&petition.parent_id)
+        .map(|parent| parent.name.clone())
+        .unwrap_or_else(|| petition.parent_id.clone());
+    json!({
+        "id": petition.id,
+        "name": petition.name,
+        "parent_id": petition.parent_id,
+        "parent_name": parent_name,
+        "by": petition.by,
+        "proposed_at": petition.proposed_at,
+        "status": petition.status,
+        "decided_by": petition.decided_by,
+        "decided_at": petition.decided_at,
+        "decision_words": petition.decision_words,
+        "place_id": petition.place_id,
+        "mine": petition.by == caller,
+        "decidable": petition.status == "open" && seated && petition.by != caller,
+    })
+}
+
+#[derive(Deserialize)]
+struct ProposePetitionRequest {
+    name: String,
+    parent_id: String,
+}
+
+/// POST /api/v1/places/petitions — ask the Table for a place
+/// the tree does not hold. Family accounts are refused, as at
+/// declare: the Commons is not a room of the family version.
+async fn propose_petition(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<ProposePetitionRequest>,
+) -> ApiResult<Value> {
+    let now = now()?;
+    let member = session_member(&state, &headers, now)?;
+    if state.accounts.is_family(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            crate::places::FAMILY_WORDS,
+        ));
+    }
+    let seated = state.table.is_seated(&member).map_err(server_error)?;
+    let tree = shelved(&state)?;
+    let petition = state
+        .place_petitions
+        .propose(&tree, &member, &request.name, &request.parent_id, now)
+        .map_err(bad_request)?;
+    Ok(Json(petition_json(&petition, &tree, &member, seated)))
+}
+
+/// GET /api/v1/places/petitions — the petitions before the
+/// Table: the open ones first, oldest first (the order they
+/// were asked), then the decided, newest first.
+async fn list_petitions(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now()?;
+    let member = session_member(&state, &headers, now)?;
+    let seated = state.table.is_seated(&member).map_err(server_error)?;
+    let tree = shelved(&state)?;
+    let mut petitions = state.place_petitions.petitions().map_err(server_error)?;
+    petitions.sort_by(|a, b| {
+        let a_open = a.status == "open";
+        let b_open = b.status == "open";
+        match (a_open, b_open) {
+            (true, false) => std::cmp::Ordering::Less,
+            (false, true) => std::cmp::Ordering::Greater,
+            (true, true) => a.id.cmp(&b.id),
+            (false, false) => b
+                .decided_at
+                .cmp(&a.decided_at)
+                .then_with(|| b.id.cmp(&a.id)),
+        }
+    });
+    Ok(Json(json!({
+        "petitions": petitions
+            .iter()
+            .map(|petition| petition_json(petition, &tree, &member, seated))
+            .collect::<Vec<Value>>(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct DecidePetitionRequest {
+    id: u64,
+    decision: String,
+    #[serde(default)]
+    words: Option<String>,
+}
+
+/// POST /api/v1/places/petitions/decide — the Table decides.
+/// The seat gate stands first: only a seated member decides,
+/// and never their own petition. A placement takes the tree's
+/// write guard (lock order: tree first, then the store), and
+/// the overlay artifact is rewritten after the decision so it
+/// always matches the store.
+async fn decide_petition(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<DecidePetitionRequest>,
+) -> ApiResult<Value> {
+    let now = now()?;
+    let member = session_member(&state, &headers, now)?;
+    let seated = state.table.is_seated(&member).map_err(server_error)?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only a seated member of the Round Table can decide a place petition.",
+        ));
+    }
+    let mut tree = shelved_mut(&state)?;
+    let existing = state
+        .place_petitions
+        .get(request.id)
+        .map_err(server_error)?
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No petition by that number stands."))?;
+    if existing.by == member {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "A member does not decide their own petition. Another seat of the Table decides it.",
+        ));
+    }
+    let petition = state
+        .place_petitions
+        .decide(
+            &mut tree,
+            request.id,
+            &member,
+            &request.decision,
+            request.words.as_deref(),
+            now,
+        )
+        .map_err(bad_request)?;
+    let pack_version = tree.pack_version.clone();
+    state
+        .place_petitions
+        .write_overlay_beside(&pack_version)
+        .map_err(server_error)?;
+    Ok(Json(petition_json(&petition, &tree, &member, seated)))
 }
