@@ -396,6 +396,120 @@ function kinProposeRequest(person, label) {
   };
 }
 
+/* ---------------- Mail — the member's letters ----------------
+ *
+ * The member's letters, read and written through the home Core
+ * (core/src/routes/mail.rs, core/src/mail.rs). The letters live
+ * on the kingdom's mail server; the Core is only the road, and
+ * this is the road's pure heart in the house idiom: the shapes a
+ * list and a letter wear on this face, the send body the road
+ * takes, and the Core's own sentences pinned whole.
+ *
+ *   GET  /api/v1/mail?folder=INBOX&limit=30
+ *        -> {member, address, mail_set, folder, letters:[{uid,
+ *           from, subject, date_unix, seen, has_attachment}]}
+ *        A member whose mail is not tied answers mail_set:false
+ *        with no letters — never invented ones.
+ *   GET  /api/v1/mail/read?uid=N&folder=INBOX
+ *        -> {member, uid, from, to, subject, date_unix, text,
+ *           from_html} — reading marks the letter seen.
+ *   POST /api/v1/mail/send {to, subject, body}
+ *        -> {member, sent:true, from, to}
+ * The folder is the road's own word: "INBOX" for letters in,
+ * "Sent" for letters sent. There is no threading in the model;
+ * a reply is a fresh letter back to the sender, addressed by
+ * the helpers below. Refusals arrive as the Core's sentences
+ * (the frozen words, the family contact words, the not-set
+ * words) and the screen speaks them whole.
+ */
+
+const MAIL_UNSET_WORDS = "Mail is not set for this member.";
+const MAIL_CONTACT_WORDS = "There is no road between you two in the family version.";
+const MAIL_FROZEN_WORDS =
+  "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+const MAIL_SENT_WORDS = "Sent. The letter is on the road.";
+const MAIL_INTRO =
+  "Your letters, read and written through your home. Reading a letter marks it read.";
+
+/** One letter as the list speaks of it, its read state in
+ *  plain words beside the colour it also wears. */
+function mailSummaryView(letter) {
+  if (!letter) return null;
+  const seen = !!letter.seen;
+  return {
+    uid: Number(letter.uid) || 0,
+    from: String(letter.from || ""),
+    subject: String(letter.subject || ""),
+    dateUnix: Number(letter.date_unix) || 0,
+    seen,
+    hasAttachment: !!letter.has_attachment,
+    readWords: seen ? "Read" : "Not yet read",
+  };
+}
+
+/** A whole list answer. An untied member's answer carries
+ *  mail_set:false and no address; the view keeps that truth. */
+function mailInboxView(answer) {
+  const letters = ((answer && answer.letters) || []).map(mailSummaryView).filter(Boolean);
+  return {
+    member: String((answer && answer.member) || ""),
+    mailSet: !!(answer && answer.mail_set),
+    address: (answer && answer.address) || null,
+    folder: String((answer && answer.folder) || "INBOX"),
+    letters,
+  };
+}
+
+/** One letter read whole. */
+function mailLetterView(answer) {
+  if (!answer) return null;
+  return {
+    uid: Number(answer.uid) || 0,
+    from: String(answer.from || ""),
+    to: String(answer.to || ""),
+    subject: String(answer.subject || ""),
+    dateUnix: Number(answer.date_unix) || 0,
+    text: String(answer.text || ""),
+    fromHtml: !!answer.from_html,
+  };
+}
+
+/** The POST body for one letter send, exactly as the road
+ *  takes it: {to, subject, body}. */
+function mailSendRequest(to, subject, body) {
+  return {
+    to: String(to || "").trim(),
+    subject: String(subject || ""),
+    body: String(body || ""),
+  };
+}
+
+/** The address a reply travels to: the bare address inside a
+ *  "Name <address>" sender line, or the line itself when it
+ *  already stands bare. */
+function mailReplyAddress(from) {
+  const line = String(from || "");
+  const open = line.indexOf("<");
+  const close = line.indexOf(">", open >= 0 ? open : 0);
+  return open >= 0 && close > open ? line.slice(open + 1, close).trim() : line.trim();
+}
+
+/** The subject a reply carries: the letter's own, with the
+ *  one plain prefix, never doubled. */
+function mailReplySubject(subject) {
+  const trimmed = String(subject || "").trim();
+  if (!trimmed) return "Re: your letter";
+  return trimmed.startsWith("Re:") ? trimmed : `Re: ${trimmed}`;
+}
+
+/** A letter's moment, spoken shortly and the same everywhere:
+ *  "2026-11-28 12:00" (UTC, as the Core counts it). */
+function mailDateWords(unix) {
+  const seconds = Number(unix) || 0;
+  if (!seconds) return "";
+  return new Date(seconds * 1000).toISOString().replace("T", " ").slice(0, 16);
+}
+
 /* ---------------- the faces object ---------------- */
 
 function createFaces(deps) {
@@ -465,6 +579,24 @@ function createFaces(deps) {
     /* Sync */
     async backupStanding() {
       return backupView(await authedRequest("GET", "/api/v1/accounts/me", null));
+    },
+
+    /* Mail */
+    async mailInbox(folder = "INBOX") {
+      const path = `/api/v1/mail?folder=${encodeURIComponent(folder)}&limit=30`;
+      return mailInboxView(await authedRequest("GET", path, null));
+    },
+    async mailLetter(uid, folder = "INBOX") {
+      const path = `/api/v1/mail/read?uid=${encodeURIComponent(uid)}&folder=${encodeURIComponent(folder)}`;
+      return mailLetterView(await authedRequest("GET", path, null));
+    },
+    async mailSend(to, subject, body) {
+      const answer = await authedRequest("POST", "/api/v1/mail/send", mailSendRequest(to, subject, body));
+      return {
+        sent: !!(answer && answer.sent),
+        from: String((answer && answer.from) || ""),
+        to: String((answer && answer.to) || ""),
+      };
     },
   };
 }
@@ -572,6 +704,9 @@ if (typeof window !== "undefined") {
     kinPersonView, kinPeopleView, kinProposeRequest,
     TALK_VANISH_CHOICES, TALK_VANISH_FUSE_WORDS, talkVanishSupported,
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
+    MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
+    mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
+    mailReplyAddress, mailReplySubject, mailDateWords,
   };
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -585,5 +720,8 @@ if (typeof module !== "undefined" && module.exports) {
     kinPersonView, kinPeopleView, kinProposeRequest,
     TALK_VANISH_CHOICES, TALK_VANISH_FUSE_WORDS, talkVanishSupported,
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
+    MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
+    mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
+    mailReplyAddress, mailReplySubject, mailDateWords,
   };
 }

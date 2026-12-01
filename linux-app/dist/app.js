@@ -56,6 +56,7 @@ const FUNCTIONING_NODES = [
   ["iptv", "IPTV", "Live TV, Bring Your Own Provider", "▤", "http://127.0.0.1:7331/iptv", true],
   ["portrait", "Portrait", "Your Photos & Files, On This Node", "☺", "#/ward/portrait", false],
   ["filesync", "File Sync", "Syncthing & Backup, On This Machine", "⟲", "#/sync", false],
+  ["mail", "Mail", "Your Letters, Through Your Home Core", "✉", "#/mail", false],
   ["allapps", "All Apps", "Every App On This Computer", "▦", "#/apps", false],
 ];
 
@@ -480,6 +481,7 @@ function render() {
   else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
   else if (route === "sync") el.innerHTML = renderSyncFace();
+  else if (route === "mail") el.innerHTML = renderMailFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
@@ -494,6 +496,7 @@ function render() {
     : route;
   if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
   if (route === "sync") bindSyncFace();
+  if (route === "mail") bindMailFace();
   if (route === "apps") bindAllApps();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
   el.scrollTop = 0;
@@ -524,6 +527,7 @@ function setSystemWard(route) {
     : route === "games" || route.startsWith("games/") ? "Play"
     : route === "messages" ? "Messages"
     : route === "sync" ? "Sync"
+    : route === "mail" ? "Mail"
     : route === "apps" ? "All Apps"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
@@ -3759,6 +3763,188 @@ function bindSyncFace() {
   });
   if (!syncState.syncthing && !syncState.loading) loadSyncFace();
 }
+
+/* ---------------- the Mail face ---------------- */
+
+let mailState = {
+  inbox: null,          // FacesLib.mailInboxView
+  letter: null,         // FacesLib.mailLetterView, when one stands open
+  folder: "INBOX",      // the folder the list stands in
+  loading: false,
+  failed: false,        // the last fetch was refused or unreachable
+  error: null,
+  note: "",
+  noteTone: "",
+  draftTo: "",
+  draftSubject: "",
+  draftBody: "",
+};
+
+function renderMailFace() {
+  const inbox = mailState.inbox;
+  const letter = mailState.letter;
+  let body = "";
+  if (letter) {
+    body = `
+      <h2 class="section-title">${escapeHtml(letter.subject || "(no subject)")}</h2>
+      <p class="hint">From ${escapeHtml(letter.from)} · ${escapeHtml(FacesLib.mailDateWords(letter.dateUnix))}</p>
+      ${letter.fromHtml ? `<p class="hint">This letter came dressed in finery; it is read here in plain words.</p>` : ""}
+      <p style="white-space:pre-wrap">${escapeHtml(letter.text)}</p>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="mail-back">The letters</button>
+        <button class="btn" id="mail-reply">Write back</button>
+      </div>`;
+  } else if (!inbox) {
+    body = mailState.failed
+      ? `<p class="hint">The letters could not be fetched.</p>`
+      : `<p class="hint">The letters are being fetched&hellip;</p>`;
+  } else if (!inbox.mailSet) {
+    body = `<div class="empty">No letters yet — the mail has not been tied to your name.</div>`;
+  } else {
+    const inFolder = mailState.folder === "INBOX";
+    const list = inbox.letters.length === 0
+      ? `<p class="hint">${inFolder ? "Your box stands empty. No letters have landed yet." : "No letters you have sent stand here yet."}</p>`
+      : `<div class="item-list">${inbox.letters.map((summary) => `
+        <div class="item" data-mail-uid="${summary.uid}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(summary.subject || "(no subject)")}</span><span class="badge ${summary.seen ? "neutral" : "warn"}">${escapeHtml(summary.readWords)}</span></div>
+          <div class="item-meta">${escapeHtml(summary.from)}</div>
+          <div class="item-meta">${escapeHtml(FacesLib.mailDateWords(summary.dateUnix))}${summary.hasAttachment ? " · a parcel rides with it" : ""}</div>
+        </div>`).join("")}</div>`;
+    body = `
+      ${inbox.address ? `<p class="hint">Your address: <span class="mono">${escapeHtml(inbox.address)}</span></p>` : ""}
+      <div class="item-actions">
+        <button class="btn" id="mail-folder-in">${inFolder ? "▸ " : ""}Letters in</button>
+        <button class="btn" id="mail-folder-sent">${inFolder ? "" : "▸ "}Letters sent</button>
+        <button class="btn" id="mail-refresh">Ask again</button>
+      </div>
+      <h2 class="section-title">${inFolder ? "Letters in" : "Letters sent"}</h2>
+      ${list}
+      <h2 class="section-title">Write a letter</h2>
+      <div class="form-note ${escapeHtml(mailState.noteTone)}" id="mail-note">${escapeHtml(mailState.note)}</div>
+      <label class="field"><span>To</span><input type="text" id="mail-to" value="${escapeHtml(mailState.draftTo)}" /></label>
+      <label class="field"><span>Subject</span><input type="text" id="mail-subject" value="${escapeHtml(mailState.draftSubject)}" /></label>
+      <label class="field"><span>The letter</span><textarea id="mail-body" rows="6">${escapeHtml(mailState.draftBody)}</textarea></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="mail-send">Send the letter</button>
+      </div>`;
+  }
+  return `
+    <h1 class="page-title">Mail</h1>
+    <p class="page-sub">Your letters, read and written through your home Core. The letters live on the kingdom's mail server; this face is the road to them.</p>
+    <p class="hint">${escapeHtml(FacesLib.MAIL_INTRO)}</p>
+    ${mailState.error ? `<div class="banner bad">${escapeHtml(mailState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+async function loadMailFace() {
+  if (mailState.loading) return;
+  mailState.loading = true;
+  try {
+    mailState.inbox = await dp0Faces().mailInbox(mailState.folder);
+    mailState.failed = false;
+    mailState.error = null;
+  } catch (error) {
+    mailState.failed = true;
+    mailState.error = playCleanError(error);
+  }
+  mailState.loading = false;
+  if (currentPage() === "mail") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderMailFace(); bindMailFace(); dp0AfterRender("mail"); }
+  }
+}
+
+function bindMailFace() {
+  const repaint = () => {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderMailFace(); bindMailFace(); dp0AfterRender("mail"); }
+  };
+  document.getElementById("mail-back")?.addEventListener("click", () => {
+    mailState.letter = null;
+    repaint();
+    loadMailFace(); // the read marked it seen; the list should say so
+  });
+  document.getElementById("mail-reply")?.addEventListener("click", () => {
+    const letter = mailState.letter;
+    if (!letter) return;
+    mailState.draftTo = FacesLib.mailReplyAddress(letter.from);
+    mailState.draftSubject = FacesLib.mailReplySubject(letter.subject);
+    mailState.draftBody = "";
+    mailState.letter = null;
+    if (mailState.folder !== "INBOX") {
+      mailState.folder = "INBOX";
+      mailState.inbox = null;
+      repaint();
+      loadMailFace();
+    } else {
+      repaint();
+    }
+  });
+  document.getElementById("mail-folder-in")?.addEventListener("click", () => {
+    mailState.folder = "INBOX";
+    mailState.inbox = null;
+    repaint();
+    loadMailFace();
+  });
+  document.getElementById("mail-folder-sent")?.addEventListener("click", () => {
+    mailState.folder = "Sent";
+    mailState.inbox = null;
+    repaint();
+    loadMailFace();
+  });
+  document.getElementById("mail-refresh")?.addEventListener("click", () => {
+    mailState.inbox = null;
+    repaint();
+    loadMailFace();
+  });
+  document.querySelectorAll("[data-mail-uid]").forEach((item) => {
+    item.addEventListener("click", async () => {
+      const uid = Number(item.getAttribute("data-mail-uid"));
+      try {
+        mailState.letter = await dp0Faces().mailLetter(uid, mailState.folder);
+        mailState.error = null;
+      } catch (error) {
+        mailState.error = playCleanError(error);
+      }
+      repaint();
+    });
+  });
+  const keepDraft = () => {
+    mailState.draftTo = document.getElementById("mail-to")?.value ?? mailState.draftTo;
+    mailState.draftSubject = document.getElementById("mail-subject")?.value ?? mailState.draftSubject;
+    mailState.draftBody = document.getElementById("mail-body")?.value ?? mailState.draftBody;
+  };
+  ["mail-to", "mail-subject", "mail-body"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepDraft);
+  });
+  document.getElementById("mail-send")?.addEventListener("click", async () => {
+    keepDraft();
+    const to = mailState.draftTo.trim();
+    if (!to || !mailState.draftBody.trim()) return;
+    try {
+      const sent = await dp0Faces().mailSend(to, mailState.draftSubject.trim(), mailState.draftBody);
+      if (!sent.sent) throw new Error("The letter could not be sent.");
+      // The draft clears only when the letter is on the road;
+      // a refusal keeps it (the boards precedent).
+      mailState.draftTo = "";
+      mailState.draftSubject = "";
+      mailState.draftBody = "";
+      mailState.note = FacesLib.MAIL_SENT_WORDS;
+      mailState.noteTone = "ok";
+      mailState.error = null;
+      mailState.inbox = null;
+      repaint();
+      loadMailFace();
+    } catch (error) {
+      mailState.note = playCleanError(error);
+      mailState.noteTone = "err";
+      repaint();
+    }
+  });
+  if (!mailState.inbox && !mailState.loading && !mailState.letter) loadMailFace();
+}
+
 /* ------------------------------------------------------------------ *
  *  DP0 — the Big Picture layer: gamepad focus, the on-screen
  *  keyboard, and the member session. The shell stays thin (KIT-WALL:

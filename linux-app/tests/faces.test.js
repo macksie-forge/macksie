@@ -59,6 +59,25 @@ function fakeWorld() {
         backup: { held_by: "scarlett", holds_for: null, last_run: { snapshot_id: "snap-1", complete: true, files: 12 } },
       };
     }
+    if (path.startsWith("/api/v1/mail/read")) {
+      return {
+        member: "knight", uid: 2, from: "Dame <dame@macksie.com>", to: "knight@macksie.com",
+        subject: "The road is open", date_unix: 1795867200,
+        text: "Good morrow.\n\nThe road is open.", from_html: false,
+      };
+    }
+    if (path === "/api/v1/mail/send") {
+      return { member: "knight", sent: true, from: "knight@macksie.com", to: body.to };
+    }
+    if (path.startsWith("/api/v1/mail")) {
+      return {
+        member: "knight", address: "knight@macksie.com", mail_set: true, folder: "INBOX",
+        letters: [
+          { uid: 2, from: "Dame <dame@macksie.com>", subject: "The road is open", date_unix: 1795867200, seen: false, has_attachment: false },
+          { uid: 1, from: "Dame <dame@macksie.com>", subject: "A first letter, testing the road.", date_unix: 1795000000, seen: true, has_attachment: true },
+        ],
+      };
+    }
     throw new Error(`unexpected ${method} ${path}`);
   };
   const rawRequest = async (method, path, { bodyBase64, headers }) => {
@@ -345,4 +364,77 @@ test("talk thread view: an expired message is gone — no body, no place, no cou
   // the house shape vanishing deliberately does NOT take.
   assert.equal(view.messages[1].removed, true);
   assert.equal(view.messages[1].body, "");
+});
+
+/* ---------------- Mail: the member's letters ----------------
+ * Fixture bodies in the Core's own shape (core/src/routes/mail.rs):
+ * the list answer with an unread and a read letter, the read
+ * answer whole, the send answer, and the untied member's honest
+ * mail_set:false — plus the Core's sentences pinned whole. */
+
+test("mail inbox view: letters stand with sender, subject, moment, and read state in plain words", async () => {
+  const { faces, calls } = fakeWorld();
+  const view = await faces.mailInbox();
+  assert.equal(calls[0].path, "/api/v1/mail?folder=INBOX&limit=30");
+  assert.equal(view.mailSet, true);
+  assert.equal(view.address, "knight@macksie.com");
+  assert.equal(view.folder, "INBOX");
+  assert.equal(view.letters.length, 2);
+  assert.equal(view.letters[0].from, "Dame <dame@macksie.com>");
+  assert.equal(view.letters[0].readWords, "Not yet read");
+  assert.equal(view.letters[1].readWords, "Read");
+  assert.equal(view.letters[1].hasAttachment, true);
+  assert.equal(Faces.mailDateWords(view.letters[0].dateUnix), "2026-11-28 12:00");
+});
+
+test("mail inbox view: the Sent folder is asked for by its own name", async () => {
+  const { faces, calls } = fakeWorld();
+  await faces.mailInbox("Sent");
+  assert.equal(calls[0].path, "/api/v1/mail?folder=Sent&limit=30");
+});
+
+test("mail inbox view: an untied member's answer is honest — mail_set false, no letters, no address", () => {
+  const view = Faces.mailInboxView({ member: "knight", mail_set: false, letters: [] });
+  assert.equal(view.mailSet, false);
+  assert.equal(view.address, null);
+  assert.deepEqual(view.letters, []);
+});
+
+test("mail letter view: a letter read whole carries its words and its sender", async () => {
+  const { faces, calls } = fakeWorld();
+  const letter = await faces.mailLetter(2);
+  assert.equal(calls[0].path, "/api/v1/mail/read?uid=2&folder=INBOX");
+  assert.equal(letter.from, "Dame <dame@macksie.com>");
+  assert.equal(letter.to, "knight@macksie.com");
+  assert.equal(letter.subject, "The road is open");
+  assert.equal(letter.text, "Good morrow.\n\nThe road is open.");
+  assert.equal(letter.fromHtml, false);
+});
+
+test("mail send: the body is the road's own shape and the answer stands sent", async () => {
+  const { faces, calls } = fakeWorld();
+  const answer = await faces.mailSend("dame@macksie.com", "The road is open", "Good morrow.");
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].path, "/api/v1/mail/send");
+  assert.deepEqual(calls[0].body, { to: "dame@macksie.com", subject: "The road is open", body: "Good morrow." });
+  assert.equal(answer.sent, true);
+  assert.equal(answer.from, "knight@macksie.com");
+});
+
+test("mail reply helpers: the address comes out of the sender line and the prefix never doubles", () => {
+  assert.equal(Faces.mailReplyAddress("Dame <dame@macksie.com>"), "dame@macksie.com");
+  assert.equal(Faces.mailReplyAddress("dame@macksie.com"), "dame@macksie.com");
+  assert.equal(Faces.mailReplySubject("The road is open"), "Re: The road is open");
+  assert.equal(Faces.mailReplySubject("Re: The road is open"), "Re: The road is open");
+  assert.equal(Faces.mailReplySubject(""), "Re: your letter");
+});
+
+test("mail sentences: the Core's own words, pinned whole", () => {
+  assert.equal(Faces.MAIL_UNSET_WORDS, "Mail is not set for this member.");
+  assert.equal(Faces.MAIL_CONTACT_WORDS, "There is no road between you two in the family version.");
+  assert.equal(
+    Faces.MAIL_FROZEN_WORDS,
+    "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+  );
+  assert.equal(Faces.MAIL_SENT_WORDS, "Sent. The letter is on the road.");
 });
