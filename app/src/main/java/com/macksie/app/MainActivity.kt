@@ -134,6 +134,18 @@ private fun MacksieRoot(app: MacksieApp) {
             host = app.playerHost,
             modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
         )
+        // The butterfly, always there (STEP 2, founder feedback
+        // 2026-12-01): one small canonical mark in the chrome of
+        // every road this root assembles — porch, gate, and grid —
+        // and touching it raises the home pulse, folding every open
+        // room back to the member's butterfly, the same road a HOME
+        // press takes.
+        com.macksie.app.ui.butterfly.ButterflyAnchor(
+            onClick = { app.homePulse.value += 1 },
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.TopEnd)
+                .padding(top = 10.dp, end = 12.dp),
+        )
     }
 }
 
