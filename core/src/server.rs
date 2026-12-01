@@ -1275,6 +1275,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/teddy/kinds/confirm"
             | "/api/v1/teddy/kinds/merge"
             | "/api/v1/teddy/keepers"
+            | "/api/v1/teddy/ask"
+            | "/api/v1/teddy/narrow"
+            | "/api/v1/teddy/flag"
+            | "/api/v1/teddy/public"
             | "/api/v1/play/kart"
             | "/api/v1/benevolence/boards"
             | "/api/v1/benevolence/cards"
@@ -1449,11 +1453,13 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/teddy/add-photo`, `/api/v1/teddy/merge`,
 ///   `/api/v1/teddy/tree`, `/api/v1/teddy/kind`,
 ///   `/api/v1/teddy/proposals`, `/api/v1/teddy/kinds/confirm`,
-///   `/api/v1/teddy/kinds/merge`, and `/api/v1/teddy/keepers`
+///   `/api/v1/teddy/kinds/merge`, `/api/v1/teddy/keepers`,
+///   `/api/v1/teddy/ask`, `/api/v1/teddy/narrow`,
+///   `/api/v1/teddy/flag`, and `/api/v1/teddy/public`
 ///   — the Teddy Quest roads: every handler resolves the
 ///   member from the accounts access token and acts only as
 ///   that member (see `routes::teddy`), so these routes carry
-///   their own credential too. All fourteen paths are exact;
+///   their own credential too. All eighteen paths are exact;
 ///   the kind page's id rides its query, so there are no id
 ///   roads on the shelf.
 /// - `/api/v1/play/kart` — the Kingdom Kart board road, a
@@ -2477,6 +2483,10 @@ mod tests {
             "/api/v1/teddy/kinds/confirm",
             "/api/v1/teddy/kinds/merge",
             "/api/v1/teddy/keepers",
+            "/api/v1/teddy/ask",
+            "/api/v1/teddy/narrow",
+            "/api/v1/teddy/flag",
+            "/api/v1/teddy/public",
             "/api/v1/play/kart",
             "/api/v1/planner/lists/some-list-id",
             "/api/v1/planner/lists/some-list-id/items",

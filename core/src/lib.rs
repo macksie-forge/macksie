@@ -78,6 +78,7 @@ pub mod outbox;
 pub mod pairing;
 pub mod patronage;
 mod paths;
+pub mod photoscreen;
 pub mod pic;
 pub mod play;
 mod platform_secret;

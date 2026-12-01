@@ -24,6 +24,7 @@ tokio-util = { version = "0.7", features = ["io"] }
 futures-util = "0.3"
 tokio-rustls = "0.26.4"
 uuid = { version = "1.24.0", features = ["v4", "serde"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 blake3 = "1.8.2"
 sha2 = "0.11.0"

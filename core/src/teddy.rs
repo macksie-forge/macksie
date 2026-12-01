@@ -1,10 +1,26 @@
 //! TEDDY QUEST — the Catalog of Everything (TEDDY-QUEST.md
-//! §8, slices 1–2): the catalog game. A member photographs a
+//! §8, slices 1–3): the catalog game. A member photographs a
 //! real thing, gives it a name and a story, and it stands on
 //! their shelf. Slice 1 is PRIVATE/FAMILY ONLY: a specimen is
 //! visible to its owner and to the owner's family circle, and
 //! to no one else. There is no public road of any kind and no
 //! Table gate (slice 3).
+//!
+//! Slice 3 stands the public gate (§4): a photograph goes
+//! public only through the Round Table. The owner — or, for a
+//! child's collection, the child's linked parent, and no one
+//! else — asks; the house's first look (crate::photoscreen)
+//! flags what it sees and clears nothing; the ask opens a
+//! photo case on the Table's own machinery, and the Table's
+//! YES sets the photo on the public shelf while its NO holds
+//! it back with the deciders' own kind words standing on the
+//! owner's card. A member's flag takes a public photo down at
+//! once, into a fresh case — or, where the flag says a child
+//! could be known from it, into the Hunt's fast lane. The
+//! owner or the parent may narrow a photo back to private at
+//! any moment, instantly. A public specimen shows the world
+//! only its cleared photographs; the rest of the collection
+//! does not exist from out there.
 //!
 //! Slice 2 grows the kind-tree (§3): every thing takes its
 //! place on a shelf of kinds. The seed tree ships small and
@@ -113,6 +129,69 @@ pub struct Specimen {
     /// order they were folded in.
     #[serde(default)]
     pub merged_names: Vec<String>,
+    /// The public gate's standing on this specimen's
+    /// photographs (slice 3, §4): one record per photograph
+    /// that has ever been asked about. A photograph with no
+    /// record stands private, as every photograph is born.
+    #[serde(default)]
+    pub publications: Vec<Publication>,
+}
+
+/// One photograph's standing at the public gate (slice 3,
+/// §4): private, waiting before the Table, public, or held
+/// back with the deciders' words. The record is the gate's
+/// memory — who asked, which case judged it, who decided,
+/// and the soft reason when the answer was no.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Publication {
+    /// The photograph's path on the pictures shelf.
+    pub path: String,
+    /// "private" | "waiting" | "public" | "held".
+    pub state: String,
+    #[serde(default)]
+    pub asked_by: Option<String>,
+    #[serde(default)]
+    pub asked_at: Option<u64>,
+    /// The Table case judging (or that last judged) this
+    /// photograph, when one stands.
+    #[serde(default)]
+    pub case_id: Option<u64>,
+    #[serde(default)]
+    pub decided_by: Option<String>,
+    #[serde(default)]
+    pub decided_at: Option<u64>,
+    /// The soft words when the photo stands held — the
+    /// deciding voter's reason, spoken to be read by the
+    /// owner (and, for a child, by parent and child
+    /// together). Empty in every other state.
+    #[serde(default)]
+    pub reason: String,
+    /// The house first look's flag sentences from the last
+    /// ask (§4.2 step 1). The screen flags; it never clears.
+    #[serde(default)]
+    pub flags: Vec<String>,
+    /// The member whose flag took this photo down from the
+    /// public shelf into a fresh look, when that is how it
+    /// came before the Table.
+    #[serde(default)]
+    pub flagged_by: Option<String>,
+}
+
+impl Publication {
+    fn fresh(path: &str) -> Self {
+        Self {
+            path: path.to_string(),
+            state: "private".to_string(),
+            asked_by: None,
+            asked_at: None,
+            case_id: None,
+            decided_by: None,
+            decided_at: None,
+            reason: String::new(),
+            flags: Vec::new(),
+            flagged_by: None,
+        }
+    }
 }
 
 /// One kind: what a thing *is* — a brown bear stuffy, a claw
@@ -281,6 +360,10 @@ fn specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
             })
         })
         .collect();
+    let publications: Vec<Value> = TeddyData::photo_paths(specimen)
+        .iter()
+        .map(|path| publication_json(specimen, path))
+        .collect();
     json!({
         "id": specimen.id,
         "owner": specimen.owner,
@@ -297,7 +380,89 @@ fn specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
         "kind": kind,
         "placement": placement,
         "merged_names": specimen.merged_names,
+        "publications": publications,
     })
+}
+
+/// One photograph's gate standing, as the roads show it. A
+/// photograph with no record stands private, and answers so.
+fn publication_json(specimen: &Specimen, path: &str) -> Value {
+    match specimen
+        .publications
+        .iter()
+        .find(|record| record.path == path)
+    {
+        Some(record) => json!({
+            "path": record.path,
+            "state": record.state,
+            "asked_by": record.asked_by,
+            "asked_at": record.asked_at,
+            "case_id": record.case_id,
+            "decided_by": record.decided_by,
+            "decided_at": record.decided_at,
+            "reason": record.reason,
+            "flags": record.flags,
+            "flagged_by": record.flagged_by,
+        }),
+        None => json!({
+            "path": path,
+            "state": "private",
+            "asked_by": null,
+            "asked_at": null,
+            "case_id": null,
+            "decided_by": null,
+            "decided_at": null,
+            "reason": "",
+            "flags": [],
+            "flagged_by": null,
+        }),
+    }
+}
+
+/// A specimen as the public shelf shows it (slice 3): only
+/// its cleared photographs stand — their paths, their years,
+/// and their gate records — and no other photograph of the
+/// thing exists in this answer at all. The name, the story,
+/// and the shelf it stands on are the catalog's public face,
+/// as the design makes them (§1, §3.3).
+fn public_specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
+    let mut whole = specimen_json_in(data, specimen);
+    let public_paths: Vec<String> = TeddyData::photo_paths(specimen)
+        .into_iter()
+        .filter(|path| {
+            specimen
+                .publications
+                .iter()
+                .any(|record| &record.path == path && record.state == "public")
+        })
+        .collect();
+    let photos: Vec<Value> = whole["photos"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|photo| {
+            photo["path"]
+                .as_str()
+                .map(|path| public_paths.iter().any(|held| held == path))
+                .unwrap_or(false)
+        })
+        .collect();
+    if let Some(first) = public_paths.first() {
+        whole["photo_path"] = Value::String(first.clone());
+    }
+    whole["photos"] = Value::Array(photos);
+    whole["publications"] = Value::Array(
+        whole["publications"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|record| record["state"] == Value::String("public".to_string()))
+            .collect(),
+    );
+    whole["public"] = Value::Bool(true);
+    whole
 }
 
 /// A kind as the Teddy roads show it, with the count of
@@ -636,6 +801,7 @@ impl TeddyStore {
             extra_photos: Vec::new(),
             placement: Vec::new(),
             merged_names: Vec::new(),
+            publications: Vec::new(),
         };
         data.specimens.push(specimen.clone());
         if let Some(kind_id) = &kind_id {
@@ -929,6 +1095,21 @@ impl TeddyStore {
             survivor.portrait_state = "queued".to_string();
             survivor.portrait_queued_at = from.portrait_queued_at;
         }
+        // The folded-in thing's gate records ride with its
+        // photographs (slice 3): a photo that stood public,
+        // waiting, or held keeps its standing on the survivor,
+        // unless the survivor already carries a record for
+        // that same photograph — the survivor's own record
+        // stands, as its photographs stood first.
+        for record in from.publications.iter() {
+            if !survivor
+                .publications
+                .iter()
+                .any(|standing| standing.path == record.path)
+            {
+                survivor.publications.push(record.clone());
+            }
+        }
         let survivor = survivor.clone();
         self.save(&data)?;
         Ok(survivor)
@@ -1183,6 +1364,330 @@ impl TeddyStore {
             .collect();
         specimens.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
         Ok((kind, count, children, specimens))
+    }
+
+    // ---- The public gate (slice 3, §4) ----
+
+    /// One specimen by its id, whoever owns it — the gate
+    /// roads' way of learning whose thing stands here before
+    /// they decide whose hand may act. The roads answer the
+    /// no-oracle sentence themselves when the hand is wrong.
+    pub fn specimen_by_id(&self, id: &str) -> Option<Specimen> {
+        let data = self.inner.lock().ok()?;
+        data.specimens
+            .iter()
+            .find(|specimen| specimen.id == id)
+            .cloned()
+    }
+
+    /// A specimen as the public shelf shows it: only its
+    /// cleared photographs stand.
+    pub fn public_specimen_json(&self, specimen: &Specimen) -> Value {
+        match self.inner.lock() {
+            Ok(data) => public_specimen_json_in(&data, specimen),
+            Err(_) => public_specimen_json_in(&TeddyData::default(), specimen),
+        }
+    }
+
+    /// The public shelf: every specimen carrying at least one
+    /// cleared photograph, newest first, each shown by
+    /// [`Self::public_specimen_json`]'s rule — only cleared
+    /// photographs stand in the answer.
+    pub fn public_shelf(&self) -> AppResult<Vec<Specimen>> {
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let mut shown: Vec<Specimen> = data
+            .specimens
+            .iter()
+            .filter(|specimen| {
+                specimen
+                    .publications
+                    .iter()
+                    .any(|record| record.state == "public")
+            })
+            .cloned()
+            .collect();
+        shown.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
+        Ok(shown)
+    }
+
+    /// Begin an ask (§4.2): the photograph stands waiting
+    /// before the Table, with the asker and the house first
+    /// look's flags on its record. The road opens the photo
+    /// case next and stamps its number with
+    /// [`Self::stamp_case`]; if the case cannot open, the road
+    /// undoes this with [`Self::cancel_ask`]. Refusals, in
+    /// plain words: the photo is not this thing's, the photo
+    /// already waits on an open case, or the photo already
+    /// stands public. A held photo may be asked again — the
+    /// retake road is a new ask, and it is unlimited (§4.2.3).
+    pub fn begin_ask(
+        &self,
+        owner: &str,
+        asker: &str,
+        id: &str,
+        photo_path: &str,
+        flags: Vec<String>,
+        now: u64,
+    ) -> AppResult<Specimen> {
+        let owner = normalize(owner);
+        let asker = normalize(asker);
+        let photo_path = photo_path.trim().to_string();
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = Self::own(&mut data, &owner, id)?;
+        if !TeddyData::photo_paths(specimen)
+            .iter()
+            .any(|path| path == &photo_path)
+        {
+            return Err("That photo does not stand with this thing.".to_string());
+        }
+        if let Some(record) = specimen
+            .publications
+            .iter()
+            .find(|record| record.path == photo_path)
+        {
+            match record.state.as_str() {
+                "waiting" => {
+                    return Err(
+                        "That photo already waits before the Round Table.".to_string(),
+                    );
+                }
+                "public" => {
+                    return Err("That photo already stands on the public shelf.".to_string());
+                }
+                _ => {}
+            }
+        }
+        let record = match specimen
+            .publications
+            .iter_mut()
+            .find(|record| record.path == photo_path)
+        {
+            Some(record) => record,
+            None => {
+                specimen
+                    .publications
+                    .push(Publication::fresh(&photo_path));
+                specimen
+                    .publications
+                    .iter_mut()
+                    .find(|record| record.path == photo_path)
+                    .expect("the record stands")
+            }
+        };
+        record.state = "waiting".to_string();
+        record.asked_by = Some(asker);
+        record.asked_at = Some(now);
+        record.case_id = None;
+        record.decided_by = None;
+        record.decided_at = None;
+        record.reason = String::new();
+        record.flags = flags;
+        record.flagged_by = None;
+        let specimen = specimen.clone();
+        self.save(&data)?;
+        Ok(specimen)
+    }
+
+    /// Stamp the Table case's number onto a waiting (or
+    /// Hunt-held) gate record — the second step of the ask
+    /// and of a flag-down, once the case stands open.
+    pub fn stamp_case(
+        &self,
+        owner: &str,
+        id: &str,
+        photo_path: &str,
+        case_id: u64,
+    ) -> AppResult<Specimen> {
+        let owner = normalize(owner);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = Self::own(&mut data, &owner, id)?;
+        let record = specimen
+            .publications
+            .iter_mut()
+            .find(|record| record.path == photo_path)
+            .ok_or_else(|| "That photo does not stand with this thing.".to_string())?;
+        record.case_id = Some(case_id);
+        let specimen = specimen.clone();
+        self.save(&data)?;
+        Ok(specimen)
+    }
+
+    /// Undo a begun ask whose case could not open: the photo
+    /// stands private again, as if the ask had never been
+    /// spoken. Only a record still waiting, with no case
+    /// stamped, can be undone this way.
+    pub fn cancel_ask(&self, owner: &str, id: &str, photo_path: &str) -> AppResult<()> {
+        let owner = normalize(owner);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = Self::own(&mut data, &owner, id)?;
+        if let Some(record) = specimen
+            .publications
+            .iter_mut()
+            .find(|record| record.path == photo_path)
+        {
+            if record.state == "waiting" && record.case_id.is_none() {
+                record.state = "private".to_string();
+                record.asked_by = None;
+                record.asked_at = None;
+                record.flags = Vec::new();
+            }
+        }
+        self.save(&data)
+    }
+
+    /// Carry out the Table's verdict on a photo case (§4.2):
+    /// Keep sets the photo on the public shelf; Remove holds
+    /// it back, with the deciding voter's written reason
+    /// standing as the soft words. The verdict lands only on
+    /// the record that still waits on THAT case — a photo
+    /// narrowed back to private has cleared its case number,
+    /// so a late verdict changes nothing and answers `None`.
+    /// A Hunt photo record stands private with its case
+    /// number standing, and the same rule judges it: Keep
+    /// restores it to the public shelf, Remove holds it.
+    pub fn apply_verdict(
+        &self,
+        case_id: u64,
+        keep: bool,
+        decided_by: &str,
+        reason: &str,
+        now: u64,
+    ) -> AppResult<Option<Specimen>> {
+        let decided_by = normalize(decided_by);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let mut found: Option<Specimen> = None;
+        for specimen in data.specimens.iter_mut() {
+            let Some(record) = specimen
+                .publications
+                .iter_mut()
+                .find(|record| record.case_id == Some(case_id))
+            else {
+                continue;
+            };
+            if record.state != "waiting" && record.state != "private" {
+                continue;
+            }
+            if keep {
+                record.state = "public".to_string();
+                record.reason = String::new();
+            } else {
+                record.state = "held".to_string();
+                record.reason = reason.to_string();
+            }
+            record.decided_by = Some(decided_by.clone());
+            record.decided_at = Some(now);
+            found = Some(specimen.clone());
+            break;
+        }
+        if found.is_some() {
+            self.save(&data)?;
+        }
+        Ok(found)
+    }
+
+    /// A member's flag takes a public photo down at once
+    /// (§4.2.4): it leaves the public shelf in this act, and
+    /// stands waiting on the fresh case the road opens next
+    /// (stamped with [`Self::stamp_case`]) — or, on the
+    /// Hunt's lane (`hunt`), it stands private with the Hunt
+    /// case's number to be stamped on it, judged by the same
+    /// verdict rule. Only a public photo can be flagged down.
+    pub fn flag_down(
+        &self,
+        flagged_by: &str,
+        id: &str,
+        photo_path: &str,
+        hunt: bool,
+        _now: u64,
+    ) -> AppResult<Specimen> {
+        let flagged_by = normalize(flagged_by);
+        let photo_path = photo_path.trim().to_string();
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = data
+            .specimens
+            .iter_mut()
+            .find(|specimen| specimen.id == id)
+            .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
+        let record = specimen
+            .publications
+            .iter_mut()
+            .find(|record| record.path == photo_path)
+            .filter(|record| record.state == "public")
+            .ok_or_else(|| {
+                "That photo does not stand on the public shelf.".to_string()
+            })?;
+        record.state = if hunt {
+            "private".to_string()
+        } else {
+            "waiting".to_string()
+        };
+        record.case_id = None;
+        record.flagged_by = Some(flagged_by);
+        record.decided_by = None;
+        record.decided_at = None;
+        record.reason = String::new();
+        let specimen = specimen.clone();
+        self.save(&data)?;
+        Ok(specimen)
+    }
+
+    /// Narrow a photo back to private (§5): the owner or the
+    /// linked parent, at any moment, instantly — no case, no
+    /// permission, no waiting. The record's case number is
+    /// cleared, so a verdict spoken later on that case finds
+    /// nothing waiting and changes nothing.
+    pub fn narrow(&self, owner: &str, id: &str, photo_path: &str) -> AppResult<Specimen> {
+        let owner = normalize(owner);
+        let photo_path = photo_path.trim().to_string();
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())?;
+        let specimen = Self::own(&mut data, &owner, id)?;
+        if !TeddyData::photo_paths(specimen)
+            .iter()
+            .any(|path| path == &photo_path)
+        {
+            return Err("That photo does not stand with this thing.".to_string());
+        }
+        let record = match specimen
+            .publications
+            .iter_mut()
+            .find(|record| record.path == photo_path)
+        {
+            Some(record) => record,
+            None => {
+                return Err("That photo already stands private.".to_string());
+            }
+        };
+        if record.state == "private" && record.case_id.is_none() {
+            return Err("That photo already stands private.".to_string());
+        }
+        record.state = "private".to_string();
+        record.case_id = None;
+        record.flagged_by = None;
+        record.reason = String::new();
+        let specimen = specimen.clone();
+        self.save(&data)?;
+        Ok(specimen)
     }
 
     /// The kind queue: every proposed kind, oldest first, each
@@ -2190,6 +2695,196 @@ mod tests {
                 .expect_err("must refuse"),
             NO_SUCH_KIND
         );
+    }
+
+    #[test]
+    fn the_gate_walks_ask_verdict_narrow_flag_and_reask() {
+        let (_dir, store) = store();
+        let bear = store
+            .catalog(
+                "scarlett",
+                "bear.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::None,
+                100,
+            )
+            .expect("catalog");
+        store
+            .add_photo("scarlett", &bear.id, "bear2.jpg", 110)
+            .expect("add photo");
+        // A photo that is not the thing's refuses in its words.
+        assert_eq!(
+            store
+                .begin_ask("scarlett", "scarlett", &bear.id, "nope.jpg", vec![], 120)
+                .expect_err("must refuse"),
+            "That photo does not stand with this thing."
+        );
+        // The ask stands waiting, with the asker and the flags.
+        let asked = store
+            .begin_ask(
+                "scarlett",
+                "knight",
+                &bear.id,
+                "bear.jpg",
+                vec!["A person may be in this photo.".to_string()],
+                120,
+            )
+            .expect("ask");
+        let record = &asked.publications[0];
+        assert_eq!(record.state, "waiting");
+        assert_eq!(record.asked_by.as_deref(), Some("knight"));
+        assert_eq!(record.flags.len(), 1);
+        // A second ask while it waits refuses.
+        assert_eq!(
+            store
+                .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 121)
+                .expect_err("must refuse"),
+            "That photo already waits before the Round Table."
+        );
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 7)
+            .expect("stamp");
+        // A verdict for another case changes nothing.
+        assert!(store
+            .apply_verdict(99, true, "dame", "fine", 130)
+            .expect("verdict")
+            .is_none());
+        // Narrowing clears the case: the late verdict lands nowhere.
+        let narrowed = store.narrow("scarlett", &bear.id, "bear.jpg").expect("narrow");
+        assert_eq!(narrowed.publications[0].state, "private");
+        assert_eq!(narrowed.publications[0].case_id, None);
+        assert!(store
+            .apply_verdict(7, true, "dame", "fine", 131)
+            .expect("late verdict")
+            .is_none());
+        // Narrowing a private photo refuses in its words.
+        assert_eq!(
+            store
+                .narrow("scarlett", &bear.id, "bear.jpg")
+                .expect_err("must refuse"),
+            "That photo already stands private."
+        );
+        // Ask again; the Table says no, with its reason standing.
+        store
+            .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 140)
+            .expect("re-ask");
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 8)
+            .expect("stamp");
+        let held = store
+            .apply_verdict(8, false, "dame", "A person can be seen in this photo.", 150)
+            .expect("verdict")
+            .expect("the record stands");
+        assert_eq!(held.publications[0].state, "held");
+        assert_eq!(
+            held.publications[0].reason,
+            "A person can be seen in this photo."
+        );
+        assert_eq!(held.publications[0].decided_by.as_deref(), Some("dame"));
+        // A held photo may be asked again (the retake road).
+        store
+            .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 160)
+            .expect("ask after held");
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 9)
+            .expect("stamp");
+        let public = store
+            .apply_verdict(9, true, "knight", "Only the bear.", 170)
+            .expect("verdict")
+            .expect("the record stands");
+        assert_eq!(public.publications[0].state, "public");
+        // Asking a public photo refuses; the public shelf shows
+        // only the cleared photograph.
+        assert_eq!(
+            store
+                .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 171)
+                .expect_err("must refuse"),
+            "That photo already stands on the public shelf."
+        );
+        let shelf = store.public_shelf().expect("shelf");
+        assert_eq!(shelf.len(), 1);
+        let shown = store.public_specimen_json(&shelf[0]);
+        let photos = shown["photos"].as_array().expect("photos");
+        assert_eq!(photos.len(), 1);
+        assert_eq!(photos[0]["path"], "bear.jpg");
+        // A flag takes it down at once, into a fresh case.
+        let flagged = store
+            .flag_down("maxwell", &bear.id, "bear.jpg", false, 180)
+            .expect("flag down");
+        assert_eq!(flagged.publications[0].state, "waiting");
+        assert_eq!(flagged.publications[0].flagged_by.as_deref(), Some("maxwell"));
+        assert!(store.public_shelf().expect("shelf").is_empty());
+        // A photo that does not stand public cannot be flagged.
+        assert_eq!(
+            store
+                .flag_down("maxwell", &bear.id, "bear.jpg", false, 181)
+                .expect_err("must refuse"),
+            "That photo does not stand on the public shelf."
+        );
+        // The Hunt lane: the record stands private, its case
+        // number stamped, and the Hunt's verdict judges it.
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 10)
+            .expect("stamp");
+        let restored = store
+            .apply_verdict(10, true, "dame", "reviewed", 190)
+            .expect("verdict")
+            .expect("the record stands");
+        assert_eq!(restored.publications[0].state, "public");
+        let hunted = store
+            .flag_down("maxwell", &bear.id, "bear.jpg", true, 200)
+            .expect("hunt flag down");
+        assert_eq!(hunted.publications[0].state, "private");
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 11)
+            .expect("stamp");
+        let held = store
+            .apply_verdict(11, false, "dame", "house words", 210)
+            .expect("verdict")
+            .expect("the record stands");
+        assert_eq!(held.publications[0].state, "held");
+    }
+
+    #[test]
+    fn gate_records_ride_a_merge_and_die_with_a_drop() {
+        let (_dir, store) = store();
+        let young = store
+            .catalog("scarlett", "young.jpg", "Barnaby", "s", CatalogPlacement::None, 100)
+            .expect("catalog");
+        let older = store
+            .catalog(
+                "scarlett",
+                "older.jpg",
+                "Barnaby Again",
+                "s",
+                CatalogPlacement::None,
+                200,
+            )
+            .expect("catalog");
+        store
+            .begin_ask("scarlett", "scarlett", &older.id, "older.jpg", vec![], 210)
+            .expect("ask");
+        store
+            .stamp_case("scarlett", &older.id, "older.jpg", 3)
+            .expect("stamp");
+        store
+            .apply_verdict(3, true, "dame", "Only the bear.", 220)
+            .expect("verdict");
+        let survivor = store
+            .merge_specimens("scarlett", &older.id, &young.id, 300)
+            .expect("merge");
+        // The public standing rode with the photograph.
+        assert!(survivor
+            .publications
+            .iter()
+            .any(|record| record.path == "older.jpg" && record.state == "public"));
+        let shelf = store.public_shelf().expect("shelf");
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(shelf[0].id, young.id);
+        // Dropping the survivor takes its gate records with it.
+        store.drop("scarlett", &young.id).expect("drop");
+        assert!(store.public_shelf().expect("shelf").is_empty());
     }
 
     #[test]

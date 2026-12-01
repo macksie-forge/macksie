@@ -295,6 +295,22 @@ pub enum CaseKind {
     Warning,
     Demotion,
     Restoration,
+    /// A photo case (TEDDY-QUEST.md §4.2): the Table judging
+    /// one photograph asked onto the public shelf — object
+    /// only, ever. Keep sets the photo public; Remove holds
+    /// it back, and the deciding voter's written reason
+    /// stands on the owner's card as the soft words. Photo
+    /// cases carry `message_id: 0` (no words stand judged),
+    /// `from` = the specimen's owner, `flagged_by` = the
+    /// member who asked (or whose flag took a public photo
+    /// down), `body` = the case's evidence sentence in plain
+    /// words, and `photo` = the photograph's reference. A
+    /// photo case's votes take no §3.3 ground: the question
+    /// is only whether the photo shows an object, and the
+    /// NO's reason is the soft words. Photo cases are NOT
+    /// appealable — the road back is a new photograph and a
+    /// new ask (§4.2.3).
+    Photo,
 }
 
 impl CaseKind {
@@ -307,6 +323,19 @@ impl CaseKind {
             CaseKind::Warning | CaseKind::Demotion | CaseKind::Restoration
         )
     }
+}
+
+/// The photograph a photo case judges (TEDDY-QUEST.md §4):
+/// whose specimen it stands on, and its path on the pictures
+/// shelf. Carried on the case (serde-defaulted, like
+/// `place_id`, so every case written before photo cases
+/// loads unchanged) so the verdict's execution and the case
+/// card can act and show without guessing.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct PhotoRef {
+    pub owner: String,
+    pub specimen_id: String,
+    pub photo_path: String,
 }
 
 /// Why the Hunt rides: the three lanes of §16.5. Suspected
@@ -668,6 +697,13 @@ pub struct Case {
     pub carried_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried_at_unix: Option<u64>,
+    /// The photograph this case judges, when it is a photo
+    /// case (TEDDY-QUEST.md §4) — an ordinary photo case, or
+    /// a Hunt case opened by a child-identifiable flag on a
+    /// public photo. Absent on every other case, and on
+    /// every case written before photo cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<PhotoRef>,
 }
 
 /// What a line of the ledger records. The grammar is the
@@ -1038,6 +1074,7 @@ impl TableStore {
             trustee: trustee && place_id.is_some(),
             carried_by: None,
             carried_at_unix: None,
+            photo: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1083,6 +1120,163 @@ impl TableStore {
         now: u64,
     ) -> AppResult<Case> {
         self.flag_conduct_in_place(kind, subject, reason, cited, flagged_by, None, false, now)
+    }
+
+    /// Bring a photograph before the Table (TEDDY-QUEST.md
+    /// §4.2): the public gate's case. The specimen's owner is
+    /// the case's `from`; the asker — the owner, or the linked
+    /// parent who asked for a child's specimen — is its
+    /// `flagged_by`; and the body is the evidence sentence in
+    /// plain words: the specimen's name, the photograph's
+    /// path, and the house first look's flag sentences, if it
+    /// raised any. One open photo case may stand on one
+    /// photograph: the gate record already refuses a second
+    /// ask while one waits, and the court refuses it here too.
+    /// Opening the case writes the ledger's line, like every
+    /// case.
+    pub fn flag_photo(
+        &self,
+        owner: &str,
+        asker: &str,
+        specimen_name: &str,
+        photo: PhotoRef,
+        flags: &[String],
+        brought: &str,
+        now: u64,
+    ) -> AppResult<Case> {
+        require_name(owner, "Owner")?;
+        require_name(asker, "Asker")?;
+        let mut body = format!(
+            "A photograph of {} ({}), {} by {}. Public photos show only the thing itself — no people, ever.",
+            specimen_name, photo.photo_path, brought, asker
+        );
+        for flag in flags {
+            body.push(' ');
+            body.push_str(flag);
+        }
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        if file.cases.iter().any(|case| {
+            case.status == CaseStatus::Open
+                && case.photo.as_ref() == Some(&photo)
+        }) {
+            return Err("That photo is already before the Table".to_string());
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id: 0,
+            from: owner.to_string(),
+            body,
+            flagged_by: asker.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind: CaseKind::Photo,
+            category: None,
+            content_hash: None,
+            quarantined: false,
+            cited: Vec::new(),
+            panel: None,
+            appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: None,
+            place_id: None,
+            trustee: false,
+            carried_by: None,
+            carried_at_unix: None,
+            photo: Some(photo),
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger(&mut file, LedgerKind::CaseOpened, id, asker, None, now);
+        self.save(&file)?;
+        Ok(case)
+    }
+
+    /// Bring a flagged public photograph before the Hunt
+    /// (TEDDY-QUEST.md §4.2.4, MODERATION.md's fast lane):
+    /// the flag said a child could be known from this photo,
+    /// so the Hunt judges it — a Hunt case whose card carries
+    /// the photo bytes' SHA-256 and the child-safety lane,
+    /// never the photo and never a body. The photo itself is
+    /// already unpublished (the teddy gate record stands
+    /// private with this case's number to be stamped on it);
+    /// nothing here is quarantined from Talk, because no Talk
+    /// words stand judged. The verdict executes on the gate
+    /// record in the routes, like every photo verdict.
+    pub fn flag_photo_hunt(
+        &self,
+        owner: &str,
+        flagged_by: &str,
+        photo: PhotoRef,
+        photo_hash: &str,
+        now: u64,
+    ) -> AppResult<Case> {
+        require_name(owner, "Owner")?;
+        require_name(flagged_by, "Flagger")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        if file.cases.iter().any(|case| {
+            case.status == CaseStatus::Open
+                && case.photo.as_ref() == Some(&photo)
+        }) {
+            return Err("That photo is already before the Table".to_string());
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id: 0,
+            from: owner.to_string(),
+            body: String::new(),
+            flagged_by: flagged_by.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind: CaseKind::Hunt,
+            category: Some(HuntCategory::ChildSafety),
+            content_hash: Some(photo_hash.to_string()),
+            quarantined: false,
+            cited: Vec::new(),
+            panel: None,
+            appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: None,
+            place_id: None,
+            trustee: false,
+            carried_by: None,
+            carried_at_unix: None,
+            photo: Some(photo),
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger_hunt(
+            &mut file,
+            LedgerKind::CaseOpened,
+            id,
+            flagged_by,
+            HuntCategory::ChildSafety,
+            photo_hash,
+            now,
+        );
+        self.save(&file)?;
+        Ok(case)
     }
 
     /// Bring a conduct case AS A CASE OF A PLACE: a place's
@@ -1224,6 +1418,7 @@ impl TableStore {
             trustee: trustee && place_id.is_some(),
             carried_by: None,
             carried_at_unix: None,
+            photo: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1404,6 +1599,7 @@ impl TableStore {
             trustee: trustee && place_id.is_some(),
             carried_by: None,
             carried_at_unix: None,
+            photo: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1739,6 +1935,14 @@ impl TableStore {
                         );
                     }
                 }
+                CaseKind::Photo => {
+                    if ground.is_some() {
+                        return Err(
+                            "A photo case takes no ground — the question is only whether the photo shows an object"
+                                .to_string(),
+                        );
+                    }
+                }
                 _ => match (verdict, ground) {
                     (Verdict::Remove, None) => {
                         return Err(
@@ -1864,11 +2068,15 @@ impl TableStore {
                 Some(reason.to_string())
             };
             extras.sanction = match (case.kind, verdict) {
+                // A Hunt PHOTO case (§4) judges a photograph,
+                // not an account: its line carries no sanction.
+                (CaseKind::Hunt, Verdict::Remove) if case.photo.is_some() => None,
                 (CaseKind::Hunt, Verdict::Remove) => Some("ban".to_string()),
                 (CaseKind::Warning, Verdict::Remove) => Some("warning".to_string()),
                 (CaseKind::Demotion, Verdict::Remove) => Some("demotion".to_string()),
                 (CaseKind::Restoration, Verdict::Remove) => Some("restoration".to_string()),
                 (CaseKind::Ordinary, Verdict::Remove) => Some("removal".to_string()),
+                (CaseKind::Photo, Verdict::Remove) => Some("held".to_string()),
                 _ => None,
             };
             let minority: Vec<MinorityNote> = case
@@ -1973,6 +2181,12 @@ impl TableStore {
             .ok_or_else(|| "No case by that number".to_string())?;
         {
             let case = &file.cases[index];
+            if case.kind == CaseKind::Photo || case.photo.is_some() {
+                return Err(
+                    "A photo case cannot be appealed — the road back is a new photograph and a new ask"
+                        .to_string(),
+                );
+            }
             if case.status != CaseStatus::Removed {
                 return Err("Only removed words may be appealed".to_string());
             }
@@ -3401,6 +3615,167 @@ mod tests {
             .unwrap();
         assert_eq!(review.decided, Some(Verdict::Keep));
         assert_eq!(review.case.status, CaseStatus::Kept);
+    }
+
+    #[test]
+    fn a_photo_case_opens_votes_without_grounds_and_refuses_an_appeal() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        store.set_seat("dame", true).unwrap();
+        let photo = PhotoRef {
+            owner: "scarlett".to_string(),
+            specimen_id: "spec-1".to_string(),
+            photo_path: "bear.jpg".to_string(),
+        };
+        let case = store
+            .flag_photo(
+                "scarlett",
+                "knight",
+                "Barnaby",
+                photo.clone(),
+                &["A person may be in this photo, about the middle.".to_string()],
+                "asked onto the public shelf",
+                100,
+            )
+            .unwrap();
+        assert_eq!(case.kind, CaseKind::Photo);
+        assert_eq!(case.message_id, 0);
+        assert_eq!(case.from, "scarlett");
+        assert_eq!(case.flagged_by, "knight");
+        assert_eq!(case.photo.as_ref(), Some(&photo));
+        assert!(case.body.contains("Barnaby"));
+        assert!(case.body.contains("bear.jpg"));
+        assert!(case.body.contains("A person may be in this photo"));
+        // One open photo case per photograph.
+        assert_eq!(
+            store
+                .flag_photo(
+                    "scarlett",
+                    "knight",
+                    "Barnaby",
+                    photo.clone(),
+                    &[],
+                    "asked onto the public shelf",
+                    101,
+                )
+                .expect_err("must refuse"),
+            "That photo is already before the Table"
+        );
+        // A photo vote takes no ground.
+        assert_eq!(
+            store
+                .vote(
+                    case.id,
+                    "knight",
+                    Verdict::Remove,
+                    Some(Ground::KidsSpace),
+                    "A person can be seen.",
+                    110,
+                )
+                .err()
+                .expect("must refuse"),
+            "A photo case takes no ground — the question is only whether the photo shows an object"
+        );
+        // Remove without a ground decides: held, no ground on
+        // the record, and the ledger line names the outcome
+        // and carries the deciding reason.
+        let first = store
+            .vote(case.id, "knight", Verdict::Remove, None, "Hands are in it.", 111)
+            .unwrap();
+        assert_eq!(first.decided, None);
+        let decided = store
+            .vote(
+                case.id,
+                "dame",
+                Verdict::Remove,
+                None,
+                "A person can be seen in this photo.",
+                112,
+            )
+            .unwrap();
+        assert_eq!(decided.decided, Some(Verdict::Remove));
+        assert_eq!(decided.case.decided_ground, None);
+        let ledger = store.ledger().unwrap();
+        let line = ledger
+            .iter()
+            .find(|entry| entry.kind == LedgerKind::Verdict && entry.case_id == case.id)
+            .expect("the verdict line");
+        assert_eq!(line.verdict, Some(Verdict::Remove));
+        assert_eq!(line.sanction.as_deref(), Some("held"));
+        assert_eq!(
+            line.reason.as_deref(),
+            Some("A person can be seen in this photo.")
+        );
+        // No appeal stands on a photo case: the road back is
+        // a new photograph and a new ask.
+        assert_eq!(
+            store.appeal(case.id, "scarlett", 120).expect_err("must refuse"),
+            "A photo case cannot be appealed — the road back is a new photograph and a new ask"
+        );
+        // And a fresh ask on the same photograph opens a fresh
+        // case once the first is decided.
+        let second = store
+            .flag_photo(
+                "scarlett",
+                "scarlett",
+                "Barnaby",
+                photo.clone(),
+                &[],
+                "asked onto the public shelf",
+                130,
+            )
+            .unwrap();
+        let kept = store
+            .vote(second.id, "knight", Verdict::Keep, None, "Only the bear.", 131)
+            .unwrap();
+        assert_eq!(kept.decided, None);
+        let kept = store
+            .vote(second.id, "dame", Verdict::Keep, None, "Only the bear.", 132)
+            .unwrap();
+        assert_eq!(kept.decided, Some(Verdict::Keep));
+    }
+
+    #[test]
+    fn a_hunt_photo_case_carries_hash_and_lane_and_no_body() {
+        let (_dir, store) = store();
+        store.set_seat("knight", true).unwrap();
+        store.set_seat("dame", true).unwrap();
+        let photo = PhotoRef {
+            owner: "scarlett".to_string(),
+            specimen_id: "spec-1".to_string(),
+            photo_path: "bear.jpg".to_string(),
+        };
+        let case = store
+            .flag_photo_hunt("scarlett", "maxwell", photo, "ab12cd", 100)
+            .unwrap();
+        assert_eq!(case.kind, CaseKind::Hunt);
+        assert_eq!(case.category, Some(HuntCategory::ChildSafety));
+        assert_eq!(case.content_hash.as_deref(), Some("ab12cd"));
+        assert_eq!(case.body, "");
+        assert!(case.photo.is_some());
+        // The Hunt's verdict line prints hash, category, and
+        // verdict only — no reason.
+        store
+            .vote(case.id, "knight", Verdict::Remove, None, "sealed words", 110)
+            .unwrap();
+        let decided = store
+            .vote(case.id, "dame", Verdict::Remove, None, "sealed words", 111)
+            .unwrap();
+        assert_eq!(decided.decided, Some(Verdict::Remove));
+        let ledger = store.ledger().unwrap();
+        let line = ledger
+            .iter()
+            .find(|entry| entry.kind == LedgerKind::Verdict && entry.case_id == case.id)
+            .expect("the verdict line");
+        assert_eq!(line.reason, None);
+        // The opening line is the Hunt line that carries the
+        // hash and the lane.
+        let opened = ledger
+            .iter()
+            .find(|entry| entry.kind == LedgerKind::CaseOpened && entry.case_id == case.id)
+            .expect("the opening line");
+        assert_eq!(opened.content_hash.as_deref(), Some("ab12cd"));
+        assert_eq!(opened.category, Some(HuntCategory::ChildSafety));
     }
 
     // ---- Panels by lot ----

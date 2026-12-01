@@ -18,8 +18,17 @@
 //! There is NO family gate here — family accounts are the
 //! point of this room. What a member sees is their own shelf
 //! plus their family circle's (the accounts store's
-//! `family_circle`), and nothing else: there is no public road
-//! of any kind.
+//! `family_circle`), and nothing else.
+//!
+//! Slice 3 stands the public gate (§4): the ask, narrow, and
+//! flag roads, and the members' public shelf. A photograph
+//! goes public only through the Round Table — the owner, or
+//! a child's linked parent, asks; the house's first look
+//! (crate::photoscreen) flags and never clears; a photo case
+//! opens on the Table; the verdict executes in
+//! `routes::table`. The public shelf shows only cleared
+//! photographs, and only to members — the no-account porch
+//! museum is the website lane's, not this room's.
 //!
 //! The photo is the Library's: cataloging and adding a photo
 //! first prove the named photo stands on the pictures shelf
@@ -64,6 +73,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/teddy/kinds/confirm", post(confirm_kind))
         .route("/api/v1/teddy/kinds/merge", post(merge_kinds))
         .route("/api/v1/teddy/keepers", post(keepers))
+        .route("/api/v1/teddy/ask", post(ask_public))
+        .route("/api/v1/teddy/narrow", post(narrow))
+        .route("/api/v1/teddy/flag", post(flag_photo))
+        .route("/api/v1/teddy/public", get(public_shelf))
         .with_state(state)
 }
 
@@ -477,6 +490,260 @@ async fn merge_kinds(
 struct KeepersRequest {
     member: String,
     grant: bool,
+}
+
+// ---- The public gate (slice 3, §4) ----
+
+#[derive(Deserialize)]
+struct PhotoGateRequest {
+    id: String,
+    photo_path: String,
+}
+
+/// Is this member a linked parent of that member? The
+/// accounts store's family view is the record: the parent's
+/// children are the members whose link names them.
+fn is_linked_parent(state: &AppState, parent: &str, owner: &str) -> bool {
+    state
+        .accounts
+        .family_view(parent)
+        .map(|view| view.children.iter().any(|child| child.child == owner))
+        .unwrap_or(false)
+}
+
+/// The gate's hand (§4.2, §5): for an adult's specimen, the
+/// owner — or a linked parent of the owner, where one stands.
+/// For a CHILD's specimen (its owner carries a family link),
+/// the hand is the linked parent's and no one else's — not
+/// even the child's own: a child's gates are a parent's
+/// deliberate act, widened and narrowed by the parent alone.
+/// Anyone else hears the one no-oracle sentence, exactly as
+/// if the thing did not stand at all.
+fn gate_owner(
+    state: &AppState,
+    member: &str,
+    specimen: &crate::teddy::Specimen,
+) -> Result<String, ApiError> {
+    let owner_is_child = state
+        .accounts
+        .family_view(&specimen.owner)
+        .map(|view| view.own_link.is_some())
+        .unwrap_or(false);
+    let hand = if owner_is_child {
+        is_linked_parent(state, member, &specimen.owner)
+    } else {
+        member == specimen.owner || is_linked_parent(state, member, &specimen.owner)
+    };
+    if hand {
+        Ok(specimen.owner.clone())
+    } else {
+        Err(api_error(
+            StatusCode::NOT_FOUND,
+            crate::teddy::NO_SUCH_SPECIMEN,
+        ))
+    }
+}
+
+fn specimen_or_none(state: &AppState, id: &str) -> Result<crate::teddy::Specimen, ApiError> {
+    state.teddy.specimen_by_id(id).ok_or_else(|| {
+        api_error(StatusCode::NOT_FOUND, crate::teddy::NO_SUCH_SPECIMEN)
+    })
+}
+
+/// Read a photo's bytes off the pictures shelf, for the
+/// house's first look and for the Hunt's hash. Any failure
+/// is the one shelf sentence.
+fn photo_bytes(state: &AppState, photo_path: &str) -> Result<Vec<u8>, ApiError> {
+    let path = state
+        .library
+        .resolve_bytes(Shelf::Pictures, photo_path)
+        .map_err(|_| {
+            api_error(
+                StatusCode::BAD_REQUEST,
+                "That photo does not stand on the pictures shelf.",
+            )
+        })?;
+    std::fs::read(&path).map_err(|_| {
+        api_error(
+            StatusCode::BAD_REQUEST,
+            "That photo does not stand on the pictures shelf.",
+        )
+    })
+}
+
+/// Ask for one photograph to go public (§4.2). The hand is
+/// the owner's, or the linked parent's for a child's thing.
+/// The house's first look runs here: it flags, it never
+/// clears, and a photo it cannot read is refused outright —
+/// no case opens on a photo the house could not look at.
+/// The ask opens the photo case on the Table's own
+/// machinery, and the record stands waiting on its number.
+async fn ask_public(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PhotoGateRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    let specimen = specimen_or_none(&state, &request.id)?;
+    let owner = gate_owner(&state, &member, &specimen)?;
+    let bytes = photo_bytes(&state, &request.photo_path)?;
+    let reading = crate::photoscreen::screen_photo(&bytes);
+    if !reading.readable {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "The house could not read that photo, so it cannot be asked onto the public shelf. Try another photograph of the thing.",
+        ));
+    }
+    let asked = state
+        .teddy
+        .begin_ask(
+            &owner,
+            &member,
+            &request.id,
+            &request.photo_path,
+            reading.flags.clone(),
+            now()?,
+        )
+        .map_err(store_error)?;
+    let photo_ref = crate::table::PhotoRef {
+        owner: owner.clone(),
+        specimen_id: request.id.clone(),
+        photo_path: request.photo_path.clone(),
+    };
+    let case = match state.table.flag_photo(
+        &owner,
+        &member,
+        &asked.name,
+        photo_ref,
+        &reading.flags,
+        "asked onto the public shelf",
+        now()?,
+    ) {
+        Ok(case) => case,
+        Err(error) => {
+            // The case could not open: the ask is undone, so
+            // no photo waits on a case that does not stand.
+            let _ = state.teddy.cancel_ask(&owner, &request.id, &request.photo_path);
+            return Err(api_error(StatusCode::BAD_REQUEST, error));
+        }
+    };
+    let stamped = state
+        .teddy
+        .stamp_case(&owner, &request.id, &request.photo_path, case.id)
+        .map_err(server_error)?;
+    Ok(Json(json!({
+        "specimen": state.teddy.specimen_json(&stamped),
+        "case": case,
+    })))
+}
+
+/// Narrow one photograph back to private (§5): the owner or
+/// the linked parent, at any moment, instantly — no case,
+/// no permission, no waiting.
+async fn narrow(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PhotoGateRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    let specimen = specimen_or_none(&state, &request.id)?;
+    let owner = gate_owner(&state, &member, &specimen)?;
+    let narrowed = state
+        .teddy
+        .narrow(&owner, &request.id, &request.photo_path)
+        .map_err(store_error)?;
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&narrowed) })))
+}
+
+#[derive(Deserialize)]
+struct FlagPhotoRequest {
+    id: String,
+    photo_path: String,
+    /// The flag says a child could be known from this photo:
+    /// the Hunt's fast lane, not a fresh photo case.
+    #[serde(default)]
+    child_identifiable: Option<bool>,
+}
+
+/// Flag a public photograph (§4.2.4): any member may, and
+/// the photo leaves the public shelf in this same act. An
+/// ordinary flag opens a fresh photo case; a flag that says
+/// a child could be known from the photo opens the Hunt's
+/// case instead — its card carries the photo bytes' SHA-256
+/// and the child-safety lane, never the photo.
+async fn flag_photo(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<FlagPhotoRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    let specimen = specimen_or_none(&state, &request.id)?;
+    let owner = specimen.owner.clone();
+    let hunt = request.child_identifiable.unwrap_or(false);
+    // The Hunt's hash is taken from the photo's own bytes
+    // before anything moves.
+    let photo_hash = if hunt {
+        let bytes = photo_bytes(&state, &request.photo_path)?;
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(&bytes);
+        let mut hex = String::with_capacity(digest.len() * 2);
+        for byte in digest {
+            hex.push_str(&format!("{byte:02x}"));
+        }
+        Some(hex)
+    } else {
+        None
+    };
+    let flagged = state
+        .teddy
+        .flag_down(&member, &request.id, &request.photo_path, hunt, now()?)
+        .map_err(store_error)?;
+    let photo_ref = crate::table::PhotoRef {
+        owner: owner.clone(),
+        specimen_id: request.id.clone(),
+        photo_path: request.photo_path.clone(),
+    };
+    let case = if let Some(hash) = &photo_hash {
+        state
+            .table
+            .flag_photo_hunt(&owner, &member, photo_ref, hash, now()?)
+    } else {
+        state.table.flag_photo(
+            &owner,
+            &member,
+            &flagged.name,
+            photo_ref,
+            &[],
+            "flagged down from the public shelf",
+            now()?,
+        )
+    }
+    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let stamped = state
+        .teddy
+        .stamp_case(&owner, &request.id, &request.photo_path, case.id)
+        .map_err(server_error)?;
+    Ok(Json(json!({
+        "specimen": state.teddy.specimen_json(&stamped),
+        "case": case,
+    })))
+}
+
+/// The public shelf, for members: every specimen with a
+/// cleared photograph, shown with only its cleared
+/// photographs standing. A photo with no verdict never
+/// appears here — the shelf is the gate's answer, whole.
+async fn public_shelf(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let _member = member(&state, &headers)?;
+    let specimens = state.teddy.public_shelf().map_err(server_error)?;
+    let specimens: Vec<Value> = specimens
+        .iter()
+        .map(|specimen| state.teddy.public_specimen_json(specimen))
+        .collect();
+    Ok(Json(json!({ "specimens": specimens })))
 }
 
 /// Open kind-keeping to another member, or lift it — a

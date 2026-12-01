@@ -583,6 +583,37 @@ async fn cast_vote(
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     match outcome.decided {
+        Some(verdict) if outcome.case.photo.is_some() => {
+            // A photo case's verdict executes on the teddy
+            // gate record (TEDDY-QUEST.md §4.2), in this same
+            // request — never on Talk words (there are none:
+            // the case's message_id is 0) and never on the
+            // owner's account, not even on the Hunt's lane.
+            // Keep sets the photo on the public shelf (on a
+            // Hunt photo case, restores it); Remove holds it
+            // back — with the deciding vote's written reason
+            // as the soft words on an ordinary photo case, and
+            // with a plain house sentence on a Hunt photo case,
+            // whose reasons are never printed. The store
+            // applies it only while the record still waits on
+            // this case: a photo narrowed back to private in
+            // the meantime is untouched by the late verdict.
+            let reason = if outcome.case.kind == CaseKind::Hunt {
+                "This photo was held back after a closer look. Public photos show only the thing itself, and a child must never be known from one. Try another photograph of the thing.".to_string()
+            } else {
+                request.reason.clone()
+            };
+            state
+                .teddy
+                .apply_verdict(
+                    outcome.case.id,
+                    verdict == Verdict::Keep,
+                    &member,
+                    &reason,
+                    now,
+                )
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        }
         Some(Verdict::Remove) if outcome.case.kind.is_conduct() => {
             // A conduct verdict executes on the member's
             // account record, never on Talk words (there are

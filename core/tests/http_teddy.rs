@@ -743,3 +743,359 @@ async fn teddy_kind_tree_walk_over_http() {
     assert_eq!(status, 200, "{queue}");
     assert_eq!(queue["proposals"].as_array().expect("proposals").len(), 0);
 }
+
+// ---- Slice 3: the public gate (§4) ----
+
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc: u32 = 0xFFFF_FFFF;
+    for byte in bytes {
+        crc ^= *byte as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+fn adler32(bytes: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for byte in bytes {
+        a = (a + *byte as u32) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b << 16) | a
+}
+
+fn png_chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let mut named = kind.to_vec();
+    named.extend_from_slice(data);
+    out.extend_from_slice(&crc32(&named).to_be_bytes());
+    out
+}
+
+/// A real PNG, built byte by byte (stored-deflate zlib), so
+/// the house's first look can truly read it: `skin` paints a
+/// large smooth skin-toned region on a plain wall; otherwise
+/// a plain object-coloured frame with a darker shape.
+fn build_png(skin: bool) -> Vec<u8> {
+    let (w, h) = (60u32, 45u32);
+    let mut raw = Vec::new();
+    for y in 0..h {
+        raw.push(0u8);
+        for x in 0..w {
+            let pixel = if skin && (15..45).contains(&x) && (10..35).contains(&y) {
+                [216u8, 172, 138]
+            } else if !skin && (20..40).contains(&x) && (15..30).contains(&y) {
+                [40u8, 50, 60]
+            } else {
+                [70u8, 90, 110]
+            };
+            raw.extend_from_slice(&pixel);
+        }
+    }
+    let mut zlib = vec![0x78u8, 0x01];
+    let mut offset = 0;
+    while offset < raw.len() {
+        let take = (raw.len() - offset).min(65535);
+        let last = offset + take == raw.len();
+        zlib.push(if last { 1 } else { 0 });
+        zlib.extend_from_slice(&(take as u16).to_le_bytes());
+        zlib.extend_from_slice(&(!(take as u16)).to_le_bytes());
+        zlib.extend_from_slice(&raw[offset..offset + take]);
+        offset += take;
+    }
+    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+    let mut png = vec![137u8, 80, 78, 71, 13, 10, 26, 10];
+    let mut ihdr = Vec::new();
+    ihdr.extend_from_slice(&w.to_be_bytes());
+    ihdr.extend_from_slice(&h.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    png.extend_from_slice(&png_chunk(b"IHDR", &ihdr));
+    png.extend_from_slice(&png_chunk(b"IDAT", &zlib));
+    png.extend_from_slice(&png_chunk(b"IEND", &[]));
+    png
+}
+
+#[tokio::test]
+async fn teddy_public_gate_walk_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_founder(dir.path(), "dame", now);
+    let kiddo = seed_child(dir.path(), "knight", "kiddo", now);
+    let stranger = seed_invitee(dir.path(), "knight", "stranger", now);
+
+    let pictures = dir.path().join("pics");
+    std::fs::create_dir_all(&pictures).expect("pictures dir");
+    std::fs::write(pictures.join("bear.png"), build_png(false)).expect("photo");
+    std::fs::write(pictures.join("bear2.png"), build_png(false)).expect("photo");
+    std::fs::write(pictures.join("fox.png"), build_png(false)).expect("photo");
+    std::fs::write(pictures.join("skin.png"), build_png(true)).expect("photo");
+    std::fs::write(pictures.join("broken.png"), b"not a picture at all").expect("photo");
+
+    let core = spawn_core(
+        dir.path(),
+        json!({ "library_pictures_dir": pictures.to_string_lossy() }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // The gate roads refuse the anonymous.
+    for (method, path, body) in [
+        ("POST", "/api/v1/teddy/ask", Some(json!({ "id": "x", "photo_path": "bear.png" }))),
+        ("POST", "/api/v1/teddy/narrow", Some(json!({ "id": "x", "photo_path": "bear.png" }))),
+        ("POST", "/api/v1/teddy/flag", Some(json!({ "id": "x", "photo_path": "bear.png" }))),
+        ("GET", "/api/v1/teddy/public", None),
+    ] {
+        let (status, _) = call(&client, base, method, path, None, body).await;
+        assert_eq!(status, 401, "{method} {path}");
+    }
+
+    // Knight catalogs the bear with two photographs; the kid
+    // catalogs the fox.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/catalog", Some(&knight),
+        Some(json!({ "photo_path": "bear.png", "name": "Barnaby", "story": "s" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let bear_id = answer["specimen"]["id"].as_str().expect("id").to_string();
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/teddy/add-photo", Some(&knight),
+        Some(json!({ "id": bear_id, "photo_path": "bear2.png" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/catalog", Some(&kiddo),
+        Some(json!({ "photo_path": "fox.png", "name": "Fenn", "story": "s" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let fox_id = answer["specimen"]["id"].as_str().expect("id").to_string();
+
+    // A stranger cannot ask for anyone's photo: the one
+    // no-oracle sentence at 404.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&stranger),
+        Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["error"], NO_SUCH);
+
+    // The owner asks: a photo case opens, the record waits,
+    // and the plain object photo raises no flags.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let case = &answer["case"];
+    assert_eq!(case["kind"], "photo");
+    assert_eq!(case["from"], "knight");
+    assert_eq!(case["photo"]["specimen_id"], bear_id.as_str());
+    assert_eq!(case["photo"]["photo_path"], "bear.png");
+    let bear_case = case["id"].as_u64().expect("case id");
+    let pubs = answer["specimen"]["publications"].as_array().expect("pubs").clone();
+    assert_eq!(pubs[0]["state"], "waiting");
+    assert_eq!(pubs[0]["flags"].as_array().expect("flags").len(), 0);
+
+    // Waiting is not public: the shelf is empty.
+    let (status, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
+
+    // The founders seat; the dame alone judges the knight's
+    // case (a member never judges their own), and YES sets
+    // the one cleared photo on the public shelf — the
+    // never-asked second photo does not exist out there.
+    for token in [&knight, &dame] {
+        let (status, _) = call(
+            &client, base, "POST", "/api/v1/table/seat", Some(token),
+            Some(json!({ "sit": true })),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        Some(json!({ "case_id": bear_case, "verdict": "keep", "reason": "Only the bear." })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    assert_eq!(status, 200);
+    let shown = shelf["specimens"].as_array().expect("shelf");
+    assert_eq!(shown.len(), 1);
+    let photos = shown[0]["photos"].as_array().expect("photos");
+    assert_eq!(photos.len(), 1);
+    assert_eq!(photos[0]["path"], "bear.png");
+
+    // NO holds the second photo back, with the deciding
+    // voter's reason standing on the owner's card.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        Some(json!({ "id": bear_id, "photo_path": "bear2.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let case2 = answer["case"]["id"].as_u64().expect("case id");
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        Some(json!({ "case_id": case2, "verdict": "remove", "reason": "A person can be seen in this photo. Public photos show only the thing." })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, shelf_read) = call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
+    assert_eq!(status, 200);
+    let bear = shelf_read["specimens"].as_array().expect("specimens")
+        .iter().find(|s| s["id"] == bear_id.as_str()).expect("the bear").clone();
+    let held = bear["publications"].as_array().expect("pubs")
+        .iter().find(|p| p["path"] == "bear2.png").expect("the record").clone();
+    assert_eq!(held["state"], "held");
+    assert_eq!(held["reason"], "A person can be seen in this photo. Public photos show only the thing.");
+
+    // A member's flag takes the public photo down at once,
+    // into a fresh photo case; a YES restores it.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/flag", Some(&stranger),
+        Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["case"]["kind"], "photo");
+    assert_eq!(answer["case"]["flagged_by"], "stranger");
+    let case3 = answer["case"]["id"].as_u64().expect("case id");
+    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        Some(json!({ "case_id": case3, "verdict": "keep", "reason": "Only the bear." })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 1);
+
+    // A child-identifiable flag rides the Hunt's fast lane:
+    // hash and lane on the card, no body, and the photo is
+    // down at once. The Hunt's NO holds it with house words.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/flag", Some(&stranger),
+        Some(json!({ "id": bear_id, "photo_path": "bear.png", "child_identifiable": true })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let hunt_case = &answer["case"];
+    assert_eq!(hunt_case["kind"], "hunt");
+    assert_eq!(hunt_case["category"], "child_safety");
+    assert_eq!(hunt_case["body"], "");
+    let hash = hunt_case["content_hash"].as_str().expect("hash");
+    assert_eq!(hash.len(), 64);
+    assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
+    let hunt_id = hunt_case["id"].as_u64().expect("case id");
+    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        Some(json!({ "case_id": hunt_id, "verdict": "remove", "reason": "sealed" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (_, shelf_read) = call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
+    let bear = shelf_read["specimens"].as_array().expect("specimens")
+        .iter().find(|s| s["id"] == bear_id.as_str()).expect("the bear").clone();
+    let held = bear["publications"].as_array().expect("pubs")
+        .iter().find(|p| p["path"] == "bear.png").expect("the record").clone();
+    assert_eq!(held["state"], "held");
+    assert!(held["reason"].as_str().expect("reason").contains("held back after a closer look"), "{held}");
+
+    // The child's photo: a stranger cannot ask for it; the
+    // linked parent can, and only the Table's YES — both
+    // seats, the child judging nothing — makes it public.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&stranger),
+        Some(json!({ "id": fox_id, "photo_path": "fox.png" })),
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        Some(json!({ "id": fox_id, "photo_path": "fox.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["case"]["from"], "kiddo");
+    assert_eq!(answer["case"]["flagged_by"], "knight");
+    let fox_case = answer["case"]["id"].as_u64().expect("case id");
+    for token in [&knight, &dame] {
+        let (status, _) = call(
+            &client, base, "POST", "/api/v1/table/vote", Some(token),
+            Some(json!({ "case_id": fox_case, "verdict": "keep", "reason": "Only the fox." })),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let shown = shelf["specimens"].as_array().expect("shelf");
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0]["name"], "Fenn");
+
+    // Narrowing is the parent's instant hand: the fox leaves
+    // the public shelf in the same act, no case, no waiting.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/narrow", Some(&knight),
+        Some(json!({ "id": fox_id, "photo_path": "fox.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
+
+    // The screen's flags ride the ask: the skin-toned photo
+    // is flagged as a possible person, and clears nothing.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/catalog", Some(&knight),
+        Some(json!({ "photo_path": "skin.png", "name": "Sunbather", "story": "s" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let skin_id = answer["specimen"]["id"].as_str().expect("id").to_string();
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        Some(json!({ "id": skin_id, "photo_path": "skin.png" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let flags = answer["specimen"]["publications"][0]["flags"].as_array().expect("flags").clone();
+    assert!(flags.iter().any(|f| f.as_str().expect("flag").contains("a person may be in this photo")), "{flags:?}");
+    assert!(answer["case"]["body"].as_str().expect("body").contains("a person may be in this photo"));
+
+    // A photo the house cannot read is refused at the ask —
+    // no case opens on it.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/teddy/catalog", Some(&knight),
+        Some(json!({ "photo_path": "broken.png", "name": "Ghost", "story": "s" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let broken_id = answer["specimen"]["id"].as_str().expect("id").to_string();
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        Some(json!({ "id": broken_id, "photo_path": "broken.png" })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert!(refusal["error"].as_str().expect("error").contains("could not read that photo"), "{refusal}");
+}
