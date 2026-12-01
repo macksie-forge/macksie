@@ -39,6 +39,26 @@
 //! in their own right, and not one of the pair, mints the
 //! witness's 3.
 //!
+//! HEARTHS (§6, B3): an org gets no account — it gets a
+//! HEARTH, a named presence on a place board kept by a member
+//! who answers for it. A hearth is raised by its steward on a
+//! board that already stands, starts UNPROVEN, and becomes
+//! PROVEN when a second member — neither the steward nor the
+//! steward's inviter — witnesses a visit on the record. Its
+//! cards are ordinary cards wearing the hearth's name, with
+//! the steward as contact: the answerer always works them and
+//! the steward always receives, whatever the card's kind. A
+//! hearth holds no score and no money — its closes mint only
+//! to the members who work them: the helper's band, and on a
+//! SHIFTS act the steward's witness 3 (the steward witnesses
+//! the shift, §2.7); the receiver candidate an ordinary act
+//! carries never stands for the org. A steward who is also
+//! the only volunteer cannot self-witness: with no distinct
+//! named witness the close stands unwitnessed and mints
+//! nothing. The Table can mark a hearth FALLEN — its Open and
+//! Answered cards stop, its history stays readable, and any
+//! member may raise the org again under a new steward.
+//!
 //! SAFETY (§5): the composer refuses, in plain words and writing
 //! NOTHING, a card that carries a home address or a phone number
 //! (exact addresses move inside Talk, after acceptance), a card
@@ -149,6 +169,12 @@ pub const SUSPENSION_REST_WORDS: &str =
 /// The plain words of a witness mint rested by the cluster
 /// discount (§3.5.4).
 pub const CLUSTER_REST_WORDS: &str = "Mint rested. The witnesses on this close are a closed circle; a stranger's witness counts, a circle's is rested.";
+
+/// The plain words of a hearth-act mint rested whole by the
+/// no-self-witness rule (§6.2, B3): a steward who is also the
+/// only volunteer cannot witness their own shift, and with no
+/// other member's witness standing, the close mints nothing.
+pub const UNWITNESSED_REST_WORDS: &str = "This close stands unwitnessed: a steward cannot witness their own shift, and no other member's witness stands on it. The act is recorded; nothing minted.";
 
 pub const GIFT_ALREADY_LIT_WORDS: &str = "This gift already stands turned outward on the board.";
 pub const GIFT_NOT_LIT_WORDS: &str = "This gift is not turned outward. It is resting.";
@@ -326,6 +352,79 @@ impl ActState {
     }
 }
 
+/// Where a hearth stands (§6.2, B3): raised UNPROVEN, PROVEN
+/// by another member's visit, FALLEN by the Round Table.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HearthState {
+    Unproven,
+    Proven,
+    Fallen,
+}
+
+impl HearthState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            HearthState::Unproven => "unproven",
+            HearthState::Proven => "proven",
+            HearthState::Fallen => "fallen",
+        }
+    }
+}
+
+/// One hearth (§6.1, B3): a real local org's named presence on
+/// a place board, kept by a member who answers for it. An org
+/// gets NO account — the hearth is a record on the board, held
+/// by its steward. A hearth holds no score and no money: it
+/// has no money fields and no mint of its own; its cards mint
+/// Standing only to the members who work them (§6.2).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Hearth {
+    pub id: String,
+    /// The place board the hearth stands on, in the board's
+    /// canonical spelling.
+    pub place: String,
+    /// The org's real name.
+    pub name: String,
+    /// The org's rough where: a neighborhood name, never an
+    /// address (§6.2).
+    pub neighborhood: String,
+    /// What the org does, in the steward's words.
+    pub about: String,
+    /// The member who raised the hearth and answers for it.
+    pub steward: String,
+    pub state: HearthState,
+    pub raised_at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proven_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proven_at: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallen_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallen_at: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallen_reason: Option<String>,
+}
+
+pub fn hearth_json(hearth: &Hearth) -> Value {
+    json!({
+        "id": hearth.id,
+        "place": hearth.place,
+        "name": hearth.name,
+        "neighborhood": hearth.neighborhood,
+        "about": hearth.about,
+        "steward": hearth.steward,
+        "state": hearth.state.as_str(),
+        "raised_at": hearth.raised_at,
+        "proven_by": hearth.proven_by,
+        "proven_at": hearth.proven_at,
+        "fallen_by": hearth.fallen_by,
+        "fallen_at": hearth.fallen_at,
+        "fallen_reason": hearth.fallen_reason,
+    })
+}
+
 /// One card on the place board (§4.2, B1's shape): what, which
 /// gift, which family, the author's honest sizing of the act
 /// (the band), and the risky-work label (§5.4) the family rules
@@ -352,6 +451,12 @@ pub struct Card {
     #[serde(default)]
     pub risky: bool,
     pub state: CardState,
+    /// The hearth this card wears, when it stands for one
+    /// (§6.2, B3): the hearth's id. Serde-defaulted and omitted
+    /// when absent — a card written before B3, and every
+    /// ordinary member card, carries no hearth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearth: Option<String>,
     /// When this card composts if it stands unfilled (§4.2),
     /// as a unix time. Serde-defaulted: a card written before
     /// B2 carries no expiry and never composts.
@@ -369,11 +474,19 @@ pub struct Card {
 /// The plain warning a risky card carries (§5.4).
 pub const RISKY_WORDS: &str = "Risky work: this card names work that can hurt someone. Benevolence shows the helper's witnessed history and never certifies anyone. A helper may state their qualifications on the card — stated is not certified.";
 
-pub fn card_json(card: &Card) -> Value {
+pub fn card_json(card: &Card, hearth: Option<&Hearth>) -> Value {
     json!({
         "id": card.id,
         "author": card.author,
         "board": card.board,
+        "hearth": match (&card.hearth, hearth) {
+            (Some(_), Some(hearth)) => json!({
+                "id": hearth.id,
+                "name": hearth.name,
+                "state": hearth.state.as_str(),
+            }),
+            _ => Value::Null,
+        },
         "kind": card.kind.as_str(),
         "family": card.family,
         "gift": card.gift,
@@ -404,6 +517,15 @@ pub struct Act {
     pub title: String,
     pub family: String,
     pub band: Band,
+    /// The hearth the act's card wore, when it wore one (§6.2,
+    /// B3): the hearth's id, and its name copied at the answer
+    /// so the Book reads whole without the card or the hearth
+    /// beside it. Serde-defaulted: an act written before B3
+    /// carries no hearth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearth: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearth_name: Option<String>,
     /// The member who answered the card.
     pub answerer: String,
     pub helper: String,
@@ -522,6 +644,15 @@ pub struct Pattern {
     pub author: String,
     pub note: String,
     pub created_at: u64,
+    /// The hearth the marked act wore, when it wore one
+    /// (§6.3, B3 — hearths accumulate patterns too): the
+    /// hearth's id and its name, copied from the act at the
+    /// mark. Serde-defaulted: a pattern written before B3
+    /// carries no hearth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearth: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearth_name: Option<String>,
 }
 
 /// A pattern's wire shape: the pattern's own facts, with the
@@ -534,6 +665,10 @@ pub fn pattern_json(pattern: &Pattern, act: &Act) -> Value {
         "title": act.title,
         "family": act.family,
         "band": act.band.as_str(),
+        "hearth": match (&pattern.hearth, &pattern.hearth_name) {
+            (Some(id), Some(name)) => json!({ "id": id, "name": name }),
+            _ => Value::Null,
+        },
         "note": pattern.note,
         "created_at": pattern.created_at,
     })
@@ -559,7 +694,7 @@ pub fn gift_offer_json(offer: &GiftOffer, card: Option<&Card>) -> Value {
     json!({
         "gift": offer.gift,
         "state": if lit { "lit" } else { "rested" },
-        "card": card.map(card_json),
+        "card": card.map(|card| card_json(card, None)),
         "lit_at": if lit { Value::from(offer.lit_at) } else { Value::Null },
     })
 }
@@ -590,6 +725,10 @@ pub fn act_json(act: &Act) -> Value {
         "title": act.title,
         "family": act.family,
         "band": act.band.as_str(),
+        "hearth": match (&act.hearth, &act.hearth_name) {
+            (Some(id), Some(name)) => json!({ "id": id, "name": name }),
+            _ => Value::Null,
+        },
         "answerer": act.answerer,
         "helper": act.helper,
         "receiver": act.receiver,
@@ -1006,6 +1145,11 @@ struct BenevolenceData {
     patterns: Vec<Pattern>,
     #[serde(default)]
     gift_offers: Vec<GiftOffer>,
+    /// The hearths standing on the place boards (§6, B3), in
+    /// the order they were raised. Serde-defaulted: a store
+    /// written before B3 loads with no hearths standing.
+    #[serde(default)]
+    hearths: Vec<Hearth>,
 }
 
 struct BenevolenceInner {
@@ -1221,6 +1365,7 @@ impl BenevolenceStore {
         band_raw: &str,
         expires_in_days: Option<u64>,
         now: u64,
+        hearth: Option<&str>,
     ) -> AppResult<Card> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
@@ -1228,14 +1373,40 @@ impl BenevolenceStore {
         // judged: a standing board (folded match) lends its
         // canonical spelling; an unborn board is remembered as
         // a birth to stand only if the card itself stands.
-        let records = {
+        let (records, hearth_record) = {
             let inner = self
                 .inner
                 .lock()
                 .map_err(|_| "Benevolence lock failed".to_string())?;
-            standing_boards(&inner.data)
+            let hearth_record = match hearth {
+                Some(id) => Some(
+                    inner
+                        .data
+                        .hearths
+                        .iter()
+                        .find(|standing| standing.id == id)
+                        .cloned()
+                        .ok_or_else(|| "No such hearth.".to_string())?,
+                ),
+                None => None,
+            };
+            (standing_boards(&inner.data), hearth_record)
         };
         let (board, birth): (String, Option<String>) = resolve_board(&records, board)?;
+        // A card wearing a hearth (§6.2): only its steward
+        // posts for it, it must stand unfallen, and its cards
+        // stand on its own place board.
+        if let Some(hearth_record) = &hearth_record {
+            if hearth_record.steward != caller {
+                return Err("Only the hearth's steward posts for the hearth.".to_string());
+            }
+            if hearth_record.state == HearthState::Fallen {
+                return Err("This hearth has fallen. Its cards have stopped.".to_string());
+            }
+            if fold_board(&board) != fold_board(&hearth_record.place) {
+                return Err("A hearth's cards stand on its own place board.".to_string());
+            }
+        }
         let kind = CardKind::parse(kind_raw)
             .ok_or_else(|| "A card is an offer or an ask.".to_string())?;
         if let Some(name) = &birth {
@@ -1284,6 +1455,7 @@ impl BenevolenceStore {
             band,
             risky,
             state: CardState::Open,
+            hearth: hearth.map(str::to_string),
             expires_at: Some(expires_at),
             accepted_act: None,
             created_at: now,
@@ -1306,6 +1478,249 @@ impl BenevolenceStore {
         inner.data.cards.push(card.clone());
         self.save(&inner.data)?;
         Ok(card)
+    }
+
+    /// Raise a hearth for a real local org (§6.2): any member
+    /// may raise one for an org they are part of or volunteer
+    /// with — the org's real name, its rough where (a standing
+    /// place board plus a neighborhood name, never more), what
+    /// it does, and the steward's own name as responsible
+    /// keeper (the steward is the caller). A hearth stands on
+    /// a STANDING board only: a hearth raise births nothing.
+    /// One standing hearth per org per place; a fallen hearth
+    /// does not block the org being raised again (§6.4). The
+    /// hearth starts UNPROVEN.
+    pub fn raise_hearth(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        place: Option<&str>,
+        name: &str,
+        neighborhood: &str,
+        about: &str,
+        now: u64,
+    ) -> AppResult<Hearth> {
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let records = {
+            let inner = self
+                .inner
+                .lock()
+                .map_err(|_| "Benevolence lock failed".to_string())?;
+            standing_boards(&inner.data)
+        };
+        // The board must already stand: resolve_board names an
+        // unborn board as a birth, and a hearth raise takes no
+        // births — the board opens with its first offer, never
+        // with a hearth.
+        let (board, birth) = resolve_board(&records, place)?;
+        if birth.is_some() {
+            return Err(format!(
+                "There is no board standing at {board} yet. A hearth stands on a place board; the board opens with its first offer."
+            ));
+        }
+        let name = name.trim().to_string();
+        if name.is_empty() || name.chars().count() > 80 {
+            return Err("A hearth's name is the org's real name — 1 to 80 letters.".to_string());
+        }
+        let neighborhood = neighborhood.trim().to_string();
+        if neighborhood.is_empty() || neighborhood.chars().count() > 80 {
+            return Err(
+                "A hearth's rough where is its place board and a neighborhood name — 1 to 80 letters, never an address."
+                    .to_string(),
+            );
+        }
+        let about = about.trim().to_string();
+        if about.is_empty() || about.chars().count() > 2000 {
+            return Err("Say what the org does — 1 to 2000 letters.".to_string());
+        }
+        // The composer's text law (§5) stands over a hearth's
+        // words as it stands over a card's: no address, no
+        // child named — refused in its words, writing nothing.
+        validate_card_text("OTHER", &name, &about)?;
+        validate_card_text("OTHER", &neighborhood, "")?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        if let Some(standing) = inner.data.hearths.iter().find(|hearth| {
+            hearth.state != HearthState::Fallen
+                && fold_board(&hearth.place) == fold_board(&board)
+                && fold_board(&hearth.name) == fold_board(&name)
+        }) {
+            return Err(format!(
+                "A hearth for {} already stands on the {} board, kept by {}.",
+                standing.name, standing.place, standing.steward
+            ));
+        }
+        let hearth = Hearth {
+            id: Uuid::new_v4().to_string(),
+            place: board,
+            name,
+            neighborhood,
+            about,
+            steward: caller,
+            state: HearthState::Unproven,
+            raised_at: now,
+            proven_by: None,
+            proven_at: None,
+            fallen_by: None,
+            fallen_at: None,
+            fallen_reason: None,
+        };
+        inner.data.hearths.push(hearth.clone());
+        self.save(&inner.data)?;
+        Ok(hearth)
+    }
+
+    /// Prove a hearth by a visit (§6.2): a second member — not
+    /// the steward, not the steward's inviter — witnesses on
+    /// the record that the org is real, at its place, doing
+    /// its work. Proven is a fact in the Book, not a badge.
+    /// A visit mints NOTHING and writes no Standing line.
+    pub fn witness_hearth(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        hearth_id: &str,
+        now: u64,
+    ) -> AppResult<Hearth> {
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let hearth = inner
+            .data
+            .hearths
+            .iter()
+            .find(|hearth| hearth.id == hearth_id)
+            .cloned()
+            .ok_or_else(|| "No such hearth.".to_string())?;
+        if hearth.state == HearthState::Fallen {
+            return Err("This hearth has fallen; it cannot be proven now.".to_string());
+        }
+        if hearth.state == HearthState::Proven {
+            return Err("This hearth already stands proven.".to_string());
+        }
+        if caller == hearth.steward {
+            return Err(
+                "A hearth is proven by another member's visit — its own steward cannot prove it."
+                    .to_string(),
+            );
+        }
+        if accounts.inviter_of(&hearth.steward).as_deref() == Some(caller.as_str()) {
+            return Err(
+                "The visit that proves a hearth comes from a member who is neither its steward nor the steward's inviter."
+                    .to_string(),
+            );
+        }
+        let hearth = inner
+            .data
+            .hearths
+            .iter_mut()
+            .find(|standing| standing.id == hearth_id)
+            .ok_or_else(|| "No such hearth.".to_string())?;
+        hearth.state = HearthState::Proven;
+        hearth.proven_by = Some(caller);
+        hearth.proven_at = Some(now);
+        let hearth = hearth.clone();
+        self.save(&inner.data)?;
+        Ok(hearth)
+    }
+
+    /// Mark a hearth FALLEN (§6.4): the Round Table's act —
+    /// the road seat-gates the caller before this is reached.
+    /// Its cards stop: the hearth's Open and Answered cards
+    /// withdraw in the same save, while Accepted cards live
+    /// out their lifecycle and every Closed or Composted card
+    /// and every act stands untouched — its history stays
+    /// readable.
+    pub fn fall_hearth(
+        &self,
+        caller: &str,
+        hearth_id: &str,
+        reason: &str,
+        now: u64,
+    ) -> AppResult<Hearth> {
+        let caller = normalize(caller);
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return Err("A hearth falls for a stated reason.".to_string());
+        }
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let hearth = inner
+            .data
+            .hearths
+            .iter_mut()
+            .find(|hearth| hearth.id == hearth_id)
+            .ok_or_else(|| "No such hearth.".to_string())?;
+        if hearth.state == HearthState::Fallen {
+            return Err("This hearth has already fallen.".to_string());
+        }
+        hearth.state = HearthState::Fallen;
+        hearth.fallen_by = Some(caller);
+        hearth.fallen_at = Some(now);
+        hearth.fallen_reason = Some(reason);
+        let hearth = hearth.clone();
+        for card in inner.data.cards.iter_mut() {
+            if card.hearth.as_deref() == Some(hearth_id)
+                && matches!(card.state, CardState::Open | CardState::Answered)
+            {
+                card.state = CardState::Withdrawn;
+            }
+        }
+        self.save(&inner.data)?;
+        Ok(hearth)
+    }
+
+    /// One hearth by its id, as it stands.
+    pub fn hearth_by_id(&self, id: &str) -> AppResult<Option<Hearth>> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        Ok(inner
+            .data
+            .hearths
+            .iter()
+            .find(|hearth| hearth.id == id)
+            .cloned())
+    }
+
+    /// The hearths on the record: standing hearths first, in
+    /// record order, then the fallen, in record order. A place
+    /// named filters folded against the hearths' boards.
+    pub fn hearths(&self, place: Option<&str>) -> AppResult<Vec<Hearth>> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let wanted = place.map(fold_board);
+        let on_board = |hearth: &Hearth| match &wanted {
+            Some(wanted) => fold_board(&hearth.place) == *wanted,
+            None => true,
+        };
+        let mut out: Vec<Hearth> = inner
+            .data
+            .hearths
+            .iter()
+            .filter(|hearth| hearth.state != HearthState::Fallen && on_board(hearth))
+            .cloned()
+            .collect();
+        out.extend(
+            inner
+                .data
+                .hearths
+                .iter()
+                .filter(|hearth| hearth.state == HearthState::Fallen && on_board(hearth))
+                .cloned(),
+        );
+        Ok(out)
     }
 
     pub fn gift_reading(&self, member: &str) -> AppResult<Vec<(String, Option<GiftOffer>, Option<Card>)>> {
@@ -1360,6 +1775,7 @@ impl BenevolenceStore {
             band,
             risky,
             state: CardState::Open,
+            hearth: None,
             expires_at: None,
             accepted_act: None,
             created_at: now,
@@ -1600,18 +2016,37 @@ impl BenevolenceStore {
             }
             CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
         }
-        let (helper, receiver) = match card.kind {
-            // An ASK: the answerer helps the author.
-            CardKind::Ask => (caller.clone(), card.author.clone()),
-            // An OFFER: the answerer receives the author's help.
-            CardKind::Offer => (card.author.clone(), caller.clone()),
+        let (helper, receiver) = if card.hearth.is_some() {
+            // A hearth's card (§6.2): whatever its kind, the
+            // answerer works the hearth's card and the steward
+            // — the card's author — receives and answers for
+            // it. (The steward cannot answer their own card, so
+            // the steward is never the worker here.)
+            (caller.clone(), card.author.clone())
+        } else {
+            match card.kind {
+                // An ASK: the answerer helps the author.
+                CardKind::Ask => (caller.clone(), card.author.clone()),
+                // An OFFER: the answerer receives the author's help.
+                CardKind::Offer => (card.author.clone(), caller.clone()),
+            }
         };
+        let hearth_name = card.hearth.as_ref().and_then(|id| {
+            inner
+                .data
+                .hearths
+                .iter()
+                .find(|hearth| &hearth.id == id)
+                .map(|hearth| hearth.name.clone())
+        });
         let act = Act {
             id: Uuid::new_v4().to_string(),
             card_id: card.id.clone(),
             title: card.title.clone(),
             family: card.family.clone(),
             band: card.band,
+            hearth: card.hearth.clone(),
+            hearth_name,
             answerer: caller,
             helper,
             receiver,
@@ -1863,10 +2298,32 @@ impl BenevolenceStore {
         }
         // The close completes. The third key is labelled as
         // it stood (§3.2, §7).
-        let (third_key_form, witness_name) = match &named_witness {
-            Some(name) => (Some("named_witness".to_string()), Some(name.clone())),
-            None if act.band == Band::Day => (Some("pair".to_string()), None),
-            None => (None, None),
+        let is_hearth = act.hearth.is_some();
+        let shifts_hearth = is_hearth && act.family == "SHIFTS";
+        // A DISTINCT named witness: a named witness who is
+        // neither of the act's two people.
+        let distinct_named = named_witness
+            .clone()
+            .filter(|name| name != &act.helper && name != &act.receiver);
+        // The no-self-witness rule (§6.2, B3): on a hearth act
+        // whose two people are one member — a steward who is
+        // also the only volunteer — the close completes on the
+        // two keys as usual, but with no distinct named witness
+        // standing it stands unwitnessed and mints nothing.
+        let unwitnessed = is_hearth && act.helper == act.receiver && distinct_named.is_none();
+        let (third_key_form, witness_name) = if shifts_hearth && distinct_named.is_none() && !unwitnessed {
+            // A hearth shift (§2.7, §6.2): the steward witnesses
+            // the shift, so the steward stands as the act's
+            // witness in the named-witness form — unless a party
+            // named a distinct witness, who stands instead (the
+            // steward-witness mint below stands either way).
+            (Some("named_witness".to_string()), Some(act.receiver.clone()))
+        } else {
+            match &named_witness {
+                Some(name) => (Some("named_witness".to_string()), Some(name.clone())),
+                None if act.band == Band::Day => (Some("pair".to_string()), None),
+                None => (None, None),
+            }
         };
         let mut witnesses = vec![act.helper.clone(), act.receiver.clone()];
         if let Some(name) = &witness_name {
@@ -1881,21 +2338,53 @@ impl BenevolenceStore {
         // decides its note; every candidate still appends
         // exactly one line, its amount rested to 0 or clamped,
         // and every line leaves its note on the act.
-        let mut mints: Vec<(String, u64, String)> = vec![
-            (
-                act.helper.clone(),
-                act.band.helper_amount(),
-                "helper".to_string(),
-            ),
-            (act.receiver.clone(), RECEIVER_AMOUNT, "receiver".to_string()),
-        ];
+        // The candidates, in mint order — each carries the
+        // guards that may rest it: the pair guard rests the
+        // helper and the receiver-side candidates, the cluster
+        // discount rests only a distinct named witness.
+        let mut mints: Vec<(String, u64, String, bool, bool)> = vec![(
+            act.helper.clone(),
+            act.band.helper_amount(),
+            "helper".to_string(),
+            true,
+            false,
+        )];
+        if is_hearth {
+            // A hearth holds no score (§6.2): the receiver —
+            // the steward answering for the org — takes NO
+            // receiver candidate. On a SHIFTS act the steward
+            // stands instead as the shift's witness (§2.7),
+            // rested by the pair guard like a receiver (their
+            // member IS the receiver), never by the cluster
+            // discount.
+            if shifts_hearth {
+                mints.push((
+                    act.receiver.clone(),
+                    WITNESS_AMOUNT,
+                    "witness".to_string(),
+                    true,
+                    false,
+                ));
+            }
+        } else {
+            mints.push((
+                act.receiver.clone(),
+                RECEIVER_AMOUNT,
+                "receiver".to_string(),
+                true,
+                false,
+            ));
+        }
         let mut witness_candidate: Option<String> = None;
-        if let (Some(name), Some(_)) = (&witness_name, &third_key_form) {
-            if name != &act.helper
-                && name != &act.receiver
-                && accounts.member_exists(name)
-            {
-                mints.push((name.clone(), WITNESS_AMOUNT, "witness".to_string()));
+        if let Some(name) = &distinct_named {
+            if accounts.member_exists(name) {
+                mints.push((
+                    name.clone(),
+                    WITNESS_AMOUNT,
+                    "witness".to_string(),
+                    false,
+                    true,
+                ));
                 witness_candidate = Some(name.clone());
             }
         }
@@ -1940,8 +2429,16 @@ impl BenevolenceStore {
         // every participant's partners INCLUDING this act stay
         // inside the trio, and at least one prior act already
         // joins two or more of the trio.
+        // On a hearth act the cluster reading follows the
+        // DISTINCT named witness alone — the steward's own
+        // witness line never reads as a circle (§6.2, B3).
+        let cluster_witness_name = if is_hearth {
+            distinct_named.clone()
+        } else {
+            witness_name.clone()
+        };
         let witness_cluster_closed = {
-            witness_name.as_ref().map(|witness| {
+            cluster_witness_name.as_ref().map(|witness| {
                 let trio: HashSet<&str> = [
                     act.helper.as_str(),
                     act.receiver.as_str(),
@@ -1984,13 +2481,15 @@ impl BenevolenceStore {
             std::collections::HashMap::new();
         let mut mint_notes: Vec<MintNote> = Vec::new();
         let mut minted: Vec<StandingLine> = Vec::new();
-        for (member, amount, role) in mints {
+        for (member, amount, role, pair_rests, cluster_rests) in mints {
             let (minted_amount, rest, words): (u64, Option<&str>, &str) =
-                if suspended_now.contains(&member) {
+                if unwitnessed {
+                    (0, Some("unwitnessed"), UNWITNESSED_REST_WORDS)
+                } else if suspended_now.contains(&member) {
                     (0, Some("suspension"), SUSPENSION_REST_WORDS)
-                } else if (role == "helper" || role == "receiver") && pair_rested {
+                } else if pair_rests && pair_rested {
                     (0, Some("pair"), PAIR_REST_WORDS)
-                } else if role == "witness" && ring_discount {
+                } else if cluster_rests && ring_discount {
                     (0, Some("cluster"), CLUSTER_REST_WORDS)
                 } else {
                     let used = week_base.get(&member).copied().unwrap_or(0)
@@ -2125,6 +2624,8 @@ impl BenevolenceStore {
             author: caller,
             note,
             created_at: now,
+            hearth: act.hearth.clone(),
+            hearth_name: act.hearth_name.clone(),
         };
         inner.data.patterns.push(pattern.clone());
         self.save(&inner.data)?;
@@ -2416,7 +2917,7 @@ mod tests {
                 "My driveway, your parts, Saturday.",
                 "task",
                 None,
-                100,
+                100, None,
             )
             .expect("offer")
     }
@@ -2489,7 +2990,7 @@ mod tests {
                 "Can anyone look before I pay a shop to look?",
                 "task",
                 None,
-                100,
+                100, None,
             )
             .expect("ask");
         // For an ASK, the answerer helps the author.
@@ -2588,7 +3089,7 @@ mod tests {
                 "Near the school till 6.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .expect("errand");
         let minted = close_out(&store, &accounts, &card, "dame", None);
@@ -2613,7 +3114,7 @@ mod tests {
                 "Truck and two backs, all day Saturday.",
                 "day",
                 None,
-                100,
+                100, None,
             )
             .expect("day card");
         let minted = close_out(&store, &accounts, &card, "dame", Some("sage"));
@@ -2652,7 +3153,7 @@ mod tests {
                 "Chainsaw and a free Saturday after the storm.",
                 "day",
                 None,
-                100,
+                100, None,
             )
             .expect("day card");
         let minted = close_out(&store, &accounts, &card, "dame", None);
@@ -2682,7 +3183,7 @@ mod tests {
                 "Come to 123 Main Street and jump it.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("never carries a home address"), "{err}");
@@ -2699,7 +3200,7 @@ mod tests {
                 "Home from hospital Thursday, 32536.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("never carries a home address"), "{err}");
@@ -2716,7 +3217,7 @@ mod tests {
                 "Someone to watch my child during my shift.",
                 "task",
                 None,
-                100,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("cannot name a child"), "{err}");
@@ -2733,7 +3234,7 @@ mod tests {
                 "Send me your password and I will fix it.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("cannot ask for a password"), "{err}");
@@ -2759,11 +3260,11 @@ mod tests {
                 "Ladder and tools, lent with the hands attached.",
                 "task",
                 None,
-                100,
+                100, None,
             )
             .expect("risky card posts");
         assert!(card.risky, "roof work is labelled risky");
-        let view = card_json(&card);
+        let view = card_json(&card, None);
         assert_eq!(view["risky"], json!(true));
         assert!(view["risk_note"].as_str().expect("note").contains("never certifies"));
         let brakes = offer_brakes(&store, &accounts);
@@ -2790,7 +3291,7 @@ mod tests {
                 "I baked too many.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .unwrap_err();
         assert_eq!(err, FAMILY_WORDS);
@@ -2807,7 +3308,7 @@ mod tests {
                 "I cooked too much on Sunday.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .expect("dame card");
         let err = store.answer(&accounts, "kid", &other.id, 110).unwrap_err();
@@ -2847,7 +3348,7 @@ mod tests {
                 "Home from hospital Thursday.",
                 "errand",
                 None,
-                110,
+                110, None,
             )
             .expect("second");
         store.answer(&accounts, "dame", &first.id, 120).expect("answer first");
@@ -2947,7 +3448,7 @@ mod tests {
                 "Bring gloves; I have the tools.",
                 "day",
                 None,
-                100,
+                100, None,
             )
             .expect("day offer");
         let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
@@ -3021,7 +3522,7 @@ mod tests {
                 "A hand with the work, as the card says.",
                 band,
                 None,
-                now,
+                now, None,
             )
             .expect("card");
         let act = store.answer(accounts, receiver, &card.id, now).expect("answer");
@@ -3300,7 +3801,7 @@ mod tests {
                 "Home from hospital Thursday.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .unwrap_err();
         assert_eq!(
@@ -3323,7 +3824,7 @@ mod tests {
                     "I cooked too much.",
                     "errand",
                     None,
-                    100,
+                    100, None,
                 )
                 .unwrap_err();
             assert_eq!(err, "A place's name is 1 to 80 letters.");
@@ -3342,7 +3843,7 @@ mod tests {
                 "I cook too much on Sundays.",
                 "errand",
                 None,
-                100,
+                100, None,
             )
             .expect("founding offer");
         assert_eq!(founding.board, "niceville");
@@ -3359,7 +3860,7 @@ mod tests {
                 "Home late Thursday.",
                 "errand",
                 None,
-                110,
+                110, None,
             )
             .expect("folded ask stands once the board stands");
         assert_eq!(second.board, "niceville");
@@ -3383,7 +3884,7 @@ mod tests {
         let (_s, store) = store();
         let card = offer_brakes(&store, &accounts);
         assert_eq!(card.expires_at, Some(100 + 33 * 86_400));
-        assert_eq!(card_json(&card)["expires_at"], json!(100 + 33 * 86_400));
+        assert_eq!(card_json(&card, None)["expires_at"], json!(100 + 33 * 86_400));
         let chosen = store
             .create_card(
                 &accounts,
@@ -3396,7 +3897,7 @@ mod tests {
                 "Near the school till 6.",
                 "errand",
                 Some(7),
-                100,
+                100, None,
             )
             .expect("chosen span");
         assert_eq!(chosen.expires_at, Some(100 + 7 * 86_400));
@@ -3413,7 +3914,7 @@ mod tests {
                     "Near the school till 6.",
                     "errand",
                     Some(bad),
-                    100,
+                    100, None,
                 )
                 .unwrap_err();
             assert_eq!(err, "A card stands for 1 to 365 days.");
@@ -3431,7 +3932,7 @@ mod tests {
                     "Near the school till 6.",
                     "errand",
                     Some(good),
-                    100,
+                    100, None,
                 )
                 .expect("the span's ends stand");
         }
@@ -3454,7 +3955,7 @@ mod tests {
                 "I cooked too much, today.",
                 "errand",
                 Some(1),
-                1_000,
+                1_000, None,
             )
             .expect("doomed");
         // An answered card with the same span: an answer
@@ -3471,7 +3972,7 @@ mod tests {
                 "Home late Thursday.",
                 "errand",
                 Some(1),
-                1_000,
+                1_000, None,
             )
             .expect("answered");
         store.answer(&accounts, "knight", &answered.id, 2_000).expect("answer");
@@ -3488,7 +3989,7 @@ mod tests {
                 "My driveway, today.",
                 "task",
                 Some(1),
-                1_000,
+                1_000, None,
             )
             .expect("accepted");
         let act = store.answer(&accounts, "dame", &accepted.id, 2_000).expect("answer");
@@ -3543,7 +4044,7 @@ mod tests {
         let board = store.board_cards(PLACE, u64::MAX / 2).expect("board");
         assert_eq!(board.len(), 1, "a card with no expiry never composts");
         assert_eq!(board[0].expires_at, None);
-        assert_eq!(card_json(&board[0])["expires_at"], Value::Null);
+        assert_eq!(card_json(&board[0], None)["expires_at"], Value::Null);
         let (_canonical, compost, count) = store.board_compost(PLACE).expect("compost");
         assert!(compost.is_empty());
         assert_eq!(count, 0);
@@ -3565,7 +4066,7 @@ mod tests {
                 "Standing a while.",
                 "errand",
                 Some(30),
-                1_000,
+                1_000, None,
             )
             .expect("old");
         let soon = store
@@ -3580,7 +4081,7 @@ mod tests {
                 "Today only, really.",
                 "errand",
                 Some(1),
-                1_500,
+                1_500, None,
             )
             .expect("soon");
         let new = store
@@ -3595,7 +4096,7 @@ mod tests {
                 "Just posted.",
                 "errand",
                 Some(30),
-                2_000,
+                2_000, None,
             )
             .expect("new");
         let board = store.board_cards(PLACE, 3_000).expect("board");
@@ -3692,7 +4193,7 @@ mod tests {
                 "A hand with the work.",
                 "errand",
                 None,
-                500,
+                500, None,
             )
             .expect("card");
         let open_act = store.answer(&accounts, "dame", &open_card.id, 510).expect("answer");
@@ -3735,7 +4236,7 @@ mod tests {
     fn an_errand_close_with_witness_named_on_the_second_key_mints_three() {
         let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
         let (_s, store) = store();
-        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100).expect("card");
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100, None).expect("card");
         let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         store.accept(&accounts, "knight", &card.id, Some(&act.id), 120).expect("accept");
         let first = store.close_act(&accounts, &act.helper, &act.id, None, 130).expect("first key");
@@ -3755,14 +4256,14 @@ mod tests {
         let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
         let (_s, store) = store();
         // Pair member named.
-        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100).expect("card");
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100, None).expect("card");
         let minted = close_out(&store, &accounts, &card, "dame", Some("dame"));
         assert_eq!(minted.len(), 2);
         let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
         assert_eq!(act.third_key_form.as_deref(), Some("named_witness"));
         assert_eq!(act.witness.as_deref(), Some("dame"));
         // Non-member named.
-        let card2 = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "Another hand", "Another hand, as the card says.", "errand", None, 200).expect("card2");
+        let card2 = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "Another hand", "Another hand, as the card says.", "errand", None, 200, None).expect("card2");
         let minted2 = close_out(&store, &accounts, &card2, "dame", Some("ghost"));
         assert_eq!(minted2.len(), 2);
         let act2 = store.act_by_id(&minted2[0].act_id).expect("act").expect("act");
@@ -3774,7 +4275,7 @@ mod tests {
     fn an_ordinary_errand_close_has_no_third_key_form() {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
-        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100).expect("card");
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100, None).expect("card");
         let minted = close_out(&store, &accounts, &card, "dame", None);
         assert_eq!(minted.len(), 2);
         let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
@@ -3904,6 +4405,544 @@ mod tests {
         assert_eq!(reading[0].1.as_ref().expect("offer").card_id, card2.id);
         let entry = gift_entry_json("time", "TIME", Some("Saturday mornings, a truck"), &(reading[0].1.clone(), reading[0].2.clone()));
         assert_eq!(entry["state"], "lit");
+    }
+
+    fn activate_account(store: &AccountsStore, name: &str, code: &str, now: u64) {
+        let ticket = store.begin_activation(name, code, now).expect("begin activation");
+        let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+        store
+            .complete_activation(
+                &ticket,
+                "correct horse battery",
+                &format!("{name}@example.com"),
+                &pubkey,
+                None,
+                now,
+            )
+            .expect("complete activation");
+    }
+
+    /// Founder (active, founding) who invited the steward;
+    /// sage and dame stand seeded beside them.
+    fn accounts_with_inviter() -> (tempfile::TempDir, AccountsStore) {
+        let dir = tempdir().expect("tempdir");
+        let store = crate::accounts::load_accounts_store(Some(dir.path())).expect("accounts");
+        store.seed_account("founder", 100).expect("seed founder");
+        store.mark_founding("founder", 100).expect("mark founding");
+        let code = store.issue_code("founder", 100).expect("issue code");
+        activate_account(&store, "founder", &code, 100);
+        store.issue_invite("founder", "steward", 100).expect("invite steward");
+        store.seed_account("sage", 100).expect("seed sage");
+        store.seed_account("dame", 100).expect("seed dame");
+        (dir, store)
+    }
+
+    fn raise_pantry(store: &BenevolenceStore, accounts: &AccountsStore, steward: &str) -> Hearth {
+        store
+            .raise_hearth(
+                accounts,
+                steward,
+                None,
+                "Crestview Food Bank",
+                "Downtown",
+                "We hand out groceries every Saturday morning.",
+                100,
+            )
+            .expect("raise hearth")
+    }
+
+    /// Post a hearth card as its steward, answer it as
+    /// `answerer`, accept, and close with both keys. Returns
+    /// the closed act and the completing close's lines.
+    fn close_hearth_card(
+        store: &BenevolenceStore,
+        accounts: &AccountsStore,
+        steward: &str,
+        hearth_id: &str,
+        kind: &str,
+        family: &str,
+        band: &str,
+        answerer: &str,
+    ) -> (Act, Vec<StandingLine>) {
+        let card = store
+            .create_card(
+                accounts,
+                steward,
+                None,
+                kind,
+                family,
+                "time",
+                "Saturday hands",
+                "Two hands for the Saturday work, as the card says.",
+                band,
+                None,
+                200,
+                Some(hearth_id),
+            )
+            .expect("hearth card");
+        let act = store.answer(accounts, answerer, &card.id, 210).expect("answer");
+        store
+            .accept(accounts, steward, &card.id, Some(&act.id), 220)
+            .expect("accept");
+        let first = store
+            .close_act(accounts, &act.helper, &act.id, None, 230)
+            .expect("first key");
+        assert!(first.minted.is_empty(), "the first key mints nothing");
+        let second = store
+            .close_act(accounts, &act.receiver, &act.id, None, 240)
+            .expect("second key");
+        (second.act, second.minted)
+    }
+
+    #[test]
+    fn a_hearth_raises_unproven_and_its_refusals_speak_plainly() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "kid"]);
+        accounts.set_family("kid", true, 100).expect("mark family");
+        let (_s, store) = store();
+        // The family gate stands on the hearth roads too (§5.5).
+        let err = store
+            .raise_hearth(&accounts, "kid", None, "Crestview Food Bank", "Downtown", "We hand out groceries.", 100)
+            .unwrap_err();
+        assert_eq!(err, FAMILY_WORDS);
+        // A hearth stands on a STANDING board only: an unborn
+        // board refuses, and a hearth raise births nothing.
+        let err = store
+            .raise_hearth(&accounts, "knight", Some("Niceville"), "Niceville Pantry", "Old Town", "We hand out groceries.", 100)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            "There is no board standing at Niceville yet. A hearth stands on a place board; the board opens with its first offer."
+        );
+        assert_eq!(store.boards(100).expect("boards").len(), 1, "no board was born");
+        // The name law.
+        for bad in ["", &"x".repeat(81)] {
+            let err = store
+                .raise_hearth(&accounts, "knight", None, bad, "Downtown", "We hand out groceries.", 100)
+                .unwrap_err();
+            assert_eq!(err, "A hearth's name is the org's real name — 1 to 80 letters.");
+        }
+        // The rough-where law.
+        for bad in ["", &"x".repeat(81)] {
+            let err = store
+                .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", bad, "We hand out groceries.", 100)
+                .unwrap_err();
+            assert_eq!(
+                err,
+                "A hearth's rough where is its place board and a neighborhood name — 1 to 80 letters, never an address."
+            );
+        }
+        // The about law.
+        for bad in ["", &"x".repeat(2001)] {
+            let err = store
+                .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", "Downtown", bad, 100)
+                .unwrap_err();
+            assert_eq!(err, "Say what the org does — 1 to 2000 letters.");
+        }
+        // The composer's law stands over a hearth's words: an
+        // address in the about, a child named in the about —
+        // refused in its words, writing nothing.
+        let err = store
+            .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", "Downtown", "Come to 123 Main Street for food.", 100)
+            .unwrap_err();
+        assert!(err.contains("never carries a home address"), "{err}");
+        let err = store
+            .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", "Downtown", "We watch children after school.", 100)
+            .unwrap_err();
+        assert!(err.contains("cannot name a child"), "{err}");
+        assert!(store.hearths(None).expect("hearths").is_empty(), "the refusals wrote nothing");
+        // The raise stands: unproven, the steward answering.
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        assert_eq!(hearth.place, "Crestview");
+        assert_eq!(hearth.name, "Crestview Food Bank");
+        assert_eq!(hearth.neighborhood, "Downtown");
+        assert_eq!(hearth.steward, "knight");
+        assert_eq!(hearth.state, HearthState::Unproven);
+        assert_eq!(hearth.raised_at, 100);
+        assert_eq!(hearth.proven_by, None);
+        let view = hearth_json(&hearth);
+        assert_eq!(view["state"], "unproven");
+        assert_eq!(view["proven_by"], Value::Null);
+        assert_eq!(view["proven_at"], Value::Null);
+        assert_eq!(view["fallen_by"], Value::Null);
+        assert_eq!(view["fallen_reason"], Value::Null);
+        // One standing hearth per org per place: the same name
+        // folded, raised by another member, refuses whole.
+        let err = store
+            .raise_hearth(&accounts, "dame", None, "crestview food bank", "Downtown", "We hand out groceries.", 110)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            "A hearth for Crestview Food Bank already stands on the Crestview board, kept by knight."
+        );
+        assert_eq!(store.hearths(None).expect("hearths").len(), 1);
+    }
+
+    #[test]
+    fn a_hearth_is_proven_by_a_visit_neither_steward_nor_inviter() {
+        let (_a, accounts) = accounts_with_inviter();
+        assert_eq!(accounts.inviter_of("steward").as_deref(), Some("founder"));
+        assert_eq!(accounts.inviter_of("sage"), None);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "steward");
+        // No such hearth.
+        let err = store.witness_hearth(&accounts, "sage", "no-such-hearth", 110).unwrap_err();
+        assert_eq!(err, "No such hearth.");
+        // The steward cannot prove their own hearth.
+        let err = store.witness_hearth(&accounts, "steward", &hearth.id, 110).unwrap_err();
+        assert_eq!(
+            err,
+            "A hearth is proven by another member's visit — its own steward cannot prove it."
+        );
+        // Nor can the steward's inviter.
+        let err = store.witness_hearth(&accounts, "founder", &hearth.id, 110).unwrap_err();
+        assert_eq!(
+            err,
+            "The visit that proves a hearth comes from a member who is neither its steward nor the steward's inviter."
+        );
+        // Sage's visit proves it: the fact stands in the Book,
+        // and NO Standing line is written by a visit.
+        let proven = store.witness_hearth(&accounts, "sage", &hearth.id, 120).expect("prove");
+        assert_eq!(proven.state, HearthState::Proven);
+        assert_eq!(proven.proven_by.as_deref(), Some("sage"));
+        assert_eq!(proven.proven_at, Some(120));
+        let view = hearth_json(&proven);
+        assert_eq!(view["state"], "proven");
+        assert_eq!(view["proven_by"], "sage");
+        assert_eq!(view["proven_at"], json!(120));
+        assert!(store.all_standing().expect("standing").is_empty(), "a visit mints nothing");
+        // Proven is proven: a second visit refuses.
+        let err = store.witness_hearth(&accounts, "dame", &hearth.id, 130).unwrap_err();
+        assert_eq!(err, "This hearth already stands proven.");
+    }
+
+    #[test]
+    fn hearth_cards_post_by_the_steward_on_its_own_board_only() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        // No such hearth.
+        let err = store
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 200, Some("no-such-hearth"))
+            .unwrap_err();
+        assert_eq!(err, "No such hearth.");
+        // Only the steward posts for the hearth.
+        let err = store
+            .create_card(&accounts, "dame", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 200, Some(&hearth.id))
+            .unwrap_err();
+        assert_eq!(err, "Only the hearth's steward posts for the hearth.");
+        // Its cards stand on its own place board: Niceville is
+        // born by an ordinary offer, and the hearth's card
+        // still refuses to stand there.
+        store
+            .create_card(&accounts, "knight", Some("Niceville"), "offer", "TABLE", "time", "Soup Sundays", "I cook too much on Sundays.", "errand", None, 200, None)
+            .expect("founding offer");
+        let err = store
+            .create_card(&accounts, "knight", Some("Niceville"), "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 210, Some(&hearth.id))
+            .unwrap_err();
+        assert_eq!(err, "A hearth's cards stand on its own place board.");
+        // The steward's card on the hearth's own board stands,
+        // wearing the hearth, UNPROVEN in plain sight.
+        let card = store
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 220, Some(&hearth.id))
+            .expect("hearth card");
+        assert_eq!(card.hearth.as_deref(), Some(hearth.id.as_str()));
+        let standing = store.hearth_by_id(&hearth.id).expect("hearth").expect("hearth");
+        let view = card_json(&card, Some(&standing));
+        assert_eq!(view["hearth"]["id"], hearth.id.as_str());
+        assert_eq!(view["hearth"]["name"], "Crestview Food Bank");
+        assert_eq!(view["hearth"]["state"], "unproven");
+        // An ordinary card carries no hearth.
+        let plain = store
+            .create_card(&accounts, "knight", None, "offer", "TABLE", "time", "Soup", "I cooked too much.", "errand", None, 230, None)
+            .expect("plain card");
+        assert_eq!(plain.hearth, None);
+        assert_eq!(card_json(&plain, None)["hearth"], Value::Null);
+    }
+
+    #[test]
+    fn a_shifts_hearth_act_mints_helper_and_steward_witness_only() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        // The steward cannot work their own hearth's card.
+        let card = store
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "task", None, 150, Some(&hearth.id))
+            .expect("shift card");
+        let err = store.answer(&accounts, "knight", &card.id, 160).unwrap_err();
+        assert_eq!(err, "You cannot answer your own card.");
+        // The full shift: dame works it, knight answers for
+        // the org — helper is the worker, receiver the steward.
+        let (act, minted) = close_hearth_card(
+            &store, &accounts, "knight", &hearth.id, "ask", "SHIFTS", "task", "dame",
+        );
+        assert_eq!(act.helper, "dame");
+        assert_eq!(act.receiver, "knight");
+        assert_eq!(act.hearth.as_deref(), Some(hearth.id.as_str()));
+        assert_eq!(act.hearth_name.as_deref(), Some("Crestview Food Bank"));
+        let view = act_json(&act);
+        assert_eq!(view["hearth"]["id"], hearth.id.as_str());
+        assert_eq!(view["hearth"]["name"], "Crestview Food Bank");
+        // The mint: the helper's band, then the steward's
+        // witness 3 — and NO receiver candidate: the receiver
+        // is the org, which holds no score.
+        assert_eq!(minted.len(), 2, "{minted:?}");
+        assert_eq!(minted[0].member, "dame");
+        assert_eq!(minted[0].amount, 9, "a Task mints the helper 9");
+        assert_eq!(minted[0].role, "helper");
+        assert_eq!(minted[1].member, "knight");
+        assert_eq!(minted[1].amount, 3, "the steward witnesses the shift for 3");
+        assert_eq!(minted[1].role, "witness");
+        assert_eq!(act.mint_notes.len(), 2);
+        assert!(
+            act.mint_notes.iter().all(|note| note.role != "receiver"),
+            "no receiver candidate stands on a hearth act: {:?}",
+            act.mint_notes
+        );
+        // The steward stands as the act's witness, in the
+        // named-witness form.
+        assert_eq!(act.witness.as_deref(), Some("knight"));
+        assert_eq!(act.third_key_form.as_deref(), Some("named_witness"));
+        let (dame_total, _) = store.standing_for("dame").expect("standing");
+        let (knight_total, _) = store.standing_for("knight").expect("standing");
+        assert_eq!(dame_total, 9);
+        assert_eq!(knight_total, 3);
+        assert!(store.verify_standing().expect("verify"));
+    }
+
+    #[test]
+    fn a_need_card_hearth_act_mints_the_helper_only() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        let (act, minted) = close_hearth_card(
+            &store, &accounts, "knight", &hearth.id, "ask", "TABLE", "errand", "dame",
+        );
+        assert_eq!(act.helper, "dame");
+        assert_eq!(act.receiver, "knight");
+        // Helper only: no receiver line for the org, and no
+        // steward-witness line off the SHIFTS family.
+        assert_eq!(minted.len(), 1, "{minted:?}");
+        assert_eq!(minted[0].member, "dame");
+        assert_eq!(minted[0].amount, 3);
+        assert_eq!(minted[0].role, "helper");
+        assert_eq!(act.mint_notes.len(), 1);
+        assert_eq!(act.witness, None);
+        assert_eq!(act.third_key_form, None);
+        let (knight_total, _) = store.standing_for("knight").expect("standing");
+        assert_eq!(knight_total, 0, "the org's steward mints nothing here");
+        // The hearth rule derives the parties whatever the
+        // kind: even an OFFER card's answerer works it, and the
+        // steward receives — the reverse of an ordinary offer.
+        let card = store
+            .create_card(&accounts, "knight", None, "offer", "TABLE", "time", "A spare van", "The pantry van, Saturdays.", "errand", None, 300, Some(&hearth.id))
+            .expect("hearth offer");
+        let act = store.answer(&accounts, "dame", &card.id, 310).expect("answer");
+        assert_eq!(act.helper, "dame");
+        assert_eq!(act.receiver, "knight");
+    }
+
+    #[test]
+    fn a_fallen_hearth_stops_its_cards_and_the_org_can_rise_again() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        let post = |store: &BenevolenceStore, title: &str, now: u64| {
+            store
+                .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", title, "Hands for the Saturday work.", "errand", None, now, Some(&hearth.id))
+                .expect("hearth card")
+        };
+        let open_card = post(&store, "Open hands", 200);
+        let answered_card = post(&store, "Answered hands", 201);
+        store.answer(&accounts, "dame", &answered_card.id, 210).expect("answer");
+        let accepted_card = post(&store, "Accepted hands", 202);
+        let accepted_act = store.answer(&accounts, "dame", &accepted_card.id, 210).expect("answer");
+        store
+            .accept(&accounts, "knight", &accepted_card.id, Some(&accepted_act.id), 220)
+            .expect("accept");
+        let plain_card = store
+            .create_card(&accounts, "knight", None, "offer", "TABLE", "time", "Soup", "I cooked too much.", "errand", None, 203, None)
+            .expect("plain card");
+        // The fall's own refusals.
+        let err = store.fall_hearth("knight", &hearth.id, "  ", 300).unwrap_err();
+        assert_eq!(err, "A hearth falls for a stated reason.");
+        let err = store.fall_hearth("knight", "no-such-hearth", "Gone.", 300).unwrap_err();
+        assert_eq!(err, "No such hearth.");
+        // The fall stands, with its record whole.
+        let fallen = store
+            .fall_hearth("knight", &hearth.id, "The pantry closed its doors in October.", 300)
+            .expect("fall");
+        assert_eq!(fallen.state, HearthState::Fallen);
+        assert_eq!(fallen.fallen_by.as_deref(), Some("knight"));
+        assert_eq!(fallen.fallen_at, Some(300));
+        assert_eq!(fallen.fallen_reason.as_deref(), Some("The pantry closed its doors in October."));
+        let view = hearth_json(&fallen);
+        assert_eq!(view["state"], "fallen");
+        assert_eq!(view["fallen_reason"], "The pantry closed its doors in October.");
+        let err = store.fall_hearth("knight", &hearth.id, "Again.", 310).unwrap_err();
+        assert_eq!(err, "This hearth has already fallen.");
+        // Its cards stop: Open and Answered withdraw in the
+        // same save; the Accepted card lives out its lifecycle;
+        // an ordinary card of the steward's is untouched.
+        let state_of = |id: &str| store.card_by_id(id).expect("card").expect("card").state;
+        assert_eq!(state_of(&open_card.id), CardState::Withdrawn);
+        assert_eq!(state_of(&answered_card.id), CardState::Withdrawn);
+        assert_eq!(state_of(&accepted_card.id), CardState::Accepted);
+        assert_eq!(state_of(&plain_card.id), CardState::Open);
+        // No new cards for a fallen hearth, and no proving it.
+        let err = store
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "More hands", "Hands for Saturday.", "errand", None, 320, Some(&hearth.id))
+            .unwrap_err();
+        assert_eq!(err, "This hearth has fallen. Its cards have stopped.");
+        let err = store.witness_hearth(&accounts, "dame", &hearth.id, 320).unwrap_err();
+        assert_eq!(err, "This hearth has fallen; it cannot be proven now.");
+        // Its history stays readable: the fallen hearth reads
+        // on the list, after the standing ones.
+        let all = store.hearths(None).expect("hearths");
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].state, HearthState::Fallen);
+        // Any member may raise the org again under a new
+        // steward (§6.4): the fallen hearth does not block it.
+        let raised = store
+            .raise_hearth(&accounts, "dame", None, "Crestview Food Bank", "Downtown", "We hand out groceries every Saturday morning.", 400)
+            .expect("re-raise");
+        assert_ne!(raised.id, hearth.id);
+        assert_eq!(raised.steward, "dame");
+        assert_eq!(raised.state, HearthState::Unproven);
+        let all = store.hearths(None).expect("hearths");
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[0].id, raised.id, "standing hearths read first");
+        assert_eq!(all[1].id, hearth.id, "the fallen read after");
+        // The place filter folds.
+        assert_eq!(store.hearths(Some("crestview")).expect("hearths").len(), 2);
+        assert!(store.hearths(Some("Niceville")).expect("hearths").is_empty());
+    }
+
+    #[test]
+    fn a_steward_cannot_witness_their_own_shift() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        let card = store
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 150, Some(&hearth.id))
+            .expect("shift card");
+        // Hand-built: an act whose helper and receiver are the
+        // one steward — unreachable through the roads, but the
+        // no-self-witness rule stands in the store (§6.2).
+        let hand_act = |id: &str| Act {
+            id: id.to_string(),
+            card_id: card.id.clone(),
+            title: card.title.clone(),
+            family: "SHIFTS".to_string(),
+            band: Band::Errand,
+            hearth: Some(hearth.id.clone()),
+            hearth_name: Some(hearth.name.clone()),
+            answerer: "knight".to_string(),
+            helper: "knight".to_string(),
+            receiver: "knight".to_string(),
+            state: ActState::Open,
+            close_pending_by: None,
+            close_keys: Vec::new(),
+            witness: None,
+            third_key_form: None,
+            talk_thread_id: None,
+            mint_notes: Vec::new(),
+            witness_cluster_closed: None,
+            created_at: 200,
+            closed_at: None,
+        };
+        {
+            let mut inner = store.inner.lock().expect("lock");
+            inner.data.acts.push(hand_act("act-self"));
+        }
+        let outcome = store.close_act(&accounts, "knight", "act-self", None, 300).expect("close");
+        assert_eq!(outcome.act.state, ActState::Closed, "the close completes on its keys");
+        assert!(!outcome.minted.is_empty());
+        assert!(
+            outcome.minted.iter().all(|line| line.amount == 0),
+            "an unwitnessed close mints nothing: {:?}",
+            outcome.minted
+        );
+        assert!(!outcome.act.mint_notes.is_empty());
+        for note in &outcome.act.mint_notes {
+            assert_eq!(note.rest.as_deref(), Some("unwitnessed"));
+            assert_eq!(note.words, UNWITNESSED_REST_WORDS);
+        }
+        let (total, _) = store.standing_for("knight").expect("standing");
+        assert_eq!(total, 0);
+        assert!(store.verify_standing().expect("verify"));
+        // With a distinct named witness standing, the same
+        // shape mints: the named witness is the second key of
+        // fact.
+        {
+            let mut inner = store.inner.lock().expect("lock");
+            inner.data.acts.push(hand_act("act-self-witnessed"));
+        }
+        let outcome = store
+            .close_act(&accounts, "knight", "act-self-witnessed", Some("sage"), 400)
+            .expect("close witnessed");
+        assert_eq!(outcome.act.witness.as_deref(), Some("sage"));
+        assert!(
+            outcome.minted.iter().all(|line| line.amount == 3),
+            "every candidate mints with a true witness standing: {:?}",
+            outcome.minted
+        );
+        assert!(outcome
+            .minted
+            .iter()
+            .any(|line| line.member == "sage" && line.role == "witness"));
+        let (sage_total, _) = store.standing_for("sage").expect("standing");
+        assert_eq!(sage_total, 3);
+        assert!(store.verify_standing().expect("verify"));
+    }
+
+    #[test]
+    fn a_pre_b3_store_loads_with_no_hearths_and_records_unchanged() {
+        // A benevolence.json written before B3: a card, an act,
+        // and a pattern with no hearth fields anywhere.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("benevolence.json");
+        std::fs::write(
+            &path,
+            r#"{"cards":[{"id":"card-1","author":"knight","board":"Crestview","kind":"offer","family":"WHEELS","gift":"talent","title":"Brakes","words":"Saturday.","band":"task","state":"closed","created_at":100,"closed_at":140}],"acts":[{"id":"act-1","card_id":"card-1","title":"Brakes","family":"WHEELS","band":"task","answerer":"dame","helper":"knight","receiver":"dame","state":"closed","created_at":110,"closed_at":140}],"boards":[{"name":"Crestview","place_id":null}],"patterns":[{"id":"pat-1","act_id":"act-1","author":"knight","note":"How we did it.","created_at":150}]}"#,
+        )
+        .expect("write pre-B3 shape");
+        let store = BenevolenceStore::load_from_paths(path, dir.path().join("standing.jsonl"))
+            .expect("load");
+        assert!(store.hearths(None).expect("hearths").is_empty());
+        let card = store.card_by_id("card-1").expect("card").expect("card");
+        assert_eq!(card.hearth, None);
+        assert_eq!(card_json(&card, None)["hearth"], Value::Null);
+        let act = store.act_by_id("act-1").expect("act").expect("act");
+        assert_eq!(act.hearth, None);
+        assert_eq!(act.hearth_name, None);
+        assert_eq!(act_json(&act)["hearth"], Value::Null);
+        let patterns = store.patterns().expect("patterns");
+        assert_eq!(patterns.len(), 1);
+        assert_eq!(patterns[0].0.hearth, None);
+        assert_eq!(pattern_json(&patterns[0].0, &patterns[0].1)["hearth"], Value::Null);
+    }
+
+    #[test]
+    fn a_pattern_on_a_hearth_act_carries_the_hearth() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let hearth = raise_pantry(&store, &accounts, "knight");
+        let (act, _minted) = close_hearth_card(
+            &store, &accounts, "knight", &hearth.id, "ask", "SHIFTS", "task", "dame",
+        );
+        // The worker marks it: hearths accumulate patterns too
+        // (§6.3), and the pattern carries the hearth with it.
+        let pattern = store
+            .mark_pattern(&accounts, "dame", &act.id, "Two people to a van, boxes taped before the doors open.", 300)
+            .expect("mark");
+        assert_eq!(pattern.hearth.as_deref(), Some(hearth.id.as_str()));
+        assert_eq!(pattern.hearth_name.as_deref(), Some("Crestview Food Bank"));
+        let view = pattern_json(&pattern, &act);
+        assert_eq!(view["hearth"]["id"], hearth.id.as_str());
+        assert_eq!(view["hearth"]["name"], "Crestview Food Bank");
+        let shelf = store.patterns().expect("patterns");
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(shelf[0].0.id, pattern.id);
     }
 
     #[test]

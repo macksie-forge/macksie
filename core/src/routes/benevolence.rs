@@ -27,7 +27,8 @@
 //! later slice, or the limit stands until it does.
 
 use crate::benevolence::{
-    act_json, card_json, gift_entry_json, mine_json, pattern_json, standing_json, suspension_json,
+    Hearth, act_json, card_json, gift_entry_json, hearth_json, mine_json, pattern_json,
+    standing_json, suspension_json,
 };
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
@@ -52,6 +53,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/benevolence/acts/{id}/close", post(close_act))
         .route("/api/v1/benevolence/acts/{id}/pattern", post(mark_pattern))
         .route("/api/v1/benevolence/patterns", get(list_patterns))
+        .route("/api/v1/benevolence/hearths", get(list_hearths).post(raise_hearth))
+        .route("/api/v1/benevolence/hearths/{id}/witness", post(witness_hearth))
+        .route("/api/v1/benevolence/hearths/{id}/fall", post(fall_hearth))
         .route("/api/v1/benevolence/gifts", get(list_gifts))
         .route("/api/v1/benevolence/gifts/{gift}/light", post(light_gift))
         .route("/api/v1/benevolence/gifts/{gift}/rest", post(rest_gift))
@@ -111,11 +115,35 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
 /// A store error shaped for the roads: the no-such sentences
 /// are 404s, and every other plain refusal is a 400.
 fn store_error(error: String) -> ApiError {
-    if error == "No such card." || error == "No such act." || error == "No such board." {
+    if error == "No such card."
+        || error == "No such act."
+        || error == "No such board."
+        || error == "No such hearth."
+    {
         api_error(StatusCode::NOT_FOUND, error)
     } else {
         bad_request(error)
     }
+}
+
+/// Every hearth on the record, keyed by id — the lookup a
+/// card's wire shape resolves its hearth against, live from
+/// the store (§6.2: a card wears the hearth's name and its
+/// standing as they stand now).
+fn hearth_lookup(state: &AppState) -> Result<std::collections::HashMap<String, Hearth>, ApiError> {
+    let hearths = state.benevolence.hearths(None).map_err(server_error)?;
+    Ok(hearths.into_iter().map(|hearth| (hearth.id.clone(), hearth)).collect())
+}
+
+fn card_view(
+    lookup: &std::collections::HashMap<String, Hearth>,
+    card: &crate::benevolence::Card,
+) -> Value {
+    let hearth = card
+        .hearth
+        .as_ref()
+        .and_then(|id| lookup.get(id));
+    card_json(card, hearth)
 }
 
 /// The member's place boards, with their counts (§7).
@@ -150,8 +178,9 @@ async fn board_cards(
         .benevolence
         .board_compost(&place)
         .map_err(store_error)?;
-    let cards: Vec<Value> = cards.iter().map(card_json).collect();
-    let composted: Vec<Value> = composted.iter().map(card_json).collect();
+    let lookup = hearth_lookup(&state)?;
+    let cards: Vec<Value> = cards.iter().map(|card| card_view(&lookup, card)).collect();
+    let composted: Vec<Value> = composted.iter().map(|card| card_view(&lookup, card)).collect();
     Ok(Json(json!({
         "place": canonical,
         "words": crate::benevolence::BOARD_WORDS,
@@ -175,6 +204,10 @@ struct CreateCardRequest {
     band: String,
     #[serde(default)]
     expires_in_days: Option<u64>,
+    /// The hearth this card wears, when it stands for one
+    /// (§6.2): the hearth's id, named by its steward alone.
+    #[serde(default)]
+    hearth: Option<String>,
 }
 
 /// Post a card. The composer's refusals (the no-address and
@@ -200,9 +233,11 @@ async fn create_card(
             &request.band,
             request.expires_in_days,
             now,
+            request.hearth.as_deref(),
         )
         .map_err(bad_request)?;
-    Ok(Json(card_json(&card)))
+    let lookup = hearth_lookup(&state)?;
+    Ok(Json(card_view(&lookup, &card)))
 }
 
 /// Answer a card: the act is born, helper and receiver derived
@@ -276,7 +311,8 @@ async fn withdraw_card(
         .benevolence
         .withdraw(&state.accounts, &member, &id, now)
         .map_err(store_error)?;
-    Ok(Json(card_json(&card)))
+    let lookup = hearth_lookup(&state)?;
+    Ok(Json(card_view(&lookup, &card)))
 }
 
 #[derive(Deserialize)]
@@ -615,4 +651,107 @@ async fn rest_gift(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(
     state.benevolence.rest_gift(&state.accounts, &member, &gift, now).map_err(store_error)?;
     let entry = single_gift_entry(&state, &member, &gift)?;
     Ok(Json(entry))
+}
+
+// ── Hearths (§6, B3) ────────────────────────────────────────
+
+/// The hearths on the record: standing hearths first, in
+/// record order, then the fallen — the fallen read too, their
+/// history stays readable (§6.4). A `?place=` query filters
+/// folded against the hearths' boards.
+async fn list_hearths(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
+    let (_member, _now) = member(&state, &headers)?;
+    let hearths = state
+        .benevolence
+        .hearths(query.get("place").map(String::as_str))
+        .map_err(server_error)?;
+    let hearths: Vec<Value> = hearths.iter().map(hearth_json).collect();
+    Ok(Json(json!({ "hearths": hearths })))
+}
+
+#[derive(Deserialize)]
+struct RaiseHearthRequest {
+    #[serde(default)]
+    place: Option<String>,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    neighborhood: String,
+    #[serde(default)]
+    about: String,
+}
+
+/// Raise a hearth (§6.2): the caller stands as its steward,
+/// on a board that already stands, UNPROVEN until a visit
+/// proves it.
+async fn raise_hearth(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<RaiseHearthRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let hearth = state
+        .benevolence
+        .raise_hearth(
+            &state.accounts,
+            &member,
+            request.place.as_deref(),
+            &request.name,
+            &request.neighborhood,
+            &request.about,
+            now,
+        )
+        .map_err(store_error)?;
+    Ok(Json(hearth_json(&hearth)))
+}
+
+/// Prove a hearth by a visit (§6.2): a member who is neither
+/// its steward nor the steward's inviter witnesses that the
+/// org is real, at its place, doing its work.
+async fn witness_hearth(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let hearth = state
+        .benevolence
+        .witness_hearth(&state.accounts, &member, &id, now)
+        .map_err(store_error)?;
+    Ok(Json(hearth_json(&hearth)))
+}
+
+#[derive(Deserialize)]
+struct FallHearthRequest {
+    #[serde(default)]
+    reason: String,
+}
+
+/// Mark a hearth FALLEN (§6.4): a seated member of the Round
+/// Table only — the seat is the caller's credential for this
+/// power, checked before the record is written, as with the
+/// mint suspension.
+async fn fall_hearth(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<FallHearthRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let seated = state.table.is_seated(&member).map_err(server_error)?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only a seated member of the Round Table can mark a hearth fallen.",
+        ));
+    }
+    let hearth = state
+        .benevolence
+        .fall_hearth(&member, &id, &request.reason, now)
+        .map_err(store_error)?;
+    Ok(Json(hearth_json(&hearth)))
 }

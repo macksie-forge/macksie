@@ -1304,6 +1304,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/benevolence/suspend/lift"
             | "/api/v1/benevolence/patterns"
             | "/api/v1/benevolence/gifts"
+            | "/api/v1/benevolence/hearths"
             | "/api/v1/places/tree"
             | "/api/v1/places/mine"
             | "/api/v1/places/declare"
@@ -1429,6 +1430,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/benevolence/cards/")
         || path.starts_with("/api/v1/benevolence/acts/")
         || path.starts_with("/api/v1/benevolence/gifts/")
+        || path.starts_with("/api/v1/benevolence/hearths/")
         || path.starts_with("/api/v1/places/")
         || path.starts_with("/api/v1/market/storage/contracts/")
         || path.starts_with("/api/v1/market/compute/jobs/")
@@ -1490,16 +1492,18 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/benevolence/suspensions`,
 ///   `/api/v1/benevolence/suspend`,
 ///   `/api/v1/benevolence/suspend/lift`,
-///   `/api/v1/benevolence/patterns`, and
-///   `/api/v1/benevolence/gifts`
+///   `/api/v1/benevolence/patterns`,
+///   `/api/v1/benevolence/gifts`, and
+///   `/api/v1/benevolence/hearths`
 ///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
 ///   resolves the member from the accounts access token and acts
 ///   only as that member (see `routes::benevolence`), so these
 ///   routes carry their own credential too. The list/create/read
 ///   paths are exact; the id roads ride the
 ///   `/api/v1/benevolence/boards/`, `/api/v1/benevolence/cards/`,
-///   `/api/v1/benevolence/acts/`, and
-///   `/api/v1/benevolence/gifts/` prefixes because the ids are
+///   `/api/v1/benevolence/acts/`,
+///   `/api/v1/benevolence/gifts/`, and
+///   `/api/v1/benevolence/hearths/` prefixes because the ids are
 ///   part of them - everything under those prefixes still lands
 ///   in the same handlers and still needs a member session.
 /// - `/api/v1/places/tree`, `/api/v1/places/mine`, and
@@ -2551,6 +2555,9 @@ mod tests {
             "/api/v1/benevolence/acts/some-act-id/pattern",
             "/api/v1/benevolence/gifts",
             "/api/v1/benevolence/gifts/talent/light",
+            "/api/v1/benevolence/hearths",
+            "/api/v1/benevolence/hearths/some-hearth-id/witness",
+            "/api/v1/benevolence/hearths/some-hearth-id/fall",
             "/api/v1/places/tree",
             "/api/v1/places/mine",
             "/api/v1/places/declare",
@@ -2705,6 +2712,7 @@ mod tests {
             "/api/v1/benevolence/actsx",
             "/api/v1/benevolence/patternsx",
             "/api/v1/benevolence/giftsx",
+            "/api/v1/benevolence/hearthsx",
             "/api/v1/places",
             "/api/v1/placesx",
             "/api/v1/places-tree",

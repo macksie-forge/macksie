@@ -3416,6 +3416,19 @@ impl AccountsStore {
         data.account(&name).is_some()
     }
 
+    /// The member who invited this member, read from the
+    /// invited_by record, or None when no inviter stands
+    /// (a seeded or founding account, or no such member). The
+    /// Benevolence hearth visit reads it: a hearth is proven
+    /// by a member who is neither its steward nor the
+    /// steward's inviter.
+    pub fn inviter_of(&self, name: &str) -> Option<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .and_then(|account| account.invited_by.clone())
+    }
+
     /// Set the member's whole shop at once (None puts it down
     /// entirely). Validated whole before anything is written,
     /// like the Channels keeping: a refused shop writes

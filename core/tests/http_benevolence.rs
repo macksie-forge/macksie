@@ -1067,6 +1067,191 @@ async fn benevolence_places_expiry_patterns_over_http() {
 }
 
 #[tokio::test]
+async fn benevolence_hearths_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let sage = seed_invitee(dir.path(), "knight", "sage", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session on the new roads: all four refuse the
+    // anonymous.
+    for (method, path, body) in [
+        ("GET", "/api/v1/benevolence/hearths", None),
+        ("POST", "/api/v1/benevolence/hearths", Some(json!({ "name": "Pantry", "neighborhood": "Downtown", "about": "Food." }))),
+        ("POST", "/api/v1/benevolence/hearths/some-hearth/witness", Some(json!({}))),
+        ("POST", "/api/v1/benevolence/hearths/some-hearth/fall", Some(json!({ "reason": "Gone." }))),
+    ] {
+        let (status, _) = call(&client, base, method, path, None, body).await;
+        assert_eq!(status, 401, "{method} {path}");
+    }
+
+    // Knight raises the food bank's hearth on Crestview: it
+    // stands UNPROVEN, kept by him.
+    let (status, hearth) = call(
+        &client, base, "POST", "/api/v1/benevolence/hearths", Some(&knight),
+        Some(json!({
+            "name": "Crestview Food Bank", "neighborhood": "Downtown",
+            "about": "We hand out groceries every Saturday morning."
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{hearth}");
+    assert_eq!(hearth["place"], "Crestview");
+    assert_eq!(hearth["name"], "Crestview Food Bank");
+    assert_eq!(hearth["steward"], "knight");
+    assert_eq!(hearth["state"], "unproven");
+    assert_eq!(hearth["proven_by"], Value::Null);
+    let hearth_id = hearth["id"].as_str().expect("hearth id").to_string();
+
+    // The hearths list reads it, under a folded place filter.
+    let (status, list) = call(
+        &client, base, "GET", "/api/v1/benevolence/hearths?place=crestview", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{list}");
+    let hearths = list["hearths"].as_array().expect("hearths");
+    assert_eq!(hearths.len(), 1);
+    assert_eq!(hearths[0]["id"], hearth_id.as_str());
+    let (status, list) = call(
+        &client, base, "GET", "/api/v1/benevolence/hearths?place=Niceville", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{list}");
+    assert_eq!(list["hearths"].as_array().expect("hearths").len(), 0);
+
+    // The steward posts a shift card for the hearth; the
+    // board read wears the hearth, UNPROVEN in plain sight.
+    let (status, card) = call(
+        &client, base, "POST", "/api/v1/benevolence/cards", Some(&knight),
+        Some(json!({
+            "kind": "ask", "family": "SHIFTS", "gift": "time",
+            "title": "Saturday hands", "words": "Two hands for the Saturday work.",
+            "band": "task", "hearth": hearth_id
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{card}");
+    assert_eq!(card["hearth"]["id"], hearth_id.as_str());
+    assert_eq!(card["hearth"]["name"], "Crestview Food Bank");
+    assert_eq!(card["hearth"]["state"], "unproven");
+    let card_id = card["id"].as_str().expect("card id").to_string();
+    let (status, board) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{board}");
+    let board_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == card_id).expect("hearth card on board");
+    assert_eq!(board_card["hearth"]["name"], "Crestview Food Bank");
+    assert_eq!(board_card["hearth"]["state"], "unproven");
+
+    // Dame cannot post for the hearth.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/benevolence/cards", Some(&dame),
+        Some(json!({
+            "kind": "ask", "family": "SHIFTS", "gift": "time",
+            "title": "Saturday hands", "words": "Two hands for the Saturday work.",
+            "band": "task", "hearth": hearth_id
+        })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "Only the hearth's steward posts for the hearth."
+    );
+
+    // An unknown hearth is a 404 in the one sentence.
+    let (status, refusal) = call(
+        &client, base, "POST", "/api/v1/benevolence/hearths/no-such-hearth/witness", Some(&dame),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["error"].as_str().expect("error"), "No such hearth.");
+
+    // The steward cannot prove his own hearth; dame's visit
+    // proves it, and the board's card now wears proven.
+    let (status, refusal) = call(
+        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/witness"), Some(&knight),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "A hearth is proven by another member's visit — its own steward cannot prove it."
+    );
+    let (status, proven) = call(
+        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/witness"), Some(&dame),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, 200, "{proven}");
+    assert_eq!(proven["state"], "proven");
+    assert_eq!(proven["proven_by"], "dame");
+    let (status, board) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{board}");
+    let board_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == card_id).expect("hearth card on board");
+    assert_eq!(board_card["hearth"]["state"], "proven");
+
+    // A member who holds no seat cannot mark a hearth fallen.
+    let (status, refusal) = call(
+        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/fall"), Some(&dame),
+        Some(json!({ "reason": "The pantry closed its doors." })),
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "Only a seated member of the Round Table can mark a hearth fallen."
+    );
+
+    // Sage takes his seat at the Table, then the fall stands:
+    // the record carries it whole, and the hearth's open card
+    // stops on the board.
+    let (status, seat) = call(
+        &client, base, "POST", "/api/v1/table/seat", Some(&sage),
+        Some(json!({ "sit": true })),
+    )
+    .await;
+    assert_eq!(status, 200, "{seat}");
+    let (status, fallen) = call(
+        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/fall"), Some(&sage),
+        Some(json!({ "reason": "The pantry closed its doors." })),
+    )
+    .await;
+    assert_eq!(status, 200, "{fallen}");
+    assert_eq!(fallen["state"], "fallen");
+    assert_eq!(fallen["fallen_by"], "sage");
+    assert_eq!(fallen["fallen_reason"], "The pantry closed its doors.");
+    let (status, board) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{board}");
+    let board_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == card_id).expect("hearth card on board");
+    assert_eq!(board_card["state"], "withdrawn", "the fallen hearth's cards stop");
+    assert_eq!(board_card["hearth"]["state"], "fallen");
+    // The fallen hearth still reads on the list — its history
+    // stays readable.
+    let (status, list) = call(
+        &client, base, "GET", "/api/v1/benevolence/hearths", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{list}");
+    let hearths = list["hearths"].as_array().expect("hearths");
+    assert_eq!(hearths.len(), 1);
+    assert_eq!(hearths[0]["state"], "fallen");
+}
+
+#[tokio::test]
 async fn benevolence_witness_and_gifts_over_http() {
     let dir = TempDir::new().expect("tempdir");
     let now = now_unix();
