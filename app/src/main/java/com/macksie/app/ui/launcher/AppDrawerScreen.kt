@@ -131,6 +131,21 @@ fun AppDrawerScreen(
         }
         Spacer(Modifier.height(12.dp))
 
+        // The face explains itself in one plain sentence
+        // (the clarity law), in the Garden's own words.
+        Text(
+            "All apps",
+            style = MaterialTheme.typography.headlineSmall,
+            color = GoldPale,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Every app on this phone, in one place. Search for one, then tap it to open it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = VioletPale,
+        )
+        Spacer(Modifier.height(12.dp))
+
         EssentialsRow(onAnyLaunch = onBack)
         Spacer(Modifier.height(8.dp))
         // The widget ground (Slice D): real widgets, hosted here.
@@ -141,6 +156,7 @@ fun AppDrawerScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
+            label = { Text("Search your apps") },
             singleLine = true,
             leadingIcon = {
                 Text("⌕", style = MaterialTheme.typography.titleLarge, color = GoldPale)
@@ -342,6 +358,21 @@ private fun HomeRoleRow() {
     Spacer(Modifier.height(12.dp))
     if (isHome) {
         Text(
+            "Macksie is your home app.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = GoldPale,
+        )
+        Spacer(Modifier.height(4.dp))
+        // "Stop being the home app", in plain words: the same
+        // system home-settings the "My old home" escape opens.
+        TextButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(LauncherApps.homeSettingsIntent(context))
+                }
+            },
+        ) { Text("Stop being the home app") }
+        Text(
             "✓",
             style = MaterialTheme.typography.titleLarge,
             color = GoldBright,
@@ -353,8 +384,18 @@ private fun HomeRoleRow() {
                     ask.launch(LauncherApps.homeRoleRequestIntent(context))
                 }
             },
-        ) { Text("⌂ MAKE MACKSIE HOME") }
+        ) { Text("Make Macksie my home app") }
     }
+    Spacer(Modifier.height(8.dp))
+    // The plan's plain boundary: a launcher replaces the home
+    // surface only, and the face says so.
+    Text(
+        "Macksie as home changes only your home screen. Your notifications, " +
+            "calls and lock screen stay exactly as they are, and nothing here " +
+            "can uninstall an app.",
+        style = MaterialTheme.typography.bodySmall,
+        color = VioletPale,
+    )
 }
 
 /**

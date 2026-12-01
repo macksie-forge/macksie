@@ -68,26 +68,24 @@ object LauncherApps {
 
     fun essentials(context: Context): List<Essential> {
         val pm = context.packageManager
-        val candidates = listOf(
-            Essential("phone", Intent(Intent.ACTION_DIAL)),
-            Essential(
+        val byKey = mapOf(
+            "phone" to Essential("phone", Intent(Intent.ACTION_DIAL)),
+            "messages" to Essential(
                 "messages",
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
             ),
             // The camera: the system's own still-image door.
-            Essential("camera", Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
-            // The browser: the phone's chosen one.
-            Essential(
-                "browser",
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER),
-            ),
-            Essential("settings", Intent(Settings.ACTION_SETTINGS)),
+            "camera" to Essential("camera", Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+            "settings" to Essential("settings", Intent(Settings.ACTION_SETTINGS)),
         )
-        return candidates.filter { candidate ->
+        // A tile stands only if the phone answers for it; the
+        // pinned order is EssentialPins' pure shaping.
+        val present = byKey.filterValues { candidate ->
             runCatching {
                 pm.resolveActivity(candidate.intent, PackageManager.MATCH_DEFAULT_ONLY)
             }.getOrNull() != null
-        }
+        }.keys
+        return EssentialPins.pin(present).map { byKey.getValue(it) }
     }
 
     /** The face of an essential: the icon and name of the app the

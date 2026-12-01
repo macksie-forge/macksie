@@ -1101,15 +1101,27 @@ fun ButterflyHomeScreen() {
             ActivityResultContracts.StartActivityForResult(),
         ) { }
         LaunchedEffect(accountName) {
-            if (accountName.isNotBlank() &&
-                !prefs.getBoolean("home-role-asked", false) &&
-                !com.macksie.app.launcher.LauncherApps.isDefaultHome(context)
-            ) {
-                prefs.edit().putBoolean("home-role-asked", true).apply()
-                runCatching {
-                    homeRoleAsk.launch(
-                        com.macksie.app.launcher.LauncherApps.homeRoleRequestIntent(context),
-                    )
+            if (accountName.isNotBlank()) {
+                // The gate is the law in pure form (HomeRoleGate):
+                // claim the one ask first, so a decline - or any
+                // answer - is persisted and never asked again.
+                val gate = com.macksie.app.launcher.HomeRoleGate(
+                    object : com.macksie.app.launcher.AskedStore {
+                        override fun read(): Boolean =
+                            prefs.getBoolean(com.macksie.app.launcher.HomeRoleAsk.PREF_KEY, false)
+                        override fun write(value: Boolean) {
+                            prefs.edit()
+                                .putBoolean(com.macksie.app.launcher.HomeRoleAsk.PREF_KEY, value)
+                                .apply()
+                        }
+                    },
+                )
+                if (gate.claim(com.macksie.app.launcher.LauncherApps.isDefaultHome(context))) {
+                    runCatching {
+                        homeRoleAsk.launch(
+                            com.macksie.app.launcher.LauncherApps.homeRoleRequestIntent(context),
+                        )
+                    }
                 }
             }
         }

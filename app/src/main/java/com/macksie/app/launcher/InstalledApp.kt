@@ -34,3 +34,49 @@ fun filterApps(apps: List<InstalledApp>, query: String): List<InstalledApp> {
     if (needle.isEmpty()) return apps
     return apps.filter { it.label.contains(needle, ignoreCase = true) }
 }
+
+/** The essentials pinned at the drawer's top, in their standing
+ *  order: Phone, Messages, Camera, Settings. A tile stands only
+ *  for an essential the phone actually has - this shaping is
+ *  pure, so the suites pin it with fakes; the Android side only
+ *  resolves which keys the phone answers for. */
+object EssentialPins {
+    val ORDER: List<String> = listOf("phone", "messages", "camera", "settings")
+
+    /** The pinned order, kept to the essentials present. */
+    fun pin(present: Collection<String>): List<String> =
+        ORDER.filter { it in present }
+}
+
+/** A one-bit store: has the Home-role ask already happened?
+ *  The screen backs it with SharedPreferences; the suites back
+ *  it with a fake. */
+interface AskedStore {
+    fun read(): Boolean
+    fun write(value: Boolean)
+}
+
+/**
+ * The Home-role ask law (Slice B): ask ONCE, after first entry.
+ * The claim is written before the system's asking opens, so
+ * whatever the member answers - yes, no, or a dismissal - the
+ * ask never happens again. A decline is persisted by the same
+ * claim: answered is answered. If Macksie already stands as
+ * home, there is nothing to ask.
+ */
+class HomeRoleGate(private val store: AskedStore) {
+    fun shouldAsk(isDefaultHome: Boolean): Boolean =
+        !store.read() && !isDefaultHome
+
+    /** Claim the one ask. True only for the caller who may ask. */
+    fun claim(isDefaultHome: Boolean): Boolean {
+        if (!shouldAsk(isDefaultHome)) return false
+        store.write(true)
+        return true
+    }
+}
+
+/** The persisted key of the Home-role claim, in one place. */
+object HomeRoleAsk {
+    const val PREF_KEY: String = "home-role-asked"
+}
