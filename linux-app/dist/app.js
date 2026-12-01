@@ -316,7 +316,16 @@ async function refreshAll() {
   window.applyCoreResults(state, requests, results);
 
   setCorePill();
-  render();
+  // De-klunk (founder feedback 2026-12-01): this refresh used to rebuild
+  // the whole page every ten seconds — while the member was typing in
+  // it (the rebuild ate the field and its focus), while a dialog stood
+  // over it, and while the window was hidden. The pill and the side
+  // card above still update; the page itself re-renders on the next
+  // refresh once the member's hands are off it.
+  const activeEl = document.activeElement;
+  const typingInPage = !!activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName || "")
+    && !!document.getElementById("page")?.contains(activeEl);
+  if (!dp0.dialog && !dp0.osk && !typingInPage && !document.hidden) render();
   checkNotifications();
 }
 
@@ -547,6 +556,17 @@ function shellInvoke(command, args) {
   return invoke ? invoke(command, args || {}) : null;
 }
 
+/** The fullscreen button's word tells the truth about what the next
+ *  click does: FULLSCREEN while windowed, RESTORE while fullscreen.
+ *  Fullscreen is an opt-in (this button, F11, or the big-picture road)
+ *  — the window itself starts windowed and stays that way. */
+function syncFullscreenWord(isFullscreen) {
+  const word = document.getElementById("sys-fullscreen-word");
+  if (word) word.textContent = window.MacksieShellChrome ? window.MacksieShellChrome.fullscreenWord(isFullscreen) : (isFullscreen ? "RESTORE" : "FULLSCREEN");
+  const button = document.getElementById("sys-fullscreen");
+  if (button) button.setAttribute("aria-label", isFullscreen ? "Restore windowed size" : "Enter fullscreen");
+}
+
 function tickClock() {
   const el = document.getElementById("sys-clock");
   if (!el) return;
@@ -560,8 +580,16 @@ function bindShell() {
   document.getElementById("sys-quit")?.addEventListener("click", () => {
     if (!shellInvoke("quit_app")) toast("Macksie", "Exit is only available in the desktop shell.", "");
   });
-  document.getElementById("sys-fullscreen")?.addEventListener("click", () => {
-    if (!shellInvoke("toggle_fullscreen")) toast("Macksie", "Fullscreen is controlled by the browser here.", "");
+  document.getElementById("sys-minimize")?.addEventListener("click", () => {
+    if (!shellInvoke("minimize_window")) toast("Macksie", "Minimize is only available in the desktop shell.", "");
+  });
+  document.getElementById("sys-close")?.addEventListener("click", () => {
+    if (!shellInvoke("close_window")) toast("Macksie", "Close is only available in the desktop shell.", "");
+  });
+  document.getElementById("sys-fullscreen")?.addEventListener("click", async () => {
+    const pending = shellInvoke("toggle_fullscreen");
+    if (!pending) { toast("Macksie", "Fullscreen is controlled by the browser here.", ""); return; }
+    try { syncFullscreenWord(await pending); } catch { /* the word resyncs on the next toggle */ }
   });
 
   // The Modules key opens the launcher over whatever ward you are in; the
@@ -616,6 +644,13 @@ function wardState(slug) {
 }
 
 function renderWardRail(route) {
+  // De-klunk: render() calls this on every pass, and it used to rebuild
+  // both rails' innerHTML every time — a standing tax on every refresh.
+  // The rails only change when the route (or the ward it stands in)
+  // changes, so an unchanged signature keeps the standing DOM.
+  const railSignature = `${route}|${activeWardSlug(route) || ""}`;
+  if (renderWardRail._last === railSignature) return;
+  renderWardRail._last = railSignature;
   const rail = document.getElementById("ward-rail");
   const here = activeWardSlug(route);
   const href = (slug) => (slug === "manor" ? "#/" : `#/ward/${slug}`);
@@ -3741,6 +3776,13 @@ const dp0 = {
 
 function dp0Visible(el) {
   if (!el || el.disabled) return false;
+  // De-klunk: dp0Collect runs this over every focusable on every render,
+  // and getComputedStyle per element forced a style flush each time.
+  // checkVisibility answers the same question (rendered, visible) in
+  // one native pass; engines without it keep the computed-style road.
+  if (typeof el.checkVisibility === "function") {
+    return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  }
   const rects = el.getClientRects();
   if (!rects.length) return false;
   const style = window.getComputedStyle(el);
@@ -3800,9 +3842,51 @@ function dp0AfterRender(route) {
   dp0.engine.setRoom(route || currentPage(), dp0Collect());
 }
 
-/** Open a focus-trapped dialog. `build(overlay)` fills it. Closing is
- *  the engine's job (B / Escape pops the trap, which removes it). */
+/** Open a focus-trapped dialog. Every dialog that flows through here
+ *  gains the same way out (clarity law, in-app too): a visible
+ *  labelled CLOSE button that always works with the mouse, a
+ *  backdrop click that leaves (unless the dialog is marked sticky —
+ *  then a note inside says leaving finishes nothing and the labelled
+ *  buttons are the road), and an Escape handler on the overlay itself
+ *  so Escape lands even when a text field inside holds focus. The
+ *  focus trap stays exactly as it was for controller/keyboard users:
+ *  every road out still goes through dp0CloseDialog / the trap pop. */
 function dp0OpenDialog(overlay) {
+  const policy = window.MacksieShellChrome
+    ? window.MacksieShellChrome.dialogPolicy(overlay.dataset?.dialogKind, overlay.dataset?.dialogSticky === "true")
+    : { closeLabel: "\u2715 CLOSE", backdropDismiss: true, sticky: false };
+  const dialog = overlay.querySelector(".bp-dialog");
+  if (dialog && !dialog.querySelector(".dp0-dialog-close")) {
+    // The dialog's own children move into a scrolling body, so the
+    // CLOSE control pinned to the dialog's corner can never scroll
+    // out of sight (screenshot proof, STEP 2 lane: an absolutely
+    // positioned button inside the scrolling dialog scrolled away
+    // with its content).
+    const body = document.createElement("div");
+    body.className = "bp-dialog-body";
+    while (dialog.firstChild) body.appendChild(dialog.firstChild);
+    dialog.appendChild(body);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "dp0-dialog-close";
+    close.textContent = policy.closeLabel;
+    close.setAttribute("aria-label", "Close this dialog");
+    close.addEventListener("click", () => dp0CloseDialog());
+    dialog.appendChild(close);
+    if (policy.sticky) {
+      const note = document.createElement("p");
+      note.className = "bp-dialog-note";
+      note.textContent = "Leaving here finishes nothing. Use the labelled buttons to finish, or CLOSE to leave without finishing.";
+      const head = body.querySelector("h2");
+      if (head) head.after(note); else body.prepend(note);
+    }
+  }
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay && policy.backdropDismiss) dp0CloseDialog();
+  });
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); dp0CloseDialog(); }
+  });
   document.body.appendChild(overlay);
   dp0.dialog = overlay;
   const items = dp0Collect(overlay);
@@ -4146,6 +4230,9 @@ function dp0Init() {
   dp0AfterRender(currentPage());
   // The smoke driver and tests reach the layer through here.
   window.MacksieDP0 = {
+    openSignIn: () => dp0SignInDialog(),
+    dialog: () => dp0.dialog,
+    closeDialog: () => dp0CloseDialog(),
     engine: () => dp0.engine,
     poller: () => dp0.poller,
     session: () => dp0.session,
@@ -4160,7 +4247,10 @@ function dp0Init() {
  * ------------------------------------------------------------------ */
 
 window.addEventListener("hashchange", () => {
-  document.getElementById("page").innerHTML = `<div class="loader">Loading…</div>`;
+  // De-klunk: this used to paint a "Loading…" frame that render()
+  // replaced in the same task — a visible flash on every walk between
+  // rooms, for a load that never happens (render is synchronous and
+  // local). Just render.
   render();
 });
 document.getElementById("global-search")?.addEventListener("click", openModuleSearch);

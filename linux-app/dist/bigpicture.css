@@ -97,13 +97,39 @@
   position: fixed; inset: 0; z-index: 80;
   background: rgba(0, 0, 0, 0.72);
   display: flex; align-items: center; justify-content: center;
+  padding: 24px 12px; box-sizing: border-box;
+  animation: bp-dialog-fade 160ms ease-out;
 }
 .bp-dialog {
   background: #171D30; border: 2px solid rgba(183, 156, 255, 0.5);
   border-radius: 18px; padding: 28px 30px; width: min(520px, 92vw);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  /* No button can ever sit below the fold again: the dialog is never
+   * taller or wider than the window, and what does not fit scrolls
+   * inside the dialog itself. */
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box; position: relative;
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: bp-dialog-rise 180ms cubic-bezier(.22,.61,.21,1);
 }
-.bp-dialog h2 { margin: 0 0 0.4em; font-size: 28px; }
+/* The part that scrolls — the dialog frame (and its pinned CLOSE)
+ * never moves with it. */
+.bp-dialog-body { overflow-y: auto; min-height: 0; }
+@keyframes bp-dialog-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bp-dialog-rise { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+/* The way out, in words, standing in the dialog's corner — added by
+ * dp0OpenDialog to every dialog, so no surface can forget it. */
+.dp0-dialog-close {
+  position: absolute; top: 12px; right: 12px;
+  font-size: 13.5px !important; padding: 0.4em 0.9em !important;
+  letter-spacing: 0.05em;
+}
+.bp-dialog h2 { margin: 0 0 0.4em; font-size: 28px; padding-right: 6.2rem; }
+.bp-dialog-note {
+  border: 1px solid rgba(255, 201, 138, 0.55); border-radius: 10px;
+  padding: 0.6em 0.8em; font-size: 15px;
+}
 .bp-dialog p { line-height: 1.45; }
 .bp-dialog label { display: block; margin: 1em 0 0.35em; font-size: 14px; letter-spacing: 0.06em; }
 .bp-dialog input {
@@ -118,6 +144,23 @@
 }
 .bp-dialog button.bp-primary { background: linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A); color: #17102B; border-color: transparent; font-weight: 700; }
 .bp-dialog .bp-error { color: #FF8A93; min-height: 1.3em; }
+
+/* THE BUTTERFLY, ALWAYS THERE — the Crown's mark is the member's
+ * butterfly (identity, settings, page) and the shell's home anchor.
+ * It keeps a gentle idle life: a slow wing drift, quiet enough to
+ * live in peripheral vision. Reduced motion stills it completely. */
+.systembar .bfly {
+  animation: bfly-drift 7s ease-in-out infinite;
+  transform-origin: 50% 62%;
+}
+@keyframes bfly-drift {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(-1.5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .systembar .bfly { animation: none; }
+  .bp-dialog, .bp-dialog-overlay { animation: none; }
+}
 
 /* ---------------- DP1: Play — shelves, tiles, game pages ---------- */
 .play-shelf { margin: 1.6em 0; }

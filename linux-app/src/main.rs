@@ -529,6 +529,23 @@ fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     Ok(!fullscreen)
 }
 
+/// The Crown's MINIMIZE word. The window starts as an ordinary windowed
+/// window now (tauri.conf.json), so getting out of the way is a plain
+/// minimize — the frameless shell asks for it itself, in words.
+#[tauri::command]
+fn minimize_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|error| error.to_string())
+}
+
+/// The Crown's CLOSE word. Closing the window hides it to the tray —
+/// exactly what the CloseRequested handler below already does — so Core
+/// keeps running and the tray's Open brings the window back. EXIT
+/// (quit_app) remains the full stop, Core and all.
+#[tauri::command]
+fn close_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.hide().map_err(|error| error.to_string())
+}
+
 /// Launch Kingdom — spawns mock-bridge-client as a child process with the
 /// Keep URL. Returns the child PID immediately without blocking.
 #[tauri::command]
@@ -656,6 +673,8 @@ async fn main() {
         device_key::device_name,
         quit_app,
         toggle_fullscreen,
+        minimize_window,
+        close_window,
         launch_kingdom,
         kart::kart_session,
         kart::kart_host,

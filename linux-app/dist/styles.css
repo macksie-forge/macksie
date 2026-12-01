@@ -255,7 +255,7 @@ a:hover {
 }
 
 .sys-btn {
-  width: 26px;
+  min-width: 26px;
   height: 26px;
   display: grid;
   place-items: center;
@@ -2263,4 +2263,45 @@ button.kin-pick.selected {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- Crown window controls + the butterfly's HOME word ----------
+ * The window is frameless, so the Crown carries its controls in words
+ * a mouse can hit: MINIMIZE / FULLSCREEN-or-RESTORE / CLOSE / EXIT.
+ * The butterfly beside them is the always-there home anchor, and it
+ * says so. */
+.sys-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; width: auto; }
+.sys-btn-word { font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px; }
+.brand-home {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.6px;
+  color: var(--gold); border: 1px solid var(--gold-dim);
+  border-radius: 999px; padding: 3px 7px;
+}
+.drawer-close {
+  font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+  background: transparent; color: inherit; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px;
+  padding: 0.45em 1em;
+}
+
+/* The Crown compresses instead of overflowing (STEP 2 screenshot
+ * proof: at 1280px the worded controls pushed EXIT off the edge).
+ * Wide desks keep every word; narrower ones narrow the search, then
+ * fold the control words to their glyphs — the aria-labels and
+ * titles still say the words, and nothing leaves the bar. */
+.sys-clock { white-space: nowrap; }
+@media (max-width: 1500px) {
+  .global-search { width: min(420px, 30vw); }
+}
+@media (max-width: 1440px) {
+  /* The clock and the member chip's small print are the first to
+   * fold — the window controls' words are the last. */
+  .sys-clock { display: none; }
+  .crown-member small { display: none; }
+  .system-indicators { gap: 8px; }
+}
+@media (max-width: 1180px) {
+  .brand-home { display: none; }
+  .sys-btn-word { display: none; }
+  .sys-btn { padding: 0; width: 26px; }
 }
