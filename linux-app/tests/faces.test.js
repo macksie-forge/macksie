@@ -203,3 +203,51 @@ test("com publish: the ask is empty on purpose and the report is the Core's own 
   assert.match(view.words, /its own exchange key/);
   assert.equal(Faces.comPublishView({}).published, false);
 });
+
+/* ---------------- ALL-APPS: the launcher drawer (space 30) ---------------- */
+
+test("launcher view: the bridge's apps stand alphabetical with initials and honest icon nulls", () => {
+  const view = Faces.launcherAppsView({
+    count: 3,
+    apps: [
+      { id: "zeta.desktop", name: "Zeta", path: "/usr/share/applications/zeta.desktop", icon: null },
+      { id: "calc.desktop", name: "calculator", path: "/usr/share/applications/calc.desktop", icon: "data:image/png;base64,AAAA" },
+      { id: "alpha.desktop", name: "Alpha", path: "/home/x/.local/share/applications/alpha.desktop", icon: null },
+    ],
+  });
+  assert.equal(view.count, 3);
+  assert.deepEqual(view.apps.map((a) => a.name), ["Alpha", "calculator", "Zeta"]);
+  assert.equal(view.apps[0].icon, null);
+  assert.equal(view.apps[0].initial, "A");
+  assert.equal(view.apps[1].icon, "data:image/png;base64,AAAA");
+  assert.equal(view.apps[1].initial, "C");
+});
+
+test("launcher initial: first letter or digit, upper case; a nameless app reads ?", () => {
+  assert.equal(Faces.launcherInitial("text editor"), "T");
+  assert.equal(Faces.launcherInitial("7zip"), "7");
+  assert.equal(Faces.launcherInitial("  spaced"), "S");
+  assert.equal(Faces.launcherInitial(""), "?");
+  assert.equal(Faces.launcherInitial("!!!"), "?");
+});
+
+test("launcher search: empty search is the whole drawer; words must all match the name", () => {
+  const apps = Faces.launcherAppsView({
+    apps: [
+      { id: "a", name: "Text Editor", path: "/a" },
+      { id: "b", name: "Text Viewer", path: "/b" },
+      { id: "c", name: "Calculator", path: "/c" },
+    ],
+  }).apps;
+  assert.equal(Faces.launcherSearch(apps, "").length, 3);
+  assert.equal(Faces.launcherSearch(apps, "  ").length, 3);
+  assert.deepEqual(Faces.launcherSearch(apps, "text").map((a) => a.name), ["Text Editor", "Text Viewer"]);
+  assert.deepEqual(Faces.launcherSearch(apps, "TEXT ED").map((a) => a.name), ["Text Editor"]);
+  assert.deepEqual(Faces.launcherSearch(apps, "nope"), []);
+});
+
+test("launcher launch view: opened stands opened; silence never reads as opened", () => {
+  assert.deepEqual(Faces.launcherLaunchView({ launched: true, via: "gio" }), { launched: true, words: "Opened." });
+  assert.equal(Faces.launcherLaunchView(null).launched, false);
+  assert.equal(Faces.launcherLaunchView({}).launched, false);
+});

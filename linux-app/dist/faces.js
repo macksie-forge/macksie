@@ -265,6 +265,64 @@ function comPublishView(answer) {
   };
 }
 
+
+/* ---------------- ALL-APPS: the launcher drawer (space 30) ---------------- */
+
+/** One installed application as the drawer renders it. The
+ *  bridge (src/launcher.rs) enumerates this computer's
+ *  applications the freedesktop way and answers each with its
+ *  name, its desktop-file path, and its icon as a data URI when
+ *  one could be found. An app with no icon carries null, and the
+ *  face draws the honest fallback — a tile with the app's
+ *  initial — never a broken-image glyph. */
+function launcherAppView(item) {
+  const name = String((item && item.name) || "");
+  return {
+    id: String((item && item.id) || ""),
+    name,
+    path: String((item && item.path) || ""),
+    icon: (item && item.icon) || null,
+    initial: launcherInitial(name),
+  };
+}
+
+/** The drawer's one order: alphabetical, case-insensitive, the
+ *  bridge's order kept and re-pinned here so the face never
+ *  depends on the road's manners. */
+function launcherAppsView(answer) {
+  const apps = ((answer && answer.apps) || []).map(launcherAppView);
+  apps.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id));
+  return { apps, count: apps.length };
+}
+
+/** The fallback tile's letter: the app's first letter, upper
+ *  case — or "?" for a name with no letter in it at all. */
+function launcherInitial(name) {
+  const letter = String(name || "").trim().match(/[A-Za-z0-9]/);
+  return letter ? letter[0].toUpperCase() : "?";
+}
+
+/** Search-first shaping: the drawer's search keeps the apps
+ *  whose names carry the words typed, in the drawer's order.
+ *  An empty search is the whole drawer. */
+function launcherSearch(apps, query) {
+  const words = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return apps.slice();
+  return apps.filter((app) => {
+    const haystack = app.name.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+/** The launch answer in plain words: opened, by the road the
+ *  bridge names — or not opened, with the bridge's own reason. */
+function launcherLaunchView(answer) {
+  if (answer && answer.launched) {
+    return { launched: true, words: "Opened." };
+  }
+  return { launched: false, words: "That app did not open." };
+}
+
 /* ---------------- the faces object ---------------- */
 
 function createFaces(deps) {
@@ -345,6 +403,7 @@ if (typeof window !== "undefined") {
     playChunkHeaders, playOutcomeView, playTrayView,
     backupView, meshPeersView, syncthingView,
     comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
+    launcherAppView, launcherAppsView, launcherInitial, launcherSearch, launcherLaunchView,
   };
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -354,5 +413,6 @@ if (typeof module !== "undefined" && module.exports) {
     playChunkHeaders, playOutcomeView, playTrayView,
     backupView, meshPeersView, syncthingView,
     comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
+    launcherAppView, launcherAppsView, launcherInitial, launcherSearch, launcherLaunchView,
   };
 }

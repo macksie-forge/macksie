@@ -56,6 +56,7 @@ const FUNCTIONING_NODES = [
   ["iptv", "IPTV", "Live TV, Bring Your Own Provider", "▤", "http://127.0.0.1:7331/iptv", true],
   ["portrait", "Portrait", "Your Photos & Files, On This Node", "☺", "#/ward/portrait", false],
   ["filesync", "File Sync", "Syncthing & Backup, On This Machine", "⟲", "#/sync", false],
+  ["allapps", "All Apps", "Every App On This Computer", "▦", "#/apps", false],
 ];
 
 /* The nine doors the Home app leads with. The other Wards stay reachable
@@ -468,6 +469,7 @@ function render() {
   else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
   else if (route === "sync") el.innerHTML = renderSyncFace();
+  else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
   else if (route === "messages") el.innerHTML = renderCom();
@@ -481,6 +483,7 @@ function render() {
     : route;
   if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
   if (route === "sync") bindSyncFace();
+  if (route === "apps") bindAllApps();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
   el.scrollTop = 0;
   playWardEnter(el);
@@ -510,6 +513,7 @@ function setSystemWard(route) {
     : route === "games" || route.startsWith("games/") ? "Play"
     : route === "messages" ? "Messages"
     : route === "sync" ? "Sync"
+    : route === "apps" ? "All Apps"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
   if (el) el.textContent = label;
@@ -3440,6 +3444,104 @@ function bindPlayUpload() {
     });
   });
   if (trayState.items === null && !trayState.loading && !trayState.error) loadTray();
+}
+
+
+/* ---------------- ALL-APPS — space 30, the launcher drawer ----------------
+ * Every app on this computer, in one place. The Rust bridge
+ * (src/launcher.rs) enumerates the installed applications the
+ * freedesktop way and opens the chosen one detached; this face
+ * is search-first, in plain words, and works the same on every
+ * desk — an ordinary feature, no capability gate. */
+
+const allAppsState = { apps: null, loading: false, error: null, query: "", status: "" };
+
+function renderAllApps() {
+  const st = allAppsState;
+  const shown = st.apps ? FacesLib.launcherSearch(st.apps, st.query) : [];
+  const body = !st.apps
+    ? `<p class="hint">Reading this computer's applications&hellip;</p>`
+    : st.apps.length === 0
+      ? `<div class="empty">No applications were found on this computer.</div>`
+      : shown.length === 0
+        ? `<div class="empty">No app on this computer matches that search.</div>`
+        : `<div class="allapps-grid">${shown.map((app) => `
+          <button class="allapp-tile" type="button" data-app-path="${escapeHtml(app.path)}" data-app-name="${escapeHtml(app.name)}" title="Open ${escapeHtml(app.name)}">
+            ${app.icon
+              ? `<img class="allapp-icon" src="${app.icon}" alt="" width="48" height="48" />`
+              : `<span class="allapp-initial" aria-hidden="true">${escapeHtml(app.initial)}</span>`}
+            <span class="allapp-name">${escapeHtml(app.name)}</span>
+          </button>`).join("")}</div>`;
+  return `
+    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 30 · ALL APPS</span><h1 class="page-title">All Apps</h1><p class="page-sub">Every app on this computer, in one place. Search for an app, then choose it to open it — it opens on this computer, outside Macksie, and stays open when Macksie closes.</p></div><span class="badge neutral">${st.apps ? `${st.apps.length} APPS` : "READING"}</span></header>
+    ${renderCoreBanner()}
+    <label class="module-search"><span>SEARCH YOUR APPS</span><input id="allapps-search" type="search" autocomplete="off" placeholder="Type an app's name" value="${escapeHtml(st.query)}" /><small id="allapps-count">${st.apps ? `${shown.length} of ${st.apps.length} shown` : ""}</small></label>
+    ${st.error ? `<div class="banner bad">${escapeHtml(st.error)}</div>` : ""}
+    ${st.status ? `<p class="hint">${escapeHtml(st.status)}</p>` : ""}
+    ${body}
+  `;
+}
+
+async function loadAllApps() {
+  if (allAppsState.loading) return;
+  allAppsState.loading = true;
+  try {
+    const viaShell = dp0Invoke("launcher_apps", {});
+    if (viaShell) {
+      allAppsState.apps = FacesLib.launcherAppsView(await viaShell).apps;
+    } else {
+      allAppsState.error = "The app drawer can only be read inside the desktop shell.";
+      allAppsState.apps = [];
+    }
+  } catch (error) {
+    allAppsState.error = `This computer's applications could not be read: ${playCleanError(error)}`;
+    allAppsState.apps = [];
+  }
+  allAppsState.loading = false;
+  if (currentPage() === "apps") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderAllApps(); bindAllApps(); dp0AfterRender("apps"); }
+  }
+}
+
+async function launchAllApp(path, name) {
+  allAppsState.status = `Opening ${name}…`;
+  try {
+    const viaShell = dp0Invoke("launcher_launch", { path });
+    if (!viaShell) throw new Error("Apps can only be opened inside the desktop shell.");
+    FacesLib.launcherLaunchView(await viaShell);
+    allAppsState.status = `${name} opened.`;
+    toast("All Apps", `${name} opened.`, "");
+  } catch (error) {
+    allAppsState.status = `${name} did not open: ${playCleanError(error)}`;
+  }
+  if (currentPage() === "apps") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderAllApps(); bindAllApps(); dp0AfterRender("apps"); }
+  }
+}
+
+function bindAllApps() {
+  const search = document.getElementById("allapps-search");
+  search?.addEventListener("input", () => {
+    allAppsState.query = search.value;
+    const el = document.getElementById("page");
+    if (el) {
+      const wasFocused = document.activeElement === search;
+      el.innerHTML = renderAllApps();
+      bindAllApps();
+      if (wasFocused) {
+        const again = document.getElementById("allapps-search");
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      }
+      dp0AfterRender("apps");
+    }
+  });
+  document.querySelectorAll(".allapp-tile").forEach((tile) => {
+    tile.addEventListener("click", () => launchAllApp(tile.dataset.appPath, tile.dataset.appName));
+  });
+  if (!allAppsState.apps && !allAppsState.loading) loadAllApps();
+  else if (search && !allAppsState.query) search.focus();
 }
 
 /* ---------------- the Sync face ---------------- */

@@ -2185,3 +2185,59 @@ textarea {
   height: 18px;
   flex: 0 0 auto;
 }
+
+/* ALL-APPS (space 30) — the launcher drawer: a grid of the
+ * computer's own applications. Real icons where the bridge found
+ * them; an honest initial tile, wearing the wing gradient, where
+ * it did not — never a broken-image glyph. */
+.allapps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.allapp-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 9px;
+  padding: 18px 10px 14px;
+  color: var(--text);
+  background: linear-gradient(160deg, var(--surface2), var(--surface) 72%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  font: 13px var(--font-sans);
+  cursor: pointer;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.allapp-tile:hover,
+.allapp-tile:focus-visible {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.allapp-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.allapp-initial {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--wing);
+  color: var(--text-on-accent);
+  font: 22px var(--font-serif);
+}
+
+.allapp-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

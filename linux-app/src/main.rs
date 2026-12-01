@@ -22,6 +22,7 @@ const CORE_ADDR: &str = "127.0.0.1:7331";
 
 mod arena;
 mod device_key;
+mod launcher;
 mod syncthing;
 mod kart;
 mod transport;
@@ -644,6 +645,8 @@ async fn main() {
         session_binary_request,
         session_raw_request,
         syncthing::syncthing_status,
+        launcher::launcher_apps,
+        launcher::launcher_launch,
         secret_store,
         secret_lookup,
         secret_clear,
