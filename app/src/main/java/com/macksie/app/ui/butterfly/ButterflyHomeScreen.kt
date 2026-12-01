@@ -432,6 +432,14 @@ class ButterflyHomeViewModel(
     var openBoard by mutableStateOf<BoardDetail?>(null)
         private set
 
+    /** A spoken note from the board road (posted, held, refused). */
+    var boardNote by mutableStateOf<String?>(null)
+        private set
+
+    /** A board post is being carried home. */
+    var boardBusy by mutableStateOf(false)
+        private set
+
     fun loadBoards() {
         viewModelScope.launch {
             boardList = runCatching { boardsRepo.boards() }.getOrNull() ?: emptyList()
@@ -439,6 +447,7 @@ class ButterflyHomeViewModel(
     }
 
     fun openBoard(topicId: String) {
+        boardNote = null
         viewModelScope.launch {
             openBoard = runCatching { boardsRepo.board(topicId) }.getOrNull()
         }
@@ -446,6 +455,32 @@ class ButterflyHomeViewModel(
 
     fun closeBoard() {
         openBoard = null
+        boardNote = null
+    }
+
+    /** Speak on the open board. The answer stands on the
+     *  re-read — a post born held says so in plain words —
+     *  and a refusal is shown in the Core's own sentence,
+     *  whole. */
+    fun postToBoard(body: String) {
+        val detail = openBoard ?: return
+        if (boardBusy) return
+        boardBusy = true
+        boardNote = null
+        viewModelScope.launch {
+            runCatching { boardsRepo.post(detail.summary.topicId, body) }.fold(
+                onSuccess = { post ->
+                    boardNote = if (post.held) {
+                        "Your words stand held. Only you can see them until the Table places them."
+                    } else {
+                        null
+                    }
+                    openBoard = runCatching { boardsRepo.board(detail.summary.topicId) }.getOrNull() ?: detail
+                },
+                onFailure = { boardNote = it.message ?: "The board road is closed just now." },
+            )
+            boardBusy = false
+        }
     }
 
     /** The inbox as last read (null while unread). */
@@ -1741,11 +1776,14 @@ private fun CentrePanel(
 }
 
 /**
- * The KNOW space: the seed boards, the commons reading space.
- * Every board was founded at somebody's door — the seed text and
- * the answer are its first two posts, and they are read here the
- * way they were planted. Reading only, in v1: boards are where
- * the kingdom reads what its members founded.
+ * The KNOW space: the seed boards, the commons reading and
+ * speaking space. Every board was founded at somebody's door —
+ * the seed text and the answer are its first two posts, and
+ * they are read here the way they were planted. Any member may
+ * speak on a board: the composer stands under the posts (the
+ * Commons board face's own idiom), a refusal is shown in the
+ * Core's own sentence whole, and the reader's own held post
+ * stands marked as held, as the Core sends it to its author.
  */
 @Composable
 private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
@@ -1761,6 +1799,12 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text(
             com.macksie.app.teddy.TeddyWords.DOOR_LINE,
+            style = MaterialTheme.typography.bodyMedium,
+            color = VioletPale,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            com.macksie.app.boards.BoardsWords.INTRO,
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
@@ -1782,12 +1826,52 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                 Text(post.author, style = MaterialTheme.typography.bodySmall, color = GoldPale)
                 Spacer(Modifier.height(2.dp))
                 Text(post.body, style = MaterialTheme.typography.bodyMedium, color = Starlight)
+                if (post.held) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        com.macksie.app.boards.BoardsWords.HELD_LINE,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GoldBright,
+                    )
+                }
+                if (post.placedBy != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        com.macksie.app.boards.BoardsWords.placedLine(post.placedBy),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GoldBright,
+                    )
+                }
                 if (index < detail.posts.lastIndex) {
                     Spacer(Modifier.height(12.dp))
                     Hairline()
                 }
                 Spacer(Modifier.height(12.dp))
             }
+            vm.boardNote?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
+                Spacer(Modifier.height(8.dp))
+            }
+            var boardDraft by remember(detail.summary.topicId) { mutableStateOf("") }
+            // The draft clears only when the re-read brings the
+            // post home (Commons idiom: words are not lost to a
+            // refusal — the Core's sentence stands above them).
+            LaunchedEffect(detail) { boardDraft = "" }
+            OutlinedTextField(
+                value = boardDraft,
+                onValueChange = { boardDraft = it },
+                label = { Text(com.macksie.app.boards.BoardsWords.POST_HINT) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val text = boardDraft.trim()
+                    if (text.isEmpty() || vm.boardBusy) return@Button
+                    vm.postToBoard(text)
+                },
+            ) { Text("POST") }
+            Spacer(Modifier.height(8.dp))
             Button(onClick = { vm.closeBoard() }) { Text("THE BOARDS") }
         } else {
             val list = vm.boardList
@@ -1798,7 +1882,7 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                     color = VioletPale,
                 )
                 list.isEmpty() -> Text(
-                    "No boards stand yet. A board is founded at the door, when the third answer lands.",
+                    com.macksie.app.boards.BoardsWords.LIST_EMPTY,
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
