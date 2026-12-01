@@ -66,6 +66,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/kin/relationships",
             get(list_kin_relationships).post(propose_kin_relationship),
         )
+        .route("/api/v1/kin/people", get(list_kin_people))
         .route(
             "/api/v1/kin/relationships/respond",
             post(respond_kin_relationship),
@@ -678,6 +679,143 @@ async fn list_kin_relationships(
         .relationships()
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+/// One person the Kin picker may offer, shaped for the picker face.
+/// `identity` is exactly what the unchanged propose road takes as
+/// `recipient_identity`; the face never types one again.
+#[derive(Serialize)]
+struct KinPerson {
+    /// The person's name as this Core knows it (an account name, or
+    /// the first label of a Kin-world identity). Accounts carry no
+    /// separate display name, so this is also the display name.
+    name: String,
+    display_name: String,
+    identity: String,
+    /// True when the person holds an account on this Core.
+    on_this_node: bool,
+    /// The account's state on this Core ("active" / "pending"), or
+    /// null for a Kin-world person with no account here.
+    account_state: Option<String>,
+    /// Who invited this person onto this Core, when they came by an
+    /// invite; null otherwise. The invite tree is part of who is
+    /// known here, never a recommendation.
+    invited_by: Option<String>,
+    /// The standing Kin relationship with this person, if any:
+    /// "proposed" / "active" / "declined" / "ended", else null.
+    relationship_state: Option<String>,
+    /// The label on the standing relationship record, if any.
+    relationship_label: Option<String>,
+}
+
+/// The people known to this node, for the Kin picker (founder fix
+/// 2026-12-01: the "Propose a relationship" face stops asking for a
+/// typed identity and offers people instead). The list is ONLY:
+///
+/// - the other accounts on this Core (which includes everyone the
+///   node's people invited — the invite tree lives in the accounts
+///   store, and each such person carries their `invited_by`), and
+/// - the counterparties already standing in this Core's Kin world
+///   (the relationships ledger, either side).
+///
+/// A person on this Core is addressed by the identity this Core's
+/// own minting rule gives them: their account name under this node's
+/// domain — the node's identity with its first label replaced, the
+/// same shape `load_or_create_identity` mints (`<name>.macksie.com`
+/// on a registered node, exactly the placeholder the old typed field
+/// showed). There is NO discovery, NO recommendation and NO ranking:
+/// the list is plain name order, and an empty list is an honest
+/// answer — the face says "No one else is on this node yet" rather
+/// than showing an empty box to type into.
+async fn list_kin_people(State(state): State<Arc<AppState>>) -> ApiResult<Value> {
+    let own_identity = state.identity.identity.clone();
+    let relationships = state
+        .kin
+        .relationships()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+
+    let mut by_identity: BTreeMap<String, KinPerson> = BTreeMap::new();
+
+    // The accounts on this Core, under this node's domain.
+    if let Some((_, domain)) = own_identity.split_once('.') {
+        for (name, account_state, _has_password) in state.accounts.list_accounts() {
+            let identity = format!("{name}.{domain}");
+            if identity == own_identity {
+                continue; // the node's own person is not a proposal target
+            }
+            let invited_by = state.accounts.inviter_of(&name);
+            by_identity.insert(
+                identity.clone(),
+                KinPerson {
+                    display_name: name.clone(),
+                    name,
+                    identity,
+                    on_this_node: true,
+                    account_state: Some(account_state.to_string()),
+                    invited_by,
+                    relationship_state: None,
+                    relationship_label: None,
+                },
+            );
+        }
+    }
+
+    // The Kin world already standing: every counterparty on either
+    // side of a relationship record, the node's own side excluded.
+    for record in &relationships {
+        let (other, label) = if record.party_a_identity == own_identity {
+            (record.party_b_identity.clone(), record.party_b_label.clone())
+        } else if record.party_b_identity == own_identity {
+            (record.party_a_identity.clone(), record.party_a_label.clone())
+        } else {
+            continue; // a record between two other people is not ours to offer
+        };
+        if other == own_identity {
+            continue;
+        }
+        let state_word = match record.state {
+            RelationshipState::Proposed => "proposed",
+            RelationshipState::Active => "active",
+            RelationshipState::Declined => "declined",
+            RelationshipState::Ended => "ended",
+        }
+        .to_string();
+        match by_identity.get_mut(&other) {
+            Some(person) => {
+                person.relationship_state = Some(state_word);
+                person.relationship_label = Some(label);
+            }
+            None => {
+                let name = other.split('.').next().unwrap_or(&other).to_string();
+                by_identity.insert(
+                    other.clone(),
+                    KinPerson {
+                        display_name: if label.is_empty() { name.clone() } else { label.clone() },
+                        name,
+                        identity: other,
+                        on_this_node: false,
+                        account_state: None,
+                        invited_by: None,
+                        relationship_state: Some(state_word),
+                        relationship_label: Some(label),
+                    },
+                );
+            }
+        }
+    }
+
+    let mut people: Vec<KinPerson> = by_identity.into_values().collect();
+    people.sort_by(|a, b| {
+        a.display_name
+            .to_lowercase()
+            .cmp(&b.display_name.to_lowercase())
+            .then_with(|| a.identity.cmp(&b.identity))
+    });
+
+    Ok(Json(json!({
+        "people": people,
+        "words": "People on this node and people already in your Kin world. No one else is listed — Macksie has no discovery and no strangers here.",
+    })))
 }
 
 async fn propose_kin_relationship(
