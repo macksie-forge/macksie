@@ -101,11 +101,11 @@ object Modules {
         7 to ModuleSlot("PHOTOS", "The house's pictures — the same shelf your computers keep, and a door that strips a new picture's location marks."),
         8 to ModuleSlot("THE HERALD", "The Herald's room: news from named sources, the Soapbox column, and the Podcast Room — voices you shelve yourself."),
         9 to ModuleSlot("THE LIBRARY", "The knight's shelf of free works, read at their own sources."),
-        12 to ModuleSlot("THE CHARTER", "The one written stone. It keeps its words."),
-        14 to ModuleSlot("THE PLAZA", "What the Table has placed in the open."),
-        15 to ModuleSlot("THE COMMONS", "The common ground — what the Table has placed here."),
-        16 to ModuleSlot("THE BRIDGE", "The troll board: every visible post from the road, placed or not."),
-        10 to ModuleSlot("THE ROOMS", "Shared rooms, when they are built. Nothing stands here yet."),
+        12 to ModuleSlot("THE PLAZA", "The town square — sealed work stands here where everyone can see it."),
+        14 to ModuleSlot("THE COMMONS", "The common ground — every place's chapter stands here: its board, its steward, its raised hands."),
+        15 to ModuleSlot("SHOPS", "Every member's shop, and Pulse — the announcements of the shops you follow, newest first, nothing boosted."),
+        16 to ModuleSlot("MEETINGS", "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded."),
+        10 to ModuleSlot("THE ROOMS", "Chatrooms — many voices in one room, talking as it happens."),
         13 to ModuleSlot("THE TABLE", "Where bad things are judged. Sit if you will judge."),
         17 to ModuleSlot("THE FORGE", "The workshop window: worlds, timelines, moments — the makings, read in the open."),
         18 to ModuleSlot("THE WORKBENCH", "Your work home: your posts on the Work Board in every state, the record of work you have done, the Papers — your private papers and your signed agreements — and your houses, the named businesses you hold."),
@@ -114,17 +114,17 @@ object Modules {
         21 to ModuleSlot("THE FAIR", "Members sell spare room on their own computers here. You pay the member, not the kingdom."),
         11 to ModuleSlot("THE IVY", "The climbing showcase: moving pictures placed in the open — and the Channels, your own television."),
         22 to ModuleSlot("DU", "The fairy's post. She showed you this house; she sits here still."),
-        24 to ModuleSlot("THE WATCHPOST", "An old phone in the window, watching. Nothing stands here yet."),
+        24 to ModuleSlot("THE WATCHPOST", "The first of the sensing three: the house's watch — what its devices notice, kept plain. Nothing stands here yet."),
         25 to ModuleSlot("THE BEACON", "Presence with no internet. Hear who is near, and be heard."),
         26 to ModuleSlot("THE WAKE", "An ear for words that land while Talk is closed. Open it if you will be knocked for."),
-        27 to ModuleSlot("THE SENTRY", "Where your people are — and who can see where you are. Off until you turn it on; only your circle ever sees."),
+        27 to ModuleSlot("THE SENTRY", "Location sharing — where your people are, and who can see where you are. Off until you turn it on; only your circle ever sees. Sentry's camera is not built yet; this room is the sharing."),
         28 to ModuleSlot("THE ROAD", "Full navigation from your own region packs — a real map, a voice, the way there and back. Offline, and the road never phones a cloud."),
         29 to ModuleSlot("MEET", "The room for finding people — two shelves, courting and kindred, and the ladder between strangers."),
         23 to ModuleSlot("THE FIELD", "The GPS game: waystones of time, talent and treasure, a compass that finds a friend, and flowers where the kingdom has walked."),
         30 to ModuleSlot("ALL APPS", "Every app on this phone, on one shelf — seek, and open. The phone's own doors, kept beside the butterfly's."),
-        31 to ModuleSlot("THE SHOPS", "Every open shop in the kingdom, your own shop's keeping, and the Pulse — announcements from the shops you follow, newest first."),
+        31 to ModuleSlot("THE WALL", "The Kit Wall — take a kit down, hang it in a space, give it back. The Seed hangs here too."),
         32 to ModuleSlot("FILES", "The house strongbox: your files, folder by folder — the same tree your computers keep."),
-        ButterflyLayout.CENTRE to ModuleSlot("THE CENTRE", "Where the butterfly keeps what matters most."),
+        ButterflyLayout.CENTRE to ModuleSlot("THE CENTRE", "You — your mark, your name, your keys and devices. The circle in the middle is Heaven and Hell."),
     )
 
     fun slotFor(cell: Int): ModuleSlot =
@@ -143,6 +143,7 @@ class ButterflyHomeViewModel(
     private val bondRepo: com.macksie.app.bond.BondRepository? = null,
     private val familyWorld: FamilyWorldRepository? = null,
     private val wallRepo: com.macksie.app.wall.WallRepository? = null,
+    private val arrangementRepo: com.macksie.app.arrangement.ArrangementRepository? = null,
 ) : ViewModel() {
 
     /** THE WALL (Kit Wall W1): the installed kit set, standing
@@ -158,10 +159,55 @@ class ButterflyHomeViewModel(
                 com.macksie.app.wall.WallRepository.DEFAULT_INSTALLED,
             )
 
+    /** THE ARRANGEMENT (Modules Plan Wave 1, the drawing
+     *  half): the member's layout file, read once from the
+     *  Core's arrangement road. A stopped road — or no road
+     *  wired — leaves the house set standing, and the
+     *  butterfly draws exactly as it always has. This lane
+     *  only draws: arranging is made at the desktop's door. */
+    var arrangement by mutableStateOf(com.macksie.app.arrangement.Arrangement.HOUSE)
+        private set
+
+    /** The kit directory the drawing reads (kit id -> the
+     *  kit's name), from the Wall shelf. A kit the directory
+     *  does not know hangs nothing. */
+    var kitNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** Every space as the drawing reads it: the canonical
+     *  name of the module the member's layout has put at the
+     *  space, with the arrangement laid over it. */
+    fun resolvedSpaces(): List<com.macksie.app.arrangement.ResolvedSpace> =
+        com.macksie.app.arrangement.ArrangementResolve.resolve(
+            arrangement,
+            (1..33).associateWith { cell ->
+                val slot = Modules.slotFor(moduleAt(cell))
+                slot.name to slot.note
+            },
+            kitNames,
+        )
+
+    /** One space as the drawing reads it. */
+    fun resolvedAt(cell: Int): com.macksie.app.arrangement.ResolvedSpace? =
+        resolvedSpaces().firstOrNull { it.n == cell }
+
     init {
         val repo = wallRepo
         if (repo != null) {
             viewModelScope.launch { repo.refreshInstalled() }
+            viewModelScope.launch {
+                runCatching { repo.shelf() }.getOrNull()?.let { shelf ->
+                    kitNames = shelf.kits.associate { it.id to it.name }
+                }
+            }
+        }
+        val arrangementRoad = arrangementRepo
+        if (arrangementRoad != null) {
+            viewModelScope.launch {
+                runCatching { arrangementRoad.arrangement() }.getOrNull()?.let {
+                    arrangement = it
+                }
+            }
         }
     }
 
@@ -685,7 +731,7 @@ fun ButterflyHomeScreen() {
     val vm: ButterflyHomeViewModel = viewModel(
         key = accountName,
         factory = viewModelFactory {
-            initializer { ButterflyHomeViewModel(accountName, app.messageRepository, app.seedsRepository, app.boardsRepository, app.tableRepository, app.mailRepository, app.memberRepository, app.bondRepository, app.familyWorldRepository, app.wallRepository) }
+            initializer { ButterflyHomeViewModel(accountName, app.messageRepository, app.seedsRepository, app.boardsRepository, app.tableRepository, app.mailRepository, app.memberRepository, app.bondRepository, app.familyWorldRepository, app.wallRepository, app.arrangementRepository) }
         },
     )
 
@@ -830,7 +876,7 @@ fun ButterflyHomeScreen() {
         return
     }
 
-    // THE SHOPS stands beside the rooms (space 31, sign ⤒):
+    // THE SHOPS stands beside the rooms (space 15, sign ⤒):
     // every open shop, the keeper's own face, and the Pulse.
     var atShops by remember { mutableStateOf(false) }
     if (atShops) {
@@ -898,7 +944,7 @@ fun ButterflyHomeScreen() {
         return
     }
     // THE WALL stands beside the rooms (Kit Wall W1): space
-    // 17's second door, beside the Forge's ⚒. A shelf's TAKE
+    // 31's own door (the canon re-key). A shelf's TAKE
     // deep-links here with its kit standing first (wallFocus).
     // Kids never reach it: space 17 is ABSENT in family mode,
     // and no kid path opens this state.
@@ -909,6 +955,22 @@ fun ButterflyHomeScreen() {
             wallRepository = app.wallRepository,
             onBack = { atWall = false },
             focusKit = wallFocus,
+        )
+        return
+    }
+    // THE ROOMS stand beside the rooms (space 10): the
+    // chatrooms — open rooms, standing in them under a worn
+    // name, the kept stretch, the pin. Kids never reach it:
+    // space 10 is ABSENT in family mode, its door below is
+    // guarded by RoomsDoor besides, and every road refuses a
+    // family account in the Core's own sentence.
+    var atRooms by remember { mutableStateOf(false) }
+    if (atRooms) {
+        com.macksie.app.ui.rooms.RoomsScreen(
+            roomsRepository = app.roomsRepository,
+            boardsRepository = app.boardsRepository,
+            memberName = accountName,
+            onBack = { atRooms = false },
         )
         return
     }
@@ -1245,6 +1307,59 @@ fun ButterflyHomeScreen() {
             Spacer(Modifier.height(4.dp))
         }
 
+        // One tap, two faces: the grid and the list open a
+        // space by the very same hand.
+        val tapCell: (Int) -> Unit = { cell ->
+            when {
+                lessonBeat >= 0 -> {
+                    lessonBeat = -1
+                    prefs.edit().putBoolean("du-lesson-seen", true).apply()
+                    vm.select(cell)
+                }
+                vm.tending != null -> vm.tendTap(cell)
+                vm.pinsMap.containsKey(cell) -> {
+                    // A veiled space (launcher Slice C): the
+                    // tap belongs to the pinned app.
+                    val pkg = vm.pinsMap.getValue(cell)
+                    runCatching {
+                        context.packageManager.getLaunchIntentForPackage(pkg)
+                            ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            ?.let { context.startActivity(it) }
+                    }
+                }
+                vm.isKid && FamilyMode.state(vm.moduleAt(cell)) == FamilyMode.State.ABSENT -> Unit
+                else -> vm.select(cell)
+            }
+        }
+        // The member's arrangement, drawn: quiet spaces sit
+        // quieter on the grid, pinned spaces wear the accent.
+        val resolved = vm.resolvedSpaces()
+        val quietCells = resolved.filter { it.quiet }.map { it.n }.toSet()
+        val pinnedCells = resolved.filter { it.pinned }.map { it.n }.toSet()
+        val plainCellsOuter = if (vm.isKid) {
+            (1..32).filter { cell ->
+                FamilyMode.state(vm.moduleAt(cell)) == FamilyMode.State.ABSENT
+            }.toSet()
+        } else {
+            emptySet()
+        }
+        // The list view (Modules Plan Part 2): the same 33
+        // rooms in words, beside the butterfly, behind one
+        // labelled switch.
+        var listView by remember { mutableStateOf(false) }
+        Row {
+            Button(
+                onClick = { listView = false },
+                enabled = listView,
+            ) { Text(com.macksie.app.arrangement.ArrangementWords.VIEW_BUTTERFLY) }
+            Spacer(Modifier.width(12.dp))
+            Button(
+                onClick = { listView = true },
+                enabled = !listView,
+            ) { Text(com.macksie.app.arrangement.ArrangementWords.VIEW_LIST) }
+        }
+        Spacer(Modifier.height(12.dp))
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1259,40 +1374,57 @@ fun ButterflyHomeScreen() {
             } else {
                 emptySet()
             }
+            if (listView) {
+                ButterflyListColumn(
+                    resolved = resolved,
+                    plain = plainCellsOuter,
+                    onTap = tapCell,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
             ButterflyGrid(
                 selected = vm.selected,
-                onSelect = { cell ->
-                    when {
-                        lessonBeat >= 0 -> {
-                            lessonBeat = -1
-                            prefs.edit().putBoolean("du-lesson-seen", true).apply()
-                            vm.select(cell)
-                        }
-                        vm.tending != null -> vm.tendTap(cell)
-                        vm.pinsMap.containsKey(cell) -> {
-                            // A veiled space (launcher Slice C): the
-                            // tap belongs to the pinned app.
-                            val pkg = vm.pinsMap.getValue(cell)
-                            runCatching {
-                                context.packageManager.getLaunchIntentForPackage(pkg)
-                                    ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    ?.let { context.startActivity(it) }
-                            }
-                        }
-                        vm.isKid && FamilyMode.state(vm.moduleAt(cell)) == FamilyMode.State.ABSENT -> Unit
-                        else -> vm.select(cell)
-                    }
-                },
+                onSelect = tapCell,
                 onLongSelect = { cell -> if (lessonBeat < 0) vm.tendArm(cell) },
                 lit = vm.litSpaces,
                 veiled = vm.pinsMap.keys,
                 plain = plainCells,
+                quiet = quietCells,
+                pinnedCells = pinnedCells,
                 modifier = Modifier.fillMaxSize(),
             )
             com.macksie.app.ui.launcher.PinOverlay(
                 pins = vm.pinsMap,
                 modifier = Modifier.fillMaxSize(),
             )
+            }
+        }
+        // The pinned row, at thumb height (Modules Plan Wave
+        // 1): the member's own pins, in butterfly order, each
+        // chip opening its space by the same hand as the grid.
+        val pinnedRow = com.macksie.app.arrangement.ArrangementResolve.pinnedRow(resolved)
+            .filter { space -> !vm.isKid || space.n !in plainCellsOuter }
+        if (pinnedRow.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                com.macksie.app.arrangement.ArrangementWords.PINNED_ROW_LABEL,
+                style = MaterialTheme.typography.bodySmall,
+                color = GoldBright,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pinnedRow.forEach { space ->
+                    Button(onClick = { tapCell(space.n) }) {
+                        Text(
+                            "${space.n} · ${space.name}" +
+                                (space.kitName?.let { " — $it" } ?: ""),
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
 
@@ -1327,7 +1459,53 @@ fun ButterflyHomeScreen() {
                         color = GoldBright,
                     )
                 }
-                val module = vm.moduleAt(cell)
+                val resolvedSpace = vm.resolvedAt(cell)
+                var stackFlipped by remember(cell, resolvedSpace?.kitId) {
+                    mutableStateOf(false)
+                }
+                if (resolvedSpace?.kitName != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Hangs here: ${resolvedSpace.kitName}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GoldBright,
+                    )
+                    Text(
+                        com.macksie.app.arrangement.ArrangementWords.hungLine(
+                            resolvedSpace.kitName,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VioletPale,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(onClick = { stackFlipped = !stackFlipped }) {
+                        Text(
+                            if (stackFlipped) {
+                                "FLIP TO THE HUNG KIT"
+                            } else {
+                                "FLIP TO THE HOME ROOM"
+                            },
+                        )
+                    }
+                }
+                if (resolvedSpace?.quiet == true) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        com.macksie.app.arrangement.ArrangementWords.QUIET_LINE,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VioletPale,
+                    )
+                }
+                if (resolvedSpace?.pinned == true) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        com.macksie.app.arrangement.ArrangementWords.PINNED_LINE,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VioletPale,
+                    )
+                }
+                val kitStanding = resolvedSpace?.kitName != null && !stackFlipped
+                val module = if (kitStanding) -1 else vm.moduleAt(cell)
                 if (module == 1) {
                     Spacer(Modifier.height(16.dp))
                     TalkPanel(vm)
@@ -1409,27 +1587,47 @@ fun ButterflyHomeScreen() {
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { atRoom = PublicRoom.LIBRARY }) { Text("\u00b6 THE LIBRARY") }
                 }
+                if (module == 10 && com.macksie.app.rooms.RoomsDoor.stands(vm.isKid)) {
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { atRooms = true }) { Text("THE ROOMS") }
+                }
                 if (module == 12) {
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { atRoom = PublicRoom.CHARTER }) { Text("\u2625 THE CHARTER") }
+                    if (vm.isKid) {
+                        // A kid's face of the Plaza's space is
+                        // the Charter door — the one written
+                        // stone. The Plaza's public face never
+                        // stands for a kid (its guard below is
+                        // the grown-up branch).
+                        Button(onClick = { atRoom = PublicRoom.CHARTER }) { Text("\u2625 THE CHARTER") }
+                    } else {
+                        Button(onClick = { atRoom = PublicRoom.PLAZA }) { Text("\u2b21 THE PLAZA") }
+                    }
                 }
                 if (module == 14) {
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { atRoom = PublicRoom.PLAZA }) { Text("\u2b21 THE PLAZA") }
+                    Button(onClick = { atRoom = PublicRoom.COMMONS }) { Text("\u25c9 THE COMMONS") }
                 }
                 if (module == 15) {
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { atRoom = PublicRoom.COMMONS }) { Text("\u25c9 THE COMMONS") }
+                    Button(onClick = { atShops = true }) { Text("⤒ THE SHOPS") }
                 }
-                if (module == 16) {
+                if (module == 16 && !vm.isKid) {
+                    // MEETINGS at its canonical space (the
+                    // re-key): it stood inside the Talk panel
+                    // before; the room is the same, its home
+                    // is space 16 now. Kids never stood here —
+                    // the family Talk face carries no meetings,
+                    // and space 16 is ABSENT besides.
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("\u2229 THE BRIDGE") }
+                    com.macksie.app.ui.meetings.MeetingsSection(
+                        repository = app.meetingsRepository,
+                        myName = vm.memberName,
+                    )
                 }
                 if (module == 17) {
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { atRoom = PublicRoom.FORGE }) { Text("⚒ THE FORGE") }
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { wallFocus = null; atWall = true }) { Text("THE WALL") }
                 }
                 if (module == 13) {
                     Spacer(Modifier.height(16.dp))
@@ -1437,6 +1635,10 @@ fun ButterflyHomeScreen() {
                         com.macksie.app.ui.family.FamilyTableFace()
                     } else {
                         Button(onClick = { atTable = true }) { Text("THE TABLE") }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { atRoom = PublicRoom.CHARTER }) { Text("\u2625 THE CHARTER") }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("\u2229 THE BRIDGE") }
                     }
                 }
                 if (module == 21 && !vm.isKid) {
@@ -1493,7 +1695,7 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 31) {
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { atShops = true }) { Text("⤒ THE SHOPS") }
+                    Button(onClick = { wallFocus = null; atWall = true }) { Text("THE WALL") }
                 }
                 if (module == 14 && workFamily != true && !vm.isKid) {
                     Spacer(Modifier.height(16.dp))
@@ -1665,6 +1867,12 @@ private fun CentrePanel(
         Row {
             Button(onClick = onLists) { Text("MY LISTS") }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            com.macksie.app.arrangement.ArrangementWords.MADE_ON_DESKTOP_LINE,
+            style = MaterialTheme.typography.bodySmall,
+            color = VioletPale,
+        )
         vm.placementNote?.let { placement ->
             Spacer(Modifier.height(6.dp))
             Text(placement.sentence, style = MaterialTheme.typography.bodyMedium, color = GoldPale)
@@ -2111,10 +2319,6 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
         } else {
             CallControls(contact, callVm)
             Spacer(Modifier.height(12.dp))
-            com.macksie.app.ui.meetings.MeetingsSection(
-                repository = callApp.meetingsRepository,
-                myName = vm.memberName,
-            )
             Text(
                 "To ${contact} — through the door, home to home.",
                 style = MaterialTheme.typography.bodySmall,
@@ -2625,6 +2829,76 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
         vm.mailNote?.let { note ->
             Spacer(Modifier.height(8.dp))
             Text(note, style = MaterialTheme.typography.bodySmall, color = GoldPale)
+        }
+    }
+}
+
+/**
+ * THE LIST VIEW (Modules Plan Part 2): the same 33 rooms in
+ * words, beside the butterfly, for anyone who would rather
+ * read than tap hexagons. The rows stand in canonical
+ * order — the member's arrangement shows in words on each
+ * row (a hung kit named, a quiet space marked quiet, a pin
+ * marked pinned) — and every row opens its room by the very
+ * same hand as the grid. In the family version the absent
+ * spaces are wall here too: no row, no door to knock on.
+ */
+@Composable
+private fun ButterflyListColumn(
+    resolved: List<com.macksie.app.arrangement.ResolvedSpace>,
+    plain: Set<Int>,
+    onTap: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier = modifier) {
+        item {
+            Text(
+                com.macksie.app.arrangement.ArrangementWords.LIST_INTRO,
+                style = MaterialTheme.typography.bodyMedium,
+                color = VioletPale,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        items(resolved.filter { it.n !in plain }) { space ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onTap(space.n) }
+                    .padding(vertical = 10.dp),
+            ) {
+                Text(
+                    "${space.n} · ${space.name}" +
+                        (space.kitName?.let { " — hangs here: $it" } ?: ""),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (space.pinned) GoldBright else GoldPale,
+                )
+                Text(
+                    space.line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VioletPale,
+                )
+                if (space.kitName != null) {
+                    Text(
+                        "A stack of two cards: the hung kit in front, the home room one flip behind.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VioletPale,
+                    )
+                }
+                if (space.quiet) {
+                    Text(
+                        "Quiet on your butterfly — it still opens.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VioletPale,
+                    )
+                }
+                if (space.pinned) {
+                    Text(
+                        "Pinned — it stands in your pinned row.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GoldBright,
+                    )
+                }
+            }
         }
     }
 }

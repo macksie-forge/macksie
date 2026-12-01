@@ -270,6 +270,21 @@ class MacksieApp : Application() {
     lateinit var wallRepository: com.macksie.app.wall.WallRepository
         private set
 
+    /** THE ROOMS (space 10): the chatrooms — open rooms,
+     *  standing in them under a worn name, the kept stretch,
+     *  and the pin — on the home Core. Family accounts are
+     *  refused on every road by the Core with the family's
+     *  own sentence, and the panel never stands for a kid. */
+    lateinit var roomsRepository: com.macksie.app.rooms.RoomsRepository
+        private set
+
+    /** THE ARRANGEMENT (Modules Plan Wave 1, the drawing
+     *  half): the member's layout file, read from the Core's
+     *  arrangement road. This lane only draws it — arranging
+     *  is made at the desktop's door for now. */
+    lateinit var arrangementRepository: com.macksie.app.arrangement.ArrangementRepository
+        private set
+
     /** TEDDY QUEST (TEDDY-QUEST.md §8, slice 1): KNOW's
      *  field shelf — the shelf, the catalog, the edit, the
      *  portrait queue, and the drop — on the home Core. The
@@ -287,7 +302,7 @@ class MacksieApp : Application() {
     lateinit var computeRepository: com.macksie.app.fair.ComputeRepository
         private set
 
-    /** THE COMMONS (a door on the Plaza panel, space 14):
+    /** THE COMMONS (space 14; its door stands on the Commons panel):
      *  the place browser — the world tree, the rooms, the
      *  place boards, and declaring a home — on the home
      *  Core. Family accounts are refused at declare by the
@@ -503,6 +518,14 @@ class MacksieApp : Application() {
         wallRepository = com.macksie.app.wall.HttpWallRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        roomsRepository = com.macksie.app.rooms.HttpRoomsRepository(
+            BuildConfig.MACKSIE_API_BASE_URL,
+            sessionManager,
+        )
+        arrangementRepository = com.macksie.app.arrangement.HttpArrangementRepository(
+            BuildConfig.MACKSIE_API_BASE_URL,
+            sessionManager,
         )
         teddyRepository = com.macksie.app.teddy.HttpTeddyRepository(
             sessionManager,

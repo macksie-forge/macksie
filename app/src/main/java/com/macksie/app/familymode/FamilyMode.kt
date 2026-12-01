@@ -21,15 +21,22 @@ object FamilyMode {
 
     enum class State { PRESENT, TRANSFORMED, ABSENT }
 
-    /** §2's absent rows, read whole: 6 Invite (kids hold no
-     *  invites), 8 Herald, 10 Rooms (no open rooms for kids),
-     *  17 Forge (no publishing), 21 Fair (no markets), 24
-     *  Watchpost, 25 Beacon, 26 Wake, 27 Sentry (the kingdom
-     *  holds no child's place, ever) — and, from §2's closing
-     *  canon, the surfaces with no family face at all: 14 Plaza
-     *  and 15 Commons (the open public surfaces), 16 Bridge
-     *  (troll space), 23 Field (the GPS game), 29 Meet (adults
-     *  only), 31 Shops (a kid holds no shop and no wallet, §6). */
+    /** §2's absent rows, read whole, at their CANONICAL
+     *  numbers (THIRTY-THREE.md, the 2026-12-01 re-key): 6
+     *  Invite (kids hold no invites), 8 Herald, 10 Rooms (no
+     *  open rooms for kids), 17 Forge (no publishing), 21
+     *  Fair (no markets), 24 Watchpost, 25 Beacon, 26 Wake,
+     *  27 Sentry (the kingdom holds no child's place, ever)
+     *  — and, from §2's closing canon, the surfaces with no
+     *  family face at all: 14 Commons and the Plaza face at
+     *  12 (the open public surfaces), 16 Meetings (gatherings
+     *  of many stand at Talk's family rooms for kids, never
+     *  as open rooms), 23 Field (the GPS game), 29 Meet
+     *  (adults only), 15 Shops (a kid holds no shop and no
+     *  wallet, §6), 31 Wall (the family version keeps every
+     *  kit). Every number's verdict is the one it carried
+     *  before the re-key: the renumbering moved names, not
+     *  verdicts. */
     val ABSENT: Set<Int> = setOf(
         6, 8, 10, 14, 15, 16, 17, 21, 23, 24, 25, 26, 27, 29, 31,
     )
@@ -41,8 +48,11 @@ object FamilyMode {
 
     /** The state of one space in the family version. Spaces the
      *  table does not name stand present: 3 Play, 4 Know,
-     *  7 Photos, 9 Library, 12 Charter, 18 Workbench, 22 Dù,
-     *  32 Files — the kid's own shelves and the make-first heart. */
+     *  7 Photos, 9 Library, 12 (the Plaza's space — a kid's
+     *  face of it is the Charter door, the one written stone;
+     *  the Plaza's public face never stands for a kid), 18
+     *  Workbench, 22 Dù, 32 Files — the kid's own shelves and
+     *  the make-first heart. */
     fun state(space: Int): State = when (space) {
         in ABSENT -> State.ABSENT
         in TRANSFORMED -> State.TRANSFORMED

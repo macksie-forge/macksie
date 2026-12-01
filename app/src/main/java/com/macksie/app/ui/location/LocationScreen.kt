@@ -204,6 +204,12 @@ fun LocationScreen(onBack: () -> Unit) {
         Text("THE SENTRY", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
+            com.macksie.app.location.SENTRY_SHARING_SENTENCE,
+            style = MaterialTheme.typography.bodyMedium,
+            color = GoldBright,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
             "The Sentry keeps where you are — for your circle only: the one who " +
                 "invited you, and the ones you invited. Nobody else can see it, and " +
                 "there is no record of where you have been: the Core keeps only your " +

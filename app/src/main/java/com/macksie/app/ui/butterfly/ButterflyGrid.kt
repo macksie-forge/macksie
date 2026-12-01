@@ -184,6 +184,17 @@ fun ButterflyGrid(
      *  locked-looking: simply wall. Purely a drawing + hit set,
      *  like [lit] and [dim]. */
     plain: Set<Int> = emptySet(),
+    /** Spaces the member's arrangement has QUIETED (Modules
+     *  Plan Wave 1): drawn quieter — dimmer fill, dimmer
+     *  number — but the name (its number) still stands and
+     *  taps still land: a quiet space still opens. Purely a
+     *  drawing set, like [lit] and [dim]. */
+    quiet: Set<Int> = emptySet(),
+    /** Spaces the member's arrangement has PINNED: they
+     *  wear the accent — the lit rim and pooled tint — the
+     *  member's own pins, never a computed ranking. Purely a
+     *  drawing set, like [lit]. */
+    pinnedCells: Set<Int> = emptySet(),
 ) {
     // The numbers stand in monospace now — the spec-sheet
     // register of the modern system (DESIGN.md).
@@ -234,6 +245,8 @@ fun ButterflyGrid(
             val isSelected = selected == number
             val isLit = number in lit
             val isDim = number in dim && !isSelected && !isLit
+            val isQuiet = number in quiet && !isSelected && !isLit
+            val isPinned = number in pinnedCells
             val isPlain = number in plain
             drawLatticeCell(
                 centre = c,
@@ -241,6 +254,7 @@ fun ButterflyGrid(
                 lineAlpha = when {
                     isSelected || isLit -> 1f
                     isDim -> 0.30f
+                    isQuiet -> 0.55f
                     else -> 0.85f
                 },
                 numberPaint = numberPaint,
@@ -248,11 +262,13 @@ fun ButterflyGrid(
                 numberColor = when {
                     isSelected -> GoldPale
                     isDim -> Starlight.copy(alpha = 0.38f)
+                    isQuiet -> Starlight.copy(alpha = 0.55f)
                     else -> Starlight.copy(alpha = 0.92f)
                 },
                 underGlow = when {
                     isSelected -> 1f
                     isLit -> 0.75f
+                    isPinned -> 0.85f
                     else -> 0f
                 },
                 ghostAlpha = if (isPlain) {

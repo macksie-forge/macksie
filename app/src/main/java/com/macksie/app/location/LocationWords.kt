@@ -7,6 +7,18 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
+ * What the Sentry IS today, said in words on every face that
+ * presents it: canon calls Sentry the camera node, but the
+ * camera is not built — what stands is location sharing, and
+ * the faces say so (the audit's ruling). Behaviour is
+ * unchanged by the words.
+ */
+const val SENTRY_SHARING_SENTENCE =
+    "This room is location sharing. Sentry's camera is not built yet — " +
+        "nothing here watches or records pictures. This room only shares " +
+        "where your phone is, with your circle, while your switch is on."
+
+/**
  * The Sentry's plain words and plain sums: how long ago a fix
  * was, and how far one place is from another. Pure functions —
  * the room speaks them, the tests pin them.
