@@ -251,3 +251,49 @@ test("launcher launch view: opened stands opened; silence never reads as opened"
   assert.equal(Faces.launcherLaunchView(null).launched, false);
   assert.equal(Faces.launcherLaunchView({}).launched, false);
 });
+
+/* ---------------- KIN: the people picker (founder fix 2026-12-01) ---------------- */
+
+test("kin people view: only the road's people, de-duplicated, in plain name order", () => {
+  const view = Faces.kinPeopleView({
+    people: [
+      { name: "zoe", display_name: "zoe", identity: "zoe.macksie.example", on_this_node: false, account_state: null, invited_by: null, relationship_state: "proposed", relationship_label: "friend" },
+      { name: "ada", display_name: "ada", identity: "ada.macksie.local", on_this_node: true, account_state: "active", invited_by: null, relationship_state: null, relationship_label: null },
+      { name: "bob", display_name: "bob", identity: "bob.macksie.local", on_this_node: true, account_state: "pending", invited_by: "ada", relationship_state: null, relationship_label: null },
+      { name: "ada-again", display_name: "ada", identity: "ada.macksie.local", on_this_node: true, account_state: "active", invited_by: null, relationship_state: null, relationship_label: null },
+      { name: "ghost", display_name: "ghost", identity: "", on_this_node: false },
+    ],
+    words: "People on this node and people already in your Kin world.",
+  });
+  assert.equal(view.count, 3);
+  assert.deepEqual(view.people.map((person) => person.name), ["ada", "bob", "zoe"]);
+  assert.equal(view.people[1].invitedBy, "ada");
+  assert.equal(view.people[1].accountState, "pending");
+  assert.equal(view.people[2].onThisNode, false);
+  assert.equal(view.people[2].relationshipState, "proposed");
+  assert.ok(view.words.includes("Kin world"));
+});
+
+test("kin people view: an empty road answer is an honest empty picker", () => {
+  assert.deepEqual(Faces.kinPeopleView({ people: [] }), { people: [], count: 0, words: null });
+  assert.deepEqual(Faces.kinPeopleView(null), { people: [], count: 0, words: null });
+  assert.deepEqual(Faces.kinPeopleView(undefined), { people: [], count: 0, words: null });
+});
+
+test("kin propose request: the identity comes from the pick, never typed; the label falls back to the name", () => {
+  const person = Faces.kinPersonView({
+    name: "bob", display_name: "bob", identity: "bob.macksie.local", on_this_node: true,
+  });
+  assert.deepEqual(Faces.kinProposeRequest(person, "child"), {
+    recipient_identity: "bob.macksie.local",
+    proposer_label: "child",
+  });
+  assert.deepEqual(Faces.kinProposeRequest(person, "  "), {
+    recipient_identity: "bob.macksie.local",
+    proposer_label: "bob",
+  });
+  assert.deepEqual(Faces.kinProposeRequest(person, ""), {
+    recipient_identity: "bob.macksie.local",
+    proposer_label: "bob",
+  });
+});

@@ -323,6 +323,79 @@ function launcherLaunchView(answer) {
   return { launched: false, words: "That app did not open." };
 }
 
+/* ---------------- Kin: the people picker ----------------
+ *
+ * The road (core/src/routes/kin.rs):
+ *   GET /api/v1/kin/people -> {people: [{name, display_name, identity,
+ *     on_this_node, account_state, invited_by, relationship_state,
+ *     relationship_label}], words}
+ *
+ * The road lists ONLY the people known to this node — the accounts
+ * on this Core (the invite tree rides as invited_by) and the
+ * counterparties already standing in its Kin world. No discovery,
+ * no recommendations, no strangers, no ranking: the picker is the
+ * road's plain name order, re-pinned here like the launcher's.
+ * The propose road itself is unchanged; the picker only decides
+ * whose identity goes into it, so nobody types one again. */
+
+/** One person the picker may offer, as the face renders them. A
+ *  person with no identity is not a person the picker can offer. */
+function kinPersonView(person) {
+  if (!person || !person.identity) return null;
+  const identity = String(person.identity);
+  const name = String(person.name || identity.split(".")[0]);
+  return {
+    name,
+    displayName: String(person.display_name || name),
+    identity,
+    onThisNode: person.on_this_node === true,
+    accountState: person.account_state ? String(person.account_state) : null,
+    invitedBy: person.invited_by ? String(person.invited_by) : null,
+    relationshipState: person.relationship_state ? String(person.relationship_state) : null,
+    relationshipLabel: person.relationship_label ? String(person.relationship_label) : null,
+  };
+}
+
+/** The picker's whole list: the road's people, de-duplicated by
+ *  identity, in plain name order — the road's order re-pinned, the
+ *  launcherAppsView discipline. */
+function kinPeopleView(answer) {
+  const seen = new Set();
+  const people = [];
+  for (const raw of (answer && answer.people) || []) {
+    const person = kinPersonView(raw);
+    if (!person || seen.has(person.identity)) continue;
+    seen.add(person.identity);
+    people.push(person);
+  }
+  people.sort(
+    (a, b) =>
+      a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase()) ||
+      a.identity.localeCompare(b.identity),
+  );
+  return {
+    people,
+    count: people.length,
+    words: answer && answer.words ? String(answer.words) : null,
+  };
+}
+
+/** The propose request for a picked person: the unchanged road's
+ *  own shape ({recipient_identity, proposer_label} — see
+ *  core/src/routes/kin.rs), the identity taken from the pick, never
+ *  typed. An empty label falls back to the person's name, the old
+ *  form's own fallback. */
+function kinProposeRequest(person, label) {
+  const identity = String((person && person.identity) || "");
+  const fallback = person
+    ? String(person.displayName || person.name || identity.split(".")[0])
+    : "";
+  return {
+    recipient_identity: identity,
+    proposer_label: String(label || "").trim() || fallback,
+  };
+}
+
 /* ---------------- the faces object ---------------- */
 
 function createFaces(deps) {
@@ -404,6 +477,7 @@ if (typeof window !== "undefined") {
     backupView, meshPeersView, syncthingView,
     comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
     launcherAppView, launcherAppsView, launcherInitial, launcherSearch, launcherLaunchView,
+    kinPersonView, kinPeopleView, kinProposeRequest,
   };
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -414,5 +488,6 @@ if (typeof module !== "undefined" && module.exports) {
     backupView, meshPeersView, syncthingView,
     comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
     launcherAppView, launcherAppsView, launcherInitial, launcherSearch, launcherLaunchView,
+    kinPersonView, kinPeopleView, kinProposeRequest,
   };
 }

@@ -126,6 +126,7 @@ const state = {
   network: null,
   announce: null,
   relationships: null,
+  kinPeople: null,
   grants: null,
   delivery: null,
   trusted: null,
@@ -298,6 +299,7 @@ async function refreshAll() {
     ["network", "/network"],
     ["announce", "/protocol/announce"],
     ["relationships", "/kin/relationships"],
+    ["kinPeople", "/kin/people"],
     ["grants", "/kin/grants"],
     ["delivery", "/kin/delivery-status"],
     ["trusted", "/trusted-devices"],
@@ -2140,6 +2142,66 @@ function renderManor() {
  *  Kin management
  * ------------------------------------------------------------------ */
 
+/* The Kin picker (founder fix 2026-12-01): "Propose a relationship"
+ * offers the people this node actually knows — from the Core's
+ * /kin/people road: the accounts on this Core, the invite tree, and
+ * the Kin world already standing — as tappable cards, in plain
+ * name order. Tap a person, give them a label, send. The propose
+ * call is the unchanged road; only its input stopped being typed.
+ * A manual identity survives only as the small "Someone not listed"
+ * option under the picker. */
+const kinPickerState = { selectedIdentity: "", manualOpen: false };
+
+function renderKinPicker() {
+  if (state.errors.kinPeople) {
+    return `<div class="item-error">${escapeHtml(state.errors.kinPeople)}</div>`;
+  }
+  if (!state.kinPeople) return `<div class="loader">Loading…</div>`;
+  const view = FacesLib.kinPeopleView(state.kinPeople);
+  const selected =
+    view.people.find((person) => person.identity === kinPickerState.selectedIdentity) || null;
+  const cards = view.people
+    .map((person) => {
+      const standing =
+        person.relationshipState === "active" || person.relationshipState === "proposed";
+      const st = person.relationshipState
+        ? relationshipStateLabel(person.relationshipState)
+        : null;
+      const where = person.onThisNode
+        ? person.accountState === "pending"
+          ? "invited — not joined yet"
+          : "on this node"
+        : "already in your Kin world";
+      const invited = person.invitedBy ? ` · invited by ${escapeHtml(person.invitedBy)}` : "";
+      const inner = `
+          <h3><span>${escapeHtml(person.displayName)}</span>${st ? `<span class="badge ${st.tone}">${st.text}</span>` : ""}</h3>
+          <div class="person-id">${escapeHtml(person.identity)} · ${where}${invited}</div>`;
+      if (standing) {
+        return `<article class="person-card kin-person">${inner}<div class="hint">You already have a ${escapeHtml(person.relationshipState)} relationship with ${escapeHtml(person.displayName)}.</div></article>`;
+      }
+      const chosen = selected && selected.identity === person.identity;
+      return `<button type="button" class="person-card kin-person kin-pick${chosen ? " selected" : ""}" data-kin-pick="${escapeHtml(person.identity)}">${inner}<div class="hint">${chosen ? "Chosen — give them a label below and send the proposal." : "Tap to propose a relationship with this person."}</div></button>`;
+    })
+    .join("");
+  return `
+    <p class="page-sub">Choose a person you know, give them a label, and send the proposal. This list is only people on this node and people already in your Kin world — there is no discovery and there are no strangers here.</p>
+    ${view.count === 0 ? `<div class="empty">No one else is on this node yet.</div>` : `<div class="grid">${cards}</div>`}
+    <div class="card" style="margin-top:12px">
+      <form id="propose-form" data-nosubmit>
+        ${selected ? `<p class="hint">Proposing to <strong>${escapeHtml(selected.displayName)}</strong> (${escapeHtml(selected.identity)}).</p>` : `<p class="hint">Choose a person above first, then send the proposal.</p>`}
+        <div class="form-row">
+          <label for="propose-label">Your private label for this person (visible only to you and them)</label>
+          <input id="propose-label" type="text" placeholder="child, parent, friend…" autocomplete="off" />
+        </div>
+        <button class="btn primary" id="propose-submit">Send proposal</button>
+        <div class="form-note" id="propose-note"></div>
+      </form>
+      <div class="kin-manual">
+        ${kinPickerState.manualOpen ? `<div class="form-row"><label for="propose-identity">Identity of someone not listed</label><input id="propose-identity" type="text" placeholder="scarlett.macksie.com" autocomplete="off" /></div>` : `<button type="button" class="btn small" id="propose-manual-toggle">Someone not listed</button>`}
+      </div>
+    </div>`;
+}
+
 function renderKin() {
   const me = state.identity?.identity || "";
   const relationships = state.relationships || [];
@@ -2174,20 +2236,7 @@ function renderKin() {
     }
 
     <h2 class="section-title">Propose a relationship</h2>
-    <div class="card">
-      <form id="propose-form" data-nosubmit>
-        <div class="form-row">
-          <label for="propose-identity">Recipient identity</label>
-          <input id="propose-identity" type="text" placeholder="scarlett.macksie.com" autocomplete="off" />
-        </div>
-        <div class="form-row">
-          <label for="propose-label">Your private label for this person (visible only to you and them)</label>
-          <input id="propose-label" type="text" placeholder="child, parent, friend…" autocomplete="off" />
-        </div>
-        <button class="btn primary" id="propose-submit">Send proposal</button>
-        <div class="form-note" id="propose-note"></div>
-      </form>
-    </div>
+    ${renderKinPicker()}
 
     <h2 class="section-title">Relationships <span class="count">${relationships.length}</span></h2>
     ${
@@ -2574,6 +2623,28 @@ async function bindPage(page) {
   if (page === "kin") {
     document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);
     document.getElementById("propose-submit")?.addEventListener("click", proposeRelationship);
+    const rerenderKin = () => {
+      const el = document.getElementById("page");
+      if (el) {
+        el.innerHTML = renderKin();
+        bindPage("kin");
+        dp0AfterRender("kin");
+      }
+    };
+    document.querySelectorAll("[data-kin-pick]").forEach((card) => {
+      card.addEventListener("click", () => {
+        kinPickerState.selectedIdentity = card.dataset.kinPick;
+        kinPickerState.manualOpen = false;
+        rerenderKin();
+        document.getElementById("propose-label")?.focus();
+      });
+    });
+    document.getElementById("propose-manual-toggle")?.addEventListener("click", () => {
+      kinPickerState.manualOpen = true;
+      kinPickerState.selectedIdentity = "";
+      rerenderKin();
+      document.getElementById("propose-identity")?.focus();
+    });
   }
   if (page === "portrait") {
     bindLibraryFace();
@@ -2799,24 +2870,33 @@ async function proposeRelationship(e) {
   e?.preventDefault();
   const btn = document.getElementById("propose-submit");
   const note = document.getElementById("propose-note");
-  const identity = document.getElementById("propose-identity").value.trim();
-  const label = document.getElementById("propose-label").value.trim();
+  const manual = document.getElementById("propose-identity")?.value.trim() || "";
+  const view = state.kinPeople ? FacesLib.kinPeopleView(state.kinPeople) : { people: [] };
+  const picked =
+    view.people.find((person) => person.identity === kinPickerState.selectedIdentity) || null;
+  const identity = manual || (picked ? picked.identity : "");
+  const label = document.getElementById("propose-label")?.value.trim() || "";
   if (!identity) {
     note.className = "form-note err";
-    note.textContent = "A recipient identity is required.";
+    note.textContent = "Choose a person above first \u2014 or use \u201cSomeone not listed\u201d.";
     return;
   }
   btn.disabled = true;
   note.className = "form-note";
   note.textContent = "Signing and sending…";
   try {
-    const r = await apiPost("/kin/relationships", {
-      recipient_identity: identity,
-      proposer_label: label || identity.split(".")[0],
-    });
+    const r = await apiPost(
+      "/kin/relationships",
+      FacesLib.kinProposeRequest(
+        picked && !manual ? picked : { identity, displayName: identity.split(".")[0] },
+        label,
+      ),
+    );
     const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "local" ? "recorded locally." : "queued — waiting for their Core to come online.";
     note.className = "form-note ok";
     note.textContent = `Proposal sent; ${d}`;
+    kinPickerState.selectedIdentity = "";
+    kinPickerState.manualOpen = false;
     refreshAll();
   } catch (err) {
     note.className = "form-note err";

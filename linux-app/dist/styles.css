@@ -736,6 +736,29 @@ textarea {
   word-break: break-all;
 }
 
+/* ---------- kin people picker ---------- */
+
+button.kin-pick {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+
+button.kin-pick:hover {
+  border-color: var(--gold-dim);
+}
+
+button.kin-pick.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.kin-manual {
+  margin-top: 10px;
+}
+
 /* ---------- person card ---------- */
 
 .person-card {
