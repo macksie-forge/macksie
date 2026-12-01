@@ -8,6 +8,15 @@
 //! request down the tunnel and pairs the Core's response back to the
 //! waiting phone.
 //!
+//! One person may hold several machines. A person's config entry
+//! lists one credential hash per machine they run a Core on; the
+//! relay keeps one tunnel per *machine* (keyed by the credential
+//! hash that machine presented), never just one per person. A phone
+//! request with no machine address goes to the home Core exactly as
+//! it always has; a request addressed `/m/<credential-hash>/…` goes
+//! to that one machine's tunnel, with the address prefix stripped
+//! before the request is forwarded.
+//!
 //! The door owns no authentication and no data:
 //!
 //! - Every credential (activation codes, session tokens, device keys)
@@ -82,8 +91,15 @@ struct DoorConfig {
     /// single connected tunnel — and refuses to guess if there are two.
     #[serde(default)]
     home_core: Option<String>,
-    /// core_id -> SHA-256 of the Core's tunnel credential, hex.
-    cores: HashMap<String, String>,
+    /// core_id (a person's name) -> the SHA-256 hashes of that
+    /// person's Core tunnel credentials, hex — one per machine.
+    /// Two shapes load, so configs written before multi-machine
+    /// support keep working unchanged: a single hash as a bare
+    /// string (one machine), or a list of hashes (several machines,
+    /// in order — the first is the person's default machine, the
+    /// one unaddressed traffic reaches when this person is the
+    /// `home_core`).
+    cores: HashMap<String, CredentialSet>,
     /// PEM file paths for wrapping the tunnel listener in TLS. Both
     /// set: the tunnel accepts only TLS connections (the production
     /// posture — the credential hello still runs inside the TLS).
@@ -94,6 +110,66 @@ struct DoorConfig {
     tunnel_tls_cert: Option<String>,
     #[serde(default)]
     tunnel_tls_key: Option<String>,
+}
+
+/// The credential hashes one person holds — one per machine. The
+/// untagged shape is the backward-compatibility contract: a bare
+/// string (the original single-machine form) and a list of strings
+/// (the multi-machine form) both parse, and mean the same list.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum CredentialSet {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl CredentialSet {
+    /// The person's credential hashes, in config order, normalized
+    /// to lowercase hex with no stray whitespace.
+    fn fingerprints(&self) -> Vec<String> {
+        let raw: Vec<&str> = match self {
+            CredentialSet::One(hash) => vec![hash.as_str()],
+            CredentialSet::Many(hashes) => hashes.iter().map(String::as_str).collect(),
+        };
+        raw.iter()
+            .map(|hash| hash.trim().to_ascii_lowercase())
+            .collect()
+    }
+}
+
+impl DoorConfig {
+    /// Every credential hash provisioned for `core_id`, in config
+    /// order — the first is the person's default machine.
+    fn fingerprints_for(&self, core_id: &str) -> Option<Vec<String>> {
+        self.cores.get(core_id).map(|set| set.fingerprints())
+    }
+
+    /// The fingerprint of the machine a presented credential belongs
+    /// to, when it matches one of the person's provisioned hashes.
+    /// The matched hash *is* the machine's identity at the relay:
+    /// it keys the tunnel and addresses routed requests.
+    fn machine_for_credential(&self, core_id: &str, presented: &str) -> Option<String> {
+        self.fingerprints_for(core_id)?
+            .into_iter()
+            .find(|hash| credential_matches(presented, hash))
+    }
+}
+
+/// Splits a machine address off the front of a request path.
+/// `/m/<credential-hash>/rest…` yields the hash and `/rest…`
+/// (a bare `/m/<hash>` yields `/`); any other path yields `None`.
+/// Pure string work so the addressing rule is testable without a
+/// running door.
+fn split_machine_address(path: &str) -> Option<(String, String)> {
+    let rest = path.strip_prefix("/m/")?;
+    let (machine, remainder) = match rest.find('/') {
+        Some(index) => (&rest[..index], &rest[index..]),
+        None => (rest, "/"),
+    };
+    if machine.is_empty() {
+        return None;
+    }
+    Some((machine.to_ascii_lowercase(), remainder.to_string()))
 }
 
 /// One message on the tunnel. The JSON shape is the contract; both
@@ -181,8 +257,20 @@ fn is_hop_by_hop(name: &str) -> bool {
 
 struct Tunnel {
     core_id: String,
+    /// The credential hash this machine presented — its identity at
+    /// the relay. One person may hold several tunnels at once, one
+    /// per machine, told apart by this hash alone.
+    machine: String,
     outbound: mpsc::Sender<Frame>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Frame>>>,
+}
+
+impl Tunnel {
+    /// The registry key for this tunnel: person + machine, so two
+    /// machines of one person never collide.
+    fn key(&self) -> String {
+        format!("{}\n{}", self.core_id, self.machine)
+    }
 }
 
 struct DoorState {
@@ -192,16 +280,34 @@ struct DoorState {
 }
 
 impl DoorState {
-    /// The tunnel requests should flow down right now, if any.
+    /// The tunnel unaddressed requests should flow down right now,
+    /// if any: the home Core person's *default* machine — the first
+    /// credential hash in their config entry. When no home is
+    /// named, the door forwards to the single connected tunnel and
+    /// refuses to guess if there are several.
     fn target_tunnel(&self) -> Option<Arc<Tunnel>> {
         let tunnels = self.tunnels.lock().expect("tunnel registry poisoned");
         if let Some(home) = &self.config.home_core {
-            return tunnels.get(home).cloned();
+            let default_machine = self.config.fingerprints_for(home)?.into_iter().next()?;
+            return tunnels
+                .values()
+                .find(|tunnel| tunnel.core_id == *home && tunnel.machine == default_machine)
+                .cloned();
         }
         if tunnels.len() == 1 {
             return tunnels.values().next().cloned();
         }
         None
+    }
+
+    /// The tunnel of the one machine a request is addressed to, by
+    /// its credential hash, whichever person it belongs to.
+    fn tunnel_for_machine(&self, machine: &str) -> Option<Arc<Tunnel>> {
+        let tunnels = self.tunnels.lock().expect("tunnel registry poisoned");
+        tunnels
+            .values()
+            .find(|tunnel| tunnel.machine == machine)
+            .cloned()
     }
 }
 
@@ -360,16 +466,39 @@ async fn forward(State(state): State<Arc<DoorState>>, request: Request) -> Respo
 }
 
 async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
-    let Some(tunnel) = state.target_tunnel() else {
-        return away();
-    };
-
     let (parts, body) = request.into_parts();
-    let path = parts
+    let raw_path = parts
         .uri
         .path_and_query()
         .map(|value| value.as_str().to_string())
         .unwrap_or_else(|| parts.uri.path().to_string());
+    // A request may address one machine: /m/<credential-hash>/…
+    // The prefix is the relay's alone — it is stripped here and the
+    // Core sees the plain path, exactly as an unaddressed request.
+    // An addressed request whose machine has no tunnel is away,
+    // never silently delivered to a different machine.
+    let (path_only, query) = match raw_path.split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (raw_path.as_str(), None),
+    };
+    let (tunnel, path) = match split_machine_address(path_only) {
+        Some((machine, remainder)) => {
+            let Some(tunnel) = state.tunnel_for_machine(&machine) else {
+                return away();
+            };
+            let path = match query {
+                Some(query) => format!("{remainder}?{query}"),
+                None => remainder,
+            };
+            (tunnel, path)
+        }
+        None => {
+            let Some(tunnel) = state.target_tunnel() else {
+                return away();
+            };
+            (tunnel, raw_path)
+        }
+    };
     let headers: Vec<(String, String)> = parts
         .headers
         .iter()
@@ -467,7 +596,7 @@ where
         .await;
         return;
     };
-    let Some(expected) = state.config.cores.get(&core_id) else {
+    if state.config.cores.get(&core_id).is_none() {
         let _ = write_frame(
             &mut writer,
             &Frame::Error {
@@ -478,7 +607,11 @@ where
         eprintln!("door: tunnel refused for unknown core {core_id}");
         return;
     };
-    if !credential_matches(&credential, expected) {
+    // The presented credential names the machine: whichever of the
+    // person's provisioned hashes it matches is this tunnel's
+    // machine identity. Another machine of the same person, holding
+    // a different credential, is a different tunnel — not a rival.
+    let Some(machine) = state.config.machine_for_credential(&core_id, &credential) else {
         let _ = write_frame(
             &mut writer,
             &Frame::Error {
@@ -488,26 +621,29 @@ where
         .await;
         eprintln!("door: tunnel refused for core {core_id}: bad credential");
         return;
-    }
+    };
 
     let (outbound_tx, mut outbound_rx) = mpsc::channel::<Frame>(256);
     let tunnel = Arc::new(Tunnel {
         core_id: core_id.clone(),
+        machine: machine.clone(),
         outbound: outbound_tx,
         pending: Mutex::new(HashMap::new()),
     });
     let duplicate = {
         let mut tunnels = state.tunnels.lock().expect("tunnel registry poisoned");
-        if tunnels.contains_key(&core_id) {
+        if tunnels.contains_key(&tunnel.key()) {
             true
         } else {
-            tunnels.insert(core_id.clone(), tunnel.clone());
+            tunnels.insert(tunnel.key(), tunnel.clone());
             false
         }
     };
     if duplicate {
-        // One live tunnel per Core: a second is refused, never
-        // allowed to displace the first.
+        // One live tunnel per machine: a second connection from the
+        // same machine is refused, never allowed to displace the
+        // first. (A *different* machine of the same person is fine
+        // and lands above, under its own key.)
         let _ = write_frame(
             &mut writer,
             &Frame::Error {
@@ -515,14 +651,14 @@ where
             },
         )
         .await;
-        eprintln!("door: second tunnel refused for core {core_id}");
+        eprintln!("door: second tunnel refused for core {core_id} machine {machine:.8}");
         return;
     }
     if write_frame(&mut writer, &Frame::Welcome).await.is_err() {
         unregister(&state, &tunnel);
         return;
     }
-    eprintln!("door: tunnel up for core {core_id}");
+    eprintln!("door: tunnel up for core {core_id} machine {machine:.8}");
 
     // The writer task owns the write half from here.
     let writer_task = tokio::spawn(async move {
@@ -587,17 +723,17 @@ where
     unregister(&state, &tunnel);
     writer_task.abort();
     reader_task.abort();
-    eprintln!("door: tunnel down for core {core_id}");
+    eprintln!("door: tunnel down for core {core_id} machine {:.8}", tunnel.machine);
 }
 
 fn unregister(state: &DoorState, tunnel: &Arc<Tunnel>) {
     {
         let mut tunnels = state.tunnels.lock().expect("tunnel registry poisoned");
         if tunnels
-            .get(&tunnel.core_id)
+            .get(&tunnel.key())
             .is_some_and(|current| Arc::ptr_eq(current, tunnel))
         {
-            tunnels.remove(&tunnel.core_id);
+            tunnels.remove(&tunnel.key());
         }
     }
     // Fail every in-flight request: dropping the senders is what a
@@ -907,6 +1043,136 @@ pvhEAhgbHmlf992qxeBrNmc7
                 version: 1,
             })
         );
+    }
+
+    fn hash_of(presented: &str) -> String {
+        Sha256::digest(presented.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    #[test]
+    fn config_loads_the_single_and_list_shapes_alike() {
+        // The pre-multi-machine shape: one bare hash per person.
+        let legacy: DoorConfig = serde_json::from_str(
+            r#"{"tunnel_listen":"127.0.0.1:0","http_listen":"127.0.0.1:0",
+                "cores":{"person.example":"abcd"}}"#,
+        )
+        .expect("legacy config parses");
+        assert_eq!(
+            legacy.fingerprints_for("person.example"),
+            Some(vec!["abcd".to_string()])
+        );
+        // The multi-machine shape: a list, order preserved — the
+        // first entry is the person's default machine.
+        let multi: DoorConfig = serde_json::from_str(
+            r#"{"tunnel_listen":"127.0.0.1:0","http_listen":"127.0.0.1:0",
+                "cores":{"person.example":["ABCD","ef01"]}}"#,
+        )
+        .expect("multi config parses");
+        assert_eq!(
+            multi.fingerprints_for("person.example"),
+            Some(vec!["abcd".to_string(), "ef01".to_string()])
+        );
+        assert_eq!(multi.fingerprints_for("nobody.example"), None);
+    }
+
+    #[test]
+    fn a_persons_machines_are_told_apart_by_their_credentials() {
+        let config: DoorConfig = serde_json::from_str(&format!(
+            r#"{{"tunnel_listen":"127.0.0.1:0","http_listen":"127.0.0.1:0",
+                "cores":{{"person.example":["{}","{}"]}}}}"#,
+            hash_of("machine one"),
+            hash_of("machine two"),
+        ))
+        .expect("config parses");
+        assert_eq!(
+            config.machine_for_credential("person.example", "machine one"),
+            Some(hash_of("machine one"))
+        );
+        assert_eq!(
+            config.machine_for_credential("person.example", "machine two"),
+            Some(hash_of("machine two"))
+        );
+        assert_eq!(
+            config.machine_for_credential("person.example", "machine three"),
+            None
+        );
+        assert_eq!(
+            config.machine_for_credential("nobody.example", "machine one"),
+            None
+        );
+    }
+
+    #[test]
+    fn machine_addresses_split_off_the_path() {
+        assert_eq!(
+            split_machine_address("/m/deadbeef/api/v1/health"),
+            Some(("deadbeef".to_string(), "/api/v1/health".to_string()))
+        );
+        assert_eq!(
+            split_machine_address("/m/DEADBEEF"),
+            Some(("deadbeef".to_string(), "/".to_string()))
+        );
+        assert_eq!(split_machine_address("/api/v1/health"), None);
+        assert_eq!(split_machine_address("/m/"), None);
+        assert_eq!(split_machine_address("/m"), None);
+    }
+
+    #[test]
+    fn default_route_is_the_home_persons_first_machine_only() {
+        let first = hash_of("machine one");
+        let second = hash_of("machine two");
+        let config: DoorConfig = serde_json::from_str(&format!(
+            r#"{{"tunnel_listen":"127.0.0.1:0","http_listen":"127.0.0.1:0",
+                "home_core":"person.example",
+                "cores":{{"person.example":["{first}","{second}"]}}}}"#,
+        ))
+        .expect("config parses");
+        let state = DoorState {
+            config,
+            tunnels: Mutex::new(HashMap::new()),
+            next_id: AtomicU64::new(1),
+        };
+        let make_tunnel = |machine: &str| {
+            let (outbound, _rx) = mpsc::channel::<Frame>(1);
+            Arc::new(Tunnel {
+                core_id: "person.example".to_string(),
+                machine: machine.to_string(),
+                outbound,
+                pending: Mutex::new(HashMap::new()),
+            })
+        };
+        // Only the second machine is up: unaddressed traffic must
+        // NOT spill onto it — the default is the first machine.
+        let two = make_tunnel(&second);
+        state
+            .tunnels
+            .lock()
+            .expect("registry")
+            .insert(two.key(), two.clone());
+        assert!(state.target_tunnel().is_none());
+        assert!(Arc::ptr_eq(
+            &state.tunnel_for_machine(&second).expect("addressed"),
+            &two
+        ));
+        // The first machine comes up: it becomes the default, and
+        // both stay individually addressable.
+        let one = make_tunnel(&first);
+        state
+            .tunnels
+            .lock()
+            .expect("registry")
+            .insert(one.key(), one.clone());
+        assert!(Arc::ptr_eq(
+            &state.target_tunnel().expect("default"),
+            &one
+        ));
+        assert!(Arc::ptr_eq(
+            &state.tunnel_for_machine(&first).expect("addressed first"),
+            &one
+        ));
     }
 
     #[test]
