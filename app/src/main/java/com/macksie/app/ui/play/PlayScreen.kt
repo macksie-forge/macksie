@@ -45,6 +45,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.macksie.app.play.PlayEntry
+import com.macksie.app.ui.theme.ErrorRed
+import com.macksie.app.ui.theme.GoldPale
+import com.macksie.app.ui.theme.OnAccent
+import com.macksie.app.ui.theme.Ink
+import com.macksie.app.ui.theme.LineTone
+import com.macksie.app.ui.theme.Success
+import com.macksie.app.ui.theme.SurfaceTone
+import com.macksie.app.ui.theme.TextPrimary
+import com.macksie.app.ui.theme.TextSecondary
+import com.macksie.app.ui.theme.TextTertiary
 import com.macksie.app.play.PlayRepository
 import com.macksie.app.play.PlaySystem
 import com.macksie.app.play.TrayItem
@@ -54,19 +64,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// The Play room's private palette, re-pointed at the modern
-// system (2026-11-30 reimagination — files/DESIGN-APP.md): the
-// same neutral ink/surface/text tones and the one mint accent
-// as the app-wide theme.
-private val PlayBg = Color(0xFF0B0B0D)
-private val PlayPanel = Color(0xFF151518)
-private val PlayPanelDim = Color(0xFF101013)
-private val GoldPale = Color(0xFF8CF2DC)
-private val Bone = Color(0xFFF5F5F4)
-private val Muted = Color(0xFFA3A3AD)
-private val DimText = Color(0xFF63636D)
-private val Line = Color(0xFF2A2A31)
-private val GoodGreen = Color(0xFF2FD6B5)
+// The Play room wears the app-wide Midnight Garden theme tokens
+// (ui/theme/Theme.kt) — its old private duplicate palette is gone
+// (2026-12-01 convergence): Ink was Ink, SurfaceTone was
+// SurfaceTone, Ink was the ground Ink, GoldPale is the
+// theme handle, TextPrimary/TextSecondary/TextTertiary were the three text tones,
+// LineTone was LineTone, and Success is the theme's Success token.
 
 private sealed interface PlayView {
     data object Shelves : PlayView
@@ -175,7 +178,7 @@ fun PlayScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PlayBg)
+            .background(Ink)
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(
@@ -221,7 +224,7 @@ fun PlayScreen(
                         is PlayView.Game -> v.entry.title
                         PlayView.Tray -> "The doorstep tray"
                     },
-                    color = Muted,
+                    color = TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -244,18 +247,18 @@ fun PlayScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(PlayPanel)
+                    .background(SurfaceTone)
                     .padding(12.dp),
             ) {
                 Column {
-                    Text("Carrying your game to the shelf…", color = Bone, fontSize = 13.sp)
+                    Text("Carrying your game to the shelf…", color = TextPrimary, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Line),
+                            .background(LineTone),
                     ) {
                         Box(
                             modifier = Modifier
@@ -264,7 +267,7 @@ fun PlayScreen(
                                 .background(GoldPale),
                         )
                     }
-                    Text("$sent of $total", color = Muted, fontSize = 11.sp)
+                    Text("$sent of $total", color = TextSecondary, fontSize = 11.sp)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -273,7 +276,7 @@ fun PlayScreen(
         notice?.let {
             Text(
                 text = it,
-                color = GoodGreen,
+                color = Success,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
@@ -281,7 +284,7 @@ fun PlayScreen(
         error?.let {
             Text(
                 text = it,
-                color = Color(0xFFE5484D),
+                color = ErrorRed,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
@@ -354,8 +357,8 @@ private fun PlayHeaderButton(label: String, onClick: () -> Unit) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, Line, RoundedCornerShape(8.dp))
-            .background(PlayPanel)
+            .border(1.dp, LineTone, RoundedCornerShape(8.dp))
+            .background(SurfaceTone)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
     )
@@ -367,11 +370,11 @@ private fun ShelvesGrid(
     onOpen: (PlaySystem) -> Unit,
 ) {
     when {
-        systems == null -> Text("Opening the shelves…", color = Muted, fontSize = 14.sp)
+        systems == null -> Text("Opening the shelves…", color = TextSecondary, fontSize = 14.sp)
         systems.isEmpty() -> Column {
             Text(
                 "No shelves stand on this desk yet.",
-                color = Bone,
+                color = TextPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -380,7 +383,7 @@ private fun ShelvesGrid(
                 "This desk keeps no game library the Arcade can read — " +
                     "or its games live somewhere the librarian has not been told of. " +
                     "Add a game with ⤒ ADD and its shelf will be raised.",
-                color = Muted,
+                color = TextSecondary,
                 fontSize = 13.sp,
             )
         }
@@ -396,14 +399,14 @@ private fun ShelvesGrid(
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (allDim) PlayPanelDim else PlayPanel)
-                        .border(1.dp, Line, RoundedCornerShape(10.dp))
+                        .background(if (allDim) Ink else SurfaceTone)
+                        .border(1.dp, LineTone, RoundedCornerShape(10.dp))
                         .clickable { onOpen(system) }
                         .padding(14.dp),
                 ) {
                     Text(
                         text = system.name.ifBlank { system.system },
-                        color = if (allDim) DimText else GoldPale,
+                        color = if (allDim) TextTertiary else GoldPale,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
@@ -417,7 +420,7 @@ private fun ShelvesGrid(
                             system.dim > 0 -> "${system.total} games · ${system.ready} ready · ${system.dim} dim"
                             else -> "${system.total} games · all ready"
                         },
-                        color = Muted,
+                        color = TextSecondary,
                         fontSize = 12.sp,
                     )
                 }
@@ -433,7 +436,7 @@ private fun ShelfGrid(
     onOpen: (PlayEntry) -> Unit,
 ) {
     if (entries.isEmpty()) {
-        Text("This shelf stands empty.", color = Muted, fontSize = 14.sp)
+        Text("This shelf stands empty.", color = TextSecondary, fontSize = 14.sp)
         return
     }
     LazyVerticalGrid(
@@ -457,7 +460,7 @@ private fun ShelfGrid(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = entry.title,
-                    color = if (entry.ready) Bone else DimText,
+                    color = if (entry.ready) TextPrimary else TextTertiary,
                     fontSize = 11.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -465,7 +468,7 @@ private fun ShelfGrid(
                 if (!entry.ready) {
                     Text(
                         text = "dim",
-                        color = DimText,
+                        color = TextTertiary,
                         fontSize = 10.sp,
                     )
                 }
@@ -486,8 +489,8 @@ private fun EntryArt(
     }
     Box(
         modifier = modifier
-            .background(if (entry.ready) PlayPanel else PlayPanelDim)
-            .border(1.dp, Line, RoundedCornerShape(8.dp)),
+            .background(if (entry.ready) SurfaceTone else Ink)
+            .border(1.dp, LineTone, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center,
     ) {
         val art = bitmap
@@ -501,7 +504,7 @@ private fun EntryArt(
         } else {
             Text(
                 text = entry.title.take(2).uppercase(),
-                color = if (entry.ready) GoldPale else DimText,
+                color = if (entry.ready) GoldPale else TextTertiary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -534,7 +537,7 @@ private fun GameSheet(
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = entry.title,
-            color = Bone,
+            color = TextPrimary,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -544,7 +547,7 @@ private fun GameSheet(
             Text(
                 text = "Last played $whenText" +
                     (entry.playCount?.let { " · played $it times" } ?: ""),
-                color = Muted,
+                color = TextSecondary,
                 fontSize = 12.sp,
             )
         }
@@ -571,7 +574,7 @@ private fun GameSheet(
             ) {
                 Text(
                     text = if (launching) "SPEAKING TO THE DESK…" else "▶  PLAY HERE",
-                    color = Color(0xFF03211B),
+                    color = OnAccent,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -580,7 +583,7 @@ private fun GameSheet(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 "It opens on this desk's screen, the way RetroDECK opens it.",
-                color = Muted,
+                color = TextSecondary,
                 fontSize = 12.sp,
             )
             Spacer(modifier = Modifier.height(18.dp))
@@ -588,8 +591,8 @@ private fun GameSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(PlayPanel)
-                    .border(1.dp, Line, RoundedCornerShape(10.dp))
+                    .background(SurfaceTone)
+                    .border(1.dp, LineTone, RoundedCornerShape(10.dp))
                     .padding(14.dp),
             ) {
                 Text("PLAY IT STREAMED", color = GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -598,7 +601,7 @@ private fun GameSheet(
                     "Open Moonlight, choose this desk, and step into its Desktop or " +
                         "RetroDECK — the game runs there and its picture rides to your phone. " +
                         "One tap inside the Arcade itself is a later carving.",
-                    color = Muted,
+                    color = TextSecondary,
                     fontSize = 12.sp,
                 )
             }
@@ -607,15 +610,15 @@ private fun GameSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(PlayPanelDim)
-                    .border(1.dp, Line, RoundedCornerShape(10.dp))
+                    .background(Ink)
+                    .border(1.dp, LineTone, RoundedCornerShape(10.dp))
                     .padding(14.dp),
             ) {
-                Text("IT CANNOT BE PLAYED HERE — YET", color = DimText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("IT CANNOT BE PLAYED HERE — YET", color = TextTertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     entry.dimReason ?: "This desk cannot run it.",
-                    color = Muted,
+                    color = TextSecondary,
                     fontSize = 13.sp,
                 )
             }
@@ -634,7 +637,7 @@ private fun TrayList(
         Text(
             "Nothing waits in the tray. A game that cannot be shelved " +
                 "by its name alone waits here until you name its shelf.",
-            color = Muted,
+            color = TextSecondary,
             fontSize = 13.sp,
         )
         return
@@ -651,12 +654,12 @@ private fun TrayList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(PlayPanel)
-                    .border(1.dp, Line, RoundedCornerShape(10.dp))
+                    .background(SurfaceTone)
+                    .border(1.dp, LineTone, RoundedCornerShape(10.dp))
                     .padding(12.dp),
             ) {
-                Text(item.filename, color = Bone, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(item.reason, color = Muted, fontSize = 12.sp)
+                Text(item.filename, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(item.reason, color = TextSecondary, fontSize = 12.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlayHeaderButton(label = "NAME ITS SHELF") { picking = !picking }

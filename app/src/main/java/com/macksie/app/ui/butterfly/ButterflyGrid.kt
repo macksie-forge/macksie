@@ -19,6 +19,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import com.macksie.app.ui.theme.Brass
+import com.macksie.app.ui.theme.WingSky
+import com.macksie.app.ui.theme.WingRose
+import com.macksie.app.ui.theme.OnAccent
+import com.macksie.app.ui.theme.Accent
 import com.macksie.app.ui.theme.GlassPanel
 import com.macksie.app.ui.theme.GlassVioletTop
 import com.macksie.app.ui.theme.GoldBright
@@ -446,9 +450,6 @@ internal fun DrawScope.drawCentreSigil(
 // (icon-master/macksie-icon.svg, viewBox 108; the butterfly spans
 // x 18..90, y 24..82, heart at 54,53). Used at one place only —
 // space 22, her home in the lattice.
-private val IconTeal = Color(0xFF34F5C5)
-private val IconSky = Color(0xFF57C8FF)
-private val IconViolet = Color(0xFF9D6BFF)
 
 internal fun DrawScope.drawIconButterfly(
     centre: Offset,
@@ -460,10 +461,12 @@ internal fun DrawScope.drawIconButterfly(
     fun px(x: Float) = centre.x + (x - 54f) * k
     fun py(y: Float) = centre.y + (y - 53f) * k
 
+    // The wings wear the Garden's wing family (2026-12-01
+    // convergence): sky -> iris -> rose, the theme's own stops.
     val wingBrush = Brush.linearGradient(
-        0f to IconTeal.copy(alpha = alpha),
-        0.55f to IconSky.copy(alpha = alpha),
-        1f to IconViolet.copy(alpha = alpha),
+        0f to WingSky.copy(alpha = alpha),
+        0.55f to Accent.copy(alpha = alpha),
+        1f to WingRose.copy(alpha = alpha),
         start = Offset(px(22f), py(22f)),
         end = Offset(px(86f), py(86f)),
     )
@@ -523,7 +526,7 @@ internal fun DrawScope.drawIconButterfly(
         center = Offset(px(71f), py(26f)),
     )
 
-    // Body, pale gold; the three eyes in ink.
+    // Body, pale iris; the three eyes in ink.
     val body = Path().apply {
         moveTo(px(54f), py(42f))
         cubicTo(px(56.5f), py(42f), px(57.5f), py(48f), px(57.5f), py(58f))
@@ -533,7 +536,7 @@ internal fun DrawScope.drawIconButterfly(
         close()
     }
     drawPath(path = body, color = GoldPale.copy(alpha = alpha))
-    val ink = Color(0xFF1B0B33).copy(alpha = alpha)
+    val ink = OnAccent.copy(alpha = alpha)
     drawCircle(color = ink, radius = 1.7f * k, center = Offset(px(54f), py(46.5f)))
     drawCircle(color = ink, radius = 1.25f * k, center = Offset(px(50f), py(48.5f)))
     drawCircle(color = ink, radius = 1.25f * k, center = Offset(px(58f), py(48.5f)))
