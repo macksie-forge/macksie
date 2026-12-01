@@ -29,13 +29,15 @@
 //! the guards raise the cost of farming; no stronger claim is
 //! made anywhere here.
 //!
-//! THE DAY BAND'S THIRD KEY (§7): in B1's two-person world the
-//! independent-witness rule is exercised in its honest small
-//! form — the third key is the other member of the pair, or a
-//! named witness carried on the close — and the act's record
-//! LABELS which form it took (`third_key_form`: "pair" or
-//! "named_witness"). A named witness who is a member in their
-//! own right, and not one of the pair, mints the witness's 3.
+//! THE THIRD KEY (§3.2, §7): a true independent witness stands
+//! on any band's close when a party names one — the third key
+//! is a named witness carried on the close — and the act's
+//! record LABELS which form it took (`third_key_form`: "pair"
+//! or "named_witness"). The pair form remains the Day band's
+//! alone: an unwitnessed Day close still needs its third key
+//! and takes it from the pair. A named witness who is a member
+//! in their own right, and not one of the pair, mints the
+//! witness's 3.
 //!
 //! SAFETY (§5): the composer refuses, in plain words and writing
 //! NOTHING, a card that carries a home address or a phone number
@@ -147,6 +149,10 @@ pub const SUSPENSION_REST_WORDS: &str =
 /// The plain words of a witness mint rested by the cluster
 /// discount (§3.5.4).
 pub const CLUSTER_REST_WORDS: &str = "Mint rested. The witnesses on this close are a closed circle; a stranger's witness counts, a circle's is rested.";
+
+pub const GIFT_ALREADY_LIT_WORDS: &str = "This gift already stands turned outward on the board.";
+pub const GIFT_NOT_LIT_WORDS: &str = "This gift is not turned outward. It is resting.";
+pub const GIFT_NO_WORDS_WORDS: &str = "This gift has no words to turn outward. The words are the answer you gave at the door.";
 
 /// The families of §2, as §2 heads them — the wire names. (The
 /// doc's §7 calls them "the ten families"; §2 heads eleven, and
@@ -408,12 +414,14 @@ pub struct Act {
     /// The close keys turned so far, in the order they turned.
     #[serde(default)]
     pub close_keys: Vec<String>,
-    /// The Day band's named witness, when the close carried one.
+    /// The named witness, when the close carried one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub witness: Option<String>,
-    /// Which form the Day band's third key took (§7): "pair"
-    /// (the other member of the pair) or "named_witness". None
-    /// until a Day act closes; always None on Errand/Task acts.
+    /// Which form the third key took (§3.2, §7): "pair"
+    /// (the other member of the pair, the Day band's alone) or
+    /// "named_witness". None until an act closes with a form:
+    /// a Day act always carries one, an Errand/Task act only
+    /// when a witness was named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub third_key_form: Option<String>,
     /// The pair's Talk thread, opened (or returned) at the
@@ -427,9 +435,9 @@ pub struct Act {
     #[serde(default)]
     pub mint_notes: Vec<MintNote>,
     /// The cluster discount's visibility (§3.5.4): whether the
-    /// witness graph around a Day close's named witness stood
+    /// witness graph around a close's named witness stood
     /// as a closed circle, counting this act. Set only when a
-    /// named member-witness stands on a Day close; None else.
+    /// named member-witness stands on a close; None else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub witness_cluster_closed: Option<bool>,
     pub created_at: u64,
@@ -531,6 +539,50 @@ pub fn pattern_json(pattern: &Pattern, act: &Act) -> Value {
     })
 }
 
+/// One standing offer-in-waiting record (§1.3, §2.4): a member's
+/// gift turned outward. Presence = the gift was lit; the EFFECTIVE
+/// state derives from the card it names.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct GiftOffer {
+    pub member: String,
+    pub gift: String,
+    pub card_id: String,
+    pub lit_at: u64,
+}
+
+fn gift_is_live(card: Option<&Card>) -> bool {
+    matches!(card.map(|c| c.state), Some(CardState::Open) | Some(CardState::Answered) | Some(CardState::Accepted))
+}
+
+pub fn gift_offer_json(offer: &GiftOffer, card: Option<&Card>) -> Value {
+    let lit = gift_is_live(card);
+    json!({
+        "gift": offer.gift,
+        "state": if lit { "lit" } else { "rested" },
+        "card": card.map(card_json),
+        "lit_at": if lit { Value::from(offer.lit_at) } else { Value::Null },
+    })
+}
+
+pub fn gift_entry_json(gift: &str, label: &str, answer: Option<&str>, reading: &(Option<GiftOffer>, Option<Card>)) -> Value {
+    let (offer, card) = reading;
+    let (state, card_v, lit_at) = match offer {
+        Some(o) => {
+            let v = gift_offer_json(o, card.as_ref());
+            (v["state"].as_str().unwrap_or("rested").to_string(), v["card"].clone(), v["lit_at"].clone())
+        }
+        None => ("rested".to_string(), Value::Null, Value::Null),
+    };
+    json!({
+        "gift": gift,
+        "label": label,
+        "answer": answer,
+        "state": state,
+        "card": card_v,
+        "lit_at": lit_at,
+    })
+}
+
 pub fn act_json(act: &Act) -> Value {
     json!({
         "id": act.id,
@@ -558,10 +610,10 @@ pub fn act_json(act: &Act) -> Value {
 /// entry): the act's own facts, the card's kind, the other
 /// party's name, and the caller's role in the act — `helper`
 /// when the caller is the act's helper, `receiver` when they
-/// receive. The Day band's witness facts ride as they stand:
+/// receive. An act's witness facts ride as they stand:
 /// `witness` is the named witness carried on a close key so
 /// far (or at the close), and `third_key_form` is set only
-/// once a Day act has closed — an open act answers null for it.
+/// once an act has closed with a form — an open act answers null for it.
 pub fn mine_json(act: &Act, kind: CardKind, caller: &str) -> Value {
     let (other, role) = if act.helper == caller {
         (act.receiver.as_str(), "helper")
@@ -952,6 +1004,8 @@ struct BenevolenceData {
     /// loads with no patterns standing.
     #[serde(default)]
     patterns: Vec<Pattern>,
+    #[serde(default)]
+    gift_offers: Vec<GiftOffer>,
 }
 
 struct BenevolenceInner {
@@ -1012,6 +1066,26 @@ fn standing_boards(data: &BenevolenceData) -> Vec<BoardRecord> {
         default_boards()
     } else {
         data.boards.clone()
+    }
+}
+
+/// Resolve a board name against the standing boards (§4.1):
+/// none named is Crestview; a standing board (folded match)
+/// lends its canonical spelling; a name no board carries yet
+/// is remembered as a birth to stand only if the card stands.
+fn resolve_board(records: &[BoardRecord], board: Option<&str>) -> AppResult<(String, Option<String>)> {
+    match board {
+        None => Ok((PLACE.to_string(), None)),
+        Some(raw) => {
+            let name = raw.trim().to_string();
+            if name.is_empty() || name.chars().count() > 80 {
+                return Err("A place's name is 1 to 80 letters.".to_string());
+            }
+            match records.iter().find(|record| fold_board(&record.name) == fold_board(&name)) {
+                Some(record) => Ok((record.name.clone(), None)),
+                None => Ok((name.clone(), Some(name))),
+            }
+        }
     }
 }
 
@@ -1154,29 +1228,14 @@ impl BenevolenceStore {
         // judged: a standing board (folded match) lends its
         // canonical spelling; an unborn board is remembered as
         // a birth to stand only if the card itself stands.
-        let (board, birth): (String, Option<String>) = match board {
-            None => (PLACE.to_string(), None),
-            Some(raw) => {
-                let name = raw.trim().to_string();
-                if name.is_empty() || name.chars().count() > 80 {
-                    return Err("A place's name is 1 to 80 letters.".to_string());
-                }
-                let records = {
-                    let inner = self
-                        .inner
-                        .lock()
-                        .map_err(|_| "Benevolence lock failed".to_string())?;
-                    standing_boards(&inner.data)
-                };
-                match records
-                    .iter()
-                    .find(|record| fold_board(&record.name) == fold_board(&name))
-                {
-                    Some(record) => (record.name.clone(), None),
-                    None => (name.clone(), Some(name)),
-                }
-            }
+        let records = {
+            let inner = self
+                .inner
+                .lock()
+                .map_err(|_| "Benevolence lock failed".to_string())?;
+            standing_boards(&inner.data)
         };
+        let (board, birth): (String, Option<String>) = resolve_board(&records, board)?;
         let kind = CardKind::parse(kind_raw)
             .ok_or_else(|| "A card is an offer or an ask.".to_string())?;
         if let Some(name) = &birth {
@@ -1247,6 +1306,103 @@ impl BenevolenceStore {
         inner.data.cards.push(card.clone());
         self.save(&inner.data)?;
         Ok(card)
+    }
+
+    pub fn gift_reading(&self, member: &str) -> AppResult<Vec<(String, Option<GiftOffer>, Option<Card>)>> {
+        let member = normalize(member);
+        let inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+        let mut out = Vec::new();
+        for gift in ["time", "talent", "treasure"] {
+            let offer = inner.data.gift_offers.iter().find(|o| o.member == member && o.gift == gift).cloned();
+            let card = offer.as_ref().and_then(|o| inner.data.cards.iter().find(|c| c.id == o.card_id).cloned());
+            out.push((gift.to_string(), offer, card));
+        }
+        Ok(out)
+    }
+
+    pub fn light_gift(&self, accounts: &AccountsStore, caller: &str, gift_raw: &str, answer: &str, board: Option<&str>, band_raw: &str, now: u64) -> AppResult<(GiftOffer, Card)> {
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let gift = parse_gift(gift_raw).ok_or_else(|| "The three gifts are time, talent, and treasure.".to_string())?;
+        let answer = answer.trim().to_string();
+        if answer.is_empty() {
+            return Err(GIFT_NO_WORDS_WORDS.to_string());
+        }
+        let band = Band::parse(band_raw).ok_or_else(|| "A card's band is errand, task, or day — your honest sizing of the act.".to_string())?;
+        // Already-lit check (preliminary read; re-checked in the write lock).
+        {
+            let inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+            if let Some(existing) = inner.data.gift_offers.iter().find(|o| o.member == caller && o.gift == gift) {
+                let card = inner.data.cards.iter().find(|c| c.id == existing.card_id);
+                if gift_is_live(card) {
+                    return Err(GIFT_ALREADY_LIT_WORDS.to_string());
+                }
+            }
+        }
+        let title: String = answer.lines().next().unwrap_or("").trim().chars().take(80).collect();
+        let words = answer.clone();
+        validate_card_text("OTHER", &title, &words)?;
+        let risky = is_risky("OTHER", &format!("{title} {words}"));
+        let records = {
+            let inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+            standing_boards(&inner.data)
+        };
+        let (board_name, birth) = resolve_board(&records, board)?;
+        let card = Card {
+            id: Uuid::new_v4().to_string(),
+            author: caller.clone(),
+            board: board_name,
+            kind: CardKind::Offer,
+            family: "OTHER".to_string(),
+            gift: gift.to_string(),
+            title,
+            words,
+            band,
+            risky,
+            state: CardState::Open,
+            expires_at: None,
+            accepted_act: None,
+            created_at: now,
+            closed_at: None,
+        };
+        let offer = GiftOffer { member: caller.clone(), gift: gift.to_string(), card_id: card.id.clone(), lit_at: now };
+        let mut inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+        // Re-check already-lit in the write lock before any mutation.
+        if let Some(existing) = inner.data.gift_offers.iter().find(|o| o.member == caller && o.gift == gift).cloned() {
+            let card_ref = inner.data.cards.iter().find(|c| c.id == existing.card_id);
+            if gift_is_live(card_ref) {
+                return Err(GIFT_ALREADY_LIT_WORDS.to_string());
+            }
+        }
+        compost_pass(&mut inner.data, now);
+        if let Some(name) = birth {
+            if inner.data.boards.is_empty() {
+                inner.data.boards = default_boards();
+            }
+            inner.data.boards.push(BoardRecord { name, place_id: None });
+        }
+        inner.data.gift_offers.retain(|o| !(o.member == caller && o.gift == gift));
+        inner.data.cards.push(card.clone());
+        inner.data.gift_offers.push(offer.clone());
+        self.save(&inner.data)?;
+        Ok((offer, card))
+    }
+
+    pub fn rest_gift(&self, accounts: &AccountsStore, caller: &str, gift_raw: &str, now: u64) -> AppResult<GiftOffer> {
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let gift = parse_gift(gift_raw).ok_or_else(|| "The three gifts are time, talent, and treasure.".to_string())?;
+        let _ = now;
+        let mut inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+        let pos = inner.data.gift_offers.iter().position(|o| o.member == caller && o.gift == gift).ok_or_else(|| GIFT_NOT_LIT_WORDS.to_string())?;
+        let removed = inner.data.gift_offers.remove(pos);
+        if let Some(card) = inner.data.cards.iter_mut().find(|c| c.id == removed.card_id) {
+            if card.state == CardState::Open {
+                card.state = CardState::Withdrawn;
+            }
+        }
+        self.save(&inner.data)?;
+        Ok(removed)
     }
 
     /// The tree id a board stands in, by the board's name:
@@ -1631,12 +1787,13 @@ impl BenevolenceStore {
     /// the kingdom's Benevolence (§3.2). Two keys for Errand and
     /// Task: the first party's call sets `close_pending_by` and
     /// mints NOTHING; the other party's call completes it. A
-    /// same-key second call completes nothing. For the Day band
-    /// the third key rides as the act records it (§7): a named
+    /// same-key second call completes nothing. A true independent
+    /// witness stands on any band's close (§3.2): a named
     /// witness carried on either party's call
-    /// (`third_key_form = "named_witness"`), or the other member
-    /// of the pair (`"pair"`) — labelled in the record either
-    /// way. On completion, in the same write as the Book entry:
+    /// (`third_key_form = "named_witness"`). The pair form
+    /// remains the Day band's alone: an unwitnessed Day close
+    /// takes its third key from the pair (`"pair"`) — labelled
+    /// in the record either way. On completion, in the same write as the Book entry:
     /// the helper mints the band, the receiver mints 3, and a
     /// named witness who is a member in their own right (and not
     /// one of the pair) mints 3.
@@ -1704,15 +1861,12 @@ impl BenevolenceStore {
                 minted: Vec::new(),
             });
         }
-        // The close completes. The Day band's third key is
-        // labelled as it stood (§7).
-        let (third_key_form, witness_name) = if act.band == Band::Day {
-            match &named_witness {
-                Some(name) => (Some("named_witness".to_string()), Some(name.clone())),
-                None => (Some("pair".to_string()), None),
-            }
-        } else {
-            (None, None)
+        // The close completes. The third key is labelled as
+        // it stood (§3.2, §7).
+        let (third_key_form, witness_name) = match &named_witness {
+            Some(name) => (Some("named_witness".to_string()), Some(name.clone())),
+            None if act.band == Band::Day => (Some("pair".to_string()), None),
+            None => (None, None),
         };
         let mut witnesses = vec![act.helper.clone(), act.receiver.clone()];
         if let Some(name) = &witness_name {
@@ -1782,11 +1936,11 @@ impl BenevolenceStore {
             None => false,
         };
         // The cluster's visibility (§3.5.4), stored on the act
-        // whenever a named member-witness stands on a Day close:
+        // whenever a named member-witness stands on a close:
         // every participant's partners INCLUDING this act stay
         // inside the trio, and at least one prior act already
         // joins two or more of the trio.
-        let witness_cluster_closed = if act.band == Band::Day {
+        let witness_cluster_closed = {
             witness_name.as_ref().map(|witness| {
                 let trio: HashSet<&str> = [
                     act.helper.as_str(),
@@ -1815,8 +1969,6 @@ impl BenevolenceStore {
                 });
                 closed_including && prior_joins
             })
-        } else {
-            None
         };
         // The week's standing sums (§3.5.3): amounts on lines
         // closed in (now - 604800, now], before this close.
@@ -3551,6 +3703,207 @@ mod tests {
             err,
             "A pattern is marked on a finished act — this one has not closed."
         );
+    }
+
+
+    #[test]
+    fn a_task_close_with_a_named_witness_mints_the_witness_three() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s, store) = store();
+        let card = offer_brakes(&store, &accounts);
+        let minted = close_out(&store, &accounts, &card, "dame", Some("sage"));
+        assert_eq!(minted.len(), 3);
+        assert_eq!(minted[0].member, "knight");
+        assert_eq!(minted[0].amount, 9);
+        assert_eq!(minted[1].member, "dame");
+        assert_eq!(minted[1].amount, 3);
+        assert_eq!(minted[2].member, "sage");
+        assert_eq!(minted[2].amount, 3);
+        assert_eq!(minted[2].role, "witness");
+        let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
+        assert_eq!(act.third_key_form.as_deref(), Some("named_witness"));
+        assert_eq!(act.witness.as_deref(), Some("sage"));
+        for line in &minted {
+            assert!(line.witnesses.contains(&"sage".to_string()), "{line:?}");
+        }
+        let book = store.book_for("knight").expect("book");
+        assert_eq!(book[0].third_key_form.as_deref(), Some("named_witness"));
+        assert_eq!(book[0].witness.as_deref(), Some("sage"));
+    }
+
+    #[test]
+    fn an_errand_close_with_witness_named_on_the_second_key_mints_three() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s, store) = store();
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100).expect("card");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
+        store.accept(&accounts, "knight", &card.id, Some(&act.id), 120).expect("accept");
+        let first = store.close_act(&accounts, &act.helper, &act.id, None, 130).expect("first key");
+        assert!(first.minted.is_empty());
+        let second = store.close_act(&accounts, &act.receiver, &act.id, Some("sage"), 140).expect("second key");
+        assert_eq!(second.minted.len(), 3);
+        assert_eq!(second.minted[0].amount, 3);
+        assert_eq!(second.minted[1].amount, 3);
+        assert_eq!(second.minted[2].member, "sage");
+        assert_eq!(second.minted[2].amount, 3);
+        assert_eq!(second.act.third_key_form.as_deref(), Some("named_witness"));
+        assert_eq!(second.act.witness.as_deref(), Some("sage"));
+    }
+
+    #[test]
+    fn an_errand_close_naming_a_pair_member_or_a_non_member_records_without_a_witness_mint() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_s, store) = store();
+        // Pair member named.
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100).expect("card");
+        let minted = close_out(&store, &accounts, &card, "dame", Some("dame"));
+        assert_eq!(minted.len(), 2);
+        let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
+        assert_eq!(act.third_key_form.as_deref(), Some("named_witness"));
+        assert_eq!(act.witness.as_deref(), Some("dame"));
+        // Non-member named.
+        let card2 = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "Another hand", "Another hand, as the card says.", "errand", None, 200).expect("card2");
+        let minted2 = close_out(&store, &accounts, &card2, "dame", Some("ghost"));
+        assert_eq!(minted2.len(), 2);
+        let act2 = store.act_by_id(&minted2[0].act_id).expect("act").expect("act");
+        assert_eq!(act2.third_key_form.as_deref(), Some("named_witness"));
+        assert_eq!(act2.witness.as_deref(), Some("ghost"));
+    }
+
+    #[test]
+    fn an_ordinary_errand_close_has_no_third_key_form() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100).expect("card");
+        let minted = close_out(&store, &accounts, &card, "dame", None);
+        assert_eq!(minted.len(), 2);
+        let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
+        assert_eq!(act.third_key_form, None);
+        assert_eq!(act.witness, None);
+    }
+
+    #[test]
+    fn the_cluster_discount_rests_a_ring_witness_on_a_task_and_counts_a_stranger() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage", "rue"]);
+        let (_s, store) = store();
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "task", Some("sage"), 10_000);
+        assert_eq!(minted.len(), 3);
+        assert_eq!(minted[2].member, "sage");
+        assert_eq!(minted[2].amount, 3, "a new witness counts");
+        assert_eq!(act.witness_cluster_closed, Some(false));
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "task", Some("sage"), 20_000);
+        assert_eq!(minted[2].member, "sage");
+        assert_eq!(minted[2].amount, 0);
+        let note = note_for(&act, "sage");
+        assert_eq!(note.rest.as_deref(), Some("cluster"));
+        assert_eq!(note.words, CLUSTER_REST_WORDS);
+        assert_eq!(act.witness_cluster_closed, Some(true));
+        close_full(&store, &accounts, "rue", "knight", "errand", None, 30_000);
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "task", Some("rue"), 40_000);
+        assert_eq!(minted[2].member, "rue");
+        assert_eq!(minted[2].amount, 3, "a stranger's witness counts");
+        assert_eq!(act.witness_cluster_closed, Some(false));
+    }
+
+    #[test]
+    fn gifts_light_rest_and_relight_stand_a_standing_offer() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "kid"]);
+        accounts.set_family("kid", true, 100).expect("mark family");
+        let (_s, store) = store();
+        let answer = "Brakes and batteries\nI can look at brakes and batteries on Saturdays.";
+        let (offer, card) = store.light_gift(&accounts, "dame", "talent", answer, None, "task", 1_000).expect("light");
+        assert_eq!(offer.member, "dame");
+        assert_eq!(offer.gift, "talent");
+        assert_eq!(offer.card_id, card.id);
+        assert_eq!(card.kind, CardKind::Offer);
+        assert_eq!(card.family, "OTHER");
+        assert_eq!(card.gift, "talent");
+        assert_eq!(card.title, "Brakes and batteries");
+        assert_eq!(card.words, answer);
+        assert_eq!(card.expires_at, None);
+        assert_eq!(card.board, "Crestview");
+        assert_eq!(card.state, CardState::Open);
+        // Reading reads lit with the card.
+        let reading = store.gift_reading("dame").expect("reading");
+        assert_eq!(reading.len(), 3);
+        assert_eq!(reading[1].0, "talent");
+        let entry = gift_entry_json("talent", "TALENT", Some(answer), &(reading[1].1.clone(), reading[1].2.clone()));
+        assert_eq!(entry["state"], "lit");
+        assert_eq!(entry["card"]["id"], card.id.as_str());
+        assert_eq!(entry["lit_at"], json!(1_000));
+        // Double-light refuses whole.
+        let err = store.light_gift(&accounts, "dame", "talent", answer, None, "task", 1_100).unwrap_err();
+        assert_eq!(err, GIFT_ALREADY_LIT_WORDS);
+        // The standing offer never composts.
+        let board = store.board_cards(PLACE, 1_000 + 40 * 86_400).expect("board");
+        let standing = board.iter().find(|c| c.id == card.id).expect("standing offer still on board");
+        assert_eq!(standing.state, CardState::Open);
+        // Rest withdraws the open card and the reading rests.
+        let removed = store.rest_gift(&accounts, "dame", "talent", 1_200).expect("rest");
+        assert_eq!(removed.card_id, card.id);
+        assert_eq!(store.card_by_id(&card.id).expect("card").expect("card").state, CardState::Withdrawn);
+        let reading = store.gift_reading("dame").expect("reading");
+        let entry = gift_entry_json("talent", "TALENT", Some(answer), &(reading[1].1.clone(), reading[1].2.clone()));
+        assert_eq!(entry["state"], "rested");
+        // Rest again refuses whole.
+        let err = store.rest_gift(&accounts, "dame", "talent", 1_300).unwrap_err();
+        assert_eq!(err, GIFT_NOT_LIT_WORDS);
+        // Light after rest stands a fresh card.
+        let (_offer2, card2) = store.light_gift(&accounts, "dame", "talent", answer, None, "task", 1_400).expect("relight");
+        assert_ne!(card2.id, card.id);
+        assert_eq!(card2.state, CardState::Open);
+        // An answer carrying a home address refuses whole and writes nothing.
+        let err = store.light_gift(&accounts, "dame", "time", "Come to 123 Main Street and help.", None, "errand", 1_500).unwrap_err();
+        assert!(err.contains("never carries a home address"), "{err}");
+        let reading = store.gift_reading("dame").expect("reading");
+        assert!(reading[0].1.is_none(), "no record written by the refusal");
+        assert!(reading[0].2.is_none());
+        // Family refusal at light and rest.
+        let err = store.light_gift(&accounts, "kid", "time", "Saturday mornings.", None, "errand", 1_600).unwrap_err();
+        assert_eq!(err, FAMILY_WORDS);
+        let err = store.rest_gift(&accounts, "kid", "time", 1_600).unwrap_err();
+        assert_eq!(err, FAMILY_WORDS);
+        // Blank words refuse.
+        let err = store.light_gift(&accounts, "dame", "treasure", "   ", None, "errand", 1_700).unwrap_err();
+        assert_eq!(err, GIFT_NO_WORDS_WORDS);
+    }
+
+    #[test]
+    fn a_legacy_store_without_gift_offers_reads_all_rested() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("benevolence.json");
+        std::fs::write(&path, r#"{"cards":[],"acts":[],"boards":[]}"#).expect("write legacy shape");
+        let store = BenevolenceStore::load_from_paths(path, dir.path().join("standing.jsonl")).expect("load");
+        let reading = store.gift_reading("knight").expect("reading");
+        assert_eq!(reading.len(), 3);
+        for (gift, offer, card) in &reading {
+            assert!(offer.is_none());
+            assert!(card.is_none());
+            let entry = gift_entry_json(gift, &gift.to_uppercase(), None, &(offer.clone(), card.clone()));
+            assert_eq!(entry["state"], "rested");
+            assert_eq!(entry["card"], Value::Null);
+            assert_eq!(entry["lit_at"], Value::Null);
+        }
+    }
+
+    #[test]
+    fn an_answered_standing_offer_reads_rested_after_close_and_relights_fresh() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let (_offer, card) = store.light_gift(&accounts, "dame", "time", "Saturday mornings, a truck", None, "errand", 1_000).expect("light");
+        let act = store.answer(&accounts, "knight", &card.id, 1_100).expect("answer");
+        store.accept(&accounts, "dame", &card.id, Some(&act.id), 1_200).expect("accept");
+        store.close_act(&accounts, &act.helper, &act.id, None, 1_300).expect("first key");
+        store.close_act(&accounts, &act.receiver, &act.id, None, 1_400).expect("second key");
+        let reading = store.gift_reading("dame").expect("reading");
+        let entry = gift_entry_json("time", "TIME", Some("Saturday mornings, a truck"), &(reading[0].1.clone(), reading[0].2.clone()));
+        assert_eq!(entry["state"], "rested", "a closed card reads rested: {entry}");
+        let (_offer2, card2) = store.light_gift(&accounts, "dame", "time", "Saturday mornings, a truck", None, "errand", 1_500).expect("relight replaces the stale record");
+        assert_ne!(card2.id, card.id);
+        let reading = store.gift_reading("dame").expect("reading");
+        assert_eq!(reading[0].1.as_ref().expect("offer").card_id, card2.id);
+        let entry = gift_entry_json("time", "TIME", Some("Saturday mornings, a truck"), &(reading[0].1.clone(), reading[0].2.clone()));
+        assert_eq!(entry["state"], "lit");
     }
 
     #[test]

@@ -1065,3 +1065,140 @@ async fn benevolence_places_expiry_patterns_over_http() {
     assert_eq!(status, 200, "{book}");
     assert_eq!(book["patterns"].as_array().expect("patterns").len(), 0);
 }
+
+#[tokio::test]
+async fn benevolence_witness_and_gifts_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let sage = seed_invitee(dir.path(), "knight", "sage", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session, no gifts.
+    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/gifts", None, None).await;
+    assert_eq!(status, 401);
+
+    // A Task walk with witness "sage" named on dame's first close key.
+    let (status, card) = call(&client, base, "POST", "/api/v1/benevolence/cards", Some(&knight), Some(json!({
+        "kind": "offer", "family": "WHEELS", "gift": "talent",
+        "title": "Brakes, batteries, alternators",
+        "words": "My driveway, your parts, Saturday.",
+        "band": "task"
+    }))).await;
+    assert_eq!(status, 200, "{card}");
+    let card_id = card["id"].as_str().expect("card id").to_string();
+    let (status, act) = call(&client, base, "POST", &format!("/api/v1/benevolence/cards/{card_id}/answer"), Some(&dame), None).await;
+    assert_eq!(status, 200, "{act}");
+    let act_id = act["id"].as_str().expect("act id").to_string();
+    let (status, _) = call(&client, base, "POST", &format!("/api/v1/benevolence/cards/{card_id}/accept"), Some(&knight), Some(json!({ "act_id": act_id }))).await;
+    assert_eq!(status, 200);
+    let (status, first) = call(&client, base, "POST", &format!("/api/v1/benevolence/acts/{act_id}/close"), Some(&dame), Some(json!({ "witness": "sage" }))).await;
+    assert_eq!(status, 200, "{first}");
+    assert_eq!(first["close_pending"], true);
+    assert_eq!(first["minted"].as_array().expect("minted").len(), 0);
+    let (status, closed) = call(&client, base, "POST", &format!("/api/v1/benevolence/acts/{act_id}/close"), Some(&knight), None).await;
+    assert_eq!(status, 200, "{closed}");
+    let minted = closed["minted"].as_array().expect("minted");
+    assert_eq!(minted.len(), 3, "{closed}");
+    assert_eq!(minted[0]["member"], "knight");
+    assert_eq!(minted[0]["amount"], 9);
+    assert_eq!(minted[0]["role"], "helper");
+    assert_eq!(minted[1]["member"], "dame");
+    assert_eq!(minted[1]["amount"], 3);
+    assert_eq!(minted[2]["member"], "sage");
+    assert_eq!(minted[2]["amount"], 3);
+    assert_eq!(minted[2]["role"], "witness");
+    assert_eq!(closed["act"]["third_key_form"], "named_witness");
+    assert_eq!(closed["act"]["witness"], "sage");
+    // The Book shows it.
+    let (status, book) = call(&client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&knight), None).await;
+    assert_eq!(status, 200, "{book}");
+    let book_act = book["acts"].as_array().expect("acts").iter().find(|a| a["id"] == act_id).expect("act in book");
+    assert_eq!(book_act["third_key_form"], "named_witness");
+    assert_eq!(book_act["witness"], "sage");
+
+    // An Errand walk with NO witness: no third key form, exactly 2 lines.
+    let closed_errand = close_errand_over_http(&client, base, &knight, &dame).await;
+    assert_eq!(closed_errand["act"]["third_key_form"], Value::Null, "{closed_errand}");
+    assert_eq!(closed_errand["minted"].as_array().expect("minted").len(), 2);
+
+    // Gifts: knight plants seeds for dame; dame answers all three in text.
+    let (status, planted) = call(&client, base, "POST", "/api/v1/seeds/plant", Some(&knight), Some(json!({
+        "invitee": "dame",
+        "seeds": [
+            { "gift": "time", "declaration": "My Saturdays.", "question": "What time is yours?" },
+            { "gift": "talent", "declaration": "My hands.", "question": "What talent is yours?" },
+            { "gift": "treasure", "declaration": "My truck.", "question": "What treasure is yours?" }
+        ]
+    }))).await;
+    assert_eq!(status, 200, "{planted}");
+    let bodies = ["Saturday mornings, a truck and a strong back", "Brakes and batteries on Saturdays", "A ladder and a spare mower"];
+    let seeds = planted["seeds"].as_array().expect("seeds").clone();
+    assert_eq!(seeds.len(), 3, "{planted}");
+    for (seed, body) in seeds.iter().zip(bodies.iter()) {
+        let seed_id = seed["seed_id"].as_str().expect("seed id");
+        let (status, answered) = call(&client, base, "POST", &format!("/api/v1/seeds/{seed_id}/answer"), Some(&dame), Some(json!({ "kind": "text", "body": body }))).await;
+        assert_eq!(status, 200, "{answered}");
+    }
+
+    // GET gifts as dame: her answers, all rested, no cards.
+    let (status, gifts) = call(&client, base, "GET", "/api/v1/benevolence/gifts", Some(&dame), None).await;
+    assert_eq!(status, 200, "{gifts}");
+    assert_eq!(gifts["member"], "dame");
+    let entries = gifts["gifts"].as_array().expect("gifts");
+    assert_eq!(entries.len(), 3, "{gifts}");
+    for (entry, body) in entries.iter().zip(bodies.iter()) {
+        assert_eq!(entry["answer"], *body, "{entry}");
+        assert_eq!(entry["state"], "rested", "{entry}");
+        assert_eq!(entry["card"], Value::Null, "{entry}");
+    }
+
+    // Light talent.
+    let (status, lit) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/light", Some(&dame), Some(json!({ "band": "task" }))).await;
+    assert_eq!(status, 200, "{lit}");
+    assert_eq!(lit["gift"], "talent");
+    assert_eq!(lit["state"], "lit");
+    assert_eq!(lit["card"]["family"], "OTHER");
+    assert_eq!(lit["card"]["gift"], "talent");
+    assert_eq!(lit["card"]["expires_at"], Value::Null);
+    let lit_card_id = lit["card"]["id"].as_str().expect("lit card id").to_string();
+
+    // The standing card stands open on the Crestview board.
+    let (status, board) = call(&client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None).await;
+    assert_eq!(status, 200, "{board}");
+    let standing_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == lit_card_id).expect("standing card on board");
+    assert_eq!(standing_card["state"], "open");
+
+    // Light again refuses whole.
+    let (status, refusal) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/light", Some(&dame), Some(json!({ "band": "task" }))).await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"].as_str().expect("error"), "This gift already stands turned outward on the board.");
+
+    // Rest it: the entry rests and the board shows the card withdrawn.
+    let (status, rested) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/rest", Some(&dame), None).await;
+    assert_eq!(status, 200, "{rested}");
+    assert_eq!(rested["state"], "rested");
+    let (status, board) = call(&client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None).await;
+    assert_eq!(status, 200, "{board}");
+    let rested_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == lit_card_id).expect("rested card on board");
+    assert_eq!(rested_card["state"], "withdrawn");
+
+    // Rest again refuses whole.
+    let (status, refusal) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/rest", Some(&dame), None).await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"].as_str().expect("error"), "This gift is not turned outward. It is resting.");
+
+    // Knight has no door answers: his gifts read with null answers, and lighting refuses with the no-words sentence.
+    let (status, gifts) = call(&client, base, "GET", "/api/v1/benevolence/gifts", Some(&knight), None).await;
+    assert_eq!(status, 200, "{gifts}");
+    for entry in gifts["gifts"].as_array().expect("gifts") {
+        assert_eq!(entry["answer"], Value::Null, "{entry}");
+    }
+    let (status, refusal) = call(&client, base, "POST", "/api/v1/benevolence/gifts/time/light", Some(&knight), Some(json!({ "band": "task" }))).await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"].as_str().expect("error"), "This gift has no words to turn outward. The words are the answer you gave at the door.");
+    let _ = sage;
+}

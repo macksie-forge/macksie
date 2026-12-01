@@ -27,7 +27,7 @@
 //! later slice, or the limit stands until it does.
 
 use crate::benevolence::{
-    act_json, card_json, mine_json, pattern_json, standing_json, suspension_json,
+    act_json, card_json, gift_entry_json, mine_json, pattern_json, standing_json, suspension_json,
 };
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
@@ -52,6 +52,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/benevolence/acts/{id}/close", post(close_act))
         .route("/api/v1/benevolence/acts/{id}/pattern", post(mark_pattern))
         .route("/api/v1/benevolence/patterns", get(list_patterns))
+        .route("/api/v1/benevolence/gifts", get(list_gifts))
+        .route("/api/v1/benevolence/gifts/{gift}/light", post(light_gift))
+        .route("/api/v1/benevolence/gifts/{gift}/rest", post(rest_gift))
         .route("/api/v1/benevolence/mine", get(mine))
         .route("/api/v1/benevolence/book", get(book))
         .route("/api/v1/benevolence/standing", get(standing))
@@ -278,8 +281,8 @@ async fn withdraw_card(
 
 #[derive(Deserialize)]
 struct CloseRequest {
-    /// The Day band's named witness, when the close carries
-    /// one (§7): a member's name, spoken by either party.
+    /// Any band's named witness, when the close carries
+    /// one (§3.2): a member's name, spoken by either party.
     #[serde(default)]
     witness: Option<String>,
 }
@@ -545,4 +548,71 @@ async fn list_patterns(
         .map(|(pattern, act)| pattern_json(pattern, act))
         .collect();
     Ok(Json(json!({ "patterns": patterns })))
+}
+
+fn parse_seed_gift(raw: &str) -> Option<crate::seeds::Gift> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "time" => Some(crate::seeds::Gift::Time),
+        "talent" => Some(crate::seeds::Gift::Talent),
+        "treasure" => Some(crate::seeds::Gift::Treasure),
+        _ => None,
+    }
+}
+
+fn gift_answer(state: &AppState, member: &str, gift: crate::seeds::Gift) -> Option<String> {
+    let set = state.seeds.completed_for(member).ok()??;
+    set.seeds.iter().find(|seed| seed.gift == gift).and_then(|seed| seed.answer.as_ref()).and_then(|answer| {
+        if answer.kind == crate::seeds::AnswerKind::Text { Some(answer.body.clone()) } else { None }
+    })
+}
+
+fn single_gift_entry(state: &AppState, member: &str, gift_raw: &str) -> Result<Value, ApiError> {
+    let gift_enum = parse_seed_gift(gift_raw);
+    let (gift_str, label, answer) = match gift_enum {
+        Some(g) => (g.label().to_lowercase(), g.label().to_string(), gift_answer(state, member, g)),
+        None => (gift_raw.trim().to_lowercase(), gift_raw.trim().to_uppercase(), None),
+    };
+    let reading = state.benevolence.gift_reading(member).map_err(server_error)?;
+    let entry_reading = reading.into_iter().find(|(g, _, _)| *g == gift_str).map(|(_, o, c)| (o, c)).unwrap_or((None, None));
+    Ok(gift_entry_json(&gift_str, &label, answer.as_deref(), &entry_reading))
+}
+
+async fn list_gifts(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let reading = state.benevolence.gift_reading(&member).map_err(server_error)?;
+    let mut gifts = Vec::new();
+    for gift in crate::seeds::Gift::all() {
+        let gift_str = gift.label().to_lowercase();
+        let answer = gift_answer(&state, &member, gift);
+        let entry_reading = reading.iter().find(|(g, _, _)| *g == gift_str).map(|(_, o, c)| (o.clone(), c.clone())).unwrap_or((None, None));
+        gifts.push(gift_entry_json(&gift_str, gift.label(), answer.as_deref(), &entry_reading));
+    }
+    Ok(Json(json!({ "member": member, "gifts": gifts })))
+}
+
+#[derive(Deserialize)]
+struct LightRequest {
+    #[serde(default)]
+    board: Option<String>,
+    #[serde(default)]
+    band: String,
+}
+
+async fn light_gift(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(gift): Path<String>, body: Option<Json<LightRequest>>) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let (board, band) = match body { Some(Json(req)) => (req.board, req.band), None => (None, String::new()) };
+    let answer = parse_seed_gift(&gift).and_then(|g| gift_answer(&state, &member, g));
+    let Some(answer_text) = answer else {
+        return Err(bad_request(crate::benevolence::GIFT_NO_WORDS_WORDS.to_string()));
+    };
+    state.benevolence.light_gift(&state.accounts, &member, &gift, &answer_text, board.as_deref(), &band, now).map_err(store_error)?;
+    let entry = single_gift_entry(&state, &member, &gift)?;
+    Ok(Json(entry))
+}
+
+async fn rest_gift(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(gift): Path<String>) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    state.benevolence.rest_gift(&state.accounts, &member, &gift, now).map_err(store_error)?;
+    let entry = single_gift_entry(&state, &member, &gift)?;
+    Ok(Json(entry))
 }
