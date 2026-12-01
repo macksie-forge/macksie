@@ -27,6 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.macksie.app.directory.DirectoryRepository
+import com.macksie.app.directory.DirectoryWords
 import com.macksie.app.places.MyPlaces
 import com.macksie.app.places.Petition
 import com.macksie.app.places.PlaceBoard
@@ -40,7 +42,7 @@ import com.macksie.app.ui.theme.TabletPanel
 import com.macksie.app.ui.theme.VioletPale
 import kotlinx.coroutines.launch
 
-private enum class CommonsFace { WALK, BOARD, MINE, PETITIONS }
+private enum class CommonsFace { WALK, BOARD, MINE, PETITIONS, BUSINESSES, BUSINESS }
 
 /**
  * THE COMMONS (a door on the Plaza panel, space 14, beside
@@ -58,7 +60,11 @@ private enum class CommonsFace { WALK, BOARD, MINE, PETITIONS }
  * not yet my home offers MAKE THIS MY HOME (home only —
  * roots and road are left for a later face). Where the
  * room's benevolence field names a place, its door opens
- * the Hearthstone board face.
+ * the Hearthstone board face. Where the room's furniture
+ * carries the directory's count, a Businesses door stands
+ * beside it with the true count in plain words, opening the
+ * place's business list and, from there, each business's
+ * page and thread.
  *
  * Family accounts never see this door: the Plaza is an
  * absent space in family mode, so the panel that carries
@@ -68,6 +74,7 @@ private enum class CommonsFace { WALK, BOARD, MINE, PETITIONS }
 @Composable
 fun CommonsScreen(
     placesRepository: PlacesRepository,
+    directoryRepository: DirectoryRepository,
     myName: String,
     onOpenHearthstone: () -> Unit,
     onBack: () -> Unit,
@@ -87,6 +94,7 @@ fun CommonsScreen(
     var decisionWords by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var welcomeDraft by remember { mutableStateOf("") }
     var dutyName by remember { mutableStateOf("") }
+    var directoryBiz by remember { mutableStateOf<String?>(null) }
 
     fun spokenFailure(error: Throwable) {
         val message = error.message ?: "The road is closed just now."
@@ -262,6 +270,51 @@ fun CommonsScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
+            }
+            return
+        }
+
+        CommonsFace.BUSINESSES -> {
+            val standing = room
+            if (standing == null) {
+                Column(Modifier.fillMaxSize().padding(24.dp)) {
+                    Text(
+                        "Walking…",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = VioletPale,
+                    )
+                }
+            } else {
+                DirectoryListScreen(
+                    directoryRepository = directoryRepository,
+                    placeId = standing.place.id,
+                    placeName = standing.place.name,
+                    onOpenBusiness = { bizId ->
+                        directoryBiz = bizId
+                        face = CommonsFace.BUSINESS
+                    },
+                    onBack = { face = CommonsFace.WALK; note = null },
+                )
+            }
+            return
+        }
+
+        CommonsFace.BUSINESS -> {
+            val bizId = directoryBiz
+            if (bizId == null) {
+                Column(Modifier.fillMaxSize().padding(24.dp)) {
+                    Text(
+                        "Walking…",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = VioletPale,
+                    )
+                }
+            } else {
+                BusinessScreen(
+                    directoryRepository = directoryRepository,
+                    bizId = bizId,
+                    onBack = { face = CommonsFace.BUSINESSES; note = null },
+                )
             }
             return
         }
@@ -583,6 +636,17 @@ fun CommonsScreen(
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onOpenHearthstone) { Text("THE HEARTHSTONE") }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    DirectoryWords.doorLine(standingRoom.businessesCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VioletPale,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    face = CommonsFace.BUSINESSES
+                    note = null
+                }) { Text("BUSINESSES") }
                 val chapter = standingRoom.chapter
                 if (chapter != null) {
                     Spacer(Modifier.height(16.dp))

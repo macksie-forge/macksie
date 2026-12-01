@@ -872,6 +872,7 @@ fun ButterflyHomeScreen() {
     if (atCommons) {
         com.macksie.app.ui.places.CommonsScreen(
             placesRepository = app.placesRepository,
+            directoryRepository = app.directoryRepository,
             myName = accountName,
             onOpenHearthstone = {
                 atCommons = false

@@ -296,6 +296,17 @@ class MacksieApp : Application() {
     lateinit var placesRepository: com.macksie.app.places.PlacesRepository
         private set
 
+    /** THE BUSINESS DIRECTORY (BUSINESS-DIRECTORY.md §6):
+     *  the Commons directory's face — businesses hung on the
+     *  place tree, their pages, and their threads — on the
+     *  home Core, reached through the Businesses door in the
+     *  Commons place room. Family accounts are refused on
+     *  every directory road by the Core with the directory's
+     *  family sentence, and the Commons room that carries
+     *  the door never stands in family mode. */
+    lateinit var directoryRepository: com.macksie.app.directory.DirectoryRepository
+        private set
+
     /** The Sentry (space 27): the member's opt-in location
      *  sharing with their invite circle — the repository is the
      *  road home, the controller is the one hand that keeps the
@@ -502,6 +513,10 @@ class MacksieApp : Application() {
             BuildConfig.MACKSIE_API_BASE_URL,
         )
         placesRepository = com.macksie.app.places.HttpPlacesRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        directoryRepository = com.macksie.app.directory.HttpDirectoryRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )

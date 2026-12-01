@@ -112,6 +112,11 @@ data class PlaceRoom(
     /** The place's ledger window (Slice 3): its own cases'
      *  lines in the public ledger, each marked with its court. */
     val ledgerWindow: List<LedgerWindowEntry> = emptyList(),
+    /** The business directory's count for this place's
+     *  subtree (BUSINESS-DIRECTORY.md §6): the Businesses
+     *  door's true count. Null when the room carries no
+     *  directory furniture at all. */
+    val businessesCount: Int? = null,
 )
 
 /** My own standing in a place's chapter. */
@@ -541,6 +546,9 @@ object PlacesWire {
             chapter = json.optJSONObject("chapter")?.let { parseChapter(it) },
             ledgerWindow = (0 until (window?.length() ?: 0)).map {
                 parseLedgerWindowEntry(window!!.getJSONObject(it))
+            },
+            businessesCount = furniture?.optJSONObject("businesses")?.let {
+                if (it.has("count")) it.optInt("count") else null
             },
         )
     }
