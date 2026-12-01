@@ -53,6 +53,8 @@ import com.macksie.app.data.MessageRepository
 import com.macksie.app.mail.MailInbox
 import com.macksie.app.mail.MailLetter
 import com.macksie.app.mail.MailRepository
+import com.macksie.app.mail.MailWire
+import com.macksie.app.mail.MailWords
 import com.macksie.app.seeds.SeedsRepository
 import com.macksie.app.table.TableRepository
 import com.macksie.app.familymode.FamilyMode
@@ -495,18 +497,32 @@ class ButterflyHomeViewModel(
     var mailNote by mutableStateOf<String?>(null)
         private set
 
-    fun loadMail() {
+    /** The folder the letter list stands in: "INBOX" or "Sent". */
+    var mailFolder by mutableStateOf("INBOX")
+        private set
+
+    /** A reply's ready-made address and subject, set by
+     *  [startReply]; the nonce re-keys the composer's fields. */
+    var mailReplyTo by mutableStateOf("")
+        private set
+    var mailReplySubject by mutableStateOf("")
+        private set
+    var mailReplyNonce by mutableStateOf(0)
+        private set
+
+    fun loadMail(folder: String = mailFolder) {
+        mailFolder = folder
         viewModelScope.launch {
-            mailInbox = runCatching { mailRepo.inbox() }.getOrElse {
-                mailNote = it.message ?: "The mail road is closed just now."
-                MailInbox(mailSet = false, address = null, letters = emptyList())
+            mailInbox = runCatching { mailRepo.inbox(folder) }.getOrElse {
+                mailNote = it.message ?: MailWords.ROAD_CLOSED
+                MailInbox(mailSet = false, address = null, letters = emptyList(), folder = folder)
             }
         }
     }
 
     fun openMailLetter(uid: Long) {
         viewModelScope.launch {
-            runCatching { mailRepo.letter(uid) }.fold(
+            runCatching { mailRepo.letter(uid, mailFolder) }.fold(
                 onSuccess = { letter ->
                     openLetter = letter
                     loadMail() // the read marked it seen; the list should say so
@@ -520,14 +536,32 @@ class ButterflyHomeViewModel(
         openLetter = null
     }
 
-    fun sendMail(to: String, subject: String, body: String) {
+    /** Stand the composer ready to answer [letter]: the road back
+     *  to its sender, its subject with the one plain prefix. */
+    fun startReply(letter: MailLetter) {
+        mailReplyTo = MailWire.replyAddress(letter.from)
+        mailReplySubject = MailWire.replySubject(letter.subject)
+        openLetter = null
+        if (mailFolder != "INBOX") loadMail("INBOX")
+        mailReplyNonce++
+    }
+
+    /** Send a letter; [onResult] hears true only when the letter
+     *  is on the road, so the composer keeps its draft on a
+     *  refusal (the boards precedent) and clears it on a send. */
+    fun sendMail(to: String, subject: String, body: String, onResult: (Boolean) -> Unit = {}) {
         val address = to.trim()
-        if (address.isEmpty() || body.isBlank()) return
+        if (address.isEmpty() || body.isBlank()) {
+            onResult(false)
+            return
+        }
         viewModelScope.launch {
-            mailNote = runCatching { mailRepo.send(address, subject.trim(), body) }.fold(
-                onSuccess = { "Sent. The letter is on the road." },
+            val sent = runCatching { mailRepo.send(address, subject.trim(), body) }
+            mailNote = sent.fold(
+                onSuccess = { MailWords.SENT_NOTE },
                 onFailure = { it.message ?: "The letter could not be sent." },
             )
+            onResult(sent.isSuccess)
         }
     }
 
@@ -2397,6 +2431,13 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                 color = VioletPale,
             )
             Spacer(Modifier.height(8.dp))
+        } else {
+            Text(
+                MailWords.INTRO,
+                style = MaterialTheme.typography.bodySmall,
+                color = VioletPale,
+            )
+            Spacer(Modifier.height(8.dp))
         }
         if (letter != null) {
             Text(letter.subject.ifBlank { "(no subject)" }, style = MaterialTheme.typography.titleMedium, color = GoldBright)
@@ -2417,7 +2458,10 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
             Spacer(Modifier.height(12.dp))
             Text(letter.text, style = MaterialTheme.typography.bodyMedium, color = Starlight)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { vm.closeMailLetter() }) { Text("THE LETTERS") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.closeMailLetter() }) { Text("THE LETTERS") }
+                Button(onClick = { vm.startReply(letter) }) { Text("WRITE BACK") }
+            }
             return@Column
         }
         val inbox = vm.mailInbox
@@ -2441,9 +2485,22 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                     )
                     Spacer(Modifier.height(8.dp))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.loadMail("INBOX") }) {
+                        Text(if (vm.mailFolder == "INBOX") "▸ LETTERS IN" else "LETTERS IN")
+                    }
+                    Button(onClick = { vm.loadMail("Sent") }) {
+                        Text(if (vm.mailFolder == "Sent") "▸ LETTERS SENT" else "LETTERS SENT")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 if (inbox.letters.isEmpty()) {
                     Text(
-                        "Your box stands empty. No letters have landed yet.",
+                        if (vm.mailFolder == "Sent") {
+                            "No letters you have sent stand here yet."
+                        } else {
+                            "Your box stands empty. No letters have landed yet."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = VioletPale,
                     )
@@ -2472,6 +2529,11 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
+                            Text(
+                                MailWire.readStateWords(summary.seen),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (summary.seen) VioletPale else GoldBright,
+                            )
                         }
                         if (index < inbox.letters.lastIndex) Hairline()
                     }
@@ -2482,6 +2544,12 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                 var to by remember { mutableStateOf("") }
                 var subject by remember { mutableStateOf("") }
                 var body by remember { mutableStateOf("") }
+                LaunchedEffect(vm.mailReplyNonce) {
+                    if (vm.mailReplyNonce > 0) {
+                        to = vm.mailReplyTo
+                        subject = vm.mailReplySubject
+                    }
+                }
                 if (vm.isKid) {
                     // The family Mail face (§2 space 2): the picker
                     // offers the kid's world only — a name becomes
@@ -2540,9 +2608,15 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        vm.sendMail(to, subject, body)
-                        body = ""
-                        subject = ""
+                        vm.sendMail(to, subject, body) { sent ->
+                            // The draft clears only when the letter
+                            // is on the road; a refusal keeps it.
+                            if (sent) {
+                                body = ""
+                                subject = ""
+                                if (vm.mailFolder == "Sent") vm.loadMail()
+                            }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("SEND THE LETTER") }
