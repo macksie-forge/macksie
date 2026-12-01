@@ -190,6 +190,11 @@ pub(crate) struct AppState {
     /// the house's meetings, resting in `meetings.json` beside
     /// the other door stores.
     pub(crate) meetings: crate::meetings::MeetingStore,
+    /// The Rooms store (see `crate::chatrooms`): the chatrooms
+    /// beside the boards - their doors, their kept stretch, and
+    /// their marks, resting in `chatrooms.json` beside the other
+    /// door stores. Presence stands in the store's memory only.
+    pub(crate) chatrooms: crate::chatrooms::ChatRoomStore,
     /// The Work Board's store (see `crate::work`): the posts of
     /// the Board, resting in `work.json` beside the other door
     /// stores, and the Work Records in their append-only
@@ -459,6 +464,8 @@ pub async fn bind(
     let library = crate::library::load_library_store(state_dir.as_deref(), &config);
     let meetings = crate::meetings::load_meeting_store(state_dir.as_deref(), &config)
         .map_err(|error| format!("Could not load meetings store: {error}"))?;
+    let chatrooms = crate::chatrooms::load_room_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load chatrooms store: {error}"))?;
     let work = crate::work::load_work_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load work store: {error}"))?;
     let papers = crate::papers::load_papers_store(state_dir.as_deref())
@@ -699,6 +706,7 @@ pub async fn bind(
         nav,
         library,
         meetings,
+        chatrooms,
         work,
         papers,
         houses,
@@ -1034,6 +1042,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
+        .merge(routes::rooms::router(state.clone()))
         .merge(routes::work::router(state.clone()))
         .merge(routes::papers::router(state.clone()))
         .merge(routes::houses::router(state.clone()))
@@ -1219,6 +1228,13 @@ async fn website_face_cors(request: AxumRequest, next: Next) -> Response {
 ///   path rides the `/api/v1/boards/` prefix because the topic id
 ///   is part of it — everything under that prefix still lands in
 ///   the boards handlers and still needs a member session.
+/// - `/api/v1/rooms` and `/api/v1/rooms/<topic_id>/...` - the
+///   chatrooms beside the boards: every handler resolves the
+///   member from the accounts access token and acts only as
+///   that member (see `routes::rooms`), so these routes carry
+///   their own credential too. The list path is exact; the rest
+///   ride the `/api/v1/rooms/` prefix because the topic id is
+///   part of them.
 /// - `/api/v1/play/systems`, `/api/v1/play/launch`,
 ///   `/api/v1/play/uploads`, `/api/v1/play/tray` — the Melee
 ///   Arcade: the member's own library on their own node; every
@@ -1428,6 +1444,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/albums"
             | "/api/v1/library/label"
             | "/api/v1/meetings"
+            | "/api/v1/rooms"
             | "/api/v1/lives"
             | "/api/v1/work"
             | "/api/v1/work/records"
@@ -1478,6 +1495,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/nav/packs/")
         || path.starts_with("/api/v1/library/albums/")
         || path.starts_with("/api/v1/meetings/")
+        || path.starts_with("/api/v1/rooms/")
         || path.starts_with("/api/v1/lives/")
         || path.starts_with("/api/v1/work/")
         || path.starts_with("/api/v1/papers/")
@@ -2057,6 +2075,10 @@ mod tests {
                 crate::meetings::DEFAULT_HEARTH_CAP,
             )
             .expect("test meetings store"),
+            chatrooms: crate::chatrooms::ChatRoomStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-chatrooms-test-{suffix}.json")),
+            )
+            .expect("test chatrooms store"),
             work: crate::work::WorkStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-work-test-{suffix}.json")),
                 std::env::temp_dir().join(format!("macksie-work-records-test-{suffix}.jsonl")),
@@ -2552,6 +2574,18 @@ mod tests {
             "/api/v1/lives/some-live-id/marks",
             "/api/v1/lives/some-live-id/join",
             "/api/v1/lives/some-live-id/host",
+            "/api/v1/rooms",
+            "/api/v1/rooms/some-topic-id",
+            "/api/v1/rooms/some-topic-id/open",
+            "/api/v1/rooms/some-topic-id/close",
+            "/api/v1/rooms/some-topic-id/settings",
+            "/api/v1/rooms/some-topic-id/join",
+            "/api/v1/rooms/some-topic-id/leave",
+            "/api/v1/rooms/some-topic-id/heartbeat",
+            "/api/v1/rooms/some-topic-id/posts",
+            "/api/v1/rooms/some-topic-id/marks",
+            "/api/v1/rooms/some-topic-id/pin",
+            "/api/v1/rooms/some-topic-id/report",
             "/api/v1/work",
             "/api/v1/work/records",
             "/api/v1/work/mine",

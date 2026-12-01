@@ -29,6 +29,7 @@ pub mod game;
 pub mod shop;
 pub mod library;
 pub mod meetings;
+pub mod chatrooms;
 pub mod work;
 pub mod papers;
 pub mod houses;
@@ -408,6 +409,11 @@ async fn start_inner(
     // a fuse lit is a promise kept on the minute, whether or
     // not any reader comes (see messages::spawn_vanish_sweep).
     crate::messages::spawn_vanish_sweep(bound.state());
+
+    // The Rooms presence sweep answers to the chatrooms store
+    // alone: a name stands on its heartbeat, and silence lets
+    // it go on the minute (see chatrooms::spawn_room_sweep).
+    chatrooms::spawn_room_sweep(bound.state());
 
     // The Fair's proof sweep answers to nothing but the
     // market store itself: contracts held elsewhere are

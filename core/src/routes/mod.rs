@@ -56,6 +56,7 @@ pub mod table;
 pub mod shops;
 pub mod library;
 pub mod meetings;
+pub mod rooms;
 pub mod work;
 pub mod papers;
 pub mod houses;
