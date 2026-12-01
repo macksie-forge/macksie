@@ -30,8 +30,8 @@
   pointer-events: none;
   opacity: 0.27;
   background-image:
-    linear-gradient(rgba(146, 232, 202, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(146, 232, 202, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(183, 156, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(183, 156, 255, 0.025) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -47,7 +47,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--m-gold-dim);
-  background: rgba(8, 11, 19, 0.97);
+  background: rgba(14, 18, 32, 0.97);
   overflow: hidden;
 }
 
@@ -156,18 +156,18 @@
   color: var(--m-ink);
   border-color: var(--m-gold-mid);
   background: linear-gradient(110deg, var(--m-gold-bright), var(--m-gold));
-  box-shadow: 0 0 20px rgba(146, 232, 202, 0.12);
+  box-shadow: 0 0 20px rgba(183, 156, 255, 0.12);
 }
 
 .m-shell-rail nav a:hover > svg,
 .m-shell-rail nav a.active > svg {
-  color: #140e00;
+  color: #17102B;
   opacity: 1;
 }
 
 .m-shell-rail nav a:hover small,
 .m-shell-rail nav a.active small {
-  color: #2a1e00;
+  color: #17102B;
 }
 
 /* Manage / All Wards link at rail bottom */
@@ -222,7 +222,7 @@
   gap: 16px;
   flex: none;
   border-bottom: 1px solid var(--m-gold-dim);
-  background: rgba(5, 6, 6, 0.94);
+  background: rgba(14, 18, 32, 0.94);
   backdrop-filter: blur(12px);
   font: 400 0.56rem / 1 var(--m-mono);
   letter-spacing: 0.08em;
@@ -465,7 +465,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     border-top: 1px solid var(--m-gold-dim);
-    background: rgba(5, 6, 6, 0.98);
+    background: rgba(14, 18, 32, 0.98);
   }
 
   .m-mobile-dock a {
@@ -497,7 +497,7 @@
   }
 
   .m-mobile-dock a.mark .m-crest {
-    filter: drop-shadow(0 0 6px rgba(245, 185, 22, 0.35));
+    filter: drop-shadow(0 0 6px rgba(183, 156, 255, 0.35));
   }
 
   .m-offline-banner {

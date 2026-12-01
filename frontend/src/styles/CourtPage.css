@@ -106,7 +106,7 @@
   padding: 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #050606;
+  background: #0E1220;
   font: 0.65rem/1.45 var(--m-sans);
 }
 
@@ -169,7 +169,7 @@
   flex-direction: column;
   gap: 7px;
   border: 0;
-  border-bottom: 1px solid rgba(245, 185, 22, 0.1);
+  border-bottom: 1px solid rgba(183, 156, 255, 0.1);
   color: var(--m-cream);
   background: transparent;
   text-align: left;
@@ -178,7 +178,7 @@
 
 .court-list > button.active,
 .court-list > button:hover {
-  background: linear-gradient(90deg, rgba(245, 185, 22, 0.12), transparent);
+  background: linear-gradient(90deg, rgba(183, 156, 255, 0.12), transparent);
   box-shadow: inset 3px 0 var(--m-gold);
 }
 
@@ -311,7 +311,7 @@
   padding: 10px 0;
   display: flex;
   gap: 8px;
-  border-top: 1px solid rgba(245, 185, 22, 0.1);
+  border-top: 1px solid rgba(183, 156, 255, 0.1);
   font-size: 0.46rem;
 }
 

@@ -1,18 +1,18 @@
 :root {
-  --git-yellow: #ffd400;
-  --git-paper: #fff8dc;
-  --git-black: #080808;
-  --git-panel: #11110f;
-  --git-muted: #a5a394;
-  --git-line: rgba(255, 212, 0, 0.22);
+  --git-yellow: #B79CFF;
+  --git-paper: #F7F5FF;
+  --git-black: #0E1220;
+  --git-panel: #171D30;
+  --git-muted: #B9BED6;
+  --git-line: #2E3852;
 }
 
 .git-page {
   min-height: 100vh;
   color: var(--git-paper);
   background:
-    linear-gradient(rgba(255, 212, 0, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 212, 0, 0.025) 1px, transparent 1px),
+    linear-gradient(rgba(183, 156, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(183, 156, 255, 0.025) 1px, transparent 1px),
     var(--git-black);
   background-size: 48px 48px;
   font-family: "Space Grotesk", system-ui, sans-serif;
@@ -142,7 +142,7 @@
 }
 
 .git-secondary {
-  border: 1px solid rgba(255, 248, 220, 0.22);
+  border: 1px solid rgba(247, 245, 255, 0.22);
 }
 
 .git-primary:hover {
@@ -177,7 +177,7 @@
   overflow: hidden;
   border: 1px solid var(--git-line);
   background: #0c0c0b;
-  box-shadow: 18px 18px 0 rgba(255, 212, 0, 0.08);
+  box-shadow: 18px 18px 0 rgba(183, 156, 255, 0.08);
   transform: rotate(1deg);
 }
 
@@ -314,7 +314,7 @@
   grid-template-columns: minmax(120px, 1fr) auto;
   align-items: center;
   border: 2px solid var(--git-black);
-  background: #fff8dc;
+  background: #F7F5FF;
 }
 
 .handle-control:focus-within {
@@ -381,7 +381,7 @@
   padding: 34px;
   border: 1px solid var(--git-line);
   border-right: 0;
-  background: rgba(255, 212, 0, 0.018);
+  background: rgba(183, 156, 255, 0.018);
 }
 
 .git-grid article:last-child {
@@ -438,7 +438,7 @@
     repeating-linear-gradient(0deg, transparent 0 28px, rgba(80, 55, 0, 0.06) 29px),
     var(--git-paper);
   border: 6px double var(--git-yellow);
-  box-shadow: 12px 12px 0 rgba(255, 212, 0, 0.12);
+  box-shadow: 12px 12px 0 rgba(183, 156, 255, 0.12);
 }
 
 .git-seal {

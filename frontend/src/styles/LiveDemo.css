@@ -12,7 +12,7 @@
 }
 
 .eyebrow {
-  color: #f5c518;
+  color: #B79CFF;
   font-size: 0.8rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -32,8 +32,8 @@
 }
 
 .demo-tab.active {
-  border-color: #f5c518;
-  color: #f5c518;
+  border-color: #B79CFF;
+  color: #B79CFF;
 }
 
 .demo-window {
@@ -70,7 +70,7 @@
 }
 
 .window-sidebar button.selected {
-  color: #f5c518;
+  color: #B79CFF;
 }
 
 .window-content {

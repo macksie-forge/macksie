@@ -2,9 +2,9 @@
   --ward-accent: var(--m-ward-accent, #709f98);
   min-height: 100vh;
   background:
-    linear-gradient(rgba(245, 185, 22, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 185, 22, 0.018) 1px, transparent 1px),
-    #050606;
+    linear-gradient(rgba(183, 156, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(183, 156, 255, 0.018) 1px, transparent 1px),
+    #0E1220;
   background-size: 28px 28px;
 }
 

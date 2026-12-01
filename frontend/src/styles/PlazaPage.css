@@ -121,7 +121,7 @@
   padding: 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #050606;
+  background: #0E1220;
   font: 0.67rem/1.5 var(--m-sans);
 }
 
@@ -190,7 +190,7 @@
   align-items: center;
   gap: 7px;
   border: 0;
-  border-bottom: 1px solid rgba(245, 185, 22, 0.09);
+  border-bottom: 1px solid rgba(183, 156, 255, 0.09);
   color: var(--m-cream);
   background: transparent;
   text-align: left;
@@ -264,7 +264,7 @@
 .plaza-feed > article {
   margin: 12px;
   padding: 15px;
-  border: 1px solid rgba(245, 185, 22, 0.14);
+  border: 1px solid rgba(183, 156, 255, 0.14);
   background: #0c0d0d;
   cursor: pointer;
 }

@@ -2,7 +2,7 @@
   min-height: 100vh;
   color: var(--paper);
   background:
-    radial-gradient(circle at 85% 12%, rgba(255, 212, 0, 0.06), transparent 40%),
+    radial-gradient(circle at 85% 12%, rgba(183, 156, 255, 0.06), transparent 40%),
     var(--ink);
   font-family: "Arial Narrow", "Roboto Condensed", Inter, system-ui, sans-serif;
 }
@@ -41,7 +41,7 @@
   color: var(--ink);
   background: var(--yellow);
   font-weight: 1000;
-  box-shadow: 5px 5px 0 rgba(255, 212, 0, 0.14);
+  box-shadow: 5px 5px 0 rgba(183, 156, 255, 0.14);
 }
 
 .dash-brand > span:last-child {
@@ -169,7 +169,7 @@
 
 .dash-item {
   padding: 12px 0;
-  border-top: 1px solid rgba(255, 212, 0, 0.1);
+  border-top: 1px solid rgba(183, 156, 255, 0.1);
 }
 
 .dash-item:first-child {
