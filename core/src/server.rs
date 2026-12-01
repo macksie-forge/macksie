@@ -1266,6 +1266,15 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/teddy/edit"
             | "/api/v1/teddy/portrait"
             | "/api/v1/teddy/drop"
+            | "/api/v1/teddy/place"
+            | "/api/v1/teddy/add-photo"
+            | "/api/v1/teddy/merge"
+            | "/api/v1/teddy/tree"
+            | "/api/v1/teddy/kind"
+            | "/api/v1/teddy/proposals"
+            | "/api/v1/teddy/kinds/confirm"
+            | "/api/v1/teddy/kinds/merge"
+            | "/api/v1/teddy/keepers"
             | "/api/v1/play/kart"
             | "/api/v1/benevolence/boards"
             | "/api/v1/benevolence/cards"
@@ -1435,13 +1444,18 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   routes carry their own credential too. All three paths
 ///   are exact; there are no id roads on the Wall.
 /// - `/api/v1/teddy`, `/api/v1/teddy/catalog`,
-///   `/api/v1/teddy/edit`, `/api/v1/teddy/portrait`, and
-///   `/api/v1/teddy/drop` — the Teddy Quest roads: every
-///   handler resolves the member from the accounts access
-///   token and acts only as that member (see
-///   `routes::teddy`), so these routes carry their own
-///   credential too. All five paths are exact; there are no
-///   id roads on the shelf.
+///   `/api/v1/teddy/edit`, `/api/v1/teddy/portrait`,
+///   `/api/v1/teddy/drop`, `/api/v1/teddy/place`,
+///   `/api/v1/teddy/add-photo`, `/api/v1/teddy/merge`,
+///   `/api/v1/teddy/tree`, `/api/v1/teddy/kind`,
+///   `/api/v1/teddy/proposals`, `/api/v1/teddy/kinds/confirm`,
+///   `/api/v1/teddy/kinds/merge`, and `/api/v1/teddy/keepers`
+///   — the Teddy Quest roads: every handler resolves the
+///   member from the accounts access token and acts only as
+///   that member (see `routes::teddy`), so these routes carry
+///   their own credential too. All fourteen paths are exact;
+///   the kind page's id rides its query, so there are no id
+///   roads on the shelf.
 /// - `/api/v1/play/kart` — the Kingdom Kart board road, a
 ///   member-session reading face inside `routes::play`, exact.
 /// - `/api/v1/benevolence/boards`, `/api/v1/benevolence/cards`,
@@ -2454,6 +2468,15 @@ mod tests {
             "/api/v1/teddy/edit",
             "/api/v1/teddy/portrait",
             "/api/v1/teddy/drop",
+            "/api/v1/teddy/place",
+            "/api/v1/teddy/add-photo",
+            "/api/v1/teddy/merge",
+            "/api/v1/teddy/tree",
+            "/api/v1/teddy/kind",
+            "/api/v1/teddy/proposals",
+            "/api/v1/teddy/kinds/confirm",
+            "/api/v1/teddy/kinds/merge",
+            "/api/v1/teddy/keepers",
             "/api/v1/play/kart",
             "/api/v1/planner/lists/some-list-id",
             "/api/v1/planner/lists/some-list-id/items",

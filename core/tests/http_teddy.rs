@@ -401,3 +401,345 @@ async fn catalog_refuses_when_the_pictures_shelf_is_unlit() {
     assert_eq!(status, 400, "{refusal}");
     assert_eq!(refusal["error"], NO_PHOTO);
 }
+
+#[tokio::test]
+async fn teddy_kind_tree_walk_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let kiddo = seed_child(dir.path(), "knight", "kiddo", now);
+    let stranger = seed_invitee(dir.path(), "knight", "stranger", now);
+
+    let pictures = dir.path().join("pics");
+    std::fs::create_dir_all(&pictures).expect("pictures dir");
+    for photo in ["bear.jpg", "bear2.jpg", "capy.jpg", "capy2.jpg", "spare.jpg"] {
+        std::fs::write(pictures.join(photo), b"a photographed thing").expect("photo");
+    }
+
+    let core = spawn_core(
+        dir.path(),
+        json!({ "library_pictures_dir": pictures.to_string_lossy() }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session, no road: every new road refuses the
+    // anonymous.
+    for (method, path, body) in [
+        ("POST", "/api/v1/teddy/place", Some(json!({ "id": "x", "kind_id": "kind:bears" }))),
+        ("POST", "/api/v1/teddy/add-photo", Some(json!({ "id": "x", "photo_path": "bear.jpg" }))),
+        ("POST", "/api/v1/teddy/merge", Some(json!({ "id": "x", "into_id": "y" }))),
+        ("GET", "/api/v1/teddy/tree", None),
+        ("GET", "/api/v1/teddy/kind?id=kind:bears", None),
+        ("GET", "/api/v1/teddy/proposals", None),
+        ("POST", "/api/v1/teddy/kinds/confirm", Some(json!({ "id": "kind:x" }))),
+        (
+            "POST",
+            "/api/v1/teddy/kinds/merge",
+            Some(json!({ "from_id": "kind:x", "into_id": "kind:y" })),
+        ),
+        (
+            "POST",
+            "/api/v1/teddy/keepers",
+            Some(json!({ "member": "kiddo", "grant": true })),
+        ),
+    ] {
+        let (status, _) = call(&client, base, method, path, None, body).await;
+        assert_eq!(status, 401, "{method} {path}");
+    }
+
+    // The founder catalogs a bear straight onto the Bears
+    // shelf, and the shelf reading names him keeper and
+    // founder.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&knight),
+        Some(json!({
+            "photo_path": "bear.jpg",
+            "name": "Barnaby",
+            "story": "A bear of the house.",
+            "kind_id": "kind:bears",
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let bear = &answer["specimen"];
+    assert_eq!(bear["kind_id"], "kind:bears");
+    assert_eq!(bear["kind"]["name"], "Bears");
+    assert_eq!(bear["placement"][0]["to_name"], "Bears");
+    let bear_id = bear["id"].as_str().expect("bear id").to_string();
+    let (status, shelf) = call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
+    assert_eq!(status, 200, "{shelf}");
+    assert_eq!(shelf["you"]["keeper"], true);
+    assert_eq!(shelf["you"]["founder"], true);
+    let (status, shelf) = call(&client, base, "GET", "/api/v1/teddy", Some(&kiddo), None).await;
+    assert_eq!(status, 200, "{shelf}");
+    assert_eq!(shelf["you"]["keeper"], false);
+    assert_eq!(shelf["you"]["founder"], false);
+
+    // One shelf only: a standing kind and a new kind in the
+    // same breath refuse in the road's words. (The photo is
+    // proved first, so it must stand on the shelf.)
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&knight),
+        Some(json!({
+            "photo_path": "spare.jpg",
+            "name": "Spare",
+            "story": "s",
+            "kind_id": "kind:bears",
+            "new_kind": { "name": "Spares", "parent_id": "kind:toys", "line": "l" },
+        })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(
+        refusal["error"],
+        "Give the thing one shelf: a standing shelf, or a new one — not both."
+    );
+
+    // The kid proposes a kind in the same breath as
+    // cataloging under it, and the thing stands at once under
+    // the unconfirmed kind.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&kiddo),
+        Some(json!({
+            "photo_path": "capy.jpg",
+            "name": "Captain",
+            "story": "He is very round.",
+            "new_kind": {
+                "name": "Capybaras",
+                "parent_id": "kind:stuffed-animals",
+                "line": "Great round rodents, stuffed.",
+            },
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let capy = &answer["specimen"];
+    assert_eq!(capy["kind_id"], "kind:capybaras");
+    assert_eq!(capy["kind"]["status"], "proposed");
+    let capy_id = capy["id"].as_str().expect("capy id").to_string();
+
+    // The kind queue is a keeper's reading: the kid and the
+    // stranger are refused in its words.
+    for token in [&kiddo, &stranger] {
+        let (status, refusal) =
+            call(&client, base, "GET", "/api/v1/teddy/proposals", Some(token), None).await;
+        assert_eq!(status, 403, "{refusal}");
+        assert_eq!(refusal["error"], "Only a keeper of kinds can see the kind queue.");
+    }
+    let (status, queue) =
+        call(&client, base, "GET", "/api/v1/teddy/proposals", Some(&knight), None).await;
+    assert_eq!(status, 200, "{queue}");
+    let proposals = queue["proposals"].as_array().expect("proposals");
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0]["id"], "kind:capybaras");
+    assert_eq!(proposals[0]["specimen_count"], 1);
+
+    // A non-keeper's hands on the keeper roads refuse too.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/kinds/confirm",
+        Some(&kiddo),
+        Some(json!({ "id": "kind:capybaras" })),
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(refusal["error"], "Only a keeper of kinds can do that.");
+
+    // The founder confirms with a rename; the id never moves.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/kinds/confirm",
+        Some(&knight),
+        Some(json!({ "id": "kind:capybaras", "name": "Capybara Stuffies" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["kind"]["id"], "kind:capybaras");
+    assert_eq!(answer["kind"]["name"], "Capybara Stuffies");
+    assert_eq!(answer["kind"]["status"], "confirmed");
+    assert_eq!(answer["kind"]["confirmed_by"], "knight");
+
+    // An unknown kind page is the shelf sentence at 404.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:nope",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["error"], "That shelf does not stand in the catalog.");
+
+    // A second photograph of the bear, years later: the card
+    // carries both, each with its year.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/add-photo",
+        Some(&knight),
+        Some(json!({ "id": bear_id, "photo_path": "bear2.jpg" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let photos = answer["specimen"]["photos"].as_array().expect("photos");
+    assert_eq!(photos.len(), 2);
+    assert_eq!(photos[0]["path"], "bear.jpg");
+    assert_eq!(photos[1]["path"], "bear2.jpg");
+    assert!(
+        photos[1]["added_at"].as_u64().expect("second year")
+            >= photos[0]["added_at"].as_u64().expect("first year")
+    );
+
+    // The kid photographs the same capybara again and merges
+    // the two records into one with both photos.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&kiddo),
+        Some(json!({
+            "photo_path": "capy2.jpg",
+            "name": "Captain, Older",
+            "story": "Same bear, more years.",
+            "kind_id": "kind:capybaras",
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let capy2_id = answer["specimen"]["id"]
+        .as_str()
+        .expect("capy2 id")
+        .to_string();
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/merge",
+        Some(&kiddo),
+        Some(json!({ "id": capy2_id, "into_id": capy_id })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let survivor = &answer["specimen"];
+    assert_eq!(survivor["id"], capy_id);
+    assert_eq!(survivor["photos"].as_array().expect("photos").len(), 2);
+    assert_eq!(survivor["merged_names"][0], "Captain, Older");
+
+    // The Bears kind page shows the bear to its owner and no
+    // specimen to a stranger.
+    let (status, page) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:bears",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{page}");
+    assert_eq!(page["kind"]["name"], "Bears");
+    assert_eq!(page["kind"]["specimen_count"], 1);
+    let shown = page["specimens"].as_array().expect("specimens");
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0]["name"], "Barnaby");
+    let child_ids: Vec<&str> = page["children"]
+        .as_array()
+        .expect("children")
+        .iter()
+        .map(|child| child["id"].as_str().expect("child id"))
+        .collect();
+    assert!(child_ids.contains(&"kind:brown-bear-stuffy"));
+    let (status, page) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:bears",
+        Some(&stranger),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{page}");
+    assert_eq!(page["specimens"].as_array().expect("specimens").len(), 0);
+    assert_eq!(page["kind"]["specimen_count"], 0);
+
+    // Place moves the bear under Brown Bear Stuffy, and the
+    // move stands in its placement.
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/place",
+        Some(&knight),
+        Some(json!({ "id": bear_id, "kind_id": "kind:brown-bear-stuffy" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    let placement = answer["specimen"]["placement"].as_array().expect("placement");
+    assert_eq!(placement.len(), 2);
+    assert_eq!(placement[1]["from_name"], "Bears");
+    assert_eq!(placement[1]["to_name"], "Brown Bear Stuffy");
+    assert_eq!(answer["specimen"]["kind_id"], "kind:brown-bear-stuffy");
+
+    // The tree reads whole: the seed's 32 plus the kid's one
+    // confirmed kind, and the reader is told he keeps kinds.
+    let (status, tree) = call(&client, base, "GET", "/api/v1/teddy/tree", Some(&knight), None).await;
+    assert_eq!(status, 200, "{tree}");
+    assert_eq!(tree["kinds"].as_array().expect("kinds").len(), 33);
+    assert_eq!(tree["keeper"], true);
+
+    // Only a founding member opens the keeping: the kid is
+    // refused in its words; the founder grants, and the kid
+    // reads the (now empty) queue.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/keepers",
+        Some(&kiddo),
+        Some(json!({ "member": "kiddo", "grant": true })),
+    )
+    .await;
+    assert_eq!(status, 403, "{refusal}");
+    assert_eq!(
+        refusal["error"],
+        "Only a founding member can open kind-keeping to another member."
+    );
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/keepers",
+        Some(&knight),
+        Some(json!({ "member": "kiddo", "grant": true })),
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["ok"], true);
+    assert_eq!(answer["keepers"], json!(["kiddo"]));
+    let (status, queue) =
+        call(&client, base, "GET", "/api/v1/teddy/proposals", Some(&kiddo), None).await;
+    assert_eq!(status, 200, "{queue}");
+    assert_eq!(queue["proposals"].as_array().expect("proposals").len(), 0);
+}
