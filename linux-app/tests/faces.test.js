@@ -438,3 +438,138 @@ test("mail sentences: the Core's own words, pinned whole", () => {
   );
   assert.equal(Faces.MAIL_SENT_WORDS, "Sent. The letter is on the road.");
 });
+
+/* ---------------- the 33 spaces (Wave 3 desktop grid) ---------------- */
+
+test("spaces: the table is the canon — 33 spaces, numbered 1 to 33, in order", () => {
+  assert.equal(Faces.SPACES.length, 33);
+  assert.deepEqual(Faces.SPACES.map((s) => s.n), Array.from({ length: 33 }, (_, i) => i + 1));
+});
+
+test("spaces: every name is THIRTY-THREE.md's own name", () => {
+  const canon = ["Talk","Mail","Play","Know","The Gifts","Invite","Photos","The Herald","The Library","Rooms","Ivy","The Plaza","The Table","The Commons","Shops","Meetings","The Forge","The Workbench","The Ledger","The Strings","The Fair","Dù","The Field","The Watchpost","The Beacon","The Wake","Sentry","The Road","Meet","All-Apps","The Wall","Files"];
+  for (const name of canon) assert.ok(Faces.SPACES.some((s) => s.name === name), name);
+  assert.equal(Faces.spaceByNumber(33).name, "The Centre — Heaven and Hell");
+  assert.match(Faces.spaceByNumber(33).line, /heaven and hell/i);
+});
+
+test("spaces: the working faces stand on their canonical spaces", () => {
+  const route = (n) => Faces.spaceByNumber(n).route;
+  assert.equal(route(1), "#/talk");
+  assert.equal(route(2), "#/mail");
+  assert.equal(route(3), "#/games");
+  assert.equal(route(5), "#/ward/patronage"); // Patronage is the Gifts' treasure face
+  assert.equal(route(7), "#/ward/portrait");
+  assert.equal(route(8), "#/ward/herald");
+  assert.equal(route(11), "#/ward/ivy");
+  assert.equal(route(30), "#/apps");
+  assert.equal(route(32), "#/sync");
+  assert.equal(route(33), "#/");
+});
+
+test("spaces: a space with no desktop face is honest — no route, and a note that says where it lives", () => {
+  for (const space of Faces.SPACES) {
+    if (space.route === null) {
+      assert.ok(space.note && space.note.length > 20, `space ${space.n} needs its honest note`);
+    } else {
+      assert.ok(space.face, `space ${space.n} names the face it opens`);
+    }
+    assert.ok(space.line.length > 10, `space ${space.n} carries its plain line`);
+  }
+  // Dù's post is never a door, and Kin has no hexagon of its own:
+  assert.equal(Faces.spaceByNumber(22).route, null);
+  assert.ok(!Faces.SPACES.some((s) => s.name === "Kin"));
+  assert.match(Faces.spaceByNumber(33).face, /Kin/);
+});
+
+test("spaces: a member layout re-hangs and quiets — but never renames, and never touches Dù or the Centre", () => {
+  const resolved = Faces.resolveSpaces({ spaces: { 23: { route: "#/ward/portrait", face: "Photos, hung here" }, 4: { quiet: true }, 22: { route: "#/talk" }, 33: { route: "#/talk" }, 99: { route: "#/x" } } });
+  assert.equal(resolved.length, 33);
+  const field = resolved.find((s) => s.n === 23);
+  assert.equal(field.route, "#/ward/portrait");
+  assert.equal(field.name, "The Field");
+  assert.equal(resolved.find((s) => s.n === 4).quiet, true);
+  assert.equal(resolved.find((s) => s.n === 22).route, null);
+  assert.equal(resolved.find((s) => s.n === 33).route, "#/");
+  const plain = Faces.resolveSpaces(null);
+  assert.ok(plain.every((s) => s.quiet === false));
+});
+
+test("spaces: search finds a space by name, line, or face — empty search is the whole butterfly", () => {
+  assert.equal(Faces.spacesSearch(Faces.SPACES, "").length, 33);
+  assert.deepEqual(Faces.spacesSearch(Faces.SPACES, "voice notes").map((s) => s.n), [1]);
+  assert.deepEqual(Faces.spacesSearch(Faces.SPACES, "patronage").map((s) => s.n), [5]);
+});
+
+/* ---------------- Talk — the screen's heart (Wave 3) ---------------- */
+
+test("talk send request: a voice note rides as its attachment, with or without a fuse", () => {
+  assert.deepEqual(Faces.talkSendRequest("dame", "", null, "media-1"), { to: "dame", body: "", attachment: "media-1" });
+  assert.deepEqual(Faces.talkSendRequest("dame", "hear this", 86400, "media-1"), {
+    to: "dame", body: "hear this", vanish_after_seconds: 86400, attachment: "media-1",
+  });
+  assert.deepEqual(Faces.talkSendRequest("dame", "plain"), { to: "dame", body: "plain" });
+});
+
+test("talk message view: voice, system, proposal, and collapsed ride in their own shapes", () => {
+  const voice = Faces.talkMessageView({ id: 3, from: "a", to: "b", body: "", sent_at_unix: 10, attachment: { id: "m1", mime: "audio/ogg", size_bytes: 42 } }, 100);
+  assert.deepEqual(voice.attachment, { id: "m1", mime: "audio/ogg", sizeBytes: 42 });
+  const sys = Faces.talkMessageView({ id: 4, from: "a", to: "b", body: "The bond is ended.", sent_at_unix: 11, system: true }, 100);
+  assert.equal(sys.system, true);
+  const prop = Faces.talkMessageView({ id: 5, from: "a", to: "b", body: "letter", sent_at_unix: 12, proposal: { proposal_id: "p1", stone: "oak" } }, 100);
+  assert.deepEqual(prop.proposal, { id: "p1", stone: "oak" });
+  const col = Faces.talkMessageView({ id: 6, from: "a", to: "b", body: "words", sent_at_unix: 13, collapsed: true }, 100);
+  assert.equal(col.collapsed, true);
+});
+
+test("talk threads view: conversations group by the other person, newest last word first", () => {
+  const thread = Faces.talkThreadView({ member: "me", messages: [
+    { id: 1, from: "me", to: "ana", body: "hi ana", sent_at_unix: 10 },
+    { id: 2, from: "bob", to: "me", body: "hi me", sent_at_unix: 20 },
+    { id: 3, from: "ana", to: "me", body: "hi back", sent_at_unix: 30 },
+  ], latest: 3 }, 1000);
+  const threads = Faces.talkThreadsView(thread, "me");
+  assert.deepEqual(threads.map((t) => t.with), ["ana", "bob"]);
+  assert.equal(threads[0].count, 2);
+  assert.equal(threads[0].lastBody, "hi back");
+  assert.equal(threads[1].lastOutgoing, false);
+});
+
+test("talk standing: the family flag rides /accounts/me's own fields", () => {
+  assert.deepEqual(Faces.talkStandingView({ account_name: "kid", is_family: true }), { member: "kid", isFamily: true });
+  assert.deepEqual(Faces.talkStandingView({ account_name: "grown", is_family: false }), { member: "grown", isFamily: false });
+  assert.equal(Faces.TALK_FAMILY_VANISH_WORDS, "Vanishing messages are not part of the family version. In the family version, words stay where they were spoken.");
+});
+
+test("talk voice shapes: only m4a and ogg are spoken, and the media road is one exact path", () => {
+  assert.equal(Faces.talkVoiceMimeSupported("audio/mp4"), true);
+  assert.equal(Faces.talkVoiceMimeSupported("audio/ogg;codecs=opus"), true);
+  assert.equal(Faces.talkVoiceMimeSupported("audio/webm"), false);
+  assert.equal(Faces.talkMediaPath("m 1"), "/api/v1/talk/media?id=m%201");
+});
+
+test("talk roads: createFaces speaks the live Core roads in their exact shapes", async () => {
+  const calls = [];
+  const faces = Faces.createFaces({
+    authedRequest: async (method, path, body) => {
+      calls.push([method, path, body]);
+      if (path === "/api/v1/talk" && method === "GET") return { member: "me", messages: [], latest: 0 };
+      if (path === "/api/v1/accounts/me") return { account_name: "me", is_family: false };
+      return { id: 7, from: "me", to: "ana", body: "hi", sent_at_unix: 50 };
+    },
+    rawRequest: async (method, path, opts) => {
+      calls.push([method, path, opts]);
+      return { id: "media-9", mime: "audio/mp4", size_bytes: 12 };
+    },
+  });
+  await faces.talkThread();
+  const sent = await faces.talkSend("ana", "hi", 3600, null);
+  assert.equal(sent.id, 7);
+  assert.deepEqual(calls[1], ["POST", "/api/v1/talk", { to: "ana", body: "hi", vanish_after_seconds: 3600 }]);
+  const standing = await faces.talkStanding();
+  assert.deepEqual(standing, { member: "me", isFamily: false });
+  const up = await faces.talkUploadVoice("QUJD", "audio/mp4");
+  assert.deepEqual(up, { id: "media-9", mime: "audio/mp4", sizeBytes: 12 });
+  assert.deepEqual(calls[3], ["POST", "/api/v1/talk/media", { bodyBase64: "QUJD", headers: { "Content-Type": "audio/mp4" } }]);
+  await assert.rejects(() => faces.talkUploadVoice("QUJD", "audio/webm"), /m4a \(audio\/mp4\) or ogg/);
+});

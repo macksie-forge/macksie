@@ -2305,3 +2305,38 @@ button.kin-pick.selected {
   .sys-btn-word { display: none; }
   .sys-btn { padding: 0; width: 26px; }
 }
+
+/* ---------------- the 33 spaces grid + Talk (Wave 3, 2026-12-01) ----------------
+ * The butterfly as cards: one declarative table (faces.js SPACES)
+ * rendered the same on the home page and the Modules page. Doors
+ * are links; non-doors are buttons that only stand their line in
+ * the detail panel — visibly not doors (dashed edge, no hover
+ * lift). The centre wears the wing gradient ring. */
+.space-grid { align-items: stretch; }
+.space-card { text-align: left; font: inherit; color: inherit; width: 100%; }
+.space-card .space-name { display: block; font-weight: 700; font-size: 1.02rem; margin: 2px 0; }
+button.space-nondoor { background: var(--surface); border: 1px dashed var(--gold-dim); cursor: pointer; }
+button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); background: var(--surface2); }
+.space-quiet { opacity: 0.55; }
+.space-centre { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #8FD0FF, #B79CFF, #F2A7C3, #FFC98A) border-box; }
+.space-detail { margin-top: 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--gold-dim); border-radius: 12px; }
+.space-detail p { margin: 4px 0; }
+
+/* Talk — space 1: thread list, bubbles, the fuse picker. */
+.talk-thread { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 18px; }
+.talk-msg { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--gold-dim); }
+.talk-msg p { margin: 2px 0; }
+.talk-msg.out { align-self: flex-end; background: var(--surface2); border-color: var(--gold-mid); }
+.talk-msg.in { align-self: flex-start; }
+.talk-msg-meta { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 2px; }
+.talk-system { align-self: center; color: var(--text-dim); font-style: italic; padding: 4px 10px; }
+.talk-removed { opacity: 0.7; }
+.talk-thread-active { border-color: var(--gold-mid); }
+.talk-fuse { margin: 10px 0; }
+.talk-fuse-label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 6px; }
+.talk-fuse-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.talk-fuse-chip { font: inherit; padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--gold-dim); cursor: pointer; }
+.talk-fuse-chip.active { background: var(--gold); color: var(--text-on-accent); border-color: var(--gold); font-weight: 700; }
+.talk-voice-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.talk-voice { margin-top: 6px; }
+.talk-voice audio { max-width: 100%; }

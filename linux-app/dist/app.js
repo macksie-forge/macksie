@@ -17,6 +17,12 @@ const API = `${CORE_BASE}/api/v1`;
  * that renders as a tofu box on someone else's machine is not a ward, it is a
  * bug. Rail tags are the two-word form from the concept art; where the art's
  * tag and this Core's actual behaviour disagree, the behaviour wins. */
+/* LEGACY WARD ALIASES — kept so every old #/ward/<slug> road still
+ * lands somewhere honest (the generic ward stage, the foretold
+ * doors, Kingdom, Plaza, Ivy). The MAP of the house is no longer
+ * this list: it is the canonical 33 spaces in faces.js (SPACES),
+ * and the home, the rail, and the Modules page all render from
+ * that one table. */
 const WARDS = [
   ["manor", "Manor", "Your digital home and front door.", "⌂", "Digital Estate"],
   ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰", "Social Square"],
@@ -48,16 +54,25 @@ const WARDS = [
  * than navigate the app's own router (used for capabilities, like IPTV
  * playback and Syncthing's own UI, that already have a complete working
  * page elsewhere and don't need to be rebuilt inside this shell yet). */
+/* The rail: the working faces, named by their canonical space.
+ * [slug, name, tag, sigil, href, external] — `external` means "open
+ * in the system browser" rather than navigate the app's own router
+ * (IPTV playback already has a complete working page on the Core
+ * and does not need rebuilding inside this shell yet). Every other
+ * space stands on the butterfly grid itself, one click away on
+ * the home page and the Modules page. */
 const FUNCTIONING_NODES = [
-  ["melee", "Melee Arcade", "Your ROMs, Local Browser Play", "⚔", "#/ward/melee", false],
-  ["herald", "Herald", "Signed Drafts, Publishing & RSS", "▤", "#/ward/herald", false],
-  ["patronage", "Patronage", "Campaign Terms & Updates · No Payments", "♥", "#/ward/patronage", false],
-  ["games", "Games", "Your Library, Launched Locally", "▶", "#/games", false],
-  ["iptv", "IPTV", "Live TV, Bring Your Own Provider", "▤", "http://127.0.0.1:7331/iptv", true],
-  ["portrait", "Portrait", "Your Photos & Files, On This Node", "☺", "#/ward/portrait", false],
-  ["filesync", "File Sync", "Syncthing & Backup, On This Machine", "⟲", "#/sync", false],
-  ["mail", "Mail", "Your Letters, Through Your Home Core", "✉", "#/mail", false],
-  ["allapps", "All Apps", "Every App On This Computer", "▦", "#/apps", false],
+  ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
+  ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
+  ["games", "Play", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
+  ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
+  ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
+  ["portrait", "Photos", "Space 7 · Your Photos & Files, On This Node", "\u263A", "#/ward/portrait", false],
+  ["herald", "Herald", "Space 8 · Signed Drafts, Publishing & RSS", "\u25A4", "#/ward/herald", false],
+  ["ivy", "Ivy", "Space 11 · Films & Your Own Channels", "\u2767", "#/ward/ivy", false],
+  ["iptv", "IPTV", "Space 11 · Live TV, Bring Your Own Provider", "\u25A4", "http://127.0.0.1:7331/iptv", true],
+  ["allapps", "All Apps", "Space 30 · Every App On This Computer", "\u25A6", "#/apps", false],
+  ["filesync", "Files", "Space 32 · Syncthing & Backup, On This Machine", "\u27F2", "#/sync", false],
 ];
 
 /* The nine doors the Home app leads with. The other Wards stay reachable
@@ -467,7 +482,7 @@ function render() {
   }
   const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/")
     ? "modules"
-    : route === "messages" ? "messages" : route === "profile" ? "profile" : "home";
+    : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
     a.classList.toggle("active", a.dataset.dock === destination);
   });
@@ -482,6 +497,7 @@ function render() {
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
   else if (route === "sync") el.innerHTML = renderSyncFace();
   else if (route === "mail") el.innerHTML = renderMailFace();
+  else if (route === "talk") el.innerHTML = renderTalkFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
@@ -497,6 +513,7 @@ function render() {
   if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
   if (route === "sync") bindSyncFace();
   if (route === "mail") bindMailFace();
+  if (route === "talk") bindTalkFace();
   if (route === "apps") bindAllApps();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
   el.scrollTop = 0;
@@ -522,13 +539,14 @@ function activeWardSlug(route) {
 }
 
 function setSystemWard(route) {
-  const label = route === "modules" ? "All Modules"
-    : route === "kin" ? "Kin Access"
-    : route === "games" || route.startsWith("games/") ? "Play"
+  const label = route === "modules" ? "The 33 Spaces"
+    : route === "kin" ? "Kin — the Centre's Business"
+    : route === "games" || route.startsWith("games/") ? "Play — Space 3"
     : route === "messages" ? "Messages"
-    : route === "sync" ? "Sync"
-    : route === "mail" ? "Mail"
-    : route === "apps" ? "All Apps"
+    : route === "talk" ? "Talk — Space 1"
+    : route === "sync" ? "Files — Space 32"
+    : route === "mail" ? "Mail — Space 2"
+    : route === "apps" ? "All Apps — Space 30"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
   if (el) el.textContent = label;
@@ -667,9 +685,9 @@ function renderWardRail(route) {
     `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`;
 
   if (rail) {
-    rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>Launcher &amp; Status</small></span></a>` +
+    rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>The 33 Spaces</small></span></a>` +
       FUNCTIONING_NODES.map(nodeLink).join("") +
-      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN ACCESS</b><small>Grants &amp; Revocations</small></span></a>`;
+      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>`;
   }
 
   // The same rail, folded into tiles for the drawer.
@@ -678,18 +696,91 @@ function renderWardRail(route) {
     const drawerNodeLink = ([slug, name, tag, sigil, target, external]) =>
       `<a class="rail-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""} title="${escapeHtml(tag)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`;
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
-      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN ACCESS &mdash; GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
+      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
   }
 }
 
+/* ------------------------------------------------------------------ *
+ *  The 33 spaces — the desktop's butterfly (THIRTY-THREE.md).
+ *
+ * One declarative table (faces.js SPACES, resolved through any
+ * member layout standing in window.__MACKSIE_LAYOUT__) drives
+ * every rendering of the grid: the home page, the Modules page,
+ * and the search. A space with a working face is a door; a space
+ * without one is a named tile that is NOT a link — choosing it
+ * stands its canon line and its honest note in the detail line
+ * under the grid (the porch's pattern), and nothing about it
+ * pretends to open a room. The centre (33) is the member: it
+ * leads home, to the member's own page, and it is never a door
+ * into a fake room.
+ * ------------------------------------------------------------------ */
+
+let spaceDetailN = 33; // the space the detail line is standing on
+
+function resolvedSpaces() {
+  return FacesLib.resolveSpaces(window.__MACKSIE_LAYOUT__ || null);
+}
+
+function spaceCardHtml(space) {
+  const num = String(space.n).padStart(2, "0");
+  const search = escapeHtml(`${space.name} ${space.line} ${space.face || ""} ${space.note || ""}`.toLowerCase());
+  if (space.centre) {
+    return `<a class="module-card space-card space-centre" data-module-search="${search}" href="#/">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">${escapeHtml(space.line)}</span>
+      <span class="badge info">YOU — YOUR OWN PAGE</span></a>`;
+  }
+  if (space.route) {
+    return `<a class="module-card space-card${space.quiet ? " space-quiet" : ""}" data-module-search="${search}" href="${escapeHtml(space.route)}">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">${escapeHtml(space.line)}</span>
+      <span class="badge ok">OPENS A ROOM</span></a>`;
+  }
+  return `<button type="button" class="module-card space-card space-nondoor${space.quiet ? " space-quiet" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+    <span class="module-number">${num}</span>
+    <span class="space-name">${escapeHtml(space.name)}</span>
+    <span class="module-subtitle">${escapeHtml(space.line)}</span>
+    <span class="badge neutral">NAME &amp; LINE — NO DOOR HERE</span></button>`;
+}
+
+function spaceDetailHtml() {
+  const space = FacesLib.spaceByNumber(spaceDetailN) || FacesLib.spaceByNumber(33);
+  if (!space) return "";
+  const standing = space.centre
+    ? `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p>`
+    : space.route
+      ? `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`
+      : `<p>${escapeHtml(space.line)}</p><p class="hint">${escapeHtml(space.note || "")}</p>`;
+  return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</h2>${standing}</section>`;
+}
+
+function renderSpaceGrid() {
+  return `<div class="module-grid space-grid">${resolvedSpaces().map(spaceCardHtml).join("")}</div>${spaceDetailHtml()}`;
+}
+
+function bindSpaceGrid() {
+  document.querySelectorAll("[data-space-detail]").forEach((card) => {
+    card.addEventListener("click", () => {
+      spaceDetailN = Number(card.getAttribute("data-space-detail")) || 33;
+      const detail = document.querySelector(".space-detail");
+      if (detail) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = spaceDetailHtml();
+        detail.replaceWith(tmp.firstElementChild);
+      }
+      document.querySelectorAll("[data-space-detail]").forEach((c) =>
+        c.setAttribute("aria-pressed", String(Number(c.getAttribute("data-space-detail")) === spaceDetailN)));
+    });
+  });
+}
+
 function renderModules() {
-  return `<header class="module-head"><div><span class="eyebrow">SOVEREIGN WORKSPACE</span><h1 class="page-title">Modules</h1><p class="page-sub">One identity. Eighteen independently useful Wards. Heavy tools attach; your Core stays small.</p></div><span class="badge neutral">18 CANONICAL</span></header>
+  return `<header class="module-head"><div><span class="eyebrow">THE BUTTERFLY</span><h1 class="page-title">The 33 Spaces</h1><p class="page-sub">Every space in the butterfly, named in words. A space with a room on this desk is a door; a space without one shows its line and says where it lives — it is never a dead click.</p></div><span class="badge neutral">33 SPACES</span></header>
     ${renderCoreBanner()}
-    <label class="module-search"><span>SEARCH WARDS</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">18 shown</small></label>
-    <div class="module-grid">${WARDS.map(([slug, name, subtitle, sigil], index) => {
-      const [label, tone] = wardState(slug);
-      return `<a class="module-card" data-module-search="${escapeHtml(`${name} ${subtitle}`.toLowerCase())}" href="${slug === "manor" ? "#/" : `#/ward/${slug}`}"><span class="module-number">${String(index + 1).padStart(2, "0")}</span><span class="module-sigil" aria-hidden="true">${textGlyph(sigil)}</span><span class="module-name">${escapeHtml(name)}</span><span class="module-subtitle">${escapeHtml(subtitle)}</span><span class="badge ${tone}">${label}</span></a>`;
-    }).join("")}</div>`;
+    <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
+    ${renderSpaceGrid()}`;
 }
 
 /* Play — DP1: Big Picture shelves and game pages over the Core Play
@@ -2172,8 +2263,9 @@ function renderManor() {
     <h2 class="section-title">Sync state <span class="count">${state.delivery ? `${state.delivery.pending} pending` : "…"}</span></h2>
     ${renderSyncPanel()}
 
-    <h2 class="section-title">Wards <span class="count">${state.announce?.payload?.capabilities?.length ?? "…"}</span></h2>
-    <div class="ward-grid">${renderWards()}</div>
+    <h2 class="section-title">Your butterfly — the 33 spaces</h2>
+    <p class="page-sub">The same butterfly on every surface. A space with a room on this desk is a door; a space without one shows its line and says where it lives. The circle in the middle is Heaven and Hell — it is you, and it leads to your own page.</p>
+    ${renderSpaceGrid()}
   `;
 }
 
@@ -2656,8 +2748,10 @@ function renderCom() {
  * ------------------------------------------------------------------ */
 
 async function bindPage(page) {
+  if (page === "manor") bindSpaceGrid();
   if (page === "modules") {
     document.getElementById("module-search")?.addEventListener("input", filterModules);
+    bindSpaceGrid();
   }
   if (page === "kin") {
     document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);
@@ -3943,6 +4037,321 @@ function bindMailFace() {
     }
   });
   if (!mailState.inbox && !mailState.loading && !mailState.letter) loadMailFace();
+}
+
+/* ---------------- the Talk face — space 1 ----------------
+ *
+ * One person, spoken to directly, over the LIVE Core roads
+ * (core/src/routes/messages.rs): GET/POST /api/v1/talk and the
+ * voice-note media road. The pure heart — the send body, the
+ * fuse choices, the thread shapes — is faces.js, proven by the
+ * node tests; everything here is state, rendering, and binding,
+ * in the Mail face's idiom (b303347): a refusal keeps the draft,
+ * the Core's own sentences are spoken whole, and nothing is
+ * presented as sent until the Core says it stands.
+ *
+ * Family rules ride exactly as the Core speaks them: the fuse
+ * picker stands only for a member the Core's /accounts/me does
+ * NOT call a family account (the phone's family Talk shows no
+ * picker either), and a family refusal — of a fuse, or of a
+ * contact — arrives as the Core's sentence and is shown whole.
+ */
+
+let talkState = {
+  thread: null,         // FacesLib.talkThreadView
+  standing: null,       // FacesLib.talkStandingView {member, isFamily}
+  selected: null,       // the other party whose thread stands open
+  loading: false,
+  failed: false,
+  error: null,
+  note: "",
+  noteTone: "",
+  draftTo: "",
+  draftBody: "",
+  vanish: null,         // the fuse in hand: null (stays) or seconds
+  attachment: null,     // {id, mime} — a voice note ready to ride
+  revealed: new Set(),  // collapsed message ids the reader opened
+};
+const talkMediaCache = new Map(); // media id -> object URL
+let talkRecorder = null; // {recorder, chunks, mime} while recording
+
+function talkFusePickerHtml() {
+  const standing = talkState.standing;
+  if (!standing) {
+    return `<p class="hint">Checking whose version of Talk this is&hellip;</p>`;
+  }
+  if (standing.isFamily) {
+    return `<p class="hint">${escapeHtml(FacesLib.TALK_FAMILY_VANISH_WORDS)}</p>`;
+  }
+  const chips = FacesLib.TALK_VANISH_CHOICES.map((choice) => {
+    const active = talkState.vanish === choice.seconds;
+    return `<button type="button" class="talk-fuse-chip${active ? " active" : ""}" data-talk-fuse="${choice.seconds === null ? "" : choice.seconds}" aria-pressed="${active}">${escapeHtml(choice.label)}</button>`;
+  }).join("");
+  const chosen = FacesLib.TALK_VANISH_CHOICES.find((c) => c.seconds === talkState.vanish);
+  return `<div class="talk-fuse"><span class="talk-fuse-label">How long these words stand</span><div class="talk-fuse-chips">${chips}</div><span class="hint">${talkState.vanish === null ? "This message stays." : `This message vanishes after ${escapeHtml((chosen && chosen.label || "").toLowerCase())}.`}</span></div>`;
+}
+
+function talkMessageHtml(message, me) {
+  const outgoing = message.from === me;
+  if (message.system) {
+    return `<div class="talk-system">${escapeHtml(message.body)}</div>`;
+  }
+  if (message.removed) {
+    return `<div class="talk-msg ${outgoing ? "out" : "in"} talk-removed"><span class="hint">Removed by the Table — its words are withheld.</span></div>`;
+  }
+  const voice = message.attachment
+    ? `<div class="talk-voice" data-talk-voice-slot="${escapeHtml(message.attachment.id)}"><button type="button" class="btn small" data-talk-voice="${escapeHtml(message.attachment.id)}">Hear the voice note</button> <span class="hint">${escapeHtml(message.attachment.mime)} · ${formatBytes(message.attachment.sizeBytes)}</span></div>`
+    : "";
+  const proposal = message.proposal
+    ? `<div class="hint">A proposal rides on this message${message.proposal.stone ? ` — its stone: ${escapeHtml(message.proposal.stone)}` : ""}.</div>`
+    : "";
+  const vanish = message.vanishWords ? `<div class="hint">${escapeHtml(message.vanishWords)}</div>` : "";
+  let body = "";
+  if (message.collapsed && !talkState.revealed.has(message.id)) {
+    body = `<div class="hint">The Ten Marks have collapsed this message.</div><button type="button" class="btn small" data-talk-reveal="${message.id}">Read it anyway</button>`;
+  } else {
+    body = `${message.body ? `<p style="white-space:pre-wrap">${escapeHtml(message.body)}</p>` : ""}${voice}${proposal}`;
+  }
+  return `<div class="talk-msg ${outgoing ? "out" : "in"}">
+    <div class="talk-msg-meta">${escapeHtml(outgoing ? "You" : message.from)} · ${escapeHtml(FacesLib.mailDateWords(message.sentAtUnix))}</div>
+    ${body}${vanish}</div>`;
+}
+
+function renderTalkFace() {
+  const thread = talkState.thread;
+  const me = thread ? thread.member : (talkState.standing ? talkState.standing.member : "");
+  let body = "";
+  if (!thread) {
+    body = talkState.failed
+      ? `<p class="hint">Your words could not be fetched.</p>`
+      : `<p class="hint">Your words are being fetched&hellip;</p>`;
+  } else {
+    const threads = FacesLib.talkThreadsView(thread, me);
+    const selected = threads.find((t) => t.with === talkState.selected) || threads[0] || null;
+    if (selected && talkState.selected !== selected.with) talkState.selected = selected.with;
+    const list = threads.length === 0
+      ? `<p class="hint">No one has spoken with you here yet. Write the first words below — name the member they are for.</p>`
+      : `<div class="item-list">${threads.map((t) => `
+        <div class="item${selected && t.with === selected.with ? " talk-thread-active" : ""}" data-talk-thread="${escapeHtml(t.with)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(t.with)}</span><span class="badge neutral">${t.count} message${t.count === 1 ? "" : "s"}</span></div>
+          <div class="item-meta">${t.lastOutgoing ? "You: " : ""}${escapeHtml(t.lastBody || "")}</div>
+        </div>`).join("")}</div>`;
+    const messages = selected
+      ? `<h2 class="section-title">With ${escapeHtml(selected.with)}</h2><div class="talk-thread">${selected.messages.map((m) => talkMessageHtml(m, me)).join("")}</div>`
+      : "";
+    const recorderSupported = typeof window !== "undefined" && !!window.MediaRecorder && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    body = `
+      <h2 class="section-title">Conversations</h2>
+      ${list}
+      ${messages}
+      <h2 class="section-title">Speak</h2>
+      <div class="form-note ${escapeHtml(talkState.noteTone)}" id="talk-note">${escapeHtml(talkState.note)}</div>
+      <label class="field"><span>To — a member of this house</span><input type="text" id="talk-to" value="${escapeHtml(selected ? selected.with : talkState.draftTo)}" /></label>
+      <label class="field"><span>Your words</span><textarea id="talk-body" rows="4">${escapeHtml(talkState.draftBody)}</textarea></label>
+      ${talkFusePickerHtml()}
+      <div class="talk-voice-row">
+        ${talkState.attachment
+          ? `<span class="badge ok">VOICE NOTE READY</span> <span class="hint">It rides with these words when you send — or send it as it stands, with no words at all.</span> <button type="button" class="btn small" id="talk-voice-drop">Set it aside</button>`
+          : recorderSupported
+            ? `<button type="button" class="btn" id="talk-voice-record">Record a voice note</button> <span class="hint" id="talk-voice-status">A note is spoken as m4a or ogg, up to 3 MB.</span>`
+            : `<span class="hint">This device cannot record a voice note in a shape Talk carries (m4a or ogg).</span>`}
+        ${talkState.attachment ? "" : `<label class="field talk-voice-file"><span>…or choose a recording (m4a or ogg)</span><input type="file" id="talk-voice-file" accept="audio/mp4,audio/ogg,.m4a,.ogg" /></label>`}
+      </div>
+      <div class="item-actions" style="margin-top:10px">
+        <button type="button" class="btn primary" id="talk-send">Send</button>
+        <button type="button" class="btn" id="talk-refresh">Ask again</button>
+        <a class="btn" href="#/">Back home</a>
+      </div>`;
+  }
+  return `
+    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 1 · TALK</span><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>
+    ${renderCoreBanner()}
+    ${talkState.error ? `<div class="banner bad">${escapeHtml(talkState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+async function loadTalkFace() {
+  if (talkState.loading) return;
+  talkState.loading = true;
+  try {
+    const faces = dp0Faces();
+    if (!talkState.standing) {
+      try { talkState.standing = await faces.talkStanding(); } catch { /* the picker waits for the standing; Talk itself still loads */ }
+    }
+    talkState.thread = await faces.talkThread();
+    talkState.failed = false;
+    talkState.error = null;
+  } catch (error) {
+    talkState.failed = true;
+    talkState.error = playCleanError(error);
+  }
+  talkState.loading = false;
+  if (currentPage() === "talk") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderTalkFace(); bindTalkFace(); dp0AfterRender("talk"); }
+  }
+}
+
+/** Play one voice note's bytes, fetched through the member
+ *  session's binary road — the Library's pattern. A note whose
+ *  bytes do not come back says so in words, in its slot. */
+async function playTalkVoice(mediaId, slot) {
+  if (talkMediaCache.has(mediaId)) {
+    slot.innerHTML = `<audio controls autoplay src="${talkMediaCache.get(mediaId)}"></audio>`;
+    return;
+  }
+  const token = dp0.session ? dp0.session.accessToken() : null;
+  if (!token) { slot.innerHTML = `<span class="hint">Sign in to hear this note.</span>`; return; }
+  slot.innerHTML = `<span class="hint">Fetching the recording&hellip;</span>`;
+  try {
+    const response = await dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.talkMediaPath(mediaId), body: null, token });
+    if (!response || !Array.isArray(response.bytes)) throw new Error("no bytes");
+    const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "audio/mp4" }));
+    talkMediaCache.set(mediaId, url);
+    slot.innerHTML = `<audio controls autoplay src="${url}"></audio>`;
+  } catch {
+    slot.innerHTML = `<span class="hint">That recording could not be fetched.</span>`;
+  }
+}
+
+async function talkUploadBlob(blob, mime) {
+  const base64 = await readSliceBase64(blob);
+  const uploaded = await dp0Faces().talkUploadVoice(base64, mime);
+  if (!uploaded.id) throw new Error("The Core did not name that recording.");
+  talkState.attachment = { id: uploaded.id, mime: uploaded.mime };
+  talkState.note = "Voice note ready — it rides with your words when you send.";
+  talkState.noteTone = "ok";
+}
+
+function bindTalkFace() {
+  const repaint = () => {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderTalkFace(); bindTalkFace(); dp0AfterRender("talk"); }
+  };
+  const keepDraft = () => {
+    talkState.draftTo = document.getElementById("talk-to")?.value ?? talkState.draftTo;
+    talkState.draftBody = document.getElementById("talk-body")?.value ?? talkState.draftBody;
+  };
+  ["talk-to", "talk-body"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepDraft);
+  });
+  document.querySelectorAll("[data-talk-thread]").forEach((item) => {
+    item.addEventListener("click", () => {
+      keepDraft();
+      talkState.selected = item.getAttribute("data-talk-thread");
+      talkState.draftTo = talkState.selected;
+      repaint();
+    });
+  });
+  document.querySelectorAll("[data-talk-fuse]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      keepDraft();
+      const raw = chip.getAttribute("data-talk-fuse");
+      talkState.vanish = raw === "" || raw === null ? null : Number(raw);
+      repaint();
+    });
+  });
+  document.querySelectorAll("[data-talk-reveal]").forEach((button) => {
+    button.addEventListener("click", () => {
+      talkState.revealed.add(Number(button.getAttribute("data-talk-reveal")));
+      repaint();
+    });
+  });
+  document.querySelectorAll("[data-talk-voice]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const slot = button.closest("[data-talk-voice-slot]");
+      if (slot) playTalkVoice(button.getAttribute("data-talk-voice"), slot);
+    });
+  });
+  document.getElementById("talk-refresh")?.addEventListener("click", () => {
+    talkState.thread = null;
+    repaint();
+    loadTalkFace();
+  });
+  document.getElementById("talk-voice-drop")?.addEventListener("click", () => {
+    talkState.attachment = null;
+    repaint();
+  });
+  document.getElementById("talk-voice-file")?.addEventListener("change", async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    keepDraft();
+    try {
+      await talkUploadBlob(file, file.type || "audio/ogg");
+    } catch (error) {
+      talkState.note = playCleanError(error);
+      talkState.noteTone = "err";
+    }
+    repaint();
+  });
+  const recordButton = document.getElementById("talk-voice-record");
+  recordButton?.addEventListener("click", async () => {
+    if (talkRecorder) {
+      talkRecorder.recorder.stop();
+      return;
+    }
+    const status = document.getElementById("talk-voice-status");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"].find((m) => window.MediaRecorder.isTypeSupported(m)) || "";
+      if (!mime) {
+        stream.getTracks().forEach((t) => t.stop());
+        if (status) status.textContent = "This device cannot record a voice note in a shape Talk carries (m4a or ogg).";
+        return;
+      }
+      const recorder = new window.MediaRecorder(stream, { mimeType: mime });
+      const chunks = [];
+      recorder.addEventListener("dataavailable", (e) => { if (e.data && e.data.size) chunks.push(e.data); });
+      recorder.addEventListener("stop", async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks, { type: mime });
+        talkRecorder = null;
+        keepDraft();
+        try {
+          await talkUploadBlob(blob, mime);
+        } catch (error) {
+          talkState.note = playCleanError(error);
+          talkState.noteTone = "err";
+        }
+        repaint();
+      });
+      talkRecorder = { recorder, chunks, mime };
+      recorder.start();
+      recordButton.textContent = "Stop and keep the note";
+      if (status) status.textContent = "Recording… speak, then press Stop.";
+    } catch (error) {
+      if (status) status.textContent = `The microphone did not open: ${playCleanError(error)}`;
+    }
+  });
+  document.getElementById("talk-send")?.addEventListener("click", async () => {
+    keepDraft();
+    const to = (talkState.selected || talkState.draftTo || "").trim();
+    const bodyText = talkState.draftBody;
+    if (!to) { talkState.note = "Name the member these words are for."; talkState.noteTone = "err"; repaint(); return; }
+    if (!bodyText.trim() && !talkState.attachment) { talkState.note = "Write a word first — or record a voice note."; talkState.noteTone = "err"; repaint(); return; }
+    try {
+      const sent = await dp0Faces().talkSend(to, bodyText, talkState.vanish, talkState.attachment ? talkState.attachment.id : null);
+      if (!sent || !sent.id) throw new Error("The Core gave no answer about that message.");
+      // The draft clears only when the words stand on the road;
+      // a refusal keeps it whole (the Mail precedent).
+      talkState.draftBody = "";
+      talkState.attachment = null;
+      talkState.vanish = null;
+      talkState.selected = to;
+      talkState.note = "Sent. Your words are on the road.";
+      talkState.noteTone = "ok";
+      talkState.error = null;
+      talkState.thread = null;
+      repaint();
+      loadTalkFace();
+    } catch (error) {
+      talkState.note = playCleanError(error);
+      talkState.noteTone = "err";
+      repaint();
+    }
+  });
+  if (!talkState.thread && !talkState.loading) loadTalkFace();
 }
 
 /* ------------------------------------------------------------------ *

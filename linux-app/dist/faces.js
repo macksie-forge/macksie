@@ -598,6 +598,36 @@ function createFaces(deps) {
         to: String((answer && answer.to) || ""),
       };
     },
+
+    /* Talk */
+    async talkThread(since = 0) {
+      const path = since ? `/api/v1/talk?since=${encodeURIComponent(since)}` : "/api/v1/talk";
+      return talkThreadView(await authedRequest("GET", path, null), Math.floor(Date.now() / 1000));
+    },
+    async talkSend(to, body, vanishAfterSeconds, attachment) {
+      const answer = await authedRequest(
+        "POST",
+        "/api/v1/talk",
+        talkSendRequest(to, body, vanishAfterSeconds, attachment),
+      );
+      return talkMessageView(answer, Math.floor(Date.now() / 1000));
+    },
+    async talkStanding() {
+      return talkStandingView(await authedRequest("GET", "/api/v1/accounts/me", null));
+    },
+    async talkUploadVoice(bodyBase64, mime) {
+      if (!rawRequest) throw new Error("This shell cannot carry a recording to the Core.");
+      if (!talkVoiceMimeSupported(mime)) throw new Error(TALK_VOICE_MIME_WORDS);
+      const answer = await rawRequest("POST", "/api/v1/talk/media", {
+        bodyBase64,
+        headers: { "Content-Type": String(mime) },
+      });
+      return {
+        id: String((answer && answer.id) || ""),
+        mime: String((answer && answer.mime) || mime),
+        sizeBytes: Number(answer && answer.size_bytes) || 0,
+      };
+    },
   };
 }
 
@@ -653,12 +683,17 @@ function talkVanishWords(message) {
 /** The POST body for one Talk send. A fuse that is not one of
  *  the three is refused here in the Core's own sentence, before
  *  anything is sent. No fuse field at all when the message
- *  stays — the road reads it exactly as it did before. */
-function talkSendRequest(to, body, vanishAfterSeconds) {
+ *  stays — the road reads it exactly as it did before. A voice
+ *  note rides as `attachment`, naming the recording uploaded
+ *  to /api/v1/talk/media first, so a note is never half-sent. */
+function talkSendRequest(to, body, vanishAfterSeconds, attachment) {
   const request = { to: String(to || ""), body: String(body || "") };
   if (vanishAfterSeconds != null) {
     if (!talkVanishSupported(vanishAfterSeconds)) throw new Error(TALK_VANISH_FUSE_WORDS);
     request.vanish_after_seconds = vanishAfterSeconds;
+  }
+  if (attachment != null && String(attachment) !== "") {
+    request.attachment = String(attachment);
   }
   return request;
 }
@@ -667,11 +702,24 @@ function talkSendRequest(to, body, vanishAfterSeconds) {
  *  has ended by `nowUnix` — gone is gone, even in a stale
  *  answer. A Table-removed message keeps the house shape the
  *  Core gives it (its place and mark, its words withheld);
- *  vanishing leaves no such place at all. */
+ *  vanishing leaves no such place at all. A voice note carries
+ *  its recording's name, shape, and size; a system line (the
+ *  bond's ending, in the Core's shape) and a proposal ride as
+ *  their own kinds, exactly as the phone's wire reads them. */
 function talkMessageView(message, nowUnix) {
   if (!message) return null;
   const vanishesAt = message.vanishes_at_unix;
   if (vanishesAt != null && Number(vanishesAt) <= Number(nowUnix || 0)) return null;
+  const attachment = message.attachment && message.attachment.id
+    ? {
+        id: String(message.attachment.id),
+        mime: String(message.attachment.mime || ""),
+        sizeBytes: Number(message.attachment.size_bytes) || 0,
+      }
+    : null;
+  const proposal = message.proposal && message.proposal.proposal_id
+    ? { id: String(message.proposal.proposal_id), stone: String(message.proposal.stone || "") }
+    : null;
   return {
     id: Number(message.id) || 0,
     from: String(message.from || ""),
@@ -679,7 +727,12 @@ function talkMessageView(message, nowUnix) {
     body: String(message.body || ""),
     sentAtUnix: Number(message.sent_at_unix) || 0,
     removed: !!message.removed,
+    collapsed: !!message.collapsed,
+    system: !!message.system,
+    attachment,
+    proposal,
     vanishWords: talkVanishWords(message),
+    vanishesAtUnix: vanishesAt != null ? Number(vanishesAt) : null,
   };
 }
 
@@ -693,6 +746,182 @@ function talkThreadView(answer, nowUnix) {
   };
 }
 
+/** The thread list a Talk screen leads with: the conversation
+ *  grouped by the other person, newest conversation first.
+ *  Each thread carries its messages in the order they were
+ *  spoken and the last one's words for the list line. There is
+ *  no ranking and no unread count theatre — the list is the
+ *  conversations, newest last word first, nothing else. */
+function talkThreadsView(thread, member) {
+  const me = String(member || (thread && thread.member) || "");
+  const byOther = new Map();
+  for (const message of (thread && thread.messages) || []) {
+    const other = message.from === me ? message.to : message.from;
+    if (!other || other === me) continue;
+    if (!byOther.has(other)) byOther.set(other, []);
+    byOther.get(other).push(message);
+  }
+  const threads = [...byOther.entries()].map(([other, messages]) => {
+    const last = messages[messages.length - 1];
+    return {
+      with: other,
+      messages,
+      count: messages.length,
+      lastId: last ? last.id : 0,
+      lastBody: last ? (last.attachment ? "A voice note." : last.body) : "",
+      lastAtUnix: last ? last.sentAtUnix : 0,
+      lastOutgoing: last ? last.from === me : false,
+    };
+  });
+  threads.sort((a, b) => b.lastId - a.lastId);
+  return threads;
+}
+
+/** The member's own standing for Talk, from /accounts/me: who
+ *  they are on this node, and whether theirs is a family
+ *  account. The fuse picker follows this — a family account
+ *  never sees it, the way the phone's family Talk shows none. */
+function talkStandingView(answer) {
+  return {
+    member: String((answer && answer.account_name) || ""),
+    isFamily: !!(answer && answer.is_family),
+  };
+}
+
+/** The download road for one voice note's bytes: the media id
+ *  rides as a query parameter, the way the Core's door keeps
+ *  it (one exact allowlist path). */
+function talkMediaPath(mediaId) {
+  return `/api/v1/talk/media?id=${encodeURIComponent(String(mediaId || ""))}`;
+}
+
+const TALK_VOICE_MIME_WORDS = "A voice note is spoken as m4a (audio/mp4) or ogg (audio/ogg).";
+
+/** The shapes a voice note may be spoken in — the Core's own
+ *  two (core/src/messages.rs voice_note_mime_supported). A
+ *  parameter tail ("audio/ogg;codecs=opus") is the same shape
+ *  wearing its codec, and reads as supported. */
+function talkVoiceMimeSupported(mime) {
+  const base = String(mime || "").split(";")[0].trim().toLowerCase();
+  return base === "audio/mp4" || base === "audio/ogg";
+}
+
+const TALK_INTRO =
+  "One person, spoken to directly — words and voice notes between you and one other member, through your home Core.";
+
+const TALK_FAMILY_VANISH_WORDS =
+  "Vanishing messages are not part of the family version. In the family version, words stay where they were spoken.";
+
+/* ---------------- the 33 spaces — the desktop's map ----------------
+ *
+ * The canonical butterfly (THIRTY-THREE.md), as ONE declarative
+ * table the desktop renders from: space -> name, the canon's
+ * one plain line, the face route when a working face stands on
+ * the space, and — when none does — an honest note saying what
+ * the space is and where it lives instead. A space with no face
+ * is NOT a door: the grid shows its name and line and the note,
+ * and nothing about it pretends to open a room.
+ *
+ * This table is the DEFAULT arrangement, kept purely as data in
+ * the porch's own lesson: a member's layout file (the Modules
+ * Plan's Wave 1) replaces routes and quiets spaces through
+ * resolveSpaces() without any renderer surgery — the renderer
+ * only ever reads the resolved table.
+ *
+ * Re-homing of the faces that already worked under the old
+ * 20 Wards (the audit's census, verified against the code):
+ *   Talk (new screen) -> 1 · Mail -> 2 · Games + Melee -> 3 PLAY
+ *   Patronage -> 5 THE GIFTS (campaigns are treasure-giving;
+ *     Benevolence is where treasure moves, and Standing is
+ *     earned there — the Ledger (19) keeps records, it does not
+ *     host giving) · Portrait -> 7 PHOTOS (its face also carries
+ *     the Library shelves and the Files browse) · Herald -> 8
+ *   Ivy ward -> 11, and IPTV -> 11 IVY's channels side (the
+ *     Core's own /iptv page, kept external as it already was)
+ *   File Sync -> 32 FILES (the sync face is how the member's
+ *     files stay in step across their machines)
+ *   All Apps -> 30 · Kin -> NO space of its own: canon gives
+ *     family and people to the Centre (33) — the member's own
+ *     business — so Kin stays exactly as reachable as today
+ *     (#/kin, the rail, and the Centre's detail line) and is
+ *     named there, never forced onto a hexagon.
+ */
+
+const SPACES = [
+  { n: 1, name: "Talk", line: "One person, spoken to directly — text, voice notes, and calls.", route: "#/talk", face: "Talk" },
+  { n: 2, name: "Mail", line: "Letters: the member's own mailbox inside the kingdom.", route: "#/mail", face: "Mail" },
+  { n: 3, name: "Play", line: "The games — Kingdom Kart, Kingdom Clash, Melee, and the road Teddy Quest starts on.", route: "#/games", face: "Play — shelves, Melee, Kart and Clash" },
+  { n: 4, name: "Know", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: null, note: "The boards stand on the website and in the phone app. No desktop face yet — this space is a name and a line here, not a door." },
+  { n: 5, name: "The Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side" },
+  { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: null, note: "Invites ride the account door: the member chip at the top carries device-join approvals. No separate desktop Invite face yet." },
+  { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/ward/portrait", face: "Portrait — your photos, albums and grants" },
+  { n: 8, name: "The Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
+  { n: 9, name: "The Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/ward/portrait", face: "The Library shelves stand inside the Portrait face, beside Photos and Files" },
+  { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: null, note: "Rooms are built in the Core and stand beside the boards there. No desktop face yet." },
+  { n: 11, name: "Ivy", line: "The video house: short, middle, and long films. Your own channels (your IPTV, your lists) are kept in this room.", route: "#/ward/ivy", face: "Ivy — films, and your own channels" },
+  { n: 12, name: "The Plaza", line: "The town square — sealed work stands here where everyone can see it.", route: "#/ward/plaza", face: "Plaza — topics and sealed work" },
+  { n: 13, name: "The Table", line: "The Round Table: the court. Cases, panels, appeals, and the public ledger of every judgement.", route: "#/ward/court", face: "The Court — proposals, voting, appeals" },
+  { n: 14, name: "The Commons", line: "The common ground — every place's chapter stands here: its board, its steward, its raised hands.", route: null, note: "The Commons stands on the website and in the phone app. No desktop face yet." },
+  { n: 15, name: "Shops", line: "Every member's shop, and Pulse — the announcements of the shops you follow, newest first, nothing boosted.", route: null, note: "Shops and Pulse stand in the phone app. No desktop face yet." },
+  { n: 16, name: "Meetings", line: "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded.", route: null, note: "Meetings live in the phone app, inside Talk's house. No desktop face yet — Talk (space 1) is this desk's speaking room." },
+  { n: 17, name: "The Forge", line: "Where software is made and published — the kingdom's own workshop and storefront wall.", route: "#/ward/forge", face: "Forge — code and repos" },
+  { n: 18, name: "The Workbench", line: "The member's own makings: what their hands have built, hung where they can tend it.", route: null, note: "The Workbench stands in the phone app. No desktop face yet." },
+  { n: 19, name: "The Ledger", line: "Standing, shown plain, and the member's own record. The Bank is this space's face: the public watch-only treasury.", route: "#/ward/treasury", face: "Treasury — terms and splits; the Bank is its public face" },
+  { n: 20, name: "The Strings", line: "The Harp: music and podcasts — and the member's tip strings, hung on the same wall.", route: "#/ward/harp", face: "Harp — music and podcasts" },
+  { n: 21, name: "The Fair", line: "The market of storage and compute: members sell room and machine-time to members, in the open.", route: null, note: "The Fair stands in the phone app. (The old Faire ward was a different, foretold thing.) No desktop face yet." },
+  { n: 22, name: "Dù", line: "The fairy's post. Dù the Macksie Fairy lives here — a companion, not a room; this space is never assigned to anything else.", route: null, note: "Dù is a companion, not a room — she is never a door, on any surface." },
+  { n: 23, name: "The Field", line: "The GPS game: the world outside, played on foot.", route: null, note: "The Field is played on foot — it lives in the phone app." },
+  { n: 24, name: "The Watchpost", line: "The first of the sensing three: the house's watch — what its devices notice, kept plain.", route: null, note: "The Watchpost is still being built — a design pass comes before any face, on every surface." },
+  { n: 25, name: "The Beacon", line: "The mesh's voice: this device announcing itself to the kingdom's own network.", route: null, note: "This device's announcing stands in the Core's own evidence on the home page. Pairing and trust live under Kin, at the Centre. No separate desktop face." },
+  { n: 26, name: "The Wake", line: "The knock that wakes a sleeping device when its person is wanted — a sound with nothing in it.", route: null, note: "The Wake is the phone's ear — a knock, not a room. No desktop face." },
+  { n: 27, name: "Sentry", line: "A device standing guard: an old phone as a camera, its eye and its events the member's own.", route: null, note: "The camera node is not built yet, on any surface. What exists today is location sharing, in the phone app — it does not wear Sentry's name here." },
+  { n: 28, name: "The Road", line: "Navigation: the kingdom's maps and the way home, working with no signal.", route: null, note: "The Road lives in the phone app, where the road is." },
+  { n: 29, name: "Meet", line: "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.", route: null, note: "Meet stands on the website and in the phone app. No desktop face yet." },
+  { n: 30, name: "All-Apps", line: "The drawer: every app and kit the member keeps, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
+  { n: 31, name: "The Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: null, note: "The Wall stands in the phone app. No desktop face yet." },
+  { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/sync", face: "File Sync — Syncthing, backup and the mesh; your files also browse inside Portrait (space 7)" },
+  { n: 33, name: "The Centre — Heaven and Hell", line: "The member themselves — their mark, their name, their keys and devices. The middle circle represents heaven and hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
+];
+
+/** One space by its canonical number, or null. */
+function spaceByNumber(n) {
+  return SPACES.find((space) => space.n === Number(n)) || null;
+}
+
+/** The table the renderer reads: the default arrangement above,
+ *  with a member layout laid over it (the Modules Plan's Wave 1
+ *  shape: {spaces: {<n>: {route, face, quiet}}}). A layout may
+ *  re-hang a space's face or quiet the space; it may never
+ *  rename a space, move it, or touch Dù's post (22) or the
+ *  Centre (33) — those entries are returned untouched, exactly
+ *  as the fixed frame demands. Unknown numbers are ignored. */
+function resolveSpaces(layout) {
+  const overrides = (layout && layout.spaces) || {};
+  return SPACES.map((space) => {
+    if (space.n === 22 || space.n === 33) return { ...space, quiet: false };
+    const over = overrides[space.n] || overrides[String(space.n)];
+    if (!over) return { ...space, quiet: false };
+    return {
+      ...space,
+      route: over.route != null ? String(over.route) : space.route,
+      face: over.face != null ? String(over.face) : space.face,
+      quiet: !!over.quiet,
+    };
+  });
+}
+
+/** Search over the spaces, the module search's own discipline:
+ *  the words typed must all appear in the space's name, line,
+ *  or face. An empty search is the whole butterfly. */
+function spacesSearch(spaces, query) {
+  const words = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return spaces.slice();
+  return spaces.filter((space) => {
+    const haystack = `${space.name} ${space.line} ${space.face || ""} ${space.note || ""}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
 if (typeof window !== "undefined") {
   window.MacksieFaces = {
     createFaces, librarySummaryView, libraryListView, libraryEntryView,
@@ -704,6 +933,9 @@ if (typeof window !== "undefined") {
     kinPersonView, kinPeopleView, kinProposeRequest,
     TALK_VANISH_CHOICES, TALK_VANISH_FUSE_WORDS, talkVanishSupported,
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
+    talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
+    TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
+    SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
     mailReplyAddress, mailReplySubject, mailDateWords,
@@ -720,6 +952,9 @@ if (typeof module !== "undefined" && module.exports) {
     kinPersonView, kinPeopleView, kinProposeRequest,
     TALK_VANISH_CHOICES, TALK_VANISH_FUSE_WORDS, talkVanishSupported,
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
+    talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
+    TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
+    SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
     mailReplyAddress, mailReplySubject, mailDateWords,

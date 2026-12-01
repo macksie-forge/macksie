@@ -276,6 +276,28 @@ fn validate_upload_headers(
     let mut out = Vec::new();
     for (name, value) in headers {
         let lower = name.to_ascii_lowercase();
+        // A voice note (Talk, space 1) must name its shape: the
+        // Core's media road reads Content-Type and accepts only
+        // m4a (audio/mp4) or ogg (audio/ogg). That one header,
+        // with one of those two values, is allowed through —
+        // nothing else but the x-upload-* family is.
+        if lower == "content-type" {
+            let value = value
+                .as_str()
+                .unwrap_or("")
+                .split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
+            if value != "audio/mp4" && value != "audio/ogg" {
+                return Err(format!(
+                    "Desktop upload requests may set Content-Type only to audio/mp4 or audio/ogg, not {value}"
+                ));
+            }
+            out.push((lower, value));
+            continue;
+        }
         if !lower.starts_with("x-upload-")
             || !lower
                 .bytes()
@@ -839,6 +861,19 @@ mod tests {
         map.insert("authorization".to_string(), serde_json::json!("Bearer x"));
         assert!(super::validate_upload_headers(&map).is_err());
         map.insert("x-upload-name".to_string(), serde_json::json!("a\r\nb"));
+        assert!(super::validate_upload_headers(&map).is_err());
+    }
+
+    #[test]
+    fn upload_headers_carry_a_voice_notes_shape_and_nothing_wilder() {
+        let mut map = serde_json::Map::new();
+        map.insert("Content-Type".to_string(), serde_json::json!("audio/mp4"));
+        assert!(super::validate_upload_headers(&map).is_ok());
+        map.insert("Content-Type".to_string(), serde_json::json!("audio/ogg;codecs=opus"));
+        assert!(super::validate_upload_headers(&map).is_ok());
+        map.insert("Content-Type".to_string(), serde_json::json!("audio/webm"));
+        assert!(super::validate_upload_headers(&map).is_err());
+        map.insert("Content-Type".to_string(), serde_json::json!("text/html"));
         assert!(super::validate_upload_headers(&map).is_err());
     }
 
