@@ -53,6 +53,21 @@
 //! crossings, the Hunt's quarantines and escalations, and the
 //! appeals opened, restored, and upheld.
 //!
+//! CHAPTERS (COMMONS-WORLD.md §5.3, Slice 3): a case may be
+//! born into a place — the flag, conduct, knock, and Hunt
+//! roads take an optional `place_id`, spoken by a member of
+//! the place — and the court that hears it is read from the
+//! place's chapter at every vote: the chapter's own bench
+//! where a chapter sits (for a Hunt case, only where the
+//! place seats its own duty-holders too), the founding Table
+//! where the case was born in trust, was carried up, or its
+//! chapter has fallen with no panel drawn. A drawn panel
+//! finishes its case whatever the place does (§5.3). Appeals
+//! are always the founding Table's, from every court. A
+//! place's steward may carry its case up
+//! (`/api/v1/table/carry`) — the carrying is written in the
+//! ledger, and the state answer names every case's court.
+//!
 //! THE HUNT'S NOTIFICATION: the moment a Hunt case stands —
 //! opened or escalated — the founders are told, two ways, both
 //! content-free about the words: a knock on each founder's
@@ -99,6 +114,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/table/conduct", post(bring_conduct))
         .route("/api/v1/table/knock", post(knock))
         .route("/api/v1/table/statement", post(speak_statement))
+        .route("/api/v1/table/carry", post(carry_case))
         .route("/api/v1/table/hunt/record", post(read_hunt_record))
         .route("/api/v1/table/hunt/checklist", post(speak_hunt_checklist))
         .with_state(state)
@@ -136,6 +152,130 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
         return Err(api_error(StatusCode::FORBIDDEN, FROZEN_WORDS));
     }
     Ok(())
+}
+
+/// One place's chapter, read against its living declarers —
+/// the court questions of this module are all asked of this
+/// one reading.
+fn chapter_view(
+    state: &AppState,
+    place_id: &str,
+) -> Result<crate::chapters::ChapterView, ApiError> {
+    let store_error = |error: String| api_error(StatusCode::INTERNAL_SERVER_ERROR, error);
+    let declarers = state
+        .places
+        .activation(place_id)
+        .map_err(store_error)?
+        .map(|record| record.declarers())
+        .unwrap_or_default();
+    state.chapters.view(place_id, &declarers).map_err(store_error)
+}
+
+/// A case is about to be born into a place: validate the
+/// asking (the place stands on the tree; the asker belongs
+/// to it) and answer the place with its chapter as it stands
+/// at the birth. The caller speaks the trust from the view:
+/// a case whose place seats no chapter is born in trust (a
+/// Hunt case, only where the place seats no duty-holders of
+/// its own either). No place named, no place business: the
+/// founding Table's own roads, exactly as before.
+fn place_case_birth(
+    state: &AppState,
+    member: &str,
+    place_id: Option<&str>,
+) -> Result<Option<(String, crate::chapters::ChapterView)>, ApiError> {
+    let Some(place_id) = place_id.map(str::trim).filter(|id| !id.is_empty()) else {
+        return Ok(None);
+    };
+    let tree = state.places_tree.as_ref().ok_or_else(|| {
+        api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            crate::places::NOT_SHELVED,
+        )
+    })?;
+    let belongs = {
+        let tree = tree
+            .read()
+            .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Places lock failed"))?;
+        if tree.get(place_id).is_none() {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "That place is not on the tree. A case is brought in the rooms of a place that stands on the tree.",
+            ));
+        }
+        state
+            .places
+            .belongs(&tree, member, place_id)
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+    };
+    if !belongs {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only a member of this place can bring its cases before its chapter. Declare this place, or a place under it, and its cases are yours to bring.",
+        ));
+    }
+    Ok(Some((place_id.to_string(), chapter_view(state, place_id)?)))
+}
+
+/// The bench a case answers to, read at the vote
+/// (COMMONS-WORLD.md §5.3): the founding Table's seats, or
+/// the place chapter's — with the chapter's drawn panel
+/// standing in its pool, because a drawn panel finishes its
+/// case whatever the place has done since. The second word
+/// says whether the chapter's bench is the court, for the
+/// refusal's own wording.
+fn court_pool(state: &AppState, case: &Case) -> Result<(Vec<String>, bool), ApiError> {
+    let store_error = |error: String| api_error(StatusCode::INTERNAL_SERVER_ERROR, error);
+    let founding = |state: &AppState| state.table.seats().map_err(store_error);
+    let Some(place_id) = case.place_id.as_deref() else {
+        return Ok((founding(state)?, false));
+    };
+    if case.carried_by.is_some() || case.trustee {
+        return Ok((founding(state)?, false));
+    }
+    let view = chapter_view(state, place_id)?;
+    if let Some(panel) = &case.panel {
+        // The lot was cast — by this place's chapter, when
+        // the case was born to it (a trustee or carried case
+        // never reaches this line). The drawn bench finishes.
+        let mut pool = panel.members.clone();
+        for seat in &view.seats {
+            if !pool.contains(seat) {
+                pool.push(seat.clone());
+            }
+        }
+        return Ok((pool, true));
+    }
+    if view.chapter_stands && (case.kind != CaseKind::Hunt || !view.duty_holders.is_empty()) {
+        return Ok((view.seats.clone(), true));
+    }
+    // No chapter sits (or, for the Hunt, no duty of its own
+    // stands behind it): the founding Table holds the case.
+    Ok((founding(state)?, false))
+}
+
+/// A case's court, as the state answer names it: the chapter
+/// of its place, the founding Table in trust, the founding
+/// Table by the steward's carrying, the founding Table on
+/// appeal, or the founding Table as its own.
+fn court_json(case: &Case, place_name: Option<&str>) -> Value {
+    let kind = if case.appeal.is_some() {
+        "appeal"
+    } else if case.carried_by.is_some() {
+        "carried"
+    } else if case.place_id.is_none() {
+        "founding"
+    } else if case.trustee {
+        "trustee"
+    } else {
+        "chapter"
+    };
+    json!({
+        "kind": kind,
+        "place_id": case.place_id,
+        "place_name": place_name,
+        "carried_by": case.carried_by,
+    })
 }
 
 /// The Table as the asking member sees it: whether they sit,
@@ -199,6 +339,27 @@ async fn table_state(
                 && entry.appeal_verdict == Some(AppealVerdict::Uphold)
         }).count(),
     });
+    // The names of the places cases belong to, for the court
+    // each case card names (Slice 3): read under one short
+    // guard, before any case is rendered.
+    let place_names: std::collections::HashMap<String, String> = match &state.places_tree {
+        Some(tree) => match tree.read() {
+            Ok(tree) => cases
+                .iter()
+                .filter_map(|case| case.place_id.as_ref())
+                .map(|place_id| {
+                    (
+                        place_id.clone(),
+                        tree.get(place_id)
+                            .map(|node| node.name.clone())
+                            .unwrap_or_else(|| place_id.clone()),
+                    )
+                })
+                .collect(),
+            Err(_) => std::collections::HashMap::new(),
+        },
+        None => std::collections::HashMap::new(),
+    };
     // Each case carries the clock that runs on it, when one
     // runs: a quarantined Hunt case is reviewed within a day;
     // an open appeal is decided within fourteen days; any
@@ -228,6 +389,13 @@ async fn table_state(
             if let Some(clock) = clock {
                 value["clock"] = clock;
             }
+            value["court"] = court_json(
+                case,
+                case.place_id
+                    .as_ref()
+                    .and_then(|place_id| place_names.get(place_id))
+                    .map(String::as_str),
+            );
             Ok(value)
         })
         .collect::<Result<_, ApiError>>()?;
@@ -270,6 +438,11 @@ async fn set_seat(
 #[derive(Deserialize)]
 struct FlagRequest {
     message_id: u64,
+    /// The place this case belongs to, when the words stand
+    /// in a place's rooms (Slice 3): the case is born into
+    /// the place, before its chapter or in trust.
+    #[serde(default)]
+    place_id: Option<String>,
 }
 
 /// Bring one Talk message before the Table. The message must
@@ -295,10 +468,25 @@ async fn flag_message(
                 "No message by that number — the Table judges words that were spoken",
             )
         })?;
-    let case = state
-        .table
-        .flag(message.id, &message.from, &message.body, &member, now)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let birth = place_case_birth(&state, &member, request.place_id.as_deref())?;
+    let case = match &birth {
+        Some((place_id, view)) => state
+            .table
+            .flag_in_place(
+                message.id,
+                &message.from,
+                &message.body,
+                &member,
+                Some(place_id),
+                !view.chapter_stands,
+                now,
+            )
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        None => state
+            .table
+            .flag(message.id, &message.from, &message.body, &member, now)
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    };
     // The 🚩 stands beside the case it opened. Best-effort:
     // the case is the court's fact; a mark that failed to
     // record must not un-open it.
@@ -362,14 +550,18 @@ async fn cast_vote(
         .case(request.case_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No case by that number"))?;
-    let seated = state
-        .table
-        .is_seated(&member)
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    if !seated {
+    // The court is the case's own (Slice 3): a place's case
+    // answers to its chapter's bench, a founding case to the
+    // founding Table's — and the refusal names the court.
+    let (court_seats, chapter_court) = court_pool(&state, &case)?;
+    if !court_seats.iter().any(|seated| seated == &member) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
-            "Only the seated may judge — take your seat at the Table first",
+            if chapter_court {
+                "Only the seated of this place's chapter may judge its cases"
+            } else {
+                "Only the seated may judge — take your seat at the Table first"
+            },
         ));
     }
     if case.from == member {
@@ -380,7 +572,15 @@ async fn cast_vote(
     }
     let outcome = state
         .table
-        .vote(request.case_id, &member, verdict, ground, &request.reason, now)
+        .vote_with_seats(
+            request.case_id,
+            &member,
+            verdict,
+            ground,
+            &request.reason,
+            &court_seats,
+            now,
+        )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     match outcome.decided {
         Some(Verdict::Remove) if outcome.case.kind.is_conduct() => {
@@ -443,6 +643,12 @@ struct MarkRequest {
     /// clearly_illegal.
     #[serde(default)]
     category: Option<String>,
+    /// The place the case a 🚩 or 🔥 opens belongs to, when
+    /// the words stand in a place's rooms (Slice 3). A mark
+    /// that attaches to a case already open changes nothing
+    /// about the case: it keeps the court it was born to.
+    #[serde(default)]
+    place_id: Option<String>,
 }
 
 /// Set one of the Ten Marks on a Talk message (§16.3). Most
@@ -503,10 +709,28 @@ async fn mark_message(
                 });
             let case = match open {
                 Some(case) => case,
-                None => state
-                    .table
-                    .flag(message.id, &message.from, &message.body, &member, now)
-                    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+                None => {
+                    let birth =
+                        place_case_birth(&state, &member, request.place_id.as_deref())?;
+                    match &birth {
+                        Some((place_id, view)) => state
+                            .table
+                            .flag_in_place(
+                                message.id,
+                                &message.from,
+                                &message.body,
+                                &member,
+                                Some(place_id),
+                                !view.chapter_stands,
+                                now,
+                            )
+                            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+                        None => state
+                            .table
+                            .flag(message.id, &message.from, &message.body, &member, now)
+                            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+                    }
+                }
             };
             case_json = json!(case);
             state
@@ -547,15 +771,31 @@ async fn mark_message(
                 }
                 None => {
                     let duty = state.accounts.hunt_duty(&member);
+                    // A Hunt case born in a place is born in
+                    // trust unless the place's chapter seats
+                    // duty-holders of its own (§5.3): the
+                    // Hunt-class stays with the founding Table
+                    // until it does.
+                    let birth =
+                        place_case_birth(&state, &member, request.place_id.as_deref())?;
+                    let (place_id, trustee) = match &birth {
+                        Some((place_id, view)) => (
+                            Some(place_id.as_str()),
+                            !(view.chapter_stands && !view.duty_holders.is_empty()),
+                        ),
+                        None => (None, false),
+                    };
                     let hunt = state
                         .table
-                        .hunt_flag(
+                        .hunt_flag_in_place(
                             message.id,
                             &message.from,
                             &message.body,
                             &member,
                             category,
                             duty,
+                            place_id,
+                            trustee,
                             now,
                         )
                         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
@@ -837,6 +1077,11 @@ struct ConductRequest {
     reason: String,
     #[serde(default)]
     cited: Vec<u64>,
+    /// The place whose rooms the conduct stands in, when the
+    /// case is a place's (Slice 3): the bringer and the
+    /// subject both belong to it, and its chapter hears it.
+    #[serde(default)]
+    place_id: Option<String>,
 }
 
 /// Bring a conduct case (MODERATION.md §2.5): a warning or a
@@ -872,16 +1117,60 @@ async fn bring_conduct(
             "No member stands under that name.",
         ));
     }
-    let case = state
-        .table
-        .flag_conduct(kind, &subject, &request.reason, request.cited, &member, now)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let birth = place_case_birth(&state, &member, request.place_id.as_deref())?;
+    let case = match &birth {
+        Some((place_id, view)) => {
+            // A chapter judges its own members' conduct: the
+            // subject belongs to the place too, or the case is
+            // not the place's to hear.
+            let tree = state
+                .places_tree
+                .as_ref()
+                .expect("the birth read the tree");
+            let belongs = {
+                let tree = tree.read().map_err(|_| {
+                    api_error(StatusCode::INTERNAL_SERVER_ERROR, "Places lock failed")
+                })?;
+                state
+                    .places
+                    .belongs(&tree, &subject, place_id)
+                    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+            };
+            if !belongs {
+                return Err(api_error(
+                    StatusCode::FORBIDDEN,
+                    "A chapter judges its own members' conduct. The member named does not belong to this place.",
+                ));
+            }
+            state
+                .table
+                .flag_conduct_in_place(
+                    kind,
+                    &subject,
+                    &request.reason,
+                    request.cited,
+                    &member,
+                    Some(place_id),
+                    !view.chapter_stands,
+                    now,
+                )
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?
+        }
+        None => state
+            .table
+            .flag_conduct(kind, &subject, &request.reason, request.cited, &member, now)
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    };
     Ok(Json(case))
 }
 
 #[derive(Deserialize)]
 struct KnockRequest {
     words: String,
+    /// The place the demotion was judged in, when the knock
+    /// is spoken as that place's case (Slice 3).
+    #[serde(default)]
+    place_id: Option<String>,
 }
 
 /// The demoted member's knock: their own words, opening the
@@ -896,9 +1185,67 @@ async fn knock(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
+    let birth = place_case_birth(&state, &member, request.place_id.as_deref())?;
+    let case = match &birth {
+        Some((place_id, view)) => state
+            .table
+            .knock_in_place(
+                &member,
+                &request.words,
+                Some(place_id),
+                !view.chapter_stands,
+                now,
+            )
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        None => state
+            .table
+            .knock(&member, &request.words, now)
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    };
+    Ok(Json(case))
+}
+
+#[derive(Deserialize)]
+struct CarryRequest {
+    case_id: u64,
+}
+
+/// Carry a place's case up to the founding Table
+/// (COMMONS-WORLD.md §5.2.2): the steward's housekeeping —
+/// the place's steward (or, in a city, its council) moves
+/// one of the place's open cases out of the chapter's
+/// hearing, and the founding Table hears it from there. The
+/// store keeps the case's rules; this road only checks the
+/// hand, and the carrying is written in the ledger.
+async fn carry_case(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<CarryRequest>,
+) -> ApiResult<Case> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
     let case = state
         .table
-        .knock(&member, &request.words, now)
+        .case(request.case_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No case by that number"))?;
+    let Some(place_id) = case.place_id.clone() else {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "That case already stands before the founding Table",
+        ));
+    };
+    let view = chapter_view(&state, &place_id)?;
+    if !view.holds_stewardship(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "A case is carried up by this place's steward — carrying cases to the Table is the steward's housekeeping.",
+        ));
+    }
+    let case = state
+        .table
+        .carry_case(request.case_id, &member, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(case))
 }

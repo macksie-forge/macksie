@@ -239,6 +239,13 @@ pub(crate) struct AppState {
     /// beside the other door stores, with the planted places'
     /// overlay artifact (`place-overlay.jsonl`) beside it.
     pub(crate) place_petitions: crate::places::PlacePetitionsStore,
+    /// The Commons chapters store (see `crate::chapters`): the
+    /// stewards, standing pools, and place-seated duty of the
+    /// places, resting in `place-chapters.json` beside the
+    /// other door stores. The chapters themselves — seats,
+    /// councils, the lot — are derived from it against the
+    /// places store's declarers on every read, never stored.
+    pub(crate) chapters: crate::chapters::ChaptersStore,
     /// The Fair's storage-market store (see `crate::market`):
     /// offers, contracts, proof records, and recorded
     /// settlements, resting in `market.json` beside the other
@@ -459,6 +466,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load places store: {error}"))?;
     let place_petitions = crate::places::load_place_petitions_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load place petitions store: {error}"))?;
+    let chapters = crate::chapters::load_chapters_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load chapters store: {error}"))?;
     let market = crate::market::load_market_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load market store: {error}"))?;
     let wall = crate::wall::load_wall_store(state_dir.as_deref())
@@ -650,6 +659,7 @@ pub async fn bind(
         benevolence,
         places,
         place_petitions,
+        chapters,
         scroll_hands: crate::places::ScrollHands::new(),
         market,
         wall,
@@ -1169,7 +1179,8 @@ async fn website_face_cors(request: AxumRequest, next: Next) -> Response {
 /// - `/api/v1/table`, `/api/v1/table/seat`, `/api/v1/table/flag`,
 ///   `/api/v1/table/vote`, `/api/v1/table/mark`,
 ///   `/api/v1/table/appeal`, `/api/v1/table/appeal/vote`,
-///   `/api/v1/table/statement`, `/api/v1/table/hunt/record`,
+///   `/api/v1/table/statement`, `/api/v1/table/carry`,
+///   `/api/v1/table/hunt/record`,
 ///   `/api/v1/table/hunt/checklist` — the
 ///   Round Table: every handler resolves the member from the
 ///   accounts access token and acts only as that member (see
@@ -1310,6 +1321,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/table/conduct"
             | "/api/v1/table/knock"
             | "/api/v1/table/statement"
+            | "/api/v1/table/carry"
             | "/api/v1/table/hunt/record"
             | "/api/v1/table/hunt/checklist"
             | "/api/v1/boards/place"
@@ -1965,6 +1977,10 @@ mod tests {
                     .join(format!("macksie-place-petitions-test-{suffix}.json")),
             )
             .expect("test place petitions store"),
+            chapters: crate::chapters::ChaptersStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-chapters-test-{suffix}.json")),
+            )
+            .expect("test chapters store"),
             scroll_hands: crate::places::ScrollHands::new(),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
@@ -2372,6 +2388,7 @@ mod tests {
             "/api/v1/table/conduct",
             "/api/v1/table/knock",
             "/api/v1/table/statement",
+            "/api/v1/table/carry",
             "/api/v1/table/hunt/record",
             "/api/v1/table/hunt/checklist",
             "/api/v1/boards/place",
@@ -2580,6 +2597,8 @@ mod tests {
             "/api/v1/table/knockx",
             "/api/v1/table/statement/extra",
             "/api/v1/table/statementx",
+            "/api/v1/table/carry/extra",
+            "/api/v1/table/carryx",
             "/api/v1/table/hunt/record/extra",
             "/api/v1/table/hunt/checklistx",
             "/api/v1/shops/extra",

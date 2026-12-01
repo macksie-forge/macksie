@@ -646,15 +646,39 @@ pub struct Case {
     /// reads from here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quarantined_at_unix: Option<u64>,
+    /// The place this case belongs to (COMMONS-WORLD.md §5.3,
+    /// Slice 3): a case flagged in a place's rooms stands
+    /// before that place's chapter where one sits, and before
+    /// the founding Table in trust where none does yet.
+    /// Absent on every case the founding Table hears as its
+    /// own — and on every case written before chapters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place_id: Option<String>,
+    /// A place-born case whose place seated no chapter when
+    /// the case opened: the founding Table holds it in trust,
+    /// and keeps it — the court that opens a case finishes
+    /// it, as a chapter finishing its docket does (§5.3).
+    #[serde(default)]
+    pub trustee: bool,
+    /// The steward who carried this case up to the founding
+    /// Table (§5.2.2: carrying cases is the steward's
+    /// housekeeping), and when. A carried case is heard by
+    /// the founding Table whatever its place's chapter does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_at_unix: Option<u64>,
 }
 
 /// What a line of the ledger records. The grammar is the
 /// v1 court's — a case opened, a verdict decided — grown by
 /// the Hunt's lines, the collapse arithmetic's transitions,
-/// and the appeal's two lines. (A panel's draw is recorded on
-/// its case and on the verdict line that the draw made
-/// possible, not as a line of its own: the ledger counts
-/// outcomes, and the draw is verifiable from the case card.)
+/// the appeal's two lines, and the steward's carrying of a
+/// place's case up to the founding Table (Slice 3). (A
+/// panel's draw is recorded on its case and on the verdict
+/// line that the draw made possible, not as a line of its
+/// own: the ledger counts outcomes, and the draw is
+/// verifiable from the case card.)
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LedgerKind {
@@ -666,6 +690,7 @@ pub enum LedgerKind {
     Uncollapsed,
     AppealOpened,
     AppealVerdict,
+    Carried,
 }
 
 /// One line of the public ledger. `seq` is its own sequence
@@ -949,6 +974,28 @@ impl TableStore {
         flagged_by: &str,
         now: u64,
     ) -> AppResult<Case> {
+        self.flag_in_place(message_id, from, body, flagged_by, None, false, now)
+    }
+
+    /// Bring a Talk message before the Table AS A CASE OF A
+    /// PLACE (COMMONS-WORLD.md §5.3): the case is born into
+    /// the place's rooms, and the court that hears it — the
+    /// place's chapter, or the founding Table in trust — is
+    /// read from the place's chapter at the vote (see
+    /// `routes::table`). `trustee` records the birth state:
+    /// a case opened while its place seated no chapter is
+    /// held in trust, and the founding Table keeps it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn flag_in_place(
+        &self,
+        message_id: u64,
+        from: &str,
+        body: &str,
+        flagged_by: &str,
+        place_id: Option<&str>,
+        trustee: bool,
+        now: u64,
+    ) -> AppResult<Case> {
         require_name(from, "Author")?;
         require_name(flagged_by, "Flagger")?;
         let mut file = self
@@ -987,6 +1034,10 @@ impl TableStore {
             decided_ground: None,
             statements: Vec::new(),
             quarantined_at_unix: None,
+            place_id: place_id.map(str::to_string),
+            trustee: trustee && place_id.is_some(),
+            carried_by: None,
+            carried_at_unix: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1029,6 +1080,25 @@ impl TableStore {
         reason: &str,
         cited: Vec<u64>,
         flagged_by: &str,
+        now: u64,
+    ) -> AppResult<Case> {
+        self.flag_conduct_in_place(kind, subject, reason, cited, flagged_by, None, false, now)
+    }
+
+    /// Bring a conduct case AS A CASE OF A PLACE: a place's
+    /// chapter judges conduct in its own rooms (§5.3), under
+    /// the same gates as any conduct case. See [`Self::flag`]
+    /// for the place and trust words.
+    #[allow(clippy::too_many_arguments)]
+    pub fn flag_conduct_in_place(
+        &self,
+        kind: CaseKind,
+        subject: &str,
+        reason: &str,
+        cited: Vec<u64>,
+        flagged_by: &str,
+        place_id: Option<&str>,
+        trustee: bool,
         now: u64,
     ) -> AppResult<Case> {
         require_name(subject, "Subject")?;
@@ -1150,6 +1220,10 @@ impl TableStore {
             decided_ground: None,
             statements: Vec::new(),
             quarantined_at_unix: None,
+            place_id: place_id.map(str::to_string),
+            trustee: trustee && place_id.is_some(),
+            carried_by: None,
+            carried_at_unix: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1169,6 +1243,30 @@ impl TableStore {
             words,
             Vec::new(),
             member,
+            now,
+        )
+    }
+
+    /// The knock, spoken as a case of a place: the demoted
+    /// member's climb back, heard by the chapter of the place
+    /// whose rooms the demotion was judged in — or by the
+    /// founding Table in trust, as any place case.
+    pub fn knock_in_place(
+        &self,
+        member: &str,
+        words: &str,
+        place_id: Option<&str>,
+        trustee: bool,
+        now: u64,
+    ) -> AppResult<Case> {
+        self.flag_conduct_in_place(
+            CaseKind::Restoration,
+            member,
+            words,
+            Vec::new(),
+            member,
+            place_id,
+            trustee,
             now,
         )
     }
@@ -1193,6 +1291,29 @@ impl TableStore {
         actor: &str,
         category: HuntCategory,
         duty: bool,
+        now: u64,
+    ) -> AppResult<HuntOutcome> {
+        self.hunt_flag_in_place(message_id, from, body, actor, category, duty, None, false, now)
+    }
+
+    /// The Hunt is called, as a case of a place. A Hunt case
+    /// born in a place whose chapter seats no duty-holders of
+    /// its own is born in trust and stays with the founding
+    /// Table (§5.3) — the routes speak that trusteeship into
+    /// `trustee` at the calling, as for any place case. An
+    /// escalation takes up the case as it was born: its place
+    /// and its trust stand as they were.
+    #[allow(clippy::too_many_arguments)]
+    pub fn hunt_flag_in_place(
+        &self,
+        message_id: u64,
+        from: &str,
+        body: &str,
+        actor: &str,
+        category: HuntCategory,
+        duty: bool,
+        place_id: Option<&str>,
+        trustee: bool,
         now: u64,
     ) -> AppResult<HuntOutcome> {
         require_name(from, "Author")?;
@@ -1279,6 +1400,10 @@ impl TableStore {
             decided_ground: None,
             statements: Vec::new(),
             quarantined_at_unix: if duty { Some(now) } else { None },
+            place_id: place_id.map(str::to_string),
+            trustee: trustee && place_id.is_some(),
+            carried_by: None,
+            carried_at_unix: None,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1534,6 +1659,34 @@ impl TableStore {
         reason: &str,
         now: u64,
     ) -> AppResult<VoteOutcome> {
+        let seats = self.seats()?;
+        self.vote_with_seats(case_id, member, verdict, ground, reason, &seats, now)
+    }
+
+    /// Speak a verdict, judged by a named court: the seats
+    /// handed in are the bench this case answers to — the
+    /// founding Table's own seats for its cases (which is all
+    /// [`Self::vote`] ever passes), or a place chapter's seats
+    /// for a case of that place (COMMONS-WORLD.md §5.3). The
+    /// rules are the court's one rules — the written reason,
+    /// the grounds, the lot drawn from the court's own pool at
+    /// the first vote, majority executes — only the bench
+    /// differs. The routes read the court from the case and
+    /// the place's chapter, and answer the standing refusals
+    /// in the court's own words before the store is asked;
+    /// the store enforces them again here, where the record
+    /// lives.
+    #[allow(clippy::too_many_arguments)]
+    pub fn vote_with_seats(
+        &self,
+        case_id: u64,
+        member: &str,
+        verdict: Verdict,
+        ground: Option<Ground>,
+        reason: &str,
+        court_seats: &[String],
+        now: u64,
+    ) -> AppResult<VoteOutcome> {
         require_name(member, "Member")?;
         if reason.trim().is_empty() {
             return Err("A verdict is spoken with its written reason".to_string());
@@ -1555,7 +1708,7 @@ impl TableStore {
             if case.status != CaseStatus::Open {
                 return Err("That case is already decided".to_string());
             }
-            if !file.seats.iter().any(|seated| seated == member) {
+            if !court_seats.iter().any(|seated| seated == member) {
                 return Err("Only the seated may judge".to_string());
             }
             if case.from == member {
@@ -1615,7 +1768,7 @@ impl TableStore {
         if file.cases[index].panel.is_none() {
             let case = &file.cases[index];
             let flaggers = flaggers_of(&file, case);
-            let pool = panel_pool(&file.seats, &case.from, &flaggers, PANEL_SIZE);
+            let pool = panel_pool(court_seats, &case.from, &flaggers, PANEL_SIZE);
             if pool.is_empty() {
                 return Err("No one is left to judge these words".to_string());
             }
@@ -1749,6 +1902,56 @@ impl TableStore {
         }
         self.save(&file)?;
         Ok(VoteOutcome { case, decided })
+    }
+
+    /// Carry a place's case up to the founding Table
+    /// (COMMONS-WORLD.md §5.2.2): the steward's housekeeping
+    /// hand, moving a case of the place's rooms out of its
+    /// chapter's hearing and into the founding court's. The
+    /// road checks the hand (the place's steward or council);
+    /// the store keeps the case's rules: only an open case of
+    /// a place can be carried — a decided case has nothing to
+    /// carry, an appealed case is already on its way up, and
+    /// a founding case already stands where carrying ends.
+    /// The carrying is written in the ledger, like everything
+    /// the court does.
+    pub fn carry_case(&self, case_id: u64, by: &str, now: u64) -> AppResult<Case> {
+        require_name(by, "Member")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let index = file
+            .cases
+            .iter()
+            .position(|case| case.id == case_id)
+            .ok_or_else(|| "No case by that number".to_string())?;
+        {
+            let case = &file.cases[index];
+            if case.place_id.is_none() || case.carried_by.is_some() {
+                return Err(
+                    "That case already stands before the founding Table".to_string(),
+                );
+            }
+            if case.appeal.is_some() {
+                return Err(
+                    "That case stands appealed — the founding Table already hears it"
+                        .to_string(),
+                );
+            }
+            if case.status != CaseStatus::Open {
+                return Err(
+                    "That case is already decided — there is nothing to carry".to_string(),
+                );
+            }
+        }
+        let case = &mut file.cases[index];
+        case.carried_by = Some(by.to_string());
+        case.carried_at_unix = Some(now);
+        let case = case.clone();
+        append_ledger(&mut file, LedgerKind::Carried, case_id, by, None, now);
+        self.save(&file)?;
+        Ok(case)
     }
 
     /// Appeal a removal: the author's right, once (§16.4).
@@ -2534,6 +2737,155 @@ mod tests {
         let reopened = TableStore::load_from_path(path).expect("reopened store");
         assert_eq!(reopened.seats().unwrap(), vec!["dame"]);
         assert!(reopened.is_seated("dame").unwrap());
+    }
+
+    #[test]
+    fn a_place_case_is_born_with_its_place_and_its_trust() {
+        let (_dir, store) = store();
+        let case = store
+            .flag_in_place(
+                7,
+                "dame",
+                "Words spoken in the place.",
+                "knight",
+                Some("pl:US:FL:Okaloosa:4152311"),
+                true,
+                100,
+            )
+            .unwrap();
+        assert_eq!(
+            case.place_id.as_deref(),
+            Some("pl:US:FL:Okaloosa:4152311")
+        );
+        assert!(case.trustee);
+        assert_eq!(case.carried_by, None);
+        // A founding case carries neither mark.
+        let plain = store.flag(8, "dame", "Words.", "knight", 101).unwrap();
+        assert_eq!(plain.place_id, None);
+        assert!(!plain.trustee);
+        // The marks survive the file: a reloaded store reads
+        // the same case.
+        let reloaded = store.case(case.id).unwrap().expect("the case");
+        assert_eq!(reloaded, case);
+    }
+
+    #[test]
+    fn a_chapter_bench_judges_its_places_case_and_the_founding_bench_may_not() {
+        let (_dir, store) = store();
+        // The founding Table sits knight; the place's chapter
+        // sits three of its own.
+        store.set_seat("knight", true).unwrap();
+        let chapter = vec!["ada".to_string(), "bob".to_string(), "cy".to_string()];
+        let case = store
+            .flag_in_place(
+                9,
+                "dame",
+                "Words in the place's rooms.",
+                "ada",
+                Some("pl:US:FL:Okaloosa:4152311"),
+                false,
+                100,
+            )
+            .unwrap();
+        // A founding seat is not a chapter seat.
+        let refused = store.vote_with_seats(
+            case.id,
+            "knight",
+            Verdict::Keep,
+            None,
+            "A spoken reason",
+            &chapter,
+            110,
+        );
+        assert!(refused
+            .err()
+            .expect("the founding bench does not judge here")
+            .contains("Only the seated may judge"));
+        // The panel is drawn from the chapter's own pool: all
+        // three sit on it, and two voices decide.
+        let first = store
+            .vote_with_seats(
+                case.id,
+                "ada",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                &chapter,
+                111,
+            )
+            .unwrap();
+        assert_eq!(first.decided, None);
+        let panel = first.case.panel.clone().expect("the lot was cast");
+        assert_eq!(panel.members.len(), 3);
+        for member in &panel.members {
+            assert!(chapter.contains(member));
+        }
+        let second = store
+            .vote_with_seats(
+                case.id,
+                "bob",
+                Verdict::Remove,
+                Some(Ground::SpamFraud),
+                "A spoken reason",
+                &chapter,
+                112,
+            )
+            .unwrap();
+        assert_eq!(second.decided, Some(Verdict::Remove));
+        assert_eq!(second.case.status, CaseStatus::Removed);
+    }
+
+    #[test]
+    fn carrying_moves_a_place_case_to_the_founding_table_and_writes_the_ledger() {
+        let (_dir, store) = store();
+        let case = store
+            .flag_in_place(
+                11,
+                "dame",
+                "Words carried up.",
+                "knight",
+                Some("pl:US:FL:Okaloosa:4152311"),
+                false,
+                100,
+            )
+            .unwrap();
+        let carried = store.carry_case(case.id, "steward", 120).unwrap();
+        assert_eq!(carried.carried_by.as_deref(), Some("steward"));
+        assert_eq!(carried.carried_at_unix, Some(120));
+        let ledger = store.ledger().unwrap();
+        let line = ledger.last().expect("the carrying is written");
+        assert_eq!(line.kind, LedgerKind::Carried);
+        assert_eq!(line.case_id, case.id);
+        assert_eq!(line.actor, "steward");
+        // A carried case cannot be carried again, and a
+        // founding case was never anywhere else.
+        assert!(store.carry_case(case.id, "steward", 121).is_err());
+        let plain = store.flag(12, "dame", "Words.", "knight", 122).unwrap();
+        assert!(store.carry_case(plain.id, "steward", 123).is_err());
+        // A decided case has nothing to carry.
+        let decided = store
+            .flag_in_place(
+                13,
+                "dame",
+                "Words decided.",
+                "knight",
+                Some("pl:US:FL:Okaloosa:4152311"),
+                false,
+                124,
+            )
+            .unwrap();
+        store.set_seat("knight", true).unwrap();
+        store
+            .vote(
+                decided.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "A spoken reason",
+                125,
+            )
+            .unwrap();
+        assert!(store.carry_case(decided.id, "steward", 126).is_err());
     }
 
     #[test]

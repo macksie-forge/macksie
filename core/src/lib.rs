@@ -6,6 +6,7 @@ pub mod bank;
 pub mod beacon;
 pub mod bridge;
 pub mod calendar;
+pub mod chapters;
 pub mod chronicle;
 pub mod com;
 pub mod compress;
