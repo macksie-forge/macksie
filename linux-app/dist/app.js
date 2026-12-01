@@ -54,7 +54,8 @@ const FUNCTIONING_NODES = [
   ["patronage", "Patronage", "Campaign Terms & Updates · No Payments", "♥", "#/ward/patronage", false],
   ["games", "Games", "Your Library, Launched Locally", "▶", "#/games", false],
   ["iptv", "IPTV", "Live TV, Bring Your Own Provider", "▤", "http://127.0.0.1:7331/iptv", true],
-  ["filesync", "File Sync", "Syncthing, Running On This Machine", "⟲", "http://127.0.0.1:8384", true],
+  ["portrait", "Portrait", "Your Photos & Files, On This Node", "☺", "#/ward/portrait", false],
+  ["filesync", "File Sync", "Syncthing & Backup, On This Machine", "⟲", "#/sync", false],
 ];
 
 /* The nine doors the Home app leads with. The other Wards stay reachable
@@ -466,6 +467,7 @@ function render() {
   else if (route === "kin") el.innerHTML = renderKin();
   else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
+  else if (route === "sync") el.innerHTML = renderSyncFace();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
   else if (route === "messages") el.innerHTML = renderCom();
@@ -478,6 +480,7 @@ function render() {
     : route === "messages" ? "com"
     : route;
   if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
+  if (route === "sync") bindSyncFace();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
   el.scrollTop = 0;
   playWardEnter(el);
@@ -506,6 +509,7 @@ function setSystemWard(route) {
     : route === "kin" ? "Kin Access"
     : route === "games" || route.startsWith("games/") ? "Play"
     : route === "messages" ? "Messages"
+    : route === "sync" ? "Sync"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
   if (el) el.textContent = label;
@@ -792,6 +796,7 @@ function renderPlayHome() {
     <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
     <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
     <div id="play-search-results"></div>
+    ${renderPlayUploadCard()}
     ${kartCard}
     <div id="play-shelves">${shelvesHtml}</div>`;
 }
@@ -1340,6 +1345,7 @@ async function playLaunch(entryId, button) {
 function bindPlay(route) {
   hydratePlayMedia();
   if (route === "games") {
+    bindPlayUpload();
     document.getElementById("play-search")?.addEventListener("input", renderPlaySearchResults);
     if (!playState.systems && !playState.loading) playLoadLibrary();
     else if (playState.systems) renderPlaySearchResults();
@@ -2298,23 +2304,12 @@ function renderPortrait() {
   });
   const revokedAlbumGrants = albumGrants.filter((g) => grantRevokedState(g).revoked);
 
-  // Photo grid placeholders — 6 empty frames until real bytes arrive.
-  const PLACEHOLDER_FRAMES = 6;
-  const placeholderSvg = (i) => `
-    <div class="portrait-frame">
-      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="120" height="120" fill="var(--surface-2)" stroke="var(--gold-dim)" stroke-width="1"/>
-        <text x="60" y="72" text-anchor="middle" font-family="var(--serif)" font-size="42" fill="var(--gold)">☺</text>
-      </svg>
-      <div class="portrait-frame-label">frame ${i + 1}</div>
-    </div>`;
-
   return `
     <section class="portrait-hero" aria-labelledby="portrait-title">
       <div class="portrait-hero-inner">
         <div class="portrait-sigil" aria-hidden="true">☺</div>
         <h1 class="page-title" id="portrait-title">Portrait</h1>
-        <p class="page-sub">Photos, albums, and a gallery worth keeping.</p>
+        <p class="page-sub">Your photos and files on this node — browse them, add to them, and see them here.</p>
         ${album
           ? `<div class="portrait-identity-badge">
                <span class="mono">${escapeHtml(album.owner_identity || "")}</span>
@@ -2330,8 +2325,12 @@ function renderPortrait() {
         <span class="portrait-stat-label">Albums</span>
       </div>
       <div class="portrait-stat">
-        <span class="portrait-stat-number">0</span>
+        <span class="portrait-stat-number">${libState.summary ? libState.summary.pictures.count : "…"}</span>
         <span class="portrait-stat-label">Photos</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${libState.summary ? libState.summary.files.count : "…"}</span>
+        <span class="portrait-stat-label">Files</span>
       </div>
       <div class="portrait-stat">
         <span class="portrait-stat-number">${activeAlbumGrants.length}</span>
@@ -2343,13 +2342,9 @@ function renderPortrait() {
       </div>
     </section>
 
-    <section class="portrait-gallery" aria-label="Photo gallery">
-      <h2 class="section-title">The gallery</h2>
-      <p class="hint">Empty frames await. When photos are uploaded to this album, they will hang here — each one signed, each one Kin-gated.</p>
-      <div class="portrait-grid">
-        ${Array.from({ length: PLACEHOLDER_FRAMES }, (_, i) => placeholderSvg(i)).join("")}
-      </div>
-    </section>
+    ${renderLibraryPhotosSection()}
+
+    ${renderLibraryFilesSection()}
 
     <section class="portrait-album-card" aria-label="Current album">
       <h2 class="section-title">Current album</h2>
@@ -2519,8 +2514,9 @@ function renderCom() {
                 .join("") +
               `</div>`
       }
+      <p class="hint">This Core holds this device's exchange key. Asking it to publish signs that key under this node's identity — you never type a key here, and the desktop never makes one up.</p>
       <div class="item-actions" style="margin-top:10px">
-        <button class="btn" id="com-publish">Publish my key</button>
+        <button class="btn" id="com-publish">Ask this Core to publish its key</button>
       </div>
       <div class="form-note" id="com-key-note"></div>
     </div>
@@ -2576,6 +2572,7 @@ async function bindPage(page) {
     document.getElementById("propose-submit")?.addEventListener("click", proposeRelationship);
   }
   if (page === "portrait") {
+    bindLibraryFace();
     document.getElementById("grant-form")?.addEventListener("submit", issueAlbumGrant);
     document.getElementById("grant-submit")?.addEventListener("click", issueAlbumGrant);
     document.getElementById("test-album-grant-local")?.addEventListener("click", testAlbumGrantLocal);
@@ -2960,17 +2957,19 @@ async function uploadFile() {
 async function publishComKey() {
   const note = document.getElementById("com-key-note");
   note.className = "form-note";
-  note.textContent = "Publishing…";
+  note.textContent = "Asking this Core to publish…";
   try {
-    await apiPost("/com/key", {
-      identity: state.identity?.identity || "",
-      exchange_public_key_base64: "",
-      device_id: state.device?.device_id || "",
-      device_name: state.device?.device_name || "",
-    });
-    note.className = "form-note ok";
-    note.textContent = "Key published.";
-    refreshAll();
+    // The ask is empty on purpose: the Core fills in its own
+    // identity, device, and exchange key and signs the
+    // publication (routes/com.rs publish_key replaces every
+    // field a caller sends). This face never invents a key.
+    const answer = await apiPost("/com/key", FacesLib.comPublishRequest());
+    const view = FacesLib.comPublishView(answer);
+    note.className = `form-note ${view.published ? "ok" : "err"}`;
+    note.textContent = view.published
+      ? `${view.words} Key starts ${view.keyPrefix}…`
+      : view.words;
+    if (view.published) refreshAll();
   } catch (err) {
     note.className = "form-note err";
     note.textContent = err.message;
@@ -3026,6 +3025,523 @@ function checkNotifications() {
   }
 }
 
+
+/* ------------------------------------------------------------------ *
+ *  Stage 2 faces — the Library (Photos + Files), the Play upload /
+ *  tray face, and the Sync face. The pure road logic lives in
+ *  faces.js (window.MacksieFaces); everything here is state,
+ *  rendering, and binding, in the Play room's idiom. Every face
+ *  explains itself in one plain sentence, and every state it shows
+ *  is the Core's or Syncthing's own — signed-out, unlit, tray and
+ *  unreachable states all say so in words.
+ * ------------------------------------------------------------------ */
+
+const FacesLib = window.MacksieFaces;
+
+let libState = {
+  summary: null,        // FacesLib.librarySummaryView
+  photos: null,         // FacesLib.libraryListView
+  files: null,          // FacesLib.libraryListView
+  folder: "",
+  loading: false,
+  error: null,
+  note: "",
+  noteTone: "",
+};
+const libMediaCache = new Map(); // library path -> object URL
+
+let trayState = {
+  items: null,          // [FacesLib tray items]
+  loading: false,
+  error: null,
+  note: "",
+  noteTone: "",
+  uploadNote: "",
+  uploadTone: "",
+};
+
+let syncState = {
+  syncthing: null,      // FacesLib.syncthingView
+  backup: null,         // FacesLib.backupView
+  peers: null,          // FacesLib.meshPeersView
+  loading: false,
+  error: null,
+};
+
+/** The member-session raw request: file bytes (base64 across the
+ *  Tauri bridge, decoded by the Rust side) plus the Play road's
+ *  x-upload-* headers, under the session's token — renewed before
+ *  expiry by the session itself, and once more after a 401. In a
+ *  plain browser tab the same shape goes over fetch. */
+async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
+  if (!dp0.session) throw new Error("Sign in first.");
+  await dp0.session.ensureFresh();
+  const token = dp0.session.accessToken();
+  if (!token) throw new Error("Sign in first — these shelves belong to the member.");
+  const viaShell = dp0Invoke("session_raw_request", {
+    method, path, bodyBase64: bodyBase64 || "", token, uploadHeaders: headers || {},
+  });
+  if (viaShell) {
+    try {
+      return await viaShell;
+    } catch (error) {
+      if (!/401|not accepted/i.test(String(error && error.message ? error.message : error))) throw error;
+      const renewed = await dp0.session.refresh();
+      if (!renewed) throw error;
+      return dp0Invoke("session_raw_request", {
+        method, path, bodyBase64: bodyBase64 || "", token: dp0.session.accessToken(), uploadHeaders: headers || {},
+      });
+    }
+  }
+  const binary = bodyBase64 ? atob(bodyBase64) : "";
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const response = await fetch(`http://127.0.0.1:7331${path}`, {
+    method,
+    headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${token}`, ...(headers || {}) },
+    body: bytes,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`);
+  return data;
+}
+
+/** The faces object over this shell's session. Signed out, the
+ *  authed roads refuse in plain words — the faces render that
+ *  refusal instead of an empty room. */
+function dp0Faces() {
+  return FacesLib.createFaces({
+    authedRequest: (method, path, body) => {
+      if (!dp0.session || !dp0.session.member()) {
+        return Promise.reject(new Error("Sign in with the chip at the top — these shelves are the member's own, and the Core serves them to the member only."));
+      }
+      return dp0.session.authedRequest(method, path, body);
+    },
+    rawRequest: dp0SessionRawRequest,
+  });
+}
+
+/** Base64 for one slice of a picked file, without holding the
+ *  whole file as a string. */
+async function readSliceBase64(blob) {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const STEP = 32768;
+  for (let i = 0; i < bytes.length; i += STEP) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+  }
+  return btoa(binary);
+}
+
+/* ---------------- the Library faces (Portrait) ---------------- */
+
+async function loadLibraryFaces() {
+  if (libState.loading) return;
+  libState.loading = true;
+  libState.error = null;
+  try {
+    const faces = dp0Faces();
+    libState.summary = await faces.librarySummary();
+    libState.photos = libState.summary.pictures.lit ? await faces.libraryPhotos() : { items: [], total: 0 };
+    libState.files = libState.summary.files.lit ? await faces.libraryFiles(libState.folder) : { items: [], total: 0 };
+  } catch (error) {
+    libState.error = playCleanError(error);
+  }
+  libState.loading = false;
+  refreshLibraryFace();
+}
+
+function refreshLibraryFace() {
+  const route = currentPage();
+  if (route !== "profile" && route !== "ward/portrait") return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  el.innerHTML = renderPortrait();
+  bindPage("portrait");
+  hydrateLibraryMedia();
+  dp0AfterRender(route);
+}
+
+/** Fetch picture bytes for the thumbnails standing on the page,
+ *  through the member session's binary road — Play's pattern. A
+ *  picture whose bytes do not come back keeps its named frame. */
+function hydrateLibraryMedia() {
+  document.querySelectorAll("[data-lib-thumb]").forEach((holder) => {
+    const relPath = holder.getAttribute("data-lib-thumb");
+    if (!relPath || holder.dataset.libDone) return;
+    holder.dataset.libDone = "1";
+    if (libMediaCache.has(relPath)) {
+      holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${libMediaCache.get(relPath)}" />`;
+      return;
+    }
+    const token = dp0.session ? dp0.session.accessToken() : null;
+    if (!token) return;
+    dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.libraryBytesPath("pictures", relPath), body: null, token })
+      .then((response) => {
+        if (!response || !Array.isArray(response.bytes)) return;
+        const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/jpeg" }));
+        libMediaCache.set(relPath, url);
+        holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${url}" />`;
+      })
+      .catch(() => { /* the named frame stands — no picture is an honest face */ });
+  });
+}
+
+function renderLibraryPhotosSection() {
+  const summary = libState.summary;
+  if (libState.error && !summary) {
+    return `<section class="portrait-gallery" aria-label="Your photos">
+      <h2 class="section-title">Your photos</h2>
+      <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+      <div class="banner bad">${escapeHtml(libState.error)}</div>
+    </section>`;
+  }
+  if (!summary) {
+    return `<section class="portrait-gallery" aria-label="Your photos">
+      <h2 class="section-title">Your photos</h2>
+      <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+      <p class="hint">Fetching your shelves&hellip;</p>
+    </section>`;
+  }
+  if (!summary.pictures.lit) {
+    return `<section class="portrait-gallery" aria-label="Your photos">
+      <h2 class="section-title">Your photos</h2>
+      <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+      <div class="empty">${escapeHtml(summary.pictures.words)}</div>
+    </section>`;
+  }
+  const photos = libState.photos || { items: [], total: 0 };
+  const frames = photos.items.length === 0
+    ? `<div class="empty">No photos yet. Add one with the upload below and it will stand here.</div>`
+    : `<div class="portrait-grid">${photos.items.map((item) => `
+        <div class="portrait-frame">
+          <div class="lib-thumb" data-lib-thumb="${escapeHtml(item.path)}"><span class="lib-thumb-name">${escapeHtml(item.name)}</span></div>
+          <div class="portrait-frame-label">${escapeHtml(item.name)} · ${formatBytes(item.size)}</div>
+        </div>`).join("")}
+      </div>`;
+  return `<section class="portrait-gallery" aria-label="Your photos">
+    <h2 class="section-title">Your photos <span class="count">${photos.total}</span></h2>
+    <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+    ${frames}
+    <div class="card" style="margin-top:12px">
+      <h3>Add a photo</h3>
+      <div class="form-row"><input id="lib-photo-file" type="file" accept="image/*" /></div>
+      <button class="btn primary" id="lib-photo-upload">Upload photo</button>
+      <div class="form-note ${escapeHtml(libState.noteTone)}" id="lib-note">${escapeHtml(libState.note)}</div>
+    </div>
+  </section>`;
+}
+
+function renderLibraryFilesSection() {
+  const summary = libState.summary;
+  if (!summary || !summary.files.lit) {
+    if (!summary) return "";
+    return `<section class="portrait-gallery" aria-label="Your files">
+      <h2 class="section-title">Your files</h2>
+      <p class="page-sub">Your files on this node, folder by folder.</p>
+      <div class="empty">${escapeHtml(summary.files.words)}</div>
+    </section>`;
+  }
+  const files = libState.files || { items: [], total: 0 };
+  const rows = files.items.length === 0
+    ? `<div class="empty">This folder is empty.</div>`
+    : `<div class="item-list">${files.items.map((item) => item.isFolder
+      ? `<div class="item"><div class="item-title"><button class="btn small" data-lib-folder="${escapeHtml(item.path)}">${escapeHtml(item.name)} /</button><span class="badge neutral">FOLDER</span></div><div class="item-meta">${item.size} file${item.size === 1 ? "" : "s"} inside</div></div>`
+      : `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.kind.toUpperCase())}</span></div><div class="item-meta">${formatBytes(item.size)} · changed ${item.modified ? escapeHtml(new Date(item.modified * 1000).toLocaleDateString()) : "—"}</div></div>`).join("")}</div>`;
+  const up = libState.folder
+    ? `<button class="btn small" data-lib-folder="${escapeHtml(libState.folder.split("/").slice(0, -1).join("/"))}">&larr; Up a folder</button>`
+    : "";
+  return `<section class="portrait-gallery" aria-label="Your files">
+    <h2 class="section-title">Your files <span class="count">${files.total}</span></h2>
+    <p class="page-sub">Your files on this node, folder by folder. Uploads land in the folder you are standing in.</p>
+    ${up}
+    ${rows}
+    <div class="card" style="margin-top:12px">
+      <h3>Add a file${libState.folder ? ` to ${escapeHtml(libState.folder)}` : ""}</h3>
+      <div class="form-row"><input id="lib-file-file" type="file" /></div>
+      <button class="btn primary" id="lib-file-upload">Upload file</button>
+      <div class="form-note" id="lib-file-note"></div>
+    </div>
+  </section>`;
+}
+
+async function libraryUploadFrom(inputId, noteId, shelf, folder) {
+  const input = document.getElementById(inputId);
+  const note = document.getElementById(noteId);
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    if (note) { note.className = "form-note err"; note.textContent = "Choose a file first."; }
+    return;
+  }
+  if (note) { note.className = "form-note"; note.textContent = "Uploading…"; }
+  try {
+    const bodyBase64 = await readSliceBase64(file);
+    const landed = await dp0Faces().libraryUpload(shelf, file.name, bodyBase64, folder || "");
+    libState.note = shelf === "pictures"
+      ? (landed.stripped === "yes"
+        ? `Uploaded as ${landed.path} — the Core stripped its location and camera notes at the door.`
+        : `Uploaded as ${landed.path}.`)
+      : "";
+    if (note) {
+      note.className = "form-note ok";
+      note.textContent = shelf === "pictures" ? libState.note : `Uploaded as ${landed.path}.`;
+    }
+    if (input) input.value = "";
+    libState.summary = null;
+    await loadLibraryFaces();
+  } catch (error) {
+    if (note) { note.className = "form-note err"; note.textContent = `Upload failed: ${playCleanError(error)}`; }
+  }
+}
+
+function bindLibraryFace() {
+  hydrateLibraryMedia();
+  document.getElementById("lib-photo-upload")?.addEventListener("click", () => libraryUploadFrom("lib-photo-file", "lib-note", "pictures", ""));
+  document.getElementById("lib-file-upload")?.addEventListener("click", () => libraryUploadFrom("lib-file-file", "lib-file-note", "files", libState.folder));
+  document.querySelectorAll("[data-lib-folder]").forEach((button) => {
+    button.addEventListener("click", () => {
+      libState.folder = button.getAttribute("data-lib-folder") || "";
+      libState.files = null;
+      loadLibraryFaces();
+    });
+  });
+  if (!libState.summary && !libState.loading && !libState.error) loadLibraryFaces();
+  else if (libState.error && !libState.summary) { /* the refusal stands until the member acts */ }
+  else if (!libState.summary && !libState.loading) loadLibraryFaces();
+}
+
+/* ---------------- the Play upload / tray face ---------------- */
+
+function renderPlayUploadCard() {
+  const tray = trayState.items;
+  const trayRows = tray === null
+    ? `<p class="hint">Fetching the tray&hellip;</p>`
+    : trayState.error
+      ? `<div class="banner bad">${escapeHtml(trayState.error)}</div>`
+      : tray.length === 0
+        ? `<p class="hint">The tray is empty. A game file the Core cannot place — its shelf is unclear, or one already stands under its name — waits here with its reason.</p>`
+        : `<div class="item-list">${tray.map((item) => `
+            <div class="item">
+              <div class="item-title"><span>${escapeHtml(item.filename)}</span><span class="badge warn">IN THE TRAY</span></div>
+              <div class="item-meta">${escapeHtml(item.reason)}</div>
+              <div class="item-actions">
+                <input type="text" data-tray-system="${escapeHtml(item.id)}" placeholder="Shelf name, e.g. gb" autocomplete="off" />
+                <button class="btn small" data-tray-shelve="${escapeHtml(item.id)}">Shelve it</button>
+                <button class="btn small danger" data-tray-back="${escapeHtml(item.id)}">Take it back</button>
+              </div>
+            </div>`).join("")}</div>`;
+  return `<section class="card" style="margin-top:16px" aria-label="Add a game">
+    <h3>Add a game you own</h3>
+    <p class="hint">Pick a game file and this desk uploads it to your Core, which shelves it under its system — or holds it in the tray below with the reason, in plain words.</p>
+    <div class="form-row"><input id="play-upload-file" type="file" /></div>
+    <div class="form-row"><label for="play-upload-system">Shelf (optional — the Core can usually tell from the file's ending)</label>
+    <input id="play-upload-system" type="text" placeholder="e.g. gb" autocomplete="off" /></div>
+    <button class="btn primary" id="play-upload-go">Upload game</button>
+    <div class="form-note ${escapeHtml(trayState.uploadTone)}" id="play-upload-note">${escapeHtml(trayState.uploadNote)}</div>
+    <h3 style="margin-top:16px">The tray</h3>
+    <div id="play-tray">${trayRows}</div>
+    <div class="form-note ${escapeHtml(trayState.noteTone)}" id="play-tray-note">${escapeHtml(trayState.note)}</div>
+  </section>`;
+}
+
+async function loadTray() {
+  trayState.loading = true;
+  try {
+    const view = await dp0Faces().playTray();
+    trayState.items = view.items;
+    trayState.error = null;
+  } catch (error) {
+    trayState.error = playCleanError(error);
+    trayState.items = null;
+  }
+  trayState.loading = false;
+  if (currentPage() === "games") refreshPlay();
+}
+
+async function playUploadFromFace() {
+  const input = document.getElementById("play-upload-file");
+  const note = document.getElementById("play-upload-note");
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    trayState.uploadNote = "Choose a game file first.";
+    trayState.uploadTone = "err";
+    if (note) { note.className = "form-note err"; note.textContent = trayState.uploadNote; }
+    return;
+  }
+  const system = (document.getElementById("play-upload-system")?.value || "").trim() || null;
+  trayState.uploadNote = "Uploading…";
+  trayState.uploadTone = "";
+  if (note) { note.className = "form-note"; note.textContent = "Uploading…"; }
+  try {
+    const done = await dp0Faces().playUploadFile({
+      name: file.name,
+      size: file.size,
+      system,
+      readChunk: (offset, length) => readSliceBase64(file.slice(offset, offset + length)),
+    });
+    trayState.uploadNote = done.outcome.words;
+    trayState.uploadTone = done.outcome.shelved ? "ok" : "";
+    if (note) { note.className = `form-note ${trayState.uploadTone}`; note.textContent = trayState.uploadNote; }
+    if (input) input.value = "";
+    playState.systems = null;
+    playState.shelves.clear();
+    await loadTray();
+    playLoadLibrary();
+  } catch (error) {
+    trayState.uploadNote = `Upload failed: ${playCleanError(error)}`;
+    trayState.uploadTone = "err";
+    if (note) { note.className = "form-note err"; note.textContent = trayState.uploadNote; }
+  }
+}
+
+function bindPlayUpload() {
+  document.getElementById("play-upload-go")?.addEventListener("click", playUploadFromFace);
+  document.querySelectorAll("[data-tray-shelve]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const id = button.getAttribute("data-tray-shelve");
+      const system = (document.querySelector(`[data-tray-system="${CSS.escape(id)}"]`)?.value || "").trim();
+      const note = document.getElementById("play-tray-note");
+      if (!system) {
+        trayState.note = "Name the shelf first — the word the shelf goes by, like gb.";
+        trayState.noteTone = "err";
+        if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
+        return;
+      }
+      try {
+        const outcome = await dp0Faces().playTrayShelve(id, system);
+        trayState.note = outcome.words;
+        trayState.noteTone = outcome.shelved ? "ok" : "";
+        playState.systems = null;
+        playState.shelves.clear();
+        await loadTray();
+        playLoadLibrary();
+      } catch (error) {
+        trayState.note = playCleanError(error);
+        trayState.noteTone = "err";
+        if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
+      }
+    });
+  });
+  document.querySelectorAll("[data-tray-back]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const id = button.getAttribute("data-tray-back");
+      try {
+        await dp0Faces().playTrayTakeBack(id);
+        trayState.note = "Taken back — it is gone from this node.";
+        trayState.noteTone = "ok";
+        await loadTray();
+      } catch (error) {
+        trayState.note = playCleanError(error);
+        trayState.noteTone = "err";
+        const note = document.getElementById("play-tray-note");
+        if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
+      }
+    });
+  });
+  if (trayState.items === null && !trayState.loading && !trayState.error) loadTray();
+}
+
+/* ---------------- the Sync face ---------------- */
+
+function renderSyncFace() {
+  const st = syncState.syncthing;
+  const backup = syncState.backup;
+  const peers = syncState.peers;
+  const syncthingSection = !st
+    ? `<p class="hint">Asking this machine's Syncthing how it stands&hellip;</p>`
+    : !st.reachable
+      ? `<div class="empty">${escapeHtml(st.words)}</div>`
+      : `
+      <p class="hint">This node: <span class="mono">${escapeHtml(st.myId || "—")}</span>${st.version ? ` · Syncthing ${escapeHtml(st.version)}` : ""}</p>
+      <div class="item-list">${st.folders.map((folder) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(folder.label)}</span><span class="badge ${folder.state === "idle" ? "ok" : folder.state === "error" ? "bad" : "warn"}">${escapeHtml(folder.state.toUpperCase())}</span></div>
+          <div class="item-meta">${folder.needFiles > 0 ? `${folder.needFiles} file${folder.needFiles === 1 ? "" : "s"} still to come (${formatBytes(folder.needBytes)})` : "Everything Syncthing knows about is here"}${folder.errors > 0 ? ` · ${folder.errors} error${folder.errors === 1 ? "" : "s"}` : ""}${folder.pullErrors > 0 ? ` · ${folder.pullErrors} pull error${folder.pullErrors === 1 ? "" : "s"}` : ""}</div>
+        </div>`).join("")}</div>
+      ${st.errors.length ? `<div class="banner bad">${st.errors.map(escapeHtml).join("<br/>")}</div>` : ""}
+      <h3 style="margin-top:14px">Syncthing's other machines</h3>
+      ${st.peers.length === 0
+        ? `<p class="hint">Syncthing knows no other machines.</p>`
+        : `<div class="item-list">${st.peers.map((peer) => `
+          <div class="item"><div class="item-title"><span class="mono">${escapeHtml(short(peer.deviceId, 18))}</span><span class="badge ${peer.connected ? "ok" : "neutral"}">${peer.connected ? "CONNECTED" : "NOT CONNECTED"}</span></div>
+          <div class="item-meta">${peer.connected ? escapeHtml(peer.address || "—") : "No live connection right now"}</div></div>`).join("")}</div>`}`;
+  const backupSection = !backup
+    ? `<p class="hint">Asking the Core for this member's backup standing&hellip;</p>`
+    : `<p class="hint">${escapeHtml(backup.words)}</p>
+       <dl class="kv">
+         <dt>Held by</dt><dd>${backup.heldBy ? escapeHtml(backup.heldBy) : "no holder paired"}</dd>
+         <dt>This member holds for</dt><dd>${backup.holdsFor ? escapeHtml(backup.holdsFor) : "nobody"}</dd>
+         <dt>Last run</dt><dd>${backup.lastRun ? (backup.lastRun.complete ? `finished — ${backup.lastRun.files} files` : "did not finish") : "none recorded"}</dd>
+       </dl>`;
+  const meshSection = peers === null
+    ? `<p class="hint">Asking the Core who else is on the mesh&hellip;</p>`
+    : peers.length === 0
+      ? `<p class="hint">No mesh peers are known to this Core right now.</p>`
+      : `<div class="item-list">${peers.map((peer) => `
+        <div class="item"><div class="item-title"><span class="mono">${escapeHtml(short(peer.deviceId, 18))}</span></div>
+        <div class="item-meta">${escapeHtml(peer.address || "—")}</div></div>`).join("")}</div>`;
+  return `
+    <h1 class="page-title">Sync</h1>
+    <p class="page-sub">How this machine's files stay in step: Syncthing moves the folders, the Core keeps the member backup, and the mesh names the other nodes. This face only reads — it changes nothing.</p>
+    ${syncState.error ? `<div class="banner bad">${escapeHtml(syncState.error)}</div>` : ""}
+    <h2 class="section-title">Syncthing on this machine</h2>
+    ${syncthingSection}
+    <div class="item-actions" style="margin-top:10px">
+      <a class="btn" href="http://127.0.0.1:8384" target="_blank" rel="noopener">Open Syncthing</a>
+      <button class="btn" id="sync-refresh">Ask again</button>
+    </div>
+    <h2 class="section-title">Member backup</h2>
+    ${backupSection}
+    <h2 class="section-title">Mesh peers</h2>
+    ${meshSection}
+  `;
+}
+
+async function loadSyncFace() {
+  if (syncState.loading) return;
+  syncState.loading = true;
+  try {
+    const viaShell = dp0Invoke("syncthing_status", {});
+    if (viaShell) {
+      syncState.syncthing = FacesLib.syncthingView(await viaShell);
+    } else {
+      syncState.syncthing = FacesLib.syncthingView({ reachable: false, message: "Syncthing's standing can only be read inside the desktop shell." });
+    }
+  } catch (error) {
+    syncState.syncthing = FacesLib.syncthingView({ reachable: false, message: `Syncthing's standing could not be read: ${playCleanError(error)}` });
+  }
+  try {
+    syncState.backup = await dp0Faces().backupStanding();
+  } catch (error) {
+    syncState.backup = FacesLib.backupView(null);
+    syncState.error = playCleanError(error);
+  }
+  try {
+    syncState.peers = FacesLib.meshPeersView(await apiGet("/mesh/peers"));
+  } catch {
+    syncState.peers = [];
+  }
+  syncState.loading = false;
+  if (currentPage() === "sync") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderSyncFace(); bindSyncFace(); dp0AfterRender("sync"); }
+  }
+}
+
+function bindSyncFace() {
+  document.getElementById("sync-refresh")?.addEventListener("click", () => {
+    syncState.syncthing = null;
+    syncState.backup = null;
+    syncState.peers = null;
+    syncState.error = null;
+    const el = document.getElementById("page");
+    if (el) el.innerHTML = renderSyncFace();
+    bindSyncFace();
+    loadSyncFace();
+  });
+  if (!syncState.syncthing && !syncState.loading) loadSyncFace();
+}
 /* ------------------------------------------------------------------ *
  *  DP0 — the Big Picture layer: gamepad focus, the on-screen
  *  keyboard, and the member session. The shell stays thin (KIT-WALL:

@@ -159,6 +159,33 @@ pub async fn socket_request_opt(
     token: Option<&str>,
     body: Option<&serde_json::Value>,
 ) -> Result<(u16, String, Vec<u8>), String> {
+    let payload = match body {
+        Some(value) => Bytes::from(
+            serde_json::to_vec(value)
+                .map_err(|error| format!("Could not encode request body: {error}"))?,
+        ),
+        None => Bytes::new(),
+    };
+    let content_type = body.is_some().then_some("application/json");
+    socket_request_raw(socket, method, path, token, payload, &[], content_type).await
+}
+
+/// One HTTP/1.1 request over the Unix socket with a raw byte body
+/// and caller-named headers — the Stage 2 upload roads' shape: the
+/// Library upload road's body IS the file, and the Play upload
+/// road names its chunks in `x-upload-*` headers. The member token
+/// rides the same Authorization header as every other session
+/// request; the extra headers are validated by the caller in
+/// `main.rs` before they ever reach here.
+pub async fn socket_request_raw(
+    socket: &Path,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    payload: Bytes,
+    headers: &[(String, String)],
+    content_type: Option<&str>,
+) -> Result<(u16, String, Vec<u8>), String> {
     let stream = UnixStream::connect(socket)
         .await
         .map_err(|error| format!("Could not reach the Macksie socket: {error}"))?;
@@ -167,19 +194,9 @@ pub async fn socket_request_opt(
         .await
         .map_err(|error| format!("Socket handshake failed: {error}"))?;
 
-    // The connection future drives the socket; it finishes when the response
-    // is complete and the sender is dropped.
     tokio::spawn(async move {
         let _ = connection.await;
     });
-
-    let payload = match body {
-        Some(value) => Bytes::from(
-            serde_json::to_vec(value)
-                .map_err(|error| format!("Could not encode request body: {error}"))?,
-        ),
-        None => Bytes::new(),
-    };
 
     let mut builder = hyper::Request::builder()
         .method(method)
@@ -189,8 +206,11 @@ pub async fn socket_request_opt(
     if let Some(token) = token {
         builder = builder.header(hyper::header::AUTHORIZATION, format!("Bearer {token}"));
     }
-    if body.is_some() {
-        builder = builder.header(hyper::header::CONTENT_TYPE, "application/json");
+    if let Some(content_type) = content_type {
+        builder = builder.header(hyper::header::CONTENT_TYPE, content_type);
+    }
+    for (name, value) in headers {
+        builder = builder.header(name.as_str(), value.as_str());
     }
 
     let request = builder

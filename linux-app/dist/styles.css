@@ -2132,3 +2132,8 @@ body::before {
 .plaza-compose-new-topic.visible {
   display: block;
 }
+
+/* Stage 2 Library faces: picture frames hold real thumbnails now. */
+.lib-thumb { display:flex; align-items:center; justify-content:center; min-height:90px; background: var(--surface-2, #141416); overflow:hidden; }
+.lib-thumb-img { width:100%; height:120px; object-fit:cover; display:block; }
+.lib-thumb-name { font-size:12px; opacity:.75; padding:8px; text-align:center; word-break:break-all; }

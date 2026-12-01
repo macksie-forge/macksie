@@ -1,0 +1,358 @@
+/* Macksie — Stage 2 faces: the pure heart of the Library (Photos +
+ * Files), the Play upload/tray face, and the Sync face.
+ *
+ * Everything here is data shaping and road-building over the Core
+ * roads exactly as the Core serves them:
+ *
+ *   GET  /api/v1/library                       -> {pictures:{lit,count,bytes}|{lit:false},
+ *                                                  files: same}
+ *   GET  /api/v1/library/photos?offset&limit&q -> {items:[{path,name,size,
+ *                                                  modified,kind,labels}], total}
+ *   GET  /api/v1/library/files?folder=         -> {items:[{path,name,size,
+ *                                                  modified,kind,folder?,labels}], total}
+ *   POST /api/v1/library/upload?shelf=pictures|files&name=&folder=
+ *        (the raw request body IS the file)    -> {path, size, stripped}
+ *   GET  /api/v1/library/bytes?shelf=&path=    -> the file's bytes
+ *   POST /api/v1/play/uploads   (chunked: headers x-upload-name,
+ *        x-upload-size, x-upload-system, x-upload-offset, x-upload-id)
+ *                                                -> {member, upload_id, received, size}
+ *   POST /api/v1/play/uploads/{id}/complete {system?}
+ *                                                -> {member, shelved} or
+ *                                                   {member, tray, reason}
+ *   GET  /api/v1/play/tray                     -> {member, tray:[{id,filename,reason}]}
+ *   POST /api/v1/play/tray/{id}/shelve {system} -> shelved or tray+reason
+ *   DELETE /api/v1/play/tray/{id}              -> {member, taken_back:true}
+ *   GET  /api/v1/accounts/me                   -> {backup:{held_by,
+ *                                                  holds_for, last_run}, ...}
+ *
+ * Honesty rules, carried from the rooms before: a shelf the Core
+ * calls unlit reads unlit in plain words; an upload the Core puts
+ * in the tray stands in the tray WITH the Core's own reason; a
+ * backup that has never run says so; Syncthing numbers are the
+ * local Syncthing's own or the face says it could not be reached.
+ * Nothing here invents a count, a state, or a success.
+ *
+ * Transports are injected ({authedRequest, rawRequest}) in the
+ * session module's idiom, so Node tests drive all of it:
+ *   authedRequest(method, path, body) -> Promise<any>   (JSON roads)
+ *   rawRequest(method, path, {bodyBase64, headers}) -> Promise<any>
+ *        (raw-byte roads; the shell wires this to the Rust bridge's
+ *         session_raw_request, which carries the member token and
+ *         the file's real bytes, never a JSON re-encoding of them)
+ */
+"use strict";
+
+/** Play uploads move in 256 KiB chunks — the Core stages each one
+ *  and answers how much stands, so a stopped upload can resume. */
+const PLAY_CHUNK_BYTES = 256 * 1024;
+
+/* ---------------- the Library ---------------- */
+
+/** One shelf's standing, in plain words. An unlit shelf is not an
+ *  empty shelf: the Core has no root for it on this node, and the
+ *  face says exactly that. */
+function shelfView(shelfAnswer) {
+  if (!shelfAnswer || shelfAnswer.lit !== true) {
+    return { lit: false, count: 0, bytes: 0, words: "This shelf is not set up on this node yet — the Core has no folder for it." };
+  }
+  return {
+    lit: true,
+    count: Number(shelfAnswer.count) || 0,
+    bytes: Number(shelfAnswer.bytes) || 0,
+    words: null,
+  };
+}
+
+function librarySummaryView(answer) {
+  return {
+    pictures: shelfView(answer && answer.pictures),
+    files: shelfView(answer && answer.files),
+  };
+}
+
+/** One library entry as the browse lists render it. */
+function libraryEntryView(item) {
+  return {
+    path: String((item && item.path) || ""),
+    name: String((item && item.name) || (item && item.path) || ""),
+    size: Number(item && item.size) || 0,
+    modified: Number(item && item.modified) || 0,
+    kind: String((item && item.kind) || "other"),
+    isFolder: !!(item && item.folder),
+    labels: Array.isArray(item && item.labels) ? item.labels.map(String) : [],
+  };
+}
+
+function libraryListView(answer) {
+  const items = ((answer && answer.items) || []).map(libraryEntryView);
+  return { items, total: Number(answer && answer.total) || items.length };
+}
+
+/** The upload road for one file: shelf and name ride the query,
+ *  the raw bytes ride the body — the Core strips picture metadata
+ *  at its door and answers {path, size, stripped}. */
+function libraryUploadPath(shelf, name, folder) {
+  let path = `/api/v1/library/upload?shelf=${encodeURIComponent(shelf)}&name=${encodeURIComponent(name)}`;
+  if (folder) path += `&folder=${encodeURIComponent(folder)}`;
+  return path;
+}
+
+function libraryBytesPath(shelf, relPath) {
+  return `/api/v1/library/bytes?shelf=${encodeURIComponent(shelf)}&path=${encodeURIComponent(relPath)}`;
+}
+
+/** The upload answer in plain words, carrying the Core's own
+ *  stripped word untouched — the library store's StripOutcome
+ *  words are "yes" (metadata stood there and is gone),
+ *  "no-metadata", and "not-applicable". */
+function libraryUploadView(answer) {
+  return {
+    path: String((answer && answer.path) || ""),
+    size: Number(answer && answer.size) || 0,
+    stripped: (answer && answer.stripped) || null,
+  };
+}
+
+/* ---------------- Play: upload + tray ---------------- */
+
+/** The headers one chunk carries. The first chunk names the file,
+ *  its whole size, and the shelf the member chose (when they chose
+ *  one); every chunk names its offset, and later chunks their
+ *  upload. Header values are strings, as HTTP speaks them. */
+function playChunkHeaders({ name, size, system, offset, uploadId }) {
+  const headers = { "x-upload-offset": String(offset || 0) };
+  if (uploadId) headers["x-upload-id"] = String(uploadId);
+  if (!uploadId) {
+    headers["x-upload-name"] = String(name || "");
+    if (size != null) headers["x-upload-size"] = String(size);
+    if (system) headers["x-upload-system"] = String(system);
+  }
+  return headers;
+}
+
+/** The complete answer in plain words: shelved onto a system, or
+ *  waiting in the tray with the Core's own reason. Both are
+ *  answers, not errors — this view never upgrades one into the
+ *  other. */
+function playOutcomeView(answer) {
+  if (answer && answer.shelved) {
+    return { shelved: String(answer.shelved), trayId: null, reason: null, words: `Shelved under ${answer.shelved}.` };
+  }
+  if (answer && answer.tray) {
+    return {
+      shelved: null,
+      trayId: String(answer.tray),
+      reason: String(answer.reason || "The Core put it in the tray."),
+      words: `In the tray: ${answer.reason || "the Core put it there."}`,
+    };
+  }
+  return { shelved: null, trayId: null, reason: null, words: "The Core gave no answer about that upload." };
+}
+
+function playTrayView(answer) {
+  const items = ((answer && answer.tray) || []).map((item) => ({
+    id: String((item && item.id) || ""),
+    filename: String((item && item.filename) || ""),
+    reason: String((item && item.reason) || ""),
+  }));
+  return { items };
+}
+
+/* ---------------- Sync: backup + mesh + Syncthing ---------------- */
+
+/** The member-backup standing from /accounts/me's backup jewel:
+ *  who holds this member's backup, who this member holds for, and
+ *  the last run the node recorded. A jewel with no holder and no
+ *  run reads as what it is — backup is not set up — never as
+ *  "backed up". */
+function backupView(me) {
+  const jewel = (me && me.backup) || {};
+  const lastRun = jewel.last_run
+    ? {
+        complete: !!jewel.last_run.complete,
+        files: Number(jewel.last_run.files) || 0,
+        snapshotId: jewel.last_run.snapshot_id || null,
+      }
+    : null;
+  const heldBy = jewel.held_by || null;
+  const holdsFor = jewel.holds_for || null;
+  let words;
+  if (!heldBy && !lastRun) words = "Member backup is not set up for this member on this node — no holder is paired and no backup run is recorded.";
+  else if (lastRun && lastRun.complete) words = `Last backup run finished: ${lastRun.files} file${lastRun.files === 1 ? "" : "s"} in the snapshot.`;
+  else if (lastRun) words = "The last backup run did not finish — its snapshot is marked incomplete.";
+  else words = "A holder is paired, but no backup run is recorded yet.";
+  return { heldBy, holdsFor, lastRun, words };
+}
+
+/** Mesh peers from /api/v1/mesh/peers, as the Sync face lists
+ *  them: the peer's own fields, nothing added. */
+function meshPeersView(answer) {
+  const peers = Array.isArray(answer) ? answer : [];
+  return peers.map((peer) => ({
+    deviceId: String((peer && peer.device_id) || ""),
+    address: String((peer && peer.address) || ""),
+    lastSeen: (peer && (peer.last_seen_unix || peer.last_seen)) || null,
+  }));
+}
+
+/** The Syncthing face's view of the Rust bridge's syncthing_status
+ *  answer. When the bridge could not reach the local Syncthing,
+ *  `reachable` is false and the face shows the bridge's own plain
+ *  message — never borrowed numbers. Folder states are
+ *  Syncthing's own words (idle, scanning, syncing, error, …),
+ *  carried untouched. */
+function syncthingView(answer) {
+  if (!answer || answer.reachable !== true) {
+    return {
+      reachable: false,
+      words: (answer && answer.message) || "Syncthing is not answering on this machine.",
+      myId: null,
+      version: null,
+      folders: [],
+      peers: [],
+      errors: [],
+    };
+  }
+  const folders = (answer.folders || []).map((folder) => ({
+    id: String(folder.id || ""),
+    label: String(folder.label || folder.id || ""),
+    state: String(folder.state || "unknown"),
+    needFiles: Number(folder.need_files) || 0,
+    needBytes: Number(folder.need_bytes) || 0,
+    globalBytes: Number(folder.global_bytes) || 0,
+    localBytes: Number(folder.local_bytes) || 0,
+    errors: Number(folder.errors) || 0,
+    pullErrors: Number(folder.pull_errors) || 0,
+  }));
+  const peers = (answer.connections || []).map((peer) => ({
+    deviceId: String(peer.device_id || ""),
+    connected: !!peer.connected,
+    address: String(peer.address || ""),
+    type: String(peer.type || ""),
+  }));
+  return {
+    reachable: true,
+    words: null,
+    myId: answer.my_id || null,
+    version: answer.version || null,
+    folders,
+    peers,
+    errors: (answer.errors || []).map(String),
+  };
+}
+
+/* ---------------- Com key publication ---------------- */
+
+/** What publishing the Com key really is: the desktop asks the
+ *  Core to publish, and the Core fills in its OWN identity, device
+ *  and exchange key and signs the publication (routes/com.rs
+ *  publish_key replaces every field the caller sends). The honest
+ *  ask is therefore an empty body, and the honest report is the
+ *  key the Core answers with — never a key this face typed. */
+function comPublishRequest() {
+  return {};
+}
+
+function comPublishView(answer) {
+  const key = String((answer && answer.exchange_public_key_base64) || "");
+  return {
+    published: !!key,
+    identity: (answer && answer.identity) || null,
+    keyPrefix: key ? key.slice(0, 16) : null,
+    words: key
+      ? "This Core published its own exchange key, signed by this device."
+      : "The Core answered without a key — nothing was published.",
+  };
+}
+
+/* ---------------- the faces object ---------------- */
+
+function createFaces(deps) {
+  const authedRequest = deps.authedRequest; // (method, path, body) -> Promise<any>
+  const rawRequest = deps.rawRequest; // (method, path, {bodyBase64, headers}) -> Promise<any>
+
+  return {
+    /* Library */
+    async librarySummary() {
+      return librarySummaryView(await authedRequest("GET", "/api/v1/library", null));
+    },
+    async libraryPhotos({ offset = 0, limit = 60, q = "" } = {}) {
+      const query = `offset=${offset}&limit=${limit}&q=${encodeURIComponent(q)}`;
+      return libraryListView(await authedRequest("GET", `/api/v1/library/photos?${query}`, null));
+    },
+    async libraryFiles(folder = "") {
+      const path = `/api/v1/library/files?folder=${encodeURIComponent(folder)}`;
+      return libraryListView(await authedRequest("GET", path, null));
+    },
+    async libraryUpload(shelf, name, bodyBase64, folder = "") {
+      if (!rawRequest) throw new Error("This shell cannot carry file bytes to the Core.");
+      const answer = await rawRequest("POST", libraryUploadPath(shelf, name, folder || undefined), {
+        bodyBase64,
+        headers: {},
+      });
+      return libraryUploadView(answer);
+    },
+
+    /* Play upload + tray. readChunk(offset, length) answers one
+     * slice of the file as base64; the loop follows the Core's own
+     * `received` count until the whole file stands staged, then
+     * completes it. */
+    async playUploadFile({ name, size, system, readChunk }) {
+      if (!rawRequest) throw new Error("This shell cannot carry file bytes to the Core.");
+      let uploadId = null;
+      let received = 0;
+      const total = Number(size) || 0;
+      do {
+        const length = Math.min(PLAY_CHUNK_BYTES, Math.max(0, total - received));
+        const bodyBase64 = total === 0 ? "" : await readChunk(received, length);
+        const answer = await rawRequest("POST", "/api/v1/play/uploads", {
+          bodyBase64,
+          headers: playChunkHeaders({ name, size: total, system, offset: received, uploadId }),
+        });
+        uploadId = answer.upload_id;
+        received = Number(answer.received) || 0;
+        if (!uploadId) throw new Error("The Core did not name that upload.");
+        if (total > 0 && received <= 0) throw new Error("The Core staged none of that file.");
+      } while (received < total);
+      const done = await authedRequest("POST", `/api/v1/play/uploads/${encodeURIComponent(uploadId)}/complete`, {
+        system: system || null,
+      });
+      return { uploadId, received, outcome: playOutcomeView(done) };
+    },
+    async playTray() {
+      return playTrayView(await authedRequest("GET", "/api/v1/play/tray", null));
+    },
+    async playTrayShelve(id, system) {
+      const answer = await authedRequest("POST", `/api/v1/play/tray/${encodeURIComponent(id)}/shelve`, { system });
+      return playOutcomeView(answer);
+    },
+    async playTrayTakeBack(id) {
+      const answer = await authedRequest("DELETE", `/api/v1/play/tray/${encodeURIComponent(id)}`, null);
+      return { takenBack: !!(answer && answer.taken_back) };
+    },
+
+    /* Sync */
+    async backupStanding() {
+      return backupView(await authedRequest("GET", "/api/v1/accounts/me", null));
+    },
+  };
+}
+
+if (typeof window !== "undefined") {
+  window.MacksieFaces = {
+    createFaces, librarySummaryView, libraryListView, libraryEntryView,
+    libraryUploadPath, libraryBytesPath, libraryUploadView,
+    playChunkHeaders, playOutcomeView, playTrayView,
+    backupView, meshPeersView, syncthingView,
+    comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
+  };
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    createFaces, librarySummaryView, libraryListView, libraryEntryView,
+    libraryUploadPath, libraryBytesPath, libraryUploadView,
+    playChunkHeaders, playOutcomeView, playTrayView,
+    backupView, meshPeersView, syncthingView,
+    comPublishRequest, comPublishView, PLAY_CHUNK_BYTES,
+  };
+}

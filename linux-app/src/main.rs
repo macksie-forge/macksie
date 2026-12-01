@@ -22,6 +22,7 @@ const CORE_ADDR: &str = "127.0.0.1:7331";
 
 mod arena;
 mod device_key;
+mod syncthing;
 mod kart;
 mod transport;
 
@@ -255,6 +256,139 @@ async fn session_request(
     let response =
         session_bytes_request(api.inner(), &method, &path, body.as_ref(), token.as_deref())
             .await?;
+    serde_json::from_slice(&response.bytes)
+        .map_err(|error| format!("Core returned invalid JSON: {error}"))
+}
+
+/// The session request's raw twin (Stage 2): the Library upload
+/// road's body IS the file being uploaded, and the Play upload
+/// road names its chunks in `x-upload-*` headers — neither can
+/// ride the JSON bridge. The body crosses as base64 (Tauri's own
+/// argument encoding for binary), is decoded here, and goes to
+/// the Core as the file's real bytes under the member's token,
+/// over the same verified socket. Header names are restricted to
+/// the `x-upload-*` family the Play road speaks, so this bridge
+/// cannot be pointed at arbitrary headers.
+fn validate_upload_headers(
+    headers: &serde_json::Map<String, serde_json::Value>,
+) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for (name, value) in headers {
+        let lower = name.to_ascii_lowercase();
+        if !lower.starts_with("x-upload-")
+            || !lower
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return Err(format!("Desktop upload requests may only set x-upload-* headers, not {name}"));
+        }
+        let value = value
+            .as_str()
+            .ok_or_else(|| format!("Upload header {name} must be a string"))?;
+        if value.bytes().any(|b| b == b'\r' || b == b'\n') {
+            return Err(format!("Upload header {name} carries a line break"));
+        }
+        out.push((lower, value.to_string()));
+    }
+    Ok(out)
+}
+
+async fn session_raw_bytes_request(
+    api: &CoreApi,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    bytes: Vec<u8>,
+    headers: &[(String, String)],
+) -> Result<CoreResponse, String> {
+    validate_api_path(path)?;
+    if !matches!(method, "POST") {
+        return Err("Desktop raw session requests allow only POST".to_string());
+    }
+    let forced_tcp = std::env::var(transport::FORCE_TCP_ENV).is_ok_and(|value| value == "1");
+    let route = transport::choose(&api.socket_paths, forced_tcp, transport::current_uid()?)?;
+    let (status, content_type, response_bytes) = match &route {
+        transport::Transport::Socket(socket) => {
+            transport::socket_request_raw(
+                socket,
+                method,
+                path,
+                token,
+                bytes::Bytes::from(bytes),
+                headers,
+                Some("application/octet-stream"),
+            )
+            .await?
+        }
+        transport::Transport::Tcp => {
+            let url = format!("{CORE_URL}{path}");
+            let mut request = api
+                .client
+                .post(&url)
+                .header(reqwest::header::CONTENT_TYPE, "application/octet-stream");
+            if let Some(token) = token {
+                request = request.bearer_auth(token);
+            }
+            for (name, value) in headers {
+                request = request.header(name.as_str(), value.as_str());
+            }
+            let response = request
+                .body(bytes)
+                .send()
+                .await
+                .map_err(|error| format!("Core request failed: {error}"))?;
+            let status = response.status().as_u16();
+            let content_type = response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("application/octet-stream")
+                .to_string();
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| format!("Could not read Core response: {error}"))?;
+            (status, content_type, bytes.to_vec())
+        }
+    };
+    if !(200..300).contains(&status) {
+        return Err(format!(
+            "Core returned HTTP {status}: {}",
+            String::from_utf8_lossy(&response_bytes)
+        ));
+    }
+    Ok(CoreResponse {
+        content_type,
+        bytes: response_bytes,
+    })
+}
+
+#[tauri::command]
+async fn session_raw_request(
+    method: String,
+    path: String,
+    body_base64: String,
+token: Option<String>,
+    upload_headers: Option<serde_json::Value>,
+    api: State<'_, CoreApi>,
+) -> Result<serde_json::Value, String> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(body_base64.as_bytes())
+        .map_err(|error| format!("Upload body is not base64: {error}"))?;
+    let headers = match upload_headers.as_ref().and_then(|value| value.as_object()) {
+        Some(map) => validate_upload_headers(map)?,
+        None => Vec::new(),
+    };
+    let response = session_raw_bytes_request(
+        api.inner(),
+        &method,
+        &path,
+        token.as_deref(),
+        bytes,
+        &headers,
+    )
+    .await?;
     serde_json::from_slice(&response.bytes)
         .map_err(|error| format!("Core returned invalid JSON: {error}"))
 }
@@ -508,6 +642,8 @@ async fn main() {
         core_binary_request,
         session_request,
         session_binary_request,
+        session_raw_request,
+        syncthing::syncthing_status,
         secret_store,
         secret_lookup,
         secret_clear,
@@ -671,6 +807,18 @@ fn stop_core_and_exit(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::validate_api_path;
+
+    #[test]
+    fn upload_headers_are_only_the_play_roads_family() {
+        let mut map = serde_json::Map::new();
+        map.insert("x-upload-name".to_string(), serde_json::json!("Game.gb"));
+        map.insert("x-upload-offset".to_string(), serde_json::json!("0"));
+        assert!(super::validate_upload_headers(&map).is_ok());
+        map.insert("authorization".to_string(), serde_json::json!("Bearer x"));
+        assert!(super::validate_upload_headers(&map).is_err());
+        map.insert("x-upload-name".to_string(), serde_json::json!("a\r\nb"));
+        assert!(super::validate_upload_headers(&map).is_err());
+    }
 
     #[test]
     fn desktop_bridge_accepts_only_literal_versioned_api_paths() {

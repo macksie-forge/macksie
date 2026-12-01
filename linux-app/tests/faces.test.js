@@ -1,0 +1,205 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const Faces = require("../dist/faces.js");
+
+/* A fake Core speaking the library, play-upload/tray, and accounts
+ * roads exactly as core/src/routes/{library,play,accounts}.rs shape
+ * them. Raw requests are recorded with their headers and byte
+ * counts so the chunk loop can be proven without a live Core. */
+function fakeWorld() {
+  const calls = [];
+  const staged = new Map(); // upload_id -> received bytes
+  let uploadSeq = 0;
+  const authedRequest = async (method, path, body) => {
+    calls.push({ method, path, body });
+    if (path === "/api/v1/library") {
+      return {
+        pictures: { lit: true, count: 2, bytes: 3000 },
+        files: { lit: false },
+      };
+    }
+    if (path.startsWith("/api/v1/library/photos")) {
+      return {
+        items: [
+          { path: "trip/lake.jpg", name: "lake.jpg", size: 2000, modified: 20, kind: "image", labels: ["trip"] },
+          { path: "cat.png", name: "cat.png", size: 1000, modified: 10, kind: "image", labels: [] },
+        ],
+        total: 2,
+      };
+    }
+    if (path.startsWith("/api/v1/library/files")) {
+      return {
+        items: [
+          { path: "notes", name: "notes", size: 3, modified: 9, kind: "other", folder: true, labels: [] },
+          { path: "list.txt", name: "list.txt", size: 40, modified: 8, kind: "text", labels: [] },
+        ],
+        total: 2,
+      };
+    }
+    if (path === "/api/v1/play/tray") {
+      return { member: "knight", tray: [{ id: "t1", filename: "Mystery.bin", reason: "No shelf on this desk takes .bin files." }] };
+    }
+    if (path === "/api/v1/play/tray/t1/shelve") {
+      return { member: "knight", shelved: "gb" };
+    }
+    if (path === "/api/v1/play/tray/t1" && method === "DELETE") {
+      return { member: "knight", taken_back: true };
+    }
+    const complete = path.match(/^\/api\/v1\/play\/uploads\/(.+)\/complete$/);
+    if (complete) {
+      // The gb upload shelves; anything else waits in the tray.
+      return staged.get(complete[1]).shelve
+        ? { member: "knight", shelved: "gb" }
+        : { member: "knight", tray: "t9", reason: "More than one shelf takes .bin files — name its shelf." };
+    }
+    if (path === "/api/v1/accounts/me") {
+      return {
+        account_name: "knight",
+        backup: { held_by: "scarlett", holds_for: null, last_run: { snapshot_id: "snap-1", complete: true, files: 12 } },
+      };
+    }
+    throw new Error(`unexpected ${method} ${path}`);
+  };
+  const rawRequest = async (method, path, { bodyBase64, headers }) => {
+    const byteCount = bodyBase64 ? Buffer.from(bodyBase64, "base64").length : 0;
+    calls.push({ method, path, headers, byteCount });
+    if (path.startsWith("/api/v1/library/upload")) {
+      return { path: "trip/lake.jpg", size: byteCount, stripped: "yes" };
+    }
+    if (path === "/api/v1/play/uploads") {
+      let id = headers["x-upload-id"];
+      if (!id) {
+        uploadSeq += 1;
+        id = `up-${uploadSeq}`;
+        staged.set(id, {
+          received: 0,
+          shelve: (headers["x-upload-name"] || "").endsWith(".gb"),
+        });
+      }
+      const record = staged.get(id);
+      const offset = Number(headers["x-upload-offset"]) || 0;
+      assert.equal(offset, record.received, "each chunk must start where the last one ended");
+      record.received += byteCount;
+      return { member: "knight", upload_id: id, received: record.received, size: Number(headers["x-upload-size"]) || record.received };
+    }
+    throw new Error(`unexpected raw ${method} ${path}`);
+  };
+  const faces = Faces.createFaces({ authedRequest, rawRequest });
+  return { faces, calls, staged };
+}
+
+test("library summary: a lit shelf counts, an unlit shelf says so in plain words", async () => {
+  const { faces } = fakeWorld();
+  const summary = await faces.librarySummary();
+  assert.deepEqual(summary.pictures, { lit: true, count: 2, bytes: 3000, words: null });
+  assert.equal(summary.files.lit, false);
+  assert.match(summary.files.words, /not set up on this node/);
+});
+
+test("library browse: photos and files arrive as plain entry views", async () => {
+  const { faces } = fakeWorld();
+  const photos = await faces.libraryPhotos();
+  assert.equal(photos.total, 2);
+  assert.equal(photos.items[0].name, "lake.jpg");
+  assert.deepEqual(photos.items[0].labels, ["trip"]);
+  const files = await faces.libraryFiles("");
+  assert.equal(files.items[0].isFolder, true);
+  assert.equal(files.items[1].isFolder, false);
+});
+
+test("library upload: the road carries shelf and name in the query and the bytes in the body", async () => {
+  const { faces, calls } = fakeWorld();
+  const bytes = Buffer.from("fake-jpeg-bytes");
+  const landed = await faces.libraryUpload("pictures", "lake.jpg", bytes.toString("base64"), "trip");
+  assert.equal(landed.path, "trip/lake.jpg");
+  assert.equal(landed.stripped, "yes");
+  const upload = calls.find((call) => call.path.startsWith("/api/v1/library/upload"));
+  assert.equal(upload.path, "/api/v1/library/upload?shelf=pictures&name=lake.jpg&folder=trip");
+  assert.equal(upload.byteCount, bytes.length);
+  assert.equal(
+    Faces.libraryBytesPath("pictures", "trip/lake.jpg"),
+    "/api/v1/library/bytes?shelf=pictures&path=trip%2Flake.jpg",
+  );
+});
+
+test("play upload: a file bigger than one chunk moves in order, then completes onto its shelf", async () => {
+  const { faces, calls } = fakeWorld();
+  const size = Faces.PLAY_CHUNK_BYTES + 10;
+  const data = Buffer.alloc(size, 7);
+  const readChunk = async (offset, length) => data.subarray(offset, offset + length).toString("base64");
+  const done = await faces.playUploadFile({ name: "Game.gb", size, system: null, readChunk });
+  assert.equal(done.received, size);
+  assert.equal(done.outcome.shelved, "gb");
+  const chunks = calls.filter((call) => call.path === "/api/v1/play/uploads");
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[0].headers["x-upload-name"], "Game.gb");
+  assert.equal(chunks[0].headers["x-upload-size"], String(size));
+  assert.equal(chunks[1].headers["x-upload-id"], done.uploadId);
+  assert.equal(chunks[1].headers["x-upload-offset"], String(Faces.PLAY_CHUNK_BYTES));
+});
+
+test("play upload: when the Core cannot place a file, the tray answer stands with its reason", async () => {
+  const { faces } = fakeWorld();
+  const data = Buffer.from("mystery");
+  const readChunk = async (offset, length) => data.subarray(offset, offset + length).toString("base64");
+  const done = await faces.playUploadFile({ name: "Mystery.bin", size: data.length, system: null, readChunk });
+  assert.equal(done.outcome.shelved, null);
+  assert.equal(done.outcome.trayId, "t9");
+  assert.match(done.outcome.reason, /More than one shelf/);
+});
+
+test("play tray: list, shelve by name, and take back all speak the Core's answers", async () => {
+  const { faces } = fakeWorld();
+  const tray = await faces.playTray();
+  assert.equal(tray.items.length, 1);
+  assert.equal(tray.items[0].filename, "Mystery.bin");
+  const shelved = await faces.playTrayShelve("t1", "gb");
+  assert.equal(shelved.shelved, "gb");
+  const back = await faces.playTrayTakeBack("t1");
+  assert.equal(back.takenBack, true);
+});
+
+test("backup standing: a finished run with a holder reads plainly; no setup never reads as backed up", async () => {
+  const { faces } = fakeWorld();
+  const standing = await faces.backupStanding();
+  assert.equal(standing.heldBy, "scarlett");
+  assert.equal(standing.lastRun.complete, true);
+  assert.equal(standing.lastRun.files, 12);
+  const bare = Faces.backupView({ backup: { held_by: null, holds_for: null, last_run: null } });
+  assert.match(bare.words, /not set up/);
+  const incomplete = Faces.backupView({ backup: { held_by: "x", holds_for: null, last_run: { complete: false, files: 3 } } });
+  assert.match(incomplete.words, /did not finish/);
+});
+
+test("syncthing view: unreachable says so with no borrowed numbers; reachable carries its own", () => {
+  const down = Faces.syncthingView({ reachable: false, message: "Syncthing is not answering on this machine." });
+  assert.equal(down.reachable, false);
+  assert.equal(down.folders.length, 0);
+  assert.match(down.words, /not answering/);
+  const up = Faces.syncthingView({
+    reachable: true,
+    my_id: "DEV-1",
+    version: "v2.1.7",
+    folders: [{ id: "pics", label: "Pictures", state: "idle", need_files: 0, need_bytes: 0, global_bytes: 10, local_bytes: 10, errors: 0, pull_errors: 0 }],
+    connections: [{ device_id: "DEV-2", connected: true, address: "192.168.1.239:22000", type: "tcp-client" }],
+    errors: [],
+  });
+  assert.equal(up.folders[0].label, "Pictures");
+  assert.equal(up.peers[0].connected, true);
+});
+
+test("mesh peers: the Core's list passes through with nothing added", () => {
+  const peers = Faces.meshPeersView([{ device_id: "peer-1", address: "http://192.168.1.10:7331", last_seen_unix: 42 }]);
+  assert.deepEqual(peers, [{ deviceId: "peer-1", address: "http://192.168.1.10:7331", lastSeen: 42 }]);
+  assert.deepEqual(Faces.meshPeersView(null), []);
+});
+
+test("com publish: the ask is empty on purpose and the report is the Core's own key", () => {
+  assert.deepEqual(Faces.comPublishRequest(), {});
+  const view = Faces.comPublishView({ identity: "maxwell.macksie.com", exchange_public_key_base64: "ABCDEFGHIJKLMNOPQRSTUVWXYZ" });
+  assert.equal(view.published, true);
+  assert.equal(view.keyPrefix, "ABCDEFGHIJKLMNOP");
+  assert.match(view.words, /its own exchange key/);
+  assert.equal(Faces.comPublishView({}).published, false);
+});
