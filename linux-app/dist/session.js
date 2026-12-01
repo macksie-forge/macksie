@@ -1,108 +1,330 @@
-/* Macksie DP0 — the desktop member session.
+/* Macksie — the desktop member session, with LOG IN ONCE.
  *
- * The desktop app historically spoke to its node-local Core with the
- * Core's own dashboard token: the node knew the machine, never the
- * member. This module is the minimum honest member wiring on top of
- * the Core's existing accounts door (the same door the phone uses):
+ * The desktop speaks to its node-local Core through the same
+ * accounts door the phone uses:
  *
- *   POST /api/v1/accounts/login   {username, password} -> session
- *   GET  /api/v1/accounts/me      (Bearer access token) -> the member
- *   POST /api/v1/accounts/logout  {refresh_token}       -> family dies
+ *   POST /api/v1/accounts/login            {username, password} -> session
+ *   POST /api/v1/door/device-join          {device_pubkey, class, name} -> code
+ *   POST /api/v1/door/device-join/poll     {join_id, poll_secret} -> session, once
+ *   POST /api/v1/accounts/refresh/challenge {refresh_token} -> nonce
+ *   POST /api/v1/accounts/refresh          {refresh_token, nonce, signature} -> session
+ *   GET  /api/v1/accounts/me               (Bearer access token) -> the member
+ *   GET  /api/v1/accounts/devices/pending  (Bearer) -> joins waiting for a word
+ *   POST /api/v1/accounts/devices/approve  {user_code, signature} (Bearer)
+ *   POST /api/v1/accounts/devices/deny     {user_code} (Bearer)
+ *   POST /api/v1/accounts/logout           {refresh_token} -> family dies
  *
- * The access token lives in memory only. The refresh token is held by
- * the platform Secret Service through the Rust bridge
- * (secret_store / secret_lookup / secret_clear — secret-tool), never
- * in localStorage, never in a file this code writes.
+ * This computer holds its OWN device key (ECDSA P-256, made and
+ * kept by the Rust bridge in the platform Secret Service; the
+ * private half never enters this file). Joining works like
+ * this: this computer asks to join and shows a short code; a
+ * member signed in on another device approves the code; the
+ * session that comes back is bound to THIS computer's key, so
+ * the Core's sender-constrained refresh — challenge, sign the
+ * nonce with the device key, rotate — runs silently here, at
+ * restore, before expiry, and once after a 401. A sign-in on a
+ * joined computer lasts until the device is revoked or the
+ * member signs out.
  *
- * NAMED LIMIT, plainly: silent refresh is NOT possible from the
- * desktop yet. Core refresh is sender-constrained to the member's
- * first registered device key (the phone's activation key), which
- * this machine does not hold — by design, a copied refresh token is
- * useless off-device. So when the access token dies (15 minutes) the
- * shell asks the member to sign in again, and says why. Silent
- * desktop refresh lands with the Core's device-join grant, not by
- * weakening the door here.
+ * Password sign-in stays as the fallback door. Its session
+ * rides the member's first device key, which this machine does
+ * not hold, so a password sign-in still lasts about fifteen
+ * minutes and cannot renew quietly — the dialog says so.
  *
- * Transport is injected ({request, secretStore, secretLookup,
- * secretClear}) so the whole flow is testable in Node; the shell
- * wires it to the Tauri bridge.
+ * The access token lives in memory only. The refresh token,
+ * the joined device's id, and the member's name rest in the
+ * platform Secret Service through the Rust bridge
+ * (secret_store / secret_lookup / secret_clear), never in
+ * localStorage, never in a file this code writes.
+ *
+ * Transport and the device key are injected ({request,
+ * secretStore, secretLookup, secretClear, devicePublicKey,
+ * deviceSignNonce, deviceSignJoin, deviceName}) so the whole
+ * flow is testable in Node; the shell wires them to the Tauri
+ * bridge.
  */
 "use strict";
 
 const SESSION_SECRET_NAME = "session-refresh-token";
+const DEVICE_ID_SECRET_NAME = "session-device-id";
+const ACCOUNT_SECRET_NAME = "session-account-name";
+/** Renew a little before the access token dies. */
+const REFRESH_SKEW_MS = 60_000;
 
 function createSession(deps) {
   const request = deps.request; // (method, path, body, token|null) -> Promise<any>
   const secretStore = deps.secretStore;
   const secretLookup = deps.secretLookup;
   const secretClear = deps.secretClear;
+  const devicePublicKey = deps.devicePublicKey || null; // () -> Promise<spki base64>
+  const deviceSignNonce = deps.deviceSignNonce || null; // (nonce) -> Promise<signature base64>
+  const deviceSignJoin = deps.deviceSignJoin || null; // ({joinId, devicePubkey, userCode}) -> Promise<signature base64>
+  const deviceName = deps.deviceName || null; // () -> Promise<string>
+  const now = deps.now || (() => Date.now());
   const onChange = deps.onChange || function () {};
 
-  let current = null; // {accountName, accessToken, refreshToken, familyId, accessExpiresAtMs}
+  let current = null; // {accountName, accessToken, refreshToken, familyId, deviceId, joined, accessExpiresAtMs, refreshExpiresAtMs}
+  let pendingJoin = null; // {joinId, userCode, pollSecret, expiresAtMs}
+  let refreshInFlight = null;
 
   function publish() {
     onChange(current ? { accountName: current.accountName, familyId: current.familyId } : null);
   }
 
-  async function adopt(session) {
+  async function storeSecret(name, value) {
+    if (!secretStore || value == null) return;
+    try { await secretStore(name, value); } catch { /* the session still stands for this run */ }
+  }
+
+  async function clearSecret(name) {
+    if (!secretClear) return;
+    try { await secretClear(name); } catch { /* already gone */ }
+  }
+
+  async function adopt(session, joinedDeviceId) {
+    // joinedDeviceId a string: this session was delivered to
+    // this computer's own joined device. null: a password
+    // session, which rides another device's key. undefined: a
+    // renewal — the standing joined standing carries over.
+    const previous = current;
+    let deviceId;
+    let joined;
+    if (typeof joinedDeviceId === "string" && joinedDeviceId) {
+      deviceId = joinedDeviceId;
+      joined = true;
+    } else if (joinedDeviceId === null) {
+      deviceId = session.device_id || null;
+      joined = false;
+    } else {
+      deviceId = session.device_id || (previous ? previous.deviceId : null);
+      joined = previous ? previous.joined : false;
+    }
     current = {
       accountName: session.account_name,
       accessToken: session.access_token,
       refreshToken: session.refresh_token,
       familyId: session.family_id,
+      deviceId,
+      joined,
       accessExpiresAtMs: session.access_expires_at_ms,
+      refreshExpiresAtMs: session.refresh_expires_at_ms,
     };
-    if (secretStore) {
-      try { await secretStore(SESSION_SECRET_NAME, current.refreshToken); } catch { /* the session still stands for this run */ }
-    }
+    await storeSecret(SESSION_SECRET_NAME, current.refreshToken);
+    await storeSecret(ACCOUNT_SECRET_NAME, current.accountName);
+    if (current.deviceId) await storeSecret(DEVICE_ID_SECRET_NAME, current.deviceId);
     publish();
-    return current;
+    return publicMember();
+  }
+
+  function publicMember() {
+    return current
+      ? { accountName: current.accountName, familyId: current.familyId, deviceId: current.deviceId, joined: current.joined }
+      : null;
+  }
+
+  function dropSession() {
+    current = null;
+    publish();
+  }
+
+  /** Silent refresh: challenge, sign the nonce with this
+   *  computer's device key, rotate. Only a joined device can
+   *  do this — the session family must ride this computer's
+   *  key. Answers the renewed member, or null when renewal is
+   *  not possible (no stored token, no device key, or the
+   *  Core refused — a revoked device's refresh is refused). */
+  async function refresh() {
+    if (refreshInFlight) return refreshInFlight;
+    refreshInFlight = (async () => {
+      try {
+        if (!deviceSignNonce) return null;
+        const refreshToken = current ? current.refreshToken : (secretLookup ? await secretLookup(SESSION_SECRET_NAME).catch(() => null) : null);
+        if (!refreshToken) return null;
+        const challenge = await request("POST", "/api/v1/accounts/refresh/challenge", { refresh_token: refreshToken }, null);
+        const signature = await deviceSignNonce(challenge.nonce);
+        const session = await request("POST", "/api/v1/accounts/refresh", {
+          refresh_token: refreshToken,
+          nonce: challenge.nonce,
+          signature,
+        }, null);
+        const storedDeviceId = secretLookup ? await secretLookup(DEVICE_ID_SECRET_NAME).catch(() => null) : null;
+        return await adopt(session, storedDeviceId || undefined);
+      } catch {
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+    return refreshInFlight;
+  }
+
+  /** Refresh when the access token is near its end. */
+  async function ensureFresh() {
+    if (!current) return null;
+    if (current.accessExpiresAtMs && now() < current.accessExpiresAtMs - REFRESH_SKEW_MS) return publicMember();
+    return refresh();
+  }
+
+  /** One member request with the session's token: renews
+   *  before expiry, and on a 401 renews once and retries once. */
+  async function authedRequest(method, path, body) {
+    if (!current) throw new Error("Sign in first.");
+    await ensureFresh();
+    if (!current) throw new Error("This sign-in has ended. Sign in again.");
+    try {
+      return await request(method, path, body || null, current.accessToken);
+    } catch (error) {
+      if (!/401|not accepted/i.test(String(error && error.message ? error.message : error))) throw error;
+      const renewed = await refresh();
+      if (!renewed || !current) throw error;
+      return request(method, path, body || null, current.accessToken);
+    }
   }
 
   return {
-    member: () => (current ? { accountName: current.accountName, familyId: current.familyId } : null),
+    member: publicMember,
     accessToken: () => (current ? current.accessToken : null),
+    /** True when this session rides this computer's own joined device key. */
+    isJoinedDevice: () => !!(current && current.joined),
+    refresh,
+    ensureFresh,
 
     async login(username, password) {
       const session = await request("POST", "/api/v1/accounts/login", {
         username: String(username || "").trim(),
         password: String(password || ""),
       }, null);
-      return adopt(session);
+      // A password session rides the member's first device, not
+      // this computer's key: it is not a joined-device session.
+      await adopt(session, null);
+      return publicMember();
     },
 
-    /** Restore after a restart: the keyring holds only the refresh
-     *  token, which this machine cannot spend (see the header), so
-     *  restore honestly reports "signed out" unless a live access
-     *  token is still in memory. It never pretends otherwise. */
+    /** Join this computer: make (or reuse) this computer's
+     *  device key, open a join at the door, and answer the code
+     *  to show big. Poll with pollJoin() until it lands. */
+    async startJoin() {
+      if (!devicePublicKey) throw new Error("This computer cannot hold a device key here, so it cannot join. Sign in with your name and word instead.");
+      const publicKey = await devicePublicKey();
+      let name = "This computer";
+      if (deviceName) { try { name = (await deviceName()) || name; } catch { /* the plain fallback stands */ } }
+      const created = await request("POST", "/api/v1/door/device-join", {
+        device_pubkey: publicKey,
+        class: "desktop",
+        name,
+      }, null);
+      pendingJoin = {
+        joinId: created.join_id,
+        userCode: created.user_code,
+        pollSecret: created.poll_secret,
+        expiresAtMs: created.expires_at_ms,
+      };
+      return { userCode: pendingJoin.userCode, expiresAtMs: pendingJoin.expiresAtMs };
+    },
+
+    /** Ask how the standing join stands. On approval the
+     *  delivered session is adopted (exactly once — the Core
+     *  wipes it after this delivery) and this computer stands
+     *  as a joined device. */
+    async pollJoin() {
+      if (!pendingJoin) return { status: "none" };
+      const outcome = await request("POST", "/api/v1/door/device-join/poll", {
+        join_id: pendingJoin.joinId,
+        poll_secret: pendingJoin.pollSecret,
+      }, null);
+      if (outcome.status === "approved" && outcome.access_token) {
+        const join = pendingJoin;
+        pendingJoin = null;
+        await adopt({
+          account_name: outcome.account_name,
+          access_token: outcome.access_token,
+          refresh_token: outcome.refresh_token,
+          family_id: outcome.family_id,
+          access_expires_at_ms: outcome.access_expires_at_ms,
+          refresh_expires_at_ms: outcome.refresh_expires_at_ms,
+        }, outcome.device_id || undefined);
+        void join;
+        return { status: "approved", member: publicMember() };
+      }
+      if (outcome.status === "denied" || outcome.status === "expired") pendingJoin = null;
+      return { status: outcome.status };
+    },
+
+    cancelJoin() {
+      pendingJoin = null;
+    },
+
+    /** The joins waiting for this house's word — shown in the
+     *  account dialog when this computer is itself a joined
+     *  device that can grant them. */
+    async pendingJoins() {
+      const answer = await authedRequest("GET", "/api/v1/accounts/devices/pending", null);
+      return answer.pending || [];
+    },
+
+    /** Grant a waiting join: sign the join with this
+     *  computer's device key; the Core verifies the signature
+     *  against this device's registered key. */
+    async approveJoin(join) {
+      if (!deviceSignJoin) throw new Error("This computer holds no device key, so it cannot approve a join.");
+      const signature = await deviceSignJoin({
+        joinId: join.join_id,
+        devicePubkey: join.device_pubkey,
+        userCode: join.user_code,
+      });
+      return authedRequest("POST", "/api/v1/accounts/devices/approve", {
+        user_code: join.user_code,
+        signature,
+      });
+    },
+
+    /** Refuse a waiting join by its code. */
+    async denyJoin(join) {
+      return authedRequest("POST", "/api/v1/accounts/devices/deny", { user_code: join.user_code });
+    },
+
+    /** Restore after a restart: a joined computer renews its
+     *  stored session silently with its device key — no
+     *  password. Anything else honestly reports signed out. */
     async restore() {
       if (current) {
         try {
-          const me = await request("GET", "/api/v1/accounts/me", null, current.accessToken);
+          const me = await authedRequest("GET", "/api/v1/accounts/me", null);
           current.accountName = me.account_name || current.accountName;
           publish();
-          return current;
+          return publicMember();
         } catch {
-          current = null;
-          publish();
+          dropSession();
           return null;
         }
       }
-      return null;
+      const renewed = await refresh();
+      if (!renewed) return null;
+      try {
+        const me = await authedRequest("GET", "/api/v1/accounts/me", null);
+        current.accountName = me.account_name || current.accountName;
+        publish();
+        return publicMember();
+      } catch {
+        dropSession();
+        return null;
+      }
     },
 
     async me() {
       if (!current) return null;
-      return request("GET", "/api/v1/accounts/me", null, current.accessToken);
+      return authedRequest("GET", "/api/v1/accounts/me", null);
     },
 
     async logout() {
       const refreshToken = current ? current.refreshToken : null;
-      current = null;
-      publish();
-      if (secretClear) { try { await secretClear(SESSION_SECRET_NAME); } catch { /* already gone */ } }
+      dropSession();
+      pendingJoin = null;
+      await clearSecret(SESSION_SECRET_NAME);
+      await clearSecret(DEVICE_ID_SECRET_NAME);
+      await clearSecret(ACCOUNT_SECRET_NAME);
       if (refreshToken) {
-        try { await request("POST", "/api/v1/accounts/logout", { refresh_token: refreshToken }, null); } catch { /* local sign-out stands */ }
+        try { await request("POST", "/api/v1/accounts/logout", { refresh_token: refreshToken }, null); } catch { /* the secret is already cleared */ }
       }
     },
 
@@ -117,8 +339,8 @@ function createSession(deps) {
 }
 
 if (typeof window !== "undefined") {
-  window.MacksieSession = { createSession, SESSION_SECRET_NAME };
+  window.MacksieSession = { createSession, SESSION_SECRET_NAME, DEVICE_ID_SECRET_NAME };
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createSession, SESSION_SECRET_NAME };
+  module.exports = { createSession, SESSION_SECRET_NAME, DEVICE_ID_SECRET_NAME };
 }

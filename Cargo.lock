@@ -2447,12 +2447,14 @@ dependencies = [
 name = "macksie"
 version = "0.0.1"
 dependencies = [
+ "base64 0.22.1",
  "bytes",
  "http-body-util",
  "hyper",
  "hyper-util",
  "macksie-core",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "tauri",

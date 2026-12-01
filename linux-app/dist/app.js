@@ -3212,12 +3212,51 @@ function dp0SignInDialog() {
       <button type="button" class="bp-primary" id="dp0-login-go">SIGN IN</button>
       <button type="button" id="dp0-login-cancel">BACK</button>
     </div>
-    <p><small>A sign-in lasts about fifteen minutes; this machine cannot
-    yet renew it quietly, because renewal is bound to your first
-    device's key. The door will simply ask again.</small></p>
+    <p><small>A password sign-in lasts about fifteen minutes, because
+    its renewal is bound to your first device's key. Join this
+    computer instead and it stays signed in on its own key.</small></p>
+    <h3>Join this computer</h3>
+    <p>This computer can join your account as its own device, so it
+    stays signed in and can renew itself quietly.</p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-join-go">JOIN THIS COMPUTER</button>
+    </div>
+    <div id="dp0-join-panel"></div>
   </section>`;
   dp0OpenDialog(overlay);
   overlay.querySelector("#dp0-login-cancel").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-join-go").addEventListener("click", async () => {
+    const panel = overlay.querySelector("#dp0-join-panel");
+    const error = overlay.querySelector("#dp0-login-error");
+    try {
+      const join = await dp0.session.startJoin();
+      panel.innerHTML = '<p>On your phone, or another signed-in Macksie, approve this code:</p>' +
+        '<p style="font-size:2.6em;letter-spacing:0.18em;text-align:center"><strong>' +
+        escapeHtml(join.userCode) + '</strong></p>' +
+        '<p><small>The code waits ten minutes. This computer signs in by itself the moment it is approved.</small></p>' +
+        '<div class="bp-dialog-actions"><button type="button" id="dp0-join-stop">STOP WAITING</button></div>';
+      let waiting = true;
+      panel.querySelector("#dp0-join-stop").addEventListener("click", () => {
+        waiting = false;
+        dp0.session.cancelJoin();
+        panel.innerHTML = "";
+      });
+      while (waiting) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        if (!waiting || !document.body.contains(panel)) break;
+        const outcome = await dp0.session.pollJoin();
+        if (outcome.status === "approved") {
+          dp0CloseDialog();
+          toast("This computer joined", "It stays signed in on its own key now.", "");
+          break;
+        }
+        if (outcome.status === "denied") { panel.innerHTML = "<p>The join was refused on the other device. Nothing was signed in.</p>"; break; }
+        if (outcome.status === "expired") { panel.innerHTML = "<p>The code waited ten minutes and expired. Ask for a new code when you are ready.</p>"; break; }
+      }
+    } catch (err) {
+      error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+    }
+  });
   overlay.querySelector("#dp0-login-go").addEventListener("click", async () => {
     const name = overlay.querySelector("#dp0-login-name").value;
     const pass = overlay.querySelector("#dp0-login-pass").value;
@@ -3243,14 +3282,68 @@ function dp0AccountDialog(member) {
       <button type="button" class="bp-primary" id="dp0-logout-go">SIGN OUT</button>
       <button type="button" id="dp0-account-back">BACK</button>
     </div>
+    <div id="dp0-devices-panel"></div>
   </section>`;
   dp0OpenDialog(overlay);
+  dp0RenderPendingJoins(overlay, member);
   overlay.querySelector("#dp0-account-back").addEventListener("click", () => dp0CloseDialog());
   overlay.querySelector("#dp0-logout-go").addEventListener("click", async () => {
     await dp0.session.logout();
     dp0CloseDialog();
     toast("Signed out", "The house is a skeleton again until a member signs in.", "");
   });
+}
+
+
+/* The approve surface: when this computer is itself a joined
+ * device, it can grant or refuse other devices waiting to join.
+ * One plain sentence says what this list is. */
+async function dp0RenderPendingJoins(overlay, member) {
+  const panel = overlay.querySelector("#dp0-devices-panel");
+  if (!panel || !dp0.session || !dp0.session.isJoinedDevice()) return;
+  let pending;
+  try {
+    pending = await dp0.session.pendingJoins();
+  } catch {
+    return;
+  }
+  if (!pending.length) {
+    panel.innerHTML = "<h3>Devices waiting to join</h3><p>No device is waiting to join your account right now.</p>";
+    return;
+  }
+  panel.innerHTML = "<h3>Devices waiting to join</h3><p>These devices asked to join your account. Approve only a code you are looking at on your own new device.</p>";
+  for (const join of pending) {
+    const row = document.createElement("div");
+    row.className = "bp-dialog-actions";
+    const label = document.createElement("span");
+    label.textContent = join.name + " (" + join.class + ") — code " + join.user_code;
+    const approve = document.createElement("button");
+    approve.type = "button";
+    approve.className = "bp-primary";
+    approve.textContent = "APPROVE";
+    approve.addEventListener("click", async () => {
+      try {
+        await dp0.session.approveJoin(join);
+        toast("Device joined", join.name + " is signed in as your device now.", "");
+        dp0RenderPendingJoins(overlay, member);
+      } catch (err) {
+        toast("The join was not granted", String(err && err.message ? err.message : err), "");
+      }
+    });
+    const deny = document.createElement("button");
+    deny.type = "button";
+    deny.textContent = "DENY";
+    deny.addEventListener("click", async () => {
+      try {
+        await dp0.session.denyJoin(join);
+        dp0RenderPendingJoins(overlay, member);
+      } catch (err) {
+        toast("The refusal did not land", String(err && err.message ? err.message : err), "");
+      }
+    });
+    row.append(label, approve, deny);
+    panel.appendChild(row);
+  }
 }
 
 /* ---------------- engine boot ---------------- */
@@ -3326,6 +3419,10 @@ function dp0Init() {
       secretStore: (name, value) => dp0Invoke("secret_store", { name, value }) ?? Promise.reject(new Error("no shell")),
       secretLookup: (name) => dp0Invoke("secret_lookup", { name }) ?? Promise.resolve(null),
       secretClear: (name) => dp0Invoke("secret_clear", { name }) ?? Promise.resolve(),
+      devicePublicKey: () => dp0Invoke("device_key_public") ?? Promise.reject(new Error("This computer cannot hold a device key here, so it cannot join. Sign in with your name and word instead.")),
+      deviceSignNonce: (nonce) => dp0Invoke("device_sign_nonce", { nonce }) ?? Promise.reject(new Error("no shell")),
+      deviceSignJoin: (grant) => dp0Invoke("device_sign_join", { joinId: grant.joinId, devicePubkey: grant.devicePubkey, userCode: grant.userCode }) ?? Promise.reject(new Error("no shell")),
+      deviceName: () => dp0Invoke("device_name") ?? Promise.resolve(null),
       onChange: (member) => dp0UpdateCrown(member),
     });
     dp0.session.restore();

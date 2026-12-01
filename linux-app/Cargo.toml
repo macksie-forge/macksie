@@ -21,6 +21,10 @@ hyper = { version = "1.8.1", features = ["client", "http1"] }
 hyper-util = { version = "0.1.20", features = ["tokio"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+# The desktop device key: ECDSA P-256 in the Core formats
+# (SPKI public key, DER signatures) - ring, the Core verifier.
+ring = "0.17.14"
+base64 = "0.22.1"
 tauri = { version = "2.11.5", features = ["tray-icon"] }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "net", "time"] }
 tauri-plugin-notification = { version = "2.2.1", optional = true }

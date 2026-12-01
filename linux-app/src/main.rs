@@ -21,6 +21,7 @@ const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
 mod arena;
+mod device_key;
 mod kart;
 mod transport;
 
@@ -287,9 +288,11 @@ async fn session_binary_request(
     session_bytes_request(api.inner(), &method, &path, body.as_ref(), token.as_deref()).await
 }
 
-#[tauri::command]
-async fn secret_store(name: String, value: String) -> Result<(), String> {
-    validate_secret_name(&name)?;
+/// The synchronous heart of the secret_store command, shared
+/// with the device-key commands, which keep their own secret
+/// the same way.
+fn secret_store_sync(name: &str, value: &str) -> Result<(), String> {
+    validate_secret_name(name)?;
     use std::io::Write;
     let mut child = std::process::Command::new("secret-tool")
         .args([
@@ -299,7 +302,7 @@ async fn secret_store(name: String, value: String) -> Result<(), String> {
             "service",
             "macksie-desktop",
             "account",
-            &name,
+            name,
         ])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
@@ -321,11 +324,12 @@ async fn secret_store(name: String, value: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-async fn secret_lookup(name: String) -> Result<Option<String>, String> {
-    validate_secret_name(&name)?;
+/// The synchronous heart of the secret_lookup command,
+/// shared with the device-key commands.
+fn secret_lookup_sync(name: &str) -> Result<Option<String>, String> {
+    validate_secret_name(name)?;
     let output = std::process::Command::new("secret-tool")
-        .args(["lookup", "service", "macksie-desktop", "account", &name])
+        .args(["lookup", "service", "macksie-desktop", "account", name])
         .output()
         .map_err(|error| format!("Secret Service is not available: {error}"))?;
     if !output.status.success() {
@@ -333,6 +337,16 @@ async fn secret_lookup(name: String) -> Result<Option<String>, String> {
     }
     let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
     Ok(if value.is_empty() { None } else { Some(value) })
+}
+
+#[tauri::command]
+async fn secret_store(name: String, value: String) -> Result<(), String> {
+    secret_store_sync(&name, &value)
+}
+
+#[tauri::command]
+async fn secret_lookup(name: String) -> Result<Option<String>, String> {
+    secret_lookup_sync(&name)
 }
 
 #[tauri::command]
@@ -497,6 +511,10 @@ async fn main() {
         secret_store,
         secret_lookup,
         secret_clear,
+        device_key::device_key_public,
+        device_key::device_sign_nonce,
+        device_key::device_sign_join,
+        device_key::device_name,
         quit_app,
         toggle_fullscreen,
         launch_kingdom,
