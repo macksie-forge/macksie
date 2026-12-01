@@ -888,3 +888,180 @@ async fn benevolence_mine_over_http() {
         "{refusal}"
     );
 }
+
+#[tokio::test]
+async fn benevolence_places_expiry_patterns_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    // No session on the new roads: the patterns list and the
+    // pattern mark both refuse the anonymous.
+    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/patterns", None, None).await;
+    assert_eq!(status, 401);
+    let (status, _) = call(
+        &client, base, "POST", "/api/v1/benevolence/acts/some-act/pattern", None,
+        Some(json!({ "note": "How we did it." })),
+    )
+    .await;
+    assert_eq!(status, 401);
+
+    // A board is born giving, not begging: an ask to an unborn
+    // place is refused in the birth sentence, verbatim.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
+        Some(json!({
+            "board": "Niceville", "kind": "ask", "family": "TABLE", "gift": "time",
+            "title": "Two dinners", "words": "Home from hospital Thursday.",
+            "band": "errand"
+        })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "A board is born giving, not begging: Niceville has no board yet, and a board opens with its first offer. Post an offer and the board stands."
+    );
+
+    // The founding offer opens Niceville, with a chosen span.
+    let (status, card) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
+        Some(json!({
+            "board": "Niceville", "kind": "offer", "family": "TABLE", "gift": "time",
+            "title": "Soup Sundays", "words": "I cook too much on Sundays.",
+            "band": "errand", "expires_in_days": 365
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{card}");
+    assert_eq!(card["board"], "Niceville");
+    let expires_at = card["expires_at"].as_u64().expect("expiry rides the card");
+    assert!(expires_at > now + 364 * 86_400, "{card}");
+
+    // A span outside 1..=365 refuses in plain words.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
+        Some(json!({
+            "kind": "offer", "family": "OTHER", "gift": "time",
+            "title": "A hand", "words": "A hand with the work.",
+            "band": "errand", "expires_in_days": 0
+        })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"].as_str().expect("error"), "A card stands for 1 to 365 days.");
+
+    // The boards list carries both boards and the new count.
+    let (status, boards) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{boards}");
+    let places = boards["places"].as_array().expect("places");
+    assert_eq!(places.len(), 2, "{boards}");
+    assert_eq!(places[0]["place"], "Crestview");
+    assert_eq!(places[1]["place"], "Niceville");
+    assert_eq!(places[1]["open"], 1);
+    assert_eq!(places[1]["unmet_needs"], 0);
+
+    // The board reads under a folded name, answers with its
+    // canonical spelling, its unmet count, and empty compost.
+    let (status, board) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/niceville", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{board}");
+    assert_eq!(board["place"], "Niceville");
+    assert_eq!(board["cards"].as_array().expect("cards").len(), 1);
+    assert_eq!(board["unmet_needs"], 0);
+    assert_eq!(board["composted"].as_array().expect("composted").len(), 0);
+    // Crestview stands empty of that card: boards are apart.
+    let (status, board) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(board["cards"].as_array().expect("cards").len(), 0);
+    // An unknown place is no board at all.
+    let (status, refusal) = call(
+        &client, base, "GET", "/api/v1/benevolence/boards/Nowhere", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 404, "{refusal}");
+    assert_eq!(refusal["error"].as_str().expect("error"), "No such board.");
+
+    // A closed act on Crestview, then dame — its receiver —
+    // marks it as a pattern.
+    let closed = close_errand_over_http(&client, base, &knight, &dame).await;
+    let act_id = closed["act"]["id"].as_str().expect("act id").to_string();
+    let (status, pattern) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/pattern"),
+        Some(&dame),
+        Some(json!({ "note": "Say yes fast, bring the tools in one trip, leave it cleaner." })),
+    )
+    .await;
+    assert_eq!(status, 200, "{pattern}");
+    assert_eq!(pattern["act_id"], act_id);
+    assert_eq!(pattern["author"], "dame");
+    assert_eq!(pattern["title"], "A hand with the work");
+    assert_eq!(pattern["family"], "OTHER");
+    assert_eq!(pattern["band"], "errand");
+    // A second mark refuses.
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/pattern"),
+        Some(&knight),
+        Some(json!({ "note": "Again." })),
+    )
+    .await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "This act already stands as a pattern."
+    );
+    // The commons shelf lists it for any member.
+    let (status, list) = call(
+        &client, base, "GET", "/api/v1/benevolence/patterns", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{list}");
+    let patterns = list["patterns"].as_array().expect("patterns");
+    assert_eq!(patterns.len(), 1);
+    assert_eq!(patterns[0]["author"], "dame");
+    // The Book shows the caller their own patterns: dame's
+    // Book carries hers; knight's carries none of them.
+    let (status, book) = call(
+        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&dame), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{book}");
+    assert_eq!(book["patterns"].as_array().expect("patterns").len(), 1);
+    assert_eq!(book["patterns"][0]["act_id"], act_id);
+    let (status, book) = call(
+        &client, base, "GET", "/api/v1/benevolence/book?member=knight", Some(&knight), None,
+    )
+    .await;
+    assert_eq!(status, 200, "{book}");
+    assert_eq!(book["patterns"].as_array().expect("patterns").len(), 0);
+}

@@ -26,7 +26,9 @@
 //! the build log — the Table gains a card-shaped case kind in a
 //! later slice, or the limit stands until it does.
 
-use crate::benevolence::{act_json, card_json, mine_json, standing_json, suspension_json};
+use crate::benevolence::{
+    act_json, card_json, mine_json, pattern_json, standing_json, suspension_json,
+};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
@@ -48,6 +50,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/benevolence/cards/{id}/accept", post(accept_card))
         .route("/api/v1/benevolence/cards/{id}/withdraw", post(withdraw_card))
         .route("/api/v1/benevolence/acts/{id}/close", post(close_act))
+        .route("/api/v1/benevolence/acts/{id}/pattern", post(mark_pattern))
+        .route("/api/v1/benevolence/patterns", get(list_patterns))
         .route("/api/v1/benevolence/mine", get(mine))
         .route("/api/v1/benevolence/book", get(book))
         .route("/api/v1/benevolence/standing", get(standing))
@@ -116,11 +120,13 @@ async fn list_boards(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> ApiResult<Value> {
-    let (_member, _now) = member(&state, &headers)?;
-    let boards = state.benevolence.boards().map_err(server_error)?;
+    let (_member, now) = member(&state, &headers)?;
+    let boards = state.benevolence.boards(now).map_err(server_error)?;
     let places: Vec<Value> = boards
         .iter()
-        .map(|(place, open, cards)| json!({ "place": place, "open": open, "cards": cards }))
+        .map(|(place, open, cards, unmet)| {
+            json!({ "place": place, "open": open, "cards": cards, "unmet_needs": unmet })
+        })
         .collect();
     Ok(Json(json!({ "places": places })))
 }
@@ -132,17 +138,24 @@ async fn board_cards(
     headers: HeaderMap,
     Path(place): Path<String>,
 ) -> ApiResult<Value> {
-    let (_member, _now) = member(&state, &headers)?;
+    let (_member, now) = member(&state, &headers)?;
     let cards = state
         .benevolence
-        .board_cards(&place)
+        .board_cards(&place, now)
+        .map_err(store_error)?;
+    let (canonical, composted, unmet) = state
+        .benevolence
+        .board_compost(&place)
         .map_err(store_error)?;
     let cards: Vec<Value> = cards.iter().map(card_json).collect();
+    let composted: Vec<Value> = composted.iter().map(card_json).collect();
     Ok(Json(json!({
-        "place": crate::benevolence::PLACE,
+        "place": canonical,
         "words": crate::benevolence::BOARD_WORDS,
         "emergency": crate::benevolence::EMERGENCY_WORDS,
         "cards": cards,
+        "unmet_needs": unmet,
+        "composted": composted,
     })))
 }
 
@@ -157,6 +170,8 @@ struct CreateCardRequest {
     #[serde(default)]
     words: String,
     band: String,
+    #[serde(default)]
+    expires_in_days: Option<u64>,
 }
 
 /// Post a card. The composer's refusals (the no-address and
@@ -180,6 +195,7 @@ async fn create_card(
             &request.title,
             &request.words,
             &request.band,
+            request.expires_in_days,
             now,
         )
         .map_err(bad_request)?;
@@ -350,6 +366,17 @@ async fn book(
     let acts = state.benevolence.book_for(&target).map_err(server_error)?;
     let acts: Vec<Value> = acts.iter().map(act_json).collect();
     let mut answer = json!({ "member": target, "acts": acts });
+    // The Book shows the patterns you've published (§1.2):
+    // the caller's own patterns ride every Book reading.
+    let own_patterns = state
+        .benevolence
+        .patterns_for(&member)
+        .map_err(server_error)?;
+    let own_patterns: Vec<Value> = own_patterns
+        .iter()
+        .map(|(pattern, act)| pattern_json(pattern, act))
+        .collect();
+    answer["patterns"] = json!(own_patterns);
     if target == member {
         let (total, _lines) = state
             .benevolence
@@ -474,4 +501,48 @@ async fn lift_suspension(
         .lift_mint_suspension(&target, &member, now)
         .map_err(bad_request)?;
     Ok(Json(suspension_json(&suspension)))
+}
+
+#[derive(Deserialize)]
+struct PatternRequest {
+    #[serde(default)]
+    note: String,
+}
+
+/// Mark one of the caller's own closed acts as a pattern
+/// (§6.3): the pattern files into the kingdom's knowledge
+/// commons, signed by its writer, and mints nothing.
+async fn mark_pattern(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<PatternRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let pattern = state
+        .benevolence
+        .mark_pattern(&state.accounts, &member, &id, &request.note, now)
+        .map_err(store_error)?;
+    let act = state
+        .benevolence
+        .act_by_id(&pattern.act_id)
+        .map_err(server_error)?
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No such act."))?;
+    Ok(Json(pattern_json(&pattern, &act)))
+}
+
+/// The patterns shelf (§6.3): every pattern on the record,
+/// newest first — the kingdom's knowledge commons, readable
+/// by every member.
+async fn list_patterns(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let (_member, _now) = member(&state, &headers)?;
+    let patterns = state.benevolence.patterns().map_err(server_error)?;
+    let patterns: Vec<Value> = patterns
+        .iter()
+        .map(|(pattern, act)| pattern_json(pattern, act))
+        .collect();
+    Ok(Json(json!({ "patterns": patterns })))
 }

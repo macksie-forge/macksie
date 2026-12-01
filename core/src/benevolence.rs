@@ -92,6 +92,15 @@ pub const BOARD_WORDS: &str = "Benevolence records and witnesses help between pe
 pub const EMERGENCY_WORDS: &str =
     "This board is neighbors, not rescue. If someone is in danger, call emergency services first.";
 
+/// The default life of a card, in days (§4.2: every card
+/// carries an expiry). The Rule of 3s governs defaults (§3.3):
+/// a card posted without a chosen expiry stands for 33 days.
+pub const DEFAULT_EXPIRY_DAYS: u64 = 33;
+
+/// The plain words an answer, accept, or withdraw on a
+/// composted card is refused with (§4.3).
+pub const COMPOSTED_WORDS: &str = "This card has composted — its time ran out unfilled. It can be posted again, narrower.";
+
 pub const TITLE_MAX_CHARS: usize = 80;
 pub const WORDS_MAX_CHARS: usize = 2000;
 
@@ -261,6 +270,7 @@ pub enum CardState {
     Accepted,
     Closed,
     Withdrawn,
+    Composted,
 }
 
 impl CardState {
@@ -271,13 +281,14 @@ impl CardState {
             CardState::Accepted => "accepted",
             CardState::Closed => "closed",
             CardState::Withdrawn => "withdrawn",
+            CardState::Composted => "composted",
         }
     }
 
-    /// The board's order rank (§4.3): unmet first. (Expiry, the
-    /// order's second key, lands with B2's expiry; B1's cards
-    /// carry no expiry, so within a rank the order is newest
-    /// first.)
+    /// The board's order rank (§4.3): unmet first. Composted
+    /// cards never stand on the board at all — they are read
+    /// from the board's compost list — so their rank is never
+    /// compared; it stands last for completeness.
     fn board_rank(&self) -> u8 {
         match self {
             CardState::Open => 0,
@@ -285,6 +296,7 @@ impl CardState {
             CardState::Accepted => 2,
             CardState::Closed => 3,
             CardState::Withdrawn => 4,
+            CardState::Composted => 5,
         }
     }
 }
@@ -334,6 +346,11 @@ pub struct Card {
     #[serde(default)]
     pub risky: bool,
     pub state: CardState,
+    /// When this card composts if it stands unfilled (§4.2),
+    /// as a unix time. Serde-defaulted: a card written before
+    /// B2 carries no expiry and never composts.
+    #[serde(default)]
+    pub expires_at: Option<u64>,
     /// The act this card's author accepted, when one stands
     /// accepted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -360,6 +377,7 @@ pub fn card_json(card: &Card) -> Value {
         "risky": card.risky,
         "risk_note": if card.risky { Value::String(RISKY_WORDS.to_string()) } else { Value::Null },
         "state": card.state.as_str(),
+        "expires_at": card.expires_at,
         "accepted_act": card.accepted_act,
         "created_at": card.created_at,
         "closed_at": card.closed_at,
@@ -481,6 +499,35 @@ pub fn suspension_json(suspension: &MintSuspension) -> Value {
         "lifted_by": suspension.lifted_by,
         "lifted_at": suspension.lifted_at,
         "standing": suspension.lifted_at.is_none(),
+    })
+}
+
+/// One pattern (§6.3): a member's marking of one of their own
+/// completed acts as a pattern for the kingdom's knowledge
+/// commons, with the short note of how they did it. A pattern
+/// is signed by its writer (`author`) and mints NOTHING (§3.4:
+/// no act pays twice).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Pattern {
+    pub id: String,
+    pub act_id: String,
+    pub author: String,
+    pub note: String,
+    pub created_at: u64,
+}
+
+/// A pattern's wire shape: the pattern's own facts, with the
+/// act's title, family, and band read off the act it marks.
+pub fn pattern_json(pattern: &Pattern, act: &Act) -> Value {
+    json!({
+        "id": pattern.id,
+        "act_id": pattern.act_id,
+        "author": pattern.author,
+        "title": act.title,
+        "family": act.family,
+        "band": act.band.as_str(),
+        "note": pattern.note,
+        "created_at": pattern.created_at,
     })
 }
 
@@ -899,6 +946,12 @@ struct BenevolenceData {
     /// before B2 loads with none standing.
     #[serde(default)]
     suspensions: Vec<MintSuspension>,
+    /// The patterns members have marked on their own closed
+    /// acts (§6.3), in the order they were marked.
+    /// Serde-defaulted: a store written before this B2 shape
+    /// loads with no patterns standing.
+    #[serde(default)]
+    patterns: Vec<Pattern>,
 }
 
 struct BenevolenceInner {
@@ -941,6 +994,45 @@ fn family_refusal(accounts: &AccountsStore, caller: &str) -> AppResult<()> {
         return Err(FAMILY_WORDS.to_string());
     }
     Ok(())
+}
+
+/// A board's identity fold (§4.1): boards are named by their
+/// members, and the same place spoken in another case is the
+/// same board. The display spelling is the founding offer's;
+/// identity compares folded.
+fn fold_board(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+/// The boards standing in a store: the recorded boards, or —
+/// for a store whose record stands empty — the founding
+/// board alone, as `default_boards` has always answered.
+fn standing_boards(data: &BenevolenceData) -> Vec<BoardRecord> {
+    if data.boards.is_empty() {
+        default_boards()
+    } else {
+        data.boards.clone()
+    }
+}
+
+/// The compost pass (§4.3): an Open card whose expiry has
+/// passed flips to Composted — visibly, as the board's count
+/// of unmet needs. Answered cards do NOT compost (an answer
+/// standing means the need is being met; never orphan an act),
+/// and neither do Accepted, Closed, or Withdrawn cards. A
+/// card with no expiry (written before B2) never composts.
+/// Returns whether anything changed.
+fn compost_pass(data: &mut BenevolenceData, now: u64) -> bool {
+    let mut changed = false;
+    for card in data.cards.iter_mut() {
+        if card.state == CardState::Open
+            && card.expires_at.map(|expiry| expiry <= now).unwrap_or(false)
+        {
+            card.state = CardState::Composted;
+            changed = true;
+        }
+    }
+    changed
 }
 
 pub fn load_benevolence_store(base_dir: Option<&Path>) -> AppResult<BenevolenceStore> {
@@ -1033,8 +1125,14 @@ impl BenevolenceStore {
         Ok(())
     }
 
-    /// Post a card to the place board. The composer validation
-    /// runs first and writes nothing on a refusal (§5).
+    /// Post a card to a place board (§4.1, §4.2). The
+    /// composer validation runs first and writes nothing on a
+    /// refusal (§5). The board: none named is Crestview, the
+    /// founding board; a standing board lends its canonical
+    /// spelling (identity folds case); a name no board carries
+    /// yet is a birth — and a board is born giving, not
+    /// begging, so only an OFFER may open it, and the board
+    /// stands in the same save as its founding offer.
     #[allow(clippy::too_many_arguments)]
     pub fn create_card(
         &self,
@@ -1047,21 +1145,47 @@ impl BenevolenceStore {
         title: &str,
         words: &str,
         band_raw: &str,
+        expires_in_days: Option<u64>,
         now: u64,
     ) -> AppResult<Card> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let board = match board {
-            None => PLACE.to_string(),
-            Some(place) if place.trim() == PLACE => PLACE.to_string(),
-            Some(_) => {
-                return Err(
-                    "Benevolence has one board in this first shape: Crestview.".to_string(),
-                )
+        // Resolve the board before the card's own words are
+        // judged: a standing board (folded match) lends its
+        // canonical spelling; an unborn board is remembered as
+        // a birth to stand only if the card itself stands.
+        let (board, birth): (String, Option<String>) = match board {
+            None => (PLACE.to_string(), None),
+            Some(raw) => {
+                let name = raw.trim().to_string();
+                if name.is_empty() || name.chars().count() > 80 {
+                    return Err("A place's name is 1 to 80 letters.".to_string());
+                }
+                let records = {
+                    let inner = self
+                        .inner
+                        .lock()
+                        .map_err(|_| "Benevolence lock failed".to_string())?;
+                    standing_boards(&inner.data)
+                };
+                match records
+                    .iter()
+                    .find(|record| fold_board(&record.name) == fold_board(&name))
+                {
+                    Some(record) => (record.name.clone(), None),
+                    None => (name.clone(), Some(name)),
+                }
             }
         };
         let kind = CardKind::parse(kind_raw)
             .ok_or_else(|| "A card is an offer or an ask.".to_string())?;
+        if let Some(name) = &birth {
+            if kind != CardKind::Offer {
+                return Err(format!(
+                    "A board is born giving, not begging: {name} has no board yet, and a board opens with its first offer. Post an offer and the board stands."
+                ));
+            }
+        }
         let family = parse_family(family_raw).ok_or_else(|| {
             "A card's family is one of the ways to be benevolent: WHEELS, ROAD, ROOF & WALLS, YARD & LAND, HEAVY THINGS, TABLE, SHIFTS, STREET, WIRE, KIN, TEACHING, or OTHER."
                 .to_string()
@@ -1080,6 +1204,11 @@ impl BenevolenceStore {
         if words.chars().count() > WORDS_MAX_CHARS {
             return Err("A card's words are at most 2000 letters.".to_string());
         }
+        let days = expires_in_days.unwrap_or(DEFAULT_EXPIRY_DAYS);
+        if !(1..=365).contains(&days) {
+            return Err("A card stands for 1 to 365 days.".to_string());
+        }
+        let expires_at = now + days * 86_400;
         // The composer's law (§5): refused in plain words, and
         // NOTHING is written.
         validate_card_text(family, &title, &words)?;
@@ -1096,6 +1225,7 @@ impl BenevolenceStore {
             band,
             risky,
             state: CardState::Open,
+            expires_at: Some(expires_at),
             accepted_act: None,
             created_at: now,
             closed_at: None,
@@ -1104,6 +1234,16 @@ impl BenevolenceStore {
             .inner
             .lock()
             .map_err(|_| "Benevolence lock failed".to_string())?;
+        compost_pass(&mut inner.data, now);
+        if let Some(name) = birth {
+            if inner.data.boards.is_empty() {
+                inner.data.boards = default_boards();
+            }
+            inner.data.boards.push(BoardRecord {
+                name,
+                place_id: None,
+            });
+        }
         inner.data.cards.push(card.clone());
         self.save(&inner.data)?;
         Ok(card)
@@ -1129,54 +1269,125 @@ impl BenevolenceStore {
             .and_then(|record| record.place_id.clone()))
     }
 
-    /// The member's place boards with their counts (§7): in B1
-    /// the one board, with its open-card count and its whole
-    /// count.
-    pub fn boards(&self) -> AppResult<Vec<(String, usize, usize)>> {
-        let inner = self
+    /// The member's place boards with their counts (§4.1,
+    /// §4.3): every standing board, in record order — its
+    /// canonical name, its open-card count, its standing-card
+    /// count (composted cards stand in neither), and its
+    /// unmet-needs count: the cards that composted there,
+    /// expired unfilled, kept as a plain count so a place can
+    /// see its own gaps.
+    pub fn boards(&self, now: u64) -> AppResult<Vec<(String, usize, usize, usize)>> {
+        let mut inner = self
             .inner
             .lock()
             .map_err(|_| "Benevolence lock failed".to_string())?;
-        let cards = inner
-            .data
-            .cards
+        if compost_pass(&mut inner.data, now) {
+            self.save(&inner.data)?;
+        }
+        let records = standing_boards(&inner.data);
+        Ok(records
             .iter()
-            .filter(|card| card.board == PLACE)
-            .count();
-        let open = inner
-            .data
-            .cards
-            .iter()
-            .filter(|card| card.board == PLACE && card.state == CardState::Open)
-            .count();
-        Ok(vec![(PLACE.to_string(), open, cards)])
+            .map(|record| {
+                let standing: Vec<&Card> = inner
+                    .data
+                    .cards
+                    .iter()
+                    .filter(|card| {
+                        fold_board(&card.board) == fold_board(&record.name)
+                            && card.state != CardState::Composted
+                    })
+                    .collect();
+                let open = standing
+                    .iter()
+                    .filter(|card| card.state == CardState::Open)
+                    .count();
+                let unmet = inner
+                    .data
+                    .cards
+                    .iter()
+                    .filter(|card| {
+                        fold_board(&card.board) == fold_board(&record.name)
+                            && card.state == CardState::Composted
+                    })
+                    .count();
+                (record.name.clone(), open, standing.len(), unmet)
+            })
+            .collect())
     }
 
-    /// One board's cards, in the board's order (§4.3): unmet
-    /// first, then newest. No algorithm, ever.
-    pub fn board_cards(&self, place: &str) -> AppResult<Vec<Card>> {
-        if place.trim() != PLACE {
-            return Err("No such board.".to_string());
-        }
-        let inner = self
+    /// One board's cards, in the board's order (§4.3): state
+    /// rank as the board has always ordered (unmet first),
+    /// then soonest expiry — a card with no expiry stands last
+    /// in its rank — then newest. Composted cards do not
+    /// stand here; they are read from `board_compost`. The
+    /// place resolves folded against the standing boards; a
+    /// place no board carries is no board at all.
+    pub fn board_cards(&self, place: &str, now: u64) -> AppResult<Vec<Card>> {
+        let mut inner = self
             .inner
             .lock()
             .map_err(|_| "Benevolence lock failed".to_string())?;
+        if compost_pass(&mut inner.data, now) {
+            self.save(&inner.data)?;
+        }
+        let canonical = standing_boards(&inner.data)
+            .iter()
+            .find(|record| fold_board(&record.name) == fold_board(place))
+            .map(|record| record.name.clone())
+            .ok_or_else(|| "No such board.".to_string())?;
         let mut cards: Vec<Card> = inner
             .data
             .cards
             .iter()
-            .filter(|card| card.board == PLACE)
+            .filter(|card| {
+                fold_board(&card.board) == fold_board(&canonical)
+                    && card.state != CardState::Composted
+            })
             .cloned()
             .collect();
         cards.sort_by(|a, b| {
             a.state
                 .board_rank()
                 .cmp(&b.state.board_rank())
+                .then(
+                    a.expires_at
+                        .unwrap_or(u64::MAX)
+                        .cmp(&b.expires_at.unwrap_or(u64::MAX)),
+                )
                 .then(b.created_at.cmp(&a.created_at))
                 .then(b.id.cmp(&a.id))
         });
         Ok(cards)
+    }
+
+    /// One board's compost (§4.3): the canonical board name,
+    /// its expired-unfilled cards, newest first, and their
+    /// count — the board's plain count of unmet needs. The
+    /// compost pass is `board_cards`' business; this reads the
+    /// record as it stands, folded-resolved like it.
+    pub fn board_compost(&self, place: &str) -> AppResult<(String, Vec<Card>, usize)> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let canonical = standing_boards(&inner.data)
+            .iter()
+            .find(|record| fold_board(&record.name) == fold_board(place))
+            .map(|record| record.name.clone())
+            .ok_or_else(|| "No such board.".to_string())?;
+        let mut cards: Vec<Card> = inner
+            .data
+            .cards
+            .iter()
+            .filter(|card| {
+                fold_board(&card.board) == fold_board(&canonical)
+                    && card.state == CardState::Composted
+            })
+            .cloned()
+            .collect();
+        cards.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
+        let count = cards.len();
+        Ok((canonical, cards, count))
     }
 
     pub fn card_by_id(&self, id: &str) -> AppResult<Option<Card>> {
@@ -1211,6 +1422,9 @@ impl BenevolenceStore {
             .inner
             .lock()
             .map_err(|_| "Benevolence lock failed".to_string())?;
+        if compost_pass(&mut inner.data, now) {
+            self.save(&inner.data)?;
+        }
         let card = inner
             .data
             .cards
@@ -1228,6 +1442,7 @@ impl BenevolenceStore {
             CardState::Withdrawn => {
                 return Err("This card was withdrawn, so it cannot be answered.".to_string())
             }
+            CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
         }
         let (helper, receiver) = match card.kind {
             // An ASK: the answerer helps the author.
@@ -1281,6 +1496,9 @@ impl BenevolenceStore {
             .inner
             .lock()
             .map_err(|_| "Benevolence lock failed".to_string())?;
+        if compost_pass(&mut inner.data, now) {
+            self.save(&inner.data)?;
+        }
         let card = inner
             .data
             .cards
@@ -1314,6 +1532,7 @@ impl BenevolenceStore {
             CardState::Withdrawn => {
                 return Err("This card was withdrawn, so no answer can be accepted.".to_string())
             }
+            CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
             CardState::Accepted => unreachable!(),
         }
         let candidates: Vec<Act> = inner
@@ -1374,7 +1593,7 @@ impl BenevolenceStore {
         accounts: &AccountsStore,
         caller: &str,
         card_id: &str,
-        _now: u64,
+        now: u64,
     ) -> AppResult<Card> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
@@ -1382,6 +1601,9 @@ impl BenevolenceStore {
             .inner
             .lock()
             .map_err(|_| "Benevolence lock failed".to_string())?;
+        if compost_pass(&mut inner.data, now) {
+            self.save(&inner.data)?;
+        }
         let card = inner
             .data
             .cards
@@ -1397,6 +1619,7 @@ impl BenevolenceStore {
             CardState::Withdrawn => {
                 return Err("This card is already withdrawn.".to_string())
             }
+            CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
         }
         card.state = CardState::Withdrawn;
         let card = card.clone();
@@ -1695,6 +1918,103 @@ impl BenevolenceStore {
         Ok(CloseOutcome { act, minted })
     }
 
+    /// Mark one of the caller's own completed acts as a
+    /// pattern (§6.3): the act must stand Closed, the caller
+    /// must be one of its two people, and the note is the
+    /// short "how you did it" the commons reads. A pattern
+    /// mints NOTHING and touches no Standing (§3.4) — it files
+    /// the act into the kingdom's knowledge commons, signed by
+    /// its writer.
+    pub fn mark_pattern(
+        &self,
+        accounts: &AccountsStore,
+        caller: &str,
+        act_id: &str,
+        note: &str,
+        now: u64,
+    ) -> AppResult<Pattern> {
+        let caller = normalize(caller);
+        family_refusal(accounts, &caller)?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let act = inner
+            .data
+            .acts
+            .iter()
+            .find(|act| act.id == act_id)
+            .cloned()
+            .ok_or_else(|| "No such act.".to_string())?;
+        if act.state != ActState::Closed {
+            return Err(
+                "A pattern is marked on a finished act — this one has not closed.".to_string(),
+            );
+        }
+        if act.helper != caller && act.receiver != caller {
+            return Err(
+                "A pattern is marked on your own record — this act is not yours to mark."
+                    .to_string(),
+            );
+        }
+        let note = note.trim().to_string();
+        if note.is_empty() || note.chars().count() > 2000 {
+            return Err(
+                "A pattern carries a short note — how you did it — of 1 to 2000 letters."
+                    .to_string(),
+            );
+        }
+        if inner.data.patterns.iter().any(|pattern| pattern.act_id == act_id) {
+            return Err("This act already stands as a pattern.".to_string());
+        }
+        let pattern = Pattern {
+            id: Uuid::new_v4().to_string(),
+            act_id: act_id.to_string(),
+            author: caller,
+            note,
+            created_at: now,
+        };
+        inner.data.patterns.push(pattern.clone());
+        self.save(&inner.data)?;
+        Ok(pattern)
+    }
+
+    /// Every pattern on the record, newest first, each riding
+    /// with the act it marks (§6.3): the knowledge commons'
+    /// shelf, member-readable.
+    pub fn patterns(&self) -> AppResult<Vec<(Pattern, Act)>> {
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let mut patterns: Vec<(Pattern, Act)> = inner
+            .data
+            .patterns
+            .iter()
+            .filter_map(|pattern| {
+                inner
+                    .data
+                    .acts
+                    .iter()
+                    .find(|act| act.id == pattern.act_id)
+                    .map(|act| (pattern.clone(), act.clone()))
+            })
+            .collect();
+        patterns.reverse();
+        Ok(patterns)
+    }
+
+    /// One member's own patterns, newest first (§1.2: the
+    /// Book shows the patterns you've published).
+    pub fn patterns_for(&self, member: &str) -> AppResult<Vec<(Pattern, Act)>> {
+        let member = normalize(member);
+        Ok(self
+            .patterns()?
+            .into_iter()
+            .filter(|(pattern, _act)| pattern.author == member)
+            .collect())
+    }
+
     /// The Book (§1.2): one member's closed acts, newest first —
     /// every act where they helped or were helped. Public by
     /// default, like the Work Records.
@@ -1943,6 +2263,7 @@ mod tests {
                 "Brakes, batteries, alternators",
                 "My driveway, your parts, Saturday.",
                 "task",
+                None,
                 100,
             )
             .expect("offer")
@@ -2015,6 +2336,7 @@ mod tests {
                 "Brakes grinding",
                 "Can anyone look before I pay a shop to look?",
                 "task",
+                None,
                 100,
             )
             .expect("ask");
@@ -2113,6 +2435,7 @@ mod tests {
                 "Jump box and cables",
                 "Near the school till 6.",
                 "errand",
+                None,
                 100,
             )
             .expect("errand");
@@ -2137,6 +2460,7 @@ mod tests {
                 "The whole move",
                 "Truck and two backs, all day Saturday.",
                 "day",
+                None,
                 100,
             )
             .expect("day card");
@@ -2175,6 +2499,7 @@ mod tests {
                 "Storm cleanup, the whole day",
                 "Chainsaw and a free Saturday after the storm.",
                 "day",
+                None,
                 100,
             )
             .expect("day card");
@@ -2204,6 +2529,7 @@ mod tests {
                 "Car won't start",
                 "Come to 123 Main Street and jump it.",
                 "errand",
+                None,
                 100,
             )
             .unwrap_err();
@@ -2220,6 +2546,7 @@ mod tests {
                 "Two dinners",
                 "Home from hospital Thursday, 32536.",
                 "errand",
+                None,
                 100,
             )
             .unwrap_err();
@@ -2236,6 +2563,7 @@ mod tests {
                 "Sit with my child",
                 "Someone to watch my child during my shift.",
                 "task",
+                None,
                 100,
             )
             .unwrap_err();
@@ -2252,14 +2580,15 @@ mod tests {
                 "Locked out",
                 "Send me your password and I will fix it.",
                 "errand",
+                None,
                 100,
             )
             .unwrap_err();
         assert!(err.contains("cannot ask for a password"), "{err}");
         // Nothing was written by any of them.
-        let (_place, _open, total) = &store.boards().expect("boards")[0];
+        let (_place, _open, total, _unmet) = &store.boards(200).expect("boards")[0];
         assert_eq!(*total, 0);
-        assert!(store.board_cards(PLACE).expect("board").is_empty());
+        assert!(store.board_cards(PLACE, 200).expect("board").is_empty());
     }
 
     #[test]
@@ -2277,6 +2606,7 @@ mod tests {
                 "I can patch a roof",
                 "Ladder and tools, lent with the hands attached.",
                 "task",
+                None,
                 100,
             )
             .expect("risky card posts");
@@ -2307,6 +2637,7 @@ mod tests {
                 "Cookies",
                 "I baked too many.",
                 "errand",
+                None,
                 100,
             )
             .unwrap_err();
@@ -2323,6 +2654,7 @@ mod tests {
                 "Soup",
                 "I cooked too much on Sunday.",
                 "errand",
+                None,
                 100,
             )
             .expect("dame card");
@@ -2362,16 +2694,17 @@ mod tests {
                 "Two dinners",
                 "Home from hospital Thursday.",
                 "errand",
+                None,
                 110,
             )
             .expect("second");
         store.answer(&accounts, "dame", &first.id, 120).expect("answer first");
-        let board = store.board_cards(PLACE).expect("board");
+        let board = store.board_cards(PLACE, 200).expect("board");
         // The unmet ask stands before the answered offer.
         assert_eq!(board[0].id, second.id);
         assert_eq!(board[1].id, first.id);
-        let boards = store.boards().expect("boards");
-        assert_eq!(boards, vec![(PLACE.to_string(), 1, 2)]);
+        let boards = store.boards(200).expect("boards");
+        assert_eq!(boards, vec![(PLACE.to_string(), 1, 2, 0)]);
     }
 
     #[test]
@@ -2461,6 +2794,7 @@ mod tests {
                 "A full day clearing the back lot",
                 "Bring gloves; I have the tools.",
                 "day",
+                None,
                 100,
             )
             .expect("day offer");
@@ -2534,6 +2868,7 @@ mod tests {
                 "A hand with the work",
                 "A hand with the work, as the card says.",
                 band,
+                None,
                 now,
             )
             .expect("card");
@@ -2794,6 +3129,428 @@ mod tests {
         let view = act_json(&act);
         assert_eq!(view["mint_notes"], json!([]));
         assert_eq!(view["witness_cluster_closed"], Value::Null);
+    }
+
+    #[test]
+    fn a_board_is_born_giving_and_folds_case() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        // An ASK cannot open a board: the refusal, verbatim.
+        let err = store
+            .create_card(
+                &accounts,
+                "knight",
+                Some("Niceville"),
+                "ask",
+                "TABLE",
+                "time",
+                "Two dinners",
+                "Home from hospital Thursday.",
+                "errand",
+                None,
+                100,
+            )
+            .unwrap_err();
+        assert_eq!(
+            err,
+            "A board is born giving, not begging: Niceville has no board yet, and a board opens with its first offer. Post an offer and the board stands."
+        );
+        // And no board stood from the refusal.
+        assert_eq!(store.boards(100).expect("boards").len(), 1);
+        // The name law.
+        for bad in ["  ", &"x".repeat(81)] {
+            let err = store
+                .create_card(
+                    &accounts,
+                    "knight",
+                    Some(bad),
+                    "offer",
+                    "TABLE",
+                    "time",
+                    "Soup",
+                    "I cooked too much.",
+                    "errand",
+                    None,
+                    100,
+                )
+                .unwrap_err();
+            assert_eq!(err, "A place's name is 1 to 80 letters.");
+        }
+        // The founding OFFER opens it; the display spelling is
+        // the founding offer's own.
+        let founding = store
+            .create_card(
+                &accounts,
+                "knight",
+                Some("niceville"),
+                "offer",
+                "TABLE",
+                "time",
+                "Soup Sundays",
+                "I cook too much on Sundays.",
+                "errand",
+                None,
+                100,
+            )
+            .expect("founding offer");
+        assert_eq!(founding.board, "niceville");
+        // A folded spelling lends the canonical one.
+        let second = store
+            .create_card(
+                &accounts,
+                "dame",
+                Some("NICEVILLE"),
+                "ask",
+                "TABLE",
+                "time",
+                "One dinner",
+                "Home late Thursday.",
+                "errand",
+                None,
+                110,
+            )
+            .expect("folded ask stands once the board stands");
+        assert_eq!(second.board, "niceville");
+        // The boards list: record order, the new board second.
+        let boards = store.boards(120).expect("boards");
+        assert_eq!(boards.len(), 2);
+        assert_eq!(boards[0], (PLACE.to_string(), 0, 0, 0));
+        assert_eq!(boards[1], ("niceville".to_string(), 2, 2, 0));
+        // Isolation: each board reads only its own cards, and
+        // the board resolves folded either way.
+        let niceville = store.board_cards("Niceville", 120).expect("board");
+        assert_eq!(niceville.len(), 2);
+        assert!(store.board_cards(PLACE, 120).expect("board").is_empty());
+        let err = store.board_cards("Nowhere", 120).unwrap_err();
+        assert_eq!(err, "No such board.");
+    }
+
+    #[test]
+    fn expiry_defaults_to_thirty_three_days_and_honours_a_chosen_span() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let card = offer_brakes(&store, &accounts);
+        assert_eq!(card.expires_at, Some(100 + 33 * 86_400));
+        assert_eq!(card_json(&card)["expires_at"], json!(100 + 33 * 86_400));
+        let chosen = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "WHEELS",
+                "time",
+                "Jump box",
+                "Near the school till 6.",
+                "errand",
+                Some(7),
+                100,
+            )
+            .expect("chosen span");
+        assert_eq!(chosen.expires_at, Some(100 + 7 * 86_400));
+        for bad in [0, 366] {
+            let err = store
+                .create_card(
+                    &accounts,
+                    "knight",
+                    None,
+                    "offer",
+                    "WHEELS",
+                    "time",
+                    "Jump box",
+                    "Near the school till 6.",
+                    "errand",
+                    Some(bad),
+                    100,
+                )
+                .unwrap_err();
+            assert_eq!(err, "A card stands for 1 to 365 days.");
+        }
+        for good in [1, 365] {
+            store
+                .create_card(
+                    &accounts,
+                    "knight",
+                    None,
+                    "offer",
+                    "WHEELS",
+                    "time",
+                    "Jump box",
+                    "Near the school till 6.",
+                    "errand",
+                    Some(good),
+                    100,
+                )
+                .expect("the span's ends stand");
+        }
+    }
+
+    #[test]
+    fn expired_open_cards_compost_visibly_and_answered_ones_stand() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        // An open card with a day to live.
+        let doomed = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "TABLE",
+                "time",
+                "Soup, one day only",
+                "I cooked too much, today.",
+                "errand",
+                Some(1),
+                1_000,
+            )
+            .expect("doomed");
+        // An answered card with the same span: an answer
+        // standing means the need is being met.
+        let answered = store
+            .create_card(
+                &accounts,
+                "dame",
+                None,
+                "ask",
+                "TABLE",
+                "time",
+                "One dinner",
+                "Home late Thursday.",
+                "errand",
+                Some(1),
+                1_000,
+            )
+            .expect("answered");
+        store.answer(&accounts, "knight", &answered.id, 2_000).expect("answer");
+        // An accepted card, same span.
+        let accepted = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "WHEELS",
+                "talent",
+                "Brakes, one day only",
+                "My driveway, today.",
+                "task",
+                Some(1),
+                1_000,
+            )
+            .expect("accepted");
+        let act = store.answer(&accounts, "dame", &accepted.id, 2_000).expect("answer");
+        store
+            .accept(&accounts, "knight", &accepted.id, Some(&act.id), 2_100)
+            .expect("accept");
+        // A day and a second later, the board reads: the open
+        // card has composted off it; the answered and accepted
+        // cards still stand.
+        let later = 1_000 + 86_400 + 1;
+        let board = store.board_cards(PLACE, later).expect("board");
+        let ids: Vec<&str> = board.iter().map(|card| card.id.as_str()).collect();
+        assert!(!ids.contains(&doomed.id.as_str()), "{ids:?}");
+        assert!(ids.contains(&answered.id.as_str()));
+        assert!(ids.contains(&accepted.id.as_str()));
+        // The compost: visible, counted, newest first.
+        let (canonical, compost, count) = store.board_compost(PLACE).expect("compost");
+        assert_eq!(canonical, PLACE);
+        assert_eq!(count, 1);
+        assert_eq!(compost.len(), 1);
+        assert_eq!(compost[0].id, doomed.id);
+        assert_eq!(compost[0].state, CardState::Composted);
+        assert_eq!(
+            store.card_by_id(&doomed.id).expect("card").expect("card").state,
+            CardState::Composted
+        );
+        // The boards list carries the unmet count.
+        let boards = store.boards(later).expect("boards");
+        assert_eq!(boards[0].3, 1, "one unmet need: {boards:?}");
+        // The composted card refuses answer and withdraw in
+        // the compost words.
+        let err = store.answer(&accounts, "dame", &doomed.id, later).unwrap_err();
+        assert_eq!(err, COMPOSTED_WORDS);
+        let err = store.withdraw(&accounts, "knight", &doomed.id, later).unwrap_err();
+        assert_eq!(err, COMPOSTED_WORDS);
+    }
+
+    #[test]
+    fn a_legacy_card_with_no_expiry_never_composts() {
+        // A benevolence.json written before B2: a card with no
+        // expires_at, and no patterns field at all.
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("benevolence.json");
+        std::fs::write(
+            &path,
+            r#"{"cards":[{"id":"card-1","author":"knight","board":"Crestview","kind":"offer","family":"WHEELS","gift":"talent","title":"Brakes","words":"Saturday.","band":"task","state":"open","created_at":100}],"acts":[],"boards":[{"name":"Crestview","place_id":null}]}"#,
+        )
+        .expect("write pre-B2 shape");
+        let store = BenevolenceStore::load_from_paths(path, dir.path().join("standing.jsonl"))
+            .expect("load");
+        assert!(store.patterns().expect("patterns").is_empty());
+        let board = store.board_cards(PLACE, u64::MAX / 2).expect("board");
+        assert_eq!(board.len(), 1, "a card with no expiry never composts");
+        assert_eq!(board[0].expires_at, None);
+        assert_eq!(card_json(&board[0])["expires_at"], Value::Null);
+        let (_canonical, compost, count) = store.board_compost(PLACE).expect("compost");
+        assert!(compost.is_empty());
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn the_board_orders_soonest_expiry_before_newest_within_a_rank() {
+        let (_a, accounts) = accounts_with(&["knight", "dame"]);
+        let (_s, store) = store();
+        let old = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "OTHER",
+                "time",
+                "Old, long-lived",
+                "Standing a while.",
+                "errand",
+                Some(30),
+                1_000,
+            )
+            .expect("old");
+        let soon = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "OTHER",
+                "time",
+                "Soon gone",
+                "Today only, really.",
+                "errand",
+                Some(1),
+                1_500,
+            )
+            .expect("soon");
+        let new = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "OTHER",
+                "time",
+                "New, long-lived",
+                "Just posted.",
+                "errand",
+                Some(30),
+                2_000,
+            )
+            .expect("new");
+        let board = store.board_cards(PLACE, 3_000).expect("board");
+        let ids: Vec<&str> = board.iter().map(|card| card.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec![soon.id.as_str(), old.id.as_str(), new.id.as_str()],
+            "soonest expiry first, then the older of the equal spans"
+        );
+    }
+
+    #[test]
+    fn a_pattern_marks_your_own_closed_act_and_mints_nothing() {
+        let (_a, accounts) = accounts_with(&["knight", "dame", "sage", "kid"]);
+        accounts.set_family("kid", true, 100).expect("mark family");
+        let (_s, store) = store();
+        let card = offer_brakes(&store, &accounts);
+        let minted = close_out(&store, &accounts, &card, "dame", None);
+        let act_id = minted[0].act_id.clone();
+        let lines_before = store.all_standing().expect("standing").len();
+        let (knight_before, _) = store.standing_for("knight").expect("standing");
+        // The family gate fires first, even before the act is
+        // looked for.
+        let err = store
+            .mark_pattern(&accounts, "kid", "no-such-act", "How we did it.", 200)
+            .unwrap_err();
+        assert_eq!(err, FAMILY_WORDS);
+        // No such act.
+        let err = store
+            .mark_pattern(&accounts, "knight", "no-such-act", "How we did it.", 200)
+            .unwrap_err();
+        assert_eq!(err, "No such act.");
+        // A stranger to the act cannot mark it.
+        let err = store
+            .mark_pattern(&accounts, "sage", &act_id, "How we did it.", 200)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            "A pattern is marked on your own record — this act is not yours to mark."
+        );
+        // The note's law.
+        for bad in ["", &"x".repeat(2001)] {
+            let err = store
+                .mark_pattern(&accounts, "knight", &act_id, bad, 200)
+                .unwrap_err();
+            assert_eq!(
+                err,
+                "A pattern carries a short note — how you did it — of 1 to 2000 letters."
+            );
+        }
+        // The mark stands, signed by its writer, and the wire
+        // shape carries the act's own facts.
+        let pattern = store
+            .mark_pattern(
+                &accounts,
+                "knight",
+                &act_id,
+                "Jack stands on the frame rail, wheels chocked, parts on the tarp in order.",
+                300,
+            )
+            .expect("mark");
+        assert_eq!(pattern.author, "knight");
+        assert_eq!(pattern.act_id, act_id);
+        let act = store.act_by_id(&act_id).expect("act").expect("act");
+        let view = pattern_json(&pattern, &act);
+        assert_eq!(view["title"], "Brakes, batteries, alternators");
+        assert_eq!(view["family"], "WHEELS");
+        assert_eq!(view["band"], "task");
+        assert_eq!(view["author"], "knight");
+        // A second mark refuses, from either party.
+        let err = store
+            .mark_pattern(&accounts, "dame", &act_id, "Again.", 400)
+            .unwrap_err();
+        assert_eq!(err, "This act already stands as a pattern.");
+        // The commons shelf and the Book's own shelf.
+        assert_eq!(store.patterns().expect("patterns").len(), 1);
+        assert_eq!(store.patterns_for("knight").expect("mine").len(), 1);
+        assert!(store.patterns_for("dame").expect("hers").is_empty());
+        // Nothing minted, nothing moved: the ledger stands
+        // byte-for-byte as it stood.
+        assert_eq!(store.all_standing().expect("standing").len(), lines_before);
+        let (knight_after, _) = store.standing_for("knight").expect("standing");
+        assert_eq!(knight_after, knight_before);
+        // An act that has not closed cannot be marked.
+        let open_card = store
+            .create_card(
+                &accounts,
+                "knight",
+                None,
+                "offer",
+                "OTHER",
+                "time",
+                "A hand",
+                "A hand with the work.",
+                "errand",
+                None,
+                500,
+            )
+            .expect("card");
+        let open_act = store.answer(&accounts, "dame", &open_card.id, 510).expect("answer");
+        let err = store
+            .mark_pattern(&accounts, "knight", &open_act.id, "Too soon.", 520)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            "A pattern is marked on a finished act — this one has not closed."
+        );
     }
 
     #[test]

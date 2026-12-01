@@ -1302,6 +1302,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/benevolence/suspensions"
             | "/api/v1/benevolence/suspend"
             | "/api/v1/benevolence/suspend/lift"
+            | "/api/v1/benevolence/patterns"
             | "/api/v1/places/tree"
             | "/api/v1/places/mine"
             | "/api/v1/places/declare"
@@ -1485,8 +1486,9 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/benevolence/book`, `/api/v1/benevolence/mine`,
 ///   `/api/v1/benevolence/standing`,
 ///   `/api/v1/benevolence/suspensions`,
-///   `/api/v1/benevolence/suspend`, and
-///   `/api/v1/benevolence/suspend/lift`
+///   `/api/v1/benevolence/suspend`,
+///   `/api/v1/benevolence/suspend/lift`, and
+///   `/api/v1/benevolence/patterns`
 ///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
 ///   resolves the member from the accounts access token and acts
 ///   only as that member (see `routes::benevolence`), so these
@@ -2541,6 +2543,8 @@ mod tests {
             "/api/v1/benevolence/suspensions",
             "/api/v1/benevolence/suspend",
             "/api/v1/benevolence/suspend/lift",
+            "/api/v1/benevolence/patterns",
+            "/api/v1/benevolence/acts/some-act-id/pattern",
             "/api/v1/places/tree",
             "/api/v1/places/mine",
             "/api/v1/places/declare",
@@ -2693,6 +2697,7 @@ mod tests {
             "/api/v1/benevolence/cardsx",
             "/api/v1/benevolence/minex",
             "/api/v1/benevolence/actsx",
+            "/api/v1/benevolence/patternsx",
             "/api/v1/places",
             "/api/v1/placesx",
             "/api/v1/places-tree",
