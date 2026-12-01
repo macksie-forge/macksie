@@ -607,11 +607,15 @@ class ButterflyHomeViewModel(
         }
     }
 
-    fun send(body: String) {
+    fun send(body: String, vanishAfterSeconds: Long? = null) {
         val text = body.trim()
         if (text.isEmpty()) return
+        // The family version never lights a fuse (KIDS-MODE.md
+        // §2, space 1): a kid's send goes out unfused whatever
+        // the caller asks, and the Core would refuse it anyway.
+        val fuse = if (isKid) null else vanishAfterSeconds
         viewModelScope.launch {
-            runCatching { messages.send(talkContact, text) }.onFailure { error ->
+            runCatching { messages.send(talkContact, text, fuse) }.onFailure { error ->
                 // The Core's refusal, whole (the family contact
                 // rule speaks at send): never swallowed.
                 if (error is com.macksie.app.talk.HttpMessagesRepository.HttpFailure) {
@@ -1922,6 +1926,11 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
     val thread by vm.thread.collectAsState()
     val contact = if (vm.isKid) vm.talkContact else vm.counterpart
     var draft by remember { mutableStateOf("") }
+    // The fuse for the next message (EXPANSION.md §1): chosen
+    // before sending, in plain words, and reset to "stays"
+    // after each send. The family version has no such state in
+    // use — its composer below shows no fuse picker at all.
+    var vanishChoice by remember { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
 
     // The voice-note machinery: one recorder, one file in flight,
@@ -2220,6 +2229,20 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
                     }
                 }
                 }
+                // The fate of a vanishing message, in plain
+                // words, under its bubble — for BOTH sides: the
+                // fuse was the sender's choice, and its standing
+                // is never a secret from the reader.
+                if (!isRemoved) {
+                    com.macksie.app.talk.VanishFuses.words(message.vanishAfterSeconds)?.let { fate ->
+                        Text(
+                            fate,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = VioletPale,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                        )
+                    }
+                }
                 // The flag: the other member's words, while they
                 // stand, may be brought before the Table. One tap
                 // asks; the second speaks it to the Core. System
@@ -2271,6 +2294,36 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
             Text(spoken, style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
         Spacer(Modifier.height(12.dp))
+        if (!vm.isKid) {
+            // The fuse picker (EXPANSION.md §1): how long the
+            // next message stands, chosen before sending and
+            // shown to both sides. The family version offers no
+            // picker — vanishing is not part of it.
+            Text(
+                "How long this message stands:",
+                style = MaterialTheme.typography.bodySmall,
+                color = VioletPale,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((label, seconds) in com.macksie.app.talk.VanishFuses.CHOICES) {
+                    val chosen = vanishChoice == seconds
+                    Text(
+                        if (chosen) "● $label" else label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (chosen) GoldBright else VioletPale,
+                        modifier = Modifier
+                            .clickable { vanishChoice = seconds }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Text(
+                com.macksie.app.talk.VanishFuses.composerWords(vanishChoice),
+                style = MaterialTheme.typography.bodySmall,
+                color = GoldPale,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = draft,
@@ -2280,8 +2333,9 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
                 modifier = Modifier.weight(1f),
             )
             Button(onClick = {
-                vm.send(draft)
+                vm.send(draft, vanishChoice)
                 draft = ""
+                vanishChoice = null
             }) { Text("Send") }
         }
         Spacer(Modifier.height(8.dp))

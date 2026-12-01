@@ -16,7 +16,12 @@ interface MessageRepository {
     fun observeContacts(): Flow<List<ContactEntity>>
     fun observeThread(contactAccount: String): Flow<List<MessageEntity>>
     suspend fun ensureContact(accountName: String, displayName: String, email: String? = null)
-    suspend fun send(contactAccount: String, body: String): Long
+    /**
+     * Send words. [vanishAfterSeconds] lights a fuse
+     * (EXPANSION.md §1: an hour, a day, or a week); null — the
+     * ordinary send — means the words stay.
+     */
+    suspend fun send(contactAccount: String, body: String, vanishAfterSeconds: Long? = null): Long
     suspend fun receive(contactAccount: String, body: String, sentAtMillis: Long): Long
 
     /**
@@ -53,7 +58,11 @@ class RoomMessageRepository(
         }
     }
 
-    override suspend fun send(contactAccount: String, body: String): Long =
+    override suspend fun send(
+        contactAccount: String,
+        body: String,
+        vanishAfterSeconds: Long?,
+    ): Long =
         messageDao.insert(
             MessageEntity(
                 contactAccount = contactAccount,
@@ -61,6 +70,10 @@ class RoomMessageRepository(
                 body = body,
                 sentAtMillis = System.currentTimeMillis(),
                 state = MessageEntity.STATE_QUEUED,
+                vanishAfterSeconds = vanishAfterSeconds,
+                vanishesAtMillis = vanishAfterSeconds?.let {
+                    System.currentTimeMillis() + it * 1000
+                },
             )
         )
 

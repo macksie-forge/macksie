@@ -97,9 +97,13 @@ class HttpMessagesRepository(
         email: String?,
     ) = local.ensureContact(accountName, displayName, email)
 
-    override suspend fun send(contactAccount: String, body: String): Long {
+    override suspend fun send(
+        contactAccount: String,
+        body: String,
+        vanishAfterSeconds: Long?,
+    ): Long {
         val sent = try {
-            postMessage(contactAccount, body)
+            postMessage(contactAccount, body, vanishAfterSeconds = vanishAfterSeconds)
         } catch (refused: HttpFailure) {
             // A refusal is not an unreachable home: the Core has
             // spoken, in plain words (the family version's contact
@@ -110,7 +114,7 @@ class HttpMessagesRepository(
             null
         }
             // Unreachable home: the words wait on the phone as QUEUED.
-            ?: return local.send(contactAccount, body)
+            ?: return local.send(contactAccount, body, vanishAfterSeconds)
         local.ensureContact(contactAccount, contactAccount.displayName())
         return messageDao.insert(
             MessageEntity(
@@ -120,6 +124,8 @@ class HttpMessagesRepository(
                 sentAtMillis = sent.sentAtMillis,
                 state = MessageEntity.STATE_SENT,
                 remoteId = sent.id.toString(),
+                vanishAfterSeconds = sent.vanishAfterSeconds,
+                vanishesAtMillis = sent.vanishesAtMillis,
             )
         )
     }
@@ -209,7 +215,10 @@ class HttpMessagesRepository(
                     )
                     message
                 } else {
-                    val message = postMessage(contactAccount, row.body)
+                    val message = postMessage(
+                        contactAccount, row.body,
+                        vanishAfterSeconds = row.vanishAfterSeconds,
+                    )
                     messageDao.markSent(row.id, message.id.toString(), MessageEntity.STATE_SENT)
                     message
                 }
@@ -252,21 +261,45 @@ class HttpMessagesRepository(
                     kind = parsed.kind,
                     proposalId = parsed.proposalId,
                     proposalStone = parsed.proposalStone,
+                    vanishAfterSeconds = parsed.vanishAfterSeconds,
+                    vanishesAtMillis = parsed.vanishesAtMillis,
                 )
             )
         }
     }
 
-    private data class SentMessage(val id: Long, val body: String, val sentAtMillis: Long)
+    private data class SentMessage(
+        val id: Long,
+        val body: String,
+        val sentAtMillis: Long,
+        val vanishAfterSeconds: Long? = null,
+        val vanishesAtMillis: Long? = null,
+    )
 
-    private suspend fun postMessage(to: String, body: String, attachmentId: String? = null): SentMessage {
+    private suspend fun postMessage(
+        to: String,
+        body: String,
+        attachmentId: String? = null,
+        vanishAfterSeconds: Long? = null,
+    ): SentMessage {
         val payload = JSONObject().put("to", to).put("body", body)
         if (attachmentId != null) payload.put("attachment", attachmentId)
+        if (vanishAfterSeconds != null) payload.put("vanish_after_seconds", vanishAfterSeconds)
         val json = post("/api/v1/talk", payload)
         return SentMessage(
             id = json.getLong("id"),
             body = json.optString("body"),
             sentAtMillis = json.getLong("sent_at_unix") * 1000,
+            vanishAfterSeconds = if (json.has("vanish_after_seconds")) {
+                json.optLong("vanish_after_seconds")
+            } else {
+                null
+            },
+            vanishesAtMillis = if (json.has("vanishes_at_unix")) {
+                json.optLong("vanishes_at_unix") * 1000
+            } else {
+                null
+            },
         )
     }
 

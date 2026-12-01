@@ -74,6 +74,44 @@ class TalkWireTest {
     }
 
     @Test
+    fun vanishingMessageParsesItsFuse() {
+        val parsed = TalkWire.parse(
+            JSONObject(
+                """{"id":12,"from":"knight","to":"dame","body":"gone tomorrow","sent_at_unix":1700000005,""" +
+                    """"vanish_after_seconds":86400,"vanishes_at_unix":1700086405}"""
+            )
+        )
+        assertEquals("text", parsed.kind)
+        assertEquals(86_400L, parsed.vanishAfterSeconds)
+        assertEquals(1_700_086_405_000L, parsed.vanishesAtMillis)
+        assertEquals("This message vanishes after a day.", VanishFuses.words(parsed.vanishAfterSeconds))
+    }
+
+    @Test
+    fun aStayingMessageHasNoFuseAndNoFateWords() {
+        val parsed = TalkWire.parse(
+            JSONObject(
+                """{"id":13,"from":"knight","to":"dame","body":"I stay","sent_at_unix":1700000006}"""
+            )
+        )
+        assertNull(parsed.vanishAfterSeconds)
+        assertNull(parsed.vanishesAtMillis)
+        assertNull(VanishFuses.words(parsed.vanishAfterSeconds))
+        assertEquals("This message stays.", VanishFuses.composerWords(null))
+    }
+
+    @Test
+    fun theFusesAreTheThreeTheCoreLights() {
+        assertTrue(VanishFuses.isSupported(VanishFuses.AN_HOUR))
+        assertTrue(VanishFuses.isSupported(VanishFuses.A_DAY))
+        assertTrue(VanishFuses.isSupported(VanishFuses.A_WEEK))
+        assertTrue(!VanishFuses.isSupported(300))
+        assertEquals(4, VanishFuses.CHOICES.size)
+        assertEquals("This message vanishes after an hour.", VanishFuses.words(VanishFuses.AN_HOUR))
+        assertEquals("This message vanishes after a week.", VanishFuses.words(VanishFuses.A_WEEK))
+    }
+
+    @Test
     fun anExplicitKindStringWins() {
         val parsed = TalkWire.parse(
             JSONObject(

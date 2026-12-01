@@ -27,7 +27,7 @@ object DatabaseFactory {
             MacksieDatabase.FILE_NAME,
         )
             .setDriver(driver)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
     }
@@ -48,6 +48,19 @@ object DatabaseFactory {
             connection.execSQL("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'")
             connection.execSQL("ALTER TABLE messages ADD COLUMN proposalId TEXT")
             connection.execSQL("ALTER TABLE messages ADD COLUMN proposalStone TEXT")
+        }
+    }
+
+    /**
+     * v4: messages gain their vanishing fuse (EXPANSION.md §1) —
+     * the seconds the sender chose and the moment the message
+     * goes. Both nullable: every word spoken before vanishing
+     * arrived simply stays.
+     */
+    private val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE messages ADD COLUMN vanishAfterSeconds INTEGER")
+            connection.execSQL("ALTER TABLE messages ADD COLUMN vanishesAtMillis INTEGER")
         }
     }
 

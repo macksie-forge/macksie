@@ -65,6 +65,11 @@ data class MessageEntity(
     val proposalId: String? = null,
     /** Proposal messages only: the stone chosen for the Ring. */
     val proposalStone: String? = null,
+    /** Vanishing (EXPANSION.md §1): the fuse the sender chose,
+     *  in seconds (an hour, a day, or a week); null = stays. */
+    val vanishAfterSeconds: Long? = null,
+    /** Vanishing: when this message goes, epoch millis. */
+    val vanishesAtMillis: Long? = null,
 ) {
     companion object {
         const val STATE_QUEUED = "QUEUED"
