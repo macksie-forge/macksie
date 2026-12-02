@@ -180,8 +180,9 @@ class LibraryRepository(
     }
 
     /** Stream a file up to the house. [length] is the source's
-     *  byte count when known (−1 when not; the Core caps the
-     *  road either way). */
+     *  byte count when known (−1 when not; the shelves cap the
+     *  road either way, and the door streams the body whole,
+     *  at home or away). */
     suspend fun upload(
         shelf: String,
         name: String,
@@ -212,11 +213,11 @@ class LibraryRepository(
                     val message = runCatching { JSONObject(text).optString("error") }
                         .getOrNull()?.takeIf { it.isNotBlank() }
                         ?: if (code == 413) {
-                            // The door relay's own ceiling (it refuses
-                            // bodies over ~4 MiB before the tunnel) —
-                            // spoken plainly, not as a Core refusal.
-                            "That file is too large to cross the door today (about 4 MB). " +
-                                "On the home network it can go up whole."
+                            // A size refusal with no words of its
+                            // own: the door streams now, so this is
+                            // a shelf's own bound, not a door
+                            // ceiling — spoken in the Library's words.
+                            LibraryWords.UPLOAD_TOO_LARGE_WORDS
                         } else {
                             "The Core answered $code."
                         }

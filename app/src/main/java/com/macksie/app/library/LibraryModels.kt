@@ -217,6 +217,21 @@ object LibraryWords {
     const val VERSIONS_FAMILY_SENTENCE =
         "A family member cannot use Versions. The family version has no Versions."
 
+    /** The words for an upload refused for its size alone,
+     *  when the refusal carries no words of its own. The door
+     *  streams bodies both ways now, so a photo or a song goes
+     *  up whole through the door, at home or away — there is
+     *  no small door ceiling left to name. A 413 can still
+     *  land for the bounds that remain (the shelves' own caps,
+     *  which the Core speaks in its own words when it sends
+     *  them), so these words say only that this file passed
+     *  the size the house takes, with the whole-through-the-
+     *  door truth standing beside it. */
+    const val UPLOAD_TOO_LARGE_WORDS =
+        "That file is too large to go up. " +
+            "A photo or a song goes up whole through the door, at home or away — " +
+            "this one passed the size the house takes."
+
     /** What a restore does, said before it is pressed: the
      *  file's words become the version's words. */
     fun restoreWords(version: FileVersion): String =

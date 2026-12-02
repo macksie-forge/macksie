@@ -125,6 +125,21 @@ class LibraryWireTest {
     }
 
     @Test
+    fun uploadTooLargeWordsCarryTheStreamingTruth() {
+        assertEquals(
+            "That file is too large to go up. " +
+                "A photo or a song goes up whole through the door, at home or away — " +
+                "this one passed the size the house takes.",
+            LibraryWords.UPLOAD_TOO_LARGE_WORDS,
+        )
+        assertTrue(LibraryWords.UPLOAD_TOO_LARGE_WORDS.contains("whole through the door"))
+        assertTrue(LibraryWords.UPLOAD_TOO_LARGE_WORDS.contains("at home or away"))
+        assertFalse(LibraryWords.UPLOAD_TOO_LARGE_WORDS.contains("home network"))
+        assertFalse(LibraryWords.UPLOAD_TOO_LARGE_WORDS.contains("4 MB"))
+        assertFalse(LibraryWords.UPLOAD_TOO_LARGE_WORDS.contains("4 MiB"))
+    }
+
+    @Test
     fun parsersShrugAtMissingFields() {
         val summary = LibraryWire.parseSummary(JSONObject("{}"))
         assertFalse(summary.pictures.lit)
