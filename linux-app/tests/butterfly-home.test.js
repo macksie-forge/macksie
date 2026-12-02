@@ -136,3 +136,27 @@ test("Xu stands in the Crown and at the home's centre — one character, wing-gr
   );
   assert.match(app, /Xu, the butterfly, rests at the centre/, "the home says who Xu is, in words");
 });
+
+test("wave 2 faces stand in the shell — the hand flip, the grouping manager, search, the picker", () => {
+  const app = read("../dist/app.js");
+  // The stack flip: cards turn by hand in the space detail, and
+  // the word for it says nothing rotates on its own.
+  assert.match(app, /function spaceCardStandingHtml\(/, "one card of a stack renders in words");
+  assert.match(app, /data-space-flip/, "the flip control stands");
+  assert.match(app, /nothing here rotates on its own/, "the flip is by hand, said in words");
+  assert.match(app, /groupingsById/, "the shell resolves stacks from the member's groupings");
+  // The grouping manager inside Arrange my butterfly.
+  assert.match(app, /data-grouping-create/, "a grouping can be made in the Arrange door");
+  assert.match(app, /data-grouping-save/, "a grouping can be renamed and re-filled there");
+  assert.match(app, /data-grouping-remove/, "a grouping can be removed there");
+  assert.match(app, /data-arrange-stack-add/, "a grouping can be put on its space's stack there");
+  // The unified search face and the first-run picker face.
+  assert.match(app, /route === "search"/, "the search face has its route");
+  assert.match(app, /function renderSearchFace\(\)/, "the search face renders");
+  assert.match(app, /unifiedSearch/, "the search face reads the one search heart");
+  assert.match(app, /route === "picker"/, "the picker face has its route");
+  assert.match(app, /function renderPickerFace\(\)/, "the picker face renders");
+  assert.match(app, /pickerBlankArrangement/, "begin-blank rides the picker's own heart");
+  assert.match(app, /pickerHouseArrangement/, "the house set and the skip ride the picker's own heart");
+  assert.match(app, /href="#\/picker"/, "the first-run invitation leads to the picker");
+});

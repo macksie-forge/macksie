@@ -872,3 +872,209 @@ test("wave 1: the Wall shelf carries where a kit hangs, from the arrangement", (
   assert.equal(view.kits[0].hang, 23);
   assert.equal(view.kits[0].homeSpace, 27);
 });
+
+/* ---- Modules Plan Wave 2: groupings, stacks, the picker, one search ---- */
+
+const WAVE2_GROUPINGS = [
+  { id: "play-faves", space: 3, name: "Favourites", items: ["Kingdom Kart", "Melee"] },
+  { id: "album-trip", space: 7, name: "Trip", items: ["lake.jpg", "hill.jpg"] },
+  { id: "album-cats", space: 7, name: "Cats", items: ["cat.png"] },
+  { id: "grp-games", space: 30, name: "Games", items: ["Kart"] },
+];
+
+test("wave 2: grouping shaping keeps only stack-space groupings with plain ids", () => {
+  assert.deepEqual(Faces.groupingView(WAVE2_GROUPINGS[1]), WAVE2_GROUPINGS[1]);
+  assert.equal(Faces.groupingView({ id: "x", space: 9, name: "Nope", items: [] }), null, "space 9 holds no groupings");
+  assert.equal(Faces.groupingView({ id: "has space", space: 7, name: "Bad", items: [] }), null, "a grouping id is a plain name");
+  assert.equal(Faces.groupingView({ id: "", space: 7, name: "Bad", items: [] }), null);
+  assert.equal(Faces.groupingView(null), null);
+  assert.equal(Faces.groupingView("album-trip"), null);
+  // Blank things are dropped from a grouping's items, never carried.
+  assert.deepEqual(Faces.groupingView({ id: "a", space: 3, name: "A", items: ["one", "", "  ", "two"] }).items, ["one", "two"]);
+  // A mixed answer keeps the sound groupings and drops the rest.
+  const view = Faces.groupingsView({ groupings: [...WAVE2_GROUPINGS, { id: "bad", space: 4, name: "Bad", items: [] }, null] });
+  assert.deepEqual(view.groupings.map((g) => g.id), ["play-faves", "album-trip", "album-cats", "grp-games"]);
+  assert.deepEqual(Faces.groupingsForSpace(view.groupings, 7).map((g) => g.id), ["album-trip", "album-cats"]);
+  assert.deepEqual(Faces.groupingsForSpace(view.groupings, 4), []);
+  assert.equal(Faces.groupingsById(view.groupings)["album-trip"].name, "Trip");
+  assert.deepEqual(Faces.STACK_SPACES, [3, 7, 30]);
+  assert.equal(Faces.GROUPING_KIND_WORDS[7], "Photos album");
+});
+
+test("wave 2: the groupings transports ride the Core's roads in the Core's shapes", async () => {
+  const calls = [];
+  const faces = Faces.createFaces({
+    authedRequest: async (method, path, body) => {
+      calls.push({ method, path, body });
+      if (path === "/api/v1/groupings/remove") return { groupings: [WAVE2_GROUPINGS[0]] };
+      return { groupings: WAVE2_GROUPINGS };
+    },
+    rawRequest: async () => { throw new Error("not used"); },
+  });
+  const read = await faces.groupingsRead();
+  assert.deepEqual(read.groupings.map((g) => g.id), ["play-faves", "album-trip", "album-cats", "grp-games"]);
+  const saved = await faces.groupingsSave({ id: "album-trip", space: 7, name: "Trip", items: ["lake.jpg"] });
+  assert.equal(saved.groupings.length, 4);
+  const afterRemove = await faces.groupingsRemove("album-cats");
+  assert.deepEqual(afterRemove.groupings.map((g) => g.id), ["play-faves"]);
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    "GET /api/v1/groupings",
+    "POST /api/v1/groupings/save",
+    "POST /api/v1/groupings/remove",
+  ]);
+  assert.deepEqual(calls[1].body, { grouping: { id: "album-trip", space: 7, name: "Trip", items: ["lake.jpg"] } });
+  assert.deepEqual(calls[2].body, { id: "album-cats" });
+  assert.deepEqual(Faces.groupingRequest(WAVE2_GROUPINGS[0]), { grouping: WAVE2_GROUPINGS[0] });
+});
+
+test("wave 2: a fresh grouping id comes from its name and never collides", () => {
+  assert.equal(Faces.groupingIdFor("My Trip!", []), "my-trip");
+  assert.equal(Faces.groupingIdFor("My Trip!", [{ id: "my-trip" }]), "my-trip-2");
+  assert.equal(Faces.groupingIdFor("My Trip!", [{ id: "my-trip" }, { id: "my-trip-2" }]), "my-trip-3");
+  assert.equal(Faces.groupingIdFor("", []), "grouping");
+  assert.equal(Faces.groupingIdFor("!!!", []), "grouping");
+});
+
+test("wave 2: resolveSpaces lays a stack — the home room first, then the member's groupings in their stacked order", () => {
+  const byId = Faces.groupingsById(WAVE2_GROUPINGS);
+  const resolved = Faces.resolveSpaces({ version: 1, spaces: { 7: { stack: ["album-cats", "album-trip"] } }, devices: {} }, null, byId);
+  const photos = resolved.find((s) => s.n === 7);
+  assert.deepEqual(photos.stackCards.map((c) => c.kind), ["home", "group", "group"], "the home room is the first card; the groupings follow in the order the member stacked them — the hand-flip order");
+  assert.equal(photos.stackCards[0].name, "Photos");
+  assert.deepEqual(photos.stackCards.slice(1).map((c) => c.id), ["album-cats", "album-trip"]);
+  assert.deepEqual(photos.stackCards[1].items, ["cat.png"]);
+  // A stacked id whose grouping is gone is skipped, never a broken card.
+  const gone = Faces.resolveSpaces({ spaces: { 7: { stack: ["gone", "album-trip"] } } }, null, byId);
+  assert.deepEqual(gone.find((s) => s.n === 7).stackCards.map((c) => c.kind), ["home", "group"]);
+  // No arrangement at all: the one home card stands.
+  const plain = Faces.resolveSpaces(null, null, byId);
+  assert.deepEqual(plain.find((s) => s.n === 7).stackCards.map((c) => c.kind), ["home"]);
+});
+
+test("wave 2: stacks live only on 3, 7 and 30 — a grouping never becomes a card anywhere else", () => {
+  const byId = Faces.groupingsById(WAVE2_GROUPINGS);
+  // Space 4 names a Photos grouping in its stack: the grouping belongs
+  // to space 7, so space 4's stack holds its home card alone.
+  const resolved = Faces.resolveSpaces({ spaces: { 4: { stack: ["album-trip"] }, 3: { stack: ["play-faves"] } } }, null, byId);
+  assert.deepEqual(resolved.find((s) => s.n === 4).stackCards.map((c) => c.kind), ["home"]);
+  assert.deepEqual(resolved.find((s) => s.n === 3).stackCards.map((c) => c.kind), ["home", "group"]);
+  // And a grouping for a non-stack space can never enter the map at all:
+  // the shaping drops it before resolveSpaces could ever see it.
+  assert.deepEqual(Faces.groupingsView({ groupings: [{ id: "x", space: 4, name: "X", items: [] }] }).groupings, []);
+  // Dù's post and the Centre carry no stack, whatever the file says.
+  const framed = Faces.resolveSpaces({ spaces: { 22: { stack: ["album-trip"] }, 33: { stack: ["album-trip"] } } }, null, byId);
+  assert.deepEqual(framed.find((s) => s.n === 22).stackCards, []);
+  assert.deepEqual(framed.find((s) => s.n === 33).stackCards, []);
+});
+
+test("wave 2: a hung kit stands in front of the stack, the home room one flip behind it", () => {
+  const byId = Faces.groupingsById(WAVE2_GROUPINGS);
+  const resolved = Faces.resolveSpaces({ spaces: { 7: { kit: "channels", stack: ["album-trip"] } } }, WAVE1_KITS, byId);
+  const photos = resolved.find((s) => s.n === 7);
+  assert.deepEqual(photos.stackCards.map((c) => c.kind), ["kit", "home", "group"]);
+  assert.equal(photos.stackCards[1].name, "Photos", "the home room stays in the stack, labelled, one flip behind the kit");
+  assert.equal(photos.stackCards[2].id, "album-trip");
+});
+
+test("wave 2: the arrangement carries a stack in the Core's shape — plain ids, deduped, at most ten", () => {
+  const shaped = Faces.arrangementView({ version: 1, spaces: { "7": { stack: ["album-trip", "album-trip", "bad id!", "album-cats"] } }, devices: {} });
+  assert.deepEqual(shaped.spaces[7], { stack: ["album-trip", "album-cats"] });
+  const many = Faces.arrangementView({ spaces: { "30": { stack: Array.from({ length: 12 }, (_, i) => `grp-${i}`) } } });
+  assert.equal(many.spaces[30].stack.length, 10, "the Core's cap of ten cards rides the shaping too");
+  assert.deepEqual(Faces.arrangementEntry(shaped, 7), { kit: null, quiet: false, pinned: false, stack: ["album-trip", "album-cats"] });
+  const stacked = Faces.withSpaceEntry(Faces.defaultArrangement(), 7, { kit: null, quiet: false, pinned: false, stack: ["album-trip"] });
+  assert.deepEqual(stacked.spaces[7], { stack: ["album-trip"] }, "an entry that is only a stack still stands in the file");
+  const unstacked = Faces.withSpaceEntry(stacked, 7, { kit: null, quiet: false, pinned: false, stack: [] });
+  assert.equal(unstacked.spaces[7], undefined, "an emptied stack leaves the file, like every house-default entry");
+  assert.deepEqual(stacked.spaces[7], { stack: ["album-trip"] }, "the input is never mutated");
+});
+
+test("wave 2: the picker is owed only to a member who never answered it and never arranged", () => {
+  assert.equal(Faces.pickerNeeded(Faces.defaultArrangement()), true);
+  assert.equal(Faces.pickerNeeded(null), true);
+  assert.equal(Faces.pickerNeeded({ version: 1, spaces: {}, devices: {}, picked: true }), false, "an answered picker is never asked again");
+  assert.equal(Faces.pickerNeeded({ version: 1, spaces: { 4: { quiet: true } }, devices: {} }), false, "a member who already arranged is never ambushed");
+});
+
+test("wave 2: begin blank quiets every unpicked pickable space and never touches the frame", () => {
+  const blank = Faces.pickerBlankArrangement([3, 7]);
+  assert.equal(blank.picked, true);
+  assert.equal(blank.version, 1);
+  assert.equal(blank.spaces[3], undefined, "a picked space stands — no entry at all");
+  assert.equal(blank.spaces[7], undefined);
+  assert.equal(blank.spaces[4].quiet, true);
+  assert.equal(blank.spaces[30].quiet, true);
+  for (const frame of [1, 13, 31, 32]) {
+    assert.equal(blank.spaces[frame], undefined, `frame space ${frame} always stands — the picker never quiets it`);
+  }
+  assert.equal(blank.spaces[22], undefined, "Dù's post is never a space to pick");
+  assert.equal(blank.spaces[33], undefined, "the Centre is never a space to pick");
+  assert.deepEqual(Faces.PICKER_FRAME_SPACES, [1, 13, 31, 32]);
+  // The answer survives the arrangement shaping, so it syncs with the file.
+  assert.equal(Faces.arrangementView(blank).picked, true);
+});
+
+test("wave 2: the house set answer stands the canonical butterfly and records the pick", () => {
+  assert.deepEqual(Faces.pickerHouseArrangement(), { version: 1, spaces: {}, devices: {}, picked: true });
+  assert.deepEqual(Faces.arrangementRequest(Faces.pickerHouseArrangement()), { arrangement: { version: 1, spaces: {}, devices: {}, picked: true } });
+  // Skip-when-default: an arrangement nobody picked carries no marker,
+  // so a pre-picker member's file and wire shape never change.
+  const unpicked = Faces.arrangementView({ version: 1, spaces: {}, devices: {} });
+  assert.equal("picked" in unpicked, false);
+});
+
+test("wave 2: one search matches by name across modules, apps, people and files", () => {
+  const sources = {
+    modules: [
+      { n: 30, name: "All-Apps", line: "The drawer: every app and kit the member keeps.", route: "#/apps" },
+      { n: 3, name: "Play", line: "The games.", route: "#/games", hungKit: { name: "Kart" } },
+      { n: 7, name: "Photos", line: "Photographs.", route: "#/ward/portrait" },
+    ],
+    apps: [{ name: "Kart Racer", path: "/apps/kart" }, { name: "Zoo", path: "/apps/zoo" }],
+    people: [{ displayName: "Karl", name: "karl" }, { displayName: "Ana", name: "ana" }],
+    files: [{ name: "Kart scores", isFolder: true }, { name: "notes.txt", isFolder: false }],
+  };
+  const found = Faces.unifiedSearch(sources, "ka");
+  assert.equal(found.query, "ka");
+  assert.deepEqual(found.groups.map((g) => g.kind), ["Modules", "Apps", "People", "Files"], "the groups stand in the one stated order");
+  assert.deepEqual(found.groups[0].items.map((i) => i.label), ["Kart"], "a hung kit is found by its own name, as a module");
+  assert.equal(found.groups[0].items[0].route, "#/games");
+  assert.deepEqual(found.groups[1].items.map((i) => i.label), ["Kart Racer"]);
+  assert.equal(found.groups[1].items[0].path, "/apps/kart");
+  assert.deepEqual(found.groups[2].items.map((i) => i.label), ["Karl"]);
+  assert.equal(found.groups[2].items[0].route, "#/kin");
+  assert.deepEqual(found.groups[3].items.map((i) => i.label), ["Kart scores"]);
+  // A space is found by its own name too.
+  const bySpace = Faces.unifiedSearch(sources, "photo");
+  assert.deepEqual(bySpace.groups[0].items.map((i) => i.label), ["Photos"]);
+});
+
+test("wave 2: one search is alphabetical inside each group — the one order, no ranking", () => {
+  const sources = {
+    apps: [{ name: "beta", path: "/b" }, { name: "Alpha", path: "/a" }, { name: "gamma", path: "/g" }],
+    files: [{ name: "zebra.txt", isFolder: false }, { name: "apple.txt", isFolder: false }],
+  };
+  const found = Faces.unifiedSearch(sources, "a");
+  assert.deepEqual(found.groups.map((g) => g.kind), ["Apps", "Files"], "a kind that was not passed in is not a group at all");
+  assert.deepEqual(found.groups[0].items.map((i) => i.label), ["Alpha", "beta", "gamma"]);
+  assert.deepEqual(found.groups[1].items.map((i) => i.label), ["apple.txt", "zebra.txt"]);
+  assert.deepEqual(Faces.SEARCH_GROUP_ORDER, ["Modules", "Apps", "People", "Files"]);
+});
+
+test("wave 2: a source that could not answer is said in words in its own group — never a fake empty", () => {
+  const found = Faces.unifiedSearch(
+    { modules: [{ n: 3, name: "Play", line: "The games.", route: "#/games" }], errors: { apps: "The apps on this computer could not be read.", files: "Your files could not be read." } },
+    "play",
+  );
+  assert.deepEqual(found.groups.map((g) => g.kind), ["Modules", "Apps", "Files"]);
+  assert.equal(found.groups[0].error, null);
+  assert.deepEqual(found.groups[0].items.map((i) => i.label), ["Play"]);
+  const apps = found.groups[1];
+  assert.equal(apps.error, "The apps on this computer could not be read.");
+  assert.deepEqual(apps.items, [], "the error stands where the results would — the group is not silently empty");
+  assert.equal(found.groups[2].error, "Your files could not be read.");
+  // An empty search matches nothing, in every group that stands.
+  const blank = Faces.unifiedSearch({ modules: [], apps: [] }, "  ");
+  assert.equal(blank.query, "");
+  assert.deepEqual(blank.groups.map((g) => g.items.length), [0, 0]);
+});
