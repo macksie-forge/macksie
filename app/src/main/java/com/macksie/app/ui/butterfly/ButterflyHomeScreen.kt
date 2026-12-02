@@ -70,6 +70,7 @@ import com.macksie.app.ui.play.PlayScreen
 import com.macksie.app.ui.wake.WakeScreen
 import com.macksie.app.ui.invite.InviteScreen
 import com.macksie.app.ui.table.RoundTableScreen
+import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GlassVioletTop
 import com.macksie.app.ui.theme.Hairline
 import com.macksie.app.ui.theme.GoldBright
@@ -1920,7 +1921,7 @@ private fun CentrePanel(
         // and the children linked to them.
         Spacer(Modifier.height(12.dp))
         Row {
-            Button(onClick = onDevices) { Text("MY DEVICES") }
+            GardenPrimaryButton(onClick = onDevices) { Text("MY DEVICES") }
             Spacer(Modifier.width(12.dp))
             Button(onClick = onFamily) { Text("MY FAMILY") }
         }

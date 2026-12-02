@@ -47,6 +47,7 @@ import com.macksie.app.library.LibraryRepository
 import com.macksie.app.library.LibraryWords
 import com.macksie.app.library.PlazaEntry
 import com.macksie.app.library.PlazaWords
+import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
@@ -127,9 +128,21 @@ fun PhotosScreen(
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
-            Button(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
-            Button(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+            if (face == PhotosFace.WALL) {
+                Button(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
+            } else {
+                OutlinedButton(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
+            }
+            if (face == PhotosFace.ALBUMS) {
+                Button(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
+            } else {
+                OutlinedButton(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
+            }
+            if (face == PhotosFace.ADD) {
+                Button(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+            } else {
+                OutlinedButton(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+            }
         }
         note?.let { spoken ->
             Spacer(Modifier.height(10.dp))
@@ -305,7 +318,7 @@ fun PhotosScreen(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                    GardenPrimaryButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
                         Text(if (busy) "CARRYING…" else "PICK A PICTURE")
                     }
                 }

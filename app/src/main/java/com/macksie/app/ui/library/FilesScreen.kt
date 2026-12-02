@@ -34,6 +34,7 @@ import com.macksie.app.library.FileVersion
 import com.macksie.app.library.LibraryEntry
 import com.macksie.app.library.LibraryRepository
 import com.macksie.app.library.LibraryWords
+import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
@@ -150,8 +151,16 @@ fun FilesScreen(
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
-            Button(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+            if (face == FilesFace.TREE) {
+                Button(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
+            } else {
+                OutlinedButton(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
+            }
+            if (face == FilesFace.ADD) {
+                Button(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+            } else {
+                OutlinedButton(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+            }
         }
         note?.let { spoken ->
             Spacer(Modifier.height(10.dp))
@@ -448,7 +457,7 @@ fun FilesScreen(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(
+                    GardenPrimaryButton(
                         enabled = !busy,
                         onClick = { picker.launch(arrayOf("*/*")) },
                     ) { Text(if (busy) "CARRYING…" else "PICK A FILE") }

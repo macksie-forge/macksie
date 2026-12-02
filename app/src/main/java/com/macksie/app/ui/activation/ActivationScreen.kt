@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,9 +29,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.macksie.app.MacksieApp
+import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.TabletPanel
+import com.macksie.app.ui.theme.TextPrimary
 import com.macksie.app.ui.theme.VioletPale
 
 /**
@@ -60,14 +61,44 @@ fun ActivationScreen() {
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Text("MACKSIE", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
             Spacer(Modifier.height(8.dp))
+            // The clarity law: each step first names itself in
+            // words and says in one plain sentence what happens
+            // here; the door's own poetic line rides under it,
+            // smaller, never instead of it.
+            Text(
+                when (state.step) {
+                    ActivationViewModel.Step.SECRET -> "Activate this device"
+                    ActivationViewModel.Step.PASSWORD -> "Choose your password"
+                    ActivationViewModel.Step.EMAIL -> "Add a backup email"
+                    ActivationViewModel.Step.DONE -> "You are in"
+                },
+                style = MaterialTheme.typography.titleLarge,
+                color = GoldPale,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                when (state.step) {
+                    ActivationViewModel.Step.SECRET ->
+                        "Type the name you will be known by, then the activation code you were given."
+                    ActivationViewModel.Step.PASSWORD ->
+                        "Pick a password of twelve characters or more, and type it twice so we know you have it right."
+                    ActivationViewModel.Step.EMAIL ->
+                        "Give an email address we can use to help you get back in if you are ever locked out."
+                    ActivationViewModel.Step.DONE ->
+                        "This device is activated and signed in as you."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextPrimary,
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
                 when (state.step) {
                     ActivationViewModel.Step.SECRET -> "The door."
                     ActivationViewModel.Step.PASSWORD -> "A secret of your own."
                     ActivationViewModel.Step.EMAIL -> "A way back in."
-                    ActivationViewModel.Step.DONE -> "You are in."
+                    ActivationViewModel.Step.DONE -> "The butterfly is ready."
                 },
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
             )
             Spacer(Modifier.height(20.dp))
@@ -89,7 +120,11 @@ fun ActivationScreen() {
                     busy = state.busy,
                     onSubmit = vm::submitEmail,
                 )
-                ActivationViewModel.Step.DONE -> Text("…", color = VioletPale)
+                ActivationViewModel.Step.DONE -> Text(
+                    "Activation is complete. This device now speaks for you, and your butterfly is ready — your pictures, music and files can move through your own house from here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                )
             }
 
             state.error?.let {
@@ -171,7 +206,7 @@ private fun SecretStep(
             )
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        GardenPrimaryButton(
             onClick = { onSubmit(name, word) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
@@ -210,7 +245,7 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(24.dp))
-        Button(
+        GardenPrimaryButton(
             onClick = { onSubmit(secret, again) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
@@ -237,7 +272,7 @@ private fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(24.dp))
-        Button(
+        GardenPrimaryButton(
             onClick = { onSubmit(email) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),

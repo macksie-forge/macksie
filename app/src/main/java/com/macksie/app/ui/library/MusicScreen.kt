@@ -33,6 +33,7 @@ import com.macksie.app.library.LibraryEntry
 import com.macksie.app.library.LibraryRepository
 import com.macksie.app.library.LibraryWords
 import com.macksie.app.player.PlayerHost
+import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
@@ -131,8 +132,16 @@ fun MusicScreen(
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
-            Button(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+            if (face == MusicFace.TREE) {
+                Button(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
+            } else {
+                OutlinedButton(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
+            }
+            if (face == MusicFace.ADD) {
+                Button(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+            } else {
+                OutlinedButton(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+            }
         }
         note?.let { spoken ->
             Spacer(Modifier.height(10.dp))
@@ -292,7 +301,7 @@ fun MusicScreen(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(
+                    GardenPrimaryButton(
                         enabled = !busy,
                         onClick = { picker.launch(arrayOf("audio/*")) },
                     ) { Text(if (busy) "CARRYING…" else "PICK A SONG") }

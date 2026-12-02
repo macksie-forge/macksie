@@ -634,7 +634,7 @@ private fun RoadMapView(
                         style.addLayer(
                             LineLayer(NavStyle.TRAFFIC_LAYER, NavStyle.TRAFFIC_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.lineColor("#FF7043"),
+                                    PropertyFactory.lineColor("#F2A7C3"),
                                     PropertyFactory.lineWidth(5f),
                                     PropertyFactory.lineOpacity(0.85f),
                                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
@@ -644,7 +644,7 @@ private fun RoadMapView(
                         style.addLayer(
                             LineLayer(NavStyle.ROUTE_CASING_LAYER, NavStyle.ROUTE_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.lineColor("#120826"),
+                                    PropertyFactory.lineColor("#0E1220"),
                                     PropertyFactory.lineWidth(9f),
                                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -653,7 +653,7 @@ private fun RoadMapView(
                         style.addLayer(
                             LineLayer(NavStyle.ROUTE_LAYER, NavStyle.ROUTE_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.lineColor("#F0C75E"),
+                                    PropertyFactory.lineColor("#FFC98A"),
                                     PropertyFactory.lineWidth(5f),
                                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -663,9 +663,9 @@ private fun RoadMapView(
                         style.addLayer(
                             CircleLayer(NavStyle.MARKER_LAYER, NavStyle.MARKER_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#F2EDFF"),
+                                    PropertyFactory.circleColor("#F7F5FF"),
                                     PropertyFactory.circleRadius(6f),
-                                    PropertyFactory.circleStrokeColor("#F0C75E"),
+                                    PropertyFactory.circleStrokeColor("#FFC98A"),
                                     PropertyFactory.circleStrokeWidth(2f),
                                 ),
                         )

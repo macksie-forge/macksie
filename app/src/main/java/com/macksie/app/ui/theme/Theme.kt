@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
@@ -20,6 +23,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -269,4 +273,51 @@ fun TabletPanel(
     ) {
         Column(modifier = Modifier.padding(20.dp), content = content)
     }
+}
+
+/**
+ * The Garden's primary action: a pill filled with the wing
+ * gradient (sky \u2192 iris \u2192 rose \u2192 peach) carrying dark ink
+ * words (#17102B, [OnAccent]). Material buttons take scheme
+ * colours only, so the gradient rides as the button's own
+ * background behind a transparent container. Every face's one
+ * primary action wears this; secondary actions stay plain
+ * Button / OutlinedButton.
+ */
+@Composable
+fun GardenPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val pill = RoundedCornerShape(50)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = pill,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = OnAccent,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = OnAccent.copy(alpha = 0.6f),
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp,
+            disabledElevation = 0.dp,
+        ),
+        modifier = modifier
+            .clip(pill)
+            .background(
+                if (enabled) {
+                    WingGradient
+                } else {
+                    Brush.linearGradient(listOf(SurfaceHighest, SurfaceHighest))
+                },
+            ),
+        content = content,
+    )
 }

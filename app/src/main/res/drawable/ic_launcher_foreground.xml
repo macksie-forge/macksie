@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Dù herself: the butterfly mark. Bold teal-to-violet wings, a pale
-  gold body, brass antennae, the three-eye hint on her head. Drawn
+  Dù herself: the butterfly mark. Wings in the Garden's wing gradient
+  (sky, iris, rose, peach), a bright-iris body, iris antennae,
+  the three-eye hint on her head. Drawn
   inside the adaptive icon's safe zone; the master art lives in
   icon-master/macksie-icon.svg at the project root.
 -->
@@ -19,24 +20,25 @@
                 android:startY="22"
                 android:endX="86"
                 android:endY="86">
-                <item android:offset="0" android:color="#FF34F5C5" />
-                <item android:offset="0.55" android:color="#FF57C8FF" />
-                <item android:offset="1" android:color="#FF9D6BFF" />
+                <item android:offset="0" android:color="#FF8FD0FF" />
+                <item android:offset="0.45" android:color="#FFB79CFF" />
+                <item android:offset="0.8" android:color="#FFF2A7C3" />
+                <item android:offset="1" android:color="#FFFFC98A" />
             </gradient>
         </aapt:attr>
     </path>
     <path
-        android:strokeColor="#FFF0C75E"
+        android:strokeColor="#FFB79CFF"
         android:strokeWidth="2.2"
         android:strokeLineCap="round"
         android:pathData="M54,45 C50,36 45,31 38,27 M54,45 C58,36 63,31 70,27" />
     <path
-        android:fillColor="#FFF0C75E"
+        android:fillColor="#FFFFC98A"
         android:pathData="M37,23.9a2.1,2.1 0,1 1,0.01,0M71,23.9a2.1,2.1 0,1 1,0.01,0" />
     <path
-        android:fillColor="#FFFFE9A8"
+        android:fillColor="#FFE4D9FF"
         android:pathData="M54,42 C56.5,42 57.5,48 57.5,58 C57.5,68 56,76 54,76 C52,76 50.5,68 50.5,58 C50.5,48 51.5,42 54,42 Z" />
     <path
-        android:fillColor="#FF1B0B33"
+        android:fillColor="#FF17102B"
         android:pathData="M54,44.8a1.7,1.7 0,1 1,0.01,0M50,47.25a1.25,1.25 0,1 1,0.01,0M58,47.25a1.25,1.25 0,1 1,0.01,0" />
 </vector>

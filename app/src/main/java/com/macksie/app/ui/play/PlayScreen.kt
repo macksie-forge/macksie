@@ -25,7 +25,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -185,37 +187,28 @@ fun PlayScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "‹ THE BUTTERFLY",
-                color = GoldPale,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
-                modifier = Modifier
-                    .clickable {
-                        when (view) {
-                            is PlayView.Shelves -> onBack()
-                            is PlayView.Shelf, PlayView.Tray -> view = PlayView.Shelves
-                            is PlayView.Game -> {
-                                val game = view as PlayView.Game
-                                val system = systems?.firstOrNull { it.system == game.entry.system }
-                                view = if (system != null) {
-                                    PlayView.Shelf(system)
-                                } else {
-                                    PlayView.Shelves
-                                }
+            TextButton(
+                onClick = {
+                    when (view) {
+                        is PlayView.Shelves -> onBack()
+                        is PlayView.Shelf, PlayView.Tray -> view = PlayView.Shelves
+                        is PlayView.Game -> {
+                            val game = view as PlayView.Game
+                            val system = systems?.firstOrNull { it.system == game.entry.system }
+                            view = if (system != null) {
+                                PlayView.Shelf(system)
+                            } else {
+                                PlayView.Shelves
                             }
                         }
                     }
-                    .padding(end = 10.dp),
-            )
+                },
+            ) { Text("‹ THE BUTTERFLY", color = GoldPale) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "MELEE ARCADE",
                     color = GoldPale,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                 )
                 Text(
                     text = when (val v = view) {
@@ -225,7 +218,7 @@ fun PlayScreen(
                         PlayView.Tray -> "The doorstep tray"
                     },
                     color = TextSecondary,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -375,8 +368,7 @@ private fun ShelvesGrid(
             Text(
                 "No shelves stand on this desk yet.",
                 color = TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -407,8 +399,7 @@ private fun ShelvesGrid(
                     Text(
                         text = system.name.ifBlank { system.system },
                         color = if (allDim) TextTertiary else GoldPale,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -538,8 +529,7 @@ private fun GameSheet(
         Text(
             text = entry.title,
             color = TextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
         )
         Spacer(modifier = Modifier.height(4.dp))
         entry.lastPlayedUnix?.let { played ->

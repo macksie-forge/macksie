@@ -829,9 +829,9 @@ private fun FieldMap(
                         style.addLayer(
                             CircleLayer(FIELD_STONES_LAYER, FIELD_STONES_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#F0C75E"),
+                                    PropertyFactory.circleColor("#FFC98A"),
                                     PropertyFactory.circleRadius(8f),
-                                    PropertyFactory.circleStrokeColor("#120826"),
+                                    PropertyFactory.circleStrokeColor("#0E1220"),
                                     PropertyFactory.circleStrokeWidth(2f),
                                 ),
                         )
@@ -839,9 +839,9 @@ private fun FieldMap(
                         style.addLayer(
                             CircleLayer(FIELD_FLOWERS_LAYER, FIELD_FLOWERS_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#B388FF"),
+                                    PropertyFactory.circleColor("#B79CFF"),
                                     PropertyFactory.circleRadius(7f),
-                                    PropertyFactory.circleStrokeColor("#F2EDFF"),
+                                    PropertyFactory.circleStrokeColor("#F7F5FF"),
                                     PropertyFactory.circleStrokeWidth(1.5f),
                                 ),
                         )
@@ -849,9 +849,9 @@ private fun FieldMap(
                         style.addLayer(
                             CircleLayer(FIELD_ME_LAYER, FIELD_ME_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#F2EDFF"),
+                                    PropertyFactory.circleColor("#F7F5FF"),
                                     PropertyFactory.circleRadius(6f),
-                                    PropertyFactory.circleStrokeColor("#F0C75E"),
+                                    PropertyFactory.circleStrokeColor("#FFC98A"),
                                     PropertyFactory.circleStrokeWidth(2f),
                                 ),
                         )

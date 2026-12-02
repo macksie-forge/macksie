@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import com.macksie.app.ui.theme.Brass
+import com.macksie.app.ui.theme.WingGradient
 import com.macksie.app.ui.theme.WingSky
 import com.macksie.app.ui.theme.WingRose
 import com.macksie.app.ui.theme.OnAccent
@@ -512,11 +513,12 @@ internal fun DrawScope.drawCentreSigil(
         color = GoldPale.copy(alpha = 0.88f * alpha),
         style = Stroke(width = 1.5f),
     )
-    // The rings: the accent ring, one quiet graphite ring beyond.
+    // The rings: the wing-gradient ring, one quiet graphite ring beyond.
     drawCircle(
-        color = GoldBright.copy(alpha = 0.95f * alpha),
+        brush = WingGradient,
         radius = radius,
         center = centre,
+        alpha = 0.95f * alpha,
         style = Stroke(width = if (selected) 3f else 2f),
     )
     drawCircle(

@@ -7,8 +7,8 @@ import java.io.File
 /**
  * The road's night dress: a MapLibre style over the pack's own
  * vector tiles (the OpenMapTiles layers Planetiler lays down),
- * in the kingdom's colours — deep indigo fields, violet water,
- * gold roads by rank. The route and traffic layers are added
+ * in the Midnight Garden's colours — midnight fields, blue-grey
+ * water, roads in the wing tones by rank. The route and traffic layers are added
  * by the screen at runtime, over this.
  *
  * Letters: when a glyphs URL is given — the app's own loopback
@@ -22,17 +22,17 @@ import java.io.File
 object NavStyle {
 
     // The theme's own colours, as hex the style understands.
-    private const val FIELD = "#120826"      // IndigoDeep
-    private const val LAND = "#1B0F3A"
-    private const val WATER = "#232064"
-    private const val GOLD = "#F0C75E"        // GoldBright
-    private const val GOLD_DIM = "#B98A2F"
-    private const val ROAD_MAJOR = "#D9A83F"
-    private const val ROAD_MID = "#8A6D3B"
-    private const val ROAD_MINOR = "#5C4A8A"
-    private const val BUILDING = "#3A2A6E"
-    private const val STARLIGHT = "#F2EDFF"
-    private const val WATER_LABEL = "#A79BEB"
+    private const val FIELD = "#0E1220"      // Ink (the Garden ground)
+    private const val LAND = "#171D30"       // SurfaceTone
+    private const val WATER = "#2E3852"      // LineTone
+    private const val GOLD = "#FFC98A"        // WingPeach (motorways, place seeds)
+    private const val GOLD_DIM = "#B79CFF"    // Accent iris
+    private const val ROAD_MAJOR = "#F2A7C3" // WingRose
+    private const val ROAD_MID = "#B79CFF"   // Accent iris
+    private const val ROAD_MINOR = "#7C84A3" // TextTertiary
+    private const val BUILDING = "#1F2740"   // SurfaceRaised
+    private const val STARLIGHT = "#F7F5FF"  // TextPrimary
+    private const val WATER_LABEL = "#8FD0FF" // WingSky
 
     /** The font stack the letter layers ask for — the one the
      *  bundled glyphs carry (see nav/GlyphServer). */
@@ -92,8 +92,8 @@ object NavStyle {
         )
 
         // Roads by rank: casing first (a breath of field under
-        // each road), then the gold spine of the fast roads,
-        // then the lesser roads in dimmer metal and violet.
+        // each road), then the peach spine of the fast roads,
+        // then the lesser roads in rose, iris and quiet grey.
         fun roadLayer(id: String, classes: List<String>, color: String, width: Double, casing: Boolean) {
             val filter = JSONArray()
                 .put("in")
@@ -117,7 +117,7 @@ object NavStyle {
         roadLayer("roads-minor", listOf("minor", "service"), ROAD_MINOR, 1.1, false)
         roadLayer("roads-path", listOf("path", "track"), ROAD_MINOR, 0.8, false)
 
-        // Towns as gold seeds on the field.
+        // Towns as peach seeds on the field.
         val placeFilter = JSONArray().put("in").put("class")
             .also { arr -> listOf("city", "town", "village").forEach { arr.put(it) } }
         layers.put(
