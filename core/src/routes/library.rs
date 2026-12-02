@@ -1,10 +1,19 @@
 //! The Library roads (PHOTOS-AND-FILES.md §2): the house's
-//! pictures, files and music shelves, served to members only.
+//! pictures, files and music shelves, served to the node's
+//! OWNER only (security audit F1, 2026-12-01).
 //!
 //! Every handler resolves the member from the accounts access
 //! token (the `session_member` pattern of the shops roads) and
 //! the paths are registered auth-exempt beside them — the
 //! member token is the credential, checked in every handler.
+//! On the shelf roads the member must also BE the node's
+//! owner (the `owner_member` gate below): the shelves hold
+//! the owner's own pictures, music and files, so an account
+//! on this node is never by itself a key to them. Anyone else
+//! ever sees a picture only by the owner's exact signed grant
+//! (the Kin grant roads in pic.rs, untouched). The Plaza wall
+//! roads keep their own gates: the picks are the owner's, the
+//! wall itself stays readable by the node's members.
 //! Local listener only, like the shops: the library rides home
 //! through the door.
 //!
@@ -13,8 +22,8 @@
 //! cap, a malformed strippable image, an unknown album.
 
 use crate::library::{
-    PLAZA_FAMILY_WORDS, PLAZA_NOT_PUBLISHED_WORDS, PLAZA_OWNER_WORDS, Shelf, UNLIT_WORDS,
-    VERSIONS_FAMILY_WORDS, content_type_for, version_json,
+    LIBRARY_OWNER_WORDS, PLAZA_FAMILY_WORDS, PLAZA_NOT_PUBLISHED_WORDS, PLAZA_OWNER_WORDS, Shelf,
+    UNLIT_WORDS, VERSIONS_FAMILY_WORDS, content_type_for, version_json,
 };
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
@@ -79,6 +88,22 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
     Ok(account_name)
 }
 
+/// The owner gate for the shelf roads (F1): the signed-in
+/// member must BE the node's owner — the same owner the
+/// Plaza picks answer to, named by `backup_member_name` in
+/// the Core config and read through the store's one source
+/// of truth (`plaza_owner`). A non-owner member is refused
+/// in plain words; no owner named in the config, no Library
+/// for anyone — the gate fails closed, as the Plaza's does.
+fn owner_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+    let member = session_member(state, headers, now)?;
+    let owner = state.library.plaza_owner().unwrap_or("");
+    if !member.eq_ignore_ascii_case(owner) {
+        return Err(api_error(StatusCode::FORBIDDEN, LIBRARY_OWNER_WORDS));
+    }
+    Ok(member)
+}
+
 fn now() -> Result<u64, ApiError> {
     now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
@@ -89,14 +114,14 @@ fn bad_request(error: String) -> ApiError {
 
 /// `GET /api/v1/library` — the three shelves' standing.
 async fn summary(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     Ok(Json(state.library.summary_json()))
 }
 
 /// `POST /api/v1/library/rescan` — the index is rebuilt from
 /// the roots, and the answer is the summary it now reads.
 async fn rescan(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     state.library.rescan();
     Ok(Json(state.library.summary_json()))
 }
@@ -108,7 +133,7 @@ async fn photos(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     if !state.library.is_lit(Shelf::Pictures) {
         return Err(bad_request(UNLIT_WORDS.to_string()));
     }
@@ -145,7 +170,7 @@ async fn files(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let folder = query.get("folder").map(String::as_str).unwrap_or("");
     let (items, total) = state.library.files_listing(folder).map_err(bad_request)?;
     Ok(Json(json!({ "items": items, "total": total })))
@@ -159,7 +184,7 @@ async fn music(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let folder = query.get("folder").map(String::as_str).unwrap_or("");
     let (items, total) = state
         .library
@@ -207,7 +232,7 @@ async fn bytes(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, ApiError> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let shelf = query
         .get("shelf")
         .and_then(|raw| Shelf::parse(raw))
@@ -303,7 +328,7 @@ async fn upload(
     body: Body,
 ) -> ApiResult<Value> {
     let now = now()?;
-    let _member = session_member(&state, &headers, now)?;
+    let _member = owner_member(&state, &headers, now)?;
     let shelf = query
         .get("shelf")
         .and_then(|raw| Shelf::parse(raw))
@@ -389,7 +414,7 @@ async fn stream_to_temp(body: Body, temp: &std::path::Path, cap: u64) -> Result<
 
 /// `GET /api/v1/library/albums` — the hand-made albums.
 async fn albums(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     Ok(Json(json!({ "albums": state.library.albums() })))
 }
 
@@ -404,7 +429,7 @@ async fn make_album(
     headers: HeaderMap,
     Json(request): Json<AlbumRequest>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let album = state.library.make_album(&request.name).map_err(bad_request)?;
     Ok(Json(album))
 }
@@ -421,7 +446,7 @@ async fn album_add(
     Path(id): Path<String>,
     Json(request): Json<PathRequest>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let album = state
         .library
         .album_add(&id, &request.path)
@@ -436,7 +461,7 @@ async fn album_remove(
     Path(id): Path<String>,
     Json(request): Json<PathRequest>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let album = state
         .library
         .album_remove(&id, &request.path)
@@ -450,7 +475,7 @@ async fn album_drop(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     state.library.album_drop(&id).map_err(bad_request)?;
     Ok(Json(json!({ "ok": true })))
 }
@@ -470,7 +495,7 @@ async fn label(
     headers: HeaderMap,
     Json(request): Json<LabelRequest>,
 ) -> ApiResult<Value> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let _member = owner_member(&state, &headers, now()?)?;
     let shelf = Shelf::parse(&request.shelf)
         .ok_or_else(|| bad_request("A shelf is pictures, files or music.".to_string()))?;
     let labels = state
@@ -492,8 +517,10 @@ async fn label(
 // absent in the family version), answered in the Versions
 // room's own plain sentence.
 
-/// The family gate for the versions roads: a family account
-/// keeps no versions (§5).
+/// The gates for the versions roads, in the Plaza gate's
+/// order: a family account keeps no versions (§5), and the
+/// versions are taken over the owner's shelves, so the
+/// owner gate (F1) stands here too.
 fn versions_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiError> {
     let now = now()?;
     let member = session_member(state, headers, now)?;
@@ -502,6 +529,10 @@ fn versions_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64
             StatusCode::FORBIDDEN,
             VERSIONS_FAMILY_WORDS,
         ));
+    }
+    let owner = state.library.plaza_owner().unwrap_or("");
+    if !member.eq_ignore_ascii_case(owner) {
+        return Err(api_error(StatusCode::FORBIDDEN, LIBRARY_OWNER_WORDS));
     }
     Ok((member, now))
 }

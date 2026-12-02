@@ -172,7 +172,13 @@ async fn houses_ledger_and_versions_walk_over_http() {
 
     let core = spawn_core(
         dir.path(),
-        json!({ "library_files_dir": files_root.path().to_string_lossy() }),
+        json!({
+            "library_files_dir": files_root.path().to_string_lossy(),
+            // F1 fixture: knight owns this lab Core, so the
+            // versions roads answer him; the family child still
+            // meets the family gate first, in its own words.
+            "backup_member_name": "knight",
+        }),
     )
     .await;
     let client = reqwest::Client::new();

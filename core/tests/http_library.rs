@@ -9,6 +9,7 @@
 
 use base64::Engine as _;
 use macksie_core::accounts;
+use macksie_core::library::LIBRARY_OWNER_WORDS;
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -232,6 +233,9 @@ async fn library_round_trip_over_http() {
         json!({
             "library_pictures_dir": pictures.to_string_lossy(),
             "library_files_dir": files.to_string_lossy(),
+            // F1 fixture: knight is this lab Core's owner, so the
+            // Library roads answer him; dame (seeded above) is not.
+            "backup_member_name": "knight",
         }),
     )
     .await;
@@ -644,7 +648,11 @@ async fn unlit_shelves_answer_honestly_over_http() {
     let dir = TempDir::new().expect("tempdir");
     let now = now_unix();
     let knight = seed_founder(dir.path(), "knight", now);
-    let core = spawn_core(dir.path(), json!({})).await;
+    let core = spawn_core(
+        dir.path(),
+        json!({ "backup_member_name": "knight" }),
+    )
+    .await;
     let client = reqwest::Client::new();
     let base = core.url.as_str();
     let knight = knight.as_str();
@@ -696,7 +704,10 @@ async fn music_shelf_and_disk_arrivals_over_http() {
     let knight = knight.as_str();
     let core = spawn_core(
         dir.path(),
-        json!({ "library_music_dir": music.to_string_lossy() }),
+        json!({
+            "library_music_dir": music.to_string_lossy(),
+            "backup_member_name": "knight",
+        }),
     )
     .await;
     let base = &core.url;
@@ -766,4 +777,156 @@ async fn music_shelf_and_disk_arrivals_over_http() {
         );
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
+}
+
+// ----- the owner gate (security audit F1, 2026-12-01) -----
+
+#[tokio::test]
+async fn library_belongs_to_the_owner_alone_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+
+    let pictures: PathBuf = dir.path().join("pics");
+    let (jpeg_full, jpeg_clean) = jpeg_with_exif();
+    write(&pictures.join("plain.jpg"), &jpeg_clean);
+    let _ = jpeg_full;
+
+    let core = spawn_core(
+        dir.path(),
+        json!({
+            "library_pictures_dir": pictures.to_string_lossy(),
+            "backup_member_name": "knight",
+        }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = core.url.as_str();
+    let knight = knight.as_str();
+    let dame = dame.as_str();
+
+    // The owner keeps the whole Library: summary, list,
+    // upload, and the bytes back down.
+    let (status, summary) = call(&client, base, "GET", "/api/v1/library", Some(knight), None).await;
+    assert_eq!(status, 200, "owner summary: {summary}");
+    assert_eq!(summary["pictures"]["count"], 1);
+    let (status, photos) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/photos",
+        Some(knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "owner list: {photos}");
+    assert_eq!(photos["total"], 1);
+    let (status, answer) = upload(
+        &client,
+        base,
+        Some(knight),
+        "shelf=pictures&name=gate.jpg",
+        jpeg_clean.clone(),
+    )
+    .await;
+    assert_eq!(status, 200, "owner upload: {answer}");
+    let (status, served) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/bytes?shelf=pictures&path=plain.jpg",
+        Some(knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "owner download answers: {served}");
+    let response = client
+        .get(format!(
+            "{base}/api/v1/library/bytes?shelf=pictures&path=plain.jpg"
+        ))
+        .bearer_auth(knight)
+        .send()
+        .await
+        .expect("owner bytes");
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(response.bytes().await.expect("whole").to_vec(), jpeg_clean);
+
+    // The second activated member is refused on every shelf
+    // road — list, download, upload, and the rest — in the
+    // one plain sentence, never a leak of the shelves' shape.
+    for (method, path, body) in [
+        ("GET", "/api/v1/library", None),
+        ("GET", "/api/v1/library/photos", None),
+        ("GET", "/api/v1/library/files", None),
+        ("GET", "/api/v1/library/music", None),
+        (
+            "GET",
+            "/api/v1/library/bytes?shelf=pictures&path=plain.jpg",
+            None,
+        ),
+        ("POST", "/api/v1/library/rescan", None),
+        ("GET", "/api/v1/library/albums", None),
+        ("POST", "/api/v1/library/albums", Some(json!({ "name": "x" }))),
+        (
+            "POST",
+            "/api/v1/library/label",
+            Some(json!({ "shelf": "pictures", "path": "plain.jpg", "labels": [] })),
+        ),
+        (
+            "GET",
+            "/api/v1/library/versions?path=plain.jpg",
+            None,
+        ),
+        (
+            "POST",
+            "/api/v1/library/versions",
+            Some(json!({ "path": "plain.jpg", "note": "hers" })),
+        ),
+    ] {
+        let (status, refusal) = call(&client, base, method, path, Some(dame), body).await;
+        assert_eq!(status, 403, "non-owner {method} {path}: {refusal}");
+        assert_eq!(
+            refusal["error"], LIBRARY_OWNER_WORDS,
+            "non-owner {method} {path} speaks the plain sentence"
+        );
+    }
+    let (status, refusal) = upload(
+        &client,
+        base,
+        Some(dame),
+        "shelf=pictures&name=hers.jpg",
+        jpeg_clean.clone(),
+    )
+    .await;
+    assert_eq!(status, 403, "non-owner upload: {refusal}");
+    assert_eq!(refusal["error"], LIBRARY_OWNER_WORDS);
+    // And nothing she tried to place ever landed.
+    let (status, photos) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/photos?q=hers",
+        Some(knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(photos["total"], 0);
+
+    // Anonymous is still 401, exactly as before the gate.
+    for (method, path, body) in [
+        ("GET", "/api/v1/library", None),
+        ("GET", "/api/v1/library/photos", None),
+        (
+            "GET",
+            "/api/v1/library/bytes?shelf=pictures&path=plain.jpg",
+            None,
+        ),
+    ] {
+        let (status, _) = call(&client, base, method, path, None, body).await;
+        assert_eq!(status, 401, "tokenless {method} {path}");
+    }
+    let (status, _) = upload(&client, base, None, "shelf=pictures&name=x.jpg", vec![1]).await;
+    assert_eq!(status, 401, "tokenless upload");
 }

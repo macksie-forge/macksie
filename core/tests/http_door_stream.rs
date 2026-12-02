@@ -205,6 +205,9 @@ async fn a_64mib_body_crosses_the_core_both_ways_through_the_door() {
         dir.path(),
         json!({
             "library_files_dir": files.to_string_lossy(),
+            // F1 fixture: labknight owns this lab Core, so the
+            // Library roads answer his token through the door.
+            "backup_member_name": "labknight",
             "door_address": format!("127.0.0.1:{}", relay.port),
             "door_tls": false,
         }),
@@ -319,6 +322,9 @@ async fn against_a_version1_relay_a_big_answer_is_refused_and_the_tunnel_stands(
         dir.path(),
         json!({
             "library_files_dir": files.to_string_lossy(),
+            // F1 fixture: labknight owns this lab Core, so the
+            // Library roads answer his token through the door.
+            "backup_member_name": "labknight",
             "door_address": format!("127.0.0.1:{}", relay.port),
             "door_tls": false,
         }),

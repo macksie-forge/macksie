@@ -1,7 +1,11 @@
 //! THE LIBRARY (PHOTOS-AND-FILES.md): the node's own shelves —
 //! the pictures root, the files root and the music root, three
-//! plain folders of plain files — served to the node's members
-//! as one Library.
+//! plain folders of plain files — served to the node's OWNER
+//! alone as one Library (security audit F1, 2026-12-01: the
+//! shelves are one person's own pictures, music and files,
+//! never a shelf shared by every account on the node; anyone
+//! else sees a picture only by the owner's exact signed
+//! grant on the Kin grant roads).
 //! Files that arrive through the app land inside the roots, so
 //! the node's own sync carries them onward; the app is a face
 //! over the sync, never a second silo.
@@ -83,6 +87,16 @@ pub const PLAZA_FAMILY_WORDS: &str =
 /// the owner's alone.
 pub const PLAZA_OWNER_WORDS: &str =
     "Only the owner of this house can put a picture on the Plaza wall.";
+
+/// The one plain sentence a member who is not the node's
+/// owner is answered with on every Library road (security
+/// audit F1, 2026-12-01): the shelves hold the owner's own
+/// pictures, music and files, so the Library is the owner's
+/// alone — anyone else ever sees a picture only by the
+/// owner's exact signed grant (the Kin grant roads), never
+/// by holding an account on this node.
+pub const LIBRARY_OWNER_WORDS: &str =
+    "Only the owner of this house can use the Library. Its shelves hold the owner's own pictures, music and files.";
 
 /// The plain refusal for a picture kind the wall cannot make
 /// safe: the strip (§1) covers JPEG and PNG only, and a kind
@@ -360,7 +374,8 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         .unwrap_or_else(|| temp_dir.join(PLAZA_DIR));
     // The node's owner member, named by the Core config the
     // way the member backup names its member
-    // (`backup_member_name`): the publish picks are theirs.
+    // (`backup_member_name`): the publish picks are theirs,
+    // and the Library's shelves are theirs alone (F1).
     let owner_member = config
         .backup_member_name
         .as_deref()
@@ -1064,9 +1079,10 @@ impl LibraryStore {
 
     // ----- the Plaza wall (published pictures) -----
 
-    /// The member who may publish: the node's owner, named in
-    /// the Core config. No name in the config, no publisher —
-    /// the wall fails closed rather than guess.
+    /// The node's owner member, named in the Core config:
+    /// the member who may publish, and the only member the
+    /// Library's shelves are served to. No name in the
+    /// config, no owner — both fail closed rather than guess.
     pub fn plaza_owner(&self) -> Option<&str> {
         self.owner_member.as_deref()
     }
