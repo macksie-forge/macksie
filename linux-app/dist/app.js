@@ -486,7 +486,7 @@ function render() {
   // hands its window away again — integratedWardSlug() in
   // faces.js is the one list, and the tests pin that this file
   // contains no whole-window road to /ui.
-  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/")
+  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "picker"
     ? "modules"
     : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
@@ -514,6 +514,8 @@ function render() {
   else if (route === "fair") el.innerHTML = renderFairFace();
   else if (route === "wall") el.innerHTML = renderWallFace();
   else if (route === "arrange") el.innerHTML = renderArrangeFace();
+  else if (route === "search") el.innerHTML = renderSearchFace();
+  else if (route === "picker") el.innerHTML = renderPickerFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
   else if (FacesLib.integratedWardSlug(route)) el.innerHTML = renderWardFrame(FacesLib.integratedWardSlug(route));
@@ -541,6 +543,8 @@ function render() {
   if (route === "fair") bindFairFace();
   if (route === "wall") bindWallFace();
   if (route === "arrange") bindArrangeFace();
+  if (route === "search") bindSearchFace();
+  if (route === "picker") bindPickerFace();
   if (route !== "rooms") stopRoomsHeartbeat();
   if (route === "apps") bindAllApps();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
@@ -584,6 +588,8 @@ function setSystemWard(route) {
     : route === "fair" ? "The Fair — Space 21"
     : route === "wall" ? "The Wall — Space 31"
     : route === "arrange" ? "Arrange my butterfly"
+    : route === "search" ? "Search — the whole butterfly"
+    : route === "picker" ? "Pick your rooms"
     : route === "apps" ? "All Apps — Space 30"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
@@ -756,7 +762,18 @@ function renderWardRail(route) {
 let spaceDetailN = 33; // the space the detail line is standing on
 
 function resolvedSpaces() {
-  return FacesLib.resolveSpaces(window.__MACKSIE_LAYOUT__ || null, window.__MACKSIE_KITS__ || null);
+  return FacesLib.resolveSpaces(window.__MACKSIE_LAYOUT__ || null, window.__MACKSIE_KITS__ || null, window.__MACKSIE_GROUPINGS__ || null);
+}
+
+/* The first-run picker invitation (Modules Plan Wave 2): it
+ * stands on the home and the Modules face only while the
+ * picker is owed — the member never answered it and has no
+ * arrangement standing. Once answered (or arranged), it never
+ * appears again; the picker face itself stays at #/picker. */
+function pickerInviteHtml() {
+  if (!arrangementLoaded) return "";
+  if (!FacesLib.pickerNeeded(window.__MACKSIE_LAYOUT__)) return "";
+  return `<p class="hint">New here? <a class="btn" href="#/picker">Pick your rooms</a> — choose what stands on your butterfly, or take the house set. You can change any of it later in Arrange my butterfly.</p>`;
 }
 
 /* The member's arrangement, loaded once per session from the
@@ -778,6 +795,11 @@ async function ensureArrangementLoaded() {
       const shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangement));
       window.__MACKSIE_KITS__ = FacesLib.kitDirectory(shelf.kits);
     } catch (error) { window.__MACKSIE_KITS__ = {}; }
+    try {
+      const view = await dp0Faces().groupingsRead();
+      window.__MACKSIE_GROUPING_LIST__ = view.groupings;
+      window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
+    } catch (error) { window.__MACKSIE_GROUPINGS__ = {}; window.__MACKSIE_GROUPING_LIST__ = []; }
     arrangementLoaded = true;
   } catch (error) { /* the house set stands until the Core answers */ }
   arrangementLoading = false;
@@ -802,6 +824,13 @@ function spaceCardHtml(space) {
       <span class="module-subtitle">Hangs here: ${escapeHtml(space.hungKit.name)}</span>
       <span class="badge info">A STACK — THE HOME ROOM IS ONE FLIP BEHIND</span>${pinBadge}</button>`;
   }
+  if (space.stackCards && space.stackCards.length > 1) {
+    return `<button type="button" class="module-card space-card space-stacked${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">A stack of ${space.stackCards.length} cards — the home room first, then your groupings</span>
+      <span class="badge info">A STACK — FLIP ITS CARDS BY HAND</span>${pinBadge}</button>`;
+  }
   if (space.route) {
     return `<a class="module-card space-card${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" href="${escapeHtml(space.route)}">
       <span class="module-number">${num}</span>
@@ -816,7 +845,21 @@ function spaceCardHtml(space) {
     <span class="badge neutral">NAME &amp; LINE — NO DOOR HERE</span>${pinBadge}</button>`;
 }
 
-let spaceFlipped = false; // the detail stack's hand-flip: false = the hung kit in front
+let spaceCardIndex = 0; // the standing card of the detail stack, turned by hand only — never on a timer, never on its own
+
+/** One card of a space's stack, in words: the hung kit, the
+ *  home room (labelled, always), or one of the member's own
+ *  groupings with its kind and its things named. */
+function spaceCardStandingHtml(space, card) {
+  if (card.kind === "kit") {
+    return `<p><b>Hangs here:</b> ${escapeHtml(card.name)}${card.route ? ` — <a href="${escapeHtml(card.route)}">open it</a>` : " — this kit has no door on this desk yet; its name stands here in words."}</p>`;
+  }
+  if (card.kind === "group") {
+    const things = card.items.length ? `: ${escapeHtml(card.items.slice(0, 6).join(", "))}${card.items.length > 6 ? ", …" : ""}` : "";
+    return `<p><b>Your grouping:</b> ${escapeHtml(card.name)} — a ${escapeHtml(FacesLib.GROUPING_KIND_WORDS[space.n] || "grouping")} holding ${card.items.length} ${card.items.length === 1 ? "thing" : "things"}${things}.${space.route ? ` <a href="${escapeHtml(space.route)}">Open ${escapeHtml(space.name)}</a> to stand inside it.` : ""}</p>`;
+  }
+  return `<p><b>Home room:</b> ${escapeHtml(card.name)}${card.route ? ` — <a href="${escapeHtml(card.route)}">open the home room</a>` : ""}.</p>`;
+}
 
 function spaceDetailHtml() {
   const space = resolvedSpaces().find((s) => s.n === spaceDetailN) || FacesLib.spaceByNumber(33);
@@ -824,11 +867,12 @@ function spaceDetailHtml() {
   let standing = "";
   if (space.centre) {
     standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p>`;
-  } else if (space.hungKit) {
-    const front = spaceFlipped
-      ? `<p><b>Home room:</b> ${escapeHtml(space.homeRoom.name)}${space.homeRoom.route ? ` — <a href="${escapeHtml(space.homeRoom.route)}">open the home room</a>` : ""}.</p>`
-      : `<p><b>Hangs here:</b> ${escapeHtml(space.hungKit.name)}${space.route ? ` — <a href="${escapeHtml(space.route)}">open it</a>` : " — this kit has no door on this desk yet; its name stands here in words."}</p>`;
-    standing = `<p>${escapeHtml(space.line)}</p>${front}<p class="hint">This space holds a stack of two cards, turned by hand — nothing here rotates on its own. The card behind is the <b>home room</b>.</p><button type="button" class="btn small" data-space-flip="1">${spaceFlipped ? "Flip to the hung kit" : "Flip to the home room"}</button>`;
+  } else if (space.stackCards && space.stackCards.length > 1) {
+    const cards = space.stackCards;
+    const index = ((spaceCardIndex % cards.length) + cards.length) % cards.length;
+    const card = cards[index];
+    const label = card.kind === "home" ? "the home room" : card.kind === "kit" ? "the hung kit" : "your grouping";
+    standing = `<p>${escapeHtml(space.line)}</p>${spaceCardStandingHtml(space, card)}<p class="hint">Card ${index + 1} of ${cards.length} — ${escapeHtml(label)}. This space holds a stack of cards, turned by hand — nothing here rotates on its own.</p><button type="button" class="btn small" data-space-flip="1">Flip to the next card</button>`;
   } else if (space.route) {
     standing = `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`;
   } else {
@@ -945,7 +989,7 @@ function renderWardFrame(slug) {
  *  lattice's hover/focus (the porch's pattern). */
 function standSpaceDetail(n) {
   spaceDetailN = n;
-  spaceFlipped = false;
+  spaceCardIndex = 0;
   const detail = document.querySelector(".space-detail");
   if (detail) {
     const tmp = document.createElement("div");
@@ -960,7 +1004,9 @@ function standSpaceDetail(n) {
 function bindSpaceGrid() {
   document.querySelectorAll("[data-space-flip]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      spaceFlipped = !spaceFlipped;
+      const space = resolvedSpaces().find((s) => s.n === spaceDetailN);
+      const count = space && space.stackCards ? space.stackCards.length : 1;
+      spaceCardIndex = count > 1 ? (spaceCardIndex + 1) % count : 0;
       const detail = document.querySelector(".space-detail");
       if (detail) {
         const tmp = document.createElement("div");
@@ -982,6 +1028,8 @@ function renderModules() {
   return `<header class="module-head"><div><span class="eyebrow">THE BUTTERFLY</span><h1 class="page-title">The 33 Spaces</h1><p class="page-sub">Every space in the butterfly, named in words. A space with a room on this desk is a door; a space without one shows its line and says where it lives — it is never a dead click.</p></div><span class="badge neutral">33 SPACES</span></header>
     ${renderCoreBanner()}
     <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — hang kits, quiet spaces, pin favorites. The deep tools live behind that one door, never on the everyday screens.</p>
+    <p class="hint"><a class="btn" href="#/search">Search</a> — one box for modules, apps, people and files, each found by name.</p>
+    ${pickerInviteHtml()}
     <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
     ${renderSpaceGrid()}`;
 }
@@ -2421,6 +2469,7 @@ function renderManor() {
     ${renderCoreBanner()}
     <h1 class="page-title">Via Lactea</h1>
     <p class="page-sub">The same butterfly as the website's porch — every space named in words. A space with a room on this desk is a door; a space without one stands its line below and says where it lives. The circle in the middle is Heaven and Hell — it is you. Xu, the butterfly, rests at the centre.</p>
+    ${pickerInviteHtml()}
     ${renderButterflyHome()}
 
     <h2 class="section-title">This node, in plain state</h2>
@@ -5850,6 +5899,179 @@ function bindWallFace() {
   if (!wallState.shelf && !wallState.loading) loadWallFace();
 }
 
+/* ---------------- Search — one box for the whole butterfly ----------------
+ *
+ * Modules Plan Wave 2: one search across MODULES (the resolved
+ * spaces and their hung kits), APPS (this computer's launcher
+ * enumeration), PEOPLE (the house's Kin list) and FILES (the
+ * member's own files shelf). The pure heart is unifiedSearch in
+ * faces.js: a plain name match, alphabetical inside each group,
+ * no ranking, no guessing. A source that cannot answer stands
+ * as that group's error, in words — never a fake empty. Apps
+ * open through the shell's launcher, exactly as All-Apps opens
+ * them; everything else is a door to its own face.
+ */
+let searchState = { query: "", sources: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+
+function renderSearchFace() {
+  let body = "";
+  if (!searchState.sources) {
+    body = bbLoading(searchState, "The search lists");
+  } else {
+    const found = FacesLib.unifiedSearch(searchState.sources, searchState.query);
+    body = found.groups.map((group) => {
+      const items = group.error
+        ? `<p class="hint">${escapeHtml(group.error)}</p>`
+        : group.items.length === 0
+          ? `<p class="hint">${searchState.query ? `Nothing under ${escapeHtml(group.kind)} matches that name.` : `Type a name above — ${escapeHtml(group.kind)} are searched by name.`}</p>`
+          : `<div class="item-list">${group.items.map((item) => `
+            <div class="item"><div class="item-title"><span>${escapeHtml(item.label)}</span></div>
+            <div class="item-meta">${escapeHtml(item.detail)}</div>
+            <div class="item-actions">${item.path ? `<button class="btn small" data-search-app="${escapeHtml(item.path)}" data-search-app-name="${escapeHtml(item.label)}">Open this app</button>` : item.route ? `<a class="btn small" href="${escapeHtml(item.route)}">Open</a>` : ""}</div></div>`).join("")}</div>`;
+      return `<h2 class="section-title">${escapeHtml(group.kind)}</h2>${items}`;
+    }).join("");
+  }
+  return bbHead("Search", "One box for the whole butterfly.", "Search finds a module, an app on this computer, a person your house knows, or a file you keep — by name, in alphabetical order inside each group. Nothing is ranked and nothing is guessed.", searchState)
+    + `<label class="module-search"><span>SEARCH BY NAME</span><input id="search-box" type="search" autocomplete="off" placeholder="Type a name" value="${escapeHtml(searchState.query)}" /></label>`
+    + body;
+}
+
+async function loadSearchFace() {
+  if (searchState.loading) return;
+  searchState.loading = true;
+  const sources = { modules: resolvedSpaces(), errors: {} };
+  try {
+    const viaShell = dp0Invoke("launcher_apps", {});
+    if (viaShell) sources.apps = FacesLib.launcherAppsView(await viaShell).apps;
+    else sources.errors.apps = "Apps can only be read inside the desktop shell, so apps are not searched here.";
+  } catch (error) { sources.errors.apps = `The apps on this computer could not be read: ${playCleanError(error)}`; }
+  const rawPeople = Array.isArray(state.kinPeople) ? state.kinPeople : (state.kinPeople && state.kinPeople.people) || null;
+  if (rawPeople) sources.people = FacesLib.kinPeopleView({ people: rawPeople }).people;
+  else sources.errors.people = "Your house's people list has not loaded yet, so people are not searched yet.";
+  try {
+    const list = await dp0Faces().libraryFiles("");
+    sources.files = list.items.map((item) => ({ name: item.name, isFolder: item.isFolder }));
+  } catch (error) { sources.errors.files = `Your files could not be read: ${playCleanError(error)}`; }
+  searchState.sources = sources;
+  searchState.failed = false; searchState.error = null;
+  searchState.loading = false;
+  bbRepaint("search", renderSearchFace, bindSearchFace);
+}
+
+function bindSearchFace() {
+  const box = document.getElementById("search-box");
+  box?.addEventListener("input", () => {
+    searchState.query = box.value;
+    const el = document.getElementById("page");
+    if (el) {
+      el.innerHTML = renderSearchFace();
+      bindSearchFace();
+      const again = document.getElementById("search-box");
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      dp0AfterRender("search");
+    }
+  });
+  document.querySelectorAll("[data-search-app]").forEach((btn) => btn.addEventListener("click", () => {
+    launchAllApp(btn.getAttribute("data-search-app"), btn.getAttribute("data-search-app-name"));
+  }));
+  if (!searchState.sources && !searchState.loading) loadSearchFace();
+  else if (box && !searchState.query) box.focus();
+}
+
+/* ---------------- The module picker — the first run ----------------
+ *
+ * Modules Plan Wave 2: a new member meets the picker ONCE.
+ * Begin blank and pick your rooms, take the house set in one
+ * tap, or skip and arrange later (the house set stands
+ * meanwhile). Every answer rides the arrangement file itself
+ * as `picked` (the faces.js hearts pickerBlankArrangement /
+ * pickerHouseArrangement), so the answer syncs with the
+ * arrangement and the picker never asks twice. The frame
+ * always stands: Talk, the Table, the Wall and Files, and
+ * Dù's post and the Centre, which are never rooms to pick.
+ */
+let pickerState = { arrangement: null, chosen: null, loading: false, failed: false, error: null, note: "", noteTone: "", done: false };
+
+function pickerPickableSpaces() {
+  return FacesLib.SPACES.filter((space) => space.n !== 22 && space.n !== 33 && !FacesLib.PICKER_FRAME_SPACES.includes(space.n));
+}
+
+function pickerChosenSet() {
+  if (!pickerState.chosen) {
+    pickerState.chosen = new Set(pickerPickableSpaces().map((space) => space.n));
+  }
+  return pickerState.chosen;
+}
+
+function renderPickerFace() {
+  let body = "";
+  if (!pickerState.arrangement) {
+    body = bbLoading(pickerState, "Your butterfly");
+  } else if (pickerState.done) {
+    body = `<div class="item"><div class="item-title"><span>Your butterfly stands</span></div><div class="item-meta">Your answer is saved in your arrangement, and it travels with it to your other devices. The Arrange door changes any of it, whenever you like.</div><div class="item-actions"><a class="btn small" href="#/">Go home</a><a class="btn small" href="#/arrange">Arrange my butterfly</a></div></div>`;
+  } else if (!FacesLib.pickerNeeded(pickerState.arrangement)) {
+    body = `<div class="item"><div class="item-title"><span>You have already picked</span></div><div class="item-meta">Your butterfly already stands the way you chose. The Arrange door changes any of it, whenever you like.</div><div class="item-actions"><a class="btn small" href="#/arrange">Arrange my butterfly</a><a class="btn small" href="#/">Go home</a></div></div>`;
+  } else {
+    const chosen = pickerChosenSet();
+    const rows = pickerPickableSpaces().map((space) => `
+      <div class="item"><div class="item-title"><span>${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span><span class="badge ${chosen.has(space.n) ? "ok" : "neutral"}">${chosen.has(space.n) ? "Standing" : "Quiet"}</span></div>
+      <div class="item-meta">${escapeHtml(space.line)}</div>
+      <div class="item-actions"><button class="btn small" data-picker-toggle="${space.n}">${chosen.has(space.n) ? "Quiet this room" : "Stand this room"}</button></div></div>`).join("");
+    body = `<div class="item"><div class="item-title"><span>Always standing</span></div><div class="item-meta">${escapeHtml(FacesLib.PICKER_FRAME_WORDS)}</div></div>
+      <div class="item-list">${rows}</div>
+      <div class="item"><div class="item-actions">
+        <button class="btn small" data-picker-begin="1">Begin with these picks</button>
+        <button class="btn small" data-picker-house="1">Take the house set</button>
+        <button class="btn small" data-picker-skip="1">Skip for now — arrange later</button>
+      </div><div class="item-meta">Begin with these picks stands the rooms you left standing and quiets the rest — nothing is removed, and a quiet room still opens. Take the house set stands every room as the house sets it. Skip keeps the house set standing; the picker will not ask again, and the Arrange door changes any of it whenever you like.</div></div>`;
+  }
+  return bbHead("Pick your rooms", "The first run — choose what stands on your butterfly.", FacesLib.PICKER_INTRO, pickerState) + body;
+}
+
+async function loadPickerFace() {
+  if (pickerState.loading) return;
+  pickerState.loading = true;
+  try {
+    pickerState.arrangement = await dp0Faces().arrangementRead();
+    pickerState.failed = false; pickerState.error = null;
+  } catch (error) { pickerState.failed = true; pickerState.error = playCleanError(error); }
+  pickerState.loading = false;
+  bbRepaint("picker", renderPickerFace, bindPickerFace);
+}
+
+async function pickerWrite(next, noteWords) {
+  try {
+    const saved = await dp0Faces().arrangementWrite(next);
+    pickerState.arrangement = saved;
+    window.__MACKSIE_LAYOUT__ = saved;
+    arrangementLoaded = true;
+    pickerState.done = true;
+    pickerState.note = noteWords; pickerState.noteTone = "ok";
+  } catch (error) {
+    pickerState.note = playCleanError(error); pickerState.noteTone = "err";
+  }
+  bbRepaint("picker", renderPickerFace, bindPickerFace);
+}
+
+function bindPickerFace() {
+  document.querySelectorAll("[data-picker-toggle]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = Number(btn.getAttribute("data-picker-toggle"));
+    const chosen = pickerChosenSet();
+    if (chosen.has(n)) chosen.delete(n); else chosen.add(n);
+    bbRepaint("picker", renderPickerFace, bindPickerFace);
+  }));
+  document.querySelectorAll("[data-picker-begin]").forEach((btn) => btn.addEventListener("click", () => {
+    pickerWrite(FacesLib.pickerBlankArrangement([...pickerChosenSet()]), "Your picks stand — the rooms you chose are standing, the rest sit quiet.");
+  }));
+  document.querySelectorAll("[data-picker-house]").forEach((btn) => btn.addEventListener("click", () => {
+    pickerWrite(FacesLib.pickerHouseArrangement(), "The house set stands — every room as the house sets it.");
+  }));
+  document.querySelectorAll("[data-picker-skip]").forEach((btn) => btn.addEventListener("click", () => {
+    pickerWrite(FacesLib.pickerHouseArrangement(), "Skipped — the house set stands meanwhile, and the Arrange door is there whenever you like.");
+  }));
+  if (!pickerState.arrangement && !pickerState.loading) loadPickerFace();
+}
+
 /* ---------------- Arrange my butterfly — the tinker drawer ----------------
  *
  * Modules Plan Wave 1: one labelled door, off the everyday
@@ -5864,7 +6086,7 @@ function bindWallFace() {
  * no rotation — the stack in a space turns only by hand.
  */
 const ARRANGE_FRAME = { 1: "Talk", 13: "the Table — the house's safety court", 31: "the Wall itself", 32: "Files — sync and backup" };
-let arrangeState = { arrangement: null, shelf: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false };
+let arrangeState = { arrangement: null, shelf: null, groupings: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false, confirmGroupingRemove: null };
 
 function arrangeEntry(n) {
   return FacesLib.arrangementEntry(arrangeState.arrangement || FacesLib.defaultArrangement(), n);
@@ -5910,12 +6132,58 @@ function renderArrangeFace() {
           <button class="btn small" data-arrange-pin="1">${entry.pinned ? "Unpin this space" : "Pin this space"}</button>
         </div></div>`;
     }
-    body = `${panel}<div class="item"><div class="item-actions">
+    // Wave 2: the chosen stack space's stack — the home room is
+    // the stack's first card; the member's groupings stand
+    // behind it as cards in the order below, stacked, moved and
+    // taken off by hand here, flipped by hand on the butterfly.
+    let stackPanel = "";
+    if (FacesLib.STACK_SPACES.includes(n)) {
+      const spaceGroupings = FacesLib.groupingsForSpace(arrangeState.groupings || [], n);
+      const stackedIds = entry.stack || [];
+      const stacked = stackedIds.map((id) => spaceGroupings.find((g) => g.id === id) || { id, name: id, missing: true });
+      const unstacked = spaceGroupings.filter((g) => !stackedIds.includes(g.id));
+      stackPanel = `<div class="item"><div class="item-title"><span>This space's stack</span></div>
+        <div class="item-meta">The home room is the stack's first card. Your groupings stand behind it as cards, in the order below — flipped by hand on the butterfly; nothing rotates on its own.</div>
+        ${stacked.map((g, i) => `<div class="item-actions"><span class="item-meta">Card ${i + 2}: ${escapeHtml(g.name)}${g.missing ? " (this grouping is gone — its card is skipped on the butterfly)" : ""}</span><button class="btn small" data-arrange-stack-up="${escapeHtml(g.id)}" ${i === 0 ? "disabled" : ""}>Move up</button><button class="btn small" data-arrange-unstack="${escapeHtml(g.id)}">Take off the stack</button></div>`).join("") || `<div class="item-meta">No groupings are stacked here yet.</div>`}
+        ${unstacked.map((g) => `<div class="item-actions"><span class="item-meta">${escapeHtml(g.name)} — not stacked</span><button class="btn small" data-arrange-stack-add="${escapeHtml(g.id)}">Put on the stack</button></div>`).join("")}
+      </div>`;
+    }
+    // Wave 2: the grouping manager — the member's own groupings
+    // made, renamed, re-filled and removed, over the Core's
+    // groupings roads. A grouping lives in one stack space; its
+    // card stands in that space's stack when it is stacked.
+    const groupingRows = (arrangeState.groupings || []).map((g) => `
+      <div class="item"><div class="item-title"><span>${escapeHtml(g.name)}</span><span class="badge neutral">${escapeHtml(FacesLib.GROUPING_KIND_WORDS[g.space] || "Grouping")}</span></div>
+      <div class="item-meta">Space ${g.space} · ${g.items.length} ${g.items.length === 1 ? "thing" : "things"}</div>
+      <label class="module-search"><span>NAME</span><input id="grouping-name-${escapeHtml(g.id)}" type="text" value="${escapeHtml(g.name)}" /></label>
+      <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-items-${escapeHtml(g.id)}" rows="3">${escapeHtml(g.items.join("\n"))}</textarea></label>
+      <div class="item-actions">
+        <button class="btn small" data-grouping-save="${escapeHtml(g.id)}">Save this grouping</button>
+        ${arrangeState.confirmGroupingRemove === g.id
+          ? `<button class="btn small" data-grouping-remove-yes="${escapeHtml(g.id)}">Yes — remove it</button><button class="btn small" data-grouping-remove-no="1">Keep it</button>`
+          : `<button class="btn small" data-grouping-remove="${escapeHtml(g.id)}">Remove this grouping</button>`}
+      </div></div>`).join("");
+    const groupingManager = `<h2 class="section-title">Your groupings</h2>
+      <p class="hint">${escapeHtml(FacesLib.GROUPING_INTRO)}</p>
+      ${arrangeState.groupings
+        ? `<div class="item-list">${groupingRows || `<p class="hint">No groupings yet — make the first one below.</p>`}</div>`
+        : `<p class="hint">Your groupings could not be fetched.</p>`}
+      <div class="item"><div class="item-title"><span>Make a grouping</span></div>
+      <label class="module-search"><span>NAME</span><input id="grouping-new-name" type="text" placeholder="Name this grouping" /></label>
+      <label class="module-search"><span>WHERE IT LIVES</span><select id="grouping-new-space">
+        <option value="3">Play (space 3) — a Play collection</option>
+        <option value="7">Photos (space 7) — a Photos album</option>
+        <option value="30">All-Apps (space 30) — an All-Apps group</option>
+      </select></label>
+      <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-new-items" rows="3" placeholder="One thing per line"></textarea></label>
+      <div class="item-actions"><button class="btn small" data-grouping-create="1">Make this grouping</button></div></div>`;
+    body = `${panel}${stackPanel}<div class="item"><div class="item-actions">
       <button class="btn small" data-arrange-undo="1" ${arrangeState.undo.length === 0 ? "disabled" : ""}>Undo the last change</button>
       ${arrangeState.confirmReset
         ? `<button class="btn small" data-arrange-reset-yes="1">Yes — reset to the house set</button><button class="btn small" data-arrange-reset-no="1">Keep my arrangement</button>`
         : `<button class="btn small" data-arrange-reset="1">Reset to the house set</button>`}
       </div><div class="item-meta">Reset puts the canonical 33 back, exactly as a new member gets them. Undo steps back one change at a time, this session only.</div></div>
+      ${groupingManager}
       <div class="item-list">${rows}</div>`;
   }
   return bbHead("Arrange my butterfly", "The tinker drawer — hang kits, quiet spaces, pin favorites.", FacesLib.ARRANGEMENT_INTRO, arrangeState) + body;
@@ -5932,6 +6200,12 @@ async function loadArrangeFace() {
       arrangeState.shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangeState.arrangement));
       window.__MACKSIE_KITS__ = FacesLib.kitDirectory(arrangeState.shelf.kits);
     } catch (error) { arrangeState.shelf = null; }
+    try {
+      const view = await dp0Faces().groupingsRead();
+      arrangeState.groupings = view.groupings;
+      window.__MACKSIE_GROUPING_LIST__ = view.groupings;
+      window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
+    } catch (error) { arrangeState.groupings = null; }
     arrangeState.failed = false; arrangeState.error = null;
   } catch (error) { arrangeState.failed = true; arrangeState.error = playCleanError(error); }
   arrangeState.loading = false;
@@ -5956,7 +6230,82 @@ async function arrangeWrite(next, noteWords) {
   loadArrangeFace();
 }
 
+/** One grouping write over the Core's groupings roads: the
+ *  answer replaces the standing list whole, here and in the
+ *  shell's stack state, and the Core's own refusal sentence
+ *  stands in the note when it refuses. */
+async function groupingsWrite(action, noteWords) {
+  try {
+    const view = await action();
+    arrangeState.groupings = view.groupings;
+    window.__MACKSIE_GROUPING_LIST__ = view.groupings;
+    window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
+    arrangeState.note = noteWords; arrangeState.noteTone = "ok";
+    arrangeState.confirmGroupingRemove = null;
+  } catch (error) {
+    arrangeState.note = playCleanError(error); arrangeState.noteTone = "err";
+  }
+  bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+}
+
+/** A grouping's things, from the one-per-line words in its field. */
+function groupingItemsFromText(text) {
+  return String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
 function bindArrangeFace() {
+  document.querySelectorAll("[data-arrange-stack-add]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    const stack = [...(entry.stack || []), btn.getAttribute("data-arrange-stack-add")];
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Stacked — its card stands behind the home room, flipped by hand.");
+  }));
+  document.querySelectorAll("[data-arrange-unstack]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    const stack = (entry.stack || []).filter((id) => id !== btn.getAttribute("data-arrange-unstack"));
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Taken off the stack — the grouping itself still stands below.");
+  }));
+  document.querySelectorAll("[data-arrange-stack-up]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    const stack = [...(entry.stack || [])];
+    const at = stack.indexOf(btn.getAttribute("data-arrange-stack-up"));
+    if (at > 0) { const [moved] = stack.splice(at, 1); stack.splice(at - 1, 0, moved); }
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Moved up — the stack keeps the order you give it.");
+  }));
+  document.querySelectorAll("[data-grouping-create]").forEach((btn) => btn.addEventListener("click", () => {
+    const name = (document.getElementById("grouping-new-name")?.value || "").trim();
+    if (!name) {
+      arrangeState.note = "A grouping needs a name first — type its name, then make it."; arrangeState.noteTone = "err";
+      bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+      return;
+    }
+    const space = Number(document.getElementById("grouping-new-space")?.value || 7);
+    const items = groupingItemsFromText(document.getElementById("grouping-new-items")?.value);
+    const id = FacesLib.groupingIdFor(name, arrangeState.groupings || []);
+    groupingsWrite(() => dp0Faces().groupingsSave({ id, space, name, items }), "Made — stack it from its space's panel above whenever you like.");
+  }));
+  document.querySelectorAll("[data-grouping-save]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-grouping-save");
+    const grouping = (arrangeState.groupings || []).find((g) => g.id === id);
+    if (!grouping) return;
+    const name = (document.getElementById(`grouping-name-${id}`)?.value || "").trim();
+    const items = groupingItemsFromText(document.getElementById(`grouping-items-${id}`)?.value);
+    groupingsWrite(() => dp0Faces().groupingsSave({ id, space: grouping.space, name, items }), "Saved.");
+  }));
+  document.querySelectorAll("[data-grouping-remove]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmGroupingRemove = btn.getAttribute("data-grouping-remove");
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-grouping-remove-no]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmGroupingRemove = null;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-grouping-remove-yes]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-grouping-remove-yes");
+    groupingsWrite(() => dp0Faces().groupingsRemove(id), "Removed — a stack that named it skips its card, in words.");
+  }));
   document.querySelectorAll("[data-arrange-pick]").forEach((btn) => btn.addEventListener("click", () => {
     arrangeState.selected = Number(btn.getAttribute("data-arrange-pick")) || 23;
     arrangeState.confirmReset = false;
