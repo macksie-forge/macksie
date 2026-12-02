@@ -184,6 +184,17 @@ class ButterflyHomeViewModel(
     var arrangement by mutableStateOf(com.macksie.app.arrangement.Arrangement.HOUSE)
         private set
 
+    /** WAVE 3: the device view the arrangement read answered
+     *  — the shared truth beside the effective one, and
+     *  whether this phone's own copy stands. The grid and
+     *  the list draw [arrangement], which IS the view's
+     *  effective truth; the Centre's note reads the standing
+     *  from here and tells it true. Null until a road
+     *  answers (and forever, when no road is wired): no
+     *  copy is claimed before one is read. */
+    var arrangementDeviceView by mutableStateOf<com.macksie.app.arrangement.ArrangementDeviceView?>(null)
+        private set
+
     /** The kit directory the drawing reads (kit id -> the
      *  kit's name), from the Wall shelf. A kit the directory
      *  does not know hangs nothing. */
@@ -220,8 +231,9 @@ class ButterflyHomeViewModel(
         val arrangementRoad = arrangementRepo
         if (arrangementRoad != null) {
             viewModelScope.launch {
-                runCatching { arrangementRoad.arrangement() }.getOrNull()?.let {
-                    arrangement = it
+                runCatching { arrangementRoad.deviceView() }.getOrNull()?.let { view ->
+                    arrangementDeviceView = view
+                    arrangement = view.effective
                 }
             }
         }
@@ -1918,7 +1930,9 @@ private fun CentrePanel(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            com.macksie.app.arrangement.ArrangementWords.MADE_ON_DESKTOP_LINE,
+            com.macksie.app.arrangement.ArrangementWords.arrangementNote(
+                vm.arrangementDeviceView?.copyStands == true,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = VioletPale,
         )

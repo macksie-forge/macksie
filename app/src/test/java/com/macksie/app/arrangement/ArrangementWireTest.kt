@@ -145,6 +145,178 @@ class ArrangementWireTest {
         assertTrue(house.spaces.isEmpty())
     }
 
+    // ---- Wave 3: this phone's own copy ----
+
+    @Test
+    fun thePhoneDerivesItsDeviceKeyTheCoresOwnWay() {
+        // device_id_for_key: "dev-" + first 12 hex of the
+        // SHA-256 of the public key string, as the Core
+        // recorded it. The vector below is that derivation
+        // for the lab key string, computed from the Core's
+        // own formula.
+        assertEquals("dev-2a35d45b28eb", PhoneDeviceKey.derive("lab-phone-key"))
+        assertEquals("dev-ced378fa59a4", PhoneDeviceKey.derive("MacksieLabPhoneKey"))
+        // No key held — not joined — derives no key at all:
+        // the read then carries no key, the shared truth.
+        assertNull(PhoneDeviceKey.derive(null))
+        assertNull(PhoneDeviceKey.derive(""))
+        assertNull(PhoneDeviceKey.derive("   "))
+    }
+
+    @Test
+    fun parsesTheDeviceViewWithACopyStanding() {
+        val answer = JSONObject(
+            """{"arrangement":{"version":1,"spaces":{"3":{"pinned":true},"14":{"kit":"road"}}},
+                "shared":{"version":1,"spaces":{"1":{"pinned":true},"14":{"kit":"road"}}},
+                "device":{"key":"dev-labphone01","copy":{"version":1,"spaces":{"3":{"pinned":true}}}}}""",
+        )
+        val view = ArrangementWire.parseDeviceView(answer)
+        assertEquals("dev-labphone01", view.deviceKey)
+        assertTrue(view.copyStands)
+        assertTrue(view.effective.entry(3).pinned)
+        assertTrue(view.effective.entry(1).isDefault)
+        assertTrue(view.shared.entry(1).pinned)
+        assertFalse(view.shared.entry(3).pinned)
+        assertEquals("road", view.effective.entry(14).kit)
+        assertTrue(view.copy!!.entry(3).pinned)
+    }
+
+    @Test
+    fun parsesTheDeviceViewWithNoCopyStanding() {
+        val answer = JSONObject(
+            """{"arrangement":{"version":1,"spaces":{"1":{"pinned":true}}},
+                "shared":{"version":1,"spaces":{"1":{"pinned":true}}},
+                "device":{"key":"dev-labphone01","copy":null}}""",
+        )
+        val view = ArrangementWire.parseDeviceView(answer)
+        assertEquals("dev-labphone01", view.deviceKey)
+        assertFalse(view.copyStands)
+        assertNull(view.copy)
+        assertEquals(view.shared.spaces, view.effective.spaces)
+        assertEquals(view.shared.version, view.effective.version)
+    }
+
+    @Test
+    fun anEmptyCopyStillStands() {
+        val answer = JSONObject(
+            """{"arrangement":{"version":1,"spaces":{}},
+                "shared":{"version":1,"spaces":{}},
+                "device":{"key":"dev-labphone01","copy":{"version":1,"spaces":{}}}}""",
+        )
+        val view = ArrangementWire.parseDeviceView(answer)
+        assertTrue(view.copyStands)
+    }
+
+    @Test
+    fun aPlainSharedAnswerShapesToNoCopyStanding() {
+        // The pre-Wave-3 shape — and the not-joined read,
+        // which carries no key: effective IS shared, exactly
+        // as the phone has always drawn.
+        val view = ArrangementWire.parseDeviceView(
+            JSONObject("""{"arrangement":{"version":1,"spaces":{"1":{"pinned":true}}}}"""),
+        )
+        assertNull(view.deviceKey)
+        assertFalse(view.copyStands)
+        assertEquals(view.shared.spaces, view.effective.spaces)
+        assertTrue(view.effective.entry(1).pinned)
+    }
+
+    @Test
+    fun whenACopyStandsTheDrawingDrawsTheEffectiveTruth() {
+        // Shared pins space 1 and quiets space 21; the copy
+        // un-arranges space 1 (back to the house look),
+        // un-quiets nothing, and pins space 3 instead. The
+        // Core's effective answer carries that truth; the
+        // drawing shapes it through the same resolve as ever.
+        val view = ArrangementWire.parseDeviceView(
+            JSONObject(
+                """{"arrangement":{"version":1,"spaces":{"21":{"quiet":true},"3":{"pinned":true}}},
+                    "shared":{"version":1,"spaces":{"1":{"pinned":true},"21":{"quiet":true}}},
+                    "device":{"key":"dev-labphone01","copy":{"version":1,"spaces":{"3":{"pinned":true}}}}}""",
+            ),
+        )
+        val resolved = ArrangementResolve.resolve(view.effective, canonical, kits)
+        val one = resolved.first { it.n == 1 }
+        assertFalse(one.pinned)
+        assertFalse(one.quiet)
+        assertNull(one.kitName)
+        assertTrue(resolved.first { it.n == 3 }.pinned)
+        assertTrue(resolved.first { it.n == 21 }.quiet)
+        assertEquals(
+            listOf(3),
+            ArrangementResolve.pinnedRow(resolved).map { it.n },
+        )
+        // And the shared truth, drawn alone, still pins 1:
+        val sharedResolved = ArrangementResolve.resolve(view.shared, canonical, kits)
+        assertEquals(
+            listOf(1),
+            ArrangementResolve.pinnedRow(sharedResolved).map { it.n },
+        )
+    }
+
+    @Test
+    fun whenNoCopyStandsTheDrawingIsTodaysExactDrawing() {
+        val sharedJson =
+            """{"version":1,"spaces":{"14":{"kit":"road"},"21":{"quiet":true},"1":{"pinned":true}}}"""
+        val view = ArrangementWire.parseDeviceView(
+            JSONObject(
+                """{"arrangement":$sharedJson,"shared":$sharedJson,
+                    "device":{"key":"dev-labphone01","copy":null}}""",
+            ),
+        )
+        val viaView = ArrangementResolve.resolve(view.effective, canonical, kits)
+        val viaShared = ArrangementResolve.resolve(
+            ArrangementWire.parse(JSONObject("""{"arrangement":$sharedJson}""")),
+            canonical,
+            kits,
+        )
+        assertEquals(viaShared, viaView)
+    }
+
+    @Test
+    fun theFakeDeviceViewStandsInTheRoadsOwnShape() = runBlocking {
+        val fake = FakeArrangementRepository(
+            FakeArrangementRepository.FIXTURE,
+            FakeArrangementRepository.COPY_VIEW,
+        )
+        val view = fake.deviceView()
+        assertTrue(view.copyStands)
+        assertEquals("dev-labphone01", view.deviceKey)
+        assertTrue(view.shared.entry(1).pinned)
+        assertTrue(view.effective.entry(3).pinned)
+        assertTrue(view.effective.entry(1).isDefault)
+        // arrangement() IS the effective truth, so every
+        // existing drawing hand draws the copy's truth.
+        assertEquals(view.effective, fake.arrangement())
+        // And a fake with no view stands exactly as before.
+        val plain = FakeArrangementRepository()
+        assertFalse(plain.deviceView().copyStands)
+        assertEquals(plain.arrangement(), plain.deviceView().effective)
+    }
+
+    @Test
+    fun theCopyWordsStandWhole() {
+        assertEquals(
+            "This phone has its own copy of your butterfly.",
+            ArrangementWords.PHONE_COPY_LINE,
+        )
+        assertEquals(
+            ArrangementWords.MADE_ON_DESKTOP_LINE,
+            ArrangementWords.arrangementNote(copyStands = false),
+        )
+        assertEquals(
+            ArrangementWords.MADE_ON_DESKTOP_COPY_LINE,
+            ArrangementWords.arrangementNote(copyStands = true),
+        )
+        // The copy note still tells the making truth — the
+        // copy was made on a desktop — and names the copy.
+        assertTrue(ArrangementWords.MADE_ON_DESKTOP_COPY_LINE.contains("Arrange my butterfly"))
+        assertTrue(ArrangementWords.MADE_ON_DESKTOP_COPY_LINE.contains(ArrangementWords.PHONE_COPY_LINE.removeSuffix(".")))
+        assertTrue(ArrangementWords.MADE_ON_DESKTOP_COPY_LINE.contains("this phone draws that copy"))
+        // The shared note never claims a copy.
+        assertFalse(ArrangementWords.MADE_ON_DESKTOP_LINE.contains("own copy"))
+    }
+
     @Test
     fun theWordsStandWhole() {
         assertEquals(
