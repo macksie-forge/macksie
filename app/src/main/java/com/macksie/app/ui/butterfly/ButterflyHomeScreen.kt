@@ -881,6 +881,7 @@ fun ButterflyHomeScreen() {
         com.macksie.app.ui.library.PhotosScreen(
             libraryRepository = app.libraryRepository,
             onBack = { atPhotos = false },
+            familyMode = vm.isKid,
         )
         return
     }
@@ -1638,6 +1639,16 @@ fun ButterflyHomeScreen() {
                         Button(onClick = { atRoom = PublicRoom.CHARTER }) { Text("\u2625 THE CHARTER") }
                     } else {
                         Button(onClick = { atRoom = PublicRoom.PLAZA }) { Text("\u2b21 THE PLAZA") }
+                        Spacer(Modifier.height(12.dp))
+                        // The Plaza's picture wall stands on
+                        // the grown-up branch of space 12: the
+                        // owner's published pictures, fed by
+                        // the Core's wall roads. The kid branch
+                        // above is the Charter door alone — this
+                        // panel never stands for a kid.
+                        com.macksie.app.ui.library.PlazaWallPanel(
+                            libraryRepository = app.libraryRepository,
+                        )
                     }
                 }
                 if (module == 14) {

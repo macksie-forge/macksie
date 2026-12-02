@@ -45,6 +45,8 @@ import com.macksie.app.library.LibraryAlbum
 import com.macksie.app.library.LibraryEntry
 import com.macksie.app.library.LibraryRepository
 import com.macksie.app.library.LibraryWords
+import com.macksie.app.library.PlazaEntry
+import com.macksie.app.library.PlazaWords
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
@@ -68,6 +70,7 @@ private enum class PhotosFace { WALL, ALBUMS, ADD }
 fun PhotosScreen(
     libraryRepository: LibraryRepository,
     onBack: () -> Unit,
+    familyMode: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -140,6 +143,7 @@ fun PhotosScreen(
                 repository = libraryRepository,
                 entry = picked,
                 albums = albums,
+                familyMode = familyMode,
                 onClose = { chosen = null },
                 onLabels = { labels ->
                     scope.launch {
@@ -414,6 +418,7 @@ private fun PhotoDetail(
     repository: LibraryRepository,
     entry: LibraryEntry,
     albums: List<LibraryAlbum>,
+    familyMode: Boolean = false,
     onClose: () -> Unit,
     onLabels: (List<String>) -> Unit,
     onAlbumAdd: (LibraryAlbum) -> Unit,
@@ -450,6 +455,11 @@ private fun PhotoDetail(
                 color = VioletPale,
             )
         }
+        if (!familyMode) {
+            item {
+                PlazaPublishAct(repository = repository, entry = entry)
+            }
+        }
         item {
             var labelText by remember(entry.path) { mutableStateOf(entry.labels.joinToString(", ")) }
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -484,6 +494,102 @@ private fun PhotoDetail(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The Plaza publish act on one picture's face (space 12):
+ * its standing comes from the wall read itself — a published
+ * picture wears the On your Plaza badge and the taking-down
+ * act; an unpublished one wears the putting-up act. A kind
+ * the strip cannot cover (HEIC, HEIF, WebP, GIF, known from
+ * the picture's ending as the music face knows WMA) carries
+ * the Core's unstrippable sentence up front, in place of the
+ * act. Any refusal the Core answers lands WHOLE under the
+ * picture where the act was tried — the sentence stands,
+ * nothing is hidden. This act is never composed for a family
+ * account: the caller leaves it out whole (the vanishing
+ * fuse), and the Core refuses regardless.
+ */
+@Composable
+private fun PlazaPublishAct(
+    repository: LibraryRepository,
+    entry: LibraryEntry,
+) {
+    val scope = rememberCoroutineScope()
+    var standing by remember(entry.path) { mutableStateOf<PlazaEntry?>(null) }
+    var loaded by remember(entry.path) { mutableStateOf(false) }
+    var busy by remember(entry.path) { mutableStateOf(false) }
+    var spoken by remember(entry.path) { mutableStateOf<String?>(null) }
+
+    fun loadWall() {
+        scope.launch {
+            runCatching { repository.plazaWall() }
+                .onSuccess { wall -> standing = wall.entryForPath(entry.path); loaded = true }
+                .onFailure { spoken = it.message; loaded = true }
+        }
+    }
+    LaunchedEffect(entry.path) { loadWall() }
+
+    TabletPanel(modifier = Modifier.fillMaxWidth()) {
+        Text("THE PLAZA", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+        Spacer(Modifier.height(6.dp))
+        val unstrippable = PlazaWords.unstrippableWords(entry.name.ifBlank { entry.path })
+        when {
+            standing != null -> {
+                Text(
+                    PlazaWords.PUBLISHED_BADGE,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = GoldBright,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            runCatching { repository.unpublish(entry.path) }.fold(
+                                onSuccess = {
+                                    standing = null
+                                    spoken = "${entry.name} is off your Plaza. It is private again."
+                                },
+                                onFailure = { spoken = it.message },
+                            )
+                            busy = false
+                        }
+                    },
+                ) { Text(PlazaWords.TAKE_WORDS.uppercase()) }
+            }
+            unstrippable != null -> {
+                Text(
+                    unstrippable,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VioletPale,
+                )
+            }
+            else -> {
+                Button(
+                    enabled = !busy && loaded,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            runCatching { repository.publish(entry.path) }.fold(
+                                onSuccess = { published ->
+                                    standing = published
+                                    spoken = "${entry.name} stands on your Plaza."
+                                },
+                                onFailure = { spoken = it.message },
+                            )
+                            busy = false
+                        }
+                    },
+                ) { Text(PlazaWords.PUT_WORDS.uppercase()) }
+            }
+        }
+        spoken?.let { words ->
+            Spacer(Modifier.height(8.dp))
+            Text(words, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
     }
 }
