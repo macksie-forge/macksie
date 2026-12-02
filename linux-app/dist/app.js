@@ -1694,7 +1694,9 @@ function hydratePlayMedia() {
     }
     const token = dp0.session ? dp0.session.accessToken() : null;
     if (!token) return;
-    dp0Invoke("session_binary_request", { method: "GET", path: PlayLib.mediaPath(entryId), body: null, token })
+    const artRequest = dp0Invoke("session_binary_request", { method: "GET", path: PlayLib.mediaPath(entryId), body: null, token });
+    if (!artRequest) return; // no shell here — the named tile stands
+    artRequest
       .then((response) => {
         if (!response || !Array.isArray(response.bytes)) return;
         const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/png" }));
@@ -1921,7 +1923,9 @@ function hydratePlazaWallMedia() {
     }
     const token = dp0.session ? dp0.session.accessToken() : null;
     if (!token) return;
-    dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.plazaBytesPath(id), body: null, token })
+    const plazaRequest = dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.plazaBytesPath(id), body: null, token });
+    if (!plazaRequest) return; // no shell here — the named frame stands
+    plazaRequest
       .then((response) => {
         if (!response || !Array.isArray(response.bytes)) return;
         const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/jpeg" }));
@@ -3739,7 +3743,9 @@ function hydrateLibraryMedia() {
     }
     const token = dp0.session ? dp0.session.accessToken() : null;
     if (!token) return;
-    dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.libraryBytesPath("pictures", relPath), body: null, token })
+    const thumbRequest = dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.libraryBytesPath("pictures", relPath), body: null, token });
+    if (!thumbRequest) return; // no shell here — the named frame stands
+    thumbRequest
       .then((response) => {
         if (!response || !Array.isArray(response.bytes)) return;
         const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/jpeg" }));
