@@ -785,11 +785,20 @@ function pickerInviteHtml() {
  * parent-set quiet/pins still draw. */
 let arrangementLoaded = false;
 let arrangementLoading = false;
+/* Wave 3: this desk's arrangement standing — the shared
+ * arrangement, this desk's copy (differences only) when one
+ * stands, and the effective arrangement this desk draws.
+ * The grid and home always draw the EFFECTIVE arrangement
+ * (__MACKSIE_LAYOUT__), so a desk with its own copy draws
+ * its own truth while every other surface is untouched. */
+let deskArrangement = null;
 async function ensureArrangementLoaded() {
   if (arrangementLoaded || arrangementLoading) return;
   arrangementLoading = true;
   try {
-    const arrangement = await dp0Faces().arrangementRead();
+    const desk = await dp0Faces().arrangementDeskRead();
+    deskArrangement = desk;
+    const arrangement = desk.effective;
     window.__MACKSIE_LAYOUT__ = arrangement;
     try {
       const shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangement));
@@ -3676,6 +3685,20 @@ function dp0Faces() {
       return dp0.session.authedRequest(method, path, body);
     },
     rawRequest: dp0SessionRawRequest,
+    /* Wave 3: this desk's key for its per-device arrangement
+     * copy — the session's joined device id when this desk
+     * has joined (the identity the Core itself handed out at
+     * the join), else this computer's name from the shell
+     * bridge. Outside the shell there is no name to give,
+     * and the desk simply follows the shared arrangement. */
+    deviceKey: async () => {
+      const member = dp0.session && dp0.session.member ? dp0.session.member() : null;
+      if (member && member.joined && member.deviceId) return member.deviceId;
+      try {
+        const name = await (dp0Invoke("device_name") ?? Promise.resolve(null));
+        return name || null;
+      } catch (error) { return null; }
+    },
   });
 }
 
@@ -6178,9 +6201,21 @@ async function loadPickerFace() {
 
 async function pickerWrite(next, noteWords) {
   try {
+    // Wave 3: a picker's answer rewrites the shared
+    // arrangement whole — any per-device copies standing in
+    // it ride through untouched, as they do in every
+    // whole-file write the faces shape.
+    if (pickerState.arrangement && pickerState.arrangement.devices) next.devices = pickerState.arrangement.devices;
     const saved = await dp0Faces().arrangementWrite(next);
     pickerState.arrangement = saved;
     window.__MACKSIE_LAYOUT__ = saved;
+    // And this desk still draws its own effective truth
+    // when it keeps a copy of its own.
+    try {
+      const desk = await dp0Faces().arrangementDeskRead();
+      deskArrangement = desk;
+      window.__MACKSIE_LAYOUT__ = desk.effective;
+    } catch (error) { /* the shared answer stands */ }
     arrangementLoaded = true;
     pickerState.done = true;
     pickerState.note = noteWords; pickerState.noteTone = "ok";
@@ -6221,9 +6256,17 @@ function bindPickerFace() {
  * arrangements, written back whole; Reset restores the house
  * set through the Core's reset road. No counts, no follows,
  * no rotation — the stack in a space turns only by hand.
+ *
+ * Wave 3: the This desk section at the top — this desk may
+ * keep its OWN copy of the butterfly (the plan's opt-in
+ * per-device copies). While a copy stands, every act here
+ * edits the copy (arrangeSaveTruth routes the write to the
+ * device road, as differences from the shared truth) and
+ * the standing line says so; while none stands, the acts
+ * edit the shared arrangement, as they always have.
  */
 const ARRANGE_FRAME = { 1: "Talk", 13: "the Table — the house's safety court", 31: "the Wall itself", 32: "Files — sync and backup" };
-let arrangeState = { arrangement: null, shelf: null, groupings: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false, confirmGroupingRemove: null };
+let arrangeState = { arrangement: null, desk: null, shelf: null, groupings: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false, confirmGroupingRemove: null, confirmDeskDrop: false };
 
 function arrangeEntry(n) {
   return FacesLib.arrangementEntry(arrangeState.arrangement || FacesLib.defaultArrangement(), n);
@@ -6314,7 +6357,25 @@ function renderArrangeFace() {
       </select></label>
       <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-new-items" rows="3" placeholder="One thing per line"></textarea></label>
       <div class="item-actions"><button class="btn small" data-grouping-create="1">Make this grouping</button></div></div>`;
-    body = `${panel}${stackPanel}<div class="item"><div class="item-actions">
+    // Wave 3: the This desk section — which truth this desk
+    // lives under, which truth the acts below are editing
+    // (a standing line, never ambiguous), and the acts to
+    // give this desk its own copy or drop it again.
+    const desk = arrangeState.desk;
+    const deskActs = desk && desk.copy
+      ? (arrangeState.confirmDeskDrop
+        ? `<button class="btn small" data-arrange-desk-drop-yes="1">Yes — drop this desk's copy</button><button class="btn small" data-arrange-desk-drop-no="1">Keep this desk's copy</button>`
+        : `<button class="btn small" data-arrange-desk-drop="1">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_DROP_WORDS)}</button>`)
+      : desk && desk.key
+        ? `<button class="btn small" data-arrange-desk-make="1">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_MAKE_WORDS)}</button>`
+        : "";
+    const deskSection = `<div class="item"><div class="item-title"><span>This desk</span>${desk && desk.copy ? `<span class="badge warn">Own copy</span>` : `<span class="badge neutral">Shared</span>`}</div>
+      <div class="item-meta">${escapeHtml(FacesLib.deskStandingWords(desk))}</div>
+      <div class="item-meta">${escapeHtml(FacesLib.arrangeTruthWords(desk))}</div>
+      ${deskActs ? `<div class="item-actions">${deskActs}</div>` : ""}
+      ${desk && !desk.key ? `<div class="item-meta">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_NONAME_WORDS)}</div>` : ""}
+    </div>`;
+    body = `${deskSection}${panel}${stackPanel}<div class="item"><div class="item-actions">
       <button class="btn small" data-arrange-undo="1" ${arrangeState.undo.length === 0 ? "disabled" : ""}>Undo the last change</button>
       ${arrangeState.confirmReset
         ? `<button class="btn small" data-arrange-reset-yes="1">Yes — reset to the house set</button><button class="btn small" data-arrange-reset-no="1">Keep my arrangement</button>`
@@ -6330,8 +6391,16 @@ async function loadArrangeFace() {
   if (arrangeState.loading) return;
   arrangeState.loading = true;
   try {
-    arrangeState.arrangement = await dp0Faces().arrangementRead();
-    window.__MACKSIE_LAYOUT__ = arrangeState.arrangement;
+    // Wave 3: the face edits THIS desk's truth — the
+    // effective arrangement when this desk keeps its own
+    // copy, the shared arrangement when it follows it. The
+    // desk view rides along so the face can always say
+    // which truth it is editing, and writes route by it.
+    const desk = await dp0Faces().arrangementDeskRead();
+    arrangeState.desk = desk;
+    deskArrangement = desk;
+    arrangeState.arrangement = desk.effective;
+    window.__MACKSIE_LAYOUT__ = desk.effective;
     arrangementLoaded = true;
     let degraded = false;
     try {
@@ -6350,10 +6419,33 @@ async function loadArrangeFace() {
   bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
 }
 
+/** Save one edited truth through the road that owns it:
+ *  when this desk keeps its own copy, the edit lands in
+ *  the copy (as its differences from the shared truth);
+ *  when it follows the shared arrangement, the edit is a
+ *  shared whole-file write, exactly as before Wave 3.
+ *  Answers the truth the face now stands on — this desk's
+ *  effective arrangement, either way. */
+async function arrangeSaveTruth(next) {
+  if (arrangeState.desk && arrangeState.desk.copy) {
+    const desk = await dp0Faces().arrangementDeskWrite(arrangeState.desk.shared, next);
+    arrangeState.desk = desk;
+    deskArrangement = desk;
+    return desk.effective;
+  }
+  const saved = await dp0Faces().arrangementWrite(next);
+  if (arrangeState.desk) {
+    arrangeState.desk.shared = saved;
+    arrangeState.desk.effective = saved;
+    deskArrangement = arrangeState.desk;
+  }
+  return saved;
+}
+
 async function arrangeWrite(next, noteWords) {
   const previous = arrangeState.arrangement;
   try {
-    const saved = await dp0Faces().arrangementWrite(next);
+    const saved = await arrangeSaveTruth(next);
     arrangeState.undo.push(previous);
     if (arrangeState.undo.length > 50) arrangeState.undo.shift();
     arrangeState.arrangement = saved;
@@ -6473,7 +6565,7 @@ function bindArrangeFace() {
     const previous = arrangeState.undo.pop();
     if (!previous) return;
     try {
-      const saved = await dp0Faces().arrangementWrite(previous);
+      const saved = await arrangeSaveTruth(previous);
       arrangeState.arrangement = saved;
       window.__MACKSIE_LAYOUT__ = saved;
       arrangeState.note = "Undone."; arrangeState.noteTone = "ok";
@@ -6497,8 +6589,50 @@ function bindArrangeFace() {
       arrangeState.undo.push(previous);
       arrangeState.arrangement = saved;
       window.__MACKSIE_LAYOUT__ = saved;
+      // Reset puts the member's whole file down — this
+      // desk's copy goes with it, and the desk follows the
+      // shared butterfly again. The reload below re-reads
+      // the desk's standing from the Core.
+      arrangeState.desk = null;
+      deskArrangement = null;
       arrangeState.note = "Reset to the house set — the canonical 33 stand again."; arrangeState.noteTone = "ok";
       arrangeState.confirmReset = false;
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  document.querySelectorAll("[data-arrange-desk-make]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      const desk = await dp0Faces().arrangementDeskMake();
+      arrangeState.desk = desk;
+      deskArrangement = desk;
+      arrangeState.arrangement = desk.effective;
+      window.__MACKSIE_LAYOUT__ = desk.effective;
+      arrangeState.note = "This desk has its own copy now — what you arrange here stays on this desk, and your other devices keep your butterfly as it is."; arrangeState.noteTone = "ok";
+      arrangeState.confirmDeskDrop = false;
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  document.querySelectorAll("[data-arrange-desk-drop]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmDeskDrop = true;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-desk-drop-no]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmDeskDrop = false;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-desk-drop-yes]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      const desk = await dp0Faces().arrangementDeskDrop();
+      arrangeState.desk = desk;
+      deskArrangement = desk;
+      arrangeState.arrangement = desk.effective;
+      window.__MACKSIE_LAYOUT__ = desk.effective;
+      arrangeState.note = "Dropped — this desk follows your butterfly again, the same on every device."; arrangeState.noteTone = "ok";
+      arrangeState.confirmDeskDrop = false;
       arrangeState.shelf = null;
     } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
     bbRepaint("arrange", renderArrangeFace, bindArrangeFace);

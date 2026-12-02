@@ -1164,6 +1164,120 @@ test("plaza refusals: the Core's unstrippable sentence is carried whole, and kno
   assert.equal(jpeg.unstrippableWords, null);
 });
 
+/* ---- Modules Plan Wave 3: per-device copies ---- */
+
+test("wave 3: the desk view shapes the Core's device answer — shared, copy, effective", () => {
+  const view = Faces.deviceArrangementView({
+    arrangement: { version: 1, spaces: { "4": { quiet: true }, "9": { pinned: true } }, devices: {} },
+    shared: { version: 1, spaces: { "4": { quiet: true } }, devices: {} },
+    device: { key: "lab-desk", copy: { version: 1, spaces: { "9": { pinned: true } }, devices: {} } },
+  });
+  assert.equal(view.key, "lab-desk");
+  assert.deepEqual(view.copy.spaces, { 9: { pinned: true } });
+  assert.deepEqual(view.shared.spaces, { 4: { quiet: true } });
+  assert.deepEqual(view.effective.spaces, { 4: { quiet: true }, 9: { pinned: true } });
+  const noCopy = Faces.deviceArrangementView({
+    arrangement: { version: 1, spaces: {}, devices: {} },
+    shared: { version: 1, spaces: {}, devices: {} },
+    device: { key: "lab-desk", copy: null },
+  });
+  assert.equal(noCopy.copy, null);
+});
+
+test("wave 3: the standing words say which truth this desk lives under, and which truth Arrange edits", () => {
+  assert.equal(Faces.ARRANGEMENT_DEVICE_FOLLOW_WORDS, "This desk follows your butterfly, the same on every device.");
+  assert.equal(Faces.ARRANGEMENT_DEVICE_COPY_WORDS, "This desk has its own copy of your butterfly.");
+  assert.equal(Faces.deskStandingWords({ key: "lab-desk", copy: null }), Faces.ARRANGEMENT_DEVICE_FOLLOW_WORDS);
+  assert.equal(Faces.deskStandingWords({ key: "lab-desk", copy: { version: 1, spaces: {}, devices: {} } }), Faces.ARRANGEMENT_DEVICE_COPY_WORDS);
+  assert.equal(Faces.arrangeTruthWords({ key: "lab-desk", copy: null }), Faces.ARRANGEMENT_TRUTH_SHARED_WORDS);
+  assert.equal(Faces.arrangeTruthWords({ key: "lab-desk", copy: { version: 1, spaces: {}, devices: {} } }), Faces.ARRANGEMENT_TRUTH_COPY_WORDS);
+  assert.equal(Faces.ARRANGEMENT_DEVICE_MAKE_WORDS, "Give this desk its own copy");
+  assert.equal(Faces.ARRANGEMENT_DEVICE_DROP_WORDS, "Drop this desk's copy — follow my butterfly again");
+});
+
+test("wave 3: effective-layout resolution draws the desk's truth through the same resolveSpaces", () => {
+  const view = Faces.deviceArrangementView({
+    arrangement: { version: 1, spaces: { "4": { quiet: true }, "9": { pinned: true } }, devices: {} },
+    shared: { version: 1, spaces: { "4": { quiet: true } }, devices: {} },
+    device: { key: "lab-desk", copy: { version: 1, spaces: { "9": { pinned: true } }, devices: {} } },
+  });
+  const resolved = Faces.resolveSpaces(view.effective, WAVE1_KITS);
+  assert.equal(resolved.find((s) => s.n === 9).pinned, true, "the copy's pin draws on this desk");
+  assert.equal(resolved.find((s) => s.n === 4).quiet, true, "the shared quiet stands under the copy");
+  const sharedResolved = Faces.resolveSpaces(view.shared, WAVE1_KITS);
+  assert.equal(sharedResolved.find((s) => s.n === 9).pinned, false, "the shared truth has no pin to draw");
+});
+
+test("wave 3: a copy save carries only the differences — including the explicit default override", () => {
+  const shared = { version: 1, spaces: { "4": { quiet: true }, "9": { pinned: true } }, devices: {} };
+  // The member, editing this desk's effective truth, unquiets
+  // 4 (back to the house default), unpins 9 (likewise), and
+  // pins 3. Only those three spaces are differences; 9's and
+  // 4's overrides ride as explicit empty entries.
+  const effective = { version: 1, spaces: { "3": { pinned: true } }, devices: {} };
+  const copy = Faces.deviceCopyFromEffective(shared, effective);
+  assert.deepEqual(copy, { version: 1, spaces: { "3": { pinned: true }, "4": {}, "9": {} }, devices: {} });
+  // No change at all: no differences.
+  assert.deepEqual(Faces.deviceCopyFromEffective(shared, shared), { version: 1, spaces: {}, devices: {} });
+});
+
+test("wave 3: the desk transports ride the device roads with this desk's key", async () => {
+  const calls = [];
+  const faces = Faces.createFaces({
+    authedRequest: async (method, path, body) => {
+      calls.push({ method, path, body });
+      if (method === "GET") {
+        return {
+          arrangement: { version: 1, spaces: { "9": { pinned: true } }, devices: {} },
+          shared: { version: 1, spaces: {}, devices: {} },
+          device: { key: "lab-desk", copy: { version: 1, spaces: { "9": { pinned: true } }, devices: {} } },
+        };
+      }
+      return {
+        arrangement: { version: 1, spaces: {}, devices: {} },
+        shared: { version: 1, spaces: {}, devices: {} },
+        device: { key: "lab-desk", copy: null },
+      };
+    },
+    rawRequest: async () => { throw new Error("not used"); },
+    deviceKey: () => "lab-desk",
+  });
+  const read = await faces.arrangementDeskRead();
+  assert.equal(read.key, "lab-desk");
+  assert.equal(read.copy.spaces[9].pinned, true);
+  await faces.arrangementDeskMake();
+  await faces.arrangementDeskWrite({ version: 1, spaces: {}, devices: {} }, { version: 1, spaces: { "9": { pinned: true } }, devices: {} });
+  await faces.arrangementDeskDrop();
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    "GET /api/v1/arrangement?device=lab-desk",
+    "POST /api/v1/arrangement/device",
+    "POST /api/v1/arrangement/device",
+    "POST /api/v1/arrangement/device/drop",
+  ]);
+  assert.deepEqual(calls[1].body, { device: "lab-desk", arrangement: { version: 1, spaces: {}, devices: {} } });
+  assert.deepEqual(calls[2].body, { device: "lab-desk", arrangement: { version: 1, spaces: { "9": { pinned: true } }, devices: {} } });
+  assert.deepEqual(calls[3].body, { device: "lab-desk" });
+});
+
+test("wave 3: with no device key the desk reads the shared arrangement and copy acts refuse in words", async () => {
+  const calls = [];
+  const faces = Faces.createFaces({
+    authedRequest: async (method, path, body) => {
+      calls.push({ method, path, body });
+      return { arrangement: { version: 1, spaces: { "4": { quiet: true } }, devices: {} } };
+    },
+    rawRequest: async () => { throw new Error("not used"); },
+    deviceKey: () => null,
+  });
+  const read = await faces.arrangementDeskRead();
+  assert.equal(read.key, null);
+  assert.equal(read.copy, null);
+  assert.deepEqual(read.effective.spaces, { 4: { quiet: true } });
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["GET /api/v1/arrangement"]);
+  await assert.rejects(() => faces.arrangementDeskMake(), /cannot be named here/);
+  await assert.rejects(() => faces.arrangementDeskDrop(), /cannot be named here/);
+});
+
 /* ---- the load gate (stability sweep, 2026-12-02) ---- */
 
 test("loadGate: a face with no data and no failure loads freely", () => {

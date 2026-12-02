@@ -1527,6 +1527,38 @@ function createFaces(deps) {
       return arrangementView(answer);
     },
 
+    /* Modules Plan Wave 3 — this desk's own copy of the
+     * arrangement. The desk's key comes from the injected
+     * deviceKey: the session's joined device id when this
+     * desk has joined, else this computer's name from the
+     * shell bridge. No key, no copy: the desk reads the
+     * shared arrangement, exactly as before Wave 3. */
+    async arrangementDeskRead() {
+      const key = deps.deviceKey ? await deps.deviceKey() : null;
+      if (!key) {
+        const shared = arrangementView(await authedRequest("GET", "/api/v1/arrangement", null));
+        return { key: null, shared, copy: null, effective: shared };
+      }
+      return deviceArrangementView(await authedRequest("GET", `/api/v1/arrangement?device=${encodeURIComponent(key)}`, null));
+    },
+    async arrangementDeskMake() {
+      const key = deps.deviceKey ? await deps.deviceKey() : null;
+      if (!key) throw new Error(ARRANGEMENT_DEVICE_NONAME_WORDS);
+      const answer = await authedRequest("POST", "/api/v1/arrangement/device", { device: key, arrangement: defaultArrangement() });
+      return deviceArrangementView(answer);
+    },
+    async arrangementDeskWrite(shared, effective) {
+      const key = deps.deviceKey ? await deps.deviceKey() : null;
+      if (!key) throw new Error(ARRANGEMENT_DEVICE_NONAME_WORDS);
+      const answer = await authedRequest("POST", "/api/v1/arrangement/device", { device: key, arrangement: deviceCopyFromEffective(shared, effective) });
+      return deviceArrangementView(answer);
+    },
+    async arrangementDeskDrop() {
+      const key = deps.deviceKey ? await deps.deviceKey() : null;
+      if (!key) throw new Error(ARRANGEMENT_DEVICE_NONAME_WORDS);
+      return deviceArrangementView(await authedRequest("POST", "/api/v1/arrangement/device/drop", { device: key }));
+    },
+
     /* Modules Plan Wave 2 — the member's own groupings */
     async groupingsRead() {
       return groupingsView(await authedRequest("GET", "/api/v1/groupings", null));
@@ -2157,6 +2189,89 @@ function unifiedSearch(sources, query) {
   return { query: q, groups };
 }
 
+/* ---------------- Wave 3: per-device copies ----------------
+ *
+ * One arrangement on every device by default (founder-
+ * approved choice 2); a device may keep its OWN copy, made
+ * from the tinker drawer's "This desk" section. The copy
+ * records only its differences from the shared arrangement;
+ * the Core merges shared-then-device and answers the device
+ * view: {arrangement: the effective truth this desk draws,
+ * shared: the shared truth, device: {key, copy}}. The
+ * hearts below shape that view, say in plain words which
+ * truth a desk lives under and which truth the Arrange door
+ * is editing, and compute the differences a copy save
+ * carries. The grid and home draw the EFFECTIVE arrangement
+ * through the same resolveSpaces as ever — a copy changes
+ * what stands in the spaces, never how they are drawn.
+ */
+
+const ARRANGEMENT_DEVICE_FOLLOW_WORDS =
+  "This desk follows your butterfly, the same on every device.";
+const ARRANGEMENT_DEVICE_COPY_WORDS =
+  "This desk has its own copy of your butterfly.";
+const ARRANGEMENT_DEVICE_NONAME_WORDS =
+  "This desk cannot be named here, so it cannot keep its own copy.";
+const ARRANGEMENT_TRUTH_SHARED_WORDS =
+  "You are arranging your butterfly — the same arrangement on every device.";
+const ARRANGEMENT_TRUTH_COPY_WORDS =
+  "You are arranging this desk's own copy. Your butterfly on your other devices does not change.";
+const ARRANGEMENT_DEVICE_MAKE_WORDS = "Give this desk its own copy";
+const ARRANGEMENT_DEVICE_DROP_WORDS = "Drop this desk's copy — follow my butterfly again";
+
+/** Shape a device-road answer into the desk view the shell
+ *  holds: {key, shared, copy, effective}. `copy` is null
+ *  when no copy stands; `effective` is what this desk
+ *  draws. (The shaped copy drops explicit house-default
+ *  override entries, as arrangementView drops every empty
+ *  entry — the Core's effective answer already honors
+ *  them, and the shell never edits the copy raw.) */
+function deviceArrangementView(answer) {
+  const raw = answer || {};
+  const device = raw.device && typeof raw.device === "object" ? raw.device : {};
+  return {
+    key: device.key != null ? String(device.key) : null,
+    shared: arrangementView(raw.shared || raw.arrangement),
+    copy: device.copy ? arrangementView(device.copy) : null,
+    effective: arrangementView(raw.arrangement),
+  };
+}
+
+/** The "This desk" line, in the section's exact words:
+ *  which truth this desk lives under. */
+function deskStandingWords(view) {
+  return view && view.copy ? ARRANGEMENT_DEVICE_COPY_WORDS : ARRANGEMENT_DEVICE_FOLLOW_WORDS;
+}
+
+/** The Arrange door's standing line: which truth its acts
+ *  are editing, never ambiguous. */
+function arrangeTruthWords(view) {
+  return view && view.copy ? ARRANGEMENT_TRUTH_COPY_WORDS : ARRANGEMENT_TRUTH_SHARED_WORDS;
+}
+
+/** The copy a desk save carries: only the spaces where the
+ *  edited (effective) truth differs from the shared truth.
+ *  A space the shared arrangement arranged and the edited
+ *  truth stands at the house default records an explicit
+ *  empty entry — the override the Core's merge honors.
+ *  The result is the raw copy shape, empty entries kept on
+ *  purpose: it is NOT run through arrangementView, which
+ *  would drop the overrides it exists to carry. */
+function deviceCopyFromEffective(shared, effective) {
+  const sharedView = arrangementView(shared);
+  const effectiveView = arrangementView(effective);
+  const spaces = {};
+  const keys = new Set([...Object.keys(sharedView.spaces), ...Object.keys(effectiveView.spaces)]);
+  for (const key of keys) {
+    const before = JSON.stringify(arrangementEntry(sharedView, key));
+    const after = JSON.stringify(arrangementEntry(effectiveView, key));
+    if (before === after) continue;
+    const entry = effectiveView.spaces[key];
+    spaces[key] = entry ? { ...entry } : {};
+  }
+  return { version: ARRANGEMENT_VERSION, spaces, devices: {} };
+}
+
 if (typeof window !== "undefined") {
   window.MacksieFaces = {
     createFaces, librarySummaryView, libraryListView, libraryEntryView,
@@ -2215,6 +2330,24 @@ if (typeof module !== "undefined" && module.exports) {
     STACK_SPACES, GROUPING_KIND_WORDS, GROUPING_INTRO, groupingView, groupingsView, groupingRequest, groupingIdFor, groupingsForSpace, groupingsById,
     PICKER_FRAME_SPACES, PICKER_INTRO, PICKER_FRAME_WORDS, pickerNeeded, pickerBlankArrangement, pickerHouseArrangement,
     SEARCH_GROUP_ORDER, unifiedSearch,
+  });
+}
+
+/* Wave 3 exports, assigned the same way. */
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    ARRANGEMENT_DEVICE_FOLLOW_WORDS, ARRANGEMENT_DEVICE_COPY_WORDS, ARRANGEMENT_DEVICE_NONAME_WORDS,
+    ARRANGEMENT_TRUTH_SHARED_WORDS, ARRANGEMENT_TRUTH_COPY_WORDS,
+    ARRANGEMENT_DEVICE_MAKE_WORDS, ARRANGEMENT_DEVICE_DROP_WORDS,
+    deviceArrangementView, deskStandingWords, arrangeTruthWords, deviceCopyFromEffective,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    ARRANGEMENT_DEVICE_FOLLOW_WORDS, ARRANGEMENT_DEVICE_COPY_WORDS, ARRANGEMENT_DEVICE_NONAME_WORDS,
+    ARRANGEMENT_TRUTH_SHARED_WORDS, ARRANGEMENT_TRUTH_COPY_WORDS,
+    ARRANGEMENT_DEVICE_MAKE_WORDS, ARRANGEMENT_DEVICE_DROP_WORDS,
+    deviceArrangementView, deskStandingWords, arrangeTruthWords, deviceCopyFromEffective,
   });
 }
 
