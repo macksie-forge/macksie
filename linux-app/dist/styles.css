@@ -20,6 +20,9 @@
   --accent:    var(--gold);
   --accent-bright: var(--gold2);
   --err:       #FF8A93;   /* error words and marks */
+  --ok:        #68D477;   /* verified / healthy / online (named state token) */
+  --ok-deep:   #2E5A3C;   /* deep ok border (named state token) */
+  --err-deep:  #6E3540;   /* deep error border (named state token) */
   --text-on-accent: #17102B;
   --wing: linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A);
 
@@ -35,7 +38,7 @@
   --paper-ink: var(--text-on-accent);   /* text on the accent / the gradient */
 
   /* state — always paired with plain-language text */
-  --green:     #68d477;
+  --green:     var(--ok);
   --green-bg:  rgba(104, 212, 119, 0.08);
   --amber:     #FFC98A;   /* the wing gradient's peach stop */
   --amber-bg:  rgba(255, 201, 138, 0.08);
@@ -71,6 +74,17 @@
   /* ward sigils: monochrome symbol faces only, never the colour emoji font */
   --font-sigil: "DejaVu Sans", "Noto Sans Symbols 2", "Noto Sans Symbols2",
                 "Symbola", "FreeSerif", sans-serif;
+}
+
+/* Inter, self-hosted — the same inter-latin.woff2 the website serves
+ * from /assets/, bundled beside this stylesheet so --font-sans is a
+ * real loaded face, not just a name. */
+@font-face {
+  font-family: "Inter";
+  src: url("assets/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
 
 * {
@@ -321,13 +335,13 @@ a:hover {
 .core-pill[data-state="ok"] {
   background: var(--green-bg);
   color: var(--green);
-  border-color: #2E5A3C;
+  border-color: var(--ok-deep);
 }
 
 .core-pill[data-state="error"] {
   background: var(--red-bg);
   color: var(--red);
-  border-color: #6E3540;
+  border-color: var(--err-deep);
 }
 
 .core-pill[data-state="unknown"] {
@@ -346,9 +360,26 @@ a:hover {
 
 
 h1.page-title {
+  font-family: var(--font-serif);
   font-size: 22px;
+  font-weight: 500;
   color: var(--gold);
   margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The butterfly at every title — the same wing-gradient mark the
+ * .module-head treatment carries, now on the base rule so every face
+ * (Home "Via Lactea", Kin, Vault, Com, Sync, Mail, the bbHead() faces)
+ * wears it, not just module heads. */
+h1.page-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27wg%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%238FD0FF%27%2F%3E%3Cstop%20offset%3D%27.45%27%20stop-color%3D%27%23B79CFF%27%2F%3E%3Cstop%20offset%3D%27.8%27%20stop-color%3D%27%23F2A7C3%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23FFC98A%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%27url%28%23wg%29%27%3E%3Cpath%20d%3D%27M47%2042C33%2016%2010%2010%206%2026c-3%2013%2014%2020%2041%2024Z%27%2F%3E%3Cpath%20d%3D%27M47%2056C29%2054%2012%2060%2014%2072c2%2011%2022%2010%2033-4Z%27%2F%3E%3Cpath%20d%3D%27M53%2042c14-26%2037-32%2041-16%203%2013-14%2020-41%2024Z%27%2F%3E%3Cpath%20d%3D%27M53%2056c18-2%2035%204%2033%2016-2%2011-22%2010-33-4Z%27%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%2750%27%20cy%3D%2754%27%20rx%3D%273.4%27%20ry%3D%2717%27%20fill%3D%27%234A3F75%27%2F%3E%3Cpath%20d%3D%27M48%2038C44%2028%2038%2022%2031%2019M52%2038c4-10%2010-16%2017-19%27%20stroke%3D%27%234A3F75%27%20stroke-width%3D%272.4%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
 }
 
 p.page-sub {
@@ -358,6 +389,7 @@ p.page-sub {
 }
 
 h2.section-title {
+  font-family: var(--font-serif);
   font-size: 14px;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -554,7 +586,7 @@ h2.section-title .count {
 }
 
 .btn.danger {
-  border-color: #6E3540;
+  border-color: var(--err-deep);
   color: var(--red);
 }
 
@@ -668,13 +700,13 @@ textarea {
 }
 
 .banner.bad {
-  border-color: #6E3540;
+  border-color: var(--err-deep);
   background: var(--red-bg);
   color: var(--red);
 }
 
 .banner.ok {
-  border-color: #2E5A3C;
+  border-color: var(--ok-deep);
   background: var(--green-bg);
   color: var(--green);
 }
@@ -2301,9 +2333,12 @@ button.kin-pick.selected {
   .system-indicators { gap: 8px; }
 }
 @media (max-width: 1180px) {
-  .brand-home { display: none; }
-  .sys-btn-word { display: none; }
-  .sys-btn { padding: 0; width: 26px; }
+  /* Clarity law: the window controls keep their WORDS at every width —
+   * never symbol-only. The search field gives up the room instead,
+   * and the bar may wrap rather than fold a word away. */
+  .global-search { width: min(260px, 24vw); }
+  .systembar { flex-wrap: wrap; }
+  .sys-btn { padding: 0 8px; }
 }
 
 /* ---------------- the 33 spaces grid + Talk (Wave 3, 2026-12-01) ----------------
@@ -2324,7 +2359,7 @@ button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); backg
 .pinned-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
 .pinned-row-label { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--dim); }
 .pinned-chip { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); color: inherit; background: var(--surface); cursor: pointer; text-decoration: none; }
-.space-centre { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #8FD0FF, #B79CFF, #F2A7C3, #FFC98A) border-box; }
+.space-centre { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A) border-box; }
 .space-detail { margin-top: 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--gold-dim); border-radius: 12px; }
 .space-detail p { margin: 4px 0; }
 

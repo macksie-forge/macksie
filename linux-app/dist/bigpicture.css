@@ -48,7 +48,7 @@
 /* THE DECK at ten feet — the launcher rail along the bottom, sized
  * for a television and a thumb on a D-pad. */
 .bottom-dock { min-height: 72px; font-size: 17px; }
-.bottom-dock a { padding: 0.7em 1.2em; border-radius: 12px; }
+.bottom-dock a { padding: 0.7em 1.2em; border-radius: 999px; }
 .ward-rail .side-ward { padding: 0.85em 0.9em; font-size: 15px; }
 .drawer-rail { gap: 14px; }
 .drawer-rail .rail-ward { min-height: 104px; font-size: 17px; }
@@ -82,14 +82,14 @@
 }
 .osk-readout {
   font-size: 30px; min-height: 1.5em; padding: 0.25em 0.5em; margin-bottom: 14px;
-  background: #0E1220; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #0E1220; border-radius: 12px; border: 1px solid var(--line);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .osk-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .osk-key {
   min-width: 62px; min-height: 58px; padding: 0 14px;
-  font-size: 22px; border-radius: 10px; cursor: pointer;
-  background: #1F2740; color: #F7F5FF; border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 22px; border-radius: 999px; cursor: pointer;
+  background: #1F2740; color: #F7F5FF; border: 1px solid var(--line);
 }
 
 /* ---------------- the sign-in door (a dialog, focus-trapped) ------- */
@@ -127,20 +127,20 @@
 }
 .bp-dialog h2 { margin: 0 0 0.4em; font-size: 28px; padding-right: 6.2rem; }
 .bp-dialog-note {
-  border: 1px solid rgba(255, 201, 138, 0.55); border-radius: 10px;
+  border: 1px solid rgba(255, 201, 138, 0.55); border-radius: 12px;
   padding: 0.6em 0.8em; font-size: 15px;
 }
 .bp-dialog p { line-height: 1.45; }
 .bp-dialog label { display: block; margin: 1em 0 0.35em; font-size: 14px; letter-spacing: 0.06em; }
 .bp-dialog input {
   width: 100%; box-sizing: border-box; font-size: 20px; padding: 0.55em 0.7em;
-  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px; border: 1px solid var(--line);
   background: #0E1220; color: #F7F5FF;
 }
 .bp-dialog .bp-dialog-actions { display: flex; gap: 12px; margin-top: 1.4em; flex-wrap: wrap; }
 .bp-dialog button {
   font-size: 18px; padding: 0.6em 1.3em; border-radius: 999px; cursor: pointer;
-  background: #1F2740; color: #F7F5FF; border: 1px solid rgba(255, 255, 255, 0.3);
+  background: #1F2740; color: #F7F5FF; border: 1px solid var(--line);
 }
 .bp-dialog button.bp-primary { background: linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A); color: #17102B; border-color: transparent; font-weight: 700; }
 .bp-dialog .bp-error { color: #FF8A93; min-height: 1.3em; }
@@ -173,12 +173,12 @@
 .play-tile {
   display: flex; flex-direction: column; gap: 0.35em;
   width: 168px; flex: 0 0 auto; text-decoration: none; color: inherit;
-  background: #171D30; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px;
+  background: #171D30; border: 1px solid var(--line); border-radius: 18px;
   padding: 10px; box-sizing: border-box;
 }
 .play-art {
   display: flex; align-items: center; justify-content: center;
-  height: 118px; border-radius: 8px; background: #1F2740; overflow: hidden;
+  height: 118px; border-radius: 16px; background: #1F2740; overflow: hidden;
   text-align: center; padding: 0.4em;
 }
 .play-art-img { width: 100%; height: 100%; object-fit: cover; }
@@ -191,7 +191,7 @@
 .play-more { justify-content: flex-start; }
 .play-page { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 0.6em; }
 .play-page-art {
-  width: min(420px, 88vw); min-height: 300px; border-radius: 14px;
+  width: min(420px, 88vw); min-height: 300px; border-radius: 18px;
   background: #1F2740; display: flex; align-items: center; justify-content: center;
   text-align: center; padding: 1em; box-sizing: border-box; overflow: hidden;
 }
@@ -200,7 +200,7 @@
 .play-page-info { flex: 1 1 320px; }
 .play-ready { font-size: 19px; }
 .play-fact { opacity: 0.8; font-size: 16px; }
-.play-dim-block { border: 2px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 16px 18px; max-width: 560px; }
+.play-dim-block { border: 2px solid var(--line); border-radius: 12px; padding: 16px 18px; max-width: 560px; }
 .play-dim-block h2 { margin-top: 0; font-size: 22px; }
 .play-launch { font-size: 21px; padding: 0.65em 1.6em; border-radius: 999px; cursor: pointer; background: linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A); color: #17102B; border: 1px solid transparent; font-weight: 700; }
 .play-board-table { border-collapse: collapse; margin: 0.4em 0 1.2em; font-size: 16.5px; }
@@ -217,12 +217,12 @@
 .play-field { display: block; margin: 0.9em 0; font-size: 14px; letter-spacing: 0.05em; }
 .play-field input {
   display: block; width: min(460px, 90vw); margin-top: 0.4em; font-size: 20px;
-  padding: 0.55em 0.7em; border-radius: 12px; border: 1px solid rgba(255,255,255,0.3);
+  padding: 0.55em 0.7em; border-radius: 12px; border: 1px solid var(--line);
   background: #0E1220; color: #F7F5FF;
 }
 .play-kart-card {
   display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
-  border: 2px solid rgba(183,156,255,0.45); border-radius: 14px;
+  border: 2px solid rgba(183,156,255,0.45); border-radius: 18px;
   padding: 16px 20px; margin: 1.4em 0;
 }
 .play-kart-card h2 { margin: 0 0 0.25em; font-size: 24px; }
