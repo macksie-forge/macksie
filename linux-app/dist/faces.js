@@ -5,11 +5,13 @@
  * roads exactly as the Core serves them:
  *
  *   GET  /api/v1/library                       -> {pictures:{lit,count,bytes}|{lit:false},
- *                                                  files: same}
+ *                                                  files: same, music: same}
  *   GET  /api/v1/library/photos?offset&limit&q -> {items:[{path,name,size,
  *                                                  modified,kind,labels}], total}
  *   GET  /api/v1/library/files?folder=         -> {items:[{path,name,size,
  *                                                  modified,kind,folder?,labels}], total}
+ *   GET  /api/v1/library/music?folder=         -> the files road's shape,
+ *                                                  over the music shelf
  *   POST /api/v1/library/upload?shelf=pictures|files&name=&folder=
  *        (the raw request body IS the file)    -> {path, size, stripped}
  *   GET  /api/v1/library/bytes?shelf=&path=    -> the file's bytes
@@ -67,6 +69,7 @@ function librarySummaryView(answer) {
   return {
     pictures: shelfView(answer && answer.pictures),
     files: shelfView(answer && answer.files),
+    music: shelfView(answer && answer.music),
   };
 }
 
@@ -111,6 +114,58 @@ function libraryUploadView(answer) {
     size: Number(answer && answer.size) || 0,
     stripped: (answer && answer.stripped) || null,
   };
+}
+
+/* ---------------- the Music shelf ----------------
+ *
+ * The music shelf walks folders like the files shelf, but its
+ * files are songs, and a song's face turns on one honest
+ * question: can this app actually play it? The desktop's sound
+ * machinery (the same <audio> the Talk face's voice notes ride)
+ * decodes mp3, m4a, flac, ogg, opus and wav. It does NOT decode
+ * WMA — over half the house library stands in that shape — so a
+ * wma track lists and browses like any other, carries the plain
+ * words below, and never wears a play control that would fail
+ * in silence. Playing wma needs a conversion step the house
+ * does not have yet; that is the founder's call, not this
+ * face's. */
+
+const MUSIC_PLAYABLE_EXTENSIONS = ["mp3", "m4a", "flac", "ogg", "opus", "wav"];
+
+const MUSIC_WMA_WORDS =
+  "This song is in the WMA shape, which this app cannot play yet. " +
+  "It stands on your shelf and syncs like the rest — it just cannot sing here for now.";
+
+/** A name's ending, lower-cased, without the dot — the shape
+ *  word the play question turns on. */
+function musicExtension(nameOrPath) {
+  const name = String(nameOrPath || "");
+  const dot = name.lastIndexOf(".");
+  if (dot < 0 || dot === name.length - 1) return "";
+  return name.slice(dot + 1).toLowerCase();
+}
+
+/** One music entry as the browse list renders it: the plain
+ *  library entry, plus its shape word and the play verdict.
+ *  Folders carry no verdict; a playable track says so; a wma
+ *  track carries the honest words and no play promise. Any
+ *  other file (cover art, a playlist) stands plainly, with no
+ *  play control and no apology — it was never a song. */
+function musicTrackView(item) {
+  const entry = libraryEntryView(item);
+  const format = entry.isFolder ? "" : musicExtension(entry.name || entry.path);
+  const playable = !entry.isFolder && MUSIC_PLAYABLE_EXTENSIONS.includes(format);
+  return {
+    ...entry,
+    format,
+    playable,
+    unplayableWords: !entry.isFolder && format === "wma" ? MUSIC_WMA_WORDS : null,
+  };
+}
+
+function libraryMusicView(answer) {
+  const items = ((answer && answer.items) || []).map(musicTrackView);
+  return { items, total: Number(answer && answer.total) || items.length };
 }
 
 /* ---------------- Play: upload + tray ---------------- */
@@ -1080,6 +1135,10 @@ function createFaces(deps) {
       const path = `/api/v1/library/files?folder=${encodeURIComponent(folder)}`;
       return libraryListView(await authedRequest("GET", path, null));
     },
+    async libraryMusic(folder = "") {
+      const path = `/api/v1/library/music?folder=${encodeURIComponent(folder)}`;
+      return libraryMusicView(await authedRequest("GET", path, null));
+    },
     async libraryUpload(shelf, name, bodyBase64, folder = "") {
       if (!rawRequest) throw new Error("This shell cannot carry file bytes to the Core.");
       const answer = await rawRequest("POST", libraryUploadPath(shelf, name, folder || undefined), {
@@ -2043,5 +2102,19 @@ if (typeof module !== "undefined" && module.exports) {
     STACK_SPACES, GROUPING_KIND_WORDS, GROUPING_INTRO, groupingView, groupingsView, groupingRequest, groupingIdFor, groupingsForSpace, groupingsById,
     PICKER_FRAME_SPACES, PICKER_INTRO, PICKER_FRAME_WORDS, pickerNeeded, pickerBlankArrangement, pickerHouseArrangement,
     SEARCH_GROUP_ORDER, unifiedSearch,
+  });
+}
+
+/* Music shelf exports, assigned onto the standing export
+ * surfaces so the lists above stay untouched (the Wave 2
+ * pattern). */
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    MUSIC_PLAYABLE_EXTENSIONS, MUSIC_WMA_WORDS, musicExtension, musicTrackView, libraryMusicView,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    MUSIC_PLAYABLE_EXTENSIONS, MUSIC_WMA_WORDS, musicExtension, musicTrackView, libraryMusicView,
   });
 }

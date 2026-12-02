@@ -2618,6 +2618,10 @@ function renderPortrait() {
         <span class="portrait-stat-label">Files</span>
       </div>
       <div class="portrait-stat">
+        <span class="portrait-stat-number">${libState.summary && libState.summary.music ? libState.summary.music.count : "…"}</span>
+        <span class="portrait-stat-label">Songs</span>
+      </div>
+      <div class="portrait-stat">
         <span class="portrait-stat-number">${activeAlbumGrants.length}</span>
         <span class="portrait-stat-label">Active grants</span>
       </div>
@@ -2630,6 +2634,8 @@ function renderPortrait() {
     ${renderLibraryPhotosSection()}
 
     ${renderLibraryFilesSection()}
+
+    ${renderLibraryMusicSection()}
 
     <section class="portrait-album-card" aria-label="Current album">
       <h2 class="section-title">Current album</h2>
@@ -3360,7 +3366,9 @@ let libState = {
   summary: null,        // FacesLib.librarySummaryView
   photos: null,         // FacesLib.libraryListView
   files: null,          // FacesLib.libraryListView
+  music: null,          // FacesLib.libraryMusicView
   folder: "",
+  musicFolder: "",
   loading: false,
   error: null,
   note: "",
@@ -3463,6 +3471,7 @@ async function loadLibraryFaces() {
     libState.summary = await faces.librarySummary();
     libState.photos = libState.summary.pictures.lit ? await faces.libraryPhotos() : { items: [], total: 0 };
     libState.files = libState.summary.files.lit ? await faces.libraryFiles(libState.folder) : { items: [], total: 0 };
+    libState.music = libState.summary.music && libState.summary.music.lit ? await faces.libraryMusic(libState.musicFolder) : { items: [], total: 0 };
   } catch (error) {
     libState.error = playCleanError(error);
   }
@@ -3584,6 +3593,73 @@ function renderLibraryFilesSection() {
   </section>`;
 }
 
+function renderLibraryMusicSection() {
+  const summary = libState.summary;
+  if (!summary || !summary.music) return "";
+  if (!summary.music.lit) {
+    return `<section class="portrait-gallery" aria-label="Your music">
+      <h2 class="section-title">Your music</h2>
+      <p class="page-sub">Your songs on this node, folder by folder.</p>
+      <div class="empty">${escapeHtml(summary.music.words)}</div>
+    </section>`;
+  }
+  const music = libState.music || { items: [], total: 0 };
+  const rows = music.items.length === 0
+    ? `<div class="empty">This folder is empty.</div>`
+    : `<div class="item-list">${music.items.map((item) => {
+      if (item.isFolder) {
+        return `<div class="item"><div class="item-title"><button class="btn small" data-lib-music-folder="${escapeHtml(item.path)}">${escapeHtml(item.name)} /</button><span class="badge neutral">FOLDER</span></div><div class="item-meta">${item.size} file${item.size === 1 ? "" : "s"} inside</div></div>`;
+      }
+      const meta = `${formatBytes(item.size)} · changed ${item.modified ? escapeHtml(new Date(item.modified * 1000).toLocaleDateString()) : "—"}`;
+      if (item.playable) {
+        return `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.format.toUpperCase())}</span></div><div class="item-meta">${meta}</div><div class="item-actions" data-music-slot="${escapeHtml(item.path)}"><button type="button" class="btn small" data-music-play="${escapeHtml(item.path)}">Play</button></div></div>`;
+      }
+      if (item.unplayableWords) {
+        return `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">WMA</span></div><div class="item-meta">${meta}</div><div class="item-meta">${escapeHtml(item.unplayableWords)}</div></div>`;
+      }
+      return `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.kind.toUpperCase())}</span></div><div class="item-meta">${meta}</div></div>`;
+    }).join("")}</div>`;
+  const up = libState.musicFolder
+    ? `<button class="btn small" data-lib-music-folder="${escapeHtml(libState.musicFolder.split("/").slice(0, -1).join("/"))}">&larr; Up a folder</button>`
+    : "";
+  return `<section class="portrait-gallery" aria-label="Your music">
+    <h2 class="section-title">Your music <span class="count">${music.total}</span></h2>
+    <p class="page-sub">Your songs on this node, folder by folder. Press play on a song and it plays here.</p>
+    ${up}
+    ${rows}
+    <div class="card" style="margin-top:12px">
+      <h3>Add a song${libState.musicFolder ? ` to ${escapeHtml(libState.musicFolder)}` : ""}</h3>
+      <div class="form-row"><input id="lib-music-file" type="file" accept="audio/*" /></div>
+      <button class="btn primary" id="lib-music-upload">Upload song</button>
+      <div class="form-note" id="lib-music-note"></div>
+    </div>
+  </section>`;
+}
+
+const libMusicCache = new Map(); // music path -> object URL
+
+/** Play one song's bytes, fetched through the member session's
+ *  binary road — the Talk voice notes' own mechanism. A song
+ *  whose bytes do not come back says so in words, in its slot. */
+async function playLibraryMusic(relPath, slot) {
+  if (libMusicCache.has(relPath)) {
+    slot.innerHTML = `<audio controls autoplay src="${libMusicCache.get(relPath)}"></audio>`;
+    return;
+  }
+  const token = dp0.session ? dp0.session.accessToken() : null;
+  if (!token) { slot.innerHTML = `<span class="hint">Sign in to hear this song.</span>`; return; }
+  slot.innerHTML = `<span class="hint">Fetching the song&hellip;</span>`;
+  try {
+    const response = await dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.libraryBytesPath("music", relPath), body: null, token });
+    if (!response || !Array.isArray(response.bytes)) throw new Error("no bytes");
+    const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "audio/mpeg" }));
+    libMusicCache.set(relPath, url);
+    slot.innerHTML = `<audio controls autoplay src="${url}"></audio>`;
+  } catch {
+    slot.innerHTML = `<span class="hint">That song could not be fetched.</span>`;
+  }
+}
+
 async function libraryUploadFrom(inputId, noteId, shelf, folder) {
   const input = document.getElementById(inputId);
   const note = document.getElementById(noteId);
@@ -3617,11 +3693,25 @@ function bindLibraryFace() {
   hydrateLibraryMedia();
   document.getElementById("lib-photo-upload")?.addEventListener("click", () => libraryUploadFrom("lib-photo-file", "lib-note", "pictures", ""));
   document.getElementById("lib-file-upload")?.addEventListener("click", () => libraryUploadFrom("lib-file-file", "lib-file-note", "files", libState.folder));
+  document.getElementById("lib-music-upload")?.addEventListener("click", () => libraryUploadFrom("lib-music-file", "lib-music-note", "music", libState.musicFolder));
   document.querySelectorAll("[data-lib-folder]").forEach((button) => {
     button.addEventListener("click", () => {
       libState.folder = button.getAttribute("data-lib-folder") || "";
       libState.files = null;
       loadLibraryFaces();
+    });
+  });
+  document.querySelectorAll("[data-lib-music-folder]").forEach((button) => {
+    button.addEventListener("click", () => {
+      libState.musicFolder = button.getAttribute("data-lib-music-folder") || "";
+      libState.music = null;
+      loadLibraryFaces();
+    });
+  });
+  document.querySelectorAll("[data-music-play]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const slot = button.closest("[data-music-slot]");
+      if (slot) playLibraryMusic(button.getAttribute("data-music-play"), slot);
     });
   });
   if (!libState.summary && !libState.loading && !libState.error) loadLibraryFaces();

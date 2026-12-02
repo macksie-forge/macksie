@@ -17,6 +17,17 @@ function fakeWorld() {
       return {
         pictures: { lit: true, count: 2, bytes: 3000 },
         files: { lit: false },
+        music: { lit: true, count: 3, bytes: 9000 },
+      };
+    }
+    if (path.startsWith("/api/v1/library/music")) {
+      return {
+        items: [
+          { path: "band", name: "band", size: 2, modified: 9, kind: "other", folder: true, labels: [] },
+          { path: "song.mp3", name: "song.mp3", size: 4000, modified: 8, kind: "audio", labels: [] },
+          { path: "old.wma", name: "old.wma", size: 5000, modified: 7, kind: "audio", labels: [] },
+        ],
+        total: 3,
       };
     }
     if (path.startsWith("/api/v1/library/photos")) {
@@ -140,6 +151,44 @@ test("library upload: the road carries shelf and name in the query and the bytes
     Faces.libraryBytesPath("pictures", "trip/lake.jpg"),
     "/api/v1/library/bytes?shelf=pictures&path=trip%2Flake.jpg",
   );
+});
+
+test("library summary: the music shelf stands beside pictures and files", async () => {
+  const { faces } = fakeWorld();
+  const summary = await faces.librarySummary();
+  assert.deepEqual(summary.music, { lit: true, count: 3, bytes: 9000, words: null });
+});
+
+test("music browse: folders first, an mp3 can play, a wma carries the honest words and no play promise", async () => {
+  const { faces, calls } = fakeWorld();
+  const music = await faces.libraryMusic("");
+  assert.equal(calls.at(-1).path, "/api/v1/library/music?folder=");
+  assert.equal(music.total, 3);
+  assert.equal(music.items[0].isFolder, true);
+  assert.equal(music.items[0].playable, false);
+  const mp3 = music.items[1];
+  assert.equal(mp3.format, "mp3");
+  assert.equal(mp3.playable, true);
+  assert.equal(mp3.unplayableWords, null);
+  const wma = music.items[2];
+  assert.equal(wma.format, "wma");
+  assert.equal(wma.playable, false);
+  assert.equal(wma.unplayableWords, Faces.MUSIC_WMA_WORDS);
+  assert.match(wma.unplayableWords, /cannot play yet/);
+  assert.equal(
+    Faces.libraryBytesPath("music", "band/old.wma"),
+    "/api/v1/library/bytes?shelf=music&path=band%2Fold.wma",
+  );
+});
+
+test("music upload: the road carries shelf=music, like the files shelf", async () => {
+  const { faces, calls } = fakeWorld();
+  const bytes = Buffer.from("fake-mp3-bytes");
+  const landed = await faces.libraryUpload("music", "song.mp3", bytes.toString("base64"), "band");
+  assert.equal(landed.path, "trip/lake.jpg");
+  const upload = calls.find((call) => call.path.startsWith("/api/v1/library/upload"));
+  assert.equal(upload.path, "/api/v1/library/upload?shelf=music&name=song.mp3&folder=band");
+  assert.equal(upload.byteCount, bytes.length);
 });
 
 test("play upload: a file bigger than one chunk moves in order, then completes onto its shelf", async () => {
