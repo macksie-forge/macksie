@@ -20,7 +20,8 @@ class LibraryWireTest {
         val summary = LibraryWire.parseSummary(
             JSONObject(
                 """{"pictures":{"lit":true,"count":412,"bytes":19000000000},
-                    "files":{"lit":false}}""",
+                    "files":{"lit":false},
+                    "music":{"lit":true,"count":2616,"bytes":14000000000}}""",
             ),
         )
         assertTrue(summary.pictures.lit)
@@ -28,6 +29,39 @@ class LibraryWireTest {
         assertEquals(19_000_000_000L, summary.pictures.bytes)
         assertFalse(summary.files.lit)
         assertEquals(0, summary.files.count)
+        assertTrue(summary.music.lit)
+        assertEquals(2616, summary.music.count)
+        assertEquals(14_000_000_000L, summary.music.bytes)
+    }
+
+    @Test
+    fun summaryWithoutMusicReadsTheShelfUnlit() {
+        val summary = LibraryWire.parseSummary(
+            JSONObject("""{"pictures":{"lit":true,"count":1,"bytes":10},"files":{"lit":false}}"""),
+        )
+        assertFalse(summary.music.lit)
+        assertEquals(0, summary.music.count)
+    }
+
+    @Test
+    fun musicPlayabilityFollowsTheShapeAndroidCanSing() {
+        fun entry(name: String, folder: Boolean = false) = LibraryEntry(
+            path = name, name = name, kind = "audio", size = 100, modified = 1,
+            folder = folder, labels = emptyList(),
+        )
+        assertTrue(LibraryWords.musicPlayable(entry("song.mp3")))
+        assertTrue(LibraryWords.musicPlayable(entry("song.m4a")))
+        assertTrue(LibraryWords.musicPlayable(entry("song.flac")))
+        assertTrue(LibraryWords.musicPlayable(entry("song.ogg")))
+        assertFalse(LibraryWords.musicPlayable(entry("old.wma")))
+        assertFalse(LibraryWords.musicPlayable(entry("band", folder = true)))
+        assertEquals(
+            LibraryWords.MUSIC_WMA_WORDS,
+            LibraryWords.musicUnplayableWords(entry("old.wma")),
+        )
+        assertTrue(LibraryWords.MUSIC_WMA_WORDS.contains("cannot play yet"))
+        assertEquals(null, LibraryWords.musicUnplayableWords(entry("song.mp3")))
+        assertEquals(null, LibraryWords.musicUnplayableWords(entry("cover.jpg")))
     }
 
     @Test

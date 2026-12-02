@@ -856,9 +856,10 @@ fun ButterflyHomeScreen() {
         return
     }
 
-    // PHOTOS and FILES stand beside the rooms (spaces 7 + 32,
-    // signs ◫ + ▦): the house library's two shelves, over the
-    // sync the house already keeps (PHOTOS-AND-FILES.md).
+    // PHOTOS, FILES and MUSIC stand beside the rooms (spaces
+    // 7 + 32, signs ◫ + ▦ + ♪): the house library's three
+    // shelves, over the sync the house already keeps
+    // (PHOTOS-AND-FILES.md).
     var atPhotos by remember { mutableStateOf(false) }
     if (atPhotos) {
         com.macksie.app.ui.library.PhotosScreen(
@@ -872,6 +873,15 @@ fun ButterflyHomeScreen() {
         com.macksie.app.ui.library.FilesScreen(
             libraryRepository = app.libraryRepository,
             onBack = { atFiles = false },
+        )
+        return
+    }
+    var atMusic by remember { mutableStateOf(false) }
+    if (atMusic) {
+        com.macksie.app.ui.library.MusicScreen(
+            libraryRepository = app.libraryRepository,
+            playerHost = app.playerHost,
+            onBack = { atMusic = false },
         )
         return
     }
@@ -1728,6 +1738,8 @@ fun ButterflyHomeScreen() {
                 if (module == 7) {
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { atPhotos = true }) { Text("◫ PHOTOS") }
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { atMusic = true }) { Text("♪ MUSIC") }
                 }
                 if (module == 32) {
                     Spacer(Modifier.height(16.dp))

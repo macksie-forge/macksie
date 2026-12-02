@@ -23,10 +23,11 @@ data class ShelfInfo(
     val bytes: Long,
 )
 
-/** The library summary: two shelves, each honest. */
+/** The library summary: three shelves, each honest. */
 data class LibrarySummary(
     val pictures: ShelfInfo,
     val files: ShelfInfo,
+    val music: ShelfInfo,
 )
 
 /** One entry on a shelf. [folder] entries carry a file count
@@ -100,6 +101,7 @@ object LibraryWire {
     fun parseSummary(json: JSONObject): LibrarySummary = LibrarySummary(
         pictures = shelf(json.optJSONObject("pictures")),
         files = shelf(json.optJSONObject("files")),
+        music = shelf(json.optJSONObject("music")),
     )
 
     fun parseEntry(json: JSONObject): LibraryEntry {
@@ -251,6 +253,41 @@ object LibraryWords {
         "audio" -> "a sound"
         else -> "a file"
     }
+
+    // -- the music shelf --------------------------------------
+    //
+    // A song's face turns on one honest question: can this
+    // phone actually play it? Android's own player decodes mp3,
+    // m4a, flac, ogg, opus and wav. It does NOT decode WMA —
+    // over half the house library stands in that shape — so a
+    // wma track lists and browses like any other, carries the
+    // plain words below, and never wears a play control that
+    // would fail in silence. Playing wma needs a conversion
+    // step the house does not have yet; that is the founder's
+    // call, not this face's.
+
+    const val MUSIC_WMA_WORDS =
+        "This song is in the WMA shape, which this app cannot play yet. " +
+            "It stands on your shelf and syncs like the rest — it just cannot sing here for now."
+
+    private val MUSIC_PLAYABLE_EXTENSIONS =
+        setOf("mp3", "m4a", "flac", "ogg", "opus", "wav")
+
+    /** A name's ending, lower-cased, without the dot — the
+     *  shape word the play question turns on. */
+    fun musicExtension(name: String): String =
+        name.substringAfterLast('.', "").lowercase()
+
+    /** True when this phone's player can sing this entry:
+     *  a song (never a folder) in a shape Android decodes. */
+    fun musicPlayable(entry: LibraryEntry): Boolean =
+        !entry.folder && musicExtension(entry.name) in MUSIC_PLAYABLE_EXTENSIONS
+
+    /** The honest words for a track this app cannot play, or
+     *  null when there is nothing to confess (playable songs,
+     *  folders, and plain files like cover art). */
+    fun musicUnplayableWords(entry: LibraryEntry): String? =
+        if (!entry.folder && musicExtension(entry.name) == "wma") MUSIC_WMA_WORDS else null
 
     /** The stripping verdict as a sentence for the ADD face:
      *  the door's work is always spoken, never silent. */

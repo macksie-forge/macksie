@@ -56,6 +56,17 @@ class LibraryRepository(
         return LibraryWire.parseEntries(requestJson("GET", path, null))
     }
 
+    /** One folder of the music shelf, folders first — the
+     *  files road's own shape, over the songs. */
+    suspend fun music(folder: String = ""): Pair<List<LibraryEntry>, Int> {
+        val path = if (folder.isBlank()) {
+            "/api/v1/library/music"
+        } else {
+            "/api/v1/library/music?folder=${enc(folder)}"
+        }
+        return LibraryWire.parseEntries(requestJson("GET", path, null))
+    }
+
     suspend fun albums(): List<LibraryAlbum> =
         LibraryWire.parseAlbums(requestJson("GET", "/api/v1/library/albums", null))
 
