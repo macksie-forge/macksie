@@ -22,6 +22,18 @@ import org.json.JSONObject
  * This lane DRAWS the arrangement only. Arranging — hanging,
  * quieting, pinning — is made at the desktop's "Arrange my
  * butterfly" door for now, and the faces say so in words.
+ *
+ * WAVE 3 (per-device copies): the read road gains the device
+ * view. When this phone has joined (it holds a device key),
+ * the read carries this phone's device key and the Core
+ * answers {arrangement: the EFFECTIVE truth for this phone,
+ * shared: the shared truth, device: {key, copy-or-null}}.
+ * The drawing draws the effective truth through the very
+ * same shaping as ever — a copy changes what stands in the
+ * spaces, never how they are drawn. When no copy stands —
+ * and when the phone has not joined and holds no key, so the
+ * read carries no key at all — everything draws exactly as
+ * the shared arrangement has always drawn.
  * Parsed null-tolerantly, house style, in the desktop face's
  * own shaping discipline (linux-app faces.js arrangementView,
  * which is wire-proven against these roads).
@@ -55,6 +67,46 @@ data class Arrangement(
         /** The house set: no arrangement, or an empty file —
          *  the butterfly draws exactly as it always has. */
         val HOUSE = Arrangement()
+    }
+}
+
+/** The device view of the arrangement (Wave 3): what this
+ *  phone draws ([effective]), the shared truth it stands
+ *  beside ([shared]), the key this phone read with (null
+ *  when it holds no key and read the shared truth plain),
+ *  and the standing copy — differences only, or null when
+ *  no copy stands for this phone. A copy that stands with
+ *  no differences still stands: [copyStands] is the copy's
+ *  presence, never its size. */
+data class ArrangementDeviceView(
+    val effective: Arrangement,
+    val shared: Arrangement,
+    val deviceKey: String? = null,
+    val copy: Arrangement? = null,
+) {
+    val copyStands: Boolean get() = copy != null
+}
+
+/** This phone's own device key, derived the Core's own way
+ *  (device_id_for_key in core/src/accounts.rs): "dev-" plus
+ *  the first 12 hex letters of the SHA-256 of the device
+ *  public key, exactly as the Core recorded it at activation
+ *  / device-join — the base64 (no wrap) of the X.509-encoded
+ *  public key, the string DeviceKeyManager.publicKeyBase64
+ *  hands out and the Core stored. The phone holds the same
+ *  public key, so it derives the identical key. No public
+ *  key — the phone has not joined, or holds no device key —
+ *  derives no key at all: the read then carries no key and
+ *  answers the shared truth, exactly as before Wave 3. That
+ *  fallback is a requirement, not an error state. */
+object PhoneDeviceKey {
+
+    fun derive(publicKeyBase64: String?): String? {
+        val key = publicKeyBase64?.trim()?.ifBlank { null } ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }
+        return "dev-" + hex.substring(0, 12)
     }
 }
 
@@ -150,6 +202,34 @@ object ArrangementWire {
             devices = raw.optJSONObject("devices") ?: JSONObject(),
         )
     }
+
+    /** Parse a device-view answer (Wave 3): {arrangement:
+     *  the effective truth, shared: the shared truth,
+     *  device: {key, copy-or-null}}. An answer with no
+     *  device section at all — the plain shared read, every
+     *  pre-Wave-3 answer — shapes to a view whose effective
+     *  and shared are the one arrangement and whose copy
+     *  does not stand. A standing copy parses even when its
+     *  differences are empty: presence is the fact. */
+    fun parseDeviceView(answer: JSONObject): ArrangementDeviceView {
+        val effective = parse(answer)
+        val device = answer.optJSONObject("device")
+            ?: return ArrangementDeviceView(effective = effective, shared = effective)
+        val sharedRaw = answer.optJSONObject("shared")
+        val shared = if (sharedRaw != null) {
+            parse(JSONObject().put("arrangement", sharedRaw))
+        } else {
+            effective
+        }
+        val copyJson = if (device.isNull("copy")) null else device.optJSONObject("copy")
+        val copy = copyJson?.let { parse(JSONObject().put("arrangement", it)) }
+        return ArrangementDeviceView(
+            effective = effective,
+            shared = shared,
+            deviceKey = device.optString("key").ifBlank { null },
+            copy = copy,
+        )
+    }
 }
 
 /** Plain words for the arrangement, standing on the faces.
@@ -182,6 +262,30 @@ object ArrangementWords {
         "Your butterfly's arrangement — the kits hung in spaces, the quiet spaces, " +
             "your pinned row — is made on the desktop, under \u201CArrange my butterfly\u201D. " +
             "This phone draws the same arrangement."
+
+    /** Said when this phone keeps its own copy (Wave 3), in
+     *  the desktop's own sentence shaped for the phone (the
+     *  desktop says "This desk has its own copy of your
+     *  butterfly."): this phone draws its copy, not the
+     *  arrangement the other devices share. */
+    const val PHONE_COPY_LINE =
+        "This phone has its own copy of your butterfly."
+
+    /** The Centre's arrangement note when this phone's own
+     *  copy stands: arranging is still the desktop's door —
+     *  the copy was made on a desktop too — but the truth
+     *  this phone draws is its own copy, said plainly. */
+    const val MADE_ON_DESKTOP_COPY_LINE =
+        "Your butterfly's arrangement — the kits hung in spaces, the quiet spaces, " +
+            "your pinned row — is made on the desktop, under \u201CArrange my butterfly\u201D. " +
+            "This phone has its own copy of your butterfly, made on a desktop — " +
+            "this phone draws that copy, not the arrangement your other devices share."
+
+    /** The Centre's arrangement note, told true for the
+     *  standing this phone lives under: its own copy when
+     *  one stands, the shared arrangement otherwise. */
+    fun arrangementNote(copyStands: Boolean): String =
+        if (copyStands) MADE_ON_DESKTOP_COPY_LINE else MADE_ON_DESKTOP_LINE
 
     /** The list view's switch label for the butterfly. */
     const val VIEW_BUTTERFLY = "BUTTERFLY"

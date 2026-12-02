@@ -11,11 +11,18 @@ import kotlinx.coroutines.delay
  */
 class FakeArrangementRepository(
     private val standing: Arrangement = FIXTURE,
+    private val deviceView: ArrangementDeviceView? = null,
 ) : ArrangementRepository {
 
     override suspend fun arrangement(): Arrangement {
         delay(30)
-        return standing
+        return deviceView?.effective ?: standing
+    }
+
+    override suspend fun deviceView(): ArrangementDeviceView {
+        delay(30)
+        return deviceView
+            ?: ArrangementDeviceView(effective = standing, shared = standing)
     }
 
     companion object {
@@ -31,6 +38,32 @@ class FakeArrangementRepository(
                 14 to ArrangementEntry(kit = "road"),
                 21 to ArrangementEntry(quiet = true),
                 1 to ArrangementEntry(pinned = true),
+            ),
+        )
+
+        /** A standing copy for this phone (Wave 3): over the
+         *  FIXTURE's shared truth, the copy moves the pin
+         *  from space 1 to space 3 — the effective truth the
+         *  phone draws pins space 3 and leaves space 1 at
+         *  the house look, while the shared truth still
+         *  pins space 1. */
+        val COPY_VIEW = ArrangementDeviceView(
+            effective = Arrangement(
+                version = 1,
+                spaces = mapOf(
+                    14 to ArrangementEntry(kit = "road"),
+                    21 to ArrangementEntry(quiet = true),
+                    3 to ArrangementEntry(pinned = true),
+                ),
+            ),
+            shared = FIXTURE,
+            deviceKey = "dev-labphone01",
+            copy = Arrangement(
+                version = 1,
+                spaces = mapOf(
+                    1 to ArrangementEntry(),
+                    3 to ArrangementEntry(pinned = true),
+                ),
             ),
         )
     }
