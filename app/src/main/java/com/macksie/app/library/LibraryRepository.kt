@@ -23,7 +23,7 @@ import java.net.URLEncoder
 class LibraryRepository(
     private val sessionManager: SessionManager,
     private val baseUrl: String,
-) {
+) : PlazaActs {
     class LibraryFailure(message: String) : Exception(message)
 
     suspend fun summary(): LibrarySummary =
@@ -113,6 +113,58 @@ class LibraryRepository(
 
     suspend fun rescan() {
         requestJson("POST", "/api/v1/library/rescan", JSONObject())
+    }
+
+    // -- the Plaza wall (space 12) ---------------------------
+    //
+    // Pictures are private by default. The owner picks one,
+    // the Core strips a copy at publish and hangs only that
+    // copy on the wall; unpublishing takes the copy down. The
+    // gates are the Core's (family, then the owner, then the
+    // kind), and every refusal is carried back whole in
+    // [LibraryFailure], as everywhere in this room. The wall
+    // itself — the list and the copies' bytes — is readable
+    // by every member of the node.
+
+    /** Put one pictures-shelf picture on the Plaza wall. */
+    override suspend fun publish(path: String): PlazaEntry =
+        PlazaWire.parsePublishAnswer(
+            requestJson("POST", "/api/v1/library/publish", PlazaWire.buildPathBody(path)),
+        )
+
+    /** Take one picture down from the Plaza wall: the wall
+     *  entry goes and the stripped copy is deleted. */
+    override suspend fun unpublish(path: String): PlazaEntry =
+        PlazaWire.parseUnpublishAnswer(
+            requestJson("POST", "/api/v1/library/unpublish", PlazaWire.buildPathBody(path)),
+        )
+
+    /** The wall as it stands: every published picture,
+     *  newest first. */
+    override suspend fun plazaWall(): PlazaWall =
+        PlazaWire.parseWall(requestJson("GET", "/api/v1/library/plaza", null))
+
+    /** One wall picture's bytes: the stripped copy alone,
+     *  through the wall's own bytes road — never the
+     *  original's bytes from the shelf. */
+    override suspend fun plazaBytes(id: String): ByteArray {
+        val session = sessionManager.current()
+            ?: throw LibraryFailure("There is no session to speak with.")
+        return withContext(Dispatchers.IO) {
+            val connection = open(PlazaWire.plazaBytesPath(id), session.tokens.accessToken)
+            try {
+                connection.requestMethod = "GET"
+                val code = connection.responseCode
+                if (code !in 200..299) throw failureOf(connection, code)
+                connection.inputStream.use { it.readBytes() }
+            } catch (e: LibraryFailure) {
+                throw e
+            } catch (e: java.io.IOException) {
+                throw LibraryFailure("The road home is closed just now.")
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 
     // -- the Workbench versions (§4.4, W3) --------------------
