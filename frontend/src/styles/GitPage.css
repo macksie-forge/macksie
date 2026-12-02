@@ -10,12 +10,8 @@
 .git-page {
   min-height: 100vh;
   color: var(--git-paper);
-  background:
-    linear-gradient(rgba(183, 156, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(183, 156, 255, 0.025) 1px, transparent 1px),
-    var(--git-black);
-  background-size: 48px 48px;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  background: var(--git-black);
+  font-family: var(--m-sans);
 }
 
 .git-page * {
@@ -146,7 +142,7 @@
 }
 
 .git-primary:hover {
-  background: #ffe34f;
+  background: #FFC98A;
 }
 
 .git-secondary:hover {
@@ -160,7 +156,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 22px;
-  color: #77766d;
+  color: #7C84A3;
   font-family: "IBM Plex Mono", monospace;
   font-size: 0.67rem;
   list-style: none;
@@ -176,7 +172,7 @@
 .git-terminal {
   overflow: hidden;
   border: 1px solid var(--git-line);
-  background: #0c0c0b;
+  background: #0E1220;
   box-shadow: 18px 18px 0 rgba(183, 156, 255, 0.08);
   transform: rotate(1deg);
 }
@@ -200,12 +196,12 @@
 .terminal-bar i {
   width: 7px;
   height: 7px;
-  background: #38372f;
+  background: #1F2740;
   border-radius: 50%;
 }
 
 .terminal-bar span {
-  color: #77766d;
+  color: #7C84A3;
 }
 
 .terminal-bar b {
@@ -236,7 +232,7 @@
   margin: 4px 0 22px;
   padding: 10px;
   overflow: hidden;
-  color: #a9a793;
+  color: #B9BED6;
   background: rgba(255, 255, 255, 0.025);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -318,11 +314,11 @@
 }
 
 .handle-control:focus-within {
-  box-shadow: 5px 5px 0 rgba(8, 8, 8, 0.28);
+  box-shadow: 5px 5px 0 rgba(14, 18, 32, 0.28);
 }
 
 .handle-control.has-error {
-  outline: 3px solid #b32113;
+  outline: 3px solid #FF8A93;
 }
 
 .handle-control input {
@@ -337,7 +333,7 @@
 
 .handle-control span {
   padding-right: 16px;
-  color: #5d5949;
+  color: #1F2740;
   font: 600 0.76rem "IBM Plex Mono", monospace;
 }
 
@@ -349,7 +345,7 @@
 }
 
 .handle-error {
-  color: #8f190e;
+  color: #FF8A93;
 }
 
 .handle-form button {
@@ -434,9 +430,7 @@
   align-items: center;
   gap: 34px;
   color: var(--git-black);
-  background:
-    repeating-linear-gradient(0deg, transparent 0 28px, rgba(80, 55, 0, 0.06) 29px),
-    var(--git-paper);
+  background: var(--git-paper);
   border: 6px double var(--git-yellow);
   box-shadow: 12px 12px 0 rgba(183, 156, 255, 0.12);
 }
@@ -447,7 +441,7 @@
   display: grid;
   place-items: center;
   color: var(--git-yellow);
-  background: #8f1f15;
+  background: #FF8A93;
   clip-path: polygon(50% 0, 92% 15%, 85% 72%, 50% 100%, 15% 72%, 8% 15%);
   font: 900 2.3rem Georgia, serif;
 }
@@ -478,7 +472,7 @@
   align-items: center;
   gap: 24px;
   border-top: 1px solid var(--git-line);
-  color: #77766d;
+  color: #7C84A3;
   font-size: 0.75rem;
 }
 

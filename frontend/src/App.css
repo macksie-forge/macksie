@@ -18,7 +18,7 @@ a { color: inherit; }
   flex-direction: column;
   overflow: hidden;
   background: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--m-sans);
 }
 
 /* Header — fixed height, never scrolls away */
@@ -137,8 +137,8 @@ a { color: inherit; }
 .signup-form input:focus { outline: 2px solid var(--yellow); outline-offset: 2px; }
 .signup-form .button { border: none; cursor: pointer; }
 .form-note { flex-basis: 100%; margin: 4px 0 0; font-size: 0.76rem; font-weight: 700; text-align: center; }
-.form-note.ok { color: #4a9c3d; }
-.form-note.err { color: #c23521; }
+.form-note.ok { color: #68D477; }
+.form-note.err { color: #FF8A93; }
 
 .hero-link {
   margin-top: 14px;

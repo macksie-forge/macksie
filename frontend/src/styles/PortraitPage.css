@@ -1,5 +1,5 @@
 .portrait-page {
-  --portrait-accent: var(--m-ward-accent, #ba7987);
+  --portrait-accent: var(--m-ward-accent, #FF8A93);
 }
 
 .portrait-banner {
@@ -13,8 +13,8 @@
   overflow: hidden;
   border-bottom: 1px solid var(--m-line);
   background:
-    radial-gradient(circle at 78% 12%, rgba(186, 121, 135, 0.24), transparent 36%),
-    linear-gradient(145deg, #130d10, #070808 68%);
+    radial-gradient(circle at 78% 12%, rgba(255, 138, 147, 0.24), transparent 36%),
+    linear-gradient(145deg, #0E1220, #0E1220 68%);
 }
 
 .portrait-banner-grid {
@@ -41,9 +41,9 @@
   place-items: center;
   border: 2px solid var(--m-gold);
   border-radius: 6px;
-  color: #160e10;
+  color: #0E1220;
   background: linear-gradient(135deg, var(--portrait-accent), var(--m-gold));
-  box-shadow: 0 0 0 7px rgba(14, 18, 32, 0.75), 0 0 34px rgba(186, 121, 135, 0.2);
+  box-shadow: 0 0 0 7px rgba(14, 18, 32, 0.75), 0 0 34px rgba(255, 138, 147, 0.2);
 }
 
 .portrait-avatar > span {
@@ -60,7 +60,7 @@
   place-items: center;
   border: 1px solid var(--m-gold);
   color: var(--m-gold);
-  background: #090909;
+  background: #0E1220;
   opacity: 0.6;
 }
 
@@ -82,7 +82,7 @@
 .portrait-intro p {
   max-width: 610px;
   margin: 12px 0;
-  color: #c6bead;
+  color: #F7F5FF;
   font: 0.82rem/1.5 var(--m-sans);
 }
 
@@ -103,7 +103,7 @@
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--m-gold);
-  color: #181100;
+  color: #0E1220;
   background: var(--m-gold);
   font: 800 0.55rem/1 var(--m-mono);
   text-transform: uppercase;
@@ -139,7 +139,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   border: 1px solid var(--m-gold);
-  background: #0b0c0c;
+  background: #0E1220;
   box-shadow: 0 20px 70px #000;
 }
 
@@ -217,7 +217,7 @@
   padding: 16px;
   border: 1px solid var(--m-line);
   border-radius: var(--m-radius);
-  background: linear-gradient(145deg, rgba(16, 14, 15, 0.98), rgba(7, 8, 8, 0.98));
+  background: linear-gradient(145deg, rgba(14, 18, 32, 0.98), rgba(14, 18, 32, 0.98));
 }
 
 .portrait-panel > header {
@@ -252,7 +252,7 @@
 .portrait-about > p {
   min-height: 64px;
   margin: 0 0 18px;
-  color: #c2baaa;
+  color: #FFC98A;
   font: 0.78rem/1.65 var(--m-sans);
 }
 
@@ -266,7 +266,7 @@
 .portrait-about dl > div {
   padding: 10px;
   border: 1px solid rgba(183, 156, 255, 0.12);
-  background: #090a0a;
+  background: #0E1220;
 }
 
 .portrait-about dt {
@@ -317,7 +317,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #070808;
+  background: #0E1220;
   font: 0.52rem var(--m-mono);
 }
 
@@ -347,7 +347,7 @@
   justify-content: center;
   gap: 6px;
   border-color: var(--m-gold);
-  color: #171100;
+  color: #0E1220;
   background: var(--m-gold);
   font-weight: 800;
   text-transform: uppercase;
@@ -363,8 +363,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  border: 1px solid rgba(186, 121, 135, 0.24);
-  background: rgba(186, 121, 135, 0.035);
+  border: 1px solid rgba(255, 138, 147, 0.24);
+  background: rgba(255, 138, 147, 0.035);
 }
 
 .portrait-album > div,
@@ -445,7 +445,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #090a0a;
+  background: #0E1220;
   font: 0.5rem var(--m-mono);
 }
 
@@ -474,7 +474,7 @@
 
 .portrait-upload button {
   border-color: var(--m-gold);
-  color: #171100;
+  color: #0E1220;
   background: var(--m-gold);
   font-weight: 800;
   text-transform: uppercase;
