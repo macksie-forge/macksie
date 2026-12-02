@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -44,6 +45,10 @@ import kotlin.math.sin
  * one hairline rim, the number clean at the heart — on flat ink,
  * with two minimal antenna strokes above a ringed centre circle
  * holding an inscribed hexagon and a solid accent core: space 33.
+ * Xu — the butterfly himself — rests small inside that ring, the
+ * desktop lattice's own treatment (its centre circle carries Xu
+ * at 0.62 scale under the same ring), drawn from the one anchor
+ * spec so the phone holds one Xu, never two drawings of him.
  * No lattice tracery, no glow, no starfield, no jewel or tail:
  * clean geometry only. The one exception is space 22, Dù's home,
  * where her own small likeness (the app icon's art) rests faintly
@@ -152,6 +157,81 @@ object ButterflyLayout {
     /** Radius of the centre circle: a peer of the hexagons, grander
      *  by a breath — its diameter is just under a hex's width. */
     fun centreRadius(size: Size): Float = hexRadius(size) * 0.92f
+}
+
+/**
+ * Xu at the centre (the owed parity piece, 2026-12-02): the
+ * desktop lattice rests Xu small inside its centre circle, ring
+ * around him, and the phone's centre now does the same. The
+ * centre stays space 33 — THE CENTRE, Heaven and Hell — a working
+ * tap target with its ring, its inscribed hexagon, and its number
+ * standing exactly as before; Xu rests IN it, he does not replace
+ * it, rename it, or become a 34th anything.
+ *
+ * One Xu, one spec: the face this spec's painter draws is
+ * [ButterflyAnchorSpec]'s — the same body, eyes, smile, cheeks,
+ * and antennae the chrome anchor wears, read from that object at
+ * draw time, never copied here. What stands here is only the
+ * centre's own placement: where the symbol rests, how wide he
+ * stands against the centre's radius, and the wing ellipses of
+ * the canonical #xu-symbol (the anchor draws its wings as paths;
+ * the symbol's own wings are these four gradient ellipses, and
+ * at the centre they serve as his inner field inside the ring).
+ *
+ * The proportions are the desktop's, adapted to the phone's own
+ * geometry: on the desktop Xu stands 62 units wide against a
+ * centre diameter of 114 and hangs below the centre point,
+ * because the desktop centre carries no number inside it. The
+ * phone's centre carries its number small at +0.71 radii, so Xu
+ * rests centred on the centre point instead — 1.2 radii wide
+ * (60% of the diameter, a breath larger than the desktop's 54%
+ * because the phone's disc is smaller on screen), his whole art
+ * inside the inscribed hexagon and clear above the number.
+ */
+object ButterflyCentreSpec {
+    /** Xu's width as a multiple of the centre radius: he spans
+     *  1.2 radii — 60% of the centre's diameter. */
+    const val XU_WIDTH_PER_RADIUS = 1.2f
+
+    /** The symbol point that rests on the centre point: (50, 54),
+     *  the desktop's own translate(-50 -54) anchor for the symbol. */
+    val XU_REST_AT: Pair<Float, Float> = 50f to 54f
+
+    /** One wing of the canonical #xu-symbol: an ellipse in
+     *  viewBox-100 units, tilted by [tiltDegrees]. */
+    data class WingEllipse(
+        val cx: Float,
+        val cy: Float,
+        val rx: Float,
+        val ry: Float,
+        val tiltDegrees: Float,
+    )
+
+    /** The symbol's four wing ellipses, in the symbol's order:
+     *  upper left, upper right, lower left, lower right. */
+    val WING_ELLIPSES: List<WingEllipse> = listOf(
+        WingEllipse(29f, 36f, 21f, 13f, -28f),
+        WingEllipse(71f, 36f, 21f, 13f, 28f),
+        WingEllipse(33f, 65f, 14f, 9f, 24f),
+        WingEllipse(67f, 65f, 14f, 9f, -24f),
+    )
+
+    /** Canvas units per symbol unit for a centre of [centreRadius]. */
+    fun xuScale(centreRadius: Float): Float =
+        centreRadius * XU_WIDTH_PER_RADIUS / 100f
+
+    /** Where a symbol point lands when Xu rests at [centre]. */
+    fun xuPoint(
+        centre: Offset,
+        centreRadius: Float,
+        symbol: Pair<Float, Float>,
+    ): Offset {
+        val s = xuScale(centreRadius)
+        return Offset(
+            centre.x + (symbol.first - XU_REST_AT.first) * s,
+            centre.y + (symbol.second - XU_REST_AT.second) * s,
+        )
+    }
 }
 
 @Composable
@@ -405,8 +485,8 @@ internal fun DrawScope.drawLatticeCell(
 /**
  * The centre mark: a flat disc in clean rings, holding an
  * inscribed hexagon outline — the cells' own geometry, echoed —
- * with a solid accent core and its number small beneath it.
- * Space 33. (The retired sigil layered a halo, a gradient disc,
+ * with a solid accent core, Xu resting small inside it, and its
+ * number small beneath him. Space 33. (The retired sigil layered a halo, a gradient disc,
  * a six-pointed star, glow passes, and an etched dashed ring;
  * the modern mark is flat geometry, per DESIGN.md.) Shared
  * with the opening ceremony, whose arrival is this same mark
@@ -451,6 +531,8 @@ internal fun DrawScope.drawCentreSigil(
         radius = radius * 0.07f,
         center = centre,
     )
+    // Xu rests inside the ring, over the core he sits on.
+    drawCentreXu(centre = centre, radius = radius, alpha = alpha)
     centrePaint.alpha = (255 * alpha).toInt().coerceIn(0, 255)
     centrePaint.textSize = radius * 0.30f
     drawContext.canvas.nativeCanvas.drawText(
@@ -459,6 +541,116 @@ internal fun DrawScope.drawCentreSigil(
         centre.y + radius * 0.71f -
             (centrePaint.descent() + centrePaint.ascent()) / 2f,
         centrePaint,
+    )
+}
+
+/**
+ * Xu resting at the centre: the canonical #xu-symbol drawn from
+ * [ButterflyAnchorSpec] — the same constants the chrome anchor
+ * draws — scaled into the centre's geometry by
+ * [ButterflyCentreSpec]. His wing-gradient ellipses (the symbol's
+ * own wings, in the Garden's stops the anchor spec pins) stand as
+ * the centre's inner field; on them, the deep-iris body with its
+ * cream eyes and smile, rose cheeks, and iris-tipped antennae.
+ * He is drawn under the sigil's own [alpha], so a dimmed centre
+ * or the ceremony's fade takes him with the rest of the mark.
+ */
+internal fun DrawScope.drawCentreXu(
+    centre: Offset,
+    radius: Float,
+    alpha: Float,
+) {
+    if (alpha <= 0f) return
+    val scale = ButterflyCentreSpec.xuScale(radius)
+    fun pt(p: Pair<Float, Float>) =
+        ButterflyCentreSpec.xuPoint(centre, radius, p)
+
+    // The wings: the symbol's four ellipses in the wing gradient
+    // (the anchor spec's pinned stops), each tilted as the symbol
+    // tilts it, around its own centre.
+    val wingBrush = Brush.linearGradient(
+        colorStops = ButterflyAnchorSpec.WING_STOPS.map { (stop, colour) ->
+            stop to Color(colour).copy(alpha = alpha)
+        }.toTypedArray(),
+        start = pt(10f to 10f),
+        end = pt(90f to 82f),
+    )
+    ButterflyCentreSpec.WING_ELLIPSES.forEach { wing ->
+        val wingCentre = pt(wing.cx to wing.cy)
+        rotate(degrees = wing.tiltDegrees, pivot = wingCentre) {
+            drawOval(
+                brush = wingBrush,
+                topLeft = Offset(
+                    wingCentre.x - wing.rx * scale,
+                    wingCentre.y - wing.ry * scale,
+                ),
+                size = Size(2f * wing.rx * scale, 2f * wing.ry * scale),
+            )
+        }
+    }
+
+    val bodyColor = Color(ButterflyAnchorSpec.BODY_COLOR).copy(alpha = alpha)
+
+    // The antennae: two strokes curving up from the head, each
+    // ending in one iris tip — the anchor spec's own curves.
+    ButterflyAnchorSpec.ANTENNA_STARTS.indices.forEach { i ->
+        val antenna = Path()
+        antenna.moveTo(pt(ButterflyAnchorSpec.ANTENNA_STARTS[i]).x, pt(ButterflyAnchorSpec.ANTENNA_STARTS[i]).y)
+        antenna.quadraticTo(
+            pt(ButterflyAnchorSpec.ANTENNA_CONTROLS[i]).x, pt(ButterflyAnchorSpec.ANTENNA_CONTROLS[i]).y,
+            pt(ButterflyAnchorSpec.ANTENNA_TIPS[i]).x, pt(ButterflyAnchorSpec.ANTENNA_TIPS[i]).y,
+        )
+        drawPath(
+            antenna,
+            color = bodyColor,
+            style = Stroke(width = ButterflyAnchorSpec.ANTENNA_STROKE * scale, cap = StrokeCap.Round),
+        )
+        drawCircle(
+            color = Color(ButterflyAnchorSpec.ANTENNA_TIP_COLOR).copy(alpha = alpha),
+            radius = ButterflyAnchorSpec.ANTENNA_TIP_RADIUS * scale,
+            center = pt(ButterflyAnchorSpec.ANTENNA_TIPS[i]),
+        )
+    }
+
+    // The body: the symbol's deep-iris ellipse.
+    drawOval(
+        color = bodyColor,
+        topLeft = Offset(
+            pt(ButterflyAnchorSpec.BODY_CENTRE).x - ButterflyAnchorSpec.BODY_RX * scale,
+            pt(ButterflyAnchorSpec.BODY_CENTRE).y - ButterflyAnchorSpec.BODY_RY * scale,
+        ),
+        size = Size(
+            2f * ButterflyAnchorSpec.BODY_RX * scale,
+            2f * ButterflyAnchorSpec.BODY_RY * scale,
+        ),
+    )
+
+    // The face on the body: cream eyes, rose cheeks, the smile.
+    ButterflyAnchorSpec.EYE_CENTRES.forEach { eye ->
+        drawCircle(
+            color = Color(ButterflyAnchorSpec.EYE_COLOR).copy(alpha = alpha),
+            radius = ButterflyAnchorSpec.EYE_RADIUS * scale,
+            center = pt(eye),
+        )
+    }
+    ButterflyAnchorSpec.CHEEK_CENTRES.forEach { cheek ->
+        drawCircle(
+            color = Color(ButterflyAnchorSpec.CHEEK_COLOR)
+                .copy(alpha = ButterflyAnchorSpec.CHEEK_ALPHA * alpha),
+            radius = ButterflyAnchorSpec.CHEEK_RADIUS * scale,
+            center = pt(cheek),
+        )
+    }
+    val smile = Path()
+    smile.moveTo(pt(ButterflyAnchorSpec.SMILE_START).x, pt(ButterflyAnchorSpec.SMILE_START).y)
+    smile.quadraticTo(
+        pt(ButterflyAnchorSpec.SMILE_CONTROL).x, pt(ButterflyAnchorSpec.SMILE_CONTROL).y,
+        pt(ButterflyAnchorSpec.SMILE_END).x, pt(ButterflyAnchorSpec.SMILE_END).y,
+    )
+    drawPath(
+        smile,
+        color = Color(ButterflyAnchorSpec.EYE_COLOR).copy(alpha = alpha),
+        style = Stroke(width = ButterflyAnchorSpec.SMILE_STROKE * scale, cap = StrokeCap.Round),
     )
 }
 
@@ -578,7 +770,7 @@ private fun hexPath(centre: Offset, radius: Float): Path {
     }
 }
 
-private fun hitCell(offset: Offset, size: IntSize): Int? {
+internal fun hitCell(offset: Offset, size: IntSize): Int? {
     val s = Size(size.width.toFloat(), size.height.toFloat())
     val centre = ButterflyLayout.centreCentre(s)
     if ((offset - centre).getDistance() <=
