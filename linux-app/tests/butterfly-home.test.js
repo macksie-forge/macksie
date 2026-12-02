@@ -104,6 +104,9 @@ test("the home renders the lattice, not only the card grid", () => {
   assert.match(app, /renderButterflyHome\(\)\}/, "the home (renderManor) opens on the lattice");
   assert.match(app, /bfly-centre/, "the centre circle stands on the home");
   assert.match(app, /Heaven and Hell/, "the centre is named in words on the home");
+  assert.match(app, /<h1 class="page-title">Via Lactea<\/h1>/, "the home heading is Via Lactea (founder wording order 2026-12-01)");
+  assert.ok(!app.includes("Your butterfly</h1>"), "the old heading is gone");
+  assert.match(app, /The same butterfly as the website/, "the plain explaining sentence under the heading stays");
 });
 
 test("the Crown's window controls stand in the shell's page, in words", () => {

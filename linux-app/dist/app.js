@@ -2419,7 +2419,7 @@ function renderManor() {
   const unread = (state.notifications || []).filter((n) => !n.read).length;
   return `
     ${renderCoreBanner()}
-    <h1 class="page-title">Your butterfly</h1>
+    <h1 class="page-title">Via Lactea</h1>
     <p class="page-sub">The same butterfly as the website's porch — every space named in words. A space with a room on this desk is a door; a space without one stands its line below and says where it lives. The circle in the middle is Heaven and Hell — it is you. Xu, the butterfly, rests at the centre.</p>
     ${renderButterflyHome()}
 
