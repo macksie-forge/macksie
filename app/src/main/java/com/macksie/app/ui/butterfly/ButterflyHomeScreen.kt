@@ -87,6 +87,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * The member home's standing words for the butterfly grid
+ * (founder wording order 2026-12-01: the grid's heading is its
+ * fancy name, Via Lactea — never "Your butterfly"; the desktop
+ * home took the same heading in the sibling tree, f9765c4).
+ * The plain explaining sentence under the grid stays
+ * word-for-word, as the desktop ruling kept its own.
+ */
+object ButterflyHomeWords {
+    /** The grid's heading: the fancy name, as ordered. */
+    const val GRID_HEADING = "Via Lactea"
+
+    /** The plain sentence standing with the grid, kept whole. */
+    const val GRID_SENTENCE = "33 spaces. Choose one."
+}
+
 /** A named space in the butterfly. Most spaces are still empty by design. */
 data class ModuleSlot(val name: String, val note: String)
 
@@ -1226,6 +1242,16 @@ fun ButterflyHomeScreen() {
             Text("MACKSIE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
             Text(accountName, style = MaterialTheme.typography.titleMedium, color = VioletPale)
         }
+        Spacer(Modifier.height(12.dp))
+        // Via Lactea: the grid's heading, in the same spirit as
+        // the desktop home — the fancy name as the title over the
+        // grid, the plain sentence kept below it (founder wording
+        // order 2026-12-01; desktop f9765c4).
+        Text(
+            ButterflyHomeWords.GRID_HEADING,
+            style = MaterialTheme.typography.headlineMedium,
+            color = GoldPale,
+        )
         Spacer(Modifier.height(16.dp))
 
         // Du's lesson (ONE-BUTTERFLY section 6): at the first entry
@@ -1441,7 +1467,7 @@ fun ButterflyHomeScreen() {
         val cell = vm.selected
         if (cell == null) {
             Text(
-                "33 spaces. Choose one.",
+                ButterflyHomeWords.GRID_SENTENCE,
                 style = MaterialTheme.typography.bodyLarge,
                 color = VioletPale,
             )
