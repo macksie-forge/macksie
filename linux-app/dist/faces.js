@@ -2105,6 +2105,162 @@ if (typeof module !== "undefined" && module.exports) {
   });
 }
 
+/* ---------------- the butterfly lattice + the framed wards ----------------
+ * FOUNDER FEEDBACK FIX (2026-12-01 ~21:04): "the exit and minimize
+ * buttons are gone and where is the butterfly grid? i want it to
+ * match the website."
+ *
+ * Two pure shapings live here so the shell and the tests share them:
+ *
+ * 1. THE LATTICE. The desktop home draws the SAME butterfly the
+ *    website porch draws — the canonical geometry from the porch's
+ *    own code (macksie-entrance public/index.html): 32 flat-top
+ *    hexagons, 4 rows of 8 columns, wings of 16 around the centre
+ *    circle (the 33rd space), numbering column-major per wing,
+ *    mirror-symmetric:
+ *      left  (WHAT WAS):     01-04 · 05-08 · 09-12 · 13-16
+ *      right (WHAT MAY BE):  29-32 · 25-28 · 21-24 · 17-20
+ *    butterflyCells() joins that geometry to resolveSpaces()'s
+ *    resolved table, so a member's arrangement (quiet, pinned, a
+ *    hung kit) draws on the lattice exactly as it drew on the card
+ *    grid — the renderer never re-decides anything.
+ *
+ * 2. THE FRAMED WARDS. Twelve wards are served by the house's
+ *    React rooms (dist/ui). The shell used to navigate the WHOLE
+ *    window to /ui/index.html for them — leaving the frameless
+ *    window with no Crown, no window controls, and no way back:
+ *    the trap the founder met. Those rooms now stand in a frame
+ *    INSIDE the shell page (renderWardFrame in app.js), under the
+ *    Crown that never leaves. integratedWardSlug() is the one
+ *    decision both the shell and the tests read. */
+
+const BUTTERFLY_VIEWBOX = "0 0 880 560";
+const BUTTERFLY_CENTRE = { n: 33, x: 440, y: 286, r: 57 };
+const BUTTERFLY_COLNUMS = [
+  [1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16],
+  [29, 30, 31, 32], [25, 26, 27, 28], [21, 22, 23, 24], [17, 18, 19, 20],
+];
+const BUTTERFLY_PHASES = [0, 1, 0, 1, 1, 0, 1, 0];
+const BUTTERFLY_SHAPE = [30, 4, 0, 18, 18, 0, 4, 30];
+
+function butterflyHexPoints(cx, cy) {
+  const S = 40; // hex radius, centre to vertex — the porch's own
+  const points = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (Math.PI / 3) * k;
+    points.push(`${(cx + S * Math.cos(a)).toFixed(1)},${(cy + S * Math.sin(a)).toFixed(1)}`);
+  }
+  return points.join(" ");
+}
+
+/** The lattice's bare geometry: every hexagon's centre and points,
+ *  in canonical space order 1..32, plus the centre circle. */
+function butterflyLayout() {
+  const HH = Math.sqrt(3) * 40;
+  const colCX = (i) => 30 + i * 76 + 40 + (i >= 4 ? 208 : 0);
+  const hexCY = (i, r) => 128 + BUTTERFLY_PHASES[i] * (HH / 2) + BUTTERFLY_SHAPE[i] + r * HH + HH / 2;
+  const byNumber = new Map();
+  for (let i = 0; i < 8; i++) {
+    for (let r = 0; r < 4; r++) {
+      const x = colCX(i);
+      const y = hexCY(i, r);
+      byNumber.set(BUTTERFLY_COLNUMS[i][r], { n: BUTTERFLY_COLNUMS[i][r], x, y, points: butterflyHexPoints(x, y) });
+    }
+  }
+  return {
+    viewBox: BUTTERFLY_VIEWBOX,
+    centre: { ...BUTTERFLY_CENTRE },
+    cells: [...byNumber.values()].sort((a, b) => a.n - b.n),
+  };
+}
+
+/** A space's name in words, split over two lines the porch's way:
+ *  the split that keeps the two lines closest in length. */
+function splitSpaceName(name) {
+  const words = String(name || "").toUpperCase().split(" ");
+  if (words.length === 1) return [words[0], ""];
+  let best = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(" ").length;
+    const b = words.slice(i).join(" ").length;
+    if (Math.abs(a - b) < bestDiff) { bestDiff = Math.abs(a - b); best = i; }
+  }
+  return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+}
+
+/** The name's size on a cell, by its longest line — the porch's own
+ *  steps, so the words fit the hexagon the same way on both surfaces. */
+function spaceNameSize(nameLines) {
+  const longest = Math.max((nameLines[0] || "").length, (nameLines[1] || "").length);
+  return longest <= 7 ? 10.5 : longest <= 10 ? 9 : longest <= 13 ? 8 : 7.2;
+}
+
+/** The lattice, dressed: the resolved spaces (resolveSpaces' output)
+ *  laid onto the canonical geometry. A cell is a door exactly when
+ *  its space has a route; quiet, pinned and a hung kit ride along
+ *  in words. The centre (33) comes back as the circle, never a cell. */
+function butterflyCells(spaces) {
+  const layout = butterflyLayout();
+  const byNumber = new Map((spaces || []).map((space) => [space.n, space]));
+  const cells = layout.cells.map((cell) => {
+    const space = byNumber.get(cell.n) || spaceByNumber(cell.n) || { n: cell.n, name: "", line: "" };
+    const nameLines = splitSpaceName(space.name);
+    return {
+      ...cell,
+      name: space.name,
+      nameLines,
+      nameSize: spaceNameSize(nameLines),
+      line: space.line || "",
+      route: space.route || null,
+      door: !!space.route,
+      quiet: !!space.quiet,
+      pinned: !!space.pinned,
+      hungKitName: space.hungKit ? space.hungKit.name : null,
+    };
+  });
+  const centreSpace = byNumber.get(33) || spaceByNumber(33) || { n: 33, name: "", line: "" };
+  return {
+    viewBox: layout.viewBox,
+    cells,
+    centre: { ...layout.centre, name: centreSpace.name, line: centreSpace.line || "" },
+  };
+}
+
+const INTEGRATED_WARDS = [
+  "patronage", "herald", "chronicle", "court", "forge", "treasury",
+  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee",
+];
+
+/** The slug when a shell route names one of the framed (React-room)
+ *  wards, else null. The shell frames these rooms; it never hands
+ *  one the whole window again. */
+function integratedWardSlug(route) {
+  if (typeof route !== "string" || !route.startsWith("ward/")) return null;
+  const slug = route.slice("ward/".length);
+  return INTEGRATED_WARDS.includes(slug) ? slug : null;
+}
+
+/** Where a framed ward's room stands. */
+function wardFrameSrc(slug) {
+  return `/ui/index.html#/${slug}`;
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS,
+    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
+    INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS,
+    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
+    INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
+  });
+}
+
 /* Music shelf exports, assigned onto the standing export
  * surfaces so the lists above stay untouched (the Wave 2
  * pattern). */

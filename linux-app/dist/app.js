@@ -475,11 +475,17 @@ function currentPage() {
 
 function render() {
   const route = currentPage();
-  const integratedWards = ["patronage", "herald", "chronicle", "court", "forge", "treasury", "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee"];
-  if (integratedWards.some(slug => route === `ward/${slug}`)) {
-    window.location.href = `/ui/index.html#/${route.slice(5)}`;
-    return;
-  }
+  // FOUNDER FEEDBACK FIX (2026-12-01 ~21:04): the twelve framed
+  // wards used to navigate the WHOLE window to /ui/index.html —
+  // and this window has no native frame (decorations: false), so
+  // the React rooms' own pages carried no Crown, no MINIMIZE /
+  // CLOSE / EXIT, and no way back: the founder was trapped in a
+  // window he could not minimize or close. Those rooms now stand
+  // in a frame INSIDE this page (the ward/ branch of the chain
+  // below), under the Crown that never leaves. The shell never
+  // hands its window away again — integratedWardSlug() in
+  // faces.js is the one list, and the tests pin that this file
+  // contains no whole-window road to /ui.
   const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/")
     ? "modules"
     : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
@@ -510,6 +516,7 @@ function render() {
   else if (route === "arrange") el.innerHTML = renderArrangeFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
+  else if (FacesLib.integratedWardSlug(route)) el.innerHTML = renderWardFrame(FacesLib.integratedWardSlug(route));
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
   else if (route === "messages") el.innerHTML = renderCom();
   else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
@@ -845,6 +852,111 @@ function renderSpaceGrid() {
   return `${pinnedRowHtml()}<div class="module-grid space-grid">${resolvedSpaces().map(spaceCardHtml).join("")}</div>${spaceDetailHtml()}`;
 }
 
+/* ------------------------------------------------------------------ *
+ *  The butterfly lattice — the HOME (founder feedback fix,
+ *  2026-12-01 ~21:04: "where is the butterfly grid? i want it to
+ *  match the website"). The home draws the porch's own lattice:
+ *  32 flat-top hexagons in the canonical cells, every cell carrying
+ *  its space's NAME IN WORDS, the centre circle (Heaven and Hell)
+ *  ringed in the wing gradient, and Xu — the butterfly himself, the
+ *  founder's name for him — resting at the centre. Doors are links
+ *  to the same routes the SPACES table names; non-doors stand
+ *  their line in the detail panel under the lattice, the porch's
+ *  pattern. Quiet spaces draw quieter, pinned spaces wear the
+ *  accent, and a hung kit's name stands under its space's name.
+ *  The card grid remains the Modules page's list view; this is
+ *  the home.
+ * ------------------------------------------------------------------ */
+
+function butterflyCellHtml(cell) {
+  const num = String(cell.n).padStart(2, "0");
+  const classes = `bfly-hex${cell.door ? " door" : " space"}${cell.quiet ? " quiet" : ""}${cell.pinned ? " pinned" : ""}`;
+  const kitLine = cell.hungKitName
+    ? `<text class="bfly-kit" x="${cell.x}" y="${cell.y + 27}" text-anchor="middle">${escapeHtml(cell.hungKitName)}</text>`
+    : "";
+  const inner = `<polygon class="shape" points="${cell.points}"></polygon>
+    <text class="bfly-num" x="${cell.x}" y="${cell.y - 13}" text-anchor="middle">${num}</text>
+    <text class="bfly-name" x="${cell.x}" y="${cell.y + 4}" text-anchor="middle" font-size="${cell.nameSize}">${escapeHtml(cell.nameLines[0])}</text>
+    <text class="bfly-name" x="${cell.x}" y="${cell.y + 16}" text-anchor="middle" font-size="${cell.nameSize}">${escapeHtml(cell.nameLines[1])}</text>${kitLine}`;
+  if (cell.door) {
+    return `<a class="${classes}" href="${escapeHtml(cell.route)}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</a>`;
+  }
+  return `<g class="${classes}" tabindex="0" role="button" data-space-detail="${cell.n}" aria-pressed="${spaceDetailN === cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</g>`;
+}
+
+function renderButterflyHome() {
+  const lattice = FacesLib.butterflyCells(resolvedSpaces());
+  const centre = lattice.centre;
+  const threads = lattice.cells
+    .map((cell) => `<line class="bfly-thread" x1="${centre.x}" y1="${centre.y}" x2="${cell.x}" y2="${cell.y}"></line>`)
+    .join("");
+  const cells = lattice.cells.map(butterflyCellHtml).join("");
+  return `${pinnedRowHtml()}
+  <svg class="bfly-grid" viewBox="${lattice.viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below.">
+    <g class="bfly-antennae" aria-hidden="true">
+      <path d="M${centre.x - 12} ${centre.y - 50} Q${centre.x - 44} ${centre.y - 118} ${centre.x - 29} ${centre.y - 164}"></path>
+      <path d="M${centre.x + 12} ${centre.y - 50} Q${centre.x + 44} ${centre.y - 118} ${centre.x + 29} ${centre.y - 164}"></path>
+      <circle cx="${centre.x - 29}" cy="${centre.y - 164}" r="3.5"></circle>
+      <circle cx="${centre.x + 29}" cy="${centre.y - 164}" r="3.5"></circle>
+    </g>
+    <g aria-hidden="true">${threads}</g>
+    ${cells}
+    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The centre — Heaven and Hell. The member themselves.">
+      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${centre.r + 11}"></circle>
+      <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${centre.r}"></circle>
+      <polygon class="bfly-centre-hex" points="${FacesLib.butterflyHexPoints(centre.x, centre.y)}"></polygon>
+      <circle class="bfly-centre-dot" cx="${centre.x}" cy="${centre.y}" r="7"></circle>
+    </g>
+    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 30}) scale(0.62) translate(-50 -54)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
+  </svg>
+  ${spaceDetailHtml()}`;
+}
+
+function bindButterflyHome() {
+  // The porch's pattern: hovering or focusing a named space stands
+  // its line in the detail panel, before any click.
+  document.querySelectorAll(".bfly-hex[data-space-detail], .bfly-centre[data-space-detail]").forEach((cell) => {
+    cell.addEventListener("mouseenter", () => standSpaceDetail(Number(cell.getAttribute("data-space-detail")) || 33));
+    cell.addEventListener("focus", () => standSpaceDetail(Number(cell.getAttribute("data-space-detail")) || 33));
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ *  The framed wards (founder feedback fix, 2026-12-01 ~21:04).
+ *  The twelve integrated wards' rooms (the house's React rooms in
+ *  dist/ui) stand in a frame inside the shell page. The Crown —
+ *  Xu's anchor, MINIMIZE, FULLSCREEN-or-RESTORE, CLOSE, EXIT —
+ *  stands above the frame on every face, and the rail and dock
+ *  stay where they always are: no room can take the window's
+ *  controls away again, and every room is one click from home.
+ * ------------------------------------------------------------------ */
+
+function renderWardFrame(slug) {
+  const ward = wardEntry(slug);
+  const name = ward ? ward[1] : slug;
+  return `<header class="module-head"><div><span class="eyebrow">A ROOM INSIDE THE SHELL</span><h1 class="page-title">${escapeHtml(name)}</h1>
+    <p class="page-sub">This room stands inside the Macksie shell. The window controls at the top — MINIMIZE, FULLSCREEN, CLOSE, EXIT — always work, and Xu, the butterfly at the top left, always takes you home.</p></div></header>
+    ${renderCoreBanner()}
+    <iframe class="ward-frame" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}"></iframe>`;
+}
+
+/** Stand one space's line in the detail panel — the shared act
+ *  behind the card grid's clicks, the lattice's clicks, and the
+ *  lattice's hover/focus (the porch's pattern). */
+function standSpaceDetail(n) {
+  spaceDetailN = n;
+  spaceFlipped = false;
+  const detail = document.querySelector(".space-detail");
+  if (detail) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = spaceDetailHtml();
+    detail.replaceWith(tmp.firstElementChild);
+  }
+  document.querySelectorAll("[data-space-detail]").forEach((c) =>
+    c.setAttribute("aria-pressed", String(Number(c.getAttribute("data-space-detail")) === spaceDetailN)));
+  bindSpaceGrid();
+}
+
 function bindSpaceGrid() {
   document.querySelectorAll("[data-space-flip]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -860,17 +972,7 @@ function bindSpaceGrid() {
   });
   document.querySelectorAll("[data-space-detail]").forEach((card) => {
     card.addEventListener("click", () => {
-      spaceDetailN = Number(card.getAttribute("data-space-detail")) || 33;
-      spaceFlipped = false;
-      const detail = document.querySelector(".space-detail");
-      if (detail) {
-        const tmp = document.createElement("div");
-        tmp.innerHTML = spaceDetailHtml();
-        detail.replaceWith(tmp.firstElementChild);
-      }
-      document.querySelectorAll("[data-space-detail]").forEach((c) =>
-        c.setAttribute("aria-pressed", String(Number(c.getAttribute("data-space-detail")) === spaceDetailN)));
-      bindSpaceGrid();
+      standSpaceDetail(Number(card.getAttribute("data-space-detail")) || 33);
     });
   });
   ensureArrangementLoaded();
@@ -2317,9 +2419,12 @@ function renderManor() {
   const unread = (state.notifications || []).filter((n) => !n.read).length;
   return `
     ${renderCoreBanner()}
-    <h1 class="page-title">Manor</h1>
-    <p class="page-sub">${escapeHtml(id?.display_name || "This node")} · ${escapeHtml(id?.identity || "…")} · device ${escapeHtml(state.device?.device_name || "…")}</p>
+    <h1 class="page-title">Your butterfly</h1>
+    <p class="page-sub">The same butterfly as the website's porch — every space named in words. A space with a room on this desk is a door; a space without one stands its line below and says where it lives. The circle in the middle is Heaven and Hell — it is you. Xu, the butterfly, rests at the centre.</p>
+    ${renderButterflyHome()}
 
+    <h2 class="section-title">This node, in plain state</h2>
+    <p class="page-sub">${escapeHtml(id?.display_name || "This node")} · ${escapeHtml(id?.identity || "…")} · device ${escapeHtml(state.device?.device_name || "…")}</p>
     <div class="grid">
       <div class="card">
         <h3>Identity</h3>
@@ -2363,10 +2468,6 @@ function renderManor() {
 
     <h2 class="section-title">Sync state <span class="count">${state.delivery ? `${state.delivery.pending} pending` : "…"}</span></h2>
     ${renderSyncPanel()}
-
-    <h2 class="section-title">Your butterfly — the 33 spaces</h2>
-    <p class="page-sub">The same butterfly on every surface. A space with a room on this desk is a door; a space without one shows its line and says where it lives. The circle in the middle is Heaven and Hell — it is you, and it leads to your own page.</p>
-    ${renderSpaceGrid()}
   `;
 }
 
@@ -2855,7 +2956,7 @@ function renderCom() {
  * ------------------------------------------------------------------ */
 
 async function bindPage(page) {
-  if (page === "manor") bindSpaceGrid();
+  if (page === "manor") { bindSpaceGrid(); bindButterflyHome(); }
   if (page === "modules") {
     document.getElementById("module-search")?.addEventListener("input", filterModules);
     bindSpaceGrid();

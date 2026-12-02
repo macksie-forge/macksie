@@ -2346,3 +2346,48 @@ button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); backg
 .talk-voice-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .talk-voice { margin-top: 6px; }
 .talk-voice audio { max-width: 100%; }
+
+/* ---------------- the butterfly lattice home + framed wards + Xu ----------------
+ * FOUNDER FEEDBACK FIX (2026-12-01 ~21:04 + ~21:08): the home IS
+ * the butterfly grid, matching the website porch — same geometry,
+ * same Garden dress (dark cells, iris door strokes, the centre
+ * ring in the wing gradient) — and Xu the butterfly rests at the
+ * centre. The framed wards stand under the Crown, always. */
+.bfly-grid { display: block; width: 100%; height: auto; margin: 6px auto 2px; }
+.bfly-thread { stroke: rgba(255, 255, 255, 0.05); stroke-width: 0.7; }
+.bfly-antennae path { stroke: #63636D; stroke-width: 1.5; fill: none; }
+.bfly-antennae circle { fill: #B79CFF; }
+.bfly-hex .shape {
+  fill: var(--surface); stroke: var(--gold-dim); stroke-width: 1.1;
+  transition: fill 200ms cubic-bezier(.22,.61,.21,1), stroke 200ms cubic-bezier(.22,.61,.21,1);
+}
+.bfly-hex.door .shape { stroke: rgba(183, 156, 255, 0.45); }
+.bfly-hex.door:hover .shape, .bfly-hex.door:focus-visible .shape,
+.bfly-hex.space:hover .shape, .bfly-hex.space:focus-visible .shape,
+.bfly-hex.space:focus .shape { fill: var(--surface2); stroke: var(--gold); }
+.bfly-hex { cursor: pointer; outline: none; text-decoration: none; }
+.bfly-num { font-family: var(--font-mono, monospace); font-size: 8px; fill: var(--text-faint); }
+.bfly-name { font-family: var(--font-sans); font-weight: 600; fill: var(--text); letter-spacing: 0.02em; }
+.bfly-kit { font-family: var(--font-sans); font-size: 6.5px; fill: var(--gold); }
+.bfly-hex.quiet { opacity: 0.55; }
+.bfly-hex.pinned .shape { stroke: var(--gold); stroke-width: 1.7; }
+.bfly-centre { cursor: pointer; outline: none; }
+.bfly-centre-halo { fill: none; stroke: #2E3852; stroke-width: 1; }
+.bfly-centre-ring { fill: #171D30; stroke: url(#wingGrad); stroke-width: 2; }
+.bfly-centre:focus-visible .bfly-centre-ring { stroke: #E4D9FF; stroke-width: 2.6; }
+.bfly-centre-hex { fill: none; stroke: #2E3852; stroke-width: 1; }
+.bfly-centre-dot { fill: #B79CFF; }
+/* Xu rests at the centre: a slow, small bob — presence, not motion
+ * for its own sake; stilled whole for reduced motion. */
+/* Xu rests at the centre, still — presence, not motion. (Two
+ * lessons from his first night, both seen live on megadesk
+ * 2026-12-01 ~21:39-21:42: a <use> of a <symbol> defaults to
+ * 100% width/height, so the lattice's Xu carries explicit
+ * width/height="100" in app.js — without them he filled the
+ * whole lattice and sprawled into the corner; and a CSS
+ * keyframe bob on top of his transform attribute only muddied
+ * his placement, so he stands by the attribute alone.) */
+.ward-frame {
+  width: 100%; height: calc(100vh - 250px); min-height: 460px;
+  border: 1px solid var(--gold-dim); border-radius: 12px; background: #0E1220;
+}
