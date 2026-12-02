@@ -16,6 +16,16 @@
 //! `library-keepings.json` (0600) in the state dir, never in
 //! the synced folders themselves.
 //!
+//! The Plaza wall (space 12) hangs off the keepings too: a
+//! picture the node's owner picks is marked published there,
+//! and at the moment of publishing its bytes pass through the
+//! strip (§1's surgery) and the stripped copy alone rests in
+//! the state dir's `plaza-pictures/` — the wall serves only
+//! that copy. The original in the root is never modified and
+//! never served by the wall roads, so a picture that arrived
+//! by sync — never through the upload door — goes up with its
+//! location and camera notes already gone.
+//!
 //! EXIF stripping lives here, at the door (§1, Teddy Quest
 //! law): a JPEG loses its APP1 (EXIF + XMP) and COM segments, a
 //! PNG loses its `eXIf`/`tEXt`/`zTXt`/`iTXt` chunks, everything
@@ -53,6 +63,37 @@ pub const VERSIONS_DIR: &str = "versions";
 /// version).
 pub const VERSIONS_FAMILY_WORDS: &str =
     "A family member cannot use Versions. The family version has no Versions.";
+
+/// The Plaza wall's stripped copies rest under this folder in
+/// the state dir, beside the keepings — never inside the
+/// synced roots, so a published picture's wall copy is the
+/// node's own keeping, and taking the picture down deletes
+/// the copy outright.
+pub const PLAZA_DIR: &str = "plaza-pictures";
+
+/// The one plain sentence a family account is answered with on
+/// the Plaza publish roads (the Plaza is a grown-up room; the
+/// family version has no wall to hang pictures on).
+pub const PLAZA_FAMILY_WORDS: &str =
+    "A family member cannot put a picture on the Plaza wall. The family version has no Plaza wall.";
+
+/// The one plain sentence a member who is not the node's
+/// owner is answered with on the Plaza publish roads: the
+/// pictures on the shelf are the owner's, so the picks are
+/// the owner's alone.
+pub const PLAZA_OWNER_WORDS: &str =
+    "Only the owner of this house can put a picture on the Plaza wall.";
+
+/// The plain refusal for a picture kind the wall cannot make
+/// safe: the strip (§1) covers JPEG and PNG only, and a kind
+/// it cannot strip is never published as-is — its location
+/// and camera notes would ride along untouched.
+pub const PLAZA_UNSTRIPPABLE_WORDS: &str =
+    "That kind of picture cannot be made safe for the Plaza wall. Only a JPEG or PNG can go up, with its location and camera notes stripped away.";
+
+/// The plain answer when a picture named for the wall is not
+/// standing on it.
+pub const PLAZA_NOT_PUBLISHED_WORDS: &str = "That picture is not on the Plaza wall.";
 
 /// A version note's bound: the maker's plain words for what
 /// this version is.
@@ -143,6 +184,18 @@ impl Album {
     }
 }
 
+/// One picture standing on the Plaza wall: the copy's id,
+/// when it went up, and who put it there. The mark rests in
+/// the keepings under `pictures:<path>`; `id` names the
+/// stripped copy resting in the state dir's `plaza-pictures/`
+/// folder — the only bytes the wall ever serves.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PublishedMark {
+    pub id: String,
+    pub published_at: u64,
+    pub by: String,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 struct Keepings {
     #[serde(default)]
@@ -150,6 +203,12 @@ struct Keepings {
     /// `"shelf:path"` → the member's labels for that entry.
     #[serde(default)]
     labels: HashMap<String, Vec<String>>,
+    /// `"pictures:<path>"` → the Plaza wall mark for that
+    /// picture. The disk-scan index cannot hold this — a
+    /// scan knows nothing of picks — so the keepings are
+    /// its home, beside the albums and labels.
+    #[serde(default)]
+    published: HashMap<String, PublishedMark>,
 }
 
 /// One Workbench version of one library file (§4.4): a
@@ -209,6 +268,8 @@ pub struct LibraryStore {
     versions: Mutex<VersionsData>,
     versions_path: Option<PathBuf>,
     versions_dir: PathBuf,
+    plaza_dir: PathBuf,
+    owner_member: Option<String>,
 }
 
 fn lit_root(raw: Option<&String>) -> Option<PathBuf> {
@@ -289,6 +350,23 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         };
         (versions, Some(index_path), state_base.join(VERSIONS_DIR))
     };
+    // The Plaza wall's stripped copies rest in the state dir
+    // beside the versions, under `plaza-pictures/`; when the
+    // state dir itself would not stand, they fall back to the
+    // temp dir with the uploads, like the versions do.
+    let plaza_dir = keepings_path
+        .as_ref()
+        .and_then(|path| path.parent().map(|parent| parent.join(PLAZA_DIR)))
+        .unwrap_or_else(|| temp_dir.join(PLAZA_DIR));
+    // The node's owner member, named by the Core config the
+    // way the member backup names its member
+    // (`backup_member_name`): the publish picks are theirs.
+    let owner_member = config
+        .backup_member_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| name.to_string());
     let store = LibraryStore {
         pictures_root,
         files_root,
@@ -300,6 +378,8 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         versions: Mutex::new(versions),
         versions_path,
         versions_dir,
+        plaza_dir,
+        owner_member,
     };
     store.rescan();
     store
@@ -980,6 +1060,179 @@ impl LibraryStore {
         self.save_versions(&data)?;
         let _ = std::fs::remove_file(self.snapshot_path(&version.id));
         Ok(version)
+    }
+
+    // ----- the Plaza wall (published pictures) -----
+
+    /// The member who may publish: the node's owner, named in
+    /// the Core config. No name in the config, no publisher —
+    /// the wall fails closed rather than guess.
+    pub fn plaza_owner(&self) -> Option<&str> {
+        self.owner_member.as_deref()
+    }
+
+    fn plaza_key(path: &str) -> String {
+        format!("pictures:{path}")
+    }
+
+    /// Where one wall copy rests: the mark's id under
+    /// `plaza-pictures/`, wearing the picture's own extension
+    /// so its kind speaks plainly.
+    fn plaza_copy_path(&self, mark: &PublishedMark, path: &str) -> PathBuf {
+        let extension = path
+            .rsplit('.')
+            .next()
+            .filter(|_| path.contains('.'))
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        self.plaza_dir.join(format!("{}.{extension}", mark.id))
+    }
+
+    /// A wall entry as the roads show it.
+    fn published_json(&self, path: &str, mark: &PublishedMark) -> Value {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let size = std::fs::metadata(self.plaza_copy_path(mark, path))
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+        json!({
+            "id": mark.id,
+            "path": path,
+            "name": name,
+            "published_at": mark.published_at,
+            "by": mark.by,
+            "size": size,
+        })
+    }
+
+    /// Put one pictures-shelf picture on the Plaza wall
+    /// (founder order 2026-12-01, audit F4's binding
+    /// condition): the original's bytes are read, stripped in
+    /// memory by §1's surgery, and the STRIPPED COPY alone is
+    /// written to the state dir and marked in the keepings.
+    /// The original is never modified and never served by the
+    /// wall. A kind the strip cannot cover (HEIC, WebP, GIF —
+    /// anything that would pass untouched) is refused in plain
+    /// words, and a malformed strippable picture refuses whole
+    /// with the strip's own words. A picture already standing
+    /// on the wall answers with its standing mark — no second
+    /// copy is made.
+    pub fn publish_picture(&self, by: &str, path: &str, now: u64) -> Result<Value, String> {
+        let path = path.trim().to_string();
+        if path.is_empty() {
+            return Err("Say which picture to put on the Plaza wall.".to_string());
+        }
+        let source = self.resolve_bytes(Shelf::Pictures, &path)?;
+        let bytes = std::fs::read(&source)
+            .map_err(|error| format!("That picture would not read: {error}"))?;
+        if bytes.len() as u64 > PICTURES_UPLOAD_CAP {
+            return Err("That picture is larger than the Plaza wall can hold.".to_string());
+        }
+        let (stripped, outcome) = strip_image_bytes(&path, &bytes)?;
+        if outcome == StripOutcome::NotApplicable {
+            return Err(PLAZA_UNSTRIPPABLE_WORDS.to_string());
+        }
+        let key = Self::plaza_key(&path);
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        if let Some(mark) = keepings.published.get(&key) {
+            return Ok(self.published_json(&path, mark));
+        }
+        let mark = PublishedMark {
+            id: uuid::Uuid::new_v4().to_string(),
+            published_at: now,
+            by: by.trim().to_lowercase(),
+        };
+        std::fs::create_dir_all(&self.plaza_dir).map_err(|error| {
+            format!("The Plaza wall's folder would not open: {error}")
+        })?;
+        write_private_file_atomic(&self.plaza_copy_path(&mark, &path), &stripped)
+            .map_err(|error| format!("The stripped copy would not rest: {error}"))?;
+        keepings.published.insert(key, mark.clone());
+        if let Err(error) = self.save_keepings(&keepings) {
+            let _ = std::fs::remove_file(self.plaza_copy_path(&mark, &path));
+            return Err(error);
+        }
+        Ok(self.published_json(&path, &mark))
+    }
+
+    /// Take one picture down from the Plaza wall: the mark
+    /// goes from the keepings and the stripped copy is
+    /// deleted. The original in the root is untouched — it
+    /// was never the wall's to touch.
+    pub fn unpublish_picture(&self, path: &str) -> Result<Value, String> {
+        let path = path.trim().to_string();
+        let key = Self::plaza_key(&path);
+        let mut keepings = self
+            .keepings
+            .lock()
+            .map_err(|_| "The library keepings are tangled.".to_string())?;
+        let mark = keepings
+            .published
+            .remove(&key)
+            .ok_or_else(|| PLAZA_NOT_PUBLISHED_WORDS.to_string())?;
+        let entry = self.published_json(&path, &mark);
+        self.save_keepings(&keepings)?;
+        let _ = std::fs::remove_file(self.plaza_copy_path(&mark, &path));
+        Ok(entry)
+    }
+
+    /// The wall as it stands: every published picture, newest
+    /// first. Readable by the node's members — that is v1's
+    /// honest reach of "public": everyone in this house's
+    /// Macksie world.
+    pub fn plaza_wall(&self) -> Vec<Value> {
+        let mut marks: Vec<(String, PublishedMark)> = self
+            .keepings
+            .lock()
+            .map(|keepings| {
+                keepings
+                    .published
+                    .iter()
+                    .map(|(key, mark)| {
+                        (
+                            key.strip_prefix("pictures:")
+                                .unwrap_or(key)
+                                .to_string(),
+                            mark.clone(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        marks.sort_by(|a, b| {
+            b.1.published_at
+                .cmp(&a.1.published_at)
+                .then_with(|| a.0.cmp(&b.0))
+        });
+        marks
+            .iter()
+            .map(|(path, mark)| self.published_json(path, mark))
+            .collect()
+    }
+
+    /// The stripped copy's resting place for one wall id, with
+    /// the picture's own name for its content type — the only
+    /// bytes the wall bytes road may serve. Nothing stands for
+    /// an id no mark carries, so a guessed id finds no door.
+    pub fn plaza_copy_for(&self, id: &str) -> Option<(PathBuf, String)> {
+        let keepings = self.keepings.lock().ok()?;
+        let (key, mark) = keepings
+            .published
+            .iter()
+            .find(|(_, mark)| mark.id == id)?;
+        let path = key.strip_prefix("pictures:").unwrap_or(key);
+        let copy = self.plaza_copy_path(mark, path);
+        if !copy.is_file() {
+            return None;
+        }
+        let name = path
+            .rsplit('/')
+            .next()
+            .unwrap_or(path)
+            .to_string();
+        Some((copy, name))
     }
 
     /// Bring the in-memory index back in step for one file
@@ -1720,6 +1973,96 @@ mod tests {
                 .is_err()
         );
         let _ = std::fs::remove_file(&temp);
+    }
+
+    fn plaza_store(dir: &tempfile::TempDir, pictures: &Path) -> LibraryStore {
+        let config = CoreConfig {
+            library_pictures_dir: Some(pictures.to_string_lossy().into_owned()),
+            backup_member_name: Some("knight".to_string()),
+            ..CoreConfig::default()
+        };
+        load_library_store(Some(dir.path()), &config)
+    }
+
+    #[test]
+    fn plaza_publish_strips_the_copy_and_never_touches_the_original() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        std::fs::create_dir_all(&pictures).unwrap();
+        let (full, clean) = jpeg_with_metadata();
+        std::fs::write(pictures.join("trip.jpg"), &full).unwrap();
+        let store = plaza_store(&dir, &pictures);
+        assert_eq!(store.plaza_owner(), Some("knight"));
+        let entry = store
+            .publish_picture("knight", "trip.jpg", 1_700_000_000)
+            .expect("publish");
+        assert_eq!(entry["by"], "knight");
+        assert_eq!(entry["published_at"], 1_700_000_000);
+        assert_eq!(entry["size"].as_u64().expect("size"), clean.len() as u64);
+        // The wall serves the stripped copy and only that copy.
+        let wall = store.plaza_wall();
+        assert_eq!(wall.len(), 1);
+        let id = entry["id"].as_str().expect("id").to_string();
+        let (copy, name) = store.plaza_copy_for(&id).expect("copy stands");
+        assert_eq!(name, "trip.jpg");
+        assert_eq!(std::fs::read(&copy).unwrap(), clean);
+        assert!(store.plaza_copy_for("no-such-id").is_none());
+        // The original in the root is byte-identical.
+        assert_eq!(std::fs::read(pictures.join("trip.jpg")).unwrap(), full);
+        // Publishing again answers with the standing mark.
+        let again = store
+            .publish_picture("knight", "trip.jpg", 1_700_000_100)
+            .expect("republish");
+        assert_eq!(again["id"], entry["id"]);
+        assert_eq!(store.plaza_wall().len(), 1);
+    }
+
+    #[test]
+    fn plaza_refuses_kinds_the_strip_cannot_cover() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        std::fs::create_dir_all(&pictures).unwrap();
+        std::fs::write(pictures.join("phone.heic"), b"heic-bytes").unwrap();
+        std::fs::write(pictures.join("anim.gif"), b"GIF89a").unwrap();
+        std::fs::write(pictures.join("clip.webp"), b"RIFFwebp").unwrap();
+        std::fs::write(pictures.join("broken.jpg"), b"not a jpeg").unwrap();
+        let store = plaza_store(&dir, &pictures);
+        for path in ["phone.heic", "anim.gif", "clip.webp"] {
+            assert_eq!(
+                store.publish_picture("knight", path, 1).unwrap_err(),
+                PLAZA_UNSTRIPPABLE_WORDS,
+                "{path}"
+            );
+        }
+        // A malformed JPEG refuses whole, in the strip's words.
+        assert!(store.publish_picture("knight", "broken.jpg", 1).is_err());
+        assert!(store.plaza_wall().is_empty());
+    }
+
+    #[test]
+    fn plaza_unpublish_takes_the_mark_and_the_copy_down() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        std::fs::create_dir_all(&pictures).unwrap();
+        let (full, _) = jpeg_with_metadata();
+        std::fs::write(pictures.join("trip.jpg"), &full).unwrap();
+        let store = plaza_store(&dir, &pictures);
+        let entry = store
+            .publish_picture("knight", "trip.jpg", 1_700_000_000)
+            .expect("publish");
+        let id = entry["id"].as_str().expect("id").to_string();
+        let (copy, _) = store.plaza_copy_for(&id).expect("copy stands");
+        assert!(copy.is_file());
+        store.unpublish_picture("trip.jpg").expect("unpublish");
+        assert!(store.plaza_wall().is_empty());
+        assert!(store.plaza_copy_for(&id).is_none());
+        assert!(!copy.exists(), "the stripped copy is deleted");
+        // The original still stands, byte-identical.
+        assert_eq!(std::fs::read(pictures.join("trip.jpg")).unwrap(), full);
+        assert_eq!(
+            store.unpublish_picture("trip.jpg").unwrap_err(),
+            PLAZA_NOT_PUBLISHED_WORDS
+        );
     }
 
     #[test]

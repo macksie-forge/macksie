@@ -1471,6 +1471,10 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/rescan"
             | "/api/v1/library/albums"
             | "/api/v1/library/label"
+            | "/api/v1/library/publish"
+            | "/api/v1/library/unpublish"
+            | "/api/v1/library/plaza"
+            | "/api/v1/library/plaza/bytes"
             | "/api/v1/meetings"
             | "/api/v1/rooms"
             | "/api/v1/lives"
@@ -1656,6 +1660,14 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   and `/api/v1/library/versions/` prefixes because the id is
 ///   part of them — everything under those prefixes still lands
 ///   in the same handlers and still needs a member session.
+/// - `/api/v1/library/publish`, `/api/v1/library/unpublish`,
+///   `/api/v1/library/plaza`, and `/api/v1/library/plaza/bytes`
+///   — the Plaza wall (space 12): every handler resolves the
+///   member from the accounts access token (see the Plaza
+///   roads in `routes::library`), so these routes carry their
+///   own credential too. All four paths are exact; the wall
+///   bytes road takes the wall id as a query, never as a path,
+///   so no prefix is needed.
 /// - `/api/v1/papers` and `/api/v1/papers/agreements` — the
 ///   Papers: every handler resolves the member from the accounts
 ///   access token and acts only as that member (see
@@ -2597,6 +2609,10 @@ mod tests {
             "/api/v1/library/albums/some-album-id/remove",
             "/api/v1/library/albums/some-album-id/drop",
             "/api/v1/library/label",
+            "/api/v1/library/publish",
+            "/api/v1/library/unpublish",
+            "/api/v1/library/plaza",
+            "/api/v1/library/plaza/bytes",
             "/api/v1/meetings",
             "/api/v1/meetings/some-room-id",
             "/api/v1/meetings/some-room-id/posts",

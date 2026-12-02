@@ -12,7 +12,10 @@
 //! unlit shelf, a path outside the root, an upload over the
 //! cap, a malformed strippable image, an unknown album.
 
-use crate::library::{Shelf, UNLIT_WORDS, VERSIONS_FAMILY_WORDS, content_type_for, version_json};
+use crate::library::{
+    PLAZA_FAMILY_WORDS, PLAZA_NOT_PUBLISHED_WORDS, PLAZA_OWNER_WORDS, Shelf, UNLIT_WORDS,
+    VERSIONS_FAMILY_WORDS, content_type_for, version_json,
+};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
@@ -53,6 +56,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/library/versions/{id}/restore", post(restore_version))
         .route("/api/v1/library/versions/{id}/forget", post(forget_version))
+        .route("/api/v1/library/publish", post(publish))
+        .route("/api/v1/library/unpublish", post(unpublish))
+        .route("/api/v1/library/plaza", get(plaza_wall))
+        .route("/api/v1/library/plaza/bytes", get(plaza_bytes))
         .with_state(state)
 }
 
@@ -570,4 +577,99 @@ async fn forget_version(
     let (_member, _now) = versions_member(&state, &headers)?;
     let version = state.library.forget_version(&id).map_err(bad_request)?;
     Ok(Json(json!({ "forgotten": version_json(&version) })))
+}
+
+// ----- the Plaza wall (space 12, founder order 2026-12-01) -----
+//
+// Pictures are private by default. The owner picks one, the
+// Core strips it at publish and hangs the stripped copy on
+// the Plaza wall; unpublishing takes the copy down and the
+// picture is private again. The gates stand in this order: a
+// member session, not a family account (the versions gate's
+// shape), and the node's owner — the pictures on the shelf
+// are the owner's, so the picks are the owner's. The wall
+// itself — the list and the copies' bytes — is readable by
+// every member of the node: that is v1's honest "public",
+// everyone in this house's Macksie world.
+
+/// The Plaza publish gate: member, not family, the owner.
+fn plaza_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiError> {
+    let now = now()?;
+    let member = session_member(state, headers, now)?;
+    if state.accounts.is_family(&member) {
+        return Err(api_error(StatusCode::FORBIDDEN, PLAZA_FAMILY_WORDS));
+    }
+    let owner = state.library.plaza_owner().unwrap_or("");
+    if !member.eq_ignore_ascii_case(owner) {
+        return Err(api_error(StatusCode::FORBIDDEN, PLAZA_OWNER_WORDS));
+    }
+    Ok((member, now))
+}
+
+/// `POST /api/v1/library/publish` — put one picture on the
+/// Plaza wall: the store strips it at publish and keeps only
+/// the stripped copy; the original is never touched.
+async fn publish(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PathRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = plaza_member(&state, &headers)?;
+    let entry = state
+        .library
+        .publish_picture(&member, &request.path, now)
+        .map_err(bad_request)?;
+    Ok(Json(entry))
+}
+
+/// `POST /api/v1/library/unpublish` — take one picture down:
+/// the wall entry goes and the stripped copy is deleted; the
+/// picture is private again.
+async fn unpublish(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PathRequest>,
+) -> ApiResult<Value> {
+    let (_member, _now) = plaza_member(&state, &headers)?;
+    let entry = state
+        .library
+        .unpublish_picture(&request.path)
+        .map_err(bad_request)?;
+    Ok(Json(json!({ "unpublished": entry })))
+}
+
+/// `GET /api/v1/library/plaza` — the wall as it stands, newest
+/// first, for any member of the node.
+async fn plaza_wall(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let _member = session_member(&state, &headers, now()?)?;
+    let items = state.library.plaza_wall();
+    let total = items.len();
+    Ok(Json(json!({ "items": items, "total": total })))
+}
+
+/// `GET /api/v1/library/plaza/bytes?id=<id>` — one wall
+/// picture's bytes: the stripped copy from the state dir,
+/// never the original in the library root.
+async fn plaza_bytes(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, ApiError> {
+    let _member = session_member(&state, &headers, now()?)?;
+    let id = query.get("id").map(String::as_str).unwrap_or("");
+    let (copy, name) = state.library.plaza_copy_for(id).ok_or_else(|| {
+        api_error(StatusCode::NOT_FOUND, PLAZA_NOT_PUBLISHED_WORDS)
+    })?;
+    let bytes = tokio::fs::read(&copy).await.map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("That picture would not speak: {error}"),
+        )
+    })?;
+    let mut response = Response::new(Body::from(bytes));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        content_type_for(&name).parse().expect("content type"),
+    );
+    Ok(response)
 }
