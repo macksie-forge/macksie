@@ -33,6 +33,22 @@
 //! Wire protocol (shared contract with `core/src/door.rs`): frames are
 //! a 4-byte big-endian length followed by one JSON object, tagged by
 //! `t`. See the design note for the full description.
+//!
+//! Protocol version 2 adds chunked streaming for bodies too big for
+//! one frame, in both directions. A body at or under
+//! `SMALL_BODY_MAX` rides the original single `req`/`res` frame,
+//! byte for byte as it always has. A larger body opens with
+//! `reqbegin`/`resbegin`, follows with `chunk` frames of
+//! `CHUNK_BYTES` raw bytes each, and closes with `chunkend` (or
+//! `chunkabort`). The relay forwards each chunk as it arrives and
+//! never holds a whole streamed body: its memory stays bounded by
+//! the frame queues, not by the body. Version 2 is negotiated in
+//! the handshake — the Core's hello carries its version, the
+//! welcome carries the relay's (a version-1 welcome has no such
+//! field) — and chunk frames are only ever sent to a Core that
+//! declared version 2. A version-1 Core gets exactly the version-1
+//! conversation: bodies over the old cap are refused 413, as they
+//! always were, and the tunnel is never torn down over a body.
 
 use axum::{
     Router,
@@ -43,6 +59,7 @@ use axum::{
     routing::get,
 };
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -61,18 +78,47 @@ use rustls::{
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
-    sync::{mpsc, oneshot},
+    sync::mpsc,
 };
 use tokio_rustls::TlsAcceptor;
 
 /// Largest single frame on the tunnel. A frame carries one request or
 /// response with its body base64-encoded, so this sits comfortably
-/// above `MAX_BODY` plus JSON overhead.
+/// above `SMALL_BODY_MAX` plus JSON overhead.
 const MAX_FRAME: usize = 8 * 1024 * 1024;
-/// Largest phone request body the door will forward.
-const MAX_BODY: usize = 4 * 1024 * 1024;
+/// The door protocol version this relay speaks. Version 2 is the
+/// chunked-streaming protocol described in the module headnote;
+/// version 1 (the original) moved every body whole inside one frame.
+const PROTOCOL_VERSION: u32 = 2;
+/// Bodies at or under this size ride the original single frame,
+/// exactly as they always have — this is the relay's original
+/// whole-body cap (`MAX_BODY` before version 2), so anything that
+/// ever passed the door still passes in the old shape, and a
+/// version-1 Core sees nothing new at all.
+const SMALL_BODY_MAX: usize = 4 * 1024 * 1024;
+/// Raw bytes per `chunk` frame when a body streams. Base64 grows a
+/// chunk to ~341 KiB on the wire — far under `MAX_FRAME`, small
+/// enough that this relay's memory stays bounded no matter how
+/// large the whole body is.
+const CHUNK_BYTES: usize = 256 * 1024;
+/// The safety bound on one streamed body: 2 GiB, the Core's Library
+/// files shelf upload cap. Full phone photos and whole songs pass
+/// far under it; it exists so a runaway or hostile stream cannot
+/// run forever or fill a Core's spool disk, not to size ordinary
+/// traffic. It replaces the old 4 MiB `MAX_BODY` ceiling, which is
+/// why photos larger than 4 MiB now pass the door whole.
+const MAX_STREAM_BODY: u64 = 2 * 1024 * 1024 * 1024;
+/// Depth of the frame queues inside one tunnel. At `CHUNK_BYTES`
+/// per queued chunk this bounds in-flight tunnel memory to a few
+/// MiB per direction, and a slow reader backs the whole chain up
+/// instead of buffering the body.
+const FRAME_QUEUE: usize = 16;
 /// How long the door waits for the Core to answer one request.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a streamed response may go silent between chunks
+/// before the door ends it. The whole transfer may take as long as
+/// the bytes keep coming; silence is what times out.
+const STREAM_CHUNK_TIMEOUT: Duration = Duration::from_secs(120);
 /// The Core's first frame must be its hello, promptly.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 /// Liveness cadence: the door pings the tunnel this often and drops
@@ -183,7 +229,14 @@ enum Frame {
         #[serde(default)]
         version: u32,
     },
-    Welcome,
+    Welcome {
+        /// The relay's protocol version. A version-1 Core reads
+        /// this variant as a bare welcome and ignores the field
+        /// entirely (pinned by a test below with a version-1-shaped
+        /// enum), so sending it is always safe.
+        #[serde(default)]
+        version: u32,
+    },
     Error {
         error: String,
     },
@@ -200,8 +253,55 @@ enum Frame {
         headers: Vec<(String, String)>,
         body_b64: String,
     },
+    /// Opens a streamed request body: sent instead of `Req` when
+    /// the phone's body exceeds `SMALL_BODY_MAX`, followed by
+    /// `Chunk` frames and one `ChunkEnd`. Version-2 Cores only.
+    ReqBegin {
+        id: u64,
+        method: String,
+        path: String,
+        headers: Vec<(String, String)>,
+    },
+    /// Opens a streamed response body, the mirror of `ReqBegin`.
+    ResBegin {
+        id: u64,
+        status: u16,
+        headers: Vec<(String, String)>,
+    },
+    /// One slice of a streamed body, in order for its `id`.
+    Chunk {
+        id: u64,
+        data_b64: String,
+    },
+    /// The streamed body for `id` is complete.
+    ChunkEnd { id: u64 },
+    /// The streamed body for `id` is abandoned; discard it whole.
+    ChunkAbort { id: u64 },
     Ping,
     Pong,
+}
+
+/// The request a frame belongs to, when it belongs to one.
+fn frame_request_id(frame: &Frame) -> Option<u64> {
+    match frame {
+        Frame::Req { id, .. }
+        | Frame::Res { id, .. }
+        | Frame::ReqBegin { id, .. }
+        | Frame::ResBegin { id, .. }
+        | Frame::Chunk { id, .. }
+        | Frame::ChunkEnd { id }
+        | Frame::ChunkAbort { id } => Some(*id),
+        _ => None,
+    }
+}
+
+/// Whether a frame ends its request's conversation: after one of
+/// these, no more frames for that id will come.
+fn frame_is_terminal(frame: &Frame) -> bool {
+    matches!(
+        frame,
+        Frame::Res { .. } | Frame::ChunkEnd { .. } | Frame::ChunkAbort { .. }
+    )
 }
 
 async fn write_frame<W: AsyncWriteExt + Unpin>(writer: &mut W, frame: &Frame) -> io::Result<()> {
@@ -261,8 +361,12 @@ struct Tunnel {
     /// the relay. One person may hold several tunnels at once, one
     /// per machine, told apart by this hash alone.
     machine: String,
+    /// The protocol version this Core declared in its hello.
+    /// Chunk frames are sent only when this is 2 or more; a
+    /// version-1 Core gets exactly the version-1 conversation.
+    version: u32,
     outbound: mpsc::Sender<Frame>,
-    pending: Mutex<HashMap<u64, oneshot::Sender<Frame>>>,
+    pending: Mutex<HashMap<u64, mpsc::Sender<Frame>>>,
 }
 
 impl Tunnel {
@@ -510,36 +614,55 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
                 .map(|value| (name.as_str().to_string(), value.to_string()))
         })
         .collect();
-    let body_bytes = match axum::body::to_bytes(body, MAX_BODY).await {
-        Ok(bytes) => bytes,
-        Err(_) => return plain(StatusCode::PAYLOAD_TOO_LARGE, "large"),
-    };
 
     let id = state.next_id.fetch_add(1, Ordering::Relaxed);
-    let (sender, receiver) = oneshot::channel();
+    let (sender, mut receiver) = mpsc::channel::<Frame>(FRAME_QUEUE);
     tunnel
         .pending
         .lock()
         .expect("pending map poisoned")
         .insert(id, sender);
-    let frame = Frame::Req {
-        id,
-        method: parts.method.as_str().to_string(),
-        path,
-        headers,
-        body_b64: B64.encode(&body_bytes),
+
+    // Carry the request down the tunnel. A version-1 Core gets the
+    // original conversation exactly: the whole body, capped as it
+    // always was. A version-2 Core may be streamed to, chunk by
+    // chunk as the phone's bytes arrive.
+    let carried = if tunnel.version >= PROTOCOL_VERSION {
+        stream_request_body(
+            &tunnel,
+            id,
+            parts.method.as_str(),
+            &path,
+            &headers,
+            body,
+        )
+        .await
+    } else {
+        match axum::body::to_bytes(body, SMALL_BODY_MAX).await {
+            Ok(body_bytes) => {
+                let frame = Frame::Req {
+                    id,
+                    method: parts.method.as_str().to_string(),
+                    path,
+                    headers,
+                    body_b64: B64.encode(&body_bytes),
+                };
+                tunnel.outbound.send(frame).await.map_err(|_| away())
+            }
+            Err(_) => Err(plain(StatusCode::PAYLOAD_TOO_LARGE, "large")),
+        }
     };
-    if tunnel.outbound.send(frame).await.is_err() {
+    if let Err(response) = carried {
         tunnel
             .pending
             .lock()
             .expect("pending map poisoned")
             .remove(&id);
-        return away();
+        return response;
     }
 
-    match tokio::time::timeout(REQUEST_TIMEOUT, receiver).await {
-        Ok(Ok(Frame::Res {
+    match tokio::time::timeout(REQUEST_TIMEOUT, receiver.recv()).await {
+        Ok(Some(Frame::Res {
             status,
             headers,
             body_b64,
@@ -557,8 +680,82 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
                 .body(Body::from(body))
                 .unwrap_or_else(|_| away())
         }
-        Ok(Ok(_)) => away(),
-        Ok(Err(_)) => away(),
+        Ok(Some(Frame::ResBegin {
+            status, headers, ..
+        })) => {
+            // A streamed response: each chunk frame becomes a piece
+            // of the phone's response body as it arrives. This task
+            // holds no whole body — only the chunk in hand — and the
+            // pending entry is retired by the tunnel supervisor when
+            // it forwards the closing frame.
+            let mut builder = Response::builder()
+                .status(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY));
+            for (name, value) in &headers {
+                if !is_hop_by_hop(name) {
+                    builder = builder.header(name.as_str(), value.as_str());
+                }
+            }
+            let stream = futures_util::stream::unfold(
+                (receiver, 0u64),
+                |(mut receiver, mut total)| async move {
+                    loop {
+                        match tokio::time::timeout(STREAM_CHUNK_TIMEOUT, receiver.recv()).await {
+                            Ok(Some(Frame::Chunk { data_b64, .. })) => {
+                                let bytes = B64.decode(data_b64.as_bytes()).unwrap_or_default();
+                                total += bytes.len() as u64;
+                                if total > MAX_STREAM_BODY {
+                                    return Some((
+                                        Err(io::Error::new(
+                                            io::ErrorKind::InvalidData,
+                                            "streamed response passed the door's bound",
+                                        )),
+                                        (receiver, total),
+                                    ));
+                                }
+                                return Some((
+                                    Ok(axum::body::Bytes::from(bytes)),
+                                    (receiver, total),
+                                ));
+                            }
+                            Ok(Some(Frame::ChunkEnd { .. })) => return None,
+                            Ok(Some(Frame::ChunkAbort { .. })) => {
+                                return Some((
+                                    Err(io::Error::new(
+                                        io::ErrorKind::BrokenPipe,
+                                        "the Core abandoned this response",
+                                    )),
+                                    (receiver, total),
+                                ));
+                            }
+                            Ok(Some(_)) => continue,
+                            Ok(None) => {
+                                return Some((
+                                    Err(io::Error::new(
+                                        io::ErrorKind::BrokenPipe,
+                                        "the tunnel closed mid-response",
+                                    )),
+                                    (receiver, total),
+                                ));
+                            }
+                            Err(_) => {
+                                return Some((
+                                    Err(io::Error::new(
+                                        io::ErrorKind::TimedOut,
+                                        "the streamed response went silent",
+                                    )),
+                                    (receiver, total),
+                                ));
+                            }
+                        }
+                    }
+                },
+            );
+            builder
+                .body(Body::from_stream(stream))
+                .unwrap_or_else(|_| away())
+        }
+        Ok(Some(_)) => away(),
+        Ok(None) => away(),
         Err(_) => {
             tunnel
                 .pending
@@ -568,6 +765,106 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
             plain(StatusCode::GATEWAY_TIMEOUT, "timeout")
         }
     }
+}
+
+/// Carries one phone request body down a version-2 tunnel. The
+/// body is held only until it proves small — at or under
+/// `SMALL_BODY_MAX` it rides the original single `Req` frame,
+/// unchanged — or large, whereupon it streams: `ReqBegin`, then
+/// `Chunk` frames cut to `CHUNK_BYTES` as the phone's bytes arrive,
+/// then `ChunkEnd`. At no point does this relay hold a whole large
+/// body. Past `MAX_STREAM_BODY` the stream is aborted and the phone
+/// is refused 413, the door's standing word for too large.
+async fn stream_request_body(
+    tunnel: &Arc<Tunnel>,
+    id: u64,
+    method: &str,
+    path: &str,
+    headers: &[(String, String)],
+    body: Body,
+) -> Result<(), Response> {
+    let mut stream = body.into_data_stream();
+    let mut held: Vec<u8> = Vec::new();
+    let mut began = false;
+    let mut carry: Vec<u8> = Vec::new();
+    let mut total: u64 = 0;
+    while let Some(next) = stream.next().await {
+        let bytes = match next {
+            Ok(bytes) => bytes,
+            Err(_) => {
+                if began {
+                    let _ = tunnel.outbound.send(Frame::ChunkAbort { id }).await;
+                }
+                return Err(plain(StatusCode::BAD_REQUEST, "body"));
+            }
+        };
+        total += bytes.len() as u64;
+        if total > MAX_STREAM_BODY {
+            if began {
+                let _ = tunnel.outbound.send(Frame::ChunkAbort { id }).await;
+            }
+            return Err(plain(StatusCode::PAYLOAD_TOO_LARGE, "large"));
+        }
+        if !began {
+            held.extend_from_slice(&bytes);
+            if held.len() <= SMALL_BODY_MAX {
+                continue;
+            }
+            tunnel
+                .outbound
+                .send(Frame::ReqBegin {
+                    id,
+                    method: method.to_string(),
+                    path: path.to_string(),
+                    headers: headers.to_vec(),
+                })
+                .await
+                .map_err(|_| away())?;
+            began = true;
+            carry = std::mem::take(&mut held);
+        } else {
+            carry.extend_from_slice(&bytes);
+        }
+        while carry.len() >= CHUNK_BYTES {
+            let piece: Vec<u8> = carry.drain(..CHUNK_BYTES).collect();
+            tunnel
+                .outbound
+                .send(Frame::Chunk {
+                    id,
+                    data_b64: B64.encode(&piece),
+                })
+                .await
+                .map_err(|_| away())?;
+        }
+    }
+    if !began {
+        return tunnel
+            .outbound
+            .send(Frame::Req {
+                id,
+                method: method.to_string(),
+                path: path.to_string(),
+                headers: headers.to_vec(),
+                body_b64: B64.encode(&held),
+            })
+            .await
+            .map_err(|_| away());
+    }
+    if !carry.is_empty() {
+        tunnel
+            .outbound
+            .send(Frame::Chunk {
+                id,
+                data_b64: B64.encode(&carry),
+            })
+            .await
+            .map_err(|_| away())?;
+    }
+    tunnel
+        .outbound
+        .send(Frame::ChunkEnd { id })
+        .await
+        .map_err(|_| away())
 }
 
 async fn handle_tunnel<S>(state: Arc<DoorState>, stream: S)
@@ -584,7 +881,7 @@ where
     let Frame::Hello {
         core_id,
         credential,
-        ..
+        version: core_version,
     } = hello
     else {
         let _ = write_frame(
@@ -623,10 +920,11 @@ where
         return;
     };
 
-    let (outbound_tx, mut outbound_rx) = mpsc::channel::<Frame>(256);
+    let (outbound_tx, mut outbound_rx) = mpsc::channel::<Frame>(FRAME_QUEUE);
     let tunnel = Arc::new(Tunnel {
         core_id: core_id.clone(),
         machine: machine.clone(),
+        version: core_version,
         outbound: outbound_tx,
         pending: Mutex::new(HashMap::new()),
     });
@@ -654,7 +952,15 @@ where
         eprintln!("door: second tunnel refused for core {core_id} machine {machine:.8}");
         return;
     }
-    if write_frame(&mut writer, &Frame::Welcome).await.is_err() {
+    if write_frame(
+        &mut writer,
+        &Frame::Welcome {
+            version: PROTOCOL_VERSION,
+        },
+    )
+    .await
+    .is_err()
+    {
         unregister(&state, &tunnel);
         return;
     }
@@ -671,7 +977,7 @@ where
     // The reader task owns the read half and forwards frames into a
     // channel, so the supervisor below can select on them — a bare
     // socket read is not cancel-safe and must never sit in a select!.
-    let (events_tx, mut events_rx) = mpsc::channel::<Frame>(256);
+    let (events_tx, mut events_rx) = mpsc::channel::<Frame>(FRAME_QUEUE);
     let reader_task = tokio::spawn(async move {
         loop {
             match read_frame(&mut reader).await {
@@ -694,14 +1000,28 @@ where
                 let Some(frame) = event else { break };
                 last_seen = Instant::now();
                 match frame {
-                    Frame::Res { id, .. } => {
-                        let sender = tunnel
-                            .pending
-                            .lock()
-                            .expect("pending map poisoned")
-                            .remove(&id);
+                    Frame::Res { .. }
+                    | Frame::ResBegin { .. }
+                    | Frame::Chunk { .. }
+                    | Frame::ChunkEnd { .. }
+                    | Frame::ChunkAbort { .. } => {
+                        // Response frames ride to the waiting phone
+                        // task, which pairs or streams them. The
+                        // entry is retired when its closing frame
+                        // passes through here.
+                        let id = frame_request_id(&frame).expect("response frames carry an id");
+                        let terminal = frame_is_terminal(&frame);
+                        let sender = {
+                            let mut pending =
+                                tunnel.pending.lock().expect("pending map poisoned");
+                            if terminal {
+                                pending.remove(&id)
+                            } else {
+                                pending.get(&id).cloned()
+                            }
+                        };
                         if let Some(sender) = sender {
-                            let _ = sender.send(frame);
+                            let _ = sender.send(frame).await;
                         }
                     }
                     Frame::Ping => {
@@ -863,7 +1183,7 @@ mod tests {
                 credential: "secret".to_string(),
                 version: 1,
             },
-            Frame::Welcome,
+            Frame::Welcome { version: 1 },
             Frame::Req {
                 id: 7,
                 method: "POST".to_string(),
@@ -998,7 +1318,7 @@ pvhEAhgbHmlf992qxeBrNmc7
             let (socket, _) = listener.accept().await.expect("accept");
             let mut tls = acceptor.accept(socket).await.expect("server handshake");
             let frame = read_frame(&mut tls).await.expect("read hello");
-            write_frame(&mut tls, &Frame::Welcome).await.expect("write welcome");
+            write_frame(&mut tls, &Frame::Welcome { version: 1 }).await.expect("write welcome");
             frame
         });
 
@@ -1033,7 +1353,7 @@ pvhEAhgbHmlf992qxeBrNmc7
         .await
         .expect("write hello");
         let reply = read_frame(&mut tls).await.expect("read welcome");
-        assert_eq!(reply, Some(Frame::Welcome));
+        assert_eq!(reply, Some(Frame::Welcome { version: 1 }));
         let seen = server.await.expect("server task");
         assert_eq!(
             seen,
@@ -1140,6 +1460,7 @@ pvhEAhgbHmlf992qxeBrNmc7
             Arc::new(Tunnel {
                 core_id: "person.example".to_string(),
                 machine: machine.to_string(),
+                version: 2,
                 outbound,
                 pending: Mutex::new(HashMap::new()),
             })
@@ -1173,6 +1494,291 @@ pvhEAhgbHmlf992qxeBrNmc7
             &state.tunnel_for_machine(&first).expect("addressed first"),
             &one
         ));
+    }
+
+
+    /// The frame enum as a version-1 Core defines it: `Welcome` is
+    /// a bare unit variant with no version field.
+    #[derive(Debug, PartialEq, Deserialize)]
+    #[serde(tag = "t", rename_all = "lowercase")]
+    enum LegacyFrame {
+        Welcome,
+        Error { error: String },
+    }
+
+    #[test]
+    fn a_version1_core_reads_the_new_welcome() {
+        // The new welcome carries the relay's version; a version-1
+        // Core must still read it as its welcome (serde ignores the
+        // extra field for a unit variant — pinned here so the
+        // negotiation can never silently start tearing old tunnels
+        // down at the handshake).
+        let parsed: LegacyFrame =
+            serde_json::from_str(r#"{"t":"welcome","version":2}"#).expect("legacy parse");
+        assert_eq!(parsed, LegacyFrame::Welcome);
+        // And this relay reads a bare welcome-shaped frame (never
+        // sent on the wire, but the shape a v1 peer would emit)
+        // with the version absent, i.e. old.
+        let parsed: Frame = serde_json::from_str(r#"{"t":"welcome"}"#).expect("new parse");
+        assert_eq!(parsed, Frame::Welcome { version: 0 });
+    }
+
+    #[test]
+    fn chunked_frames_round_trip_through_json() {
+        let frames = [
+            Frame::ReqBegin {
+                id: 5,
+                method: "POST".to_string(),
+                path: "/api/v1/library/upload".to_string(),
+                headers: vec![],
+            },
+            Frame::ResBegin {
+                id: 5,
+                status: 200,
+                headers: vec![],
+            },
+            Frame::Chunk {
+                id: 5,
+                data_b64: "e30=".to_string(),
+            },
+            Frame::ChunkEnd { id: 5 },
+            Frame::ChunkAbort { id: 5 },
+        ];
+        for frame in frames {
+            let text = serde_json::to_string(&frame).expect("serialize");
+            let back: Frame = serde_json::from_str(&text).expect("deserialize");
+            assert_eq!(frame, back);
+        }
+    }
+
+    fn pattern(len: usize, seed: u64) -> Vec<u8> {
+        (0..len as u64)
+            .map(|i| ((i * 31 + seed) % 251) as u8)
+            .collect()
+    }
+
+    fn streaming_test_state(credential: &str) -> Arc<DoorState> {
+        let config: DoorConfig = serde_json::from_str(&format!(
+            r#"{{"tunnel_listen":"127.0.0.1:0","http_listen":"127.0.0.1:0",
+                "home_core":"person.example",
+                "cores":{{"person.example":"{}"}}}}"#,
+            hash_of(credential),
+        ))
+        .expect("config parses");
+        Arc::new(DoorState {
+            config,
+            tunnels: Mutex::new(HashMap::new()),
+            next_id: AtomicU64::new(1),
+        })
+    }
+
+    async fn wait_for_tunnel(state: &Arc<DoorState>) {
+        for _ in 0..100 {
+            if state.target_tunnel().is_some() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("the tunnel never registered");
+    }
+
+    #[tokio::test]
+    async fn chunked_bodies_cross_the_relay_both_ways_byte_identical() {
+        let state = streaming_test_state("machine one");
+        let (relay_side, core_side) = tokio::io::duplex(128 * 1024);
+        let tunnel_task = tokio::spawn(handle_tunnel(state.clone(), relay_side));
+        // 64 MiB and change, both directions — past every old cap.
+        let up = pattern(64 * 1024 * 1024 + 12_345, 7);
+        let down = pattern(64 * 1024 * 1024 + 54_321, 13);
+        let up_for_core = up.clone();
+        let down_for_core = down.clone();
+        let core_task = tokio::spawn(async move {
+            let (mut reader, mut writer) = tokio::io::split(core_side);
+            write_frame(
+                &mut writer,
+                &Frame::Hello {
+                    core_id: "person.example".to_string(),
+                    credential: "machine one".to_string(),
+                    version: 2,
+                },
+            )
+            .await
+            .expect("hello");
+            let welcome = read_frame(&mut reader)
+                .await
+                .expect("welcome read")
+                .expect("welcome frame");
+            assert_eq!(welcome, Frame::Welcome { version: PROTOCOL_VERSION });
+            let mut got: Vec<u8> = Vec::new();
+            let mut id = 0u64;
+            loop {
+                let frame = read_frame(&mut reader)
+                    .await
+                    .expect("request frame read")
+                    .expect("request frame");
+                match frame {
+                    Frame::ReqBegin { id: begin_id, .. } => id = begin_id,
+                    Frame::Chunk { data_b64, .. } => {
+                        got.extend(B64.decode(data_b64.as_bytes()).expect("chunk decodes"))
+                    }
+                    Frame::ChunkEnd { .. } => break,
+                    Frame::Req {
+                        id: req_id, body_b64, ..
+                    } => {
+                        id = req_id;
+                        got = B64.decode(body_b64.as_bytes()).expect("body decodes");
+                        break;
+                    }
+                    Frame::Ping => {
+                        write_frame(&mut writer, &Frame::Pong)
+                            .await
+                            .expect("pong");
+                    }
+                    Frame::Pong => {}
+                    other => panic!("unexpected frame {other:?}"),
+                }
+            }
+            assert_eq!(got, up_for_core, "the request body must arrive whole");
+            write_frame(
+                &mut writer,
+                &Frame::ResBegin {
+                    id,
+                    status: 200,
+                    headers: vec![(
+                        "content-type".to_string(),
+                        "application/octet-stream".to_string(),
+                    )],
+                },
+            )
+            .await
+            .expect("resbegin");
+            for piece in down_for_core.chunks(CHUNK_BYTES) {
+                write_frame(
+                    &mut writer,
+                    &Frame::Chunk {
+                        id,
+                        data_b64: B64.encode(piece),
+                    },
+                )
+                .await
+                .expect("chunk");
+            }
+            write_frame(&mut writer, &Frame::ChunkEnd { id })
+                .await
+                .expect("chunkend");
+        });
+        wait_for_tunnel(&state).await;
+        // The phone sends its body as a stream of 1 MiB pieces with
+        // no content length — the shape that forces the relay to
+        // discover the size as it goes and switch to chunks.
+        let pieces: Vec<Result<Vec<u8>, io::Error>> =
+            up.chunks(1024 * 1024).map(|piece| Ok(piece.to_vec())).collect();
+        let request = Request::builder()
+            .method("POST")
+            .uri("/api/v1/library/upload?shelf=files&name=big.bin")
+            .body(Body::from_stream(futures_util::stream::iter(pieces)))
+            .expect("request builds");
+        let response = tokio::time::timeout(
+            Duration::from_secs(120),
+            forward_inner(&state, request),
+        )
+        .await
+        .expect("the relay answered in time");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("response body reads");
+        assert_eq!(
+            body.as_ref(),
+            down.as_slice(),
+            "the response body must arrive whole"
+        );
+        core_task.await.expect("core actor");
+        tunnel_task.abort();
+    }
+
+    #[tokio::test]
+    async fn a_big_body_for_an_old_core_is_refused_and_the_tunnel_stands() {
+        let state = streaming_test_state("machine one");
+        let (relay_side, core_side) = tokio::io::duplex(128 * 1024);
+        let tunnel_task = tokio::spawn(handle_tunnel(state.clone(), relay_side));
+        let saw_chunked = Arc::new(Mutex::new(false));
+        let saw_chunked_actor = saw_chunked.clone();
+        let core_task = tokio::spawn(async move {
+            let (mut reader, mut writer) = tokio::io::split(core_side);
+            write_frame(
+                &mut writer,
+                &Frame::Hello {
+                    core_id: "person.example".to_string(),
+                    credential: "machine one".to_string(),
+                    version: 1,
+                },
+            )
+            .await
+            .expect("hello");
+            let _welcome = read_frame(&mut reader).await;
+            loop {
+                let frame = match read_frame(&mut reader).await {
+                    Ok(Some(frame)) => frame,
+                    _ => break,
+                };
+                match frame {
+                    Frame::Req { id, .. } => {
+                        let _ = write_frame(
+                            &mut writer,
+                            &Frame::Res {
+                                id,
+                                status: 200,
+                                headers: vec![],
+                                body_b64: B64.encode(b"ok"),
+                            },
+                        )
+                        .await;
+                    }
+                    Frame::ReqBegin { .. } | Frame::Chunk { .. } => {
+                        *saw_chunked_actor.lock().expect("flag") = true;
+                    }
+                    Frame::Ping => {
+                        let _ = write_frame(&mut writer, &Frame::Pong).await;
+                    }
+                    _ => {}
+                }
+            }
+        });
+        wait_for_tunnel(&state).await;
+        // Over the old cap, to a version-1 Core: refused 413, as it
+        // always was — and not one chunk frame is sent at it.
+        let big = Request::builder()
+            .method("POST")
+            .uri("/api/v1/library/upload")
+            .body(Body::from(pattern(SMALL_BODY_MAX + 1, 3)))
+            .expect("request builds");
+        let response = tokio::time::timeout(Duration::from_secs(30), forward_inner(&state, big))
+            .await
+            .expect("the relay answered in time");
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(
+            !*saw_chunked.lock().expect("flag"),
+            "a version-1 Core must never see a chunk frame"
+        );
+        // And the tunnel stands: a small request right after is
+        // answered in the old shape.
+        let small = Request::builder()
+            .method("GET")
+            .uri("/health")
+            .body(Body::from("hello"))
+            .expect("request builds");
+        let response =
+            tokio::time::timeout(Duration::from_secs(30), forward_inner(&state, small))
+                .await
+                .expect("the relay answered in time");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("response body reads");
+        assert_eq!(body.as_ref(), b"ok");
+        core_task.abort();
+        tunnel_task.abort();
     }
 
     #[test]
