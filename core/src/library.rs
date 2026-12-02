@@ -1,13 +1,17 @@
 //! THE LIBRARY (PHOTOS-AND-FILES.md): the node's own shelves —
-//! the pictures root and the files root, two plain folders of
-//! plain files — served to the node's members as one Library.
+//! the pictures root, the files root and the music root, three
+//! plain folders of plain files — served to the node's members
+//! as one Library.
 //! Files that arrive through the app land inside the roots, so
 //! the node's own sync carries them onward; the app is a face
 //! over the sync, never a second silo.
 //!
 //! The index is a metadata scan of each lit root, held in
-//! memory: it rebuilds at boot, on the rescan road, and grows
-//! by one entry on every upload. Albums and labels — the
+//! memory: it rebuilds at boot, on the rescan road, on the
+//! minute rescan sweep (so files that arrive on disk — the
+//! sync's deliveries — appear on their own), and grows by one
+//! entry on every upload. The scan reads metadata only, never
+//! file bytes, and never writes to the roots. Albums and labels — the
 //! members' own words about the files — rest in
 //! `library-keepings.json` (0600) in the state dir, never in
 //! the synced folders themselves.
@@ -61,11 +65,12 @@ pub const FILES_UPLOAD_CAP: u64 = 2 * 1024 * 1024 * 1024;
 /// The plain words an unlit shelf is answered with (§0).
 pub const UNLIT_WORDS: &str = "This shelf is not set on this house yet.";
 
-/// One of the Library's two shelves.
+/// One of the Library's three shelves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shelf {
     Pictures,
     Files,
+    Music,
 }
 
 impl Shelf {
@@ -73,6 +78,7 @@ impl Shelf {
         match raw.trim().to_ascii_lowercase().as_str() {
             "pictures" => Some(Shelf::Pictures),
             "files" => Some(Shelf::Files),
+            "music" => Some(Shelf::Music),
             _ => None,
         }
     }
@@ -81,6 +87,7 @@ impl Shelf {
         match self {
             Shelf::Pictures => "pictures",
             Shelf::Files => "files",
+            Shelf::Music => "music",
         }
     }
 
@@ -88,6 +95,7 @@ impl Shelf {
         match self {
             Shelf::Pictures => PICTURES_UPLOAD_CAP,
             Shelf::Files => FILES_UPLOAD_CAP,
+            Shelf::Music => FILES_UPLOAD_CAP,
         }
     }
 }
@@ -114,7 +122,7 @@ pub fn kind_for(name: &str) -> &'static str {
     match extension.as_str() {
         "jpg" | "jpeg" | "png" | "gif" | "webp" | "heic" | "bmp" => "image",
         "mp4" | "mov" | "mkv" | "webm" | "ts" | "m4v" => "video",
-        "mp3" | "m4a" | "ogg" | "opus" | "wav" | "flac" => "audio",
+        "mp3" | "m4a" | "ogg" | "opus" | "wav" | "flac" | "wma" => "audio",
         _ => "other",
     }
 }
@@ -188,11 +196,12 @@ struct VersionsData {
     versions: Vec<FileVersion>,
 }
 
-/// The Library store: the two roots, the in-memory index, and
-/// the keepings (albums + labels).
+/// The Library store: the three roots, the in-memory index,
+/// and the keepings (albums + labels).
 pub struct LibraryStore {
     pictures_root: Option<PathBuf>,
     files_root: Option<PathBuf>,
+    music_root: Option<PathBuf>,
     index: Mutex<HashMap<Shelf, Vec<LibEntry>>>,
     keepings: Mutex<Keepings>,
     keepings_path: Option<PathBuf>,
@@ -214,6 +223,7 @@ fn lit_root(raw: Option<&String>) -> Option<PathBuf> {
 pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> LibraryStore {
     let pictures_root = lit_root(config.library_pictures_dir.as_ref());
     let files_root = lit_root(config.library_files_dir.as_ref());
+    let music_root = lit_root(config.library_music_dir.as_ref());
     if config.library_pictures_dir.is_some() && pictures_root.is_none() {
         eprintln!(
             "library: the pictures shelf is not set — {} does not stand",
@@ -224,6 +234,12 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         eprintln!(
             "library: the files shelf is not set — {} does not stand",
             config.library_files_dir.as_deref().unwrap_or("")
+        );
+    }
+    if config.library_music_dir.is_some() && music_root.is_none() {
+        eprintln!(
+            "library: the music shelf is not set — {} does not stand",
+            config.library_music_dir.as_deref().unwrap_or("")
         );
     }
     let (keepings, keepings_path, temp_dir) = match state_dir(base_dir) {
@@ -276,6 +292,7 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
     let store = LibraryStore {
         pictures_root,
         files_root,
+        music_root,
         index: Mutex::new(HashMap::new()),
         keepings: Mutex::new(keepings),
         keepings_path,
@@ -293,6 +310,7 @@ impl LibraryStore {
         match shelf {
             Shelf::Pictures => self.pictures_root.as_deref(),
             Shelf::Files => self.files_root.as_deref(),
+            Shelf::Music => self.music_root.as_deref(),
         }
     }
 
@@ -308,10 +326,12 @@ impl LibraryStore {
 
     // ----- the index -----
 
-    /// Rebuild the whole index from the roots (boot, rescan).
-    pub fn rescan(&self) {
+    /// Scan every lit root into a fresh index (metadata only —
+    /// names, sizes, mtimes; never a file's bytes, never a
+    /// write to the roots).
+    fn scan_all(&self) -> HashMap<Shelf, Vec<LibEntry>> {
         let mut fresh = HashMap::new();
-        for shelf in [Shelf::Pictures, Shelf::Files] {
+        for shelf in [Shelf::Pictures, Shelf::Files, Shelf::Music] {
             if let Some(root) = self.root(shelf) {
                 let mut entries = Vec::new();
                 scan_dir(root, root, &mut entries);
@@ -319,9 +339,32 @@ impl LibraryStore {
                 fresh.insert(shelf, entries);
             }
         }
+        fresh
+    }
+
+    /// Rebuild the whole index from the roots (boot, rescan).
+    pub fn rescan(&self) {
+        let fresh = self.scan_all();
         if let Ok(mut index) = self.index.lock() {
             *index = fresh;
         }
+    }
+
+    /// The sweep's step: rescan only when the shelves on disk
+    /// no longer match the index — a file arrived, left, or
+    /// changed size or mtime. Answers whether anything moved.
+    /// An unlit house scans to the same empty index it holds,
+    /// so the sweep is a no-op there.
+    pub fn rescan_if_changed(&self) -> bool {
+        let fresh = self.scan_all();
+        if let Ok(mut index) = self.index.lock() {
+            if *index == fresh {
+                return false;
+            }
+            *index = fresh;
+            return true;
+        }
+        false
     }
 
     fn entries(&self, shelf: Shelf) -> Vec<LibEntry> {
@@ -364,6 +407,7 @@ impl LibraryStore {
         json!({
             "pictures": shelf_json(Shelf::Pictures),
             "files": shelf_json(Shelf::Files),
+            "music": shelf_json(Shelf::Music),
         })
     }
 
@@ -418,8 +462,20 @@ impl LibraryStore {
     /// with its file count as its size), then its files newest
     /// first (§2). `folder` is root-relative; empty is the root.
     pub fn files_listing(&self, folder: &str) -> Result<(Vec<Value>, usize), String> {
+        self.shelf_listing(Shelf::Files, folder)
+    }
+
+    /// One folder of a folder-walked shelf (files, music): its
+    /// folders first (each with its file count as its size),
+    /// then its files newest first (§2). `folder` is
+    /// root-relative; empty is the root.
+    pub fn shelf_listing(
+        &self,
+        shelf: Shelf,
+        folder: &str,
+    ) -> Result<(Vec<Value>, usize), String> {
         let root = self
-            .root(Shelf::Files)
+            .root(shelf)
             .ok_or_else(|| UNLIT_WORDS.to_string())?;
         let folder = clean_folder(folder)?;
         // The folder must stand inside the root (a symlink may
@@ -440,7 +496,7 @@ impl LibraryStore {
         } else {
             format!("{folder}/")
         };
-        let entries = self.entries(Shelf::Files);
+        let entries = self.entries(shelf);
         let mut folder_counts: HashMap<String, (String, u64, u64)> = HashMap::new();
         let mut files: Vec<LibEntry> = Vec::new();
         for entry in &entries {
@@ -477,7 +533,7 @@ impl LibraryStore {
             }));
         }
         for entry in &files {
-            items.push(self.entry_json(Shelf::Files, entry));
+            items.push(self.entry_json(shelf, entry));
         }
         let total = items.len();
         Ok((items, total))
@@ -766,22 +822,23 @@ impl LibraryStore {
         if let Some(shelf) = shelf {
             return Ok(shelf);
         }
-        let on_files = self
-            .entries(Shelf::Files)
-            .iter()
-            .any(|entry| entry.path == path);
-        let on_pictures = self
-            .entries(Shelf::Pictures)
-            .iter()
-            .any(|entry| entry.path == path);
-        match (on_files, on_pictures) {
-            (true, false) => Ok(Shelf::Files),
-            (false, true) => Ok(Shelf::Pictures),
-            (true, true) => Err(
-                "That name stands on both shelves. Say which shelf the version is of."
+        let mut standing: Vec<Shelf> = Vec::new();
+        for shelf in [Shelf::Files, Shelf::Pictures, Shelf::Music] {
+            if self
+                .entries(shelf)
+                .iter()
+                .any(|entry| entry.path == path)
+            {
+                standing.push(shelf);
+            }
+        }
+        match standing.len() {
+            1 => Ok(standing[0]),
+            0 => Ok(Shelf::Files),
+            _ => Err(
+                "That name stands on more than one shelf. Say which shelf the version is of."
                     .to_string(),
             ),
-            (false, false) => Ok(Shelf::Files),
         }
     }
 
@@ -955,6 +1012,32 @@ impl LibraryStore {
             entries.push(entry);
         }
     }
+}
+
+/// How often the rescan sweep looks at the shelves: the
+/// house minute, beside the planner and vanishing sweeps.
+pub const RESCAN_SWEEP_SECONDS: u64 = 60;
+
+/// The rescan sweep, spawned at boot beside the other sweeps:
+/// files that arrive in a root ON DISK — which is exactly how
+/// the node's own sync delivers them — appear in the Library
+/// on their own, with no member asking for a rescan. The step
+/// is a metadata scan compared against the standing index;
+/// when nothing moved it costs the walk alone and changes
+/// nothing, and it never writes to the roots, so it cannot
+/// fight the sync that carries the files.
+pub(crate) fn spawn_rescan_sweep(state: std::sync::Arc<crate::server::AppState>) {
+    println!("library: the rescan sweep wakes every {RESCAN_SWEEP_SECONDS}s");
+    tokio::spawn(async move {
+        let mut ticker =
+            tokio::time::interval(std::time::Duration::from_secs(RESCAN_SWEEP_SECONDS));
+        loop {
+            ticker.tick().await;
+            if state.library.rescan_if_changed() {
+                println!("library: the shelves moved on disk — the index is rebuilt");
+            }
+        }
+    });
 }
 
 /// Copy a file while hashing it: the version's bytes and its
@@ -1322,6 +1405,7 @@ pub fn content_type_for(name: &str) -> &'static str {
         "opus" => "audio/opus",
         "wav" => "audio/wav",
         "flac" => "audio/flac",
+        "wma" => "audio/x-ms-wma",
         "pdf" => "application/pdf",
         "txt" => "text/plain",
         "md" => "text/markdown",
@@ -1476,6 +1560,67 @@ mod tests {
         assert!(photos.iter().any(|p| p["path"] == "trip/a.jpg" && p["kind"] == "image"));
     }
 
+    fn store_with_music(music: &Path) -> LibraryStore {
+        let config = CoreConfig {
+            library_music_dir: Some(music.to_string_lossy().into_owned()),
+            ..CoreConfig::default()
+        };
+        load_library_store(None, &config)
+    }
+
+    #[test]
+    fn wma_is_audio_and_served_as_wma() {
+        assert_eq!(kind_for("track.wma"), "audio");
+        assert_eq!(kind_for("TRACK.WMA"), "audio");
+        assert_eq!(content_type_for("track.wma"), "audio/x-ms-wma");
+    }
+
+    #[test]
+    fn music_shelf_stands_in_the_summary_and_lists() {
+        let dir = tempdir().expect("tempdir");
+        let music = dir.path().join("music");
+        std::fs::create_dir_all(music.join("artist")).unwrap();
+        std::fs::write(music.join("artist/song.wma"), b"wma-bytes").unwrap();
+        std::fs::write(music.join("plain.mp3"), b"mp3").unwrap();
+        let store = store_with_music(&music);
+        // The summary carries the third shelf beside the two
+        // the older faces read; they stand honestly unlit here.
+        let summary = store.summary_json();
+        assert_eq!(summary["music"]["lit"], true);
+        assert_eq!(summary["music"]["count"], 2);
+        assert_eq!(summary["pictures"], json!({ "lit": false }));
+        assert_eq!(summary["files"], json!({ "lit": false }));
+        // The folder walk speaks the files shelf's shape, and
+        // the wma stands as kind audio.
+        let (items, total) = store.shelf_listing(Shelf::Music, "artist").unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(items[0]["path"], "artist/song.wma");
+        assert_eq!(items[0]["kind"], "audio");
+        assert!(store.resolve_bytes(Shelf::Music, "artist/song.wma").is_ok());
+    }
+
+    #[test]
+    fn disk_arrivals_appear_on_the_sweeps_step() {
+        let dir = tempdir().expect("tempdir");
+        let music = dir.path().join("music");
+        std::fs::create_dir_all(&music).unwrap();
+        std::fs::write(music.join("first.mp3"), b"one").unwrap();
+        let store = store_with_music(&music);
+        assert_eq!(store.summary_json()["music"]["count"], 1);
+        // Nothing moved: the sweep's step changes nothing.
+        assert!(!store.rescan_if_changed());
+        // A file lands on disk alone — the sync's way of
+        // arriving — and the next step picks it up.
+        std::fs::write(music.join("delivered.wma"), b"two-two").unwrap();
+        assert!(store.rescan_if_changed());
+        assert_eq!(store.summary_json()["music"]["count"], 2);
+        // And a departure is seen the same way.
+        std::fs::remove_file(music.join("first.mp3")).unwrap();
+        assert!(store.rescan_if_changed());
+        assert_eq!(store.summary_json()["music"]["count"], 1);
+        assert!(!store.rescan_if_changed());
+    }
+
     #[test]
     fn unlit_shelves_speak_plainly() {
         let config = CoreConfig::default();
@@ -1483,6 +1628,7 @@ mod tests {
         let summary = store.summary_json();
         assert_eq!(summary["pictures"], json!({ "lit": false }));
         assert_eq!(summary["files"], json!({ "lit": false }));
+        assert_eq!(summary["music"], json!({ "lit": false }));
         assert_eq!(
             store.resolve_bytes(Shelf::Pictures, "a.jpg").unwrap_err(),
             UNLIT_WORDS

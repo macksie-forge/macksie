@@ -249,6 +249,11 @@ pub struct CoreConfig {
     #[serde(default)]
     pub library_files_dir: Option<String>,
 
+    /// The music shelf's root — the node's synced music folder.
+    /// Same unlit honesty as the pictures shelf.
+    #[serde(default)]
+    pub library_music_dir: Option<String>,
+
     /// MEETINGS (MEETINGS-AND-WORK.md §1.2): the LiveKit hearth
     /// URL handed to clients — where a member's phone reaches
     /// the house's LiveKit (e.g. "ws://192.168.1.138:7880").
@@ -407,6 +412,7 @@ impl Default for CoreConfig {
             kart_store_path: None,
             library_pictures_dir: None,
             library_files_dir: None,
+            library_music_dir: None,
             livekit_hearth_url: None,
             livekit_api_url: None,
             livekit_api_key: None,

@@ -1465,6 +1465,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library"
             | "/api/v1/library/photos"
             | "/api/v1/library/files"
+            | "/api/v1/library/music"
             | "/api/v1/library/bytes"
             | "/api/v1/library/upload"
             | "/api/v1/library/rescan"
@@ -2587,6 +2588,7 @@ mod tests {
             "/api/v1/library",
             "/api/v1/library/photos",
             "/api/v1/library/files",
+            "/api/v1/library/music",
             "/api/v1/library/bytes",
             "/api/v1/library/upload",
             "/api/v1/library/rescan",

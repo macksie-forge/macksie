@@ -681,3 +681,89 @@ async fn unlit_shelves_answer_honestly_over_http() {
         "This shelf is not set on this house yet."
     );
 }
+
+// ----- the music shelf + the sweep, on the wire -----
+
+#[tokio::test]
+async fn music_shelf_and_disk_arrivals_over_http() {
+    let dir = TempDir::new().expect("tempdir");
+    let music = dir.path().join("music");
+    std::fs::create_dir_all(music.join("artist")).expect("music tree");
+    write(&music.join("artist/song.wma"), b"wma-track-bytes");
+    write(&music.join("plain.mp3"), b"mp3-bytes");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let knight = knight.as_str();
+    let core = spawn_core(
+        dir.path(),
+        json!({ "library_music_dir": music.to_string_lossy() }),
+    )
+    .await;
+    let base = &core.url;
+    let client = reqwest::Client::new();
+
+    // The summary carries the third shelf; the two older keys
+    // stand exactly as the existing faces read them.
+    let (status, summary) = call(&client, base, "GET", "/api/v1/library", Some(knight), None).await;
+    assert_eq!(status, 200, "summary: {summary}");
+    assert_eq!(summary["music"]["lit"], true);
+    assert_eq!(summary["music"]["count"], 2);
+    assert_eq!(summary["pictures"], json!({ "lit": false }));
+    assert_eq!(summary["files"], json!({ "lit": false }));
+
+    // The music road walks folders in the files shelf's shape,
+    // and the wma stands as kind audio.
+    let (status, listing) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/music?folder=artist",
+        Some(knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "music listing: {listing}");
+    assert_eq!(listing["total"], 1);
+    assert_eq!(listing["items"][0]["path"], "artist/song.wma");
+    assert_eq!(listing["items"][0]["kind"], "audio");
+
+    // The bytes road serves the wma with its own MIME, by Range.
+    let response = client
+        .get(format!(
+            "{base}/api/v1/library/bytes?shelf=music&path=artist/song.wma"
+        ))
+        .bearer_auth(knight)
+        .header("Range", "bytes=0-3")
+        .send()
+        .await
+        .expect("wma bytes");
+    assert_eq!(response.status().as_u16(), 206);
+    assert_eq!(
+        response
+            .headers()
+            .get("content-type")
+            .expect("ct")
+            .to_str()
+            .unwrap(),
+        "audio/x-ms-wma"
+    );
+    assert_eq!(response.bytes().await.expect("slice").to_vec(), b"wma-".to_vec());
+
+    // A track dropped onto disk alone — the sync's delivery —
+    // appears with NO rescan call, on the sweep's minute.
+    write(&music.join("delivered.flac"), b"flac-bytes");
+    let deadline = std::time::Instant::now() + Duration::from_secs(90);
+    loop {
+        let (status, summary) =
+            call(&client, base, "GET", "/api/v1/library", Some(knight), None).await;
+        assert_eq!(status, 200);
+        if summary["music"]["count"] == 3 {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the disk arrival never appeared on its own: {summary}"
+        );
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}

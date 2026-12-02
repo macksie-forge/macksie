@@ -1,5 +1,5 @@
 //! The Library roads (PHOTOS-AND-FILES.md §2): the house's
-//! pictures and files shelves, served to members only.
+//! pictures, files and music shelves, served to members only.
 //!
 //! Every handler resolves the member from the accounts access
 //! token (the `session_member` pattern of the shops roads) and
@@ -35,6 +35,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/library", get(summary))
         .route("/api/v1/library/photos", get(photos))
         .route("/api/v1/library/files", get(files))
+        .route("/api/v1/library/music", get(music))
         .route("/api/v1/library/bytes", get(bytes))
         .route(
             "/api/v1/library/upload",
@@ -79,7 +80,7 @@ fn bad_request(error: String) -> ApiError {
     api_error(StatusCode::BAD_REQUEST, error)
 }
 
-/// `GET /api/v1/library` — the two shelves' standing.
+/// `GET /api/v1/library` — the three shelves' standing.
 async fn summary(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let _member = session_member(&state, &headers, now()?)?;
     Ok(Json(state.library.summary_json()))
@@ -143,6 +144,23 @@ async fn files(
     Ok(Json(json!({ "items": items, "total": total })))
 }
 
+/// `GET /api/v1/library/music` — one folder of the music
+/// shelf, in the files shelf's own shape: folders first,
+/// then its tracks newest first.
+async fn music(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
+    let _member = session_member(&state, &headers, now()?)?;
+    let folder = query.get("folder").map(String::as_str).unwrap_or("");
+    let (items, total) = state
+        .library
+        .shelf_listing(Shelf::Music, folder)
+        .map_err(bad_request)?;
+    Ok(Json(json!({ "items": items, "total": total })))
+}
+
 /// One range of a file, parsed from a `Range` header — the
 /// nav-pack pattern: `start-end`, `start-`, `-suffix`; anything
 /// else is refused and the caller answers 416.
@@ -186,7 +204,7 @@ async fn bytes(
     let shelf = query
         .get("shelf")
         .and_then(|raw| Shelf::parse(raw))
-        .ok_or_else(|| bad_request("A shelf is pictures or files.".to_string()))?;
+        .ok_or_else(|| bad_request("A shelf is pictures, files or music.".to_string()))?;
     let rel = query.get("path").map(String::as_str).unwrap_or("");
     let path = state.library.resolve_bytes(shelf, rel).map_err(bad_request)?;
     let size = tokio::fs::metadata(&path)
@@ -282,7 +300,7 @@ async fn upload(
     let shelf = query
         .get("shelf")
         .and_then(|raw| Shelf::parse(raw))
-        .ok_or_else(|| bad_request("A shelf is pictures or files.".to_string()))?;
+        .ok_or_else(|| bad_request("A shelf is pictures, files or music.".to_string()))?;
     if !state.library.is_lit(shelf) {
         return Err(bad_request(UNLIT_WORDS.to_string()));
     }
@@ -447,7 +465,7 @@ async fn label(
 ) -> ApiResult<Value> {
     let _member = session_member(&state, &headers, now()?)?;
     let shelf = Shelf::parse(&request.shelf)
-        .ok_or_else(|| bad_request("A shelf is pictures or files.".to_string()))?;
+        .ok_or_else(|| bad_request("A shelf is pictures, files or music.".to_string()))?;
     let labels = state
         .library
         .set_labels(shelf, &request.path, request.labels)
@@ -501,7 +519,7 @@ async fn snapshot_version(
     let shelf = match &request.shelf {
         Some(raw) => Some(
             Shelf::parse(raw)
-                .ok_or_else(|| bad_request("A shelf is pictures or files.".to_string()))?,
+                .ok_or_else(|| bad_request("A shelf is pictures, files or music.".to_string()))?,
         ),
         None => None,
     };

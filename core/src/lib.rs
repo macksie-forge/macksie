@@ -412,6 +412,12 @@ async fn start_inner(
     // not any reader comes (see messages::spawn_vanish_sweep).
     crate::messages::spawn_vanish_sweep(bound.state());
 
+    // The Library's rescan sweep answers to the shelves
+    // alone: files the sync delivers onto disk appear in the
+    // app on their own, on the minute (see
+    // library::spawn_rescan_sweep).
+    crate::library::spawn_rescan_sweep(bound.state());
+
     // The Rooms presence sweep answers to the chatrooms store
     // alone: a name stands on its heartbeat, and silence lets
     // it go on the minute (see chatrooms::spawn_room_sweep).
