@@ -15,6 +15,11 @@
  *   POST /api/v1/library/upload?shelf=pictures|files&name=&folder=
  *        (the raw request body IS the file)    -> {path, size, stripped}
  *   GET  /api/v1/library/bytes?shelf=&path=    -> the file's bytes
+ *   POST /api/v1/library/publish {path}        -> the wall entry
+ *                                                  {id,path,name,published_at,by,size}
+ *   POST /api/v1/library/unpublish {path}      -> {unpublished: the wall entry}
+ *   GET  /api/v1/library/plaza                 -> {items:[wall entries], total}
+ *   GET  /api/v1/library/plaza/bytes?id=       -> the stripped copy's bytes
  *   POST /api/v1/play/uploads   (chunked: headers x-upload-name,
  *        x-upload-size, x-upload-system, x-upload-offset, x-upload-id)
  *                                                -> {member, upload_id, received, size}
@@ -166,6 +171,104 @@ function musicTrackView(item) {
 function libraryMusicView(answer) {
   const items = ((answer && answer.items) || []).map(musicTrackView);
   return { items, total: Number(answer && answer.total) || items.length };
+}
+
+/* ---------------- the Plaza wall (space 12) ----------------
+ *
+ * Pictures are private by default. The owner alone picks one
+ * from the pictures shelf and puts it on the Plaza wall; at
+ * that moment the Core strips a COPY (location and camera
+ * notes gone) and the wall serves only that copy — the
+ * original in the library is never modified and never served
+ * by the wall. Taking a picture down removes the mark and
+ * deletes the copy. The wall's v1 reach, in plain words:
+ * public INSIDE this house's Macksie world — the node's
+ * members can read it; it is not the open internet. A kind
+ * the strip cannot cover (HEIC, WebP, GIF) is refused by the
+ * Core in the plain sentence below, carried whole wherever
+ * the act was tried; the face also knows that sentence up
+ * front from a picture's ending, so it can say it before the
+ * owner tries. */
+
+const PLAZA_INTRO =
+  "The owner's public picture wall inside this house's Macksie world — " +
+  "the node's members can see these pictures here; they are not on the open internet.";
+
+const PLAZA_EMPTY_WORDS =
+  "No pictures on the Plaza yet. Pictures the owner puts up from Photos will stand here.";
+
+const PLAZA_UNSTRIPPABLE_WORDS =
+  "That kind of picture cannot be made safe for the Plaza wall. Only a JPEG or PNG can go up, with its location and camera notes stripped away.";
+
+const PLAZA_PUBLISHED_BADGE = "On your Plaza";
+
+/** The publish and unpublish roads both take the picture's
+ *  shelf path, in the Core's own {path} shape. */
+function plazaPublishRequest(relPath) {
+  return { path: String(relPath || "") };
+}
+
+function plazaUnpublishRequest(relPath) {
+  return { path: String(relPath || "") };
+}
+
+/** One wall entry as the faces render it. */
+function plazaEntryView(item) {
+  return {
+    id: String((item && item.id) || ""),
+    path: String((item && item.path) || ""),
+    name: String((item && item.name) || (item && item.path) || ""),
+    size: Number(item && item.size) || 0,
+    publishedAt: Number(item && item.published_at) || 0,
+    by: String((item && item.by) || ""),
+  };
+}
+
+function plazaWallView(answer) {
+  const items = ((answer && answer.items) || []).map(plazaEntryView);
+  return { items, total: Number(answer && answer.total) || items.length };
+}
+
+/** The wall bytes road for one wall id: the stripped copy's
+ *  bytes, never the original's. */
+function plazaBytesPath(id) {
+  return `/api/v1/library/plaza/bytes?id=${encodeURIComponent(String(id || ""))}`;
+}
+
+/** The wall entry standing for one shelf path, or null when
+ *  that picture is not on the wall. The wall may arrive as a
+ *  shaped wall view or as the Core's raw answer. */
+function plazaPublishedForPath(wall, relPath) {
+  const items = (wall && wall.items) || [];
+  const path = String(relPath || "");
+  for (const item of items) {
+    const entry = item && item.publishedAt !== undefined ? item : plazaEntryView(item);
+    if (entry.path === path) return entry;
+  }
+  return null;
+}
+
+/** A picture's standing on the wall, for its Photos detail:
+ *  the badge word when it stands there, its wall entry, and
+ *  the honest up-front words for a kind the strip cannot
+ *  cover (known from the picture's ending, as the music face
+ *  knows WMA). A JPEG or PNG carries no up-front refusal —
+ *  the Core still has the last word at publish time. */
+function plazaPhotoStanding(item, wall) {
+  const entry = libraryEntryView(item);
+  const published = plazaPublishedForPath(wall, entry.path);
+  const format = musicExtension(entry.name || entry.path);
+  const unstrippableWords = ["heic", "heif", "webp", "gif"].includes(format)
+    ? PLAZA_UNSTRIPPABLE_WORDS
+    : null;
+  return {
+    ...entry,
+    published: !!published,
+    badge: published ? PLAZA_PUBLISHED_BADGE : null,
+    plazaId: published ? published.id : null,
+    plazaEntry: published,
+    unstrippableWords,
+  };
 }
 
 /* ---------------- Play: upload + tray ---------------- */
@@ -1138,6 +1241,16 @@ function createFaces(deps) {
     async libraryMusic(folder = "") {
       const path = `/api/v1/library/music?folder=${encodeURIComponent(folder)}`;
       return libraryMusicView(await authedRequest("GET", path, null));
+    },
+    async libraryPlaza() {
+      return plazaWallView(await authedRequest("GET", "/api/v1/library/plaza", null));
+    },
+    async libraryPublish(relPath) {
+      return plazaEntryView(await authedRequest("POST", "/api/v1/library/publish", plazaPublishRequest(relPath)));
+    },
+    async libraryUnpublish(relPath) {
+      const answer = await authedRequest("POST", "/api/v1/library/unpublish", plazaUnpublishRequest(relPath));
+      return plazaEntryView(answer && answer.unpublished ? answer.unpublished : answer);
     },
     async libraryUpload(shelf, name, bodyBase64, folder = "") {
       if (!rawRequest) throw new Error("This shell cannot carry file bytes to the Core.");
@@ -2272,5 +2385,23 @@ if (typeof window !== "undefined" && window.MacksieFaces) {
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(module.exports, {
     MUSIC_PLAYABLE_EXTENSIONS, MUSIC_WMA_WORDS, musicExtension, musicTrackView, libraryMusicView,
+  });
+}
+
+/* Plaza wall exports, assigned onto the standing export
+ * surfaces so the lists above stay untouched (the Wave 2 /
+ * Music pattern). */
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    PLAZA_INTRO, PLAZA_EMPTY_WORDS, PLAZA_UNSTRIPPABLE_WORDS, PLAZA_PUBLISHED_BADGE,
+    plazaPublishRequest, plazaUnpublishRequest, plazaEntryView, plazaWallView,
+    plazaBytesPath, plazaPublishedForPath, plazaPhotoStanding,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    PLAZA_INTRO, PLAZA_EMPTY_WORDS, PLAZA_UNSTRIPPABLE_WORDS, PLAZA_PUBLISHED_BADGE,
+    plazaPublishRequest, plazaUnpublishRequest, plazaEntryView, plazaWallView,
+    plazaBytesPath, plazaPublishedForPath, plazaPhotoStanding,
   });
 }

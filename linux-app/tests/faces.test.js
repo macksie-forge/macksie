@@ -48,6 +48,23 @@ function fakeWorld() {
         total: 2,
       };
     }
+    if (path === "/api/v1/library/plaza") {
+      return {
+        items: [
+          { id: "wall-1", path: "trip/lake.jpg", name: "lake.jpg", size: 1500, published_at: 30, by: "knight" },
+        ],
+        total: 1,
+      };
+    }
+    if (path === "/api/v1/library/publish") {
+      if (body && body.path === "phone.heic") {
+        throw new Error('Core returned HTTP 400: {"error":"That kind of picture cannot be made safe for the Plaza wall. Only a JPEG or PNG can go up, with its location and camera notes stripped away."}');
+      }
+      return { id: "wall-2", path: body.path, name: "cat.png", size: 900, published_at: 40, by: "knight" };
+    }
+    if (path === "/api/v1/library/unpublish") {
+      return { unpublished: { id: "wall-1", path: body.path, name: "lake.jpg", size: 1500, published_at: 30, by: "knight" } };
+    }
     if (path === "/api/v1/play/tray") {
       return { member: "knight", tray: [{ id: "t1", filename: "Mystery.bin", reason: "No shelf on this desk takes .bin files." }] };
     }
@@ -1077,4 +1094,72 @@ test("wave 2: a source that could not answer is said in words in its own group â
   const blank = Faces.unifiedSearch({ modules: [], apps: [] }, "  ");
   assert.equal(blank.query, "");
   assert.deepEqual(blank.groups.map((g) => g.items.length), [0, 0]);
+});
+
+test("plaza wall: the wall view shapes entries and the bytes road names the stripped copy", async () => {
+  const { faces } = fakeWorld();
+  const wall = await faces.libraryPlaza();
+  assert.equal(wall.total, 1);
+  assert.deepEqual(wall.items[0], {
+    id: "wall-1", path: "trip/lake.jpg", name: "lake.jpg", size: 1500, publishedAt: 30, by: "knight",
+  });
+  assert.equal(Faces.plazaBytesPath("wall-1"), "/api/v1/library/plaza/bytes?id=wall-1");
+  assert.equal(Faces.plazaBytesPath("a b"), "/api/v1/library/plaza/bytes?id=a%20b");
+  assert.match(Faces.PLAZA_INTRO, /node's members/);
+  assert.match(Faces.PLAZA_INTRO, /not on the open internet/);
+  assert.match(Faces.PLAZA_EMPTY_WORDS, /^No pictures on the Plaza yet\./);
+});
+
+test("plaza publish: the request is the Core's {path} shape and the answer is the wall entry", async () => {
+  const { faces, calls } = fakeWorld();
+  assert.deepEqual(Faces.plazaPublishRequest("cat.png"), { path: "cat.png" });
+  const entry = await faces.libraryPublish("cat.png");
+  const call = calls.find((c) => c.path === "/api/v1/library/publish");
+  assert.equal(call.method, "POST");
+  assert.deepEqual(call.body, { path: "cat.png" });
+  assert.deepEqual(entry, {
+    id: "wall-2", path: "cat.png", name: "cat.png", size: 900, publishedAt: 40, by: "knight",
+  });
+});
+
+test("plaza unpublish: the request is {path} and the {unpublished} answer unwraps to the entry", async () => {
+  const { faces, calls } = fakeWorld();
+  assert.deepEqual(Faces.plazaUnpublishRequest("trip/lake.jpg"), { path: "trip/lake.jpg" });
+  const entry = await faces.libraryUnpublish("trip/lake.jpg");
+  const call = calls.find((c) => c.path === "/api/v1/library/unpublish");
+  assert.equal(call.method, "POST");
+  assert.deepEqual(call.body, { path: "trip/lake.jpg" });
+  assert.equal(entry.id, "wall-1");
+  assert.equal(entry.path, "trip/lake.jpg");
+});
+
+test("plaza badge: a picture's standing comes from the wall data, matched by shelf path", async () => {
+  const { faces } = fakeWorld();
+  const wall = await faces.libraryPlaza();
+  const on = Faces.plazaPhotoStanding({ path: "trip/lake.jpg", name: "lake.jpg", size: 2000, kind: "image" }, wall);
+  assert.equal(on.published, true);
+  assert.equal(on.badge, Faces.PLAZA_PUBLISHED_BADGE);
+  assert.equal(on.plazaId, "wall-1");
+  assert.equal(on.unstrippableWords, null);
+  const off = Faces.plazaPhotoStanding({ path: "cat.png", name: "cat.png", size: 1000, kind: "image" }, wall);
+  assert.equal(off.published, false);
+  assert.equal(off.badge, null);
+  assert.equal(off.plazaId, null);
+  assert.equal(Faces.plazaPublishedForPath(wall, "nope.jpg"), null);
+  assert.equal(Faces.plazaPublishedForPath(null, "trip/lake.jpg"), null);
+});
+
+test("plaza refusals: the Core's unstrippable sentence is carried whole, and known up front for HEIC/WebP/GIF", async () => {
+  const { faces } = fakeWorld();
+  await assert.rejects(
+    () => faces.libraryPublish("phone.heic"),
+    (error) => String(error.message).includes(Faces.PLAZA_UNSTRIPPABLE_WORDS),
+  );
+  for (const name of ["phone.heic", "scan.WEBP", "dance.gif", "kid.heif"]) {
+    const standing = Faces.plazaPhotoStanding({ path: name, name, size: 10, kind: "image" }, { items: [], total: 0 });
+    assert.equal(standing.unstrippableWords, Faces.PLAZA_UNSTRIPPABLE_WORDS, name);
+    assert.equal(standing.published, false);
+  }
+  const jpeg = Faces.plazaPhotoStanding({ path: "a.jpg", name: "a.jpg", size: 10, kind: "image" }, null);
+  assert.equal(jpeg.unstrippableWords, null);
 });

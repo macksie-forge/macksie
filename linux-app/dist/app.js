@@ -1873,7 +1873,78 @@ const plazaState = {
   posts: null,
   comments: null,
   error: null,
+  wall: null,            // FacesLib.plazaWallView
+  wallError: null,
+  wallLoading: false,
 };
+const plazaMediaCache = new Map(); // wall id -> object URL
+
+/** The picture wall section of the Plaza face: the owner's
+ *  published pictures, served as the stripped copies the
+ *  Core keeps for the wall — never the library originals. */
+function renderPlazaWallSection() {
+  const intro = (FacesLib && FacesLib.PLAZA_INTRO) || "The owner's public picture wall inside this house's Macksie world — the node's members can see these pictures here; they are not on the open internet.";
+  const emptyWords = (FacesLib && FacesLib.PLAZA_EMPTY_WORDS) || "No pictures on the Plaza yet. Pictures the owner puts up from Photos will stand here.";
+  let body = "";
+  if (plazaState.wallError) {
+    body = `<div class="banner bad">${escapeHtml(plazaState.wallError)}</div>`;
+  } else if (!plazaState.wall) {
+    body = `<p class="hint">Fetching the picture wall&hellip;</p>`;
+  } else if (plazaState.wall.items.length === 0) {
+    body = `<div class="empty">${escapeHtml(emptyWords)}</div>`;
+  } else {
+    body = `<div class="portrait-grid">${plazaState.wall.items.map((item) => `
+        <div class="portrait-frame">
+          <div class="lib-thumb" data-plaza-thumb="${escapeHtml(item.id)}"><span class="lib-thumb-name">${escapeHtml(item.name)}</span></div>
+          <div class="portrait-frame-label">${escapeHtml(item.name)} · ${formatBytes(item.size)} · put up by ${escapeHtml(item.by)}</div>
+        </div>`).join("")}
+      </div>`;
+  }
+  return `<section class="plaza-section" aria-label="Plaza picture wall">
+    <h2 class="section-title">Picture wall${plazaState.wall ? ` <span class="count">${plazaState.wall.total}</span>` : ""}</h2>
+    <p class="page-sub">${escapeHtml(intro)}</p>
+    ${body}
+  </section>`;
+}
+
+/** Fetch wall picture bytes (the stripped copies) for the
+ *  thumbnails standing on the Plaza face, through the member
+ *  session's binary road — the Library face's own pattern. */
+function hydratePlazaWallMedia() {
+  document.querySelectorAll("[data-plaza-thumb]").forEach((holder) => {
+    const id = holder.getAttribute("data-plaza-thumb");
+    if (!id || holder.dataset.plazaDone) return;
+    holder.dataset.plazaDone = "1";
+    if (plazaMediaCache.has(id)) {
+      holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${plazaMediaCache.get(id)}" />`;
+      return;
+    }
+    const token = dp0.session ? dp0.session.accessToken() : null;
+    if (!token) return;
+    dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.plazaBytesPath(id), body: null, token })
+      .then((response) => {
+        if (!response || !Array.isArray(response.bytes)) return;
+        const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/jpeg" }));
+        plazaMediaCache.set(id, url);
+        holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${url}" />`;
+      })
+      .catch(() => { /* the named frame stands */ });
+  });
+}
+
+async function loadPlazaWall() {
+  if (plazaState.wallLoading) return;
+  plazaState.wallLoading = true;
+  try {
+    plazaState.wall = await dp0Faces().libraryPlaza();
+    plazaState.wallError = null;
+  } catch (error) {
+    plazaState.wallError = playCleanError(error);
+  }
+  plazaState.wallLoading = false;
+  const route = currentPage();
+  if (route === "ward/plaza") render();
+}
 
 function renderPlaza() {
   const [, , subtitle, sigil] = WARDS.find(([c]) => c === "plaza");
@@ -1926,7 +1997,7 @@ function renderPlaza() {
       </div>
     </div>`;
 
-  return `${head}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
+  return `${head}${renderPlazaWallSection()}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
 }
 
 function plazaCrumbs() {
@@ -3053,6 +3124,8 @@ async function bindPage(page) {
     // Initial load: only the topic index is fetched on entry; deeper views
     // are pulled on demand by plazaGo() so navigating back is cheap.
     if (plazaState.topics === null && plazaState.view === "list") plazaGo("list");
+    if (plazaState.wall === null && !plazaState.wallError && !plazaState.wallLoading) loadPlazaWall();
+    hydratePlazaWallMedia();
     const pageEl = document.getElementById("page");
     // Delegated clicks for in-page navigation (topic → post → comment reply).
     pageEl?.addEventListener("click", (e) => {
@@ -3523,6 +3596,11 @@ let libState = {
   error: null,
   note: "",
   noteTone: "",
+  plazaWall: null,      // FacesLib.plazaWallView
+  plazaError: null,
+  plazaNote: "",
+  plazaNoteTone: "",
+  plazaNotePath: "",
 };
 const libMediaCache = new Map(); // library path -> object URL
 
@@ -3620,6 +3698,13 @@ async function loadLibraryFaces() {
     const faces = dp0Faces();
     libState.summary = await faces.librarySummary();
     libState.photos = libState.summary.pictures.lit ? await faces.libraryPhotos() : { items: [], total: 0 };
+    try {
+      libState.plazaWall = await faces.libraryPlaza();
+      libState.plazaError = null;
+    } catch (wallError) {
+      libState.plazaWall = null;
+      libState.plazaError = playCleanError(wallError);
+    }
     libState.files = libState.summary.files.lit ? await faces.libraryFiles(libState.folder) : { items: [], total: 0 };
     libState.music = libState.summary.music && libState.summary.music.lit ? await faces.libraryMusic(libState.musicFolder) : { items: [], total: 0 };
   } catch (error) {
@@ -3670,36 +3755,51 @@ function renderLibraryPhotosSection() {
   if (libState.error && !summary) {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
-      <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
       <div class="banner bad">${escapeHtml(libState.error)}</div>
     </section>`;
   }
   if (!summary) {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
-      <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
       <p class="hint">Fetching your shelves&hellip;</p>
     </section>`;
   }
   if (!summary.pictures.lit) {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
-      <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
       <div class="empty">${escapeHtml(summary.pictures.words)}</div>
     </section>`;
   }
   const photos = libState.photos || { items: [], total: 0 };
   const frames = photos.items.length === 0
     ? `<div class="empty">No photos yet. Add one with the upload below and it will stand here.</div>`
-    : `<div class="portrait-grid">${photos.items.map((item) => `
+    : `<div class="portrait-grid">${photos.items.map((item) => {
+        const standing = FacesLib.plazaPhotoStanding ? FacesLib.plazaPhotoStanding(item, libState.plazaWall) : { published: false, badge: null, unstrippableWords: null };
+        const act = standing.published
+          ? `<span class="badge ok">${escapeHtml(standing.badge || "On your Plaza")}</span> <button class="btn small" data-lib-unpublish="${escapeHtml(item.path)}">Take it off your Plaza</button>`
+          : `<button class="btn small" data-lib-publish="${escapeHtml(item.path)}">Put this picture on your Plaza</button>`;
+        const kindWords = standing.unstrippableWords ? `<div class="item-meta">${escapeHtml(standing.unstrippableWords)}</div>` : "";
+        const note = libState.plazaNote && libState.plazaNotePath === item.path
+          ? `<div class="form-note ${escapeHtml(libState.plazaNoteTone)}">${escapeHtml(libState.plazaNote)}</div>` : "";
+        return `
         <div class="portrait-frame">
           <div class="lib-thumb" data-lib-thumb="${escapeHtml(item.path)}"><span class="lib-thumb-name">${escapeHtml(item.name)}</span></div>
           <div class="portrait-frame-label">${escapeHtml(item.name)} · ${formatBytes(item.size)}</div>
-        </div>`).join("")}
+          <div class="item-actions">${act}</div>
+          ${kindWords}
+          ${note}
+        </div>`;
+      }).join("")}
       </div>`;
+  const wallLine = libState.plazaError
+    ? `<div class="banner bad">${escapeHtml(libState.plazaError)}</div>` : "";
   return `<section class="portrait-gallery" aria-label="Your photos">
     <h2 class="section-title">Your photos <span class="count">${photos.total}</span></h2>
-    <p class="page-sub">Your pictures on this node. The Core keeps them, strips location and camera notes at the door, and serves them to you only.</p>
+    <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+    ${wallLine}
     ${frames}
     <div class="card" style="margin-top:12px">
       <h3>Add a photo</h3>
@@ -3839,8 +3939,39 @@ async function libraryUploadFrom(inputId, noteId, shelf, folder) {
   }
 }
 
+/** Put one picture on the Plaza wall, or take it down. The
+ *  Core's answer — success or refusal — lands in words right
+ *  under the picture where the act was tried, the refusal
+ *  carried whole (playCleanError unwraps the Core's own
+ *  sentence and nothing trims it). */
+async function libraryPlazaAct(relPath, publish) {
+  libState.plazaNotePath = relPath;
+  libState.plazaNoteTone = "";
+  libState.plazaNote = publish ? "Putting it on your Plaza\u2026" : "Taking it off your Plaza\u2026";
+  refreshLibraryFace();
+  try {
+    const faces = dp0Faces();
+    if (publish) await faces.libraryPublish(relPath);
+    else await faces.libraryUnpublish(relPath);
+    libState.plazaNote = publish ? "On your Plaza now — the copy there is stripped of location and camera notes." : "Off your Plaza — that picture is private again.";
+    libState.plazaNoteTone = "ok";
+    try { libState.plazaWall = await faces.libraryPlaza(); libState.plazaError = null; } catch { /* the note stands; the wall reloads next visit */ }
+    plazaState.wall = libState.plazaWall;
+  } catch (error) {
+    libState.plazaNote = playCleanError(error);
+    libState.plazaNoteTone = "err";
+  }
+  refreshLibraryFace();
+}
+
 function bindLibraryFace() {
   hydrateLibraryMedia();
+  document.querySelectorAll("[data-lib-publish]").forEach((button) => {
+    button.addEventListener("click", () => libraryPlazaAct(button.getAttribute("data-lib-publish"), true));
+  });
+  document.querySelectorAll("[data-lib-unpublish]").forEach((button) => {
+    button.addEventListener("click", () => libraryPlazaAct(button.getAttribute("data-lib-unpublish"), false));
+  });
   document.getElementById("lib-photo-upload")?.addEventListener("click", () => libraryUploadFrom("lib-photo-file", "lib-note", "pictures", ""));
   document.getElementById("lib-file-upload")?.addEventListener("click", () => libraryUploadFrom("lib-file-file", "lib-file-note", "files", libState.folder));
   document.getElementById("lib-music-upload")?.addEventListener("click", () => libraryUploadFrom("lib-music-file", "lib-music-note", "music", libState.musicFolder));
