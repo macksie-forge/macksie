@@ -188,6 +188,7 @@ function createSession(deps) {
     isJoinedDevice: () => !!(current && current.joined),
     refresh,
     ensureFresh,
+    authedRequest,
 
     async login(username, password) {
       const session = await request("POST", "/api/v1/accounts/login", {

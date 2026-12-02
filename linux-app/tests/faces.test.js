@@ -1163,3 +1163,35 @@ test("plaza refusals: the Core's unstrippable sentence is carried whole, and kno
   const jpeg = Faces.plazaPhotoStanding({ path: "a.jpg", name: "a.jpg", size: 10, kind: "image" }, null);
   assert.equal(jpeg.unstrippableWords, null);
 });
+
+/* ---- the load gate (stability sweep, 2026-12-02) ---- */
+
+test("loadGate: a face with no data and no failure loads freely", () => {
+  const state = { loading: false, failed: false };
+  assert.equal(Faces.loadGate(state, false, 1000), true);
+});
+
+test("loadGate: in-flight loads and standing data never re-fire", () => {
+  assert.equal(Faces.loadGate({ loading: true, failed: false }, false, 1000), false);
+  assert.equal(Faces.loadGate({ loading: false, failed: false }, true, 1000), false);
+  assert.equal(Faces.loadGate(null, false, 1000), false);
+});
+
+test("loadGate: after a failure the gate stays shut for one quiet beat, then allows exactly one retry", () => {
+  const state = { loading: false, failed: true };
+  assert.equal(Faces.loadGate(state, false, 1000), false);
+  assert.equal(state.retryAt, 1000 + Faces.LOAD_RETRY_MS);
+  assert.equal(Faces.loadGate(state, false, 1000 + Faces.LOAD_RETRY_MS - 1), false);
+  assert.equal(Faces.loadGate(state, false, 1000 + Faces.LOAD_RETRY_MS), true);
+  assert.equal(state.failed, false);
+  assert.equal(state.retryAt, 0);
+});
+
+test("loadGate: a retry that fails again re-latches the gate instead of spinning", () => {
+  const state = { loading: false, failed: true };
+  assert.equal(Faces.loadGate(state, false, 0), false);
+  assert.equal(Faces.loadGate(state, false, Faces.LOAD_RETRY_MS), true);
+  state.failed = true; // the retry failed, as the face's load records it
+  assert.equal(Faces.loadGate(state, false, Faces.LOAD_RETRY_MS), false);
+  assert.equal(state.retryAt, Faces.LOAD_RETRY_MS * 2);
+});

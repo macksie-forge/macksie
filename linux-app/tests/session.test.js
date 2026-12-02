@@ -223,3 +223,29 @@ test("a password sign-in is not a joined-device session", async () => {
   await session.login("knight", "correct horse battery");
   assert.equal(session.isJoinedDevice(), false);
 });
+
+test("the session hands out authedRequest — the road every desktop face rides", async () => {
+  const { session, calls } = fakeWorld();
+  await session.login("knight", "correct horse battery");
+  assert.equal(typeof session.authedRequest, "function");
+  const me = await session.authedRequest("GET", "/api/v1/accounts/me", null);
+  assert.equal(me.account_name, "knight");
+  const meCall = calls.find((call) => call.path === "/api/v1/accounts/me");
+  assert.equal(meCall.token, "acc-1");
+});
+
+test("authedRequest renews a dead access token once and retries once", async () => {
+  const world = deviceWorld();
+  const session = createSession(world.deps);
+  await session.startJoin();
+  world.state.approved = true;
+  await session.pollJoin();
+  world.state.accessValid = false; // the access token died early
+  const me = await session.authedRequest("GET", "/api/v1/accounts/me", null);
+  assert.equal(me.account_name, "knight");
+  assert.equal(world.state.refreshCount, 1);
+  const meCalls = world.calls.filter((c) => c.path === "/api/v1/accounts/me");
+  assert.equal(meCalls.length, 2);
+  assert.equal(meCalls[0].token, "acc-join");
+  assert.equal(meCalls[1].token, "acc-r1");
+});

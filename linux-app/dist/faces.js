@@ -2405,3 +2405,39 @@ if (typeof module !== "undefined" && module.exports) {
     plazaBytesPath, plazaPublishedForPath, plazaPhotoStanding,
   });
 }
+
+/* The load gate (stability sweep, 2026-12-02): every data face's
+ * bind tail asks this heart before firing its first load. A load
+ * fires freely while nothing has failed; while a load is in
+ * flight or the data already stands, it never fires; and after
+ * a failure it stays shut for one quiet beat (LOAD_RETRY_MS),
+ * then allows exactly one retry, which re-latches the gate if
+ * it fails again. Before this heart stood here, a bind tail
+ * re-fired its load the moment a failed load repainted — and a
+ * load that fails without a network trip (a signed-out member,
+ * a Core refusal) spun that repaint into a loop that froze the
+ * whole window. The gate owns two fields on the face's own
+ * state: `failed` (already standing) and `retryAt`. */
+const LOAD_RETRY_MS = 5000;
+
+function loadGate(state, hasData, nowMs) {
+  if (!state || hasData || state.loading) return false;
+  if (!state.failed) return true;
+  const now = Number(nowMs) || 0;
+  if (!state.retryAt) { state.retryAt = now + LOAD_RETRY_MS; return false; }
+  if (now < state.retryAt) return false;
+  state.failed = false;
+  state.retryAt = 0;
+  return true;
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    LOAD_RETRY_MS, loadGate,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    LOAD_RETRY_MS, loadGate,
+  });
+}

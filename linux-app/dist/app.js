@@ -4327,7 +4327,7 @@ function bindSyncFace() {
     bindSyncFace();
     loadSyncFace();
   });
-  if (!syncState.syncthing && !syncState.loading) loadSyncFace();
+  if (FacesLib.loadGate(syncState, !!syncState.syncthing, Date.now())) loadSyncFace();
 }
 
 /* ---------------- the Mail face ---------------- */
@@ -4508,7 +4508,7 @@ function bindMailFace() {
       repaint();
     }
   });
-  if (!mailState.inbox && !mailState.loading && !mailState.letter) loadMailFace();
+  if (FacesLib.loadGate(mailState, !!(mailState.inbox || mailState.letter), Date.now())) loadMailFace();
 }
 
 /* ---------------- the Talk face — space 1 ----------------
@@ -4823,7 +4823,7 @@ function bindTalkFace() {
       repaint();
     }
   });
-  if (!talkState.thread && !talkState.loading) loadTalkFace();
+  if (FacesLib.loadGate(talkState, !!talkState.thread, Date.now())) loadTalkFace();
 }
 
 /* ------------------------------------------------------------------ *
@@ -5427,7 +5427,7 @@ function bindKnowFace() {
     } catch (error) { knowState.note = playCleanError(error); knowState.noteTone = "err"; }
     bbRepaint("know", renderKnowFace, bindKnowFace);
   });
-  if (!knowState.list && !knowState.loading && !knowState.board) loadKnowFace();
+  if (FacesLib.loadGate(knowState, !!(knowState.list || knowState.board), Date.now())) loadKnowFace();
 }
 
 /* ---------------- Invite — space 6 ---------------- */
@@ -5469,7 +5469,7 @@ function bindInviteFace() {
     } catch (error) { inviteState.note = playCleanError(error); inviteState.noteTone = "err"; }
     bbRepaint("invite", renderInviteFace, bindInviteFace);
   });
-  if (!inviteState.standing && !inviteState.loading) loadInviteFace();
+  if (FacesLib.loadGate(inviteState, !!inviteState.standing, Date.now())) loadInviteFace();
 }
 
 /* ---------------- Rooms — space 10 ---------------- */
@@ -5602,7 +5602,7 @@ function bindRoomsFace() {
       bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
     });
   });
-  if (!roomsState.list && !roomsState.loading && !roomsState.room) loadRoomsFace();
+  if (FacesLib.loadGate(roomsState, !!(roomsState.list || roomsState.room), Date.now())) loadRoomsFace();
 }
 
 /* ---------------- Commons — space 14 ---------------- */
@@ -5712,7 +5712,7 @@ function bindCommonsFace() {
     if (commonsState.biz) { commonsState.biz = null; } else { commonsState.room = null; commonsState.search = null; }
     bbRepaint("commons", renderCommonsFace, bindCommonsFace);
   });
-  if (!commonsState.tree && !commonsState.loading && !commonsState.room && !commonsState.biz) loadCommonsFace();
+  if (FacesLib.loadGate(commonsState, !!(commonsState.tree || commonsState.room || commonsState.biz), Date.now())) loadCommonsFace();
 }
 
 /* ---------------- Shops — space 15 ---------------- */
@@ -5769,7 +5769,7 @@ function bindShopsFace() {
     bbRepaint("shops", renderShopsFace, bindShopsFace);
   }));
   document.getElementById("shops-back")?.addEventListener("click", () => { shopsState.shop = null; bbRepaint("shops", renderShopsFace, bindShopsFace); });
-  if (!shopsState.list && !shopsState.loading && !shopsState.shop) loadShopsFace();
+  if (FacesLib.loadGate(shopsState, !!(shopsState.list || shopsState.shop), Date.now())) loadShopsFace();
 }
 
 /* ---------------- Meetings — space 16 ---------------- */
@@ -5853,7 +5853,7 @@ function bindMeetingsFace() {
     } catch (error) { meetingsState.note = playCleanError(error); meetingsState.noteTone = "err"; }
     bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); loadMeetingsFace();
   });
-  if (!meetingsState.list && !meetingsState.loading && !meetingsState.detail) loadMeetingsFace();
+  if (FacesLib.loadGate(meetingsState, !!(meetingsState.list || meetingsState.detail), Date.now())) loadMeetingsFace();
 }
 
 /* ---------------- Workbench — space 18 ---------------- */
@@ -5942,7 +5942,7 @@ function bindWorkbenchFace() {
     catch (error) { workState.note = playCleanError(error); workState.noteTone = "err"; }
     bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
   }));
-  if (!workState.list && !workState.loading) loadWorkbenchFace();
+  if (FacesLib.loadGate(workState, !!workState.list, Date.now())) loadWorkbenchFace();
 }
 
 /* ---------------- The Fair — space 21 ---------------- */
@@ -5985,7 +5985,7 @@ async function loadFairFace() {
   bbRepaint("fair", renderFairFace, bindFairFace);
 }
 function bindFairFace() {
-  if (!fairState.storage && !fairState.loading) loadFairFace();
+  if (FacesLib.loadGate(fairState, !!fairState.storage, Date.now())) loadFairFace();
 }
 
 /* ---------------- The Wall — space 31 ---------------- */
@@ -6027,7 +6027,7 @@ function bindWallFace() {
     catch (error) { wallState.note = playCleanError(error); wallState.noteTone = "err"; }
     bbRepaint("wall", renderWallFace, bindWallFace); loadWallFace();
   }));
-  if (!wallState.shelf && !wallState.loading) loadWallFace();
+  if (FacesLib.loadGate(wallState, !!wallState.shelf, Date.now())) loadWallFace();
 }
 
 /* ---------------- Search — one box for the whole butterfly ----------------
@@ -6105,7 +6105,7 @@ function bindSearchFace() {
   document.querySelectorAll("[data-search-app]").forEach((btn) => btn.addEventListener("click", () => {
     launchAllApp(btn.getAttribute("data-search-app"), btn.getAttribute("data-search-app-name"));
   }));
-  if (!searchState.sources && !searchState.loading) loadSearchFace();
+  if (FacesLib.loadGate(searchState, !!searchState.sources, Date.now())) loadSearchFace();
   else if (box && !searchState.query) box.focus();
 }
 
@@ -6200,7 +6200,7 @@ function bindPickerFace() {
   document.querySelectorAll("[data-picker-skip]").forEach((btn) => btn.addEventListener("click", () => {
     pickerWrite(FacesLib.pickerHouseArrangement(), "Skipped — the house set stands meanwhile, and the Arrange door is there whenever you like.");
   }));
-  if (!pickerState.arrangement && !pickerState.loading) loadPickerFace();
+  if (FacesLib.loadGate(pickerState, !!pickerState.arrangement, Date.now())) loadPickerFace();
 }
 
 /* ---------------- Arrange my butterfly — the tinker drawer ----------------
@@ -6327,17 +6327,18 @@ async function loadArrangeFace() {
     arrangeState.arrangement = await dp0Faces().arrangementRead();
     window.__MACKSIE_LAYOUT__ = arrangeState.arrangement;
     arrangementLoaded = true;
+    let degraded = false;
     try {
       arrangeState.shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangeState.arrangement));
       window.__MACKSIE_KITS__ = FacesLib.kitDirectory(arrangeState.shelf.kits);
-    } catch (error) { arrangeState.shelf = null; }
+    } catch (error) { arrangeState.shelf = null; degraded = true; }
     try {
       const view = await dp0Faces().groupingsRead();
       arrangeState.groupings = view.groupings;
       window.__MACKSIE_GROUPING_LIST__ = view.groupings;
       window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
-    } catch (error) { arrangeState.groupings = null; }
-    arrangeState.failed = false; arrangeState.error = null;
+    } catch (error) { arrangeState.groupings = null; degraded = true; }
+    arrangeState.failed = degraded; arrangeState.error = null;
   } catch (error) { arrangeState.failed = true; arrangeState.error = playCleanError(error); }
   arrangeState.loading = false;
   bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
@@ -6497,6 +6498,6 @@ function bindArrangeFace() {
     bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
     loadArrangeFace();
   }));
-  if (!arrangeState.arrangement && !arrangeState.loading) loadArrangeFace();
-  else if (!arrangeState.shelf && !arrangeState.loading && arrangeState.arrangement) loadArrangeFace();
+  if (FacesLib.loadGate(arrangeState, !!arrangeState.arrangement, Date.now())) loadArrangeFace();
+  else if (arrangeState.arrangement && FacesLib.loadGate(arrangeState, !!arrangeState.shelf, Date.now())) loadArrangeFace();
 }
