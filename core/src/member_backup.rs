@@ -40,7 +40,15 @@
 //! Transport is a small HTTP/1.1 surface the holder serves only when
 //! `backup_holder_enabled` is set (`member-backup serve`), authenticated
 //! by a per-member pairing token the holder issues (`member-backup
-//! pair`). On the LAN this is Core↔Core directly; the door relay is
+//! pair`). The token itself never crosses the wire (security audit
+//! F3, 2026-12-01): each request carries a timestamp, a fresh nonce,
+//! and an HMAC-SHA256 signature over method, path, timestamp, nonce
+//! and the body's hash, keyed by the SHA-256 of the pairing token —
+//! the one digest the holder already stores — so a LAN watcher who
+//! captures a request holds no credential and cannot replay it
+//! (the holder remembers nonces inside the five-minute freshness
+//! window, the house idiom of the Kin grant and vault roads).
+//! On the LAN this is Core↔Core directly; the door relay is
 //! the away-from-home path later and is deliberately not entangled
 //! here. Everything is config-gated and off by default.
 
@@ -65,10 +73,12 @@ use getrandom::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     fs,
     io::{Read, Write},
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
+    sync::Mutex,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use zeroize::Zeroizing;
@@ -702,6 +712,60 @@ fn parse_holder_address(address: &str) -> AppResult<(String, u16)> {
     Ok((host.to_string(), port))
 }
 
+/// How far a holder request's signed timestamp may stand
+/// from the holder's own clock, either way — the house's
+/// five-minute freshness idiom (the Kin grant checks, the
+/// vault's signed LAN requests).
+const HOLDER_FRESHNESS_SECONDS: u64 = 5 * 60;
+
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn hex_decode(text: &str) -> Option<Vec<u8>> {
+    if text.len() % 2 != 0 {
+        return None;
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).ok())
+        .collect()
+}
+
+/// The signing key both sides derive from the pairing token
+/// without the token ever crossing the wire (F3): the token's
+/// SHA-256 — the member computes it from the token it holds,
+/// the holder reads the very same digest from its pairings
+/// file, where the digest is all it ever stored.
+fn holder_signing_key(token: &str) -> [u8; 32] {
+    let digest = Sha256::digest(token.as_bytes());
+    let mut key = [0_u8; 32];
+    key.copy_from_slice(&digest);
+    key
+}
+
+/// One holder request's signature: HMAC-SHA256 under the
+/// signing key over the method, path, timestamp, nonce and
+/// the body's SHA-256, one field to a line.
+fn holder_signature(
+    key: &[u8; 32],
+    method: &str,
+    path: &str,
+    timestamp: u64,
+    nonce: &str,
+    body: &[u8],
+) -> [u8; 32] {
+    let mac = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key);
+    let message = format!(
+        "{method}\n{path}\n{timestamp}\n{nonce}\n{}",
+        sha256_hex(body)
+    );
+    let tag = ring::hmac::sign(&mac, message.as_bytes());
+    let mut signature = [0_u8; 32];
+    signature.copy_from_slice(tag.as_ref());
+    signature
+}
+
 fn http_request(
     address: &str,
     method: &str,
@@ -715,8 +779,21 @@ fn http_request(
     stream
         .set_read_timeout(Some(Duration::from_secs(60)))
         .map_err(|e| format!("Could not configure the holder connection: {e}"))?;
+    // The token stays home (F3): the request carries only a
+    // timestamp, a fresh nonce, and the signature they sign.
+    let timestamp = now_unix();
+    let nonce = hex_encode(&random_bytes::<16>());
+    let signature = holder_signature(
+        &holder_signing_key(token),
+        method,
+        path,
+        timestamp,
+        &nonce,
+        body,
+    );
     let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {host}:{port}\r\nX-Backup-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {host}:{port}\r\nX-Backup-Timestamp: {timestamp}\r\nX-Backup-Nonce: {nonce}\r\nX-Backup-Signature: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        hex_encode(&signature),
         body.len()
     );
     stream
@@ -1088,6 +1165,11 @@ pub fn list_held(base_dir: Option<&Path>) -> AppResult<Vec<(String, usize, u64)>
 struct HolderState {
     state: PathBuf,
     quota: u64,
+    /// Signatures already answered inside their freshness
+    /// window (F3): a captured request replayed verbatim is
+    /// refused, because its signature can only ever be spent
+    /// once. The vault's signed-request cache is the shape.
+    seen_signatures: Mutex<HashMap<String, u64>>,
 }
 
 fn authenticate(state: &Path, token: &str) -> Option<String> {
@@ -1098,6 +1180,56 @@ fn authenticate(state: &Path, token: &str) -> Option<String> {
         .iter()
         .find(|p| p.token_sha256 == digest)
         .map(|p| p.member.clone())
+}
+
+/// The holder's side of the signed request (F3): the
+/// timestamp must stand inside the freshness window, the
+/// signature must verify under SOME pairing's stored token
+/// digest (that pairing's member is the caller), and the
+/// signature must not have been spent before. A request in
+/// the old shape — the token itself in a header, no
+/// signature — verifies under nothing and is refused: the
+/// two sides fail closed across versions, never back to
+/// cleartext.
+fn authenticate_signed(
+    holder: &HolderState,
+    method: &str,
+    path: &str,
+    timestamp: u64,
+    nonce: &str,
+    signature: &[u8],
+    body: &[u8],
+) -> Option<String> {
+    let now = now_unix();
+    if now.abs_diff(timestamp) > HOLDER_FRESHNESS_SECONDS {
+        return None;
+    }
+    let pairings = load_pairings(&holder.state);
+    for pairing in &pairings.pairings {
+        let Some(key_bytes) = hex_decode(&pairing.token_sha256) else {
+            continue;
+        };
+        let Ok(key_bytes) = <[u8; 32]>::try_from(key_bytes.as_slice()) else {
+            continue;
+        };
+        let mac = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, &key_bytes);
+        let message = format!(
+            "{method}\n{path}\n{timestamp}\n{nonce}\n{}",
+            sha256_hex(body)
+        );
+        if ring::hmac::verify(&mac, message.as_bytes(), signature).is_err() {
+            continue;
+        }
+        let spent = hex_encode(signature);
+        let mut seen = holder.seen_signatures.lock().ok()?;
+        seen.retain(|_, seen_at| now.abs_diff(*seen_at) <= HOLDER_FRESHNESS_SECONDS);
+        if seen.contains_key(&spent) {
+            return None;
+        }
+        seen.insert(spent, timestamp);
+        return Some(pairing.member.clone());
+    }
+    None
 }
 
 fn respond(stream: &mut TcpStream, status: u16, body: &[u8]) {
@@ -1147,16 +1279,22 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or("").to_string();
     let path = parts.next().unwrap_or("").to_string();
-    let mut token = String::new();
+    let mut timestamp = 0_u64;
+    let mut nonce = String::new();
+    let mut signature = Vec::new();
     let mut content_length = 0_usize;
     for line in lines {
-        // Header NAMES are case-insensitive; VALUES are not — the
-        // pairing token is case-sensitive base32 and must arrive intact.
+        // Header NAMES are case-insensitive; VALUES are not —
+        // the nonce and signature must arrive intact (F3).
         let Some((name, value)) = line.split_once(':') else {
             continue;
         };
-        if name.trim().eq_ignore_ascii_case("x-backup-token") {
-            token = value.trim().to_string();
+        if name.trim().eq_ignore_ascii_case("x-backup-timestamp") {
+            timestamp = value.trim().parse().unwrap_or(0);
+        } else if name.trim().eq_ignore_ascii_case("x-backup-nonce") {
+            nonce = value.trim().to_string();
+        } else if name.trim().eq_ignore_ascii_case("x-backup-signature") {
+            signature = hex_decode(value.trim()).unwrap_or_default();
         } else if name.trim().eq_ignore_ascii_case("content-length") {
             content_length = value.trim().parse().unwrap_or(0);
         }
@@ -1171,7 +1309,15 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
     }
     body.truncate(content_length);
 
-    let Some(member) = authenticate(&holder.state, &token) else {
+    let Some(member) = authenticate_signed(
+        holder,
+        &method,
+        &path,
+        timestamp,
+        &nonce,
+        &signature,
+        &body,
+    ) else {
         respond(stream, 401, b"unauthorized");
         return;
     };
@@ -1332,6 +1478,7 @@ pub fn serve_holder(base_dir: Option<&Path>) -> AppResult<()> {
     let holder = HolderState {
         state,
         quota: config.backup_quota_bytes_per_member,
+        seen_signatures: Mutex::new(HashMap::new()),
     };
     let listener = TcpListener::bind(("0.0.0.0", config.backup_holder_port))
         .map_err(|e| format!("Could not bind the backup holder port: {e}"))?;
@@ -1373,8 +1520,9 @@ pub fn serve_holder(base_dir: Option<&Path>) -> AppResult<()> {
 // holder side, and the flag stands on the record so the
 // ceremony is honoured in the open).
 //
-// Authentication is the backup holder's own: the per-member
-// pairing token (`X-Backup-Token`), exactly as the gift roads.
+// Authentication is the backup holder's own: the signed
+// request of the gift roads (F3) — the pairing token itself
+// never crosses the wire.
 
 const MARKET_DIR: &str = "held-market";
 const MARKET_QUOTAS_FILE: &str = "market-quotas.json";
@@ -1796,5 +1944,161 @@ mod tests {
         let state = dir.path();
         let identity = identity::load_identity(Some(state)).expect("identity");
         assert_eq!(member_name(Some(state)).expect("name"), identity.identity);
+    }
+
+    // ----- the holder's signed requests (security audit F3) -----
+
+    /// A standing lab holder on its own port, paired for one
+    /// lab member. Returns (state dir, address, token, port);
+    /// the dir must outlive the test.
+    fn stand_lab_holder(member: &str) -> (tempfile::TempDir, String, String, u16) {
+        let dir = tempfile::tempdir().expect("holder tempdir");
+        let token = pair_member(Some(dir.path()), member).expect("pair member");
+        let listener = TcpListener::bind("127.0.0.1:0").expect("probe bind");
+        let port = listener.local_addr().expect("probe addr").port();
+        drop(listener);
+        let config = serde_json::json!({
+            "backup_holder_enabled": true,
+            "backup_holder_port": port,
+            "backup_quota_bytes_per_member": 20 * 1024 * 1024 * 1024u64,
+        });
+        fs::write(dir.path().join("core.json"), config.to_string()).expect("holder config");
+        let serve_path = dir.path().to_path_buf();
+        std::thread::spawn(move || {
+            let _ = serve_holder(Some(&serve_path));
+        });
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "the holder never woke");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        (dir, format!("http://127.0.0.1:{port}"), token, port)
+    }
+
+    /// Sends raw request bytes to the holder and returns the
+    /// status it answered — the wire exactly as written, so a
+    /// test can replay a captured request byte for byte.
+    fn raw_holder_status(port: u16, request: &[u8]) -> u16 {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect holder");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("timeout");
+        stream.write_all(request).expect("send request");
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw).expect("read reply");
+        let head = String::from_utf8_lossy(&raw).into_owned();
+        head.split_whitespace()
+            .nth(1)
+            .and_then(|status| status.parse().ok())
+            .expect("status line")
+    }
+
+    /// One signed holder request, built the way the member
+    /// side builds it — at a timestamp the caller chooses, so
+    /// a stale request can be made on purpose.
+    fn signed_holder_request(
+        token: &str,
+        method: &str,
+        path: &str,
+        timestamp: u64,
+        nonce: &str,
+        body: &[u8],
+    ) -> Vec<u8> {
+        let signature = holder_signature(
+            &holder_signing_key(token),
+            method,
+            path,
+            timestamp,
+            nonce,
+            body,
+        );
+        let mut request = format!(
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Backup-Timestamp: {timestamp}\r\nX-Backup-Nonce: {nonce}\r\nX-Backup-Signature: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            hex_encode(&signature),
+            body.len()
+        )
+        .into_bytes();
+        request.extend_from_slice(body);
+        request
+    }
+
+    #[test]
+    fn holder_refuses_the_old_cleartext_token_request() {
+        let (_dir, _address, token, port) = stand_lab_holder("labmember");
+        // The pre-F3 shape: the pairing token itself in a
+        // header. It is the genuine token — and it must still
+        // be refused, because the token no longer crosses.
+        let request = format!(
+            "GET /snapshots HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Backup-Token: {token}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        assert_eq!(raw_holder_status(port, request.as_bytes()), 401);
+        // No credential at all is refused the same way.
+        let request = "GET /snapshots HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        assert_eq!(raw_holder_status(port, request.as_bytes()), 401);
+    }
+
+    #[test]
+    fn holder_answers_the_signed_request_and_refuses_replay_stale_and_wrong_key() {
+        let (_dir, address, token, port) = stand_lab_holder("labmember");
+
+        // The real member side: its signed requests succeed —
+        // an empty snapshot list first, then a chunk round trip.
+        let list = http_request(&address, "GET", "/snapshots", &token, &[]).expect("signed list");
+        assert_eq!(list.status, 200);
+        assert_eq!(list.body, b"[]");
+        let blob = b"sealed chunk bytes".to_vec();
+        let chunk_id = sha256_hex(&blob);
+        let put = http_request(
+            &address,
+            "PUT",
+            &format!("/chunks/{chunk_id}"),
+            &token,
+            &blob,
+        )
+        .expect("signed put");
+        assert_eq!(put.status, 201);
+        let got = http_request(
+            &address,
+            "GET",
+            &format!("/chunks/{chunk_id}"),
+            &token,
+            &[],
+        )
+        .expect("signed get");
+        assert_eq!(got.status, 200);
+        assert_eq!(got.body, blob);
+
+        // A captured request, replayed byte for byte inside
+        // its own freshness window, is refused: its signature
+        // was already spent.
+        let captured = signed_holder_request(&token, "GET", "/snapshots", now_unix(), "nonce-replay", &[]);
+        assert_eq!(raw_holder_status(port, &captured), 200);
+        assert_eq!(raw_holder_status(port, &captured), 401, "a replay must refuse");
+
+        // A correctly signed request whose timestamp stands
+        // outside the window is refused as stale.
+        let stale = signed_holder_request(
+            &token,
+            "GET",
+            "/snapshots",
+            now_unix() - HOLDER_FRESHNESS_SECONDS - 60,
+            "nonce-stale",
+            &[],
+        );
+        assert_eq!(raw_holder_status(port, &stale), 401, "a stale request must refuse");
+
+        // A signature under the wrong token is refused.
+        let wrong = signed_holder_request(
+            "WRONGTOKENWRONGTOKEN",
+            "GET",
+            "/snapshots",
+            now_unix(),
+            "nonce-wrong",
+            &[],
+        );
+        assert_eq!(raw_holder_status(port, &wrong), 401, "a wrong key must refuse");
     }
 }
