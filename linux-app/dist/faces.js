@@ -1354,6 +1354,17 @@ function createFaces(deps) {
       const answer = await authedRequest("POST", "/api/v1/family/arrangement", { child: String(child || ""), arrangement: arrangementRequest(arrangement).arrangement });
       return arrangementView(answer);
     },
+
+    /* Modules Plan Wave 2 — the member's own groupings */
+    async groupingsRead() {
+      return groupingsView(await authedRequest("GET", "/api/v1/groupings", null));
+    },
+    async groupingsSave(grouping) {
+      return groupingsView(await authedRequest("POST", "/api/v1/groupings/save", groupingRequest(grouping)));
+    },
+    async groupingsRemove(id) {
+      return groupingsView(await authedRequest("POST", "/api/v1/groupings/remove", { id: String(id || "") }));
+    },
   };
 }
 
@@ -1621,13 +1632,33 @@ function spaceByNumber(n) {
  *  rename a space, move it, or touch Dù's post (22) or the
  *  Centre (33) — those entries are returned untouched, exactly
  *  as the fixed frame demands. Unknown numbers are ignored. */
-function resolveSpaces(layout, kitsById) {
+function resolveSpaces(layout, kitsById, groupingsById) {
   const overrides = (layout && layout.spaces) || {};
   return SPACES.map((space) => {
-    if (space.n === 22 || space.n === 33) return { ...space, quiet: false, pinned: false };
+    if (space.n === 22 || space.n === 33) return { ...space, quiet: false, pinned: false, stackCards: [] };
     const over = overrides[space.n] || overrides[String(space.n)];
-    if (!over) return { ...space, quiet: false, pinned: false };
+    if (!over) return { ...space, quiet: false, pinned: false, stackCards: [{ kind: "home", name: space.name, face: space.face || null, route: space.route || null }] };
     const resolved = { ...space, quiet: !!over.quiet, pinned: !!over.pinned };
+    // Wave 2: the space's stack of cards, in the member's
+    // order — the hung kit in front when one hangs, the home
+    // room behind it, then the member's own groupings in the
+    // order they stacked them. Turned by hand only; nothing
+    // here rotates, ever. A stacked id whose grouping is gone
+    // (or belongs to another space) is skipped, in words on
+    // the face — never a broken card.
+    const cards = [];
+    if (over.kit) {
+      const kit = kitsById && (kitsById[over.kit] || kitsById[String(over.kit)]);
+      if (kit) cards.push({ kind: "kit", id: String(over.kit), name: String(kit.name || over.kit), route: kit.route != null ? kit.route : space.route, face: kit.face || kit.name || space.face });
+    }
+    cards.push({ kind: "home", name: space.name, face: space.face || null, route: space.route || null });
+    for (const id of Array.isArray(over.stack) ? over.stack : []) {
+      const grouping = groupingsById && (groupingsById[id] || groupingsById[String(id)]);
+      if (grouping && Number(grouping.space) === space.n) {
+        cards.push({ kind: "group", id: String(grouping.id), name: String(grouping.name || grouping.id), items: Array.isArray(grouping.items) ? grouping.items.map(String) : [] });
+      }
+    }
+    resolved.stackCards = cards;
     if (over.kit) {
       const kit = kitsById && (kitsById[over.kit] || kitsById[String(over.kit)]);
       if (kit) {
@@ -1704,13 +1735,23 @@ function arrangementView(answer) {
     if (entry.kit != null && String(entry.kit) !== "") shaped.kit = String(entry.kit);
     if (entry.quiet) shaped.quiet = true;
     if (entry.pinned) shaped.pinned = true;
+    if (Array.isArray(entry.stack)) {
+      const stack = entry.stack.map(String).filter((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id));
+      if (stack.length > 0) shaped.stack = [...new Set(stack)].slice(0, 10);
+    }
     if (Object.keys(shaped).length > 0) spaces[n] = shaped;
   }
-  return {
+  const view = {
     version: Number(raw.version) || ARRANGEMENT_VERSION,
     spaces,
     devices: raw.devices && typeof raw.devices === "object" ? raw.devices : {},
   };
+  // The picker marker rides only when it stands - the same
+  // skip-when-default discipline as every field above and as
+  // the Core serde shape, so an un-picked member keeps the
+  // exact Wave 1 file and wire shape.
+  if (raw.picked === true) view.picked = true;
+  return view;
 }
 
 /** The whole-file write body the arrangement road takes. */
@@ -1722,7 +1763,9 @@ function arrangementRequest(arrangement) {
 /** One space's entry in an arrangement, or the default. */
 function arrangementEntry(arrangement, n) {
   const entry = arrangementView(arrangement).spaces[Number(n)] || {};
-  return { kit: entry.kit || null, quiet: !!entry.quiet, pinned: !!entry.pinned };
+  const shaped = { kit: entry.kit || null, quiet: !!entry.quiet, pinned: !!entry.pinned };
+  if (Array.isArray(entry.stack) && entry.stack.length > 0) shaped.stack = entry.stack.slice();
+  return shaped;
 }
 
 /** A NEW arrangement with one space's entry set. An entry
@@ -1737,6 +1780,7 @@ function withSpaceEntry(arrangement, n, entry) {
   if (entry && entry.kit) shaped.kit = String(entry.kit);
   if (entry && entry.quiet) shaped.quiet = true;
   if (entry && entry.pinned) shaped.pinned = true;
+  if (entry && Array.isArray(entry.stack) && entry.stack.length > 0) shaped.stack = entry.stack.map(String);
   if (Object.keys(shaped).length > 0) next.spaces[num] = shaped;
   else delete next.spaces[num];
   return next;
@@ -1768,6 +1812,177 @@ function spacesSearch(spaces, query) {
     const haystack = `${space.name} ${space.line} ${space.face || ""} ${space.note || ""}`.toLowerCase();
     return words.every((word) => haystack.includes(word));
   });
+}
+
+
+/* ---------------- Wave 2: groupings, stacks, the picker, one search ----------------
+ *
+ * Groupings are the member's own named groups inside the
+ * three stack spaces: Play collections (3), Photos albums
+ * (7), All-Apps groups (30). The Core's groupings roads carry
+ * them; the arrangement carries only the stacked order of
+ * their ids (resolveSpaces above lays them into stackCards).
+ */
+
+const STACK_SPACES = [3, 7, 30];
+const GROUPING_KIND_WORDS = { 3: "Play collection", 7: "Photos album", 30: "All-Apps group" };
+const GROUPING_INTRO =
+  "Your own groupings: a named collection in Play, an album in Photos, a group in All-Apps. Each grouping is one card in its space's stack, flipped by hand — nothing rotates on its own.";
+
+/** One grouping, shaped. Malformed entries are dropped. */
+function groupingView(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const space = Number(raw.space);
+  if (!STACK_SPACES.includes(space)) return null;
+  const id = String(raw.id || "");
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
+  return {
+    id,
+    space,
+    name: String(raw.name || id),
+    items: Array.isArray(raw.items) ? raw.items.map(String).filter((item) => item.trim() !== "") : [],
+  };
+}
+
+function groupingsView(answer) {
+  const list = ((answer && answer.groupings) || []).map(groupingView).filter(Boolean);
+  return { groupings: list };
+}
+
+/** The save body the groupings road takes. */
+function groupingRequest(grouping) {
+  const view = groupingView(grouping) || { id: "", space: 0, name: "", items: [] };
+  return { grouping: view };
+}
+
+/** A fresh grouping id from a name: slug + a short counter so
+ *  two "Favourites" never collide. */
+function groupingIdFor(name, existing) {
+  const slug = String(name || "grouping").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "grouping";
+  const taken = new Set((existing || []).map((g) => g.id));
+  let id = slug;
+  let n = 2;
+  while (taken.has(id)) { id = `${slug}-${n}`; n += 1; }
+  return id;
+}
+
+function groupingsForSpace(groupings, n) {
+  return (groupings || []).filter((g) => Number(g.space) === Number(n));
+}
+
+function groupingsById(groupings) {
+  const byId = {};
+  for (const g of groupings || []) byId[g.id] = g;
+  return byId;
+}
+
+/* ---------------- the module picker (Wave 2) ----------------
+ *
+ * A new member meets the picker ONCE: begin blank and pick
+ * your rooms, take the house set in one tap, or arrange later
+ * (the house set stands meanwhile). The answer rides in the
+ * arrangement file itself as `picked`, so it syncs with the
+ * arrangement and can never disagree with a second marker.
+ * The fixed frame stands in every outcome: Du (22) and the
+ * Centre (33) are never spaces to pick, and the frame rooms
+ * (1 Talk, 13 the Table, 31 the Wall, 32 Files) are shown as
+ * always standing — begin-blank never quiets them away from
+ * a new member's first screen.
+ */
+
+const PICKER_FRAME_SPACES = [1, 13, 31, 32];
+const PICKER_INTRO =
+  "Welcome to your butterfly. Pick the rooms you want standing, or take the house set and rearrange later — nothing here is final, and the Arrange door changes any of it whenever you like.";
+const PICKER_FRAME_WORDS =
+  "Always standing: Talk, the Table (the house's safety court), the Wall, and Files — and Du's post and the Centre, which are never rooms to pick. They stand on every butterfly.";
+
+/** The picker is owed when the member has never answered it
+ *  AND has no arrangement standing — a member who already
+ *  arranged (any space entry at all) is never ambushed. */
+function pickerNeeded(arrangement) {
+  const view = arrangementView(arrangement);
+  return view.picked !== true && Object.keys(view.spaces).length === 0;
+}
+
+/** "Begin blank": every pickable space quiet except the ones
+ *  the member picked; frame spaces and the never-spaces stand
+ *  untouched. Carries the picker's answer. */
+function pickerBlankArrangement(chosen) {
+  const picked = new Set((chosen || []).map(Number));
+  const spaces = {};
+  for (const space of SPACES) {
+    if (space.n === 22 || space.n === 33) continue;
+    if (PICKER_FRAME_SPACES.includes(space.n)) continue;
+    if (!picked.has(space.n)) spaces[space.n] = { quiet: true };
+  }
+  return { version: ARRANGEMENT_VERSION, spaces, devices: {}, picked: true };
+}
+
+/** "Take the house set" / "Arrange later": the canonical
+ *  default, with the picker's answer recorded. */
+function pickerHouseArrangement() {
+  return { version: ARRANGEMENT_VERSION, spaces: {}, devices: {}, picked: true };
+}
+
+/* ---------------- one search (Wave 2) ----------------
+ *
+ * One box that finds a MODULE (a space or a hung kit), an APP
+ * (the launcher's enumeration), a PERSON (the Kin people
+ * road), or a FILE (the Files face's roads) by name. Dumb and
+ * honest by design: a plain name match, results ALPHABETICAL
+ * by name inside each group (the one order, stated here), no
+ * ranking brain, no guessing. A source the roads could not
+ * answer arrives as that group's `error` and is said in
+ * words in that group — never a fake empty. A kind the app
+ * does not enumerate is simply not passed in, and not a
+ * group at all.
+ */
+
+const SEARCH_GROUP_ORDER = ["Modules", "Apps", "People", "Files"];
+
+function searchMatch(name, query) {
+  return String(name || "").toLowerCase().includes(query);
+}
+
+function unifiedSearch(sources, query) {
+  const q = String(query || "").trim().toLowerCase();
+  const src = sources || {};
+  const groups = [];
+  const finish = (kind, items, error) => {
+    items.sort((a, b) => a.label.toLowerCase().localeCompare(b.label.toLowerCase()));
+    groups.push({ kind, items, error: error || null });
+  };
+  if (Array.isArray(src.modules) || (src.errors && src.errors.modules)) {
+    const items = [];
+    if (q) for (const space of src.modules || []) {
+      if (searchMatch(space.name, q)) items.push({ label: space.name, detail: `Space ${space.n} — ${space.line || ""}`, route: space.route || null, n: space.n });
+      if (space.hungKit && searchMatch(space.hungKit.name, q)) items.push({ label: space.hungKit.name, detail: `A kit hanging in space ${space.n} (${space.name})`, route: space.route || null, n: space.n });
+    }
+    finish("Modules", items, src.errors && src.errors.modules);
+  }
+  if (Array.isArray(src.apps) || (src.errors && src.errors.apps)) {
+    const items = [];
+    if (q) for (const app of src.apps || []) {
+      if (searchMatch(app.name, q)) items.push({ label: app.name, detail: "An app on this computer — choose it to open it", path: app.path || null });
+    }
+    finish("Apps", items, src.errors && src.errors.apps);
+  }
+  if (Array.isArray(src.people) || (src.errors && src.errors.people)) {
+    const items = [];
+    if (q) for (const person of src.people || []) {
+      if (searchMatch(person.displayName, q) || searchMatch(person.name, q)) items.push({ label: person.displayName || person.name, detail: "A person your house knows — opens Kin", route: "#/kin" });
+    }
+    finish("People", items, src.errors && src.errors.people);
+  }
+  if (Array.isArray(src.files) || (src.errors && src.errors.files)) {
+    const items = [];
+    if (q) for (const file of src.files || []) {
+      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files — opens Files" : "A file in your Files — opens Files", route: "#/ward/portrait" });
+    }
+    finish("Files", items, src.errors && src.errors.files);
+  }
+  groups.sort((a, b) => SEARCH_GROUP_ORDER.indexOf(a.kind) - SEARCH_GROUP_ORDER.indexOf(b.kind));
+  return { query: q, groups };
 }
 
 if (typeof window !== "undefined") {
@@ -1812,4 +2027,21 @@ if (typeof module !== "undefined" && module.exports) {
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
     mailReplyAddress, mailReplySubject, mailDateWords,
   };
+}
+
+/* Wave 2 exports, assigned onto the standing export surfaces
+ * so the Wave 1 lists above stay untouched. */
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    STACK_SPACES, GROUPING_KIND_WORDS, GROUPING_INTRO, groupingView, groupingsView, groupingRequest, groupingIdFor, groupingsForSpace, groupingsById,
+    PICKER_FRAME_SPACES, PICKER_INTRO, PICKER_FRAME_WORDS, pickerNeeded, pickerBlankArrangement, pickerHouseArrangement,
+    SEARCH_GROUP_ORDER, unifiedSearch,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    STACK_SPACES, GROUPING_KIND_WORDS, GROUPING_INTRO, groupingView, groupingsView, groupingRequest, groupingIdFor, groupingsForSpace, groupingsById,
+    PICKER_FRAME_SPACES, PICKER_INTRO, PICKER_FRAME_WORDS, pickerNeeded, pickerBlankArrangement, pickerHouseArrangement,
+    SEARCH_GROUP_ORDER, unifiedSearch,
+  });
 }

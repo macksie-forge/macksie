@@ -32,6 +32,22 @@
 //!   this Core does not know is refused whole, so a newer app's
 //!   file is never mangled by an older Core.
 //!
+//! WAVE 2 SHAPE DECISION (stacks + the picker marker, 2026-12-01):
+//! Wave 2 adds two fields — a per-space `stack` (the member's
+//! own grouping ids, in the member's order) and a top-level
+//! `picked` marker (the member has answered the module picker).
+//! BOTH ride as v1-compatible additions, and the version STAYS
+//! 1. Reasoning: every field on these shapes is serde-defaulted
+//! and no arrangement shape denies unknown fields, so an older
+//! Core reading a file that carries `stack`/`picked` ignores
+//! them and keeps the member's kit/quiet/pins exactly; a newer
+//! Core reading an older file defaults them (no stack, not
+//! picked). A version bump to 2 would instead make every older
+//! Core refuse the WHOLE file — hangs, quiets and pins
+//! included — for a member who may never use a stack at all.
+//! The version number is reserved for a change that truly
+//! breaks the reading of the fields that already stand.
+//!
 //! THE FRAME, ENCODED HERE (not just in any face):
 //! - Spaces 22 (Dù's post) and 33 (the Centre) are never
 //!   modules: any entry for them is refused whole. Dù lives at
@@ -100,6 +116,16 @@ pub fn is_frame_space(space: u32) -> bool {
     FRAME_SPACES.contains(&space)
 }
 
+/// Spaces that may hold a stack of the member's own groupings
+/// (Wave 2): 3 Play (collections), 7 Photos (albums), 30
+/// All-Apps (app groups). A stack elsewhere is refused whole.
+pub const STACK_SPACES: [u32; 3] = [3, 7, 30];
+
+/// The most cards one space's stack may hold, groupings
+/// counted (the home room and a hung kit stand in front of
+/// them and are not counted here).
+pub const MAX_STACK_CARDS: usize = 10;
+
 /// One space's arrangement. All-default is the house set for
 /// that space: home room standing, not quiet, not pinned.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -111,6 +137,14 @@ pub struct SpaceArrangement {
     pub quiet: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub pinned: bool,
+    /// The member's own grouping ids stacked in this space, in
+    /// the member's order (Wave 2). The groupings themselves —
+    /// their names and their members — live in the groupings
+    /// store (`crate::groupings`); the arrangement carries only
+    /// the order the member stacked them in. A v1-compatible
+    /// addition: see the module doc.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stack: Vec<String>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -119,7 +153,7 @@ fn is_false(value: &bool) -> bool {
 
 impl SpaceArrangement {
     pub fn is_default(&self) -> bool {
-        self.kit.is_none() && !self.quiet && !self.pinned
+        self.kit.is_none() && !self.quiet && !self.pinned && self.stack.is_empty()
     }
 }
 
@@ -134,6 +168,14 @@ pub struct Arrangement {
     /// each a full arrangement of its own. Empty by default.
     #[serde(default)]
     pub devices: BTreeMap<String, Box<Arrangement>>,
+    /// The module picker's standing answer (Wave 2): true once
+    /// the member has met the picker — by picking, by taking
+    /// the house set, or by choosing to arrange later. It rides
+    /// in the arrangement file itself so the answer syncs with
+    /// the arrangement and no second marker file can disagree
+    /// with it. A v1-compatible addition: see the module doc.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub picked: bool,
 }
 
 impl Default for Arrangement {
@@ -142,6 +184,7 @@ impl Default for Arrangement {
             version: ARRANGEMENT_VERSION,
             spaces: BTreeMap::new(),
             devices: BTreeMap::new(),
+            picked: false,
         }
     }
 }
@@ -213,6 +256,41 @@ pub fn validate_arrangement(arrangement: &Arrangement, ctx: &HangContext) -> App
             return Err(format!(
                 "Space {space} is never arranged. Dù's post and the Centre stand as they are. Nothing was saved."
             ));
+        }
+        // The stack (Wave 2): grouping ids in the member's
+        // order, on a stack space only. Shape only is checked
+        // here — the groupings themselves are the groupings
+        // store's business, and a card whose grouping is gone
+        // is skipped in words by the face, never a reason to
+        // refuse the member's whole butterfly.
+        if !entry.stack.is_empty() {
+            if !STACK_SPACES.contains(space) {
+                return Err(format!(
+                    "Space {space} cannot hold a stack. Stacks live in Play (3), Photos (7), and All-Apps (30). Nothing was saved."
+                ));
+            }
+            if entry.stack.len() > MAX_STACK_CARDS {
+                return Err(format!(
+                    "A space's stack holds at most {MAX_STACK_CARDS} groupings. Nothing was saved."
+                ));
+            }
+            let mut seen: Vec<&str> = Vec::new();
+            for id in &entry.stack {
+                if id.is_empty()
+                    || id.len() > 64
+                    || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                {
+                    return Err(
+                        "A stack card needs a plain grouping name. Nothing was saved.".to_string(),
+                    );
+                }
+                if seen.contains(&id.as_str()) {
+                    return Err(format!(
+                        "The grouping \"{id}\" is stacked twice in space {space}. Nothing was saved."
+                    ));
+                }
+                seen.push(id.as_str());
+            }
         }
         if entry.is_default() {
             continue;
@@ -330,12 +408,28 @@ impl ArrangementStore {
     }
 
     /// Reset to the house set: the member's entry is put down
-    /// whole, and the house set is the answer.
+    /// whole, and the house set is the answer. The picker's
+    /// standing answer survives a reset — resetting your rooms
+    /// is not un-answering the picker, and the picker must
+    /// never ambush a member twice.
     pub fn reset(&self, member: &str) -> AppResult<Arrangement> {
         let mut data = self.inner.lock().expect("arrangements store lock");
+        let picked = data.members.get(member).map(|a| a.picked).unwrap_or(false);
         data.members.remove(member);
+        if picked {
+            data.members.insert(
+                member.to_string(),
+                Arrangement {
+                    picked: true,
+                    ..Arrangement::default()
+                },
+            );
+        }
         self.save(&data)?;
-        Ok(house_set())
+        Ok(Arrangement {
+            picked,
+            ..house_set()
+        })
     }
 }
 
@@ -389,6 +483,7 @@ mod tests {
             kit: kit.map(str::to_string),
             quiet,
             pinned,
+            stack: Vec::new(),
         }
     }
 
@@ -482,6 +577,62 @@ mod tests {
         let reset = store.reset("lab-knight").expect("reset");
         assert_eq!(reset, house_set());
         assert_eq!(store.for_member("lab-knight"), house_set());
+    }
+
+    #[test]
+    fn wave2_stack_round_trip_and_shape_rules() {
+        let (_dir, store) = store();
+        let mut arrangement = house_set();
+        let mut e = entry(None, false, false);
+        e.stack = vec!["album-trip".to_string(), "album-cats".to_string()];
+        arrangement.spaces.insert(7, e);
+        let saved = store.set("lab-knight", arrangement.clone(), &ctx(false)).expect("stack set");
+        assert_eq!(saved, arrangement);
+        assert_eq!(store.for_member("lab-knight"), arrangement);
+        // A stack on a space that cannot hold one is refused whole.
+        let mut bad = house_set();
+        let mut e = entry(None, false, false);
+        e.stack = vec!["album-trip".to_string()];
+        bad.spaces.insert(9, e);
+        assert!(store.set("lab-knight", bad, &ctx(false)).is_err());
+        // The same grouping twice in one stack is refused whole.
+        let mut bad = house_set();
+        let mut e = entry(None, false, false);
+        e.stack = vec!["album-trip".to_string(), "album-trip".to_string()];
+        bad.spaces.insert(3, e);
+        assert!(store.set("lab-knight", bad, &ctx(false)).is_err());
+        assert_eq!(store.for_member("lab-knight"), arrangement, "the standing stack never moved");
+    }
+
+    #[test]
+    fn wave2_a_v1_file_without_stack_or_picked_reads_as_the_house_shape() {
+        // A file written before Wave 2: no `stack`, no `picked`.
+        // It parses with the defaults — the v1-compatible ride.
+        let raw = r#"{ "version": 1, "spaces": { "4": { "quiet": true } }, "devices": {} }"#;
+        let parsed: Arrangement = serde_json::from_str(raw).expect("v1 file parses");
+        assert!(!parsed.picked);
+        assert!(parsed.spaces[&4].stack.is_empty());
+        // And a file WITH the new fields parses under the same
+        // version — an older Core ignores them the same way.
+        let raw = r#"{ "version": 1, "picked": true, "spaces": { "30": { "stack": ["grp-games"] } }, "devices": {} }"#;
+        let parsed: Arrangement = serde_json::from_str(raw).expect("wave 2 file parses");
+        assert!(parsed.picked);
+        assert_eq!(parsed.spaces[&30].stack, vec!["grp-games".to_string()]);
+    }
+
+    #[test]
+    fn wave2_picked_alone_persists_and_survives_reset() {
+        let (_dir, store) = store();
+        let picked_only = Arrangement {
+            picked: true,
+            ..house_set()
+        };
+        let saved = store.set("lab-knight", picked_only.clone(), &ctx(false)).expect("picked set");
+        assert_eq!(saved, picked_only);
+        assert_eq!(store.for_member("lab-knight"), picked_only, "the marker is not dropped as a default");
+        let reset = store.reset("lab-knight").expect("reset");
+        assert!(reset.picked, "reset keeps the picker's answer");
+        assert_eq!(store.for_member("lab-knight"), picked_only);
     }
 
     #[test]

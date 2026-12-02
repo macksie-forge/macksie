@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod arrangement;
+pub mod groupings;
 pub mod auth;
 pub mod authorization_query;
 pub mod backup;

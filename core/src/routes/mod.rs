@@ -69,6 +69,7 @@ pub mod directory;
 pub mod market;
 pub mod wall;
 pub mod arrangement;
+pub mod groupings;
 pub mod teddy;
 
 pub mod patronage;

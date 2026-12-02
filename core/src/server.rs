@@ -267,6 +267,13 @@ pub(crate) struct AppState {
     /// `arrangements.json` beside the other door stores, and
     /// carried by the member backup's walk of the state dir.
     pub(crate) arrangement: crate::arrangement::ArrangementStore,
+    /// The members' own groupings (see `crate::groupings`):
+    /// the named Play collections, Photos albums, and
+    /// All-Apps groups that stand as stack cards inside
+    /// spaces 3, 7, and 30 — resting in `groupings.json`
+    /// beside the other door stores, and carried by the
+    /// member backup's walk of the state dir.
+    pub(crate) groupings: crate::groupings::GroupingStore,
     /// The Teddy Quest store (see `crate::teddy`): the
     /// specimens standing on the members' shelves — a name, a
     /// story, and a Library photo path each — resting in
@@ -502,6 +509,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load wall store: {error}"))?;
     let arrangement = crate::arrangement::load_arrangement_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load arrangement store: {error}"))?;
+    let groupings = crate::groupings::load_grouping_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load groupings store: {error}"))?;
     let teddy = crate::teddy::load_teddy_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load teddy store: {error}"))?;
     let kart_store_path = config.kart_store_path.clone();
@@ -730,6 +739,7 @@ pub async fn bind(
         market,
         wall,
         arrangement,
+        groupings,
         teddy,
         kart_store_path,
         places_tree,
@@ -1064,6 +1074,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::market::router(state.clone()))
         .merge(routes::wall::router(state.clone()))
         .merge(routes::arrangement::router(state.clone()))
+        .merge(routes::groupings::router(state.clone()))
         .merge(routes::teddy::router(state.clone()))
         .merge(routes::bridge::router(state.clone()))
         .merge(routes::com::router(state.clone()))
@@ -1352,6 +1363,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/wall/remove"
             | "/api/v1/arrangement"
             | "/api/v1/arrangement/reset"
+            | "/api/v1/groupings"
+            | "/api/v1/groupings/save"
+            | "/api/v1/groupings/remove"
             | "/api/v1/family/arrangement"
             | "/api/v1/teddy"
             | "/api/v1/teddy/catalog"
@@ -2149,6 +2163,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-arrangements-test-{suffix}.json")),
             )
             .expect("test arrangement store"),
+            groupings: crate::groupings::GroupingStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-groupings-test-{suffix}.json")),
+            )
+            .expect("test groupings store"),
             teddy: crate::teddy::TeddyStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-teddy-test-{suffix}.json")),
             )
