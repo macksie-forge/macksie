@@ -1363,6 +1363,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/wall/remove"
             | "/api/v1/arrangement"
             | "/api/v1/arrangement/reset"
+            | "/api/v1/arrangement/device"
+            | "/api/v1/arrangement/device/drop"
             | "/api/v1/groupings"
             | "/api/v1/groupings/save"
             | "/api/v1/groupings/remove"
@@ -2713,6 +2715,8 @@ mod tests {
             "/api/v1/family/arrangement",
             "/api/v1/arrangement",
             "/api/v1/arrangement/reset",
+            "/api/v1/arrangement/device",
+            "/api/v1/arrangement/device/drop",
             "/api/v1/benevolence/boards",
             "/api/v1/benevolence/boards/Crestview",
             "/api/v1/benevolence/cards",

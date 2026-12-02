@@ -16,24 +16,45 @@
 //! A family member's own WRITE is refused whole: the family
 //! version keeps every kit, and a child's quiet spaces are
 //! chosen by the parent (see `crate::arrangement`).
+//!
+//! WAVE 3 (per-device copies): the read road gains an
+//! optional `?device=<key>` — the key a client presents for
+//! THIS device: its joined device id when it has one (the
+//! session's own device identity, handed out at the join),
+//! else a plain device name the client presents (the
+//! desktop shell's `device_name`). With a key, the answer
+//! carries the device's EFFECTIVE arrangement (shared-then-
+//! device) as `arrangement`, the shared arrangement as
+//! `shared`, and the standing copy (differences only, or
+//! null) under `device`. Without a key the answer is
+//! exactly the Wave 1 shape — the shared arrangement, byte
+//! for byte — for every existing client. The copy's write
+//! roads stand beside the shared ones: save a device's
+//! differences, drop a device's copy. Device copies are
+//! read through these roads only; the jewel on
+//! /accounts/me keeps carrying the shared arrangement.
 
-use crate::arrangement::{Arrangement, HangContext, arrangement_json};
+use crate::arrangement::{
+    Arrangement, HangContext, arrangement_json, device_key, effective_arrangement,
+};
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{Query, State},
     http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/arrangement", get(read_arrangement).post(write_arrangement))
         .route("/api/v1/arrangement/reset", post(reset_arrangement))
+        .route("/api/v1/arrangement/device", post(write_device_copy))
+        .route("/api/v1/arrangement/device/drop", post(drop_device_copy))
         .with_state(state)
 }
 
@@ -81,13 +102,39 @@ pub fn hang_context(state: &AppState, member: &str) -> Result<HangContext, ApiEr
 /// The member's own arrangement: theirs, or the house set
 /// when they have never arranged. A family member may READ
 /// their butterfly's arrangement (their parent wrote it).
+/// With a `?device=<key>` the answer is the device view
+/// (see the module doc); without one, the shared
+/// arrangement exactly as it has always been answered.
 async fn read_arrangement(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Value> {
     let member = member(&state, &headers)?;
-    let arrangement = state.arrangement.for_member(&member);
-    Ok(Json(json!({ "arrangement": arrangement_json(&arrangement) })))
+    let shared = state.arrangement.for_member(&member);
+    let Some(raw_key) = query.get("device") else {
+        return Ok(Json(json!({ "arrangement": arrangement_json(&shared) })));
+    };
+    let key = device_key(raw_key)
+        .ok_or_else(|| bad_request(crate::arrangement::DEVICE_KEY_WORDS.to_string()))?;
+    let copy = state.arrangement.device_copy(&member, &key);
+    Ok(Json(device_answer(&shared, &key, copy.as_ref())))
+}
+
+/// The device view the device roads answer: the effective
+/// arrangement under `arrangement` (what this device
+/// draws), the shared arrangement under `shared` (the
+/// default truth), and the standing copy — differences
+/// only, or null — under `device.copy`.
+fn device_answer(shared: &Arrangement, key: &str, copy: Option<&Arrangement>) -> Value {
+    json!({
+        "arrangement": arrangement_json(&effective_arrangement(shared, key)),
+        "shared": arrangement_json(shared),
+        "device": {
+            "key": key,
+            "copy": copy.map(arrangement_json),
+        },
+    })
 }
 
 #[derive(Deserialize)]
@@ -117,6 +164,70 @@ async fn write_arrangement(
         .set(&member, request.arrangement, &ctx)
         .map_err(bad_request)?;
     Ok(Json(json!({ "arrangement": arrangement_json(&saved) })))
+}
+
+#[derive(Deserialize)]
+struct DeviceCopyRequest {
+    device: String,
+    arrangement: Arrangement,
+}
+
+/// Save one device's copy: the differences this device
+/// keeps from the shared arrangement. The store cleans the
+/// copy down to its real differences and validates the
+/// whole file whole before saving; a family member's own
+/// write is refused before that, in the family sentence —
+/// a child's copies, like a child's arrangement, are not
+/// the child's to write.
+async fn write_device_copy(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<DeviceCopyRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    if state.accounts.is_family(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            crate::arrangement::FAMILY_WRITE_WORDS,
+        ));
+    }
+    let key = device_key(&request.device)
+        .ok_or_else(|| bad_request(crate::arrangement::DEVICE_KEY_WORDS.to_string()))?;
+    let ctx = hang_context(&state, &member)?;
+    let (shared, copy, _effective) = state
+        .arrangement
+        .set_device_copy(&member, &key, request.arrangement, &ctx)
+        .map_err(bad_request)?;
+    Ok(Json(device_answer(&shared, &key, Some(&copy))))
+}
+
+#[derive(Deserialize)]
+struct DeviceDropRequest {
+    device: String,
+}
+
+/// Drop one device's copy: the device follows the shared
+/// arrangement again, whole. Answers the device view with
+/// no copy standing.
+async fn drop_device_copy(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<DeviceDropRequest>,
+) -> ApiResult<Value> {
+    let member = member(&state, &headers)?;
+    if state.accounts.is_family(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            crate::arrangement::FAMILY_WRITE_WORDS,
+        ));
+    }
+    let key = device_key(&request.device)
+        .ok_or_else(|| bad_request(crate::arrangement::DEVICE_KEY_WORDS.to_string()))?;
+    let (shared, _stood) = state
+        .arrangement
+        .drop_device_copy(&member, &key)
+        .map_err(server_error)?;
+    Ok(Json(device_answer(&shared, &key, None)))
 }
 
 /// Reset to the house set: the member's arrangement is put
