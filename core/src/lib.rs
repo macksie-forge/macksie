@@ -440,6 +440,7 @@ async fn start_inner(
                 bound.state().identity.identity.clone(),
                 credential,
                 door_local_base,
+                state_dir_path.join("door-spool"),
             ),
             Err(error) => eprintln!("Door tunnel disabled: {error}"),
         }
