@@ -136,7 +136,7 @@ async fn update_draft(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(herald_error)
 }
 
 async fn publish(
@@ -170,7 +170,7 @@ async fn set_publication_state(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(herald_error)
 }
 
 async fn export_owner_publications(
@@ -259,4 +259,19 @@ fn xml_text(value: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&apos;")
+}
+
+/// A Herald write's error shaped for the road: a draft or
+/// publication that does not stand is a 404 — the same answer
+/// the publication read road gives — and every other plain
+/// refusal is a 400. Before this mapping, editing or
+/// (un)publishing a ghost answered 400 while reading it
+/// answered 404 (Lane A 500-sweep, 2026-12-03).
+fn herald_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    match error.as_str() {
+        "Herald draft not found" | "Herald publication not found" => {
+            api_error(StatusCode::NOT_FOUND, error)
+        }
+        _ => api_error(StatusCode::BAD_REQUEST, error),
+    }
 }

@@ -136,7 +136,7 @@ async fn create_task(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(bad_request)
+        .map_err(guild_error)
 }
 
 async fn update_task_state(
@@ -155,7 +155,7 @@ async fn update_task_state(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(bad_request)
+        .map_err(guild_error)
 }
 
 fn bad_request(error: String) -> (StatusCode, Json<serde_json::Value>) {
@@ -163,4 +163,15 @@ fn bad_request(error: String) -> (StatusCode, Json<serde_json::Value>) {
 }
 fn internal(error: String) -> (StatusCode, Json<serde_json::Value>) {
     api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
+}
+
+/// A Guild task write's error shaped for the road: a guild or
+/// task that does not stand is a 404, and every other plain
+/// refusal is a 400. Before this mapping, adding a task to a
+/// ghost guild or moving a ghost task answered 400 (Lane A 500-sweep, 2026-12-03).
+fn guild_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    match error.as_str() {
+        "Unknown Guild" | "Unknown Guild task" => api_error(StatusCode::NOT_FOUND, error),
+        _ => bad_request(error),
+    }
 }

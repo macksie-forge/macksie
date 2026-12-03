@@ -474,7 +474,7 @@ async fn flag_message(
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
         .ok_or_else(|| {
             api_error(
-                StatusCode::BAD_REQUEST,
+                StatusCode::NOT_FOUND,
                 "No message by that number — the Table judges words that were spoken",
             )
         })?;
@@ -559,7 +559,7 @@ async fn cast_vote(
         .table
         .case(request.case_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No case by that number"))?;
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No case by that number"))?;
     // The court is the case's own (Slice 3): a place's case
     // answers to its chapter's bench, a founding case to the
     // founding Table's — and the refusal names the court.
@@ -768,7 +768,7 @@ async fn mark_message(
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
         .ok_or_else(|| {
             api_error(
-                StatusCode::BAD_REQUEST,
+                StatusCode::NOT_FOUND,
                 "No message by that number — the Table judges words that were spoken",
             )
         })?;
@@ -972,7 +972,7 @@ async fn appeal_case(
         .table
         .case(request.case_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No case by that number"))?;
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No case by that number"))?;
     if case.from != member {
         return Err(api_error(
             StatusCode::FORBIDDEN,
@@ -1022,7 +1022,7 @@ async fn cast_appeal_vote(
         .table
         .case(request.case_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No case by that number"))?;
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No case by that number"))?;
     let seated = state
         .table
         .is_seated(&member)
@@ -1331,7 +1331,7 @@ async fn carry_case(
         .table
         .case(request.case_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No case by that number"))?;
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No case by that number"))?;
     let Some(place_id) = case.place_id.clone() else {
         return Err(api_error(
             StatusCode::BAD_REQUEST,

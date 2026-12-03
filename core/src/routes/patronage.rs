@@ -112,7 +112,7 @@ async fn edit(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(bad_request)
+        .map_err(campaign_error)
 }
 async fn status(
     State(state): State<Arc<AppState>>,
@@ -130,7 +130,7 @@ async fn status(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(bad_request)
+        .map_err(campaign_error)
 }
 async fn update(
     State(state): State<Arc<AppState>>,
@@ -148,11 +148,25 @@ async fn update(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(bad_request)
+        .map_err(campaign_error)
 }
 fn internal(error: impl ToString) -> crate::server::util::ApiError {
     api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 fn bad_request(error: impl ToString) -> crate::server::util::ApiError {
     api_error(StatusCode::BAD_REQUEST, error.to_string())
+}
+
+/// A campaign write's error shaped for the road: a campaign
+/// that does not stand is a 404 — the same answer the campaign
+/// read roads give — and every other plain refusal is a 400.
+/// Before this mapping, editing, closing, or posting an update
+/// to a ghost campaign answered 400 while reading it answered
+/// 404 (Lane A 500-sweep, 2026-12-03).
+fn campaign_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    if error == "Patronage campaign not found" {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        bad_request(error)
+    }
 }

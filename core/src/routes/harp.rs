@@ -256,7 +256,16 @@ async fn append_to_queue(
     let queue = state
         .harp
         .append_to_queue(&state.identity.identity, &request.track_id)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+        .map_err(|error| {
+            // A track that was never signed is a 404 — the
+            // same answer the track read gives for it; every
+            // other plain refusal is a 400 (Lane A 500-sweep, 2026-12-03).
+            if error == "Track not found" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })?;
     let catalog = state
         .harp
         .list_tracks()

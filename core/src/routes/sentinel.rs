@@ -88,5 +88,13 @@ async fn decide_report(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(|error| {
+            // A report that was never filed is a 404; every
+            // other plain refusal is a 400 (Lane A 500-sweep, 2026-12-03).
+            if error == "Sentinel report not found" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })
 }

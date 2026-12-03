@@ -155,7 +155,7 @@ async fn create_plaza_post(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(plaza_error)
 }
 
 async fn list_plaza_comments(
@@ -187,7 +187,7 @@ async fn create_plaza_comment(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(plaza_error)
 }
 
 async fn troll_flag_plaza_post(
@@ -199,7 +199,7 @@ async fn troll_flag_plaza_post(
         .plaza
         .troll_flag_post(&post_id, &state.identity.identity, now, &state.device_keys)
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(plaza_error)
 }
 
 async fn get_plaza_troll_score(
@@ -211,4 +211,17 @@ async fn get_plaza_troll_score(
         .troll_score(&identity)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     Ok(Json(json!({ "identity": identity, "troll_score": score })))
+}
+
+/// A Plaza write's error shaped for the road: a topic or post
+/// that does not stand is a 404, and every other plain refusal
+/// is a 400. Before this mapping, posting under a ghost topic
+/// or commenting on a ghost post answered 400 (Lane A 500-sweep, 2026-12-03).
+fn plaza_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    match error.as_str() {
+        "Topic not found" | "Post not found" | "Parent comment not found" => {
+            api_error(StatusCode::NOT_FOUND, error)
+        }
+        _ => api_error(StatusCode::BAD_REQUEST, error),
+    }
 }

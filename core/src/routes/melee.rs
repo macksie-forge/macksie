@@ -115,7 +115,7 @@ async fn record_match_result(
             public_key,
         )
         .map(Json)
-        .map_err(internal)
+        .map_err(match_error)
 }
 
 async fn list_match_results(
@@ -284,6 +284,21 @@ fn tournament_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
     }
 }
 
+/// Maps the match store's errors to the status they mean. The
+/// store's one plain refusal — a result carrying no players —
+/// is the caller's error, not a server fault; genuine store
+/// failures (locks, persistence) stay 500. Before this mapping
+/// the refusal rode `internal`, so an empty result answered
+/// 500 on both the local and the signed match roads (Lane A 500-sweep, 2026-12-03).
+fn match_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    match error.as_str() {
+        "Match result must have at least one player" => {
+            api_error(StatusCode::BAD_REQUEST, error)
+        }
+        _ => internal(error),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // LAN signed request handlers
 // ---------------------------------------------------------------------------
@@ -340,7 +355,7 @@ async fn record_match_result_signed(
             trusted,
         )
         .map(Json)
-        .map_err(internal)
+        .map_err(match_error)
 }
 
 #[derive(Deserialize)]
@@ -380,5 +395,5 @@ async fn join_tournament_signed(
         .melee
         .join_tournament(&request.tournament_id, request.player_identity)
         .map(Json)
-        .map_err(internal)
+        .map_err(tournament_error)
 }

@@ -101,6 +101,14 @@ async fn remove_grouping(
     let saved = state
         .groupings
         .remove_grouping(&member, &request.id)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+        .map_err(|error| {
+            // A grouping that was never made is a 404; every
+            // other plain refusal is a 400 (Lane A 500-sweep, 2026-12-03).
+            if error == "No grouping by that name stands here." {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })?;
     Ok(Json(answer(&saved)))
 }

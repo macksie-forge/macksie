@@ -216,7 +216,17 @@ async fn answer_order(
     let order = state
         .shops
         .answer_order(request.order_id, &member, &request.answer, now)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+        .map_err(|error| {
+            // An order that was never placed is a 404 — the
+            // same answer the shop's order read gives for its
+            // ghost; every other plain refusal is a 400
+            // (Lane A 500-sweep, 2026-12-03).
+            if error == "No order by that number" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })?;
     Ok(Json(order_json(&order, true)))
 }
 

@@ -97,7 +97,7 @@ async fn cast_vote(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(vote_error)
 }
 
 async fn get_ballot_result(
@@ -294,5 +294,30 @@ async fn review_appeal(
             &state.device_keys,
         )
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(appeal_error)
+}
+
+/// A vote's error shaped for the road: a ballot that does not
+/// stand is a 404 — the same answer the ballot-result road
+/// gives for the same sentence — and every other plain
+/// refusal is a 400. Before this mapping, voting on a ghost
+/// ballot answered 400 while reading its result answered 404
+/// (Lane A 500-sweep, 2026-12-03).
+fn vote_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    if error == "Ballot not found" {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        api_error(StatusCode::BAD_REQUEST, error)
+    }
+}
+
+/// An appeal review's error shaped for the road: an appeal
+/// that does not stand is a 404 — the same answer the appeal
+/// read road gives — and every other plain refusal is a 400.
+fn appeal_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    if error == "Appeal not found" {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        api_error(StatusCode::BAD_REQUEST, error)
+    }
 }

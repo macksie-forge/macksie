@@ -183,7 +183,16 @@ async fn delete_ivy_video(
         .ivy
         .delete_video(&video_id, &state.device_keys)
         .map(Json)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(|error| {
+            // A video that does not stand is a 404 — the same
+            // answer the read and stream roads give for it;
+            // every other plain refusal is a 400 (Lane A 500-sweep, 2026-12-03).
+            if error == "Unknown video" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })
 }
 
 fn guess_content_type(file_name: &str) -> &'static str {

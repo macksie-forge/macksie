@@ -273,7 +273,15 @@ async fn place_post(
     let post = state
         .plaza
         .place_post(&request.post_id, &member, request.place)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+        .map_err(|error| {
+            // A post that does not stand is a 404; every other
+            // plain refusal is a 400 (Lane A 500-sweep, 2026-12-03).
+            if error == "Post not found" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })?;
     Ok(Json(json!({
         "post_id": post.post_id,
         "author": post.author_identity,
