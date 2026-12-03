@@ -486,7 +486,7 @@ function render() {
   // hands its window away again — integratedWardSlug() in
   // faces.js is the one list, and the tests pin that this file
   // contains no whole-window road to /ui.
-  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "picker"
+  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "lantern" || route === "picker"
     ? "modules"
     : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
@@ -515,6 +515,7 @@ function render() {
   else if (route === "wall") el.innerHTML = renderWallFace();
   else if (route === "arrange") el.innerHTML = renderArrangeFace();
   else if (route === "search") el.innerHTML = renderSearchFace();
+  else if (route === "lantern") el.innerHTML = renderLanternFace();
   else if (route === "picker") el.innerHTML = renderPickerFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
@@ -544,6 +545,7 @@ function render() {
   if (route === "wall") bindWallFace();
   if (route === "arrange") bindArrangeFace();
   if (route === "search") bindSearchFace();
+  if (route === "lantern") bindLanternFace();
   if (route === "picker") bindPickerFace();
   if (route !== "rooms") stopRoomsHeartbeat();
   if (route === "apps") bindAllApps();
@@ -589,6 +591,7 @@ function setSystemWard(route) {
     : route === "wall" ? "The Wall — Space 31"
     : route === "arrange" ? "Arrange my butterfly"
     : route === "search" ? "Search — the whole butterfly"
+    : route === "lantern" ? "Lantern — the built-in browser"
     : route === "picker" ? "Pick your rooms"
     : route === "apps" ? "All Apps — Space 30"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
@@ -1037,7 +1040,7 @@ function renderModules() {
   return `<header class="module-head"><div><span class="eyebrow">THE BUTTERFLY</span><h1 class="page-title">The 33 Spaces</h1><p class="page-sub">Every space in the butterfly, named in words. A space with a room on this desk is a door; a space without one shows its line and says where it lives — it is never a dead click.</p></div><span class="badge neutral">33 SPACES</span></header>
     ${renderCoreBanner()}
     <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — hang kits, quiet spaces, pin favorites. The deep tools live behind that one door, never on the everyday screens.</p>
-    <p class="hint"><a class="btn" href="#/search">Search</a> — one box for modules, apps, people and files, each found by name.</p>
+    <p class="hint"><a class="btn" href="#/lantern">Lantern</a> — the built-in browser: open the web from inside Macksie. <a class="btn" href="#/search">Search</a> — one box for modules, apps, people and files, each found by name.</p>
     ${pickerInviteHtml()}
     <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
     ${renderSpaceGrid()}`;
@@ -6640,4 +6643,133 @@ function bindArrangeFace() {
   }));
   if (FacesLib.loadGate(arrangeState, !!arrangeState.arrangement, Date.now())) loadArrangeFace();
   else if (arrangeState.arrangement && FacesLib.loadGate(arrangeState, !!arrangeState.shelf, Date.now())) loadArrangeFace();
+}
+
+
+/* ---------------- Lantern — the built-in browser ----------------
+ *
+ * Run #3, Lane 4. The audit found no Lantern in code — the name
+ * lived in the Charter and the door-game's wards only — so this
+ * face is the first Lantern room, on the ranking the founder
+ * settled: (1) a native app window first, (2) remote-browser
+ * streaming only as an opt-in, (3) allowed iframes, (4) the
+ * public-pages proxy for public logged-out pages only, and a
+ * signed-in page is never proxied. The pure heart is LanternLib
+ * (dist/lantern.js); the tests pin the ranking and the Tor rules.
+ *
+ * Search: words go to Macksie's own search (the #/search face —
+ * unifiedSearch over spaces, apps, people and files, with the
+ * Commons directory behind it). No web crawler exists in the
+ * trees; Lantern does not pretend one does. In Tor mode, words
+ * go to Ahmia, the onion search provider.
+ *
+ * Tor: an explicit per-window choice below. Its context is
+ * separate and carries no Macksie sign-in; Macksie addresses
+ * refuse it; .onion addresses open only inside it. NO FAKE TOR:
+ * no Tor transport is installed on this computer yet, so the
+ * Tor window says so in plain words (LanternLib.TOR_HONESTY)
+ * and never falls back to a direct connection.
+ */
+let lanternState = { input: "", torMode: false, remoteOptIn: false, plan: null, viewUrl: "", note: "", noteTone: "", loading: false, failed: false, error: null };
+
+function renderLanternFace() {
+  const plan = lanternState.plan;
+  let planHtml = "";
+  if (plan && plan.refused) {
+    planHtml = `<p class="hint">${escapeHtml(plan.refused)}</p>`;
+  } else if (plan) {
+    const rows = plan.steps.map((step, i) => {
+      const first = i === 0 ? " — the first road, the one Lantern takes" : "";
+      const unavailable = step.available === false ? `<div class="item-meta">${escapeHtml(step.whyUnavailable)}</div>` : "";
+      const action = step.how === "macksie-search"
+        ? `<button class="btn small" data-lantern-step="${escapeHtml(step.how)}">Search Macksie</button>`
+        : step.how === "in-app-route"
+          ? `<a class="btn small" href="${escapeHtml(step.route)}">Open</a>`
+          : step.available === false
+            ? ""
+            : `<button class="btn small" data-lantern-step="${escapeHtml(step.how)}" data-lantern-url="${escapeHtml(step.url || "")}">Open this way</button>`;
+      return `<div class="item"><div class="item-title"><span>${i + 1}. ${escapeHtml(step.label)}${first}</span></div>${unavailable}<div class="item-actions">${action}</div></div>`;
+    }).join("");
+    const tryHere = plan.input && plan.input.kind === "url" && !lanternState.torMode && plan.steps[0] && plan.steps[0].how === "native-window"
+      ? `<div class="item"><div class="item-title"><span>Show here, inside Lantern</span></div><div class="item-meta">The iframe road: Lantern cannot know ahead whether this page allows framing. If it refuses, the frame stays blank — the window road above still stands.</div><div class="item-actions"><button class="btn small" data-lantern-step="iframe" data-lantern-url="${escapeHtml(plan.steps[0].url)}">Try showing here</button></div></div>`
+      : "";
+    planHtml = `<h2 class="section-title">How this opens</h2><div class="item-list">${rows}${tryHere}</div>`
+      + (plan.note ? `<p class="hint">${escapeHtml(plan.note)}</p>` : "");
+  }
+  const view = lanternState.viewUrl
+    ? `<h2 class="section-title">Showing here</h2><p class="hint">${escapeHtml(lanternState.viewUrl)} — <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door. The way out is always this page's own back road: the butterfly home stands one tap up, as everywhere.</p><iframe class="ward-frame" title="Lantern view" src="${escapeHtml(lanternState.viewUrl)}"></iframe>`
+    : "";
+  const torBanner = lanternState.torMode ? `<p class="hint">${escapeHtml(LanternLib.TOR_HONESTY)}</p>` : "";
+  return bbHead("Lantern", "The built-in browser.", "Lantern opens the web from inside Macksie. An address opens in its own window first; the other roads — a streamed browser only if you turn it on, a page shown here when it allows framing, and the public-pages proxy for public signed-out pages — stand in that order, in words, before you choose. Words instead of an address search Macksie itself: its spaces, apps, people, files and the Commons directory.", lanternState)
+    + `<form id="lantern-form"><label class="module-search"><span>ADDRESS OR WORDS TO SEARCH</span><input id="lantern-box" type="search" autocomplete="off" placeholder="example.org — or words to search Macksie" value="${escapeHtml(lanternState.input)}" /></label>
+    <div class="item-actions"><button class="btn" type="submit">Open</button></div></form>`
+    + `<label class="hint"><input type="checkbox" id="lantern-tor" ${lanternState.torMode ? "checked" : ""} /> Tor mode for this window — a separate, signed-out window. Macksie addresses refuse Tor mode, .onion addresses open only in it, and no signed-in session ever travels over Tor.</label>`
+    + `<label class="hint"><input type="checkbox" id="lantern-remote" ${lanternState.remoteOptIn ? "checked" : ""} /> Allow the streamed remote browser as a road (off unless you turn it on).</label>`
+    + torBanner
+    + planHtml
+    + view;
+}
+
+function bindLanternFace() {
+  const form = document.getElementById("lantern-form");
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const box = document.getElementById("lantern-box");
+    lanternState.input = box ? box.value : "";
+    lanternState.plan = LanternLib.planOpen(lanternState.input, {
+      torMode: lanternState.torMode,
+      remoteOptIn: lanternState.remoteOptIn,
+      iframeAllowed: null,
+    });
+    lanternState.viewUrl = "";
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  });
+  document.getElementById("lantern-tor")?.addEventListener("change", (event) => {
+    lanternState.torMode = !!event.target.checked;
+    lanternState.plan = null;
+    lanternState.viewUrl = "";
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  });
+  document.getElementById("lantern-remote")?.addEventListener("change", (event) => {
+    lanternState.remoteOptIn = !!event.target.checked;
+  });
+  document.querySelector("[data-lantern-close-view]")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    lanternState.viewUrl = "";
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  });
+  document.querySelectorAll("[data-lantern-step]").forEach((btn) => btn.addEventListener("click", () => {
+    const how = btn.getAttribute("data-lantern-step");
+    const url = btn.getAttribute("data-lantern-url") || "";
+    if (how === "macksie-search" && lanternState.plan) {
+      searchState.query = lanternState.plan.steps[0].query || "";
+      searchState.sources = null;
+      location.hash = "#/search";
+      return;
+    }
+    if (how === "native-window" || how === "ahmia") {
+      window.open(url, "_blank");
+      return;
+    }
+    if (how === "iframe") {
+      lanternState.viewUrl = url;
+      const el = document.getElementById("page");
+      if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      return;
+    }
+    // remote-stream, proxy, tor-onion, tor-clearnet: named roads
+    // whose transport is not built — say so where the member
+    // stands, never fake the opening.
+    lanternState.note = how.startsWith("tor")
+      ? LanternLib.TOR_HONESTY
+      : "That road is named in Lantern's ranking but is not built yet — nothing was opened, and nothing was sent anywhere.";
+    lanternState.noteTone = "bad";
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  }));
+  const box = document.getElementById("lantern-box");
+  if (box && !lanternState.input) box.focus();
 }
