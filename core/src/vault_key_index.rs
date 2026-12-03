@@ -249,6 +249,14 @@ impl VaultKeyIndex {
     }
 
     /// Unwraps a CEK that was wrapped for this device by another identity.
+    ///
+    /// The wrap is chosen by the caller's own exchange public key,
+    /// derived from `device_exchange_private`: a file may carry
+    /// wraps for several recipients (one per grant), and only the
+    /// wrap made for this device can be opened with its private
+    /// key. Taking the first entry for the file instead made every
+    /// grant after the first unusable — the second recipient's
+    /// unwrap read the first recipient's wrap and failed.
     pub fn unwrap_recipient_cek(
         &self,
         file_id: &str,
@@ -260,10 +268,16 @@ impl VaultKeyIndex {
             .lock()
             .map_err(|_| "Vault key index lock failed".to_string())?;
 
+        let own_public = STANDARD.encode(x25519_dalek::x25519(
+            *device_exchange_private,
+            x25519_dalek::X25519_BASEPOINT_BYTES,
+        ));
         let entry = guard
             .recipient_wrapped_ceks
             .iter()
-            .find(|e| e.file_id == file_id)
+            .find(|e| {
+                e.file_id == file_id && e.recipient_exchange_public_key_base64 == own_public
+            })
             .ok_or_else(|| format!("No recipient-wrapped CEK for file {file_id}"))?;
 
         unwrap_cek(
@@ -591,4 +605,73 @@ mod tests {
             .expect("unwrap after reload");
         assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
     }
+    fn lab_device() -> ([u8; 32], [u8; 32]) {
+        let mut private = [0u8; 32];
+        UnwrapErr(SysRng).fill_bytes(&mut private);
+        private[0] &= 248;
+        private[31] &= 127;
+        private[31] |= 64;
+        let public = x25519_dalek::x25519(private, x25519_dalek::X25519_BASEPOINT_BYTES);
+        (private, public)
+    }
+
+    #[test]
+    fn grant_issue_use_revoke_round_trip_survives_a_reload() {
+        // The full grant road in one trip: a CEK is wrapped for a
+        // recipient under a grant, the grant survives a reload of
+        // the index from disk and still unwraps for its recipient,
+        // and revoking that one grant — again across a reload —
+        // ends its unwrap while a second grant on the same file
+        // keeps working.
+        let suffix = uuid::Uuid::new_v4();
+        let path = std::env::temp_dir().join(format!("macksie-vault-keys-{suffix}.json"));
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let (bob_private, bob_public) = lab_device();
+        let (carol_private, carol_public) = lab_device();
+
+        {
+            let index = VaultKeyIndex::load_or_create(path.clone()).expect("create");
+            index
+                .store_recipient_wrapped_cek(
+                    "file-1", &cek, "bob.example", "device-b", &bob_public,
+                    &issuer_private, "grant-bob", 1_700_000_000,
+                )
+                .expect("grant to bob");
+            index
+                .store_recipient_wrapped_cek(
+                    "file-1", &cek, "carol.example", "device-c", &carol_public,
+                    &issuer_private, "grant-carol", 1_700_000_000,
+                )
+                .expect("grant to carol");
+        }
+
+        // Reload: both grants unwrap for their own recipients
+        // while both stand — the second recipient's wrap is as
+        // usable as the first's.
+        let index = VaultKeyIndex::load_or_create(path.clone()).expect("reload");
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+            .expect("bob unwraps after reload");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &carol_private, &issuer_public)
+            .expect("carol unwraps after reload, while bob's grant also stands");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+
+        // Revoke Bob's grant only; across another reload his unwrap
+        // is gone and Carol's still stands.
+        index
+            .remove_recipient_cek_for_grant("grant-bob")
+            .expect("revoke bob");
+        let index = VaultKeyIndex::load_or_create(path.clone()).expect("second reload");
+        assert!(index.unwrap_recipient_cek("file-1", &bob_private, &issuer_public).is_err());
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &carol_private, &issuer_public)
+            .expect("carol still unwraps after bob's revocation");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+
+        let _ = std::fs::remove_file(&path);
+    }
+
 }
