@@ -124,6 +124,21 @@ fun IvyRoom(
     channelsInstalled: Boolean = true,
     onTakeChannels: (() -> Unit)? = null,
 ) {
+    var atFeed by remember { mutableStateOf(false) }
+    if (atFeed) {
+        // The Ivy feed (Run #3, Lane 1b): full-screen vertical clips,
+        // Following | Latest, on the member's own Core.
+        val app = LocalContext.current.applicationContext as com.macksie.app.MacksieApp
+        com.macksie.app.ui.ivy.IvyFeedScreen(
+            repository = app.ivyRepository,
+            playerHost = playerHost,
+            // Not the troll key name this room also carries: the feed's
+            // self-follow guard rests on the Core's own refusal instead.
+            ownName = null,
+            onBack = { atFeed = false },
+        )
+        return
+    }
     var atChannels by remember { mutableStateOf(false) }
     if (atChannels && iptvRepository != null && iptvStore != null && playerHost != null) {
         ChannelsRoom(
@@ -151,6 +166,19 @@ fun IvyRoom(
         )
     }
     Column(modifier = Modifier.fillMaxSize()) {
+        // The feed: the Ivy's moving pictures as a vertical river —
+        // Following first, then Latest, newest first, no algorithm.
+        Button(
+            onClick = { atFeed = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("▶ THE IVY FEED — clips from your people") }
+        Text(
+            "Full-screen clips, swiped through one at a time. Following and Latest only — newest first, nothing ranked, nothing recommended.",
+            style = MaterialTheme.typography.bodySmall,
+            color = VioletPale,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Spacer(Modifier.height(16.dp))
         // The Channels: a full television of one's own, one door
         // inside the Ivy — big button, per the house's new law.
         // When the channels kit is not on the member's butterfly
