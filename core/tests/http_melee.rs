@@ -209,3 +209,111 @@ async fn melee_routes_require_auth() {
         .expect("unauthenticated request");
     assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn unknown_tournament_is_not_found_not_a_server_error() {
+    // Lane A soak (2026-12-02): reading a tournament id that does
+    // not exist answered 500 "Unknown tournament" — a not-found
+    // wearing a server-error status. The same mapping rode the
+    // join and complete roads. All three must answer 404.
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+
+    let read = client
+        .get(format!(
+            "{}/api/v1/melee/tournaments/no-such-tournament",
+            core.url
+        ))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("GET unknown tournament");
+    assert_eq!(read.status(), reqwest::StatusCode::NOT_FOUND);
+    let body: Value = read.json().await.expect("read error JSON");
+    assert_eq!(body["error"], "Unknown tournament");
+
+    let join = client
+        .post(format!(
+            "{}/api/v1/melee/tournaments/no-such-tournament/join",
+            core.url
+        ))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("POST join unknown tournament");
+    assert_eq!(join.status(), reqwest::StatusCode::NOT_FOUND);
+
+    let complete = client
+        .post(format!(
+            "{}/api/v1/melee/tournaments/no-such-tournament/complete",
+            core.url
+        ))
+        .bearer_auth(core.token())
+        .json(&serde_json::json!({ "results": [] }))
+        .send()
+        .await
+        .expect("POST complete unknown tournament");
+    assert_eq!(complete.status(), reqwest::StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn tournament_join_state_refusals_are_conflicts_not_server_errors() {
+    // The join road's state refusals (already joined, no longer
+    // open) are conflicts the caller can act on, not 500s.
+    let core = common::TestCore::spawn().await;
+    let client = reqwest::Client::new();
+
+    let create = client
+        .post(format!("{}/api/v1/melee/tournaments", core.url))
+        .bearer_auth(core.token())
+        .json(&serde_json::json!({
+            "game": "openra",
+            "max_players": 4,
+            "signature": "sig",
+        }))
+        .send()
+        .await
+        .expect("create tournament");
+    let tournament: Value = create.json().await.expect("tournament JSON");
+    let tid = tournament["tournament_id"].as_str().unwrap();
+
+    let first_join = client
+        .post(format!("{}/api/v1/melee/tournaments/{tid}/join", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("first join");
+    assert_eq!(first_join.status(), reqwest::StatusCode::OK);
+
+    let second_join = client
+        .post(format!("{}/api/v1/melee/tournaments/{tid}/join", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("second join");
+    assert_eq!(second_join.status(), reqwest::StatusCode::CONFLICT);
+    let body: Value = second_join.json().await.expect("conflict JSON");
+    assert_eq!(body["error"], "Player already in tournament");
+
+    let complete = client
+        .post(format!(
+            "{}/api/v1/melee/tournaments/{tid}/complete",
+            core.url
+        ))
+        .bearer_auth(core.token())
+        .json(&serde_json::json!({ "results": [] }))
+        .send()
+        .await
+        .expect("complete tournament");
+    assert_eq!(complete.status(), reqwest::StatusCode::OK);
+
+    let late_join = client
+        .post(format!("{}/api/v1/melee/tournaments/{tid}/join", core.url))
+        .bearer_auth(core.token())
+        .send()
+        .await
+        .expect("join after complete");
+    assert_eq!(late_join.status(), reqwest::StatusCode::CONFLICT);
+    let body: Value = late_join.json().await.expect("late conflict JSON");
+    assert_eq!(body["error"], "Tournament is not open for joining");
+}
