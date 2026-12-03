@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
+import IvyFeed from "./IvyFeed";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/IvyPage.css";
 
@@ -112,6 +113,7 @@ export default function IvyPage() {
     .sort((a, b) => b.created_at_unix - a.created_at_unix) : [];
   return <MacksieShell activeWard="ivy" className="ivy-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Ivy">
     <header className="ivy-heading"><div><span>VIDEO · CREATOR CONTROL · YOUR FEED</span><h1>Ivy</h1><p>Share a video with your LAN, or keep it in your private library. No global recommendation feed.</p></div><FiFilm aria-hidden="true"/></header>
+    <IvyFeed/>
     {notice && <div className={`ivy-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
     <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Add a video</strong><small>MP4, WebM, or Ogg · up to 64 MiB</small></span></div><FiLock title="Private by default"/></header>
       <form onSubmit={upload}>
