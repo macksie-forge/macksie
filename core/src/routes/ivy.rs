@@ -1,18 +1,32 @@
 //! Ivy — video sharing routes (short, medium, long).
+//!
+//! Run #3 (2026-12-03) adds the commons surface: the Latest and
+//! Following feeds (newest first, cursor-paginated, no ranking of any
+//! kind), comments, Ten-Marks (a like is a 👍 Rise), creator pages,
+//! follows, and the publish/place roads. Member-acting roads resolve
+//! the member from the session token, as the boards and shops roads
+//! do; a frozen member may read but not speak (the Hunt's sentence);
+//! a demoted member's published clip or comment is born held and a
+//! seated Table member places or refuses it. Adult clips are hidden
+//! from viewers who do not see adult content — linked child accounts
+//! never do, and the Sanctuary default (hide) stands until a member's
+//! own preferences say otherwise, exactly as on the Plaza surfaces.
 
 use crate::server::AppState;
-use crate::ivy::{MAX_VIDEO_BYTES, SignedVideo, VideoAudience};
+use crate::ivy::{MAX_VIDEO_BYTES, NewVideoMeta, SignedVideo, VideoAudience, DEFAULT_FEED_PAGE};
 use crate::server::util::{ApiResult, api_error, now_unix};
+use crate::table::Mark;
 use axum::{
     Json, Router,
     body::Body,
     extract::{DefaultBodyLimit, Path, Query, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{delete, get, post},
+    routing::{get, post},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -23,22 +37,86 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos", get(list_ivy_videos).post(create_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}", get(get_ivy_video).delete(delete_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_ivy_video))
+        .route("/api/v1/ivy/videos/{video_id}/cover", get(get_ivy_cover))
+        .route("/api/v1/ivy/videos/{video_id}/publish", post(publish_ivy_video))
+        .route("/api/v1/ivy/videos/{video_id}/place", post(place_ivy_video))
+        .route("/api/v1/ivy/videos/{video_id}/comments", get(list_ivy_comments).post(create_ivy_comment))
+        .route("/api/v1/ivy/videos/{video_id}/mark", post(mark_ivy_video))
+        .route("/api/v1/ivy/videos/{video_id}/like", post(like_ivy_video))
+        .route("/api/v1/ivy/feed/latest", get(feed_latest))
+        .route("/api/v1/ivy/feed/following", get(feed_following))
+        .route("/api/v1/ivy/creators/{creator}", get(creator_page))
+        .route("/api/v1/ivy/follows", get(list_follows).post(follow_creator))
+        .route("/api/v1/ivy/follows/{creator}", axum::routing::delete(unfollow_creator))
         .layer(DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 1024 * 1024))
         .with_state(state)
 }
 
 /// LAN visitors may list and stream public videos, but not upload or delete.
+/// The Latest feed and creator pages are public reads, so they stand on
+/// the LAN surface too — always with adult content hidden, as a visitor
+/// has spoken no preference.
 pub fn lan_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/ivy/videos", get(list_public_ivy_videos))
         .route("/api/v1/ivy/videos/{video_id}", get(get_public_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_public_ivy_video))
+        .route("/api/v1/ivy/feed/latest", get(feed_latest_lan))
+        .route("/api/v1/ivy/creators/{creator}", get(creator_page_lan))
         .with_state(state)
+}
+
+/// The member behind the presented access token — the same resolution
+/// the boards and shops roads perform. One vague 401 for every
+/// failure: these routes must not become an oracle for which tokens
+/// or names are real.
+fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, crate::server::util::ApiError> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    let (account_name, _family_id) = state
+        .accounts
+        .authenticate_access(token, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    Ok(account_name)
+}
+
+/// The Hunt's freeze, enforced on Ivy's speaking roads: a frozen
+/// account may read, and may appeal, but may not speak.
+fn require_unfrozen(state: &AppState, member: &str) -> Result<(), crate::server::util::ApiError> {
+    if state.accounts.is_frozen(member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+        ));
+    }
+    Ok(())
+}
+
+/// Whether this viewer may see adult-marked clips: never for a linked
+/// child account, and only when the member's own Sanctuary preferences
+/// do not hide adult content (the default hides it) — the Plaza rule.
+fn adult_ok(state: &AppState, member: &str) -> bool {
+    if !crate::friends::linked_parents_of(&state.accounts, member).is_empty() {
+        return false;
+    }
+    match state.sanctuary.feed_preferences() {
+        Ok(preferences) => !preferences.hide_adult_content,
+        Err(_) => false,
+    }
 }
 
 #[derive(Deserialize)]
 struct ListQuery {
     format: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct FeedQuery {
+    cursor: Option<String>,
+    limit: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -55,6 +133,17 @@ struct CreateVideoRequest {
     adult_content: bool,
     file_name: String,
     file_base64: String,
+    /// Declared frame width in pixels (vertical shorts: height > width).
+    #[serde(default)]
+    width: u32,
+    #[serde(default)]
+    height: u32,
+    /// Optional client-supplied cover frame, base64, with its file name
+    /// (the name decides the EXIF strip at the door).
+    #[serde(default)]
+    cover_base64: Option<String>,
+    #[serde(default)]
+    cover_file_name: Option<String>,
 }
 
 async fn list_ivy_videos(
@@ -107,11 +196,21 @@ async fn create_ivy_video(
     let file_bytes = STANDARD
         .decode(&request.file_base64)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid base64: {error}")))?;
+    let cover = match (request.cover_base64, request.cover_file_name) {
+        (Some(base64), Some(name)) => {
+            let bytes = STANDARD
+                .decode(&base64)
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid cover base64: {error}")))?;
+            Some((bytes, name))
+        }
+        (None, None) => None,
+        _ => return Err(api_error(StatusCode::BAD_REQUEST, "A cover frame needs both its bytes and its file name")),
+    };
 
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     state
         .ivy
-        .create_video(
+        .create_video_with_meta(
             request.title,
             request.description,
             request.format,
@@ -124,6 +223,7 @@ async fn create_ivy_video(
             &state.identity.identity,
             now,
             &state.device_keys,
+            NewVideoMeta { width: request.width, height: request.height, cover },
         )
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
@@ -131,12 +231,13 @@ async fn create_ivy_video(
 
 async fn stream_ivy_video(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(video_id): Path<String>,
 ) -> Response {
-    stream_video_bytes(&state, &video_id)
+    stream_video_bytes(&state, &video_id, &headers)
 }
 
-fn stream_video_bytes(state: &AppState, video_id: &str) -> Response {
+fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> Response {
     let video = match state.ivy.get_video(video_id) {
         Ok(v) => v,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
@@ -157,22 +258,115 @@ fn stream_video_bytes(state: &AppState, video_id: &str) -> Response {
     };
 
     let content_type = guess_content_type(&video.file_name);
+    // Byte ranges let a player seek and let the next clip preload its
+    // head without pulling the whole file: `Range: bytes=a-b`, `a-`,
+    // or `-n`. An unsatisfiable range is a plain 416.
+    if let Some(range) = headers.get(header::RANGE).and_then(|value| value.to_str().ok()) {
+        match parse_range(range, bytes.len() as u64) {
+            Some((start, end)) => {
+                let slice = &bytes[start as usize..=end as usize];
+                return Response::builder()
+                    .status(StatusCode::PARTIAL_CONTENT)
+                    .header(header::CONTENT_TYPE, content_type)
+                    .header(header::ACCEPT_RANGES, "bytes")
+                    .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{}", bytes.len()))
+                    .header(header::CONTENT_LENGTH, slice.len())
+                    .body(Body::from(slice.to_vec()))
+                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+            }
+            None => {
+                return Response::builder()
+                    .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                    .header(header::CONTENT_RANGE, format!("bytes */{}", bytes.len()))
+                    .body(Body::empty())
+                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+            }
+        }
+    }
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, content_type)
+        .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, bytes.len())
         .body(Body::from(bytes))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
+/// Parse one HTTP byte range against a body length. Returns the
+/// inclusive (start, end) it names, or None when it cannot be met.
+fn parse_range(header_value: &str, len: u64) -> Option<(u64, u64)> {
+    if len == 0 {
+        return None;
+    }
+    let spec = header_value.strip_prefix("bytes=")?;
+    if spec.contains(',') {
+        return None; // one range at a time, honestly
+    }
+    let (start_raw, end_raw) = spec.split_once('-')?;
+    if start_raw.is_empty() {
+        // Suffix range: the last n bytes.
+        let n: u64 = end_raw.parse().ok()?;
+        if n == 0 {
+            return None;
+        }
+        let start = len.saturating_sub(n);
+        return Some((start, len - 1));
+    }
+    let start: u64 = start_raw.parse().ok()?;
+    if start >= len {
+        return None;
+    }
+    let end: u64 = if end_raw.is_empty() {
+        len - 1
+    } else {
+        end_raw.parse::<u64>().ok()?.min(len - 1)
+    };
+    if end < start {
+        return None;
+    }
+    Some((start, end))
+}
+
 async fn stream_public_ivy_video(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(video_id): Path<String>,
 ) -> Response {
     match state.ivy.get_public_video(&video_id) {
-        Ok(_) => stream_video_bytes(&state, &video_id),
+        Ok(_) => stream_video_bytes(&state, &video_id, &headers),
         Err(error) => api_error(StatusCode::NOT_FOUND, error).into_response(),
     }
+}
+
+async fn get_ivy_cover(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+) -> Response {
+    let video = match state.ivy.get_public_video(&video_id) {
+        Ok(v) => v,
+        Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
+    };
+    let path = match state.ivy.cover_file_path(&video_id) {
+        Ok(p) => p,
+        Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
+    };
+    let bytes = match std::fs::read(&path) {
+        Ok(b) => b,
+        Err(error) => {
+            return api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Could not read cover file: {error}"),
+            )
+            .into_response()
+        }
+    };
+    let cover_name = video.cover_file_name.clone().unwrap_or_default();
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, guess_image_content_type(&cover_name))
+        .header(header::CONTENT_LENGTH, bytes.len())
+        .body(Body::from(bytes))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 async fn delete_ivy_video(
@@ -195,6 +389,342 @@ async fn delete_ivy_video(
         })
 }
 
+// ---- The feeds ----
+
+fn feed_json(page: crate::ivy::FeedPage) -> Value {
+    json!({
+        "items": page.items,
+        "next_cursor": page.next_cursor,
+    })
+}
+
+async fn feed_latest(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<FeedQuery>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // A signed-in member reads by their own adult-content rule; an
+    // anonymous read on the local surface hides adult clips.
+    let see_adult = match session_member(&state, &headers, now) {
+        Ok(member) => adult_ok(&state, &member),
+        Err(_) => false,
+    };
+    state
+        .ivy
+        .feed_latest(query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), see_adult)
+        .map(|page| Json(feed_json(page)))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn feed_latest_lan(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<FeedQuery>,
+) -> ApiResult<Value> {
+    state
+        .ivy
+        .feed_latest(query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), false)
+        .map(|page| Json(feed_json(page)))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn feed_following(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<FeedQuery>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let see_adult = adult_ok(&state, &member);
+    state
+        .ivy
+        .feed_following(&member, query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), see_adult)
+        .map(|page| Json(feed_json(page)))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn creator_page(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(creator): Path<String>,
+    Query(query): Query<FeedQuery>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let see_adult = match session_member(&state, &headers, now) {
+        Ok(member) => adult_ok(&state, &member),
+        Err(_) => false,
+    };
+    creator_page_inner(&state, &creator, &query, see_adult)
+}
+
+async fn creator_page_lan(
+    State(state): State<Arc<AppState>>,
+    Path(creator): Path<String>,
+    Query(query): Query<FeedQuery>,
+) -> ApiResult<Value> {
+    creator_page_inner(&state, &creator, &query, false)
+}
+
+fn creator_page_inner(state: &AppState, creator: &str, query: &FeedQuery, see_adult: bool) -> ApiResult<Value> {
+    let followers = state
+        .ivy
+        .followers_of_creator(creator)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .ivy
+        .creator_clips(creator, query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), see_adult)
+        .map(|page| {
+            Json(json!({
+                "creator": creator,
+                "follower_count": followers.len(),
+                "items": page.items,
+                "next_cursor": page.next_cursor,
+            }))
+        })
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+// ---- Publish and place ----
+
+#[derive(Deserialize)]
+struct PublishRequest {
+    #[serde(default)]
+    rights_attested: bool,
+}
+
+/// Publish a clip to the commons: the creator's explicit act. A
+/// demoted member's clip is born held (MODERATION.md §2.5) and waits
+/// for a seated Table member to place it.
+async fn publish_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+    Json(request): Json<PublishRequest>,
+) -> ApiResult<SignedVideo> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    let held = state.accounts.demotion(&member).is_some();
+    state
+        .ivy
+        .publish_video(&video_id, request.rights_attested, held, &state.device_keys)
+        .map(Json)
+        .map_err(|error| {
+            if error == "Unknown video" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })
+}
+
+#[derive(Deserialize)]
+struct PlaceRequest {
+    place: bool,
+}
+
+/// Place a held clip, or refuse it: a seated Table member's act, and
+/// no one else's — the seat is checked against the Table's own roll,
+/// exactly as on the boards road.
+async fn place_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+    Json(request): Json<PlaceRequest>,
+) -> ApiResult<SignedVideo> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    let seated = state
+        .table
+        .is_seated(&member)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the seated may place a held clip — take your seat at the Table first",
+        ));
+    }
+    state
+        .ivy
+        .place_video(&video_id, &member, request.place)
+        .map(Json)
+        .map_err(|error| {
+            if error == "Unknown video" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })
+}
+
+// ---- Comments ----
+
+#[derive(Deserialize)]
+struct CreateCommentRequest {
+    body: String,
+    #[serde(default)]
+    parent_comment_id: Option<String>,
+}
+
+async fn create_ivy_comment(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+    Json(request): Json<CreateCommentRequest>,
+) -> ApiResult<crate::ivy::IvyComment> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    let comment = state
+        .ivy
+        .create_comment(&video_id, request.parent_comment_id, request.body, &member, now, &state.device_keys)
+        .map_err(|error| {
+            if error == "Unknown video" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })?;
+    // A demoted member's comment is born held, in the same breath.
+    if state.accounts.demotion(&member).is_some() {
+        return state
+            .ivy
+            .hold_comment(&comment.comment_id)
+            .map(Json)
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error));
+    }
+    Ok(Json(comment))
+}
+
+async fn list_ivy_comments(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+) -> ApiResult<Vec<crate::ivy::IvyComment>> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // A signed-in reader sees their own held words; an anonymous one
+    // does not — the boards' reading rule.
+    let viewer = session_member(&state, &headers, now).ok();
+    state
+        .ivy
+        .list_comments(&video_id, viewer.as_deref())
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+// ---- Marks (a like is a Rise) ----
+
+#[derive(Deserialize)]
+struct MarkRequest {
+    mark: String,
+}
+
+fn mark_response(
+    state: &AppState,
+    member: &str,
+    video_id: &str,
+    mark: Mark,
+    now: u64,
+) -> ApiResult<Value> {
+    // Marks stand on the commons surface: the clip must stand public.
+    state
+        .ivy
+        .get_public_video(video_id)
+        .map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
+    let (placed, counts) = state
+        .ivy
+        .toggle_mark(member, video_id, mark, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let mine = state
+        .ivy
+        .viewer_marks(member, video_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(json!({
+        "video_id": video_id,
+        "mark": mark.as_str(),
+        "placed": placed,
+        "counts": counts,
+        "viewer_marks": mine.iter().map(|mark| mark.as_str()).collect::<Vec<_>>(),
+    })))
+}
+
+async fn mark_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+    Json(request): Json<MarkRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    let mark = Mark::parse(&request.mark)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "that is not one of the Ten Marks"))?;
+    mark_response(&state, &member, &video_id, mark, now)
+}
+
+/// A like, by its plain name: a 👍 Rise mark through the Ten Marks,
+/// toggled by the marks' own rule. There is no separate like counter.
+async fn like_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    mark_response(&state, &member, &video_id, Mark::Rise, now)
+}
+
+// ---- Follows ----
+
+#[derive(Deserialize)]
+struct FollowRequest {
+    creator: String,
+}
+
+async fn follow_creator(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<FollowRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    state
+        .ivy
+        .follow(&member, &request.creator, now)
+        .map(|follows| Json(json!({ "follows": follows })))
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn unfollow_creator(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(creator): Path<String>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    state
+        .ivy
+        .unfollow(&member, &creator)
+        .map(|follows| Json(json!({ "follows": follows })))
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+async fn list_follows(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    state
+        .ivy
+        .follows_of_member(&member)
+        .map(|follows| Json(json!({ "follows": follows })))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
 fn guess_content_type(file_name: &str) -> &'static str {
     let lower = file_name.to_lowercase();
     if lower.ends_with(".mp4") {
@@ -209,5 +739,16 @@ fn guess_content_type(file_name: &str) -> &'static str {
         "video/x-msvideo"
     } else {
         "video/mp4"
+    }
+}
+
+fn guess_image_content_type(file_name: &str) -> &'static str {
+    let lower = file_name.to_lowercase();
+    if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".webp") {
+        "image/webp"
+    } else {
+        "image/jpeg"
     }
 }

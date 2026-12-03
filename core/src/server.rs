@@ -1518,7 +1518,21 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/federation/kin/responses"
             | "/api/v1/federation/kin/endings"
             | "/api/v1/federation/kin/pull"
+            | "/api/v1/ivy/feed/latest"
+            | "/api/v1/ivy/feed/following"
+            | "/api/v1/ivy/follows"
     ) || path.starts_with("/api/v1/bridge/")
+        || path.starts_with("/api/v1/ivy/follows/")
+        || path.starts_with("/api/v1/ivy/creators/")
+        // Ivy's member roads under a clip (comments, the Ten Marks,
+        // publish, place) carry the member session, resolved in the
+        // handlers; the clip roads themselves (read, stream, delete,
+        // cover) stay on the node's own token, so the exemption names
+        // the member suffixes exactly.
+        || (path.starts_with("/api/v1/ivy/videos/")
+            && ["/comments", "/mark", "/like", "/publish", "/place"]
+                .iter()
+                .any(|suffix| path.ends_with(suffix)))
         || path.starts_with("/api/v1/seeds/")
         || path.starts_with("/api/v1/boards/")
         || path.starts_with("/api/v1/play/systems/")
