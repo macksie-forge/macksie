@@ -97,6 +97,7 @@ pub(crate) struct AppState {
     pub(crate) melee: MeleeStore,
     pub(crate) sanctuary: crate::sanctuary::SanctuaryStore,
     pub(crate) harp: HarpStore,
+    pub(crate) podcast_index_credentials_path: Option<String>,
     pub(crate) patronage: crate::patronage::PatronageStore,
     pub(crate) treasury: crate::value::ValueStore,
     pub(crate) herald: HeraldStore,
@@ -689,6 +690,7 @@ pub async fn bind(
         melee,
         sanctuary,
         harp,
+        podcast_index_credentials_path: config.podcast_index_credentials_path.clone(),
         treasury,
         patronage,
         herald,
@@ -888,6 +890,14 @@ impl BoundCore {
 impl AppState {
     pub(crate) fn network_public_address(&self) -> Option<String> {
         self.public_address.clone()
+    }
+
+    pub(crate) fn local_url(&self) -> String {
+        self.network.local_url.clone()
+    }
+
+    pub(crate) fn podcast_index_credentials_path(&self) -> Option<&str> {
+        self.podcast_index_credentials_path.as_deref()
     }
 
     // H-05 Stage F: signing helpers that route handlers use instead of
@@ -1990,6 +2000,7 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-harp-queues-test-{suffix}.json")),
             )
             .expect("test harp store"),
+            podcast_index_credentials_path: None,
             patronage: crate::patronage::PatronageStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-patronage-test-{suffix}.json")),
             ).expect("test Patronage store"),

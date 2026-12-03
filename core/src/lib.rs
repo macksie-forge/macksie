@@ -50,6 +50,7 @@ pub mod governance;
 pub mod guild;
 pub mod herald;
 pub mod harp;
+pub mod podcast_index;
 pub mod identity;
 pub mod identity_signer;
 pub mod iptv;
