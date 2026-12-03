@@ -111,6 +111,8 @@ class MacksieApp : Application() {
      *  own channels all play through it, with the dock at the
      *  butterfly's foot and the playback service behind it. */
     lateinit var playerHost: com.macksie.app.player.PlayerHost
+
+    lateinit var ivyRepository: com.macksie.app.ivy.IvyRepository
         private set
 
     /** The Channels' road to the entrance's gate (iptv.js), and
@@ -463,6 +465,10 @@ class MacksieApp : Application() {
             BuildConfig.MACKSIE_API_BASE_URL,
         )
         libraryRepository = com.macksie.app.library.LibraryRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        ivyRepository = com.macksie.app.ivy.IvyRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )

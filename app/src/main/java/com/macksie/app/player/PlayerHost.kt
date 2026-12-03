@@ -119,6 +119,30 @@ class PlayerHost(private val appContext: Context) {
         play("file://" + file.absolutePath, title, subtitle, Kind.AUDIO, live = false)
     }
 
+    /**
+     * Play one clip with the NEXT clip queued directly behind it
+     * (Ivy, Run #3 Lane 1b): ExoPlayer buffers a queued media item
+     * ahead of the playhead, so the next clip in the feed stands
+     * warm before the member swipes to it. The window is exactly
+     * two items — the clip and its successor, never a speculative
+     * binge down the feed. [nextAddress] is null at the feed's end.
+     */
+    fun playClip(address: String, nextAddress: String?, title: String, subtitle: String) {
+        _state.value = UiState(
+            now = NowPlaying(title = title, subtitle = subtitle, kind = Kind.VIDEO, live = false),
+        )
+        val items = listOfNotNull(address, nextAddress).map { MediaItem.fromUri(it) }
+        player.setMediaItems(items)
+        player.prepare()
+        player.play()
+        ContextCompat.startForegroundService(
+            appContext,
+            Intent(appContext, PlaybackService::class.java),
+        )
+        ticker.removeCallbacks(tick)
+        ticker.post(tick)
+    }
+
     fun toggle() {
         if (player.isPlaying) player.pause() else player.play()
     }
