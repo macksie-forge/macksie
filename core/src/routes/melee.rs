@@ -181,7 +181,7 @@ async fn get_tournament(
         .melee
         .get_tournament(&tournament_id)
         .map(Json)
-        .map_err(internal)
+        .map_err(tournament_error)
 }
 
 async fn join_tournament(
@@ -193,7 +193,7 @@ async fn join_tournament(
         .melee
         .join_tournament(&tournament_id, identity)
         .map(Json)
-        .map_err(internal)
+        .map_err(tournament_error)
 }
 
 #[derive(Deserialize)]
@@ -210,7 +210,7 @@ async fn complete_tournament(
         .melee
         .complete_tournament(&tournament_id, request.results)
         .map(Json)
-        .map_err(internal)
+        .map_err(tournament_error)
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +265,23 @@ async fn get_leaderboard(
 
 fn internal(error: String) -> (StatusCode, Json<serde_json::Value>) {
     api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
+}
+
+/// Maps the tournament store's errors to the status they mean.
+/// An unknown tournament id is a plain not-found, and the join
+/// refusals (not open, full, already joined) are state conflicts
+/// the caller can act on; neither is a server fault. Only the
+/// store's genuine internal failures (locks, persistence) stay
+/// 500. Before this mapping every one of them rode `internal`,
+/// so a mistyped tournament id answered 500 "Unknown tournament"
+/// (Lane A soak, 2026-12-02).
+fn tournament_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    match error.as_str() {
+        "Unknown tournament" => api_error(StatusCode::NOT_FOUND, error),
+        "Tournament is not open for joining" | "Tournament is full"
+        | "Player already in tournament" => api_error(StatusCode::CONFLICT, error),
+        _ => internal(error),
+    }
 }
 
 // ---------------------------------------------------------------------------
