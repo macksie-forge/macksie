@@ -836,6 +836,16 @@ fun ButterflyHomeScreen() {
         return
     }
 
+    // Lantern (Run #3, Lane 4): the built-in browser. It stands
+    // off the All-Apps space (30) below — the drawer of apps is
+    // where a browser belongs on the grid — and its room is a
+    // separate window that carries no Macksie sign-in of its own.
+    var atLantern by remember { mutableStateOf(false) }
+    if (atLantern) {
+        com.macksie.app.ui.lantern.LanternScreen(onBack = { atLantern = false })
+        return
+    }
+
     // Meet stands beside the rooms (space 29, sign ♡): the member
     // enters with the pass the Core mints; the bond panel stands
     // at the room's head.
@@ -1716,6 +1726,10 @@ fun ButterflyHomeScreen() {
                 if (module == 26) {
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { atWake = true }) { Text("THE WAKE") }
+                }
+                if (module == 30) {
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { atLantern = true }) { Text("LANTERN — THE BUILT-IN BROWSER") }
                 }
                 if (module == 27) {
                     Spacer(Modifier.height(16.dp))
