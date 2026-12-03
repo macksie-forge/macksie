@@ -2727,7 +2727,7 @@ function renderKin() {
               </div>
               <div class="item-meta">relationship ${short(r.relationship_id, 10)} · since ${toDate(r.created_at_unix)} · ${relGrants.length} grant${relGrants.length === 1 ? "" : "s"} referenced</div>
               <div class="item-actions">
-                <a class="btn small" href="#/portrait">Review access</a>
+                <a class="btn small" href="#/ward/portrait">Review access</a>
                 ${r.state === "active" ? `<button class="btn small danger" data-action="end" data-id="${escapeHtml(r.relationship_id)}">End relationship</button>` : ""}
               </div>
             </div>`;
@@ -2741,7 +2741,7 @@ function renderKin() {
       state.errors.grants
         ? `<div class="item-error">${escapeHtml(state.errors.grants)}</div>`
         : mineActive.length === 0
-          ? `<div class="empty">No grants issued yet. Grant album access from the <a href="#/portrait">Portrait</a> panel.</div>`
+          ? `<div class="empty">No grants issued yet. Grant album access from the <a href="#/ward/portrait">Portrait</a> panel.</div>`
           : `<div class="item-list">` +
             mineActive
               .map((g) => {
