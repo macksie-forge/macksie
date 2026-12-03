@@ -2137,12 +2137,36 @@ async function plazaGo(view, id) {
  * ------------------------------------------------------------------ */
 
 const ivyState = {
-  view: "list",          // "list" | "player"
+  view: "feed",          // "feed" | "creator" | "list" | "player"
   videoId: null,
   videoUrl: null,
+  returnView: "list",
   filter: "all",         // "all" | "short" | "medium" | "long"
   uploading: false,
   error: null,
+  // The feed (Run #3, Lane 1b): Following | Latest, newest first,
+  // cursor paginated — the logic stands in ivy.js (MacksieIvy).
+  feedKind: "following",
+  feedItems: [],
+  feedCursor: null,
+  feedLoaded: false,
+  feedLoading: false,
+  feedError: null,
+  feedIndex: 0,
+  risen: new Set(),
+  follows: [],
+  commentsFor: null,
+  comments: null,
+  commentError: null,
+  creatorPage: null,
+  creatorError: null,
+  // Browser autoplay rule, honestly kept: clips start muted and
+  // the first pointer or key interaction unmutes the active clip.
+  // No engagement tricks ride on this — it is the platform's rule.
+  interacted: false,
+  observer: null,
+  wheelAt: 0,
+  keysBound: false,
 };
 
 function formatDuration(seconds) {
@@ -2168,6 +2192,7 @@ function ivyFormatLabel(format) {
 }
 
 async function ivyPlayVideo(videoId) {
+  if (ivyState.view !== "player") ivyState.returnView = ivyState.view;
   ivyState.view = "player";
   ivyState.videoId = videoId;
   ivyState.videoUrl = null;
@@ -2189,10 +2214,11 @@ async function ivyPlayVideo(videoId) {
 }
 
 function ivyClosePlayer() {
+  const back = ivyState.returnView || "list";
   if (ivyState.videoUrl && ivyState.videoUrl.startsWith("blob:")) {
     URL.revokeObjectURL(ivyState.videoUrl);
   }
-  ivyState.view = "list";
+  ivyState.view = back;
   ivyState.videoId = null;
   ivyState.videoUrl = null;
   render();
@@ -2202,25 +2228,330 @@ function ivySetFilter(filter) {
   ivyState.filter = filter;
   render();
 }
+/* ------------------------------------------------------------------ *
+ *  The Ivy feed (Run #3, Lane 1b): full-screen vertical clips,
+ *  snap-scrolled, Following | Latest only — newest first, no
+ *  ranking, no recommendation chrome. The pure logic (parsing,
+ *  paging, Rise, preload, upload shaping) stands in ivy.js and is
+ *  pinned by tests/ivy.test.js; this section is the road work:
+ *  fetching, playing, and binding.
+ * ------------------------------------------------------------------ */
+
+function ivyLogic() {
+  return window.MacksieIvy;
+}
+
+function ivyToken() {
+  try {
+    return window.dp0 && dp0.session ? dp0.session.accessToken() : null;
+  } catch {
+    return null;
+  }
+}
+
+/* One JSON road, ridden through the Tauri bridge when it stands
+ * (it carries the member session) and by fetch with the session
+ * token in the plain browser face. A refusal keeps the Core's words. */
+async function ivyApi(method, path, body) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    return invoke("core_request", { method, path: `/api/v1${path}`, body: body || null });
+  }
+  const token = ivyToken();
+  const r = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Invalid response from ${path}`);
+  }
+  if (!r.ok) {
+    throw new Error(data?.error || `HTTP ${r.status}`);
+  }
+  return data;
+}
+
+async function ivyLoadFeed(reset) {
+  const logic = ivyLogic();
+  if (!logic || ivyState.feedLoading) return;
+  if (reset) {
+    ivyState.feedItems = [];
+    ivyState.feedCursor = null;
+    ivyState.feedLoaded = false;
+    ivyState.feedIndex = 0;
+  }
+  if (ivyState.feedLoaded && !ivyState.feedCursor) return;
+  ivyState.feedLoading = true;
+  ivyState.feedError = null;
+  try {
+    const feed = logic.feedByKey(ivyState.feedKind);
+    const usedCursor = ivyState.feedCursor;
+    const query = `?limit=20${usedCursor ? `&cursor=${encodeURIComponent(usedCursor)}` : ""}`;
+    const json = await ivyApi("GET", `${feed.path}${query}`);
+    const page = logic.parseFeedPage(json);
+    const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+    logic.appendPage(holder, page, usedCursor);
+    ivyState.feedCursor = holder.nextCursor;
+    ivyState.feedLoaded = true;
+    if (!reset) {
+      // Follows ride along once, for the creator pages' buttons.
+      ivyApi("GET", "/ivy/follows")
+        .then((json) => { ivyState.follows = logic.parseFollows(json); })
+        .catch(() => {});
+    }
+  } catch (err) {
+    ivyState.feedError = err.message || String(err);
+  }
+  ivyState.feedLoading = false;
+  render();
+}
+
+function ivySetFeedKind(kind) {
+  if (ivyState.feedKind === kind && ivyState.feedLoaded) return;
+  ivyState.feedKind = kind;
+  ivyState.commentsFor = null;
+  ivyLoadFeed(true);
+  render();
+}
+
+/* Warm the next clip's head: one Range ask, answered 206. The
+ * bytes are let go — the <video> element asks again in its own
+ * time; this proves the road and warms the way. Through the
+ * bridge the whole stream road is the bridge's own; the prefetch
+ * is a browser-face road only, and says so. */
+async function ivyPrefetch(videoId) {
+  const logic = ivyLogic();
+  if (!logic || window.__TAURI_INTERNALS__?.invoke) return;
+  const token = ivyToken();
+  try {
+    const r = await fetch(`${API}${logic.streamPath(videoId)}`, {
+      headers: {
+        Range: logic.RANGE_HEADER,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (r.body) await r.body.cancel();
+  } catch {
+    /* A cold next clip is a slower swipe, never an error. */
+  }
+}
+
+/* Make `index` the living clip: play it (muted until the first
+ * interaction — the browser's autoplay rule), pause the rest,
+ * preload and prefetch the next one, and page in more near the end. */
+function ivyActivate(index) {
+  const logic = ivyLogic();
+  if (!logic) return;
+  ivyState.feedIndex = index;
+  document.querySelectorAll(".ivy-slide-video").forEach((video) => {
+    const slide = Number(video.closest(".ivy-slide")?.dataset.ivySlide || -1);
+    if (slide === index) {
+      video.muted = !ivyState.interacted;
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  });
+  const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+  const next = logic.prefetchTarget(ivyState.feedItems, index);
+  if (next) ivyPrefetch(next.videoId);
+  if (logic.shouldLoadMore(holder, index)) ivyLoadFeed(false);
+}
+
+function ivyGoToSlide(index) {
+  const target = document.querySelector(`.ivy-slide[data-ivy-slide="${index}"]`);
+  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function ivyToggleRise(videoId) {
+  const logic = ivyLogic();
+  if (!logic) return;
+  const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+  logic.optimisticRise(holder, ivyState.risen, videoId);
+  render();
+  try {
+    const result = await ivyApi("POST", `/ivy/videos/${encodeURIComponent(videoId)}/like`, {});
+    logic.applyLikeResult(holder, ivyState.risen, videoId, result);
+  } catch (err) {
+    toast("Ivy", err.message || String(err), "bad");
+  }
+  render();
+}
+
+async function ivyOpenComments(videoId) {
+  ivyState.commentsFor = videoId;
+  ivyState.comments = null;
+  ivyState.commentError = null;
+  render();
+  try {
+    const json = await ivyApi("GET", `/ivy/videos/${encodeURIComponent(videoId)}/comments`);
+    ivyState.comments = (Array.isArray(json) ? json : [])
+      .map((raw) => ivyLogic().commentView(raw))
+      .filter(Boolean);
+  } catch (err) {
+    ivyState.commentError = err.message || String(err);
+  }
+  render();
+}
+
+function ivyCloseComments() {
+  ivyState.commentsFor = null;
+  ivyState.comments = null;
+  render();
+}
+
+async function ivyPostComment() {
+  const logic = ivyLogic();
+  const draft = document.getElementById("ivy-comment-draft");
+  const note = document.getElementById("ivy-comment-note");
+  const body = draft?.value.trim();
+  if (!body || !ivyState.commentsFor) return;
+  try {
+    const raw = await ivyApi(
+      "POST",
+      `/ivy/videos/${encodeURIComponent(ivyState.commentsFor)}/comments`,
+      { body },
+    );
+    const comment = logic.commentView(raw);
+    if (comment) ivyState.comments = [...(ivyState.comments || []), comment];
+    const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+    logic.noteCommentPosted(holder, ivyState.commentsFor);
+    render();
+  } catch (err) {
+    if (note) {
+      note.className = "form-note err";
+      note.textContent = err.message || String(err);
+    }
+  }
+}
+
+async function ivyOpenCreator(creator) {
+  ivyState.view = "creator";
+  ivyState.creatorPage = null;
+  ivyState.creatorError = null;
+  render();
+  try {
+    const json = await ivyApi("GET", `/ivy/creators/${encodeURIComponent(creator)}?limit=20`);
+    ivyState.creatorPage = ivyLogic().parseCreatorPage(json);
+    const followsJson = await ivyApi("GET", "/ivy/follows").catch(() => null);
+    if (followsJson) ivyState.follows = ivyLogic().parseFollows(followsJson);
+  } catch (err) {
+    ivyState.creatorError = err.message || String(err);
+  }
+  render();
+}
+
+async function ivyToggleFollow() {
+  const logic = ivyLogic();
+  const page = ivyState.creatorPage;
+  if (!logic || !page) return;
+  const creator = page.creator;
+  const following = logic.isFollowing(ivyState.follows, creator);
+  try {
+    const json = following
+      ? await ivyApi("DELETE", `/ivy/follows/${encodeURIComponent(creator)}`)
+      : await ivyApi("POST", "/ivy/follows", { creator });
+    ivyState.follows = logic.parseFollows(json);
+    page.followerCount += following ? -1 : 1;
+  } catch (err) {
+    toast("Ivy", err.message || String(err), "bad");
+  }
+  render();
+}
+
+/* Feed keyboard: Down/Up (or j/k) move one clip; space pauses. */
+function ivyFeedKeys(event) {
+  if (ivyState.view !== "feed") return;
+  const tag = (event.target && event.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  ivyState.interacted = true;
+  if (event.key === "ArrowDown" || event.key === "j") {
+    event.preventDefault();
+    ivyGoToSlide(Math.min(ivyState.feedIndex + 1, ivyState.feedItems.length - 1));
+  } else if (event.key === "ArrowUp" || event.key === "k") {
+    event.preventDefault();
+    ivyGoToSlide(Math.max(ivyState.feedIndex - 1, 0));
+  } else if (event.key === " ") {
+    event.preventDefault();
+    const video = document.querySelector(
+      `.ivy-slide[data-ivy-slide="${ivyState.feedIndex}"] .ivy-slide-video`,
+    );
+    if (video) {
+      if (video.paused) { video.muted = false; video.play().catch(() => {}); }
+      else video.pause();
+    }
+  }
+}
+
+/* Observe the slides: the one standing mostly in view is the one
+ * that plays. Rebuilt on every render, as the DOM is. */
+function ivySetupFeed() {
+  if (!ivyState.keysBound) {
+    document.addEventListener("keydown", ivyFeedKeys);
+    ivyState.keysBound = true;
+  }
+  if (!ivyState.feedLoaded && !ivyState.feedLoading) ivyLoadFeed(true);
+  const feedEl = document.getElementById("ivy-feed");
+  if (!feedEl) return;
+  if (ivyState.observer) ivyState.observer.disconnect();
+  ivyState.observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+        ivyActivate(Number(entry.target.dataset.ivySlide || 0));
+      }
+    }
+  }, { root: feedEl, threshold: [0.6] });
+  feedEl.querySelectorAll(".ivy-slide").forEach((slide) => ivyState.observer.observe(slide));
+  feedEl.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    const now = Date.now();
+    if (now - ivyState.wheelAt < 450) return;
+    ivyState.wheelAt = now;
+    ivyState.interacted = true;
+    if (event.deltaY > 0) {
+      ivyGoToSlide(Math.min(ivyState.feedIndex + 1, ivyState.feedItems.length - 1));
+    } else if (event.deltaY < 0) {
+      ivyGoToSlide(Math.max(ivyState.feedIndex - 1, 0));
+    }
+  }, { passive: false });
+  ivyActivate(ivyState.feedIndex);
+}
+
 
 async function ivyUpload() {
   const note = document.getElementById("ivy-upload-note");
   const titleEl = document.getElementById("ivy-upload-title");
   const descEl = document.getElementById("ivy-upload-desc");
-  const formatEl = document.getElementById("ivy-upload-format");
   const durationEl = document.getElementById("ivy-upload-duration");
   const fileEl = document.getElementById("ivy-upload-file");
+  const audienceEl = document.getElementById("ivy-upload-audience");
+  const rightsEl = document.getElementById("ivy-upload-rights");
+  const coverEl = document.getElementById("ivy-upload-cover");
 
   const title = titleEl?.value.trim();
   const description = descEl?.value.trim() || "";
-  const format = formatEl?.value;
   const duration = parseInt(durationEl?.value, 10);
   const file = fileEl?.files?.[0];
+  const audience = audienceEl?.value || "private";
+  const rightsAttested = Boolean(rightsEl?.checked);
+  const cover = coverEl?.files?.[0] || null;
 
-  if (!title) { note.className = "form-note err"; note.textContent = "Title is required."; return; }
-  if (!format) { note.className = "form-note err"; note.textContent = "Select a format."; return; }
-  if (!file) { note.className = "form-note err"; note.textContent = "Choose a video file."; return; }
-  if (isNaN(duration) || duration <= 0) { note.className = "form-note err"; note.textContent = "Duration must be a positive number of seconds."; return; }
+  const logic = ivyLogic();
+  const problem = logic
+    ? logic.uploadProblem({
+        title, fileName: file?.name || "", fileBytes: file?.size || 0,
+        durationSeconds: duration, audience, rightsAttested,
+      })
+    : (!file ? "Choose a video file." : null);
+  if (problem) { note.className = "form-note err"; note.textContent = problem; return; }
 
   ivyState.uploading = true;
   note.className = "form-note";
@@ -2228,16 +2559,23 @@ async function ivyUpload() {
 
   try {
     const base64 = await readAsBase64(file);
-    await apiPost("/ivy/videos", {
+    const coverBase64 = cover ? await readAsBase64(cover) : null;
+    await apiPost("/ivy/videos", logic.buildUploadBody({
       title,
       description,
-      format,
-      duration_seconds: duration,
-      file_name: file.name,
-      file_base64: base64,
-    });
+      durationSeconds: duration,
+      audience,
+      rightsAttested,
+      fileName: file.name,
+      fileBase64: base64,
+      width: 0,
+      height: 0,
+      coverBase64,
+      coverFileName: cover?.name || null,
+    }));
     note.className = "form-note ok";
     note.textContent = "Video uploaded to Ivy.";
+    ivyState.feedLoaded = false;
     titleEl.value = "";
     descEl.value = "";
     durationEl.value = "";
@@ -2300,12 +2638,137 @@ function renderIvy() {
     .ivy-player-info { margin-top: 16px; }
     .ivy-player-info h2 { margin: 0 0 6px; }
     .ivy-upload-form { max-width: 520px; }
+    .ivy-feed-switch { display: flex; gap: 6px; margin: 16px 0 8px; flex-wrap: wrap; align-items: center; }
+    .ivy-feed { height: 72vh; overflow-y: auto; scroll-snap-type: y mandatory; border: 1px solid var(--gold-dim); border-radius: 8px; background: #000; }
+    .ivy-slide { position: relative; height: 72vh; scroll-snap-align: start; scroll-snap-stop: always; }
+    .ivy-slide-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+    .ivy-slide-overlay { position: absolute; left: 0; right: 96px; bottom: 0; padding: 16px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .ivy-slide-creator { background: none; border: none; color: var(--gold); font-weight: 700; font-size: 1rem; cursor: pointer; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .ivy-slide-hands { position: absolute; right: 12px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .ivy-comments-panel { margin-top: 12px; border: 1px solid var(--gold-dim); border-radius: 8px; padding: 14px; background: var(--surface-2); }
+    .ivy-comment { padding: 6px 0; border-bottom: 1px solid var(--gold-dim); }
+    .ivy-comment-who { color: var(--gold); font-size: 0.8rem; font-weight: 600; }
   </style>`;
+
+  // Creator view: their name, their follower count, the follow
+  // hand, and their clips, newest first.
+  if (ivyState.view === "creator") {
+    const page = ivyState.creatorPage;
+    const logic = ivyLogic();
+    const following = page && logic ? logic.isFollowing(ivyState.follows, page.creator) : false;
+    const clips = page
+      ? page.items.map((clip) => `
+          <button class="ivy-card" data-ivy-creator-clip="${escapeHtml(clip.videoId)}">
+            <div class="ivy-card-head">${formatBadge(clip.format)}
+              <span class="ivy-card-duration">${formatDuration(clip.durationSeconds)}</span></div>
+            <div class="ivy-card-title">${escapeHtml(clip.title)}</div>
+            <div class="ivy-card-meta">👍 ${clip.rise} · 💬 ${clip.commentCount}</div>
+          </button>`).join("")
+      : "";
+    return `${head}${styleBlock}
+      <div class="ivy-player-bar">
+        <button class="btn" data-ivy-back-feed>&larr; Back to the feed</button>
+      </div>
+      ${ivyState.creatorError
+        ? `<div class="banner bad">${escapeHtml(ivyState.creatorError)}</div>`
+        : page
+          ? `<h2 style="margin:0 0 4px">${escapeHtml(page.creator)}</h2>
+             <div class="ivy-card-meta">${page.followerCount} following · ${page.items.length} clips in hand</div>
+             <div style="margin:12px 0">
+               <button class="btn ${following ? "" : "primary"}" id="ivy-follow-toggle">${following ? "Unfollow" : "Follow"}</button>
+             </div>
+             <p class="ivy-card-meta">Their clips, newest first. A clip opens in the player.</p>
+             <div class="ivy-grid">${clips || `<div class="empty">No public clips stand here yet.</div>`}</div>`
+          : `<div class="loader">On the road…</div>`}`;
+  }
+
+  // Feed view: the vertical river, Following | Latest.
+  if (ivyState.view === "feed") {
+    const logic = ivyLogic();
+    const switcher = logic
+      ? logic.FEEDS.map((feed) => `
+          <button class="ivy-filter-tab${ivyState.feedKind === feed.key ? " active" : ""}" data-ivy-feed-kind="${escapeHtml(feed.key)}">${escapeHtml(feed.label)}</button>`).join("")
+      : "";
+    let river;
+    if (ivyState.feedError) {
+      river = `<div class="banner bad">${escapeHtml(ivyState.feedError)}</div><button class="btn" id="ivy-retry">Retry</button>`;
+    } else if (!ivyState.feedLoaded) {
+      river = `<div class="loader">On the road…</div>`;
+    } else if (ivyState.feedItems.length === 0) {
+      river = `<div class="empty">${ivyState.feedKind === "following"
+        ? "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
+        : "Nothing climbs the Ivy yet. Add the first clip below."}</div>`;
+    } else {
+      river = `<div class="ivy-feed" id="ivy-feed">` + ivyState.feedItems.map((clip, index) => `
+        <section class="ivy-slide" data-ivy-slide="${index}">
+          <video class="ivy-slide-video" data-ivy-video="${escapeHtml(clip.videoId)}"
+            src="${API}${logic.streamPath(clip.videoId)}"
+            ${clip.hasCover ? `poster="${API}${logic.coverPath(clip.videoId)}"` : ""}
+            loop playsinline preload="${index <= ivyState.feedIndex + 1 ? "auto" : "metadata"}"></video>
+          <div class="ivy-slide-overlay">
+            <button class="ivy-slide-creator" data-ivy-creator="${escapeHtml(clip.creator)}">${escapeHtml(clip.creator)}</button>
+            <div>${escapeHtml(clip.caption)}</div>
+            <div class="ivy-card-meta" style="color:#ddd">${formatDuration(clip.durationSeconds)} · ${escapeHtml(clip.format)}</div>
+          </div>
+          <div class="ivy-slide-hands">
+            <button class="btn small" data-ivy-rise="${escapeHtml(clip.videoId)}">${ivyState.risen.has(clip.videoId) ? "👍 Risen" : "👍 Rise"} · ${clip.rise}</button>
+            <button class="btn small" data-ivy-comments="${escapeHtml(clip.videoId)}">💬 ${clip.commentCount}</button>
+          </div>
+        </section>`).join("") + `</div>`;
+    }
+    let commentsPanel = "";
+    if (ivyState.commentsFor) {
+      const clip = ivyState.feedItems.find((item) => item.videoId === ivyState.commentsFor);
+      const list = ivyState.commentError
+        ? `<div class="banner bad">${escapeHtml(ivyState.commentError)}</div>`
+        : ivyState.comments === null
+          ? `<div class="loader">On the road…</div>`
+          : ivyState.comments.length === 0
+            ? `<p class="ivy-card-meta">No words yet. Speak the first one.</p>`
+            : ivyState.comments.map((comment) => `
+                <div class="ivy-comment">
+                  <div class="ivy-comment-who">${escapeHtml(comment.creator)}</div>
+                  <div>${escapeHtml(comment.held ? `${comment.body} (held for the Table)` : comment.body)}</div>
+                </div>`).join("");
+      commentsPanel = `
+        <section class="ivy-comments-panel">
+          <div class="ivy-player-bar">
+            <h3 style="margin:0">Comments${clip ? ` — ${escapeHtml(clip.title)}` : ""}</h3>
+            <button class="btn small" data-ivy-close-comments>Close</button>
+          </div>
+          ${list}
+          <div class="form-row" style="margin-top:10px">
+            <label for="ivy-comment-draft">Add a comment</label>
+            <textarea id="ivy-comment-draft" rows="2" placeholder="Your words on this clip"></textarea>
+          </div>
+          <button class="btn primary" id="ivy-comment-post">Post comment</button>
+          <div class="form-note" id="ivy-comment-note"></div>
+        </section>`;
+    }
+    return `${head}${styleBlock}
+      <nav class="ivy-feed-switch">
+        ${switcher}
+        <span class="ivy-card-meta">Newest first. No ranking, no recommendations.</span>
+        <button class="btn small" data-ivy-show-list style="margin-left:auto">All clips &amp; upload</button>
+      </nav>
+      ${river}
+      ${commentsPanel}
+    `;
+  }
 
   // Player view
   if (ivyState.view === "player") {
     const videos = state.ivy || [];
-    const video = videos.find((v) => v.video_id === ivyState.videoId);
+    const rawVideo = videos.find((v) => v.video_id === ivyState.videoId);
+    const feedClip = rawVideo ? null
+      : ivyState.feedItems.find((clip) => clip.videoId === ivyState.videoId)
+        || ivyState.creatorPage?.items.find((clip) => clip.videoId === ivyState.videoId);
+    const video = rawVideo || (feedClip ? {
+      video_id: feedClip.videoId, title: feedClip.title, description: feedClip.description,
+      format: feedClip.format, duration_seconds: feedClip.durationSeconds,
+      author_identity: feedClip.creator, created_at_unix: feedClip.createdAtUnix,
+      file_size_bytes: 0, file_name: "",
+    } : null);
     const playerHtml = ivyState.videoUrl
       ? `<video class="ivy-player-video" controls autoplay src="${escapeHtml(ivyState.videoUrl)}"></video>`
       : `<div class="loader">Loading video…</div>`;
@@ -2376,14 +2839,7 @@ function renderIvy() {
           <label for="ivy-upload-desc">Description (optional)</label>
           <textarea id="ivy-upload-desc" rows="2" placeholder="What is this video about?"></textarea>
         </div>
-        <div class="form-row">
-          <label for="ivy-upload-format">Format</label>
-          <select id="ivy-upload-format">
-            <option value="short">Short (≤30 seconds)</option>
-            <option value="medium">Medium (≤5 minutes)</option>
-            <option value="long">Long (≤30 minutes)</option>
-          </select>
-        </div>
+        <p class="form-note">The format follows the length: short up to 30 seconds, medium up to 5 minutes, long up to 30 minutes.</p>
         <div class="form-row">
           <label for="ivy-upload-duration">Duration (seconds)</label>
           <input id="ivy-upload-duration" type="number" min="1" placeholder="30" />
@@ -2392,12 +2848,30 @@ function renderIvy() {
           <label for="ivy-upload-file">Video file</label>
           <input id="ivy-upload-file" type="file" accept="video/*" />
         </div>
+        <div class="form-row">
+          <label for="ivy-upload-audience">Who may see it</label>
+          <select id="ivy-upload-audience">
+            <option value="private">Private — only me</option>
+            <option value="public">Public — on the Ivy</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="ivy-upload-cover">Cover frame (optional picture)</label>
+          <input id="ivy-upload-cover" type="file" accept="image/*" />
+        </div>
+        <div class="form-row">
+          <label>
+            <input id="ivy-upload-rights" type="checkbox" />
+            I have the rights or permission to share this video publicly (needed for a public clip).
+          </label>
+        </div>
         <button class="btn primary" id="ivy-upload-submit"${ivyState.uploading ? " disabled" : ""}>${ivyState.uploading ? "Uploading…" : "Upload"}</button>
         <div class="form-note" id="ivy-upload-note"></div>
       </div>
     </section>`;
 
   return `${head}${styleBlock}
+    <div class="ivy-player-bar"><button class="btn primary" data-ivy-show-feed>&#9654; Watch the feed</button></div>
     <nav class="ivy-filter-bar">${tabHtml}</nav>
     <h2 class="section-title">Videos <span class="count">${filtered.length}</span></h2>
     ${gridHtml}
@@ -3175,9 +3649,77 @@ async function bindPage(page) {
     document.getElementById("plaza-compose-submit")?.addEventListener("click", plazaComposeSubmit);
   }
   if (page === "ivy") {
-    // Delegated clicks for video cards, filter tabs, and player controls.
+    // Delegated clicks for the feed, video cards, filter tabs, and
+    // player controls.
     const pageEl = document.getElementById("page");
     pageEl?.addEventListener("click", (e) => {
+      const kindTab = e.target.closest("[data-ivy-feed-kind]");
+      if (kindTab) {
+        e.preventDefault();
+        ivyState.interacted = true;
+        ivySetFeedKind(kindTab.dataset.ivyFeedKind);
+        return;
+      }
+      const rise = e.target.closest("[data-ivy-rise]");
+      if (rise) {
+        e.preventDefault();
+        ivyToggleRise(rise.dataset.ivyRise);
+        return;
+      }
+      const commentsBtn = e.target.closest("[data-ivy-comments]");
+      if (commentsBtn) {
+        e.preventDefault();
+        ivyOpenComments(commentsBtn.dataset.ivyComments);
+        return;
+      }
+      const creatorBtn = e.target.closest("[data-ivy-creator]");
+      if (creatorBtn) {
+        e.preventDefault();
+        ivyOpenCreator(creatorBtn.dataset.ivyCreator);
+        return;
+      }
+      if (e.target.closest("[data-ivy-close-comments]")) {
+        e.preventDefault();
+        ivyCloseComments();
+        return;
+      }
+      if (e.target.closest("[data-ivy-back-feed]")) {
+        e.preventDefault();
+        ivyState.view = "feed";
+        render();
+        return;
+      }
+      if (e.target.closest("[data-ivy-show-list]")) {
+        e.preventDefault();
+        ivyState.view = "list";
+        render();
+        return;
+      }
+      if (e.target.closest("[data-ivy-show-feed]")) {
+        e.preventDefault();
+        ivyState.view = "feed";
+        render();
+        return;
+      }
+      const creatorClip = e.target.closest("[data-ivy-creator-clip]");
+      if (creatorClip) {
+        e.preventDefault();
+        ivyPlayVideo(creatorClip.dataset.ivyCreatorClip);
+        return;
+      }
+      const slideVideo = e.target.closest(".ivy-slide-video");
+      if (slideVideo) {
+        // A tap on the living clip pauses or plays it, and counts
+        // as the first interaction that unmutes (autoplay rule).
+        ivyState.interacted = true;
+        if (slideVideo.paused) {
+          slideVideo.muted = false;
+          slideVideo.play().catch(() => {});
+        } else {
+          slideVideo.pause();
+        }
+        return;
+      }
       const card = e.target.closest("[data-ivy-play]");
       if (card) {
         e.preventDefault();
@@ -3194,10 +3736,15 @@ async function bindPage(page) {
     document.getElementById("ivy-upload-submit")?.addEventListener("click", ivyUpload);
     document.getElementById("ivy-player-back")?.addEventListener("click", ivyClosePlayer);
     document.getElementById("ivy-player-delete")?.addEventListener("click", ivyDeleteVideo);
+    document.getElementById("ivy-comment-post")?.addEventListener("click", ivyPostComment);
+    document.getElementById("ivy-follow-toggle")?.addEventListener("click", ivyToggleFollow);
     document.getElementById("ivy-retry")?.addEventListener("click", () => {
       ivyState.error = null;
+      ivyState.feedError = null;
+      ivyState.feedLoaded = false;
       refreshAll();
     });
+    if (ivyState.view === "feed") ivySetupFeed();
   }
 
   document.querySelectorAll("[data-action]").forEach((el) => {
