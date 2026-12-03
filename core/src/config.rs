@@ -55,6 +55,15 @@ pub struct CoreConfig {
     #[serde(default)]
     pub door_credential_path: Option<String>,
 
+    /// Path of the file holding this Core's Podcast Index API key and
+    /// secret, read by Harp at runtime when a podcast request is made.
+    /// The file's contents are never logged or copied anywhere — the
+    /// loader parses it blind (see `crate::podcast_index`). Unset means
+    /// Harp falls back to the `PODCAST_INDEX_CREDENTIALS_FILE` /
+    /// `PODCAST_INDEX_API_KEY` + `PODCAST_INDEX_API_SECRET` environment.
+    #[serde(default)]
+    pub podcast_index_credentials_path: Option<String>,
+
     /// Whether the door tunnel connection is wrapped in TLS, with
     /// the relay's certificate verified against the system roots
     /// under the host name in `door_address`. Required whenever the
@@ -384,6 +393,7 @@ impl Default for CoreConfig {
             public_address: None,
             door_address: None,
             door_credential_path: None,
+            podcast_index_credentials_path: None,
             door_tls: false,
             play_library_root: None,
             mesh_enabled: default_mesh_enabled(),

@@ -16,13 +16,32 @@
 //! listener behind the bearer token. There is no `lan_router`: publishing
 //! tracks to other identities is federation work, and federation has its own
 //! signed, reviewed path. A LAN route here would be an unreviewed second one.
+//!
+//! Run #3 (2026-12-03) completes the podcast side on the same local door:
+//! Podcast Index search/episodes through `crate::podcast_index` (runtime
+//! credentials file, parsed blind — never env-only, never logged), saved
+//! shows, server-side playback state + episode queue, episode downloads
+//! into Harp's own storage under the daily trickle cap, and member-created
+//! shows with a generated RSS feed served from this Core. The Podcast
+//! Index feed-submission road exists and is owner-triggered per show; it
+//! is never called by tests or by any automatic path.
 
 use crate::{
-    harp::{SignedTrack, TrackKind},
+    harp::{
+        CreatedEpisode, CreatedShow, DownloadRecord, DownloadState, EpisodeQueue, PlaybackState,
+        SavedShow, SignedTrack, TrackKind, render_podcast_feed,
+    },
+    podcast_index::{self, PodcastIndexCredentials},
     server::AppState,
     server::util::{ApiError, ApiResult, api_error, now_unix},
 };
-use axum::{Json, Router, extract::{Query, State}, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -32,18 +51,56 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/harp/queue", get(get_queue).post(append_to_queue))
         .route("/api/v1/harp/discover", get(search_podcasts))
         .route("/api/v1/harp/episodes", get(list_episodes))
+        .route(
+            "/api/v1/harp/saved-shows",
+            get(list_saved_shows).post(save_show).delete(unsave_show),
+        )
+        .route(
+            "/api/v1/harp/playback",
+            get(get_playback).post(set_playback),
+        )
+        .route(
+            "/api/v1/harp/episode-queue",
+            get(get_episode_queue).post(set_episode_queue),
+        )
+        .route(
+            "/api/v1/harp/downloads",
+            get(list_downloads).post(start_download),
+        )
+        .route("/api/v1/harp/downloads/{download_id}", get(get_download))
+        .route(
+            "/api/v1/harp/downloads/{download_id}/content",
+            get(download_content),
+        )
+        .route(
+            "/api/v1/harp/my-shows",
+            get(list_my_shows).post(create_my_show),
+        )
+        .route(
+            "/api/v1/harp/my-shows/{show_id}/episodes",
+            post(add_my_episode),
+        )
+        .route(
+            "/api/v1/harp/my-shows/{show_id}/submit",
+            post(submit_my_show),
+        )
+        .route("/api/v1/harp/shows/{show_id}/feed.xml", get(show_feed))
+        .route(
+            "/api/v1/harp/shows/{show_id}/episodes/{episode_id}/audio",
+            get(show_episode_audio),
+        )
         .with_state(state)
 }
 
-const PODCAST_INDEX_API: &str = "https://api.podcastindex.org/api/1.0";
-const MAX_INDEX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
-
 #[derive(Deserialize)]
-struct SearchQuery { q: String }
+struct SearchQuery {
+    q: String,
+}
 
 #[derive(Deserialize)]
 struct PodcastIndexSearchResponse {
-    #[serde(default)] feeds: Vec<PodcastIndexFeed>,
+    #[serde(default)]
+    feeds: Vec<PodcastIndexFeed>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -51,21 +108,31 @@ struct PodcastIndexSearchResponse {
 struct PodcastIndexFeed {
     id: u64,
     title: String,
-    #[serde(default)] author: String,
-    #[serde(default)] description: String,
-    #[serde(default)] image: Option<String>,
-    #[serde(default)] artwork: Option<String>,
-    #[serde(default)] url: String,
-    #[serde(default)] link: Option<String>,
-    #[serde(default)] episode_count: u64,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    image: Option<String>,
+    #[serde(default)]
+    artwork: Option<String>,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
+    episode_count: u64,
 }
 
 #[derive(Deserialize)]
-struct EpisodeQuery { feed_id: u64 }
+struct EpisodeQuery {
+    feed_id: u64,
+}
 
 #[derive(Deserialize)]
 struct PodcastIndexEpisodeResponse {
-    #[serde(default)] items: Vec<PodcastIndexEpisode>,
+    #[serde(default)]
+    items: Vec<PodcastIndexEpisode>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -73,86 +140,672 @@ struct PodcastIndexEpisodeResponse {
 struct PodcastIndexEpisode {
     id: u64,
     title: String,
-    #[serde(default)] description: String,
-    #[serde(default)] enclosure_url: String,
-    #[serde(default)] date_published: u64,
-    #[serde(default)] duration: u64,
-    #[serde(default)] image: Option<String>,
-    #[serde(default)] value: Option<serde_json::Value>,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    enclosure_url: String,
+    #[serde(default)]
+    date_published: u64,
+    #[serde(default)]
+    duration: u64,
+    #[serde(default)]
+    image: Option<String>,
+    #[serde(default)]
+    value: Option<serde_json::Value>,
+}
+
+/// Resolve this Core's Podcast Index credentials (config-named file,
+/// then environment) or answer one plain 503. Credential contents never
+/// pass through here in any form a log could keep.
+fn podcast_credentials(state: &AppState) -> Result<PodcastIndexCredentials, ApiError> {
+    podcast_index::resolve_credentials(state.podcast_index_credentials_path())
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Podcast Index is not configured on this Core. Name the credentials file in the Core config (podcast_index_credentials_path) or set PODCAST_INDEX_API_KEY and PODCAST_INDEX_API_SECRET in the Core service environment.",
+            )
+        })
 }
 
 async fn search_podcasts(
+    State(state): State<Arc<AppState>>,
     Query(query): Query<SearchQuery>,
 ) -> ApiResult<Vec<PodcastIndexFeed>> {
     let term = query.q.trim();
     if term.is_empty() || term.len() > 160 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Search must be between 1 and 160 characters"));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Search must be between 1 and 160 characters",
+        ));
     }
-    let response: PodcastIndexSearchResponse = podcast_index_get("search/byterm", &[ ("q", term.to_string()) ]).await?;
+    let credentials = podcast_credentials(&state)?;
+    let timestamp = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let request = podcast_index::search_request(&credentials, term, timestamp);
+    let response: PodcastIndexSearchResponse = podcast_index::get_json(&request)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
     Ok(Json(response.feeds.into_iter().take(30).collect()))
 }
 
 async fn list_episodes(
+    State(state): State<Arc<AppState>>,
     Query(query): Query<EpisodeQuery>,
 ) -> ApiResult<Vec<PodcastIndexEpisode>> {
     if query.feed_id == 0 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Feed ID must be greater than zero"));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Feed ID must be greater than zero",
+        ));
     }
-    let response: PodcastIndexEpisodeResponse = podcast_index_get("episodes/byfeedid", &[ ("id", query.feed_id.to_string()), ("max", "30".to_string()) ]).await?;
+    let credentials = podcast_credentials(&state)?;
+    let timestamp = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let request = podcast_index::episodes_request(&credentials, query.feed_id, timestamp);
+    let response: PodcastIndexEpisodeResponse = podcast_index::get_json(&request)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
     Ok(Json(response.items.into_iter().take(30).collect()))
 }
 
-async fn podcast_index_get<T: for<'de> Deserialize<'de>>(
-    path: &str,
-    query: &[(&str, String)],
-) -> Result<T, ApiError> {
-    let key = std::env::var("PODCAST_INDEX_API_KEY").ok().filter(|value| !value.trim().is_empty());
-    let secret = std::env::var("PODCAST_INDEX_API_SECRET").ok().filter(|value| !value.trim().is_empty());
-    let (Some(key), Some(secret)) = (key, secret) else {
-        return Err(api_error(StatusCode::SERVICE_UNAVAILABLE, "Podcast Index is not configured on this Core. Set PODCAST_INDEX_API_KEY and PODCAST_INDEX_API_SECRET in the Core service environment."));
-    };
-    let timestamp = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let auth_input = format!("{key}{secret}{timestamp}");
-    let auth_hash = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, auth_input.as_bytes());
-    let authorization = auth_hash.as_ref().iter().map(|byte| format!("{byte:02x}")).collect::<String>();
-    let query_string = query.iter().map(|(name, value)| format!("{}={}", encode_query(name), encode_query(value))).collect::<Vec<_>>().join("&");
-    let url = format!("{PODCAST_INDEX_API}/{path}?{query_string}");
-    let mut response = reqwest::Client::new()
-        .get(url)
-        .header("User-Agent", "Macksie-Harp/0.1 (podcast discovery)")
-        .header("X-Auth-Date", timestamp.to_string())
-        .header("X-Auth-Key", key)
-        .header("Authorization", authorization)
-        .send().await
-        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Podcast Index request failed: {error}")))?;
-    if !response.status().is_success() {
-        return Err(api_error(StatusCode::BAD_GATEWAY, format!("Podcast Index returned {}", response.status())));
-    }
-    if response.content_length().is_some_and(|length| length > MAX_INDEX_RESPONSE_BYTES as u64) {
-        return Err(api_error(StatusCode::BAD_GATEWAY, "Podcast Index response exceeded the size limit"));
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Could not read Podcast Index response: {error}")))? {
-        if bytes.len().saturating_add(chunk.len()) > MAX_INDEX_RESPONSE_BYTES {
-            return Err(api_error(StatusCode::BAD_GATEWAY, "Podcast Index response exceeded the size limit"));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    serde_json::from_slice(&bytes).map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Podcast Index response was not valid JSON: {error}")))
+// -- Saved shows --------------------------------------------------------------
+
+async fn list_saved_shows(State(state): State<Arc<AppState>>) -> ApiResult<Vec<SavedShow>> {
+    state
+        .harp
+        .saved_shows_for(&state.identity.identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
-fn encode_query(value: &str) -> String {
-    let mut encoded = String::with_capacity(value.len());
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            encoded.push(byte as char);
-        } else {
-            encoded.push('%');
-            encoded.push_str(&format!("{byte:02X}"));
+#[derive(Deserialize)]
+struct SaveShowRequest {
+    feed_id: u64,
+    title: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    image: Option<String>,
+    #[serde(default)]
+    feed_url: String,
+}
+
+async fn save_show(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SaveShowRequest>,
+) -> ApiResult<SavedShow> {
+    if request.feed_id == 0 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Feed ID must be greater than zero",
+        ));
+    }
+    let saved_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .harp
+        .save_show(SavedShow {
+            owner_identity: state.identity.identity.clone(),
+            feed_id: request.feed_id,
+            title: request.title,
+            author: request.author,
+            description: request.description,
+            image: request.image,
+            feed_url: request.feed_url,
+            saved_at_unix,
+        })
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+#[derive(Deserialize)]
+struct UnsaveShowQuery {
+    feed_id: u64,
+}
+
+async fn unsave_show(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<UnsaveShowQuery>,
+) -> ApiResult<serde_json::Value> {
+    let removed = state
+        .harp
+        .unsave_show(&state.identity.identity, query.feed_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if removed {
+        Ok(Json(serde_json::json!({ "removed": true })))
+    } else {
+        Err(api_error(
+            StatusCode::NOT_FOUND,
+            "That show is not in your library",
+        ))
+    }
+}
+
+// -- Playback state -------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct PlaybackQuery {
+    #[serde(default)]
+    key: Option<String>,
+}
+
+async fn get_playback(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<PlaybackQuery>,
+) -> ApiResult<serde_json::Value> {
+    match query.key {
+        Some(key) => {
+            let found = state
+                .harp
+                .playback_for(&state.identity.identity, &key)
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            Ok(Json(serde_json::to_value(found).unwrap_or(serde_json::Value::Null)))
+        }
+        None => state
+            .harp
+            .list_playback(&state.identity.identity)
+            .map(|all| Json(serde_json::to_value(all).unwrap_or(serde_json::Value::Null)))
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error)),
+    }
+}
+
+#[derive(Deserialize)]
+struct SetPlaybackRequest {
+    episode_key: String,
+    position_seconds: u64,
+    #[serde(default)]
+    duration_seconds: u64,
+    #[serde(default)]
+    finished: bool,
+    #[serde(default = "default_speed")]
+    speed_milli: u32,
+}
+
+fn default_speed() -> u32 {
+    1000
+}
+
+async fn set_playback(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SetPlaybackRequest>,
+) -> ApiResult<PlaybackState> {
+    let updated_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .harp
+        .set_playback(PlaybackState {
+            owner_identity: state.identity.identity.clone(),
+            episode_key: request.episode_key,
+            position_seconds: request.position_seconds,
+            duration_seconds: request.duration_seconds,
+            finished: request.finished,
+            speed_milli: request.speed_milli,
+            updated_at_unix,
+        })
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+// -- Episode queue ----------------------------------------------------------------
+
+async fn get_episode_queue(State(state): State<Arc<AppState>>) -> ApiResult<EpisodeQueue> {
+    state
+        .harp
+        .episode_queue_for(&state.identity.identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+#[derive(Deserialize)]
+struct SetEpisodeQueueRequest {
+    episode_keys: Vec<String>,
+}
+
+async fn set_episode_queue(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<SetEpisodeQueueRequest>,
+) -> ApiResult<EpisodeQueue> {
+    state
+        .harp
+        .set_episode_queue(&state.identity.identity, request.episode_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+// -- Downloads ----------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct StartDownloadRequest {
+    episode_key: String,
+    title: String,
+    enclosure_url: String,
+}
+
+async fn list_downloads(State(state): State<Arc<AppState>>) -> ApiResult<Vec<DownloadRecord>> {
+    state
+        .harp
+        .downloads_for(&state.identity.identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn get_download(
+    State(state): State<Arc<AppState>>,
+    Path(download_id): Path<String>,
+) -> ApiResult<DownloadRecord> {
+    state
+        .harp
+        .download_by_id(&download_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .filter(|record| record.owner_identity == state.identity.identity)
+        .map(Json)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Download not found"))
+}
+
+/// Queue an episode download into this member's own Harp storage. The
+/// daily trickle cap is checked before anything moves; the transfer runs
+/// in the background and the record is the progress a client shows.
+async fn start_download(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<StartDownloadRequest>,
+) -> ApiResult<DownloadRecord> {
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let day_start = now - (now % 86_400);
+    let already = state
+        .harp
+        .downloaded_bytes_since(&state.identity.identity, day_start)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if already >= crate::harp::MAX_DAILY_DOWNLOAD_BYTES {
+        return Err(api_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Today's download pacing limit is reached. Downloads resume tomorrow — the trickle is the kingdom's pacing law, not a tier.",
+        ));
+    }
+    let record = state
+        .harp
+        .create_download(
+            &state.identity.identity,
+            &request.episode_key,
+            &request.title,
+            &request.enclosure_url,
+            now,
+        )
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    if record.state == DownloadState::Queued {
+        let task_state = state.clone();
+        let download_id = record.download_id.clone();
+        let url = record.enclosure_url.clone();
+        tokio::spawn(async move {
+            run_download(task_state, download_id, url).await;
+        });
+    }
+    Ok(Json(record))
+}
+
+async fn run_download(state: Arc<AppState>, download_id: String, url: String) {
+    let mark = |state: &AppState,
+                download_state: DownloadState,
+                downloaded: u64,
+                total: Option<u64>,
+                local_file: Option<String>,
+                error: Option<String>| {
+        let now = now_unix().unwrap_or(0);
+        let _ = state.harp.update_download(
+            &download_id,
+            download_state,
+            downloaded,
+            total,
+            local_file,
+            error,
+            now,
+        );
+    };
+    mark(&state, DownloadState::Downloading, 0, None, None, None);
+    let result: Result<(u64, Option<u64>, String), String> = async {
+        let mut response = reqwest::Client::new()
+            .get(&url)
+            .header("User-Agent", "Macksie-Harp/0.1 (episode download)")
+            .send()
+            .await
+            .map_err(|error| format!("Download failed: {error}"))?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "The publisher's server answered {}",
+                response.status()
+            ));
+        }
+        let total = response.content_length();
+        if let Some(total) = total
+            && total > crate::harp::MAX_EPISODE_DOWNLOAD_BYTES
+        {
+            return Err("That episode is larger than Harp downloads".to_string());
+        }
+        let dir = state.harp.downloads_dir();
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .map_err(|error| format!("Could not create the download folder: {error}"))?;
+        let file_name = format!("{download_id}.audio");
+        let path = dir.join(&file_name);
+        let mut file = tokio::fs::File::create(&path)
+            .await
+            .map_err(|error| format!("Could not create the download file: {error}"))?;
+        use tokio::io::AsyncWriteExt;
+        let mut downloaded: u64 = 0;
+        let mut last_marked: u64 = 0;
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|error| format!("Download interrupted: {error}"))?
+        {
+            downloaded = downloaded.saturating_add(chunk.len() as u64);
+            if downloaded > crate::harp::MAX_EPISODE_DOWNLOAD_BYTES {
+                let _ = tokio::fs::remove_file(&path).await;
+                return Err("That episode is larger than Harp downloads".to_string());
+            }
+            file.write_all(&chunk)
+                .await
+                .map_err(|error| format!("Could not save the download: {error}"))?;
+            if downloaded - last_marked >= 256 * 1024 {
+                last_marked = downloaded;
+                mark(
+                    &state,
+                    DownloadState::Downloading,
+                    downloaded,
+                    total,
+                    None,
+                    None,
+                );
+            }
+        }
+        file.flush()
+            .await
+            .map_err(|error| format!("Could not finish the download: {error}"))?;
+        Ok((downloaded, total, file_name))
+    }
+    .await;
+    match result {
+        Ok((downloaded, total, file_name)) => {
+            mark(
+                &state,
+                DownloadState::Done,
+                downloaded,
+                total,
+                Some(file_name),
+                None,
+            );
+        }
+        Err(error) => {
+            mark(&state, DownloadState::Failed, 0, None, None, Some(error));
         }
     }
-    encoded
 }
+
+async fn download_content(
+    State(state): State<Arc<AppState>>,
+    Path(download_id): Path<String>,
+) -> Response {
+    let record = match state.harp.download_by_id(&download_id) {
+        Ok(Some(record)) if record.owner_identity == state.identity.identity => record,
+        Ok(_) => {
+            return api_error(StatusCode::NOT_FOUND, "Download not found").into_response();
+        }
+        Err(error) => {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response();
+        }
+    };
+    let Some(local_file) = record.local_file.clone() else {
+        return api_error(StatusCode::NOT_FOUND, "That download has not finished")
+            .into_response();
+    };
+    let path = state.harp.downloads_dir().join(&local_file);
+    match tokio::fs::read(&path).await {
+        Ok(bytes) => (
+            [(header::CONTENT_TYPE, "application/octet-stream")],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => api_error(StatusCode::NOT_FOUND, "The downloaded file is gone")
+            .into_response(),
+    }
+}
+
+// -- Created shows --------------------------------------------------------------------
+
+async fn list_my_shows(State(state): State<Arc<AppState>>) -> ApiResult<Vec<CreatedShow>> {
+    state
+        .harp
+        .created_shows_for(&state.identity.identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+#[derive(Deserialize)]
+struct CreateShowRequest {
+    title: String,
+    description: String,
+    author: String,
+    #[serde(default = "default_language")]
+    language: String,
+    #[serde(default)]
+    categories: Vec<String>,
+    /// Vault file id of artwork uploaded through the Vault's image road
+    /// (where the house EXIF rules live). Must be one of this member's
+    /// own image files.
+    #[serde(default)]
+    artwork_file_id: Option<String>,
+}
+
+fn default_language() -> String {
+    "en".to_string()
+}
+
+async fn create_my_show(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateShowRequest>,
+) -> ApiResult<CreatedShow> {
+    if let Some(artwork_file_id) = &request.artwork_file_id {
+        let files = state
+            .files
+            .list()
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        let artwork = files.iter().find(|file| &file.file_id == artwork_file_id);
+        match artwork {
+            Some(file) if file.content_type.starts_with("image/") => {}
+            Some(_) => {
+                return Err(api_error(
+                    StatusCode::BAD_REQUEST,
+                    "Artwork must be an image file from your Vault",
+                ));
+            }
+            None => {
+                return Err(api_error(
+                    StatusCode::BAD_REQUEST,
+                    "Artwork file not found in your Vault",
+                ));
+            }
+        }
+    }
+    let created_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    state
+        .harp
+        .create_show(
+            request.title,
+            request.description,
+            request.author,
+            request.language,
+            request.categories,
+            request.artwork_file_id,
+            &state.identity.identity,
+            created_at_unix,
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+#[derive(Deserialize)]
+struct AddEpisodeRequest {
+    title: String,
+    #[serde(default)]
+    description: String,
+    /// Vault file id of the episode audio, uploaded through the Vault.
+    audio_file_id: String,
+    #[serde(default)]
+    duration_seconds: u64,
+}
+
+async fn add_my_episode(
+    State(state): State<Arc<AppState>>,
+    Path(show_id): Path<String>,
+    Json(request): Json<AddEpisodeRequest>,
+) -> ApiResult<CreatedEpisode> {
+    let show = state
+        .harp
+        .created_show(&show_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .filter(|show| show.creator_identity == state.identity.identity)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
+    let _ = show;
+    let files = state
+        .files
+        .list()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let audio = files
+        .iter()
+        .find(|file| file.file_id == request.audio_file_id)
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::BAD_REQUEST,
+                "Episode audio file not found in your Vault",
+            )
+        })?;
+    if !audio.content_type.starts_with("audio/") {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Episode audio must be an audio file from your Vault",
+        ));
+    }
+    let published_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let episode = CreatedEpisode {
+        episode_id: uuid::Uuid::new_v4().to_string(),
+        show_id: show_id.clone(),
+        title: request.title,
+        description: request.description,
+        audio_file_id: audio.file_id.clone(),
+        audio_content_type: audio.content_type.clone(),
+        size_bytes: audio.size_bytes,
+        duration_seconds: request.duration_seconds,
+        published_at_unix,
+    };
+    state
+        .harp
+        .add_created_episode(episode)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+fn feed_base_url(state: &AppState) -> String {
+    state
+        .network_public_address()
+        .unwrap_or_else(|| state.local_url())
+}
+
+/// The show's RSS feed, hosted from this Core at a stable URL. Public by
+/// nature — a feed only works if podcast apps can fetch it — and it
+/// contains only what the creator put in the show itself.
+async fn show_feed(
+    State(state): State<Arc<AppState>>,
+    Path(show_id): Path<String>,
+) -> Response {
+    let show = match state.harp.created_show(&show_id) {
+        Ok(Some(show)) => show,
+        Ok(None) => {
+            return api_error(StatusCode::NOT_FOUND, "Show not found").into_response();
+        }
+        Err(error) => {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response();
+        }
+    };
+    let episodes = match state.harp.created_episodes_for(&show_id) {
+        Ok(episodes) => episodes,
+        Err(error) => {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response();
+        }
+    };
+    let body = render_podcast_feed(&show, &episodes, &feed_base_url(&state));
+    (
+        [(header::CONTENT_TYPE, "application/rss+xml; charset=utf-8")],
+        body,
+    )
+        .into_response()
+}
+
+/// Enclosure target for created-show episodes: the episode's Vault audio,
+/// served so podcast apps can fetch it. Only files a creator attached to
+/// their own show are reachable here, and only through the show's ids.
+async fn show_episode_audio(
+    State(state): State<Arc<AppState>>,
+    Path((show_id, episode_id)): Path<(String, String)>,
+) -> Response {
+    let episodes = match state.harp.created_episodes_for(&show_id) {
+        Ok(episodes) => episodes,
+        Err(error) => {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response();
+        }
+    };
+    let Some(episode) = episodes.iter().find(|ep| ep.episode_id == episode_id) else {
+        return api_error(StatusCode::NOT_FOUND, "Episode not found").into_response();
+    };
+    match state.files.read(&episode.audio_file_id) {
+        Ok((stored, bytes)) => (
+            [(header::CONTENT_TYPE, stored.content_type.clone())],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => api_error(StatusCode::NOT_FOUND, "Episode audio is gone").into_response(),
+    }
+}
+
+/// Submit one of the member's own shows to Podcast Index. Owner-triggered
+/// only, one show at a time, and the feed must be this Core's own stable
+/// feed URL — Harp submits nothing it does not host.
+async fn submit_my_show(
+    State(state): State<Arc<AppState>>,
+    Path(show_id): Path<String>,
+) -> ApiResult<serde_json::Value> {
+    let show = state
+        .harp
+        .created_show(&show_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .filter(|show| show.creator_identity == state.identity.identity)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
+    let _ = show;
+    let credentials = podcast_credentials(&state)?;
+    let timestamp = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let feed_url = format!(
+        "{}/api/v1/harp/shows/{}/feed.xml",
+        feed_base_url(&state).trim_end_matches('/'),
+        show_id
+    );
+    let request = podcast_index::submit_feed_request(&credentials, &feed_url, timestamp);
+    let response: serde_json::Value = podcast_index::get_json(&request)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))?;
+    Ok(Json(serde_json::json!({
+        "submitted": true,
+        "feed_url": feed_url,
+        "podcast_index": response,
+    })))
+}
+
+// -- Tracks and the music queue (original Harp surface) -------------------------
 
 #[derive(Deserialize)]
 struct NewTrack {
