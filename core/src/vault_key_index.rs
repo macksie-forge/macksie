@@ -227,10 +227,19 @@ impl VaultKeyIndex {
             .lock()
             .map_err(|_| "Vault key index lock failed".to_string())?;
 
-        // Replace any existing entry for this (file_id, recipient_device_id).
-        guard
-            .recipient_wrapped_ceks
-            .retain(|e| !(e.file_id == file_id && e.recipient_device_id == recipient_device_id));
+        // Replace any existing entry for this very wrap: the same
+        // file, the same recipient device AND the same recipient
+        // exchange key. Keying the replace on the device id alone
+        // let a grant to one recipient silently delete another
+        // recipient's wrap whenever their devices carried the same
+        // device id - the first holder lost access the moment the
+        // second grant landed (Lane B second pass, 2026-12-03).
+        let recipient_public_b64 = STANDARD.encode(recipient_exchange_public);
+        guard.recipient_wrapped_ceks.retain(|e| {
+            !(e.file_id == file_id
+                && e.recipient_device_id == recipient_device_id
+                && e.recipient_exchange_public_key_base64 == recipient_public_b64)
+        });
 
         guard.recipient_wrapped_ceks.push(RecipientWrappedCek {
             file_id: file_id.to_string(),
@@ -672,6 +681,233 @@ mod tests {
         assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
 
         let _ = std::fs::remove_file(&path);
+    }
+
+
+    // -----------------------------------------------------------------
+    // Lane B second pass (2026-12-03): the sharing surface audited for
+    // siblings of the first-wrap bug. Lab devices only.
+    // -----------------------------------------------------------------
+
+    fn grant_one(
+        index: &VaultKeyIndex,
+        file_id: &str,
+        cek: &ContentEncryptionKey,
+        issuer_private: &[u8; 32],
+        recipient_identity: &str,
+        recipient_device_id: &str,
+        recipient_public: &[u8; 32],
+        grant_id: &str,
+    ) {
+        index
+            .store_recipient_wrapped_cek(
+                file_id,
+                cek,
+                recipient_identity,
+                recipient_device_id,
+                recipient_public,
+                issuer_private,
+                grant_id,
+                1_700_000_000,
+            )
+            .expect("grant");
+    }
+
+    #[test]
+    fn four_holders_open_in_any_order() {
+        // (a) 3+ holders on one file: every holder unwraps the same
+        // CEK, in forward, reverse and interleaved orders — no
+        // holder's open depends on who opened (or was granted) first.
+        let index = temp_key_index();
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let holders: Vec<([u8; 32], [u8; 32])> = (0..4).map(|_| lab_device()).collect();
+        for (i, (_, public)) in holders.iter().enumerate() {
+            grant_one(
+                &index,
+                "file-1",
+                &cek,
+                &issuer_private,
+                &format!("holder-{i}.example"),
+                &format!("device-{i}"),
+                public,
+                &format!("grant-{i}"),
+            );
+        }
+        for order in [vec![0, 1, 2, 3], vec![3, 2, 1, 0], vec![2, 0, 3, 1]] {
+            for i in order {
+                let unwrapped = index
+                    .unwrap_recipient_cek("file-1", &holders[i].0, &issuer_public)
+                    .unwrap_or_else(|e| panic!("holder {i} unwraps: {e}"));
+                assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+            }
+        }
+    }
+
+    #[test]
+    fn two_recipients_sharing_a_device_id_keep_both_wraps() {
+        // Sibling hunt: the store's replace rule keyed on
+        // (file_id, recipient_device_id) alone — two DIFFERENT
+        // recipients whose devices carry the same device id would
+        // clobber each other's wrap, the first holder silently
+        // losing access when the second grant lands. Both wraps
+        // must stand.
+        let index = temp_key_index();
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let (bob_private, bob_public) = lab_device();
+        let (carol_private, carol_public) = lab_device();
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "bob.example", "device-1",
+            &bob_public, "grant-bob",
+        );
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "carol.example", "device-1",
+            &carol_public, "grant-carol",
+        );
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+            .expect("bob still unwraps after carol's grant on the same device id");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &carol_private, &issuer_public)
+            .expect("carol unwraps");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+    }
+
+    #[test]
+    fn revoke_then_regrant_same_and_new_recipient() {
+        // (c) revoke ends the unwrap; a re-grant to the SAME
+        // recipient under a new grant restores it; revoking again
+        // and granting a DIFFERENT recipient moves the access whole.
+        let index = temp_key_index();
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let (bob_private, bob_public) = lab_device();
+        let (dave_private, dave_public) = lab_device();
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
+            &bob_public, "grant-bob-1",
+        );
+        index
+            .remove_recipient_cek_for_grant("grant-bob-1")
+            .expect("revoke");
+        assert!(index
+            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+            .is_err());
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
+            &bob_public, "grant-bob-2",
+        );
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+            .expect("bob unwraps after re-grant");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+        index
+            .remove_recipient_cek_for_grant("grant-bob-2")
+            .expect("revoke again");
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "dave.example", "device-d",
+            &dave_public, "grant-dave",
+        );
+        assert!(index
+            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+            .is_err());
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &dave_private, &issuer_public)
+            .expect("dave unwraps after the grant moved to him");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+    }
+
+    #[test]
+    fn revoking_a_stale_grant_id_keeps_the_regrant() {
+        // (c) a re-grant replaces the wrap and moves it under the
+        // new grant id; revoking the OLD grant id afterwards must
+        // not end the access the new grant stands for.
+        let index = temp_key_index();
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let (bob_private, bob_public) = lab_device();
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
+            &bob_public, "grant-old",
+        );
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
+            &bob_public, "grant-new",
+        );
+        index
+            .remove_recipient_cek_for_grant("grant-old")
+            .expect("revoke stale");
+        let unwrapped = index
+            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+            .expect("the standing re-grant still unwraps");
+        assert_eq!(unwrapped.as_bytes(), cek.as_bytes());
+    }
+
+    #[test]
+    fn wrong_account_probes_fail_on_the_recipient_road() {
+        // (h) a device with no grant, a holder probing a file they
+        // were not granted, and a holder naming the wrong sender
+        // all fail — no wrap leaks across accounts or files.
+        let index = temp_key_index();
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let (bob_private, bob_public) = lab_device();
+        let (eve_private, _eve_public) = lab_device();
+        let (_other_private, other_public) = lab_device();
+        grant_one(
+            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
+            &bob_public, "grant-bob",
+        );
+        assert!(index
+            .unwrap_recipient_cek("file-1", &eve_private, &issuer_public)
+            .is_err(), "no grant, no unwrap");
+        assert!(index
+            .unwrap_recipient_cek("file-2", &bob_private, &issuer_public)
+            .is_err(), "a grant on one file opens no other file");
+        assert!(index
+            .unwrap_recipient_cek("file-1", &bob_private, &other_public)
+            .is_err(), "the wrong sender key opens nothing");
+    }
+
+    #[test]
+    fn concurrent_holders_open_together() {
+        // (f) holders opening at the same moment all succeed; the
+        // index's lock keeps every concurrent unwrap whole.
+        let index = std::sync::Arc::new(temp_key_index());
+        let cek = ContentEncryptionKey::generate();
+        let (issuer_private, issuer_public) = lab_device();
+        let holders: Vec<([u8; 32], [u8; 32])> = (0..3).map(|_| lab_device()).collect();
+        for (i, (_, public)) in holders.iter().enumerate() {
+            grant_one(
+                &index,
+                "file-1",
+                &cek,
+                &issuer_private,
+                &format!("holder-{i}.example"),
+                &format!("device-{i}"),
+                public,
+                &format!("grant-{i}"),
+            );
+        }
+        let expected = *cek.as_bytes();
+        let mut threads = Vec::new();
+        for (private, _) in &holders {
+            let index = std::sync::Arc::clone(&index);
+            let private = *private;
+            threads.push(std::thread::spawn(move || {
+                for _ in 0..10 {
+                    let unwrapped = index
+                        .unwrap_recipient_cek("file-1", &private, &issuer_public)
+                        .expect("concurrent unwrap");
+                    assert_eq!(unwrapped.as_bytes(), &expected);
+                }
+            }));
+        }
+        for thread in threads {
+            thread.join().expect("holder thread");
+        }
     }
 
 }

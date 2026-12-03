@@ -1292,4 +1292,227 @@ mod tests {
             assert_eq!(mode & 0o777, 0o600);
         }
     }
+
+    // -----------------------------------------------------------------
+    // Lane B second pass (2026-12-03): multi-holder grants, revoke /
+    // re-grant, expiry renewal, and the house seat vs the direct
+    // grant. Lab accounts only.
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn three_holders_read_at_once_and_revoke_is_per_member() {
+        // (a) three holders on one paper all read it at once, each
+        // sees only their own paper in their list, and revoking one
+        // holder ends that holder's read alone.
+        let (_adir, accounts) = accounts_with(&["knight", "dame", "sage", "rook"]);
+        let (_dir, store) = store();
+        let paper = store
+            .create_private(&accounts, "knight", "The deed", "Words.", 100)
+            .expect("paper");
+        for member in ["dame", "sage", "rook"] {
+            store
+                .grant(&accounts, &paper.id, "knight", member, 7, 100)
+                .expect("grant");
+        }
+        let granted = store
+            .paper_for_caller(&accounts, &paper.id, "knight", 200)
+            .expect("owner view")
+            .expect("owner reads");
+        assert_eq!(granted.grants.len(), 3, "all three grants stand");
+        for member in ["dame", "sage", "rook"] {
+            assert!(
+                store
+                    .paper_for_caller(&accounts, &paper.id, member, 200)
+                    .expect("view")
+                    .is_some(),
+                "{member} reads under their grant"
+            );
+            assert_eq!(
+                store.list_for_caller(&accounts, member, 200).expect("list").len(),
+                1,
+                "{member}'s list holds this paper and no other"
+            );
+        }
+        store
+            .revoke_grant(&accounts, &paper.id, "knight", "sage", 300)
+            .expect("revoke sage");
+        assert!(store
+            .paper_for_caller(&accounts, &paper.id, "sage", 300)
+            .expect("view")
+            .is_none());
+        for member in ["dame", "rook"] {
+            assert!(
+                store
+                    .paper_for_caller(&accounts, &paper.id, member, 300)
+                    .expect("view")
+                    .is_some(),
+                "{member} still reads after sage's revoke"
+            );
+        }
+    }
+
+    #[test]
+    fn revoke_then_regrant_same_and_other_member() {
+        // (c) revoke → re-grant to a DIFFERENT member moves the
+        // access whole; revoke → re-grant to the SAME member
+        // restores it.
+        let (_adir, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_dir, store) = store();
+        let paper = store
+            .create_private(&accounts, "knight", "The deed", "Words.", 100)
+            .expect("paper");
+        store
+            .grant(&accounts, &paper.id, "knight", "dame", 7, 100)
+            .expect("grant dame");
+        store
+            .revoke_grant(&accounts, &paper.id, "knight", "dame", 200)
+            .expect("revoke dame");
+        store
+            .grant(&accounts, &paper.id, "knight", "sage", 7, 200)
+            .expect("grant sage");
+        assert!(store
+            .paper_for_caller(&accounts, &paper.id, "dame", 300)
+            .expect("view")
+            .is_none(), "the revoked member stays locked out");
+        assert!(store
+            .paper_for_caller(&accounts, &paper.id, "sage", 300)
+            .expect("view")
+            .is_some(), "the new holder reads");
+        store
+            .revoke_grant(&accounts, &paper.id, "knight", "sage", 300)
+            .expect("revoke sage");
+        store
+            .grant(&accounts, &paper.id, "knight", "dame", 7, 300)
+            .expect("re-grant dame");
+        assert!(store
+            .paper_for_caller(&accounts, &paper.id, "dame", 400)
+            .expect("view")
+            .is_some(), "the re-grant restores the same member's read");
+    }
+
+    #[test]
+    fn expired_grant_renews_and_an_expired_grant_cannot_be_revoked() {
+        // (d) after expiry the holder reads nothing; a fresh grant
+        // after expiry (renewal) restores the read; and revoking a
+        // grant whose time already ran out is refused in words —
+        // there is no live grant to end.
+        let (_adir, accounts) = accounts_with(&["knight", "dame"]);
+        let (_dir, store) = store();
+        let paper = store
+            .create_private(&accounts, "knight", "The deed", "Words.", 100)
+            .expect("paper");
+        store
+            .grant(&accounts, &paper.id, "knight", "dame", 1, 100)
+            .expect("grant");
+        let end = 100 + DAY_SECONDS;
+        assert!(store
+            .paper_for_caller(&accounts, &paper.id, "dame", end)
+            .expect("view")
+            .is_none(), "expired reads as no grant");
+        let error = store
+            .revoke_grant(&accounts, &paper.id, "knight", "dame", end)
+            .unwrap_err();
+        assert!(error.contains("holds no grant"), "{error}");
+        store
+            .grant(&accounts, &paper.id, "knight", "dame", 7, end)
+            .expect("renewal after expiry");
+        assert!(store
+            .paper_for_caller(&accounts, &paper.id, "dame", end + 100)
+            .expect("view")
+            .is_some(), "the renewal restores the read");
+    }
+
+    #[test]
+    fn house_seat_wins_over_the_direct_grant() {
+        // (g) a private paper resting under a house is read by the
+        // house's own people through the drawer, grant or no grant;
+        // a direct grant neither adds a non-member nor does its
+        // revoke lock a house member out. An agreement in the same
+        // drawer keeps its two-party law whole.
+        let (_adir, accounts) = accounts_with(&["knight", "dame", "sage"]);
+        let (_dir, store) = store();
+        let (_hdir, houses) = {
+            let dir = tempdir().expect("tempdir");
+            let houses = crate::houses::HousesStore::load_from_path(
+                dir.path().join("houses.json"),
+            )
+            .expect("houses");
+            (dir, houses)
+        };
+        let house = houses
+            .create_house(&accounts, "knight", "Lab House", 100)
+            .expect("house");
+        houses
+            .set_hand(&accounts, &house.id, "knight", "dame", "add", 100)
+            .expect("dame is a hand");
+        let paper = store
+            .create_private_housed(
+                &accounts,
+                &houses,
+                "knight",
+                &house.id,
+                "House deed",
+                "Words.",
+                100,
+            )
+            .expect("housed paper");
+        // No direct grant stands, yet the hand reads it through
+        // the drawer — and a non-member reads nothing either way.
+        assert!(store
+            .house_paper_for_member(&accounts, &houses, &paper.id, "dame", 200)
+            .expect("drawer read")
+            .is_some(), "the house seat reads without a direct grant");
+        assert_eq!(
+            store
+                .list_for_house(&accounts, &houses, "dame", &house.id, 200)
+                .expect("drawer list")
+                .len(),
+            1
+        );
+        assert!(store
+            .house_paper_for_member(&accounts, &houses, &paper.id, "sage", 200)
+            .expect("drawer read")
+            .is_none(), "no seat, no read");
+        assert!(store
+            .list_for_house(&accounts, &houses, "sage", &house.id, 200)
+            .is_err(), "the drawer itself is no-oracle to a non-member");
+        // Grant + revoke a direct grant to the hand: the drawer
+        // read stands through both — the house seat wins.
+        store
+            .grant(&accounts, &paper.id, "knight", "dame", 7, 200)
+            .expect("direct grant");
+        store
+            .revoke_grant(&accounts, &paper.id, "knight", "dame", 300)
+            .expect("revoke direct grant");
+        assert!(store
+            .house_paper_for_member(&accounts, &houses, &paper.id, "dame", 300)
+            .expect("drawer read")
+            .is_some(), "revoking the direct grant does not lock out the house seat");
+        // An agreement in the drawer: the hand who is not a party
+        // reads nothing through the drawer.
+        let agreement = store
+            .create_agreement_housed(
+                &accounts,
+                &houses,
+                "knight",
+                &house.id,
+                "sage",
+                "The pact",
+                "Fixed words.",
+                100,
+            )
+            .expect("housed agreement");
+        assert!(store
+            .house_paper_for_member(&accounts, &houses, &agreement.id, "dame", 200)
+            .expect("drawer read")
+            .is_none(), "agreements never read through the drawer seat");
+        let drawer = store
+            .list_for_house(&accounts, &houses, "dame", &house.id, 200)
+            .expect("drawer list");
+        assert!(
+            drawer.iter().all(|p| p.id != agreement.id),
+            "the agreement stays out of the non-party's drawer list"
+        );
+    }
+
 }
