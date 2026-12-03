@@ -102,6 +102,7 @@ pub(crate) struct AppState {
     pub(crate) herald: HeraldStore,
     pub(crate) plaza: PlazaStore,
     pub(crate) ivy: crate::ivy::IvyStore,
+    pub(crate) forge: crate::forge::ForgeStore,
     pub(crate) pic_albums: PrivateAlbumStore,
     pub(crate) pic_profile: PortraitProfileStore,
     pub(crate) notifications: NotificationStore,
@@ -511,6 +512,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load arrangement store: {error}"))?;
     let groupings = crate::groupings::load_grouping_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load groupings store: {error}"))?;
+    let forge = crate::forge::load_forge_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load forge store: {error}"))?;
     let teddy = crate::teddy::load_teddy_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load teddy store: {error}"))?;
     let kart_store_path = config.kart_store_path.clone();
@@ -741,6 +744,7 @@ pub async fn bind(
         arrangement,
         groupings,
         teddy,
+        forge,
         kart_store_path,
         places_tree,
         directory,
@@ -1090,6 +1094,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::mail::router(state.clone()))
         .merge(routes::table::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
+        .merge(routes::forge::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
         .merge(routes::harp::router(state.clone()))
@@ -1358,6 +1363,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/family/dashboard"
             | "/api/v1/family/pins"
             | "/api/v1/planner/lists"
+            | "/api/v1/forge/repos"
             | "/api/v1/wall"
             | "/api/v1/wall/install"
             | "/api/v1/wall/remove"
@@ -1550,6 +1556,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/houses/")
         || path.starts_with("/api/v1/family/reports/")
         || path.starts_with("/api/v1/planner/lists/")
+        || path.starts_with("/api/v1/forge/")
         || path.starts_with("/api/v1/benevolence/boards/")
         || path.starts_with("/api/v1/benevolence/cards/")
         || path.starts_with("/api/v1/benevolence/acts/")
@@ -2026,6 +2033,11 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-ivy-videos-test-{suffix}")),
             )
             .expect("test ivy store"),
+            forge: crate::forge::ForgeStore::load_from_paths(
+                std::env::temp_dir().join(format!("macksie-forge-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-forge-repos-test-{suffix}")),
+            )
+            .expect("test forge store"),
             pic_albums: PrivateAlbumStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-pic-albums-test-{suffix}.json")),
             )
@@ -3765,6 +3777,224 @@ mod tests {
     /// Serves a Core's full local router on an ephemeral loopback port and
     /// returns the node's base URL plus the server task handle, so tests can
     /// take the node offline by aborting the task.
+
+    /// The Forge face + REAL git transport, end to end over
+    /// HTTP with the system git client (Run #3 lane 2): a lab
+    /// member founds a repo through the API, clones it from the
+    /// Core endpoint, commits, pushes; a second clone pulls the
+    /// commit. Permissions ride along: another lab member gets
+    /// the no-oracle 404 on the private repo, may clone a
+    /// public repo, and may not push to someone else's repo.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn forge_repos_and_real_git_round_trip() {
+        let state = test_state();
+        let (address, handle) = spawn_node(state.clone()).await;
+        let http = reqwest::Client::new();
+
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        let activate = |name: &str| -> String {
+            state.accounts.seed_account(name, now).expect("seed account");
+            let code = state.accounts.issue_code(name, now).expect("issue code");
+            let ticket = state
+                .accounts
+                .begin_activation(name, &code, now)
+                .expect("begin activation");
+            state
+                .accounts
+                .complete_activation(
+                    &ticket,
+                    "a long and winding passphrase",
+                    &format!("{name}@example.com"),
+                    DEVICE_SPKI,
+                    None,
+                    now,
+                )
+                .expect("complete activation")
+                .access_token
+        };
+        let knight = activate("forgeknight");
+        let dame = activate("forgedame");
+
+        // No token: refused.
+        let anonymous = http
+            .get(format!("{address}/api/v1/forge/repos"))
+            .send()
+            .await
+            .expect("anonymous list");
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+        // Knight founds a private repo.
+        let created = http
+            .post(format!("{address}/api/v1/forge/repos"))
+            .bearer_auth(knight.clone())
+            .json(&serde_json::json!({"name": "demo", "description": "lab demo", "visibility": "private"}))
+            .send()
+            .await
+            .expect("create repo");
+        assert_eq!(created.status(), StatusCode::OK);
+        let created: serde_json::Value = created.json().await.expect("create JSON");
+        assert_eq!(created["owner"], "forgeknight");
+        assert_eq!(created["clone_path"], "/api/v1/forge/git/forgeknight/demo.git");
+
+        // Dame cannot see it — the no-oracle 404.
+        let hidden = http
+            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo"))
+            .bearer_auth(dame.clone())
+            .send()
+            .await
+            .expect("dame read private");
+        assert_eq!(hidden.status(), StatusCode::NOT_FOUND);
+        // Dame cannot delete it either.
+        let stolen = http
+            .delete(format!("{address}/api/v1/forge/repos/forgeknight/demo"))
+            .bearer_auth(dame.clone())
+            .send()
+            .await
+            .expect("dame delete private");
+        assert_eq!(stolen.status(), StatusCode::NOT_FOUND);
+
+        // --- real git: clone (empty), commit, push -----------
+        let scratch = tempfile::tempdir().expect("scratch dir");
+        let git = |args: &[&str], cwd: &std::path::Path| -> (bool, String) {
+            let output = std::process::Command::new("git")
+                .args(args)
+                .current_dir(cwd)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .output()
+                .expect("run git");
+            (
+                output.status.success(),
+                format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                ),
+            )
+        };
+        let clone_url = |user: &str, token: &str| -> String {
+            // http://user:token@127.0.0.1:PORT/... — token is
+            // URL-safe (the accounts door mints base64url).
+            let rest = address.trim_start_matches("http://");
+            format!("http://{user}:{token}@{rest}/api/v1/forge/git/forgeknight/demo.git")
+        };
+        let work1 = scratch.path().join("work1");
+        let (ok, out) = git(
+            &["clone", "--quiet", &clone_url("forgeknight", &knight), work1.to_str().unwrap()],
+            scratch.path(),
+        );
+        assert!(ok, "owner clone failed: {out}");
+        std::fs::write(work1.join("README.md"), "# Forge Demo\n\n- real git\n").expect("write readme");
+        std::fs::write(work1.join("hello.txt"), "hello forge\n").expect("write file");
+        let (ok, out) = git(&["add", "."], &work1);
+        assert!(ok, "add failed: {out}");
+        let (ok, out) = git(
+            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Knight", "commit", "--quiet", "-m", "first"],
+            &work1,
+        );
+        assert!(ok, "commit failed: {out}");
+        let (ok, out) = git(&["push", "--quiet", "origin", "HEAD:main"], &work1);
+        assert!(ok, "owner push failed: {out}");
+
+        // Second clone pulls the very same commit.
+        let work2 = scratch.path().join("work2");
+        let (ok, out) = git(
+            &["clone", "--quiet", &clone_url("forgeknight", &knight), work2.to_str().unwrap()],
+            scratch.path(),
+        );
+        assert!(ok, "second clone failed: {out}");
+        assert_eq!(
+            std::fs::read_to_string(work2.join("hello.txt")).expect("hello in second clone"),
+            "hello forge\n"
+        );
+
+        // The face browses what git pushed.
+        let tree: serde_json::Value = http
+            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo/tree"))
+            .bearer_auth(knight.clone())
+            .send()
+            .await
+            .expect("tree")
+            .json()
+            .await
+            .expect("tree JSON");
+        let names: Vec<&str> = tree["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .map(|entry| entry["name"].as_str().expect("name"))
+            .collect();
+        assert!(names.contains(&"README.md") && names.contains(&"hello.txt"));
+        let readme: serde_json::Value = http
+            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo/readme"))
+            .bearer_auth(knight.clone())
+            .send()
+            .await
+            .expect("readme")
+            .json()
+            .await
+            .expect("readme JSON");
+        assert!(readme["html"].as_str().expect("html").contains("<h1>Forge Demo</h1>"));
+
+        // Dame still cannot clone the private repo.
+        let (ok, out) = git(
+            &["clone", "--quiet", &clone_url("forgedame", &dame), scratch.path().join("stolen").to_str().unwrap()],
+            scratch.path(),
+        );
+        assert!(!ok, "dame cloned a private repo: {out}");
+
+        // A public repo: dame may clone, but her push is refused.
+        let public = http
+            .post(format!("{address}/api/v1/forge/repos"))
+            .bearer_auth(knight.clone())
+            .json(&serde_json::json!({"name": "open", "description": "", "visibility": "public"}))
+            .send()
+            .await
+            .expect("create public");
+        assert_eq!(public.status(), StatusCode::OK);
+        let open_url = |user: &str, token: &str| -> String {
+            let rest = address.trim_start_matches("http://");
+            format!("http://{user}:{token}@{rest}/api/v1/forge/git/forgeknight/open.git")
+        };
+        // Knight seeds the public repo from work1's remote shape.
+        let seed = scratch.path().join("seed");
+        let (ok, out) = git(
+            &["clone", "--quiet", &open_url("forgeknight", &knight), seed.to_str().unwrap()],
+            scratch.path(),
+        );
+        assert!(ok, "public seed clone failed: {out}");
+        std::fs::write(seed.join("a.txt"), "a\n").expect("write a");
+        let (ok, _) = git(&["add", "."], &seed);
+        assert!(ok);
+        let (ok, out) = git(
+            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Knight", "commit", "--quiet", "-m", "seed"],
+            &seed,
+        );
+        assert!(ok, "public seed commit failed: {out}");
+        let (ok, out) = git(&["push", "--quiet", "origin", "HEAD:main"], &seed);
+        assert!(ok, "public seed push failed: {out}");
+        // Dame clones it fine…
+        let dame_clone = scratch.path().join("dameclone");
+        let (ok, out) = git(
+            &["clone", "--quiet", &open_url("forgedame", &dame), dame_clone.to_str().unwrap()],
+            scratch.path(),
+        );
+        assert!(ok, "dame public clone failed: {out}");
+        // …but cannot push to it.
+        std::fs::write(dame_clone.join("b.txt"), "b\n").expect("write b");
+        let (ok, _) = git(&["add", "."], &dame_clone);
+        assert!(ok);
+        let (ok, _) = git(
+            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Dame", "commit", "--quiet", "-m", "intrude"],
+            &dame_clone,
+        );
+        assert!(ok);
+        let (ok, out) = git(&["push", "--quiet", "origin", "HEAD:main"], &dame_clone);
+        assert!(!ok, "dame pushed to knight's repo: {out}");
+
+        handle.abort();
+    }
+
     async fn spawn_node(
         state: Arc<AppState>,
     ) -> (String, tokio::task::JoinHandle<Result<(), std::io::Error>>) {

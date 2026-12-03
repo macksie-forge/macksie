@@ -1,0 +1,447 @@
+//! The Forge roads (space 17): the in-app face for repos, and
+//! the real git smart-HTTP transport.
+//!
+//! Every handler resolves the member from the accounts access
+//! token (the planner roads' `session_member` pattern) and
+//! acts only as that member. Git clients speak Basic auth
+//! instead: the member name as the user and their accounts
+//! access token as the password (or a Bearer token), checked
+//! against the same accounts store. A private repo answers
+//! the one no-oracle sentence to everyone but its owner; a
+//! public repo may be read and cloned by any member, and
+//! pushed to or deleted only by its owner. Local listener
+//! only — no LAN face, deliberately.
+
+use crate::forge::{ForgeRepo, RepoVisibility, git_stateless, pkt_line};
+use crate::server::AppState;
+use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
+use axum::{
+    Json, Router,
+    body::{Body, Bytes},
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+pub fn router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/api/v1/forge/repos", get(list_repos).post(create_repo))
+        .route(
+            "/api/v1/forge/repos/{owner}/{name}",
+            get(get_repo).delete(delete_repo),
+        )
+        .route("/api/v1/forge/repos/{owner}/{name}/tree", get(get_tree))
+        .route("/api/v1/forge/repos/{owner}/{name}/file", get(get_file))
+        .route("/api/v1/forge/repos/{owner}/{name}/readme", get(get_readme))
+        .route(
+            "/api/v1/forge/git/{owner}/{repo}/info/refs",
+            get(git_info_refs),
+        )
+        .route(
+            "/api/v1/forge/git/{owner}/{repo}/git-upload-pack",
+            post(git_upload_pack),
+        )
+        .route(
+            "/api/v1/forge/git/{owner}/{repo}/git-receive-pack",
+            post(git_receive_pack),
+        )
+        .with_state(state)
+}
+
+fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    let (account_name, _family_id) = state
+        .accounts
+        .authenticate_access(token, now)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
+    Ok(account_name)
+}
+
+/// Git transport auth: Basic (member : access-token) or the
+/// same Bearer session token the face uses.
+fn git_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+    if let Ok(member) = session_member(state, headers, now) {
+        return Ok(member);
+    }
+    let basic = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Basic "))
+        .and_then(|encoded| STANDARD.decode(encoded).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+    if let Some(credentials) = basic {
+        // The password carries the access token; the user name
+        // is checked against the resolved member, so a token
+        // cannot be spent under someone else's name.
+        if let Some((user, token)) = credentials.split_once(':') {
+            if let Some((account_name, _)) = state.accounts.authenticate_access(token, now) {
+                if account_name.eq_ignore_ascii_case(user) {
+                    return Ok(account_name);
+                }
+            }
+        }
+    }
+    Err(api_error(
+        StatusCode::UNAUTHORIZED,
+        "Name or word not accepted.",
+    ))
+}
+
+fn now() -> Result<u64, ApiError> {
+    now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiError> {
+    let now = now()?;
+    let member = session_member(state, headers, now)?;
+    Ok((member, now))
+}
+
+fn store_error(error: String) -> ApiError {
+    if error == crate::forge::NO_SUCH_REPO {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        api_error(StatusCode::BAD_REQUEST, error)
+    }
+}
+
+fn repo_json(repo: &ForgeRepo) -> Value {
+    json!({
+        "id": repo.id,
+        "owner": repo.owner,
+        "name": repo.name,
+        "description": repo.description,
+        "visibility": repo.visibility,
+        "created_at": repo.created_at,
+        "default_branch": repo.default_branch,
+        "clone_path": format!("/api/v1/forge/git/{}/{}.git", repo.owner, repo.name),
+    })
+}
+
+#[derive(Deserialize)]
+struct CreateRepoRequest {
+    name: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    visibility: RepoVisibility,
+}
+
+async fn create_repo(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<CreateRepoRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let repo = state
+        .forge
+        .create_repo(
+            &member,
+            &request.name,
+            &request.description,
+            request.visibility,
+            now,
+        )
+        .map_err(store_error)?;
+    Ok(Json(repo_json(&repo)))
+}
+
+async fn list_repos(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let mine = state.forge.list_mine(&member).map_err(store_error)?;
+    let public = state.forge.list_public().map_err(store_error)?;
+    Ok(Json(json!({
+        "mine": mine.iter().map(|repo| repo_json(repo)).collect::<Vec<_>>(),
+        "public": public.iter().map(|repo| repo_json(repo)).collect::<Vec<_>>(),
+    })))
+}
+
+async fn get_repo(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let repo = state
+        .forge
+        .get_repo(&member, &owner, &name)
+        .map_err(store_error)?;
+    Ok(Json(repo_json(&repo)))
+}
+
+async fn delete_repo(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let repo = state
+        .forge
+        .delete_repo(&member, &owner, &name)
+        .map_err(store_error)?;
+    Ok(Json(repo_json(&repo)))
+}
+
+#[derive(Deserialize)]
+struct TreeQuery {
+    #[serde(rename = "ref")]
+    reference: Option<String>,
+    #[serde(default)]
+    path: String,
+}
+
+async fn get_tree(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Query(query): Query<TreeQuery>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let entries = state
+        .forge
+        .list_tree(
+            &member,
+            &owner,
+            &name,
+            query.reference.as_deref(),
+            &query.path,
+        )
+        .map_err(store_error)?;
+    Ok(Json(json!({ "entries": entries })))
+}
+
+#[derive(Deserialize)]
+struct FileQuery {
+    #[serde(rename = "ref")]
+    reference: Option<String>,
+    path: String,
+}
+
+async fn get_file(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Query(query): Query<FileQuery>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let file = state
+        .forge
+        .read_file(
+            &member,
+            &owner,
+            &name,
+            query.reference.as_deref(),
+            &query.path,
+        )
+        .map_err(store_error)?;
+    Ok(Json(serde_json::to_value(file).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Could not shape the file: {error}"),
+        )
+    })?))
+}
+
+async fn get_readme(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let readme = state
+        .forge
+        .readme(&member, &owner, &name)
+        .map_err(|error| {
+            if error == crate::forge::NO_SUCH_REPO {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::NOT_FOUND, error)
+            }
+        })?;
+    Ok(Json(serde_json::to_value(readme).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Could not shape the README: {error}"),
+        )
+    })?))
+}
+
+// --- real git smart-HTTP transport ---------------------------
+
+fn unauthenticated() -> Response {
+    let mut response =
+        api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted.").into_response();
+    response.headers_mut().insert(
+        header::WWW_AUTHENTICATE,
+        header::HeaderValue::from_static("Basic realm=\"Macksie Forge\""),
+    );
+    response
+}
+
+fn git_repo_name(raw: &str) -> String {
+    raw.strip_suffix(".git").unwrap_or(raw).to_string()
+}
+
+#[derive(Deserialize)]
+struct InfoRefsQuery {
+    service: Option<String>,
+}
+
+async fn git_info_refs(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, repo)): Path<(String, String)>,
+    Query(query): Query<InfoRefsQuery>,
+) -> Response {
+    let now = match now() {
+        Ok(now) => now,
+        Err(error) => return error.into_response(),
+    };
+    let member = match git_member(&state, &headers, now) {
+        Ok(member) => member,
+        Err(_) => return unauthenticated(),
+    };
+    let name = git_repo_name(&repo);
+    let service = query.service.unwrap_or_default();
+    let short = match service.as_str() {
+        "git-upload-pack" => "upload-pack",
+        "git-receive-pack" => "receive-pack",
+        _ => return api_error(StatusCode::BAD_REQUEST, "Unknown git service.").into_response(),
+    };
+    let record = match state.forge.get_repo(&member, &owner, &name) {
+        Ok(record) => record,
+        Err(error) => return store_error(error).into_response(),
+    };
+    if short == "receive-pack" && record.owner != member.to_lowercase() {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Only the owner may push to this repo.",
+        )
+        .into_response();
+    }
+    let dir = state.forge.repo_dir(&record.owner, &record.name);
+    let advertised =
+        tokio::task::spawn_blocking(move || git_stateless(&dir, short, true, &[])).await;
+    match advertised {
+        Ok(result) => match result {
+            Ok(refs) => {
+                let mut body = pkt_line(&format!("# service={service}\n"));
+                body.extend_from_slice(b"0000");
+                body.extend_from_slice(&refs);
+                Response::builder()
+                    .status(StatusCode::OK)
+                    .header(
+                        header::CONTENT_TYPE,
+                        format!("application/x-{service}-advertisement"),
+                    )
+                    .header(header::CACHE_CONTROL, "no-cache")
+                    .body(Body::from(body))
+                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+            }
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response(),
+        },
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("The git transport stalled: {error}"),
+        )
+        .into_response(),
+    }
+}
+
+async fn git_service(
+    state: Arc<AppState>,
+    headers: HeaderMap,
+    owner: String,
+    repo: String,
+    body: Bytes,
+    service: &'static str,
+    short: &'static str,
+) -> Response {
+    let now = match now() {
+        Ok(now) => now,
+        Err(error) => return error.into_response(),
+    };
+    let member = match git_member(&state, &headers, now) {
+        Ok(member) => member,
+        Err(_) => return unauthenticated(),
+    };
+    let name = git_repo_name(&repo);
+    let record = match state.forge.get_repo(&member, &owner, &name) {
+        Ok(record) => record,
+        Err(error) => return store_error(error).into_response(),
+    };
+    if short == "receive-pack" && record.owner != member.to_lowercase() {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Only the owner may push to this repo.",
+        )
+        .into_response();
+    }
+    let dir = state.forge.repo_dir(&record.owner, &record.name);
+    // The transport shells out to git; run it off the async
+    // worker so a slow push never stalls the router.
+    let result =
+        tokio::task::spawn_blocking(move || git_stateless(&dir, short, false, &body)).await;
+    match result {
+        Ok(Ok(bytes)) => Response::builder()
+            .status(StatusCode::OK)
+            .header(
+                header::CONTENT_TYPE,
+                format!("application/x-{service}-result"),
+            )
+            .header(header::CACHE_CONTROL, "no-cache")
+            .body(Body::from(bytes))
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+        Ok(Err(error)) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error).into_response(),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("The git transport stalled: {error}"),
+        )
+        .into_response(),
+    }
+}
+
+async fn git_upload_pack(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, repo)): Path<(String, String)>,
+    body: Bytes,
+) -> Response {
+    git_service(
+        state,
+        headers,
+        owner,
+        repo,
+        body,
+        "git-upload-pack",
+        "upload-pack",
+    )
+    .await
+}
+
+async fn git_receive_pack(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((owner, repo)): Path<(String, String)>,
+    body: Bytes,
+) -> Response {
+    git_service(
+        state,
+        headers,
+        owner,
+        repo,
+        body,
+        "git-receive-pack",
+        "receive-pack",
+    )
+    .await
+}

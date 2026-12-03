@@ -54,6 +54,7 @@ pub mod identity;
 pub mod identity_signer;
 pub mod iptv;
 pub mod ivy;
+pub mod forge;
 mod key_derivation;
 pub mod kin;
 pub mod melee;
