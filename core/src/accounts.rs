@@ -6211,4 +6211,83 @@ mod tests {
             Err(AccountsError::Rejected) | Err(AccountsError::Forbidden(_))
         ));
     }
+    #[test]
+    fn an_expired_activation_code_no_longer_opens_the_door() {
+        let (_dir, store) = temp_store();
+        let now = 1_200_000;
+        store.seed_account("dame", now).expect("seed");
+        let code = store.issue_code("dame", now).expect("code");
+        // One second before the 72-hour mark the code still redeems.
+        let ticket = store
+            .begin_activation("dame", &code, now + CODE_TTL_SECONDS - 1)
+            .expect("the code lives until its expiry");
+        drop(ticket);
+        // A fresh code, taken past its expiry, is refused — and at
+        // exactly the expiry instant too (validity is expires_at > now).
+        let code = store.issue_code("dame", now).expect("second code");
+        assert!(matches!(
+            store.begin_activation("dame", &code, now + CODE_TTL_SECONDS),
+            Err(AccountsError::Rejected)
+        ));
+        assert!(matches!(
+            store.begin_activation("dame", &code, now + CODE_TTL_SECONDS + 1),
+            Err(AccountsError::Rejected)
+        ));
+    }
+
+    #[test]
+    fn reissuing_a_code_retires_the_unconsumed_one() {
+        let (_dir, store) = temp_store();
+        let now = 1_300_000;
+        store.seed_account("dame", now).expect("seed");
+        let first = store.issue_code("dame", now).expect("first code");
+        let second = store.issue_code("dame", now).expect("second code");
+        assert_ne!(first, second);
+        // The retired code is refused; its replacement redeems.
+        assert!(matches!(
+            store.begin_activation("dame", &first, now),
+            Err(AccountsError::Rejected)
+        ));
+        assert!(store.begin_activation("dame", &second, now).is_ok());
+    }
+
+    #[test]
+    fn an_expired_activation_ticket_cannot_complete() {
+        let (_dir, store) = temp_store();
+        let now = 1_400_000;
+        store.seed_account("dame", now).expect("seed");
+        let code = store.issue_code("dame", now).expect("code");
+        let ticket = store.begin_activation("dame", &code, now).expect("ticket");
+        // The ticket lives fifteen minutes; at its expiry instant
+        // and beyond, completion is refused whole.
+        assert!(matches!(
+            store.complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "dame@example.com",
+                TEST_SPKI_B64,
+                None,
+                now + TICKET_TTL_SECONDS,
+            ),
+            Err(AccountsError::Rejected)
+        ));
+        assert!(matches!(
+            store.complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "dame@example.com",
+                TEST_SPKI_B64,
+                None,
+                now + TICKET_TTL_SECONDS + 60,
+            ),
+            Err(AccountsError::Rejected)
+        ));
+        // And the account never activated: the code-as-password road
+        // and a password login both stay shut.
+        assert!(matches!(
+            store.login("dame", "a long and winding passphrase", now),
+            Err(AccountsError::Rejected)
+        ));
+    }
+
 }

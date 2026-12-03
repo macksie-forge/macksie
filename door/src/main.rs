@@ -1789,4 +1789,163 @@ pvhEAhgbHmlf992qxeBrNmc7
         assert!(!is_hop_by_hop("authorization"));
         assert!(!is_hop_by_hop("content-type"));
     }
+    #[tokio::test]
+    async fn wire_frames_round_trip_through_the_length_prefixed_stream() {
+        // The JSON round-trips above pin the shape; this pins the
+        // wire itself: every variant written with write_frame comes
+        // back identical through read_frame, in order, and a clean
+        // end of stream reads as None, not an error.
+        let frames = vec![
+            Frame::Hello {
+                core_id: "person.example".to_string(),
+                credential: "hunter2".to_string(),
+                version: 2,
+            },
+            Frame::Welcome { version: 2 },
+            Frame::Error {
+                error: "no tunnel".to_string(),
+            },
+            Frame::Req {
+                id: 7,
+                method: "POST".to_string(),
+                path: "/api/v1/library/upload".to_string(),
+                headers: vec![("content-type".to_string(), "image/png".to_string())],
+                body_b64: "AAEC".to_string(),
+            },
+            Frame::Res {
+                id: 7,
+                status: 201,
+                headers: vec![],
+                body_b64: String::new(),
+            },
+            Frame::ReqBegin {
+                id: 8,
+                method: "PUT".to_string(),
+                path: "/api/v1/files/x".to_string(),
+                headers: vec![],
+            },
+            Frame::ResBegin {
+                id: 8,
+                status: 200,
+                headers: vec![],
+            },
+            Frame::Chunk {
+                id: 8,
+                data_b64: "e30=".to_string(),
+            },
+            Frame::ChunkEnd { id: 8 },
+            Frame::ChunkAbort { id: 9 },
+            Frame::Ping,
+            Frame::Pong,
+        ];
+        let mut wire: Vec<u8> = Vec::new();
+        for frame in &frames {
+            write_frame(&mut wire, frame).await.expect("write frame");
+        }
+        let mut reader: &[u8] = &wire;
+        for frame in &frames {
+            let back = read_frame(&mut reader)
+                .await
+                .expect("read frame")
+                .expect("a frame stands on the wire");
+            assert_eq!(&back, frame);
+        }
+        assert!(reader.is_empty(), "the whole stream was consumed");
+        let mut empty: &[u8] = &[];
+        assert!(
+            read_frame(&mut empty).await.expect("clean eof").is_none(),
+            "a clean end of stream is None, not an error"
+        );
+    }
+
+    #[tokio::test]
+    async fn read_frame_rejects_malformed_wire_bytes() {
+        // An oversized length prefix is refused before any body is
+        // read — a hostile prefix must not size an allocation.
+        let mut wire: Vec<u8> = Vec::new();
+        wire.extend_from_slice(&((MAX_FRAME as u32 + 1).to_be_bytes()));
+        let mut reader: &[u8] = &wire;
+        let error = read_frame(&mut reader).await.expect_err("oversized frame");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+
+        // Payloads that are not a frame at all: bad JSON, an unknown
+        // tag, a known tag with a missing field, and an empty frame.
+        for payload in [
+            &b"not json at all"[..],
+            &br#"{"t":"teleport"}"#[..],
+            &br#"{"t":"res","id":7}"#[..],
+            &br#"{"t":"chunkend"}"#[..],
+            &b""[..],
+        ] {
+            let mut wire: Vec<u8> = Vec::new();
+            wire.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+            wire.extend_from_slice(payload);
+            let mut reader: &[u8] = &wire;
+            let error = read_frame(&mut reader)
+                .await
+                .expect_err("malformed payload must refuse");
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "payload: {payload:?}");
+        }
+
+        // A truncated body: the prefix promises ten bytes, three
+        // arrive, then the stream ends — an error, never a frame.
+        let mut wire: Vec<u8> = Vec::new();
+        wire.extend_from_slice(&10u32.to_be_bytes());
+        wire.extend_from_slice(b"{\"t");
+        let mut reader: &[u8] = &wire;
+        assert!(read_frame(&mut reader).await.is_err());
+    }
+
+    #[test]
+    fn frame_ids_and_terminal_faces_cover_every_variant() {
+        let cases: [(Frame, Option<u64>, bool); 12] = [
+            (Frame::Hello { core_id: "c".into(), credential: "k".into(), version: 2 }, None, false),
+            (Frame::Welcome { version: 2 }, None, false),
+            (Frame::Error { error: "e".into() }, None, false),
+            (Frame::Req { id: 3, method: "GET".into(), path: "/".into(), headers: vec![], body_b64: String::new() }, Some(3), false),
+            (Frame::Res { id: 3, status: 200, headers: vec![], body_b64: String::new() }, Some(3), true),
+            (Frame::ReqBegin { id: 4, method: "GET".into(), path: "/".into(), headers: vec![] }, Some(4), false),
+            (Frame::ResBegin { id: 4, status: 200, headers: vec![] }, Some(4), false),
+            (Frame::Chunk { id: 4, data_b64: String::new() }, Some(4), false),
+            (Frame::ChunkEnd { id: 4 }, Some(4), true),
+            (Frame::ChunkAbort { id: 4 }, Some(4), true),
+            (Frame::Ping, None, false),
+            (Frame::Pong, None, false),
+        ];
+        for (frame, id, terminal) in cases {
+            assert_eq!(frame_request_id(&frame), id, "id of {frame:?}");
+            assert_eq!(frame_is_terminal(&frame), terminal, "terminal face of {frame:?}");
+        }
+    }
+
+    #[test]
+    fn hex_decode_round_trips_and_refuses_bad_shapes() {
+        assert_eq!(hex_decode("00ff10ab"), Some(vec![0x00, 0xff, 0x10, 0xab]));
+        assert_eq!(hex_decode("DEADbeef"), Some(vec![0xde, 0xad, 0xbe, 0xef]));
+        assert_eq!(hex_decode(""), Some(vec![]));
+        assert_eq!(hex_decode("abc"), None, "odd length");
+        assert_eq!(hex_decode("zz"), None, "not hex");
+        assert_eq!(hex_decode("0g"), None, "half hex");
+        // A malformed configured hash never matches a credential.
+        assert!(!credential_matches("anything", "not-hex-at-all"));
+        assert!(!credential_matches("anything", "abcd"));
+    }
+
+    #[test]
+    fn machine_address_edges_hold_their_shape() {
+        // An empty machine segment is no address at all.
+        assert_eq!(split_machine_address("/m//api"), None);
+        // The remainder keeps its case and its slashes whole; only
+        // the machine segment folds to lowercase.
+        assert_eq!(
+            split_machine_address("/m/AbC/API/V1/Health"),
+            Some(("abc".to_string(), "/API/V1/Health".to_string()))
+        );
+        // A trailing slash after the machine is the root remainder.
+        assert_eq!(
+            split_machine_address("/m/abc/"),
+            Some(("abc".to_string(), "/".to_string()))
+        );
+    }
+
 }
