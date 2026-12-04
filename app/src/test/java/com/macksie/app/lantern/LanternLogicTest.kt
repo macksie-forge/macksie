@@ -58,11 +58,11 @@ class LanternLogicTest {
     }
 
     @Test
-    fun proxyRoadNamesThatTheCoreProxyIsNotBuiltYet() {
+    fun proxyRoadIsOpenThroughTheCore() {
         val plan = LanternLogic.planOpen("https://example.org/public", torMode = false)
         val proxy = plan.steps.single { it.how == LanternLogic.How.PROXY }
-        assertFalse(proxy.available)
-        assertTrue(proxy.whyUnavailable!!.contains("not built into the Core yet"))
+        assertTrue(proxy.available)
+        assertNull(proxy.whyUnavailable)
     }
 
     @Test

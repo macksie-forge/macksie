@@ -28,7 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.rememberCoroutineScope
 import com.macksie.app.lantern.LanternLogic
+import com.macksie.app.lantern.LanternRepository
+import kotlinx.coroutines.launch
 import com.macksie.app.ui.theme.GoldPale
 
 /**
@@ -55,12 +58,15 @@ import com.macksie.app.ui.theme.GoldPale
  * plain words and opens nothing over a direct connection.
  */
 @Composable
-fun LanternScreen(onBack: () -> Unit) {
+fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null) {
     var input by remember { mutableStateOf("") }
     var torMode by remember { mutableStateOf(false) }
     var remoteOptIn by remember { mutableStateOf(false) }
     var plan by remember { mutableStateOf<LanternLogic.Plan?>(null) }
     var viewUrl by remember { mutableStateOf<String?>(null) }
+    var proxied by remember { mutableStateOf<LanternRepository.ProxiedPage?>(null) }
+    var proxyNote by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
@@ -88,6 +94,8 @@ fun LanternScreen(onBack: () -> Unit) {
             onClick = {
                 plan = LanternLogic.planOpen(input, torMode = torMode, remoteOptIn = remoteOptIn)
                 viewUrl = null
+                proxied = null
+                proxyNote = null
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("OPEN") }
@@ -100,7 +108,7 @@ fun LanternScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Switch(checked = torMode, onCheckedChange = { torMode = it; plan = null; viewUrl = null })
+            Switch(checked = torMode, onCheckedChange = { torMode = it; plan = null; viewUrl = null; proxied = null; proxyNote = null })
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
@@ -116,7 +124,27 @@ fun LanternScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
 
         val currentPlan = plan
-        if (viewUrl != null) {
+        val currentProxied = proxied
+        if (currentProxied != null) {
+            Text(
+                "Showing through the public-pages proxy: ${currentProxied.url} — carried by your Core as a public, signed-out page: nothing of your sign-in was sent, and the page set no cookies.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(onClick = { proxied = null }) { Text("CLOSE THIS VIEW") }
+            Spacer(Modifier.height(8.dp))
+            AndroidView(
+                factory = {
+                    WebView(context).apply {
+                        webViewClient = WebViewClient()
+                        settings.javaScriptEnabled = false
+                        CookieManager.getInstance().setAcceptCookie(false)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                    }
+                },
+                update = { it.loadDataWithBaseURL(currentProxied.url, currentProxied.body, "text/html", "utf-8", null) },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+        } else if (viewUrl != null) {
             Text("Showing: $viewUrl", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { viewUrl = null }) { Text("CLOSE THIS VIEW") }
             Spacer(Modifier.height(8.dp))
@@ -157,11 +185,25 @@ fun LanternScreen(onBack: () -> Unit) {
                         Text(step.whyUnavailable, style = MaterialTheme.typography.bodySmall)
                     } else if (step.url != null && (step.how == LanternLogic.How.NATIVE_WINDOW || step.how == LanternLogic.How.AHMIA)) {
                         OutlinedButton(onClick = { viewUrl = step.url }) { Text("OPEN THIS WAY") }
+                    } else if (step.url != null && step.how == LanternLogic.How.PROXY && proxyRepository != null) {
+                        OutlinedButton(onClick = {
+                            val target = step.url
+                            proxyNote = "Carrying that page through the public-pages proxy…"
+                            scope.launch {
+                                runCatching { proxyRepository.fetchPublicPage(target) }
+                                    .onSuccess { page -> proxied = page; proxyNote = null }
+                                    .onFailure { error -> proxyNote = error.message ?: "That page could not be carried through the proxy." }
+                            }
+                        }) { Text("OPEN THIS WAY") }
                     }
                 }
                 if (currentPlan.note != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(currentPlan.note, style = MaterialTheme.typography.bodySmall)
+                }
+                if (proxyNote != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(proxyNote!!, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
