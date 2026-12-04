@@ -560,6 +560,28 @@ mod tests {
     }
 
     #[test]
+    fn numeric_ip_spellings_refuse_as_written() {
+        // Run #5 lane E: the address parser normalises the
+        // inet_aton spellings (hex, bare decimal, octal, short
+        // forms) to the dotted address they mean, so the written
+        // check refuses them exactly like the dotted form — and
+        // a userinfo lookalike in front of a refused literal
+        // refuses too.
+        for raw in [
+            "http://0x7f000001/",
+            "http://2130706433/",
+            "http://0177.0.0.1/",
+            "http://127.1/",
+            "http://0x7f.1/",
+            "http://127.0.0.1./",
+            "http://example.org@127.0.0.1/",
+            "http://example.org@2130706433/",
+        ] {
+            assert!(check_proxy_target(&url(raw), false).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
     fn the_lab_loopback_allowance_opens_loopback_only() {
         assert!(check_proxy_target(&url("http://127.0.0.1:49152/public"), true).is_ok());
         // The allowance never widens to the private LAN.
@@ -904,6 +926,17 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_trailing_dot_localhost_refuses_at_resolution() {
+        // "localhost." slips past the written name check (it is
+        // not the literal word), so the resolved-address check
+        // is the door that refuses it (run #5 lane E).
+        let resolver = StubResolver::new(&[("localhost.", &["127.0.0.1"])]);
+        let result =
+            fetch_public_page_with_resolver("http://localhost.:9/public", false, &resolver).await;
+        assert!(result.is_err(), "trailing-dot localhost must refuse");
+    }
+
+    #[tokio::test]
     async fn a_redirect_chain_whose_second_hop_resolves_private_refuses() {
         let port = spawn_named_fixture().await;
         // Direct chain: hop 1 is the fixture (allowed name), its
@@ -939,3 +972,4 @@ mod tests {
         assert!(err.contains("own addresses"), "{err}");
     }
 }
+

@@ -1698,39 +1698,64 @@ fn strip_mp4(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
         Some(k) if matches!(k, b"ftyp" | b"styp" | b"free" | b"skip" | b"wide" | b"pnot" | b"mdat" | b"moov") => {}
         _ => return Err(VIDEO_REFUSAL.to_string()),
     }
-    let mut moov: Option<Mp4Box> = None;
+    // Every moov box is walked, not just the last one standing:
+    // a file carrying two moovs (a fast-start copy plus the
+    // original, say) must not keep a diary in the one the walk
+    // skipped (run #5 lane E).
+    let mut moovs: Vec<Mp4Box> = Vec::new();
     for b in &top {
         match &b.kind {
             b"udta" | b"meta" => mp4_free_box(&mut out, b),
             b"uuid" if out[b.payload..b.end].starts_with(&XMP_USERTYPE) => {
                 mp4_free_box(&mut out, b)
             }
-            b"moov" => moov = Some(*b),
+            b"moov" => moovs.push(*b),
             _ => {}
         }
     }
-    let moov = moov.ok_or_else(|| VIDEO_REFUSAL.to_string())?;
-    for b in mp4_boxes(&out, moov.payload, moov.end)? {
-        match &b.kind {
-            b"udta" | b"meta" => mp4_free_box(&mut out, &b),
-            b"mvhd" => mp4_zero_times(&mut out, &b)?,
-            b"trak" => {
-                for t in mp4_boxes(&out, b.payload, b.end)? {
-                    match &t.kind {
-                        b"udta" | b"meta" => mp4_free_box(&mut out, &t),
-                        b"tkhd" => mp4_zero_times(&mut out, &t)?,
-                        b"mdia" => {
-                            for m in mp4_boxes(&out, t.payload, t.end)? {
-                                if m.kind == *b"mdhd" {
-                                    mp4_zero_times(&mut out, &m)?;
+    if moovs.is_empty() {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    for moov in &moovs {
+        for b in mp4_boxes(&out, moov.payload, moov.end)? {
+            match &b.kind {
+                b"udta" | b"meta" => mp4_free_box(&mut out, &b),
+                b"uuid" if out[b.payload..b.end].starts_with(&XMP_USERTYPE) => {
+                    mp4_free_box(&mut out, &b)
+                }
+                b"mvhd" => mp4_zero_times(&mut out, &b)?,
+                b"trak" => {
+                    for t in mp4_boxes(&out, b.payload, b.end)? {
+                        match &t.kind {
+                            b"udta" | b"meta" => mp4_free_box(&mut out, &t),
+                            b"uuid" if out[t.payload..t.end]
+                                .starts_with(&XMP_USERTYPE) =>
+                            {
+                                mp4_free_box(&mut out, &t)
+                            }
+                            b"tkhd" => mp4_zero_times(&mut out, &t)?,
+                            b"mdia" => {
+                                for m in mp4_boxes(&out, t.payload, t.end)? {
+                                    match &m.kind {
+                                        b"mdhd" => mp4_zero_times(&mut out, &m)?,
+                                        b"udta" | b"meta" => {
+                                            mp4_free_box(&mut out, &m)
+                                        }
+                                        b"uuid" if out[m.payload..m.end]
+                                            .starts_with(&XMP_USERTYPE) =>
+                                        {
+                                            mp4_free_box(&mut out, &m)
+                                        }
+                                        _ => {}
+                                    }
                                 }
                             }
+                            _ => {}
                         }
-                        _ => {}
                     }
                 }
+                _ => {}
             }
-            _ => {}
         }
     }
     let outcome = if out[..] != bytes[..] {
@@ -2911,6 +2936,90 @@ mod tests {
         let (out, outcome) = strip_video_bytes("clip.ogv", ogg).expect("strip");
         assert_eq!(outcome, StripOutcome::NotApplicable);
         assert_eq!(out, ogg);
+    }
+
+    // ----- Run #5 lane E adversarial tests (hardening) -----
+
+    fn xmp_uuid_box(secret: &[u8]) -> Vec<u8> {
+        let mut payload = XMP_USERTYPE.to_vec();
+        payload.extend_from_slice(secret);
+        mp4_box(b"uuid", &payload)
+    }
+
+    #[test]
+    fn mp4_uuid_xmp_inside_moov_is_freed() {
+        let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let mvhd = mp4_box(b"mvhd", &vec![0u8; 100]);
+        let moov = mp4_box(b"moov", &[mvhd, xmp_uuid_box(b"SECRETXMP-DIARY")].concat());
+        let file = [ftyp, moov].concat();
+        let (out, _) = strip_video_bytes("clip.mp4", &file).expect("strip");
+        assert!(
+            !out.windows(9).any(|w| w == b"SECRETXMP"),
+            "XMP diary inside a moov-level uuid survived the strip"
+        );
+    }
+
+    #[test]
+    fn mp4_uuid_xmp_inside_trak_is_freed() {
+        let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let mvhd = mp4_box(b"mvhd", &vec![0u8; 100]);
+        let trak = mp4_box(b"trak", &xmp_uuid_box(b"SECRETXMP-DIARY"));
+        let moov = mp4_box(b"moov", &[mvhd, trak].concat());
+        let file = [ftyp, moov].concat();
+        let (out, _) = strip_video_bytes("clip.mp4", &file).expect("strip");
+        assert!(
+            !out.windows(9).any(|w| w == b"SECRETXMP"),
+            "XMP diary inside a trak-level uuid survived the strip"
+        );
+    }
+
+    #[test]
+    fn mp4_first_of_two_moov_boxes_is_stripped() {
+        let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let udta = mp4_box(b"udta", &mp4_box(b"loci", b"the secret pier"));
+        let moov1 = mp4_box(b"moov", &udta);
+        let mvhd = mp4_box(b"mvhd", &vec![0u8; 100]);
+        let moov2 = mp4_box(b"moov", &mvhd);
+        let file = [ftyp, moov1, moov2].concat();
+        let (out, _) = strip_video_bytes("clip.mp4", &file).expect("strip");
+        assert!(
+            !out.windows(6).any(|w| w == b"secret"),
+            "diary in the first of two moov boxes survived the strip"
+        );
+    }
+
+    #[test]
+    fn webm_tags_after_a_sized_cluster_are_voided() {
+        // Rebuild a WebM whose Tags stand AFTER a sized Cluster:
+        // the segment walk must still reach and void them.
+        let header = ebml_elem(
+            0x1A45_DFA3,
+            &[
+                ebml_uint(0x4286, 1, 1),
+                ebml_str(0x4282, "webm"),
+            ]
+            .concat(),
+        );
+        let mut block = vec![0x81u8, 0x00, 0x00, 0x80];
+        block.extend_from_slice(b"FRAMEDATA-xyz");
+        let cluster = ebml_elem(
+            0x1F43_B675,
+            &[ebml_uint(0xE7, 0, 1), ebml_elem(0xA3, &block)].concat(),
+        );
+        let simple = ebml_elem(
+            0x67C8,
+            &[ebml_str(0x45A3, "LOCATION"), ebml_str(0x4487, "+51.5007-0.1246/")].concat(),
+        );
+        let tag = ebml_elem(0x7373, &[ebml_elem(0x63C0, &[]), simple].concat());
+        let tags = ebml_elem(0x1254_C367, &tag);
+        let segment = ebml_elem(0x1853_8067, &[cluster, tags].concat());
+        let file = [header, segment].concat();
+        let (out, _) = strip_video_bytes("clip.webm", &file).expect("strip");
+        assert!(
+            !out.windows(8).any(|w| w == b"+51.5007"),
+            "Tags standing after a sized Cluster survived the strip"
+        );
+        assert!(out.windows(9).any(|w| w == b"FRAMEDATA"), "frame kept");
     }
 
     #[test]
