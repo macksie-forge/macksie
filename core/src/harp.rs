@@ -137,6 +137,37 @@ pub struct Queue {
     pub track_ids: Vec<String>,
 }
 
+/// A member's named playlist of music tracks (Run #4): the per-owner
+/// queue stays the always-on list; a playlist is a named, ordered list
+/// the member builds on purpose. Ownership is per member and every
+/// lookup is scoped to the owner, so another member's playlist is
+/// indistinguishable from one that does not exist.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Playlist {
+    pub playlist_id: String,
+    pub owner_identity: String,
+    pub name: String,
+    pub track_ids: Vec<String>,
+    pub created_at_unix: u64,
+    pub updated_at_unix: u64,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct PlaylistFile {
+    items: Vec<Playlist>,
+}
+
+/// The editable fields of a member's own track. `None` leaves a field
+/// as it stands; `value_block_id: Some(None)` clears the block.
+#[derive(Clone, Debug, Default)]
+pub struct TrackUpdate {
+    pub title: Option<String>,
+    pub audio_ref: Option<String>,
+    pub kind: Option<TrackKind>,
+    pub duration_seconds: Option<u32>,
+    pub value_block_id: Option<Option<String>>,
+}
+
 fn require_label(value: &str, label: &str, max_bytes: usize) -> AppResult<()> {
     if value.trim().is_empty() || value.len() > max_bytes {
         return Err(format!(
@@ -185,10 +216,12 @@ pub struct HarpStore {
     tracks_path: PathBuf,
     queues_path: PathBuf,
     podcasts_path: PathBuf,
+    playlists_path: PathBuf,
     downloads_dir: PathBuf,
     tracks: Mutex<Vec<SignedTrack>>,
     queues: Mutex<Vec<Queue>>,
     podcasts: Mutex<PodcastFile>,
+    playlists: Mutex<Vec<Playlist>>,
 }
 
 /// Opens Harp's two state files in the Core state directory, mirroring
@@ -213,16 +246,20 @@ impl HarpStore {
             .map(|parent| parent.to_path_buf())
             .unwrap_or_else(|| PathBuf::from("."));
         let podcasts_path = state_dir.join("harp_podcasts.json");
+        let playlists_path = state_dir.join("harp_playlists.json");
         let downloads_dir = state_dir.join("harp_downloads");
         let podcasts = load_json::<PodcastFile>(&podcasts_path)?;
+        let playlists = load_json::<PlaylistFile>(&playlists_path)?.items;
         Ok(Self {
             tracks_path,
             queues_path,
             podcasts_path,
+            playlists_path,
             downloads_dir,
             tracks: Mutex::new(tracks),
             queues: Mutex::new(queues),
             podcasts: Mutex::new(podcasts),
+            playlists: Mutex::new(playlists),
         })
     }
 
@@ -327,6 +364,316 @@ impl HarpStore {
                 owner_identity: owner_identity.to_string(),
                 track_ids: Vec::new(),
             }))
+    }
+
+    // -- Track delete / update (own tracks only) -------------------------
+
+    /// Update one of the creator's own tracks and re-sign it: every
+    /// editable field is inside the signed proof, so an edit without a
+    /// fresh signature would leave a track that no longer verifies.
+    /// A track owned by someone else answers exactly like a missing
+    /// track ("Track not found") — no oracle.
+    pub fn update_track(
+        &self,
+        track_id: &str,
+        creator_identity: &str,
+        update: TrackUpdate,
+        keys: &DeviceKeys,
+    ) -> AppResult<SignedTrack> {
+        let mut tracks = self
+            .tracks
+            .lock()
+            .map_err(|_| "Tracks lock failed".to_string())?;
+        let track = tracks
+            .iter_mut()
+            .find(|t| t.track_id == track_id && t.creator_identity == creator_identity)
+            .ok_or_else(|| "Track not found".to_string())?;
+        if let Some(title) = &update.title {
+            require_label(title, "Track title", MAX_TITLE_BYTES)?;
+            track.title = title.clone();
+        }
+        if let Some(audio_ref) = &update.audio_ref {
+            require_label(audio_ref, "Audio reference", MAX_AUDIO_REF_BYTES)?;
+            track.audio_ref = audio_ref.clone();
+        }
+        if let Some(kind) = update.kind {
+            track.kind = kind;
+        }
+        if let Some(duration_seconds) = update.duration_seconds {
+            if duration_seconds == 0 {
+                return Err("Track duration must be greater than zero seconds".to_string());
+            }
+            track.duration_seconds = duration_seconds;
+        }
+        if let Some(value_block_id) = update.value_block_id {
+            track.value_block_id = value_block_id;
+        }
+        track.signature = keys.sign_base64(&track.proof_bytes()?);
+        let updated = track.clone();
+        save_json(
+            &self.tracks_path,
+            &TrackFile {
+                items: tracks.clone(),
+            },
+        )?;
+        Ok(updated)
+    }
+
+    /// Delete one of the creator's own tracks, together with every
+    /// reference to it: queue entries, playlist entries, and the
+    /// member's playback state for that track. Another member's track
+    /// answers "Track not found", same as a missing one.
+    pub fn delete_track(&self, track_id: &str, creator_identity: &str) -> AppResult<()> {
+        {
+            let mut tracks = self
+                .tracks
+                .lock()
+                .map_err(|_| "Tracks lock failed".to_string())?;
+            let before = tracks.len();
+            tracks.retain(|t| {
+                !(t.track_id == track_id && t.creator_identity == creator_identity)
+            });
+            if tracks.len() == before {
+                return Err("Track not found".to_string());
+            }
+            save_json(
+                &self.tracks_path,
+                &TrackFile {
+                    items: tracks.clone(),
+                },
+            )?;
+        }
+        {
+            let mut queues = self
+                .queues
+                .lock()
+                .map_err(|_| "Queues lock failed".to_string())?;
+            for queue in queues.iter_mut() {
+                queue.track_ids.retain(|id| id != track_id);
+            }
+            save_json(
+                &self.queues_path,
+                &QueueFile {
+                    items: queues.clone(),
+                },
+            )?;
+        }
+        {
+            let mut playlists = self
+                .playlists
+                .lock()
+                .map_err(|_| "Playlists lock failed".to_string())?;
+            for playlist in playlists.iter_mut() {
+                playlist.track_ids.retain(|id| id != track_id);
+            }
+            save_json(
+                &self.playlists_path,
+                &PlaylistFile {
+                    items: playlists.clone(),
+                },
+            )?;
+        }
+        self.with_podcasts(|podcasts| {
+            podcasts
+                .playback
+                .retain(|state| state.episode_key != track_id);
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    // -- Named playlists ---------------------------------------------------
+
+    fn save_playlists(&self, playlists: &[Playlist]) -> AppResult<()> {
+        save_json(
+            &self.playlists_path,
+            &PlaylistFile {
+                items: playlists.to_vec(),
+            },
+        )
+    }
+
+    pub fn create_playlist(
+        &self,
+        owner_identity: &str,
+        name: &str,
+        now_unix: u64,
+    ) -> AppResult<Playlist> {
+        require_label(name, "Playlist name", MAX_TITLE_BYTES)?;
+        let playlist = Playlist {
+            playlist_id: Uuid::new_v4().to_string(),
+            owner_identity: owner_identity.to_string(),
+            name: name.to_string(),
+            track_ids: Vec::new(),
+            created_at_unix: now_unix,
+            updated_at_unix: now_unix,
+        };
+        let mut playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        playlists.push(playlist.clone());
+        self.save_playlists(&playlists)?;
+        Ok(playlist)
+    }
+
+    pub fn playlists_for(&self, owner_identity: &str) -> AppResult<Vec<Playlist>> {
+        let playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        Ok(playlists
+            .iter()
+            .filter(|p| p.owner_identity == owner_identity)
+            .cloned()
+            .collect())
+    }
+
+    /// One of the owner's own playlists; another member's playlist is
+    /// `None` here, exactly like a missing one.
+    pub fn playlist_for(
+        &self,
+        owner_identity: &str,
+        playlist_id: &str,
+    ) -> AppResult<Option<Playlist>> {
+        let playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        Ok(playlists
+            .iter()
+            .find(|p| p.owner_identity == owner_identity && p.playlist_id == playlist_id)
+            .cloned())
+    }
+
+    pub fn rename_playlist(
+        &self,
+        owner_identity: &str,
+        playlist_id: &str,
+        name: &str,
+        now_unix: u64,
+    ) -> AppResult<Playlist> {
+        require_label(name, "Playlist name", MAX_TITLE_BYTES)?;
+        let mut playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        let playlist = playlists
+            .iter_mut()
+            .find(|p| p.owner_identity == owner_identity && p.playlist_id == playlist_id)
+            .ok_or_else(|| "Playlist not found".to_string())?;
+        playlist.name = name.to_string();
+        playlist.updated_at_unix = now_unix;
+        let renamed = playlist.clone();
+        self.save_playlists(&playlists)?;
+        Ok(renamed)
+    }
+
+    pub fn delete_playlist(&self, owner_identity: &str, playlist_id: &str) -> AppResult<()> {
+        let mut playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        let before = playlists.len();
+        playlists.retain(|p| {
+            !(p.owner_identity == owner_identity && p.playlist_id == playlist_id)
+        });
+        if playlists.len() == before {
+            return Err("Playlist not found".to_string());
+        }
+        self.save_playlists(&playlists)?;
+        Ok(())
+    }
+
+    pub fn add_track_to_playlist(
+        &self,
+        owner_identity: &str,
+        playlist_id: &str,
+        track_id: &str,
+        now_unix: u64,
+    ) -> AppResult<Playlist> {
+        {
+            let tracks = self
+                .tracks
+                .lock()
+                .map_err(|_| "Tracks lock failed".to_string())?;
+            if !tracks.iter().any(|t| t.track_id == track_id) {
+                return Err("Track not found".to_string());
+            }
+        }
+        let mut playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        let playlist = playlists
+            .iter_mut()
+            .find(|p| p.owner_identity == owner_identity && p.playlist_id == playlist_id)
+            .ok_or_else(|| "Playlist not found".to_string())?;
+        playlist.track_ids.push(track_id.to_string());
+        playlist.updated_at_unix = now_unix;
+        let updated = playlist.clone();
+        self.save_playlists(&playlists)?;
+        Ok(updated)
+    }
+
+    pub fn remove_track_from_playlist(
+        &self,
+        owner_identity: &str,
+        playlist_id: &str,
+        track_id: &str,
+        now_unix: u64,
+    ) -> AppResult<Playlist> {
+        let mut playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        let playlist = playlists
+            .iter_mut()
+            .find(|p| p.owner_identity == owner_identity && p.playlist_id == playlist_id)
+            .ok_or_else(|| "Playlist not found".to_string())?;
+        if let Some(position) = playlist.track_ids.iter().position(|id| id == track_id) {
+            playlist.track_ids.remove(position);
+        } else {
+            return Err("Track not in playlist".to_string());
+        }
+        playlist.updated_at_unix = now_unix;
+        let updated = playlist.clone();
+        self.save_playlists(&playlists)?;
+        Ok(updated)
+    }
+
+    /// Replace a playlist's order. The new order must name exactly the
+    /// tracks the playlist already holds (a true reorder, duplicates
+    /// counted) — adding or removing tracks has its own roads.
+    pub fn reorder_playlist(
+        &self,
+        owner_identity: &str,
+        playlist_id: &str,
+        track_ids: Vec<String>,
+        now_unix: u64,
+    ) -> AppResult<Playlist> {
+        let mut playlists = self
+            .playlists
+            .lock()
+            .map_err(|_| "Playlists lock failed".to_string())?;
+        let playlist = playlists
+            .iter_mut()
+            .find(|p| p.owner_identity == owner_identity && p.playlist_id == playlist_id)
+            .ok_or_else(|| "Playlist not found".to_string())?;
+        let mut current = playlist.track_ids.clone();
+        let mut wanted = track_ids.clone();
+        current.sort();
+        wanted.sort();
+        if current != wanted {
+            return Err(
+                "A reorder must name exactly the tracks already in the playlist".to_string(),
+            );
+        }
+        playlist.track_ids = track_ids;
+        playlist.updated_at_unix = now_unix;
+        let updated = playlist.clone();
+        self.save_playlists(&playlists)?;
+        Ok(updated)
     }
 }
 
@@ -1480,6 +1827,245 @@ mod podcast_tests {
                 .expect("present")
                 .position_seconds,
             42
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Named playlists + track delete/update (Run #4, Lane 2)
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod playlist_tests {
+    use super::*;
+    use crate::crypto::load_or_create_device_keys;
+    use tempfile::tempdir;
+
+    fn store_with_tracks() -> (tempfile::TempDir, HarpStore, DeviceKeys, SignedTrack, SignedTrack) {
+        let directory = tempdir().expect("temporary directory");
+        let keys = load_or_create_device_keys(&directory.path().join("keys.json"))
+            .expect("device keys");
+        let store = HarpStore::load_from_paths(
+            directory.path().join("tracks.json"),
+            directory.path().join("queues.json"),
+        )
+        .expect("harp store");
+        let a = store
+            .create_track(
+                "Song A".into(),
+                "vault:a".into(),
+                TrackKind::Music,
+                100,
+                "knight.macksie.local",
+                None,
+                1_800_000_000,
+                &keys,
+            )
+            .expect("track a");
+        let b = store
+            .create_track(
+                "Song B".into(),
+                "vault:b".into(),
+                TrackKind::Music,
+                120,
+                "knight.macksie.local",
+                None,
+                1_800_000_001,
+                &keys,
+            )
+            .expect("track b");
+        (directory, store, keys, a, b)
+    }
+
+    #[test]
+    fn playlists_create_list_rename_delete_and_persist() {
+        let (directory, store, _keys, a, b) = store_with_tracks();
+        let playlist = store
+            .create_playlist("knight.macksie.local", "Evening", 10)
+            .expect("create playlist");
+        store
+            .add_track_to_playlist("knight.macksie.local", &playlist.playlist_id, &a.track_id, 11)
+            .expect("add a");
+        let with_both = store
+            .add_track_to_playlist("knight.macksie.local", &playlist.playlist_id, &b.track_id, 12)
+            .expect("add b");
+        assert_eq!(with_both.track_ids, vec![a.track_id.clone(), b.track_id.clone()]);
+
+        let reordered = store
+            .reorder_playlist(
+                "knight.macksie.local",
+                &playlist.playlist_id,
+                vec![b.track_id.clone(), a.track_id.clone()],
+                13,
+            )
+            .expect("reorder");
+        assert_eq!(reordered.track_ids, vec![b.track_id.clone(), a.track_id.clone()]);
+        assert!(store
+            .reorder_playlist(
+                "knight.macksie.local",
+                &playlist.playlist_id,
+                vec![a.track_id.clone()],
+                13,
+            )
+            .is_err());
+
+        let removed = store
+            .remove_track_from_playlist("knight.macksie.local", &playlist.playlist_id, &b.track_id, 14)
+            .expect("remove b");
+        assert_eq!(removed.track_ids, vec![a.track_id.clone()]);
+
+        let renamed = store
+            .rename_playlist("knight.macksie.local", &playlist.playlist_id, "Night", 15)
+            .expect("rename");
+        assert_eq!(renamed.name, "Night");
+        assert_eq!(
+            store.playlists_for("knight.macksie.local").expect("list").len(),
+            1
+        );
+
+        let tracks_path = directory.path().join("tracks.json");
+        let queues_path = directory.path().join("queues.json");
+        let reloaded = HarpStore::load_from_paths(tracks_path, queues_path).expect("reload");
+        assert_eq!(
+            reloaded
+                .playlist_for("knight.macksie.local", &playlist.playlist_id)
+                .expect("get")
+                .expect("present")
+                .name,
+            "Night"
+        );
+
+        store
+            .delete_playlist("knight.macksie.local", &playlist.playlist_id)
+            .expect("delete playlist");
+        assert!(store
+            .playlists_for("knight.macksie.local")
+            .expect("list")
+            .is_empty());
+    }
+
+    #[test]
+    fn playlists_are_invisible_to_other_members() {
+        let (_dir, store, _keys, a, _b) = store_with_tracks();
+        let playlist = store
+            .create_playlist("knight.macksie.local", "Mine", 10)
+            .expect("create");
+        let other = "someone-else.macksie.local";
+        assert!(store.playlists_for(other).expect("list").is_empty());
+        assert!(store
+            .playlist_for(other, &playlist.playlist_id)
+            .expect("get")
+            .is_none());
+        assert_eq!(
+            store
+                .rename_playlist(other, &playlist.playlist_id, "Stolen", 11)
+                .expect_err("rename by other must fail"),
+            "Playlist not found"
+        );
+        assert_eq!(
+            store
+                .delete_playlist(other, &playlist.playlist_id)
+                .expect_err("delete by other must fail"),
+            "Playlist not found"
+        );
+        assert_eq!(
+            store
+                .add_track_to_playlist(other, &playlist.playlist_id, &a.track_id, 11)
+                .expect_err("add by other must fail"),
+            "Playlist not found"
+        );
+        assert_eq!(
+            store
+                .add_track_to_playlist(
+                    "knight.macksie.local",
+                    &playlist.playlist_id,
+                    "no-such-track",
+                    11,
+                )
+                .expect_err("unknown track must fail"),
+            "Track not found"
+        );
+    }
+
+    #[test]
+    fn track_update_resigns_and_delete_cleans_every_reference() {
+        let (_dir, store, keys, a, _b) = store_with_tracks();
+        let updated = store
+            .update_track(
+                &a.track_id,
+                "knight.macksie.local",
+                TrackUpdate {
+                    title: Some("Song A (remaster)".into()),
+                    duration_seconds: Some(101),
+                    ..Default::default()
+                },
+                &keys,
+            )
+            .expect("update");
+        assert_eq!(updated.title, "Song A (remaster)");
+        updated
+            .verify(&keys.public_key_base64())
+            .expect("updated track still verifies");
+        assert_eq!(
+            store
+                .update_track(
+                    &a.track_id,
+                    "someone-else.macksie.local",
+                    TrackUpdate {
+                        title: Some("Hijack".into()),
+                        ..Default::default()
+                    },
+                    &keys,
+                )
+                .expect_err("update by other must fail"),
+            "Track not found"
+        );
+
+        store
+            .append_to_queue("knight.macksie.local", &a.track_id)
+            .expect("queue a");
+        let playlist = store
+            .create_playlist("knight.macksie.local", "P", 20)
+            .expect("playlist");
+        store
+            .add_track_to_playlist("knight.macksie.local", &playlist.playlist_id, &a.track_id, 21)
+            .expect("playlist add");
+        store
+            .set_playback(PlaybackState {
+                owner_identity: "knight.macksie.local".into(),
+                episode_key: a.track_id.clone(),
+                position_seconds: 30,
+                duration_seconds: 100,
+                finished: false,
+                speed_milli: 1000,
+                updated_at_unix: 22,
+            })
+            .expect("playback");
+
+        store
+            .delete_track(&a.track_id, "knight.macksie.local")
+            .expect("delete");
+        assert_eq!(store.list_tracks().expect("list").len(), 1);
+        assert!(store
+            .queue_for("knight.macksie.local")
+            .expect("queue")
+            .track_ids
+            .is_empty());
+        assert!(store
+            .playlist_for("knight.macksie.local", &playlist.playlist_id)
+            .expect("get")
+            .expect("present")
+            .track_ids
+            .is_empty());
+        assert!(store
+            .playback_for("knight.macksie.local", &a.track_id)
+            .expect("playback get")
+            .is_none());
+        assert_eq!(
+            store
+                .delete_track(&a.track_id, "knight.macksie.local")
+                .expect_err("second delete must fail"),
+            "Track not found"
         );
     }
 }
