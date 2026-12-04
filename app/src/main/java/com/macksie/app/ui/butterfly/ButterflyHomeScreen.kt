@@ -840,6 +840,19 @@ fun ButterflyHomeScreen() {
     // off the All-Apps space (30) below — the drawer of apps is
     // where a browser belongs on the grid — and its room is a
     // separate window that carries no Macksie sign-in of its own.
+    // Harp (Run #4, Lane 2): the member's own music and podcasts,
+    // wired to the Core's Harp — it stands beside the public Harp
+    // room (the Table's sounding stones), which keeps its own door.
+    var atHarp by remember { mutableStateOf(false) }
+    if (atHarp) {
+        com.macksie.app.ui.harp.HarpScreen(
+            repository = app.harpRepository,
+            playerHost = app.playerHost,
+            onBack = { atHarp = false },
+        )
+        return
+    }
+
     var atLantern by remember { mutableStateOf(false) }
     if (atLantern) {
         com.macksie.app.ui.lantern.LanternScreen(
@@ -1644,6 +1657,8 @@ fun ButterflyHomeScreen() {
                         )
                     } else {
                         Button(onClick = { atRoom = PublicRoom.HARP }) { Text("♫ THE HARP") }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { atHarp = true }) { Text("♫ HARP — YOUR MUSIC & PODCASTS") }
                     }
                 }
                 if (module == 9) {

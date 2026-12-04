@@ -115,6 +115,12 @@ class MacksieApp : Application() {
     lateinit var ivyRepository: com.macksie.app.ivy.IvyRepository
         private set
 
+    /** Harp's road home (Run #4, Lane 2): music and podcasts
+     *  against the member's own Core — search, saved shows,
+     *  downloads, the shared playback state, and named playlists. */
+    lateinit var harpRepository: com.macksie.app.harp.HarpRepository
+        private set
+
     /** The Channels' road to the entrance's gate (iptv.js), and
      *  the member's Channels keeping (device file + their own
      *  Core's mirror). The codes themselves rest only in the
@@ -469,6 +475,10 @@ class MacksieApp : Application() {
             BuildConfig.MACKSIE_API_BASE_URL,
         )
         ivyRepository = com.macksie.app.ivy.IvyRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        harpRepository = com.macksie.app.harp.HarpRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )
