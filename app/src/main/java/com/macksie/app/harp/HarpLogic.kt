@@ -1,5 +1,8 @@
 package com.macksie.app.harp
 
+import org.json.JSONObject
+import java.net.URLEncoder
+
 /**
  * Harp's pure heart (Run #4, Lane 2): the small rules the screen and
  * the repository share with the desktop HarpPage, kept free of
@@ -76,6 +79,68 @@ object HarpLogic {
         copy.add(target, item)
         return copy
     }
+
+    /** The Core's own limit for a track title: 1 to 256 bytes
+     *  (core/src/harp.rs, MAX_TITLE_BYTES) — bytes, not letters, so
+     *  a title in wide letters fills up sooner. */
+    const val MAX_TRACK_TITLE_BYTES: Int = 256
+
+    /** A track title cleaned the way the edit road sends it, or null
+     *  when the Core would refuse it: blank, or over its byte limit.
+     *  The screen checks first and says so in words instead of
+     *  sending a doomed ask. */
+    fun cleanedTrackTitle(raw: String): String? {
+        val title = raw.trim()
+        if (title.isEmpty()) return null
+        if (title.toByteArray(Charsets.UTF_8).size > MAX_TRACK_TITLE_BYTES) return null
+        return title
+    }
+
+    /** The PATCH body for a track edit: only the field being changed
+     *  rides along — a field left out is one the Core leaves as it
+     *  stands. The app edits the title. The Core's road also accepts
+     *  audio_ref, kind and duration_seconds, but those are facts
+     *  about the audio file, not words a member renames, and it
+     *  carries no artist or album at all, so they stay out. */
+    fun buildUpdateTrackBody(title: String): JSONObject =
+        JSONObject().put("title", title.trim())
+
+    /** One track's own road on the Core, its id encoded the way the
+     *  repository encodes every id it sends. */
+    fun trackPath(trackId: String): String =
+        "/api/v1/harp/tracks/${URLEncoder.encode(trackId, "UTF-8")}"
+
+    /** The shelf after a rename: the Core's re-signed answer stands
+     *  exactly where the old track stood, and every other track is
+     *  untouched. A track that is not on the shelf changes nothing. */
+    fun withRenamedTrack(tracks: List<HarpTrack>, updated: HarpTrack): List<HarpTrack> =
+        tracks.map { if (it.trackId == updated.trackId) updated else it }
+
+    /** The playlists after a rename: a playlist holding the track
+     *  shows its new title in the same place in its order; a
+     *  playlist without it is returned as it stands. */
+    fun withRenamedTrackInPlaylists(
+        playlists: List<HarpPlaylist>,
+        updated: HarpTrack,
+    ): List<HarpPlaylist> =
+        playlists.map { playlist ->
+            if (playlist.tracks.any { it.trackId == updated.trackId }) {
+                playlist.copy(tracks = withRenamedTrack(playlist.tracks, updated))
+            } else {
+                playlist
+            }
+        }
+
+    /** The now-playing title after a rename: it follows the rename
+     *  only when the renamed track is the one playing now. Music
+     *  plays under its track id; a podcast plays under its episode
+     *  key, which never equals a track id, so it is never renamed. */
+    fun renamedPlayingTitle(
+        playingKey: String?,
+        playingTitle: String?,
+        updated: HarpTrack,
+    ): String? =
+        if (playingKey != null && playingKey == updated.trackId) updated.title else playingTitle
 
     /** The Vault file id a music track points at, or null when the
      *  track points somewhere else (the desktop says the same: open
