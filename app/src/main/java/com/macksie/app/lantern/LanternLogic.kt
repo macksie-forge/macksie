@@ -164,8 +164,7 @@ object LanternLogic {
         if (iframeAllowed) steps += Step(How.IFRAME, "Show embedded", url)
         val authenticated = looksAuthenticated(url)
         if (!authenticated) {
-            steps += Step(How.PROXY, "Open through the public-pages proxy", url, available = false,
-                whyUnavailable = "The public-pages proxy is not built into the Core yet — this road is named in the ranking, not open yet.")
+            steps += Step(How.PROXY, "Open through the public-pages proxy", url)
         }
         return Plan(
             steps, How.NATIVE_WINDOW,

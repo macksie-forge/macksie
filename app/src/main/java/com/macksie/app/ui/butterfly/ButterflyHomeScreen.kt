@@ -842,7 +842,10 @@ fun ButterflyHomeScreen() {
     // separate window that carries no Macksie sign-in of its own.
     var atLantern by remember { mutableStateOf(false) }
     if (atLantern) {
-        com.macksie.app.ui.lantern.LanternScreen(onBack = { atLantern = false })
+        com.macksie.app.ui.lantern.LanternScreen(
+            onBack = { atLantern = false },
+            proxyRepository = remember { com.macksie.app.lantern.LanternRepository(app.sessionManager) },
+        )
         return
     }
 
