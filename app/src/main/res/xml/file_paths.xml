@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider paths (Run #4, Lane 3): the ONLY thing this
+     provider shares is the app's cache, where the Ivy creation
+     panel stages picked videos and where the system camera app
+     writes a freshly filmed clip (handed a content:// address
+     for exactly that one file). Nothing outside cache/ is
+     reachable through it. -->
+<paths>
+    <cache-path name="cache" path="." />
+</paths>
