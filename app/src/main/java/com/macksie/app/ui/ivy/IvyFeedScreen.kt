@@ -1,8 +1,11 @@
 package com.macksie.app.ui.ivy
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,7 +52,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
 import androidx.media3.ui.PlayerView
+import com.macksie.app.ivy.IvyCapture
 import com.macksie.app.ivy.IvyClip
 import com.macksie.app.ivy.IvyComment
 import com.macksie.app.ivy.IvyCreatorPage
@@ -89,9 +94,11 @@ import java.net.URL
  * and a tap pauses. (The desktop face mutes until first
  * interaction instead — its own platform's rule, noted there.)
  *
- * Creation picks a video from the device — in-app camera capture
- * is NOT built in this run and is reported as the gap it is; the
- * picker is the honest road in.
+ * Creation picks a video from the device or films a new one:
+ * the system camera app does the filming (Run #4, Lane 3) and
+ * the captured clip joins the very same creation road as a
+ * picked one. The filming itself is proven only on a real
+ * phone — no camera stands in the lab.
  */
 @Composable
 fun IvyFeedScreen(
@@ -574,10 +581,12 @@ private fun IvyCreatorPanel(
     }
 }
 
-/** Creation: pick a video from the device, give it a caption, pick
- *  a cover frame if you like, choose who may see it, and — for a
- *  public clip — speak the rights attestation. No camera recorder
- *  stands here in this run; the device picker is the road in. */
+/** Creation: pick a video from the device or film a new one with
+ *  the phone's camera app, give it a caption, pick a cover frame
+ *  if you like, choose who may see it, and — for a public clip —
+ *  speak the rights attestation. A filmed clip walks the exact
+ *  same road as a picked one; capture is no shortcut around the
+ *  audience choice, the attestation, or the upload guards. */
 @Composable
 private fun IvyCreatePanel(
     repository: IvyRepository,
@@ -597,6 +606,33 @@ private fun IvyCreatePanel(
     var attested by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    // The file the camera app is currently filming into, between
+    // the launch and the result. Null whenever no filming stands.
+    var pendingCapture by remember { mutableStateOf<File?>(null) }
+
+    /** Bring a video file — picked or freshly filmed — into the
+     *  panel's hand: measure it, then let it stand as the clip.
+     *  Both roads in meet here, so a captured clip is shaped,
+     *  checked, and uploaded exactly as a picked one is. */
+    fun adoptVideo(file: File, name: String, setSource: (MediaMetadataRetriever) -> Unit) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            setSource(retriever)
+            durationSec = (retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_DURATION,
+            )?.toLongOrNull() ?: 0L) / 1000
+            width = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH,
+            )?.toIntOrNull() ?: 0
+            height = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
+            )?.toIntOrNull() ?: 0
+        } finally {
+            retriever.release()
+        }
+        videoFile = file
+        videoName = name
+    }
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
@@ -612,23 +648,65 @@ private fun IvyCreatePanel(
                     } ?: throw IllegalStateException("That video could not be read.")
                     target
                 }
-                val retriever = MediaMetadataRetriever()
-                retriever.setDataSource(context, uri)
-                durationSec = (retriever.extractMetadata(
-                    MediaMetadataRetriever.METADATA_KEY_DURATION,
-                )?.toLongOrNull() ?: 0L) / 1000
-                width = retriever.extractMetadata(
-                    MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH,
-                )?.toIntOrNull() ?: 0
-                height = retriever.extractMetadata(
-                    MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
-                )?.toIntOrNull() ?: 0
-                retriever.release()
-                videoFile = file
-                videoName = name
+                adoptVideo(file, name) { it.setDataSource(context, uri) }
             }.onFailure { note = it.message ?: "That video could not be read." }
         }
     }
+    // Filming: the system camera app does the work and writes
+    // into the pending capture file. Its result is read by
+    // IvyCapture — success with real bytes joins creation here;
+    // a cancellation or an empty return earns its plain words
+    // and leaves nothing standing.
+    val cameraCapture = rememberLauncherForActivityResult(
+        ActivityResultContracts.CaptureVideo(),
+    ) { success: Boolean ->
+        val target = pendingCapture
+        pendingCapture = null
+        val outcome = IvyCapture.outcome(
+            resultOk = success,
+            fileName = target?.name,
+            fileBytes = target?.length() ?: 0L,
+        )
+        when (outcome) {
+            is IvyCapture.Outcome.Ready -> {
+                val file = target!!
+                runCatching {
+                    adoptVideo(file, file.name) { it.setDataSource(file.absolutePath) }
+                    note = null
+                }.onFailure { note = it.message ?: "That video could not be read." }
+            }
+            else -> {
+                // No clip stands: the shell file, if the camera
+                // left one, goes away with the attempt.
+                target?.delete()
+                note = IvyCapture.noteFor(outcome)
+            }
+        }
+    }
+
+    /** Open the camera to film a new clip. When no camera app on
+     *  this device answers the filming ask, the panel says so in
+     *  plain words instead of opening nothing. */
+    fun launchCamera() {
+        if (Intent(MediaStore.ACTION_VIDEO_CAPTURE)
+                .resolveActivity(context.packageManager) == null
+        ) {
+            note = IvyCapture.noteFor(IvyCapture.noCamera())
+            return
+        }
+        val target = File(context.cacheDir, IvyCapture.fileName(System.currentTimeMillis()))
+        val uri = FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", target,
+        )
+        pendingCapture = target
+        try {
+            cameraCapture.launch(uri)
+        } catch (e: ActivityNotFoundException) {
+            pendingCapture = null
+            note = IvyCapture.noteFor(IvyCapture.noCamera())
+        }
+    }
+
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
@@ -651,13 +729,18 @@ private fun IvyCreatePanel(
         TextButton(onClick = onCancel) { Text("‹ Back to the feed") }
         Text("Add a clip", style = MaterialTheme.typography.headlineSmall, color = GoldBright)
         Text(
-            "Pick a video from this device. (Filming a new clip inside the app is not built yet — the picker is the road in.)",
+            "Pick a video from this device, or film a new one — the phone's camera app does the filming, and the clip lands here on the same road in.",
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        Button(onClick = { videoPicker.launch("video/*") }) {
-            Text(videoName ?: "Pick a video")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { videoPicker.launch("video/*") }) {
+                Text(videoName ?: "Pick a video")
+            }
+            OutlinedButton(onClick = { launchCamera() }) {
+                Text("Film a clip")
+            }
         }
         if (videoFile != null) {
             Text(

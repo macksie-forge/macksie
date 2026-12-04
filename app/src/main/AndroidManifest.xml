@@ -71,6 +71,13 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Ivy capture (Run #4, Lane 3): the creation panel asks
+             whether a camera app can film a clip before it offers
+             the filming hand; package visibility needs the ask
+             declared. This grants nothing by itself. -->
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
     </queries>
 
     <!-- Widget hosting (launcher Slice D): the declaration the
@@ -118,6 +125,23 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Ivy capture's file hand (Run #4, Lane 3): the system
+             camera app writes a freshly filmed clip into the
+             app's cache through this provider, addressed by the
+             one content:// URI the panel hands it for that file.
+             Not exported; grants are per-URI and die with the
+             camera result. Paths: res/xml/file_paths.xml
+             (cache only). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- The wake ear: holds the member's ntfy subscription
              while the ear is open. Not exported; nothing else
