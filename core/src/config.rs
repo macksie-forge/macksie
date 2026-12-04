@@ -64,6 +64,14 @@ pub struct CoreConfig {
     #[serde(default)]
     pub podcast_index_credentials_path: Option<String>,
 
+    /// Lab-only allowance for Lantern's public-pages proxy: permit
+    /// loopback IP literals as proxy targets, so tests can stand up
+    /// a local fixture page. Off by default; a real Core refuses
+    /// loopback, private, and own-node addresses as proxy targets,
+    /// and this flag never widens to private LAN addresses.
+    #[serde(default)]
+    pub lantern_proxy_allow_loopback: bool,
+
     /// Whether the door tunnel connection is wrapped in TLS, with
     /// the relay's certificate verified against the system roots
     /// under the host name in `door_address`. Required whenever the
@@ -394,6 +402,7 @@ impl Default for CoreConfig {
             door_address: None,
             door_credential_path: None,
             podcast_index_credentials_path: None,
+            lantern_proxy_allow_loopback: false,
             door_tls: false,
             play_library_root: None,
             mesh_enabled: default_mesh_enabled(),

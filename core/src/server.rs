@@ -98,6 +98,8 @@ pub(crate) struct AppState {
     pub(crate) sanctuary: crate::sanctuary::SanctuaryStore,
     pub(crate) harp: HarpStore,
     pub(crate) podcast_index_credentials_path: Option<String>,
+    /// Lantern proxy lab allowance, from  (see lantern.rs).
+    pub(crate) lantern_proxy_allow_loopback: bool,
     pub(crate) patronage: crate::patronage::PatronageStore,
     pub(crate) treasury: crate::value::ValueStore,
     pub(crate) herald: HeraldStore,
@@ -694,6 +696,7 @@ pub async fn bind(
         sanctuary,
         harp,
         podcast_index_credentials_path: config.podcast_index_credentials_path.clone(),
+        lantern_proxy_allow_loopback: config.lantern_proxy_allow_loopback,
         treasury,
         patronage,
         herald,
@@ -1104,6 +1107,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::mail::router(state.clone()))
         .merge(routes::table::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
+        .merge(routes::lantern::router(state.clone()))
         .merge(routes::forge::router(state.clone()))
         .merge(routes::governance::router(state.clone()))
         .merge(routes::guild::router(state.clone()))
@@ -1539,6 +1543,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/ivy/follows"
     ) || path.starts_with("/api/v1/bridge/")
         || path.starts_with("/api/v1/ivy/follows/")
+        // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
+        || path == "/api/v1/lantern/proxy"
         || path.starts_with("/api/v1/ivy/creators/")
         // Ivy's member roads under a clip (comments, the Ten Marks,
         // publish, place) carry the member session, resolved in the
@@ -2022,6 +2028,7 @@ mod tests {
             )
             .expect("test harp store"),
             podcast_index_credentials_path: None,
+            lantern_proxy_allow_loopback: false,
             patronage: crate::patronage::PatronageStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-patronage-test-{suffix}.json")),
             ).expect("test Patronage store"),
