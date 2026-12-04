@@ -190,7 +190,7 @@ function planOpen(raw, opts = {}) {
   }
   const authenticated = looksAuthenticated(u);
   if (!authenticated) {
-    steps.push({ how: "proxy", label: "Open through the public-pages proxy", url, available: false, whyUnavailable: "The public-pages proxy is not built into the Core yet — this road is named in the ranking, not open yet." });
+    steps.push({ how: "proxy", label: "Open through the public-pages proxy", url, available: true });
   }
   return {
     input,

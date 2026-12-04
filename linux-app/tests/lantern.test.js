@@ -53,12 +53,12 @@ test("a signed-in-looking page is never offered the proxy", () => {
   }
 });
 
-test("the proxy road, when offered, names that the Core proxy is not built yet", () => {
+test("the proxy road, when offered, is open — the Core proxy road is built", () => {
   const plan = Lantern.planOpen("https://example.org/public", {});
   const proxy = plan.steps.find((s) => s.how === "proxy");
   assert.ok(proxy);
-  assert.equal(proxy.available, false);
-  assert.match(proxy.whyUnavailable, /not built into the Core yet/);
+  assert.equal(proxy.available, true);
+  assert.equal(proxy.whyUnavailable, undefined);
 });
 
 test(".onion refuses outside Tor mode", () => {

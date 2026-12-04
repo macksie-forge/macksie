@@ -33,6 +33,7 @@ pub mod guild;
 pub mod herald;
 pub mod harp;
 pub mod ivy;
+pub mod lantern;
 pub mod forge;
 pub mod kin;
 pub mod location;

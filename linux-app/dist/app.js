@@ -7217,7 +7217,7 @@ function bindArrangeFace() {
  * Tor window says so in plain words (LanternLib.TOR_HONESTY)
  * and never falls back to a direct connection.
  */
-let lanternState = { input: "", torMode: false, remoteOptIn: false, plan: null, viewUrl: "", note: "", noteTone: "", loading: false, failed: false, error: null };
+let lanternState = { input: "", torMode: false, remoteOptIn: false, plan: null, viewUrl: "", proxied: null, note: "", noteTone: "", loading: false, failed: false, error: null };
 
 function renderLanternFace() {
   const plan = lanternState.plan;
@@ -7246,6 +7246,9 @@ function renderLanternFace() {
   const view = lanternState.viewUrl
     ? `<h2 class="section-title">Showing here</h2><p class="hint">${escapeHtml(lanternState.viewUrl)} — <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door. The way out is always this page's own back road: the butterfly home stands one tap up, as everywhere.</p><iframe class="ward-frame" title="Lantern view" src="${escapeHtml(lanternState.viewUrl)}"></iframe>`
     : "";
+  const proxiedView = lanternState.proxied
+    ? `<h2 class="section-title">Showing here — through the public-pages proxy</h2><p class="hint">${escapeHtml(lanternState.proxied.url)} — carried by your Core as a public, signed-out page: nothing of your sign-in was sent, and the page set no cookies. <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door.</p><iframe class="ward-frame" title="Lantern proxied view" sandbox="" srcdoc="${escapeHtml(lanternState.proxied.body || "")}"></iframe>`
+    : "";
   const torBanner = lanternState.torMode ? `<p class="hint">${escapeHtml(LanternLib.TOR_HONESTY)}</p>` : "";
   return bbHead("Lantern", "The built-in browser.", "Lantern opens the web from inside Macksie. An address opens in its own window first; the other roads — a streamed browser only if you turn it on, a page shown here when it allows framing, and the public-pages proxy for public signed-out pages — stand in that order, in words, before you choose. Words instead of an address search Macksie itself: its spaces, apps, people, files and the Commons directory.", lanternState)
     + `<form id="lantern-form"><label class="module-search"><span>ADDRESS OR WORDS TO SEARCH</span><input id="lantern-box" type="search" autocomplete="off" placeholder="example.org — or words to search Macksie" value="${escapeHtml(lanternState.input)}" /></label>
@@ -7254,7 +7257,8 @@ function renderLanternFace() {
     + `<label class="hint"><input type="checkbox" id="lantern-remote" ${lanternState.remoteOptIn ? "checked" : ""} /> Allow the streamed remote browser as a road (off unless you turn it on).</label>`
     + torBanner
     + planHtml
-    + view;
+    + view
+    + proxiedView;
 }
 
 function bindLanternFace() {
@@ -7269,6 +7273,7 @@ function bindLanternFace() {
       iframeAllowed: null,
     });
     lanternState.viewUrl = "";
+    lanternState.proxied = null;
     const el = document.getElementById("page");
     if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
   });
@@ -7276,18 +7281,20 @@ function bindLanternFace() {
     lanternState.torMode = !!event.target.checked;
     lanternState.plan = null;
     lanternState.viewUrl = "";
+    lanternState.proxied = null;
     const el = document.getElementById("page");
     if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
   });
   document.getElementById("lantern-remote")?.addEventListener("change", (event) => {
     lanternState.remoteOptIn = !!event.target.checked;
   });
-  document.querySelector("[data-lantern-close-view]")?.addEventListener("click", (event) => {
+  document.querySelectorAll("[data-lantern-close-view]").forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault();
     lanternState.viewUrl = "";
+    lanternState.proxied = null;
     const el = document.getElementById("page");
     if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
-  });
+  }));
   document.querySelectorAll("[data-lantern-step]").forEach((btn) => btn.addEventListener("click", () => {
     const how = btn.getAttribute("data-lantern-step");
     const url = btn.getAttribute("data-lantern-url") || "";
@@ -7307,7 +7314,30 @@ function bindLanternFace() {
       if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
       return;
     }
-    // remote-stream, proxy, tor-onion, tor-clearnet: named roads
+    if (how === "proxy") {
+      // The Core's public-pages proxy road (Run #4): the Core
+      // checks the address again itself, sends nothing of the
+      // member's sign-in, and answers with the page or a
+      // plain-words refusal, which is shown where the member
+      // stands.
+      lanternState.note = "Carrying that page through the public-pages proxy…";
+      lanternState.noteTone = "";
+      apiPost("/lantern/proxy", { url }).then((page) => {
+        lanternState.proxied = page;
+        lanternState.note = "";
+        const el = document.getElementById("page");
+        if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      }).catch((error) => {
+        lanternState.note = String(error && error.message ? error.message : error);
+        lanternState.noteTone = "bad";
+        const el = document.getElementById("page");
+        if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      });
+      const el = document.getElementById("page");
+      if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      return;
+    }
+    // remote-stream, tor-onion, tor-clearnet: named roads
     // whose transport is not built — say so where the member
     // stands, never fake the opening.
     lanternState.note = how.startsWith("tor")
