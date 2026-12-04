@@ -29,7 +29,7 @@
 use crate::{
     harp::{
         CreatedEpisode, CreatedShow, DownloadRecord, DownloadState, EpisodeQueue, PlaybackState,
-        SavedShow, SignedTrack, TrackKind, render_podcast_feed,
+        Playlist, SavedShow, SignedTrack, TrackKind, TrackUpdate, render_podcast_feed,
     },
     podcast_index::{self, PodcastIndexCredentials},
     server::AppState,
@@ -40,7 +40,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, patch, post},
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -48,7 +48,33 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/harp/tracks", get(list_tracks).post(create_track))
+        .route(
+            "/api/v1/harp/tracks/{track_id}",
+            patch(update_track).delete(delete_track),
+        )
         .route("/api/v1/harp/queue", get(get_queue).post(append_to_queue))
+        .route(
+            "/api/v1/harp/playlists",
+            get(list_playlists).post(create_playlist),
+        )
+        .route(
+            "/api/v1/harp/playlists/{playlist_id}",
+            get(get_playlist)
+                .patch(rename_playlist)
+                .delete(delete_playlist),
+        )
+        .route(
+            "/api/v1/harp/playlists/{playlist_id}/tracks",
+            post(add_playlist_track),
+        )
+        .route(
+            "/api/v1/harp/playlists/{playlist_id}/tracks/{track_id}",
+            delete(remove_playlist_track),
+        )
+        .route(
+            "/api/v1/harp/playlists/{playlist_id}/order",
+            post(reorder_playlist),
+        )
         .route("/api/v1/harp/discover", get(search_podcasts))
         .route("/api/v1/harp/episodes", get(list_episodes))
         .route(
@@ -955,6 +981,259 @@ fn resolve_queue(
         tracks,
         unresolved_track_ids,
     }
+}
+
+// -- Track delete / update ------------------------------------------------
+
+#[derive(Deserialize)]
+struct UpdateTrackRequest {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    audio_ref: Option<String>,
+    #[serde(default)]
+    kind: Option<TrackKind>,
+    #[serde(default)]
+    duration_seconds: Option<u32>,
+    /// Present-and-null clears the value block; absent leaves it alone.
+    #[serde(default)]
+    value_block_id: Option<Option<String>>,
+}
+
+/// Edit one of this member's own tracks. The Core re-signs it, so the
+/// edited track still verifies. Another member's track — and a missing
+/// one — both answer 404, the house no-oracle shape.
+async fn update_track(
+    State(state): State<Arc<AppState>>,
+    Path(track_id): Path<String>,
+    Json(request): Json<UpdateTrackRequest>,
+) -> ApiResult<SignedTrack> {
+    state
+        .harp
+        .update_track(
+            &track_id,
+            &state.identity.identity,
+            TrackUpdate {
+                title: request.title,
+                audio_ref: request.audio_ref,
+                kind: request.kind,
+                duration_seconds: request.duration_seconds,
+                value_block_id: request.value_block_id,
+            },
+            &state.device_keys,
+        )
+        .map(Json)
+        .map_err(|error| {
+            if error == "Track not found" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })
+}
+
+/// Delete one of this member's own tracks, with its queue entries,
+/// playlist entries, and playback state (the store cleans all three).
+async fn delete_track(
+    State(state): State<Arc<AppState>>,
+    Path(track_id): Path<String>,
+) -> ApiResult<serde_json::Value> {
+    state
+        .harp
+        .delete_track(&track_id, &state.identity.identity)
+        .map(|_| Json(serde_json::json!({ "deleted": true })))
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+// -- Named playlists ---------------------------------------------------------
+
+/// A playlist plus its tracks resolved in order, the same honest shape
+/// as the queue view: a missing track is named, never silently dropped.
+#[derive(Serialize)]
+struct PlaylistView {
+    playlist_id: String,
+    owner_identity: String,
+    name: String,
+    track_ids: Vec<String>,
+    tracks: Vec<SignedTrack>,
+    unresolved_track_ids: Vec<String>,
+    created_at_unix: u64,
+    updated_at_unix: u64,
+}
+
+fn playlist_view(playlist: Playlist, catalog: &[SignedTrack]) -> PlaylistView {
+    let resolved = resolve_queue(
+        playlist.owner_identity.clone(),
+        playlist.track_ids.clone(),
+        catalog.to_vec(),
+    );
+    PlaylistView {
+        playlist_id: playlist.playlist_id,
+        owner_identity: playlist.owner_identity,
+        name: playlist.name,
+        track_ids: playlist.track_ids,
+        tracks: resolved.tracks,
+        unresolved_track_ids: resolved.unresolved_track_ids,
+        created_at_unix: playlist.created_at_unix,
+        updated_at_unix: playlist.updated_at_unix,
+    }
+}
+
+fn playlist_error(error: String) -> ApiError {
+    if error == "Playlist not found" || error == "Track not found" {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else {
+        api_error(StatusCode::BAD_REQUEST, error)
+    }
+}
+
+async fn view_for(
+    state: &AppState,
+    playlist: Playlist,
+) -> Result<PlaylistView, ApiError> {
+    let catalog = state
+        .harp
+        .list_tracks()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(playlist_view(playlist, &catalog))
+}
+
+async fn list_playlists(State(state): State<Arc<AppState>>) -> ApiResult<Vec<PlaylistView>> {
+    let playlists = state
+        .harp
+        .playlists_for(&state.identity.identity)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let catalog = state
+        .harp
+        .list_tracks()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(
+        playlists
+            .into_iter()
+            .map(|playlist| playlist_view(playlist, &catalog))
+            .collect(),
+    ))
+}
+
+#[derive(Deserialize)]
+struct CreatePlaylistRequest {
+    name: String,
+}
+
+async fn create_playlist(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreatePlaylistRequest>,
+) -> ApiResult<PlaylistView> {
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let playlist = state
+        .harp
+        .create_playlist(&state.identity.identity, &request.name, now)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    view_for(&state, playlist).await.map(Json)
+}
+
+async fn get_playlist(
+    State(state): State<Arc<AppState>>,
+    Path(playlist_id): Path<String>,
+) -> ApiResult<PlaylistView> {
+    let playlist = state
+        .harp
+        .playlist_for(&state.identity.identity, &playlist_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Playlist not found"))?;
+    view_for(&state, playlist).await.map(Json)
+}
+
+#[derive(Deserialize)]
+struct RenamePlaylistRequest {
+    name: String,
+}
+
+async fn rename_playlist(
+    State(state): State<Arc<AppState>>,
+    Path(playlist_id): Path<String>,
+    Json(request): Json<RenamePlaylistRequest>,
+) -> ApiResult<PlaylistView> {
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let playlist = state
+        .harp
+        .rename_playlist(&state.identity.identity, &playlist_id, &request.name, now)
+        .map_err(playlist_error)?;
+    view_for(&state, playlist).await.map(Json)
+}
+
+async fn delete_playlist(
+    State(state): State<Arc<AppState>>,
+    Path(playlist_id): Path<String>,
+) -> ApiResult<serde_json::Value> {
+    state
+        .harp
+        .delete_playlist(&state.identity.identity, &playlist_id)
+        .map(|_| Json(serde_json::json!({ "deleted": true })))
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+#[derive(Deserialize)]
+struct PlaylistTrackRequest {
+    track_id: String,
+}
+
+async fn add_playlist_track(
+    State(state): State<Arc<AppState>>,
+    Path(playlist_id): Path<String>,
+    Json(request): Json<PlaylistTrackRequest>,
+) -> ApiResult<PlaylistView> {
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let playlist = state
+        .harp
+        .add_track_to_playlist(
+            &state.identity.identity,
+            &playlist_id,
+            &request.track_id,
+            now,
+        )
+        .map_err(playlist_error)?;
+    view_for(&state, playlist).await.map(Json)
+}
+
+async fn remove_playlist_track(
+    State(state): State<Arc<AppState>>,
+    Path((playlist_id, track_id)): Path<(String, String)>,
+) -> ApiResult<PlaylistView> {
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let playlist = state
+        .harp
+        .remove_track_from_playlist(&state.identity.identity, &playlist_id, &track_id, now)
+        .map_err(playlist_error)?;
+    view_for(&state, playlist).await.map(Json)
+}
+
+#[derive(Deserialize)]
+struct ReorderPlaylistRequest {
+    track_ids: Vec<String>,
+}
+
+async fn reorder_playlist(
+    State(state): State<Arc<AppState>>,
+    Path(playlist_id): Path<String>,
+    Json(request): Json<ReorderPlaylistRequest>,
+) -> ApiResult<PlaylistView> {
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let playlist = state
+        .harp
+        .reorder_playlist(
+            &state.identity.identity,
+            &playlist_id,
+            request.track_ids,
+            now,
+        )
+        .map_err(playlist_error)?;
+    view_for(&state, playlist).await.map(Json)
 }
 
 #[cfg(test)]
