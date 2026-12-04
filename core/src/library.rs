@@ -276,6 +276,13 @@ pub struct LibraryStore {
     files_root: Option<PathBuf>,
     music_root: Option<PathBuf>,
     index: Mutex<HashMap<Shelf, Vec<LibEntry>>>,
+    /// Serializes the landing step of finish_upload: the
+    /// collision-free name is claimed and the temp file moved
+    /// onto it under this lock, so two uploads finishing
+    /// together can never claim the same name and overwrite
+    /// each other. Streaming to the temp file stays fully
+    /// concurrent; only the instant of landing is serialized.
+    landing_lock: Mutex<()>,
     keepings: Mutex<Keepings>,
     keepings_path: Option<PathBuf>,
     temp_dir: PathBuf,
@@ -387,6 +394,7 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         files_root,
         music_root,
         index: Mutex::new(HashMap::new()),
+        landing_lock: Mutex::new(()),
         keepings: Mutex::new(keepings),
         keepings_path,
         temp_dir,
@@ -855,6 +863,18 @@ impl LibraryStore {
         if !canonical_dir.starts_with(root) {
             return Err("That folder steps outside the shelf.".to_string());
         }
+        // The name claim and the landing move are one atomic
+        // step under the landing lock: without it, two uploads
+        // finishing together could both find the same name
+        // free, and the second rename would silently
+        // overwrite the first (run #5 lane D — the race
+        // behind the sync_matrix_concurrent_uploads flake).
+        // The guard rides to the end of the function, past
+        // the index update.
+        let _landing_guard = self
+            .landing_lock
+            .lock()
+            .map_err(|_| "The library landing is tangled.".to_string())?;
         let final_name = collision_free_name(&dir, &name);
         let dest = dir.join(&final_name);
         if std::fs::rename(temp, &dest).is_err() {
@@ -2395,6 +2415,72 @@ mod tests {
                 .is_err()
         );
         let _ = std::fs::remove_file(&temp);
+    }
+
+    #[test]
+    fn concurrent_finish_upload_never_overwrites() {
+        // Regression (run #5 lane D): finish_upload chose a
+        // collision-free name by an exists() check and then
+        // renamed onto it with no lock, so uploads finishing
+        // together could claim the same name and the later
+        // rename silently overwrote the earlier file — the
+        // store-level race behind the one-off
+        // sync_matrix_concurrent_uploads failure under
+        // full-suite load. Barrier-released threads make the
+        // overlap deterministic: before the landing lock this
+        // test failed every round. Every racer must land whole
+        // under its own distinct path, every round.
+        for _round in 0..60 {
+            let dir = tempdir().expect("tempdir");
+            let pictures = dir.path().join("pics");
+            let files = dir.path().join("docs");
+            std::fs::create_dir_all(&pictures).unwrap();
+            std::fs::create_dir_all(&files).unwrap();
+            let store = std::sync::Arc::new(store_with_roots(&pictures, &files));
+            let n = 8u64;
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(n as usize));
+            let mut handles = Vec::new();
+            for i in 0..n {
+                let store = store.clone();
+                let barrier = barrier.clone();
+                handles.push(std::thread::spawn(move || {
+                    let bytes = vec![(i + 1) as u8; 50_000];
+                    let temp = store.new_upload_temp();
+                    std::fs::write(&temp, &bytes).unwrap();
+                    barrier.wait();
+                    let (path, _, _) = store
+                        .finish_upload(
+                            Shelf::Files,
+                            "raced.bin",
+                            Some("race"),
+                            &temp,
+                            1_700_000_000,
+                        )
+                        .expect("finish_upload");
+                    (path, bytes)
+                }));
+            }
+            let mut results = Vec::new();
+            for handle in handles {
+                results.push(handle.join().expect("join"));
+            }
+            let mut paths: Vec<String> =
+                results.iter().map(|(path, _)| path.clone()).collect();
+            paths.sort();
+            paths.dedup();
+            assert_eq!(
+                paths.len(),
+                n as usize,
+                "concurrent uploads must land under distinct paths, got {paths:?}"
+            );
+            for (path, bytes) in &results {
+                assert_eq!(
+                    &std::fs::read(files.join(path)).expect("landed file"),
+                    bytes,
+                    "a concurrent upload was overwritten or mixed at {path}"
+                );
+            }
+        }
     }
 
     fn plaza_store(dir: &tempfile::TempDir, pictures: &Path) -> LibraryStore {
