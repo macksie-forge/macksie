@@ -18,13 +18,27 @@
 //! every road). A public repo may be read and cloned by any
 //! signed-in member, but only its owner may push to it or
 //! delete it.
+//!
+//! Git tokens: a member may mint long-lived tokens scoped to
+//! Forge git transport only, so a git client is not handed the
+//! member's expiring session token. Only the token's SHA-256
+//! hash rests in the ledger — the plain token is shown once,
+//! at minting. A git token authenticates nothing else: the
+//! general API roads resolve members from the accounts store
+//! alone, so a git token presented there is refused like any
+//! other unknown token. Revoking a token stops it at once.
 
 use crate::{
     error::AppResult,
     paths::{state_dir, write_private_file_atomic},
 };
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
+use getrandom::fill;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::Write as _,
@@ -48,6 +62,15 @@ pub const MAX_REPOS_PER_MEMBER: usize = 100;
 pub const MAX_FILE_BYTES: u64 = 512 * 1024;
 const BINARY_SNIFF_BYTES: usize = 8192;
 
+/// Git tokens carry this prefix, so a leaked string names
+/// itself and the transport can refuse non-git tokens early.
+pub const GIT_TOKEN_PREFIX: &str = "mgt_";
+pub const MAX_GIT_TOKEN_LABEL_CHARS: usize = 80;
+pub const MAX_GIT_TOKENS_PER_MEMBER: usize = 20;
+/// One no-oracle sentence for an unknown git token id and
+/// another member's git token id alike.
+pub const NO_SUCH_GIT_TOKEN: &str = "No such git token stands in the Forge.";
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepoVisibility {
@@ -67,9 +90,49 @@ pub struct ForgeRepo {
     pub default_branch: String,
 }
 
+/// A minted git token as it rests in the ledger: the hash of
+/// the plain token, never the token itself (the accounts
+/// store's shape for its session tokens, kept here because the
+/// scope is Forge-only).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct GitTokenRecord {
+    id: String,
+    owner: String,
+    label: String,
+    token_hash: String,
+    created_at: u64,
+    #[serde(default)]
+    last_used_at: Option<u64>,
+}
+
+/// A git token as its owner may see it after minting: no hash,
+/// no secret — those never leave the store again.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GitTokenView {
+    pub id: String,
+    pub owner: String,
+    pub label: String,
+    pub created_at: u64,
+    pub last_used_at: Option<u64>,
+}
+
+impl From<&GitTokenRecord> for GitTokenView {
+    fn from(record: &GitTokenRecord) -> Self {
+        Self {
+            id: record.id.clone(),
+            owner: record.owner.clone(),
+            label: record.label.clone(),
+            created_at: record.created_at,
+            last_used_at: record.last_used_at,
+        }
+    }
+}
+
 #[derive(Default, Deserialize, Serialize)]
 struct ForgeData {
     repos: Vec<ForgeRepo>,
+    #[serde(default)]
+    git_tokens: Vec<GitTokenRecord>,
 }
 
 pub struct ForgeStore {
@@ -261,6 +324,107 @@ impl ForgeStore {
                 .map_err(|error| format!("Could not remove {}: {error}", dir.display()))?;
         }
         Ok(repo)
+    }
+
+    // --- git tokens -------------------------------------------
+    //
+    // Long-lived, Forge-git-only credentials. Minting returns
+    // the plain token exactly once; the ledger keeps only its
+    // hash, so a read of forge.json yields nothing spendable.
+
+    /// Mint a git token for `caller`. Returns the public view
+    /// and the plain token — the one and only time the plain
+    /// token exists outside the member's own git client.
+    pub fn create_git_token(
+        &self,
+        caller: &str,
+        label: &str,
+        now: u64,
+    ) -> AppResult<(GitTokenView, String)> {
+        let owner = valid_owner(caller)?;
+        let label = label.trim().to_string();
+        if label.chars().count() > MAX_GIT_TOKEN_LABEL_CHARS {
+            return Err(format!(
+                "A git token's label is at most {MAX_GIT_TOKEN_LABEL_CHARS} letters."
+            ));
+        }
+        let plain = new_git_token()?;
+        let record = GitTokenRecord {
+            id: uuid::Uuid::new_v4().to_string(),
+            owner,
+            label,
+            token_hash: sha256_hex(plain.as_bytes()),
+            created_at: now,
+            last_used_at: None,
+        };
+        let mut data = self.lock()?;
+        if data
+            .git_tokens
+            .iter()
+            .filter(|token| token.owner == record.owner)
+            .count()
+            >= MAX_GIT_TOKENS_PER_MEMBER
+        {
+            return Err(format!(
+                "The Forge holds at most {MAX_GIT_TOKENS_PER_MEMBER} git tokens per member."
+            ));
+        }
+        data.git_tokens.push(record.clone());
+        self.save(&data)?;
+        Ok((GitTokenView::from(&record), plain))
+    }
+
+    /// The caller's own git tokens, oldest first. Another
+    /// member's tokens are simply not in this list.
+    pub fn list_git_tokens(&self, caller: &str) -> AppResult<Vec<GitTokenView>> {
+        let owner = valid_owner(caller)?;
+        let data = self.lock()?;
+        Ok(data
+            .git_tokens
+            .iter()
+            .filter(|token| token.owner == owner)
+            .map(GitTokenView::from)
+            .collect())
+    }
+
+    /// Revoke one of the caller's own git tokens. An unknown id
+    /// and another member's id answer the same sentence, so the
+    /// road is not an oracle for other members' token ids.
+    pub fn revoke_git_token(&self, caller: &str, id: &str) -> AppResult<GitTokenView> {
+        let owner = valid_owner(caller)?;
+        let mut data = self.lock()?;
+        let position = data
+            .git_tokens
+            .iter()
+            .position(|token| token.owner == owner && token.id == id)
+            .ok_or_else(|| NO_SUCH_GIT_TOKEN.to_string())?;
+        let record = data.git_tokens.remove(position);
+        self.save(&data)?;
+        Ok(GitTokenView::from(&record))
+    }
+
+    /// Resolve a presented git token to its owner, stamping
+    /// its last use. Anything else — wrong prefix, unknown
+    /// hash, a session token — resolves to nobody. This is the
+    /// only road a git token opens; it is consulted by the git
+    /// transport alone, never by the general API auth.
+    pub fn authenticate_git_token(&self, presented: &str, now: u64) -> Option<String> {
+        let presented = presented.trim();
+        if !presented.starts_with(GIT_TOKEN_PREFIX) {
+            return None;
+        }
+        let hash = sha256_hex(presented.as_bytes());
+        let mut data = self.inner.lock().ok()?;
+        let record = data
+            .git_tokens
+            .iter_mut()
+            .find(|token| token.token_hash == hash)?;
+        record.last_used_at = Some(now);
+        let owner = record.owner.clone();
+        // Best effort: a failed stamp write must not refuse a
+        // token that did authenticate.
+        let _ = self.save(&data);
+        Some(owner)
     }
 
     // --- browsing, through the system git binary -------------
@@ -533,6 +697,23 @@ pub fn git_stateless(
 pub fn pkt_line(payload: &str) -> Vec<u8> {
     let len = payload.len() + 4;
     format!("{len:04x}{payload}").into_bytes()
+}
+
+/// 32 CSPRNG bytes, base64url, behind the git-token prefix —
+/// the same shape the accounts store gives its secrets.
+fn new_git_token() -> AppResult<String> {
+    let mut bytes = [0_u8; 32];
+    fill(&mut bytes).map_err(|error| format!("Could not draw randomness: {error}"))?;
+    Ok(format!("{GIT_TOKEN_PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes)))
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
 }
 
 pub fn valid_owner(raw: &str) -> AppResult<String> {
@@ -917,5 +1098,78 @@ mod tests {
         assert!(html.contains("<h1>T</h1>"));
         assert!(html.contains("<li>a</li>"));
         assert!(html.contains("&lt;x&gt;"));
+    }
+
+    #[test]
+    fn git_tokens_mint_list_revoke_and_authenticate() {
+        let (_dir, store) = store();
+        let (view, plain) = store
+            .create_git_token("Knight", "laptop git", 100)
+            .expect("mint");
+        assert!(plain.starts_with(GIT_TOKEN_PREFIX));
+        assert_eq!(view.owner, "knight");
+        assert_eq!(view.label, "laptop git");
+        assert_eq!(view.last_used_at, None);
+
+        // The plain token resolves to its owner, and using it
+        // stamps the last use.
+        assert_eq!(
+            store.authenticate_git_token(&plain, 200).as_deref(),
+            Some("knight")
+        );
+        let listed = store.list_git_tokens("knight").unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].last_used_at, Some(200));
+
+        // Near-misses resolve to nobody: a wrong token, a
+        // session-shaped token, an empty string.
+        assert!(store.authenticate_git_token("mgt_wrong", 201).is_none());
+        assert!(store
+            .authenticate_git_token("some-session-token", 201)
+            .is_none());
+        assert!(store.authenticate_git_token("", 201).is_none());
+
+        // Another member sees none of it and cannot revoke it —
+        // the same no-oracle sentence as an unknown id.
+        assert!(store.list_git_tokens("dame-lab").unwrap().is_empty());
+        assert_eq!(
+            store.revoke_git_token("dame-lab", &view.id).unwrap_err(),
+            NO_SUCH_GIT_TOKEN
+        );
+        assert_eq!(
+            store.revoke_git_token("knight", "no-such-id").unwrap_err(),
+            NO_SUCH_GIT_TOKEN
+        );
+
+        // Revocation stops the token at once.
+        store.revoke_git_token("knight", &view.id).unwrap();
+        assert!(store.authenticate_git_token(&plain, 300).is_none());
+        assert!(store.list_git_tokens("knight").unwrap().is_empty());
+    }
+
+    #[test]
+    fn git_tokens_rest_only_as_hashes_in_the_ledger() {
+        let (dir, store) = store();
+        let (_view, plain) = store.create_git_token("knight", "ci", 100).expect("mint");
+        let ledger = fs::read_to_string(dir.path().join("forge.json")).expect("ledger");
+        assert!(
+            !ledger.contains(&plain),
+            "the plain git token must never rest in the ledger"
+        );
+        assert!(
+            ledger.contains(&sha256_hex(plain.as_bytes())),
+            "only the token hash rests in the ledger"
+        );
+        // A fresh store over the same ledger still honours the
+        // token — the hash is all it needs.
+        let reopened = ForgeStore::load_from_paths(
+            dir.path().join("forge.json"),
+            dir.path().join("forge-repos"),
+        )
+        .expect("reopen");
+        assert_eq!(
+            reopened.authenticate_git_token(&plain, 101).as_deref(),
+            Some("knight")
+        );
     }
 }

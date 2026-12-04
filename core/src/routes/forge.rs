@@ -4,9 +4,14 @@
 //! Every handler resolves the member from the accounts access
 //! token (the planner roads' `session_member` pattern) and
 //! acts only as that member. Git clients speak Basic auth
-//! instead: the member name as the user and their accounts
-//! access token as the password (or a Bearer token), checked
-//! against the same accounts store. A private repo answers
+//! instead: the member name as the user and, as the password,
+//! either their accounts access token (checked against the
+//! accounts store) or a dedicated Forge git token (checked
+//! against the Forge store's token hashes — see `forge.rs`).
+//! A git token is scoped to this git transport alone: the
+//! face's roads, including the git-token management roads
+//! below, resolve members from the accounts store only, so a
+//! git token presented there is refused. A private repo answers
 //! the one no-oracle sentence to everyone but its owner; a
 //! public repo may be read and cloned by any member, and
 //! pushed to or deleted only by its owner. Local listener
@@ -39,6 +44,14 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/forge/repos/{owner}/{name}/file", get(get_file))
         .route("/api/v1/forge/repos/{owner}/{name}/readme", get(get_readme))
         .route(
+            "/api/v1/forge/git-tokens",
+            get(list_git_tokens).post(create_git_token),
+        )
+        .route(
+            "/api/v1/forge/git-tokens/{id}",
+            axum::routing::delete(revoke_git_token),
+        )
+        .route(
             "/api/v1/forge/git/{owner}/{repo}/info/refs",
             get(git_info_refs),
         )
@@ -66,11 +79,26 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
     Ok(account_name)
 }
 
-/// Git transport auth: Basic (member : access-token) or the
-/// same Bearer session token the face uses.
+/// Git transport auth: Basic (member : token) or a Bearer
+/// token, where the token is either the member's accounts
+/// access token (the session road above) or a dedicated Forge
+/// git token. Git tokens resolve through the Forge store only —
+/// they never pass `session_member`, so they cannot open any
+/// general API road.
 fn git_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
     if let Ok(member) = session_member(state, headers, now) {
         return Ok(member);
+    }
+    // Bearer with a git token (the session Bearer was tried
+    // above and refused).
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "));
+    if let Some(token) = bearer {
+        if let Some(member) = state.forge.authenticate_git_token(token, now) {
+            return Ok(member);
+        }
     }
     let basic = headers
         .get(header::AUTHORIZATION)
@@ -79,13 +107,18 @@ fn git_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String,
         .and_then(|encoded| STANDARD.decode(encoded).ok())
         .and_then(|bytes| String::from_utf8(bytes).ok());
     if let Some(credentials) = basic {
-        // The password carries the access token; the user name
-        // is checked against the resolved member, so a token
+        // The password carries the token; the user name is
+        // checked against the resolved member, so a token
         // cannot be spent under someone else's name.
         if let Some((user, token)) = credentials.split_once(':') {
             if let Some((account_name, _)) = state.accounts.authenticate_access(token, now) {
                 if account_name.eq_ignore_ascii_case(user) {
                     return Ok(account_name);
+                }
+            }
+            if let Some(owner) = state.forge.authenticate_git_token(token, now) {
+                if owner.eq_ignore_ascii_case(user) {
+                    return Ok(owner);
                 }
             }
         }
@@ -273,6 +306,76 @@ async fn get_readme(
             format!("Could not shape the README: {error}"),
         )
     })?))
+}
+
+// --- git tokens ------------------------------------------------
+//
+// Session-authenticated management roads for the git transport's
+// dedicated tokens. The plain token is returned once, by the
+// create road only; list and revoke answer the public view.
+
+fn git_token_json(view: &crate::forge::GitTokenView) -> Value {
+    json!({
+        "id": view.id,
+        "owner": view.owner,
+        "label": view.label,
+        "created_at": view.created_at,
+        "last_used_at": view.last_used_at,
+    })
+}
+
+#[derive(Deserialize)]
+struct CreateGitTokenRequest {
+    #[serde(default)]
+    label: String,
+}
+
+async fn create_git_token(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<CreateGitTokenRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let (view, plain) = state
+        .forge
+        .create_git_token(&member, &request.label, now)
+        .map_err(store_error)?;
+    let mut body = git_token_json(&view);
+    body["token"] = json!(plain);
+    Ok(Json(body))
+}
+
+async fn list_git_tokens(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let tokens = state
+        .forge
+        .list_git_tokens(&member)
+        .map_err(store_error)?;
+    Ok(Json(json!({
+        "tokens": tokens.iter().map(git_token_json).collect::<Vec<_>>(),
+    })))
+}
+
+async fn revoke_git_token(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
+    let (member, _now) = member(&state, &headers)?;
+    let view = state
+        .forge
+        .revoke_git_token(&member, &id)
+        .map_err(|error| {
+            if error == crate::forge::NO_SUCH_GIT_TOKEN {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                store_error(error)
+            }
+        })?;
+    Ok(Json(git_token_json(&view)))
 }
 
 // --- real git smart-HTTP transport ---------------------------
