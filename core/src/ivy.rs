@@ -21,7 +21,13 @@
 //! - comments are signed records in the Plaza comment style (same proof
 //!   shape, same body bounds), kept in the same ledger file;
 //! - cover frames pass through the library's EXIF strip at the door
-//!   (`crate::library::strip_image_bytes`), the Plaza/library rule.
+//!   (`crate::library::strip_image_bytes`), the Plaza/library rule;
+//! - the videos themselves pass through the library's container
+//!   strip at the same door (`crate::library::strip_video_bytes`):
+//!   capture timestamps, a location fix, and the camera or
+//!   encoder's name are removed in place before the bytes rest —
+//!   the media streams pass byte-identical — and a video too
+//!   broken to strip is refused whole, the cover's own sentence.
 //!
 //! GAP, stated plainly: the kingdom has no generic person-to-person follow
 //! machinery to reuse — `friends` is mutual-by-approval, and the accounts
@@ -562,6 +568,17 @@ impl IvyStore {
             }
             None => None,
         };
+
+        // The video itself is stripped at the door, before
+        // anything is written — the cover's rule spoken for the
+        // feature itself: the container's diary (capture times,
+        // a location fix, the camera's name) is removed in place
+        // by the library's surgery, the media streams pass
+        // byte-identical, and a video too broken to strip
+        // refuses the whole upload. Nothing unstripped ever
+        // rests under a stripped claim.
+        let (file_bytes, _strip_outcome) =
+            crate::library::strip_video_bytes(original_file_name, &file_bytes)?;
 
         let video_id = Uuid::new_v4().to_string();
         let safe_name = sanitize_file_name(original_file_name);
@@ -1217,13 +1234,119 @@ mod tests {
                 audience,
                 true,
                 adult,
-                format!("fake mp4 bytes {author} {at}").into_bytes(),
+                test_mp4(&format!("{author} {at}")),
                 "clip.mp4",
                 author,
                 at,
                 keys,
             )
             .expect("create clip")
+    }
+
+    fn ivy_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(payload.len() + 8);
+        b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+        b.extend_from_slice(kind);
+        b.extend_from_slice(payload);
+        b
+    }
+
+    /// A minimal whole MP4 — ftyp, a moov whose mvhd stands
+    /// timeless, and an mdat carrying `tag` — because the upload
+    /// door strips real containers now, and lab clips must be
+    /// real containers, not loose bytes.
+    fn test_mp4(tag: &str) -> Vec<u8> {
+        let ftyp = ivy_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let moov = ivy_box(b"moov", &ivy_box(b"mvhd", &[0u8; 100]));
+        let mdat = ivy_box(b"mdat", tag.as_bytes());
+        [ftyp, moov, mdat].concat()
+    }
+
+    /// The same MP4 wearing its diary: nonzero header times and
+    /// a udta carrying the camera's name and a location fix.
+    fn test_mp4_with_diary() -> Vec<u8> {
+        let mut mvhd = vec![0u8; 100];
+        mvhd[4..12].copy_from_slice(&0xE20B_073F_E20B_073Fu64.to_be_bytes());
+        let udta = ivy_box(
+            b"udta",
+            &[
+                ivy_box(b"\xa9too", b"SecretCam 3000"),
+                ivy_box(b"\xa9xyz", b"+51.5007-0.1246/"),
+            ]
+            .concat(),
+        );
+        let ftyp = ivy_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let moov = ivy_box(b"moov", &[ivy_box(b"mvhd", &mvhd), udta].concat());
+        let mdat = ivy_box(b"mdat", b"thediaryfilm");
+        [ftyp, moov, mdat].concat()
+    }
+
+    fn ivy_ebml(id: u32, payload: &[u8]) -> Vec<u8> {
+        let id_len = if id <= 0xFF {
+            1
+        } else if id <= 0xFFFF {
+            2
+        } else if id <= 0xFF_FFFF {
+            3
+        } else {
+            4
+        };
+        let mut e = id.to_be_bytes()[4 - id_len..].to_vec();
+        let mut w = 1usize;
+        while (payload.len() as u64) > (1u64 << (7 * w)) - 2 {
+            w += 1;
+        }
+        let v = (payload.len() as u64) | (1u64 << (7 * w));
+        e.extend_from_slice(&v.to_be_bytes()[8 - w..]);
+        e.extend_from_slice(payload);
+        e
+    }
+
+    /// A minimal whole WebM wearing its diary: a WritingApp
+    /// naming the camera in Info, and a Tags element carrying
+    /// a location fix, over one cluster of film.
+    fn test_webm_with_diary() -> Vec<u8> {
+        let header = ivy_ebml(
+            0x1A45_DFA3,
+            &[
+                ivy_ebml(0x4286, &[1]),
+                ivy_ebml(0x42F7, &[1]),
+                ivy_ebml(0x42F2, &[4]),
+                ivy_ebml(0x42F3, &[8]),
+                ivy_ebml(0x4282, b"webm"),
+                ivy_ebml(0x4287, &[2]),
+                ivy_ebml(0x4285, &[2]),
+            ]
+            .concat(),
+        );
+        let info = ivy_ebml(
+            0x1549_A966,
+            &[
+                ivy_ebml(0x2AD7_B1, &[0x0F, 0x42, 0x40]),
+                ivy_ebml(0x5741, b"SecretCam 3000"),
+            ]
+            .concat(),
+        );
+        let simple = ivy_ebml(
+            0x67C8,
+            &[
+                ivy_ebml(0x45A3, b"LOCATION"),
+                ivy_ebml(0x4487, b"+51.5007-0.1246/"),
+            ]
+            .concat(),
+        );
+        let tags = ivy_ebml(
+            0x1254_C367,
+            &ivy_ebml(0x7373, &[ivy_ebml(0x63C0, &[]), simple].concat()),
+        );
+        let mut block = vec![0x81u8, 0, 0, 0x80];
+        block.extend_from_slice(b"webmfilm");
+        let cluster = ivy_ebml(
+            0x1F43_B675,
+            &[ivy_ebml(0xE7, &[0]), ivy_ebml(0xA3, &block)].concat(),
+        );
+        let segment = ivy_ebml(0x1853_8067, &[info, tags, cluster].concat());
+        [header, segment].concat()
     }
 
     fn public_clip(store: &IvyStore, keys: &DeviceKeys, author: &str, at: u64) -> SignedVideo {
@@ -1243,7 +1366,7 @@ mod tests {
                 VideoAudience::Public,
                 true,
                 false,
-                b"bytes".to_vec(),
+                test_mp4("v"),
                 "v.mp4",
                 "creator.macksie.local",
                 100,
@@ -1375,7 +1498,7 @@ mod tests {
         let draft = store
             .create_video(
                 "draft".to_string(), "not yet".to_string(), "short".to_string(), 5,
-                VideoAudience::Private, false, false, b"bytes".to_vec(), "d.mp4",
+                VideoAudience::Private, false, false, test_mp4("d"), "d.mp4",
                 "ana.macksie.local", 10, &keys,
             )
             .expect("draft");
@@ -1488,7 +1611,7 @@ mod tests {
         let video = store
             .create_video_with_meta(
                 "covered".to_string(), "with a frame".to_string(), "short".to_string(), 9,
-                VideoAudience::Public, true, false, b"video bytes".to_vec(), "c.mp4",
+                VideoAudience::Public, true, false, test_mp4("c"), "c.mp4",
                 "ana.macksie.local", 10, &keys,
                 NewVideoMeta { width: 720, height: 1280, cover: Some((jpeg.clone(), "frame.jpg".to_string())) },
             )
@@ -1503,7 +1626,7 @@ mod tests {
         // A malformed JPEG cover refuses the whole upload.
         let bad = store.create_video_with_meta(
             "bad cover".to_string(), "no".to_string(), "short".to_string(), 9,
-            VideoAudience::Public, true, false, b"video bytes".to_vec(), "c.mp4",
+            VideoAudience::Public, true, false, test_mp4("c"), "c.mp4",
             "ana.macksie.local", 11, &keys,
             NewVideoMeta { width: 0, height: 0, cover: Some((vec![0xFF, 0xD8, 0x00], "frame.jpg".to_string())) },
         );
@@ -1511,7 +1634,7 @@ mod tests {
         // A non-picture cover is refused by name.
         let bad = store.create_video_with_meta(
             "bad cover".to_string(), "no".to_string(), "short".to_string(), 9,
-            VideoAudience::Public, true, false, b"video bytes".to_vec(), "c.mp4",
+            VideoAudience::Public, true, false, test_mp4("c"), "c.mp4",
             "ana.macksie.local", 11, &keys,
             NewVideoMeta { width: 0, height: 0, cover: Some((b"nope".to_vec(), "frame.gif".to_string())) },
         );
@@ -1570,6 +1693,160 @@ mod tests {
         assert!(!v2.held);
         v2.signature = keys.sign_base64(&v2.proof_bytes().expect("proof"));
         v2.verify_signature(&keys.public_key_base64()).expect("v2 proof verifies");
+    }
+
+    #[test]
+    fn video_diary_is_stripped_at_the_door() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let full = test_mp4_with_diary();
+        let video = store
+            .create_video(
+                "diary".to_string(),
+                "filmed somewhere".to_string(),
+                "short".to_string(),
+                9,
+                VideoAudience::Public,
+                true,
+                false,
+                full.clone(),
+                "diary.mp4",
+                "ana.macksie.local",
+                10,
+                &keys,
+            )
+            .expect("create");
+        // In place means the signed size is the size that arrived.
+        assert_eq!(video.file_size_bytes as usize, full.len());
+        video.verify_signature(&keys.public_key_base64()).expect("verifies");
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored.len(), full.len());
+        for needle in [&b"SecretCam"[..], b"+51.5007"] {
+            assert!(
+                !stored.windows(needle.len()).any(|w| w == needle),
+                "diary string survived the door"
+            );
+        }
+        let mvhd_at = stored.windows(4).position(|w| w == b"mvhd").expect("mvhd") + 4;
+        assert_eq!(&stored[mvhd_at + 4..mvhd_at + 12], &[0u8; 8], "capture times zeroed");
+        assert!(stored.windows(8).any(|w| w == b"thediary"), "the film itself stands");
+    }
+
+    #[test]
+    fn webm_diary_is_stripped_at_the_door() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let full = test_webm_with_diary();
+        let video = store
+            .create_video(
+                "diary webm".to_string(),
+                "recorded somewhere".to_string(),
+                "short".to_string(),
+                9,
+                VideoAudience::Public,
+                true,
+                false,
+                full.clone(),
+                "diary.webm",
+                "ana.macksie.local",
+                10,
+                &keys,
+            )
+            .expect("create");
+        assert_eq!(video.file_size_bytes as usize, full.len());
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored.len(), full.len());
+        for needle in [&b"SecretCam"[..], b"+51.5007", b"LOCATION"] {
+            assert!(
+                !stored.windows(needle.len()).any(|w| w == needle),
+                "diary string survived the door"
+            );
+        }
+        assert!(stored.windows(8).any(|w| w == b"webmfilm"), "the film itself stands");
+    }
+
+    #[test]
+    fn clean_video_rests_byte_identical() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let clean = test_mp4("clean");
+        let video = store
+            .create_video(
+                "clean".to_string(),
+                "no diary".to_string(),
+                "short".to_string(),
+                9,
+                VideoAudience::Private,
+                false,
+                false,
+                clean.clone(),
+                "clean.mp4",
+                "ana.macksie.local",
+                10,
+                &keys,
+            )
+            .expect("create");
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored, clean, "a clean video passes the door untouched");
+    }
+
+    #[test]
+    fn a_video_too_broken_to_strip_is_refused_and_nothing_rests() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let bad = store.create_video(
+            "bad".to_string(),
+            "no".to_string(),
+            "short".to_string(),
+            5,
+            VideoAudience::Private,
+            false,
+            false,
+            b"loose bytes, not a container".to_vec(),
+            "bad.mp4",
+            "ana.macksie.local",
+            1,
+            &keys,
+        );
+        assert!(bad.is_err(), "loose bytes wearing an .mp4 name are refused");
+        assert!(store.list_videos(None).expect("list").is_empty());
+        let resting = std::fs::read_dir(_dir.path().join("videos"))
+            .expect("videos dir")
+            .count();
+        assert_eq!(resting, 0, "nothing rested on disk");
+    }
+
+    #[test]
+    fn ogg_rests_unstripped_the_documented_gap() {
+        // Ogg is the strip's documented gap (library §1b): its
+        // comment headers ride inside the stream's own packets,
+        // so until a safe cut exists the bytes pass untouched —
+        // and no words anywhere claim otherwise.
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let ogg: Vec<u8> = b"OggS\x00\x02fake-theora-bytes".to_vec();
+        let video = store
+            .create_video(
+                "ogg".to_string(),
+                "gap".to_string(),
+                "short".to_string(),
+                5,
+                VideoAudience::Private,
+                false,
+                false,
+                ogg.clone(),
+                "clip.ogv",
+                "ana.macksie.local",
+                1,
+                &keys,
+            )
+            .expect("ogg upload stands");
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored, ogg);
     }
 
     /// The performance proof (task §5): 200 synthetic lab clips across

@@ -128,6 +128,25 @@ fn b64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
+/// A minimal whole MP4 — ftyp, a timeless moov, and an mdat
+/// carrying `tag` — because the Ivy door strips real containers
+/// now (library §1b), and lab clips must be real containers.
+/// A diary-free fixture rests byte-identical, so the stream
+/// assertions below still read the very bytes that went up.
+fn mp4(tag: &str) -> Vec<u8> {
+    fn bx(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(payload.len() + 8);
+        b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+        b.extend_from_slice(kind);
+        b.extend_from_slice(payload);
+        b
+    }
+    let mut v = bx(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+    v.extend_from_slice(&bx(b"moov", &bx(b"mvhd", &[0u8; 100])));
+    v.extend_from_slice(&bx(b"mdat", tag.as_bytes()));
+    v
+}
+
 /// Upload one public clip through the owner's local road. The Core's
 /// own identity is the author — the node's clips, as Ivy has always
 /// worked — with distinct bytes and a distinct title per clip.
@@ -169,9 +188,11 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     let node = node_token(dir.path());
 
     // Three public clips from the node's creator, plus one private.
-    let first = upload_public(&client, base, &node, "first", b"clip-one-bytes-0123456789").await;
-    let second = upload_public(&client, base, &node, "second", b"clip-two-bytes-0123456789").await;
-    let third = upload_public(&client, base, &node, "third", b"clip-three-bytes-0123456").await;
+    let first_bytes = mp4("clip-one-bytes-0123456789");
+    let second_bytes = mp4("clip-two-bytes-0123456789");
+    let first = upload_public(&client, base, &node, "first", &first_bytes).await;
+    let second = upload_public(&client, base, &node, "second", &second_bytes).await;
+    let third = upload_public(&client, base, &node, "third", &mp4("clip-three-bytes-0123456")).await;
     let (status, _) = call(
         &client,
         base,
@@ -181,7 +202,7 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
         Some(json!({
             "title": "secret", "description": "private", "format": "short",
             "duration_seconds": 5, "audience": "private", "rights_attested": false,
-            "adult_content": false, "file_name": "s.mp4", "file_base64": b64(b"secret"),
+            "adult_content": false, "file_name": "s.mp4", "file_base64": b64(&mp4("secret")),
         })),
     )
     .await;
@@ -340,7 +361,7 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     let response = client.get(format!("{base}{stream_path}")).bearer_auth(&node).send().await.expect("stream");
     assert_eq!(response.status(), 200);
     assert_eq!(response.headers()["accept-ranges"], "bytes");
-    assert_eq!(response.bytes().await.expect("bytes"), &b"clip-one-bytes-0123456789"[..]);
+    assert_eq!(response.bytes().await.expect("bytes"), &first_bytes[..]);
 
     let response = client
         .get(format!("{base}{stream_path}"))
@@ -350,8 +371,11 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
         .await
         .expect("range");
     assert_eq!(response.status(), 206);
-    assert_eq!(response.headers()["content-range"], "bytes 5-9/25");
-    assert_eq!(response.bytes().await.expect("range bytes"), &b"one-b"[..]);
+    assert_eq!(
+        response.headers()["content-range"],
+        format!("bytes 5-9/{}", first_bytes.len())
+    );
+    assert_eq!(response.bytes().await.expect("range bytes"), &first_bytes[5..10]);
 
     // Preload-shaped: the NEXT clip in the feed, head bytes only.
     let next_stream = format!("/api/v1/ivy/public/videos/{second_id}/stream");
@@ -363,7 +387,7 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
         .await
         .expect("preload");
     assert_eq!(response.status(), 206);
-    assert_eq!(response.bytes().await.expect("head bytes"), &b"clip"[..]);
+    assert_eq!(response.bytes().await.expect("head bytes"), &second_bytes[0..4]);
 
     let response = client
         .get(format!("{base}{stream_path}"))
@@ -414,7 +438,7 @@ async fn ivy_publish_and_cover_over_http() {
         Some(json!({
             "title": "draft", "description": "not yet public", "format": "short",
             "duration_seconds": 8, "audience": "private", "rights_attested": false,
-            "adult_content": false, "file_name": "d.mp4", "file_base64": b64(b"draft bytes"),
+            "adult_content": false, "file_name": "d.mp4", "file_base64": b64(&mp4("draft bytes")),
             "width": 720, "height": 1280,
             "cover_base64": b64(&png), "cover_file_name": "frame.png",
         })),

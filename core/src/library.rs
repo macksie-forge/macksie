@@ -1537,6 +1537,412 @@ fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
     Ok(outcome.as_str())
 }
 
+
+// ----- §1b: video container metadata stripping at entry -----
+//
+// The video sibling of the picture strip above, built for Ivy's
+// upload door: a phone or gallery video arrives carrying its
+// container's diary — creation timestamps in the header boxes,
+// the camera or encoder's name, and, worst of all, a location
+// fix — inside MP4 `udta`/`meta` boxes or a WebM's `Tags`
+// element and `Info` strings. Those bytes say where the filmer
+// stood; they never ride into storage.
+//
+// The surgery is IN PLACE and size-preserving, the strongest
+// shape of stream copy: a metadata box becomes a `free` box of
+// the same size with its payload zeroed, a metadata element
+// becomes an EBML `Void` of the same total length, and the
+// header creation/modification times are zeroed where they
+// stand. Nothing moves, so every chunk offset (`stco`/`co64`),
+// every SeekHead entry and every Cue point stays true, the
+// media payloads pass byte-identical, and the file keeps its
+// exact length and duration. No re-encode, no external tool.
+//
+// A malformed MP4/WebM is refused whole, the picture strip's
+// sentence: the caller stores nothing. Ogg is the honest gap:
+// its comment headers are woven into the stream's own packets
+// and page checksums, so there is no safe in-place cut; Ogg
+// bytes pass untouched and say NotApplicable, and no words
+// anywhere claim otherwise.
+
+const VIDEO_REFUSAL: &str =
+    "That video is not whole enough to strip safely, so it was not kept.";
+
+/// Strip a video's container metadata in memory, by extension.
+/// MP4-family (mp4/mov/m4v) and WebM/Matroska (webm/mkv) are
+/// the strippable kinds; anything else passes through untouched
+/// and says so. A malformed strippable video is refused whole.
+pub fn strip_video_bytes(name: &str, bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
+    let lower = name.to_ascii_lowercase();
+    if lower.ends_with(".mp4") || lower.ends_with(".mov") || lower.ends_with(".m4v") {
+        strip_mp4(bytes)
+    } else if lower.ends_with(".webm") || lower.ends_with(".mkv") {
+        strip_webm(bytes)
+    } else {
+        Ok((bytes.to_vec(), StripOutcome::NotApplicable))
+    }
+}
+
+// ----- MP4-family surgery -----
+
+/// One parsed MP4 box: where its header starts, where its
+/// payload starts, and where the box ends.
+#[derive(Clone, Copy)]
+struct Mp4Box {
+    start: usize,
+    payload: usize,
+    end: usize,
+    kind: [u8; 4],
+}
+
+/// Walk the boxes that exactly tile `buf[start..end]`. A box
+/// that does not fit — a size under its own header, a size
+/// running past the end, trailing scraps — refuses the file.
+fn mp4_boxes(buf: &[u8], start: usize, end: usize) -> Result<Vec<Mp4Box>, String> {
+    let mut boxes = Vec::new();
+    let mut pos = start;
+    while pos < end {
+        if end - pos < 8 {
+            return Err(VIDEO_REFUSAL.to_string());
+        }
+        let size32 = u32::from_be_bytes(buf[pos..pos + 4].try_into().unwrap());
+        let kind: [u8; 4] = buf[pos + 4..pos + 8].try_into().unwrap();
+        let (header, size) = match size32 {
+            1 => {
+                if end - pos < 16 {
+                    return Err(VIDEO_REFUSAL.to_string());
+                }
+                let large = u64::from_be_bytes(buf[pos + 8..pos + 16].try_into().unwrap());
+                if large < 16 || large > (end - pos) as u64 {
+                    return Err(VIDEO_REFUSAL.to_string());
+                }
+                (16usize, large as usize)
+            }
+            0 => (8usize, end - pos),
+            _ => {
+                let size = size32 as usize;
+                if size < 8 || size > end - pos {
+                    return Err(VIDEO_REFUSAL.to_string());
+                }
+                (8usize, size)
+            }
+        };
+        boxes.push(Mp4Box { start: pos, payload: pos + header, end: pos + size, kind });
+        pos += size;
+    }
+    Ok(boxes)
+}
+
+/// Turn a box into a `free` box of the same size, its payload
+/// zeroed: the metadata bytes are gone and every offset in the
+/// file stays true.
+fn mp4_free_box(out: &mut [u8], b: &Mp4Box) {
+    out[b.start + 4..b.start + 8].copy_from_slice(b"free");
+    out[b.payload..b.end].fill(0);
+}
+
+/// Zero a header box's creation/modification times where they
+/// stand. mvhd, tkhd and mdhd share the layout: a version byte,
+/// three flag bytes, then the two times — 4 bytes each in
+/// version 0, 8 bytes each in version 1.
+fn mp4_zero_times(out: &mut [u8], b: &Mp4Box) -> Result<(), String> {
+    let payload_len = b.end - b.payload;
+    if payload_len < 4 {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let span = match out[b.payload] {
+        0 => 4 + 8,
+        1 => 4 + 16,
+        _ => return Err(VIDEO_REFUSAL.to_string()),
+    };
+    if payload_len < span {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    out[b.payload + 4..b.payload + span].fill(0);
+    Ok(())
+}
+
+/// The XMP usertype an MP4 `uuid` box carries when it holds an
+/// XMP packet (the camera/GPS diary in its XML coat).
+const XMP_USERTYPE: [u8; 16] = [
+    0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC,
+];
+
+fn strip_mp4(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
+    let mut out = bytes.to_vec();
+    let top = mp4_boxes(&out, 0, out.len())?;
+    // The first box names the family (ftyp/styp) or is an old
+    // QuickTime prelude; anything else is not the container its
+    // name claims, and is refused rather than passed through.
+    match top.first().map(|b| &b.kind) {
+        Some(k) if matches!(k, b"ftyp" | b"styp" | b"free" | b"skip" | b"wide" | b"pnot" | b"mdat" | b"moov") => {}
+        _ => return Err(VIDEO_REFUSAL.to_string()),
+    }
+    let mut moov: Option<Mp4Box> = None;
+    for b in &top {
+        match &b.kind {
+            b"udta" | b"meta" => mp4_free_box(&mut out, b),
+            b"uuid" if out[b.payload..b.end].starts_with(&XMP_USERTYPE) => {
+                mp4_free_box(&mut out, b)
+            }
+            b"moov" => moov = Some(*b),
+            _ => {}
+        }
+    }
+    let moov = moov.ok_or_else(|| VIDEO_REFUSAL.to_string())?;
+    for b in mp4_boxes(&out, moov.payload, moov.end)? {
+        match &b.kind {
+            b"udta" | b"meta" => mp4_free_box(&mut out, &b),
+            b"mvhd" => mp4_zero_times(&mut out, &b)?,
+            b"trak" => {
+                for t in mp4_boxes(&out, b.payload, b.end)? {
+                    match &t.kind {
+                        b"udta" | b"meta" => mp4_free_box(&mut out, &t),
+                        b"tkhd" => mp4_zero_times(&mut out, &t)?,
+                        b"mdia" => {
+                            for m in mp4_boxes(&out, t.payload, t.end)? {
+                                if m.kind == *b"mdhd" {
+                                    mp4_zero_times(&mut out, &m)?;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let outcome = if out[..] != bytes[..] {
+        StripOutcome::Stripped
+    } else {
+        StripOutcome::NoMetadata
+    };
+    Ok((out, outcome))
+}
+
+// ----- WebM / Matroska (EBML) surgery -----
+
+/// One parsed EBML element: where its ID starts, where its
+/// payload starts, and where the element ends. `size` is None
+/// for the unknown-size form (legal for Segment and Cluster).
+#[derive(Clone, Copy)]
+struct EbmlElement {
+    start: usize,
+    payload: usize,
+    end: usize,
+    id: u32,
+    size: Option<u64>,
+}
+
+/// Read an EBML element ID at `pos` (1–4 bytes, marker bits
+/// kept — IDs are compared whole).
+fn ebml_read_id(buf: &[u8], pos: usize, end: usize) -> Result<(u32, usize), String> {
+    if pos >= end || buf[pos] == 0 {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let len = buf[pos].leading_zeros() as usize + 1;
+    if len > 4 || pos + len > end {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let mut id: u32 = 0;
+    for i in 0..len {
+        id = (id << 8) | buf[pos + i] as u32;
+    }
+    Ok((id, len))
+}
+
+/// Read an EBML data size at `pos`: the vint beside the ID.
+/// All-ones data bits are the unknown size, spoken as None.
+fn ebml_read_size(buf: &[u8], pos: usize, end: usize) -> Result<(Option<u64>, usize), String> {
+    if pos >= end || buf[pos] == 0 {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let len = buf[pos].leading_zeros() as usize + 1;
+    if len > 8 || pos + len > end {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    // The first byte's data bits sit under the marker; an
+    // 8-wide vint has none at all (and shifting a byte by 8
+    // would be a bug of its own).
+    let mask: u8 = if len >= 8 { 0 } else { 0xFF >> len };
+    let mut value: u64 = (buf[pos] & mask) as u64;
+    for i in 1..len {
+        value = (value << 8) | buf[pos + i] as u64;
+    }
+    if value == (1u64 << (7 * len)) - 1 {
+        Ok((None, len))
+    } else {
+        Ok((Some(value), len))
+    }
+}
+
+/// Read the whole element at `pos`, bounded by `end`. An
+/// unknown-size element runs to its parent's end.
+fn ebml_read_element(buf: &[u8], pos: usize, end: usize) -> Result<EbmlElement, String> {
+    let (id, id_len) = ebml_read_id(buf, pos, end)?;
+    let (size, size_len) = ebml_read_size(buf, pos + id_len, end)?;
+    let payload = pos + id_len + size_len;
+    let elem_end = match size {
+        Some(s) => {
+            let s = usize::try_from(s).map_err(|_| VIDEO_REFUSAL.to_string())?;
+            let e = payload.checked_add(s).ok_or_else(|| VIDEO_REFUSAL.to_string())?;
+            if e > end {
+                return Err(VIDEO_REFUSAL.to_string());
+            }
+            e
+        }
+        None => end,
+    };
+    Ok(EbmlElement { start: pos, payload, end: elem_end, id, size })
+}
+
+/// Rewrite the element in place as an EBML Void (0xEC) of the
+/// exact same total length, its payload zeroed: the metadata
+/// bytes are gone and no offset anywhere in the file moves.
+fn ebml_void(out: &mut [u8], e: &EbmlElement) -> Result<(), String> {
+    let total = e.end - e.start;
+    if total < 3 {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    // The smallest size-vint width whose field holds the Void's
+    // payload (the whole element less its ID and size bytes).
+    let mut width = 0usize;
+    for w in 1..=8usize {
+        if total - 1 - w <= ((1u64 << (7 * w)) - 2) as usize {
+            width = w;
+            break;
+        }
+    }
+    if width == 0 {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let payload_len = (total - 1 - width) as u64;
+    let region = &mut out[e.start..e.end];
+    region.fill(0);
+    region[0] = 0xEC;
+    let mut v = payload_len | (1u64 << (7 * width));
+    for i in (0..width).rev() {
+        region[1 + i] = (v & 0xFF) as u8;
+        v >>= 8;
+    }
+    Ok(())
+}
+
+/// CRC-32 as Matroska speaks it (ISO 3309, the zip CRC), used
+/// to keep a stripped file's own checksums true.
+fn ebml_crc32(data: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for (i, slot) in table.iter_mut().enumerate() {
+        let mut c = i as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+        *slot = c;
+    }
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc = table[((crc ^ b as u32) & 0xFF) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xFFFF_FFFF
+}
+
+/// Rest a parent's CRC-32 elements true after surgery inside
+/// it: a CRC element holds the checksum of everything after it
+/// in its parent, stored little-endian (Matroska's quirk).
+fn ebml_rest_crc(out: &mut [u8], crcs: &[EbmlElement], parent_end: usize) -> Result<(), String> {
+    for crc in crcs.iter().rev() {
+        if crc.end - crc.payload != 4 {
+            return Err(VIDEO_REFUSAL.to_string());
+        }
+        let value = ebml_crc32(&out[crc.end..parent_end]);
+        out[crc.payload..crc.end].copy_from_slice(&value.to_le_bytes());
+    }
+    Ok(())
+}
+
+/// Strip one WebM Info element's diary strings in place:
+/// the muxing/writing application names (the camera or
+/// encoder's calling card), the segment's original file name,
+/// and the DateUTC — never the Duration, the timecode scale,
+/// or the title the creator chose.
+fn strip_webm_info(out: &mut [u8], info: &EbmlElement) -> Result<(), String> {
+    if info.size.is_none() {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let before = out[info.start..info.end].to_vec();
+    let mut crcs: Vec<EbmlElement> = Vec::new();
+    let mut pos = info.payload;
+    while pos < info.end {
+        let el = ebml_read_element(out, pos, info.end)?;
+        if el.size.is_none() {
+            return Err(VIDEO_REFUSAL.to_string());
+        }
+        match el.id {
+            // MuxingApp, WritingApp, SegmentFilename.
+            0x4D80 | 0x5741 | 0x7384 => ebml_void(out, &el)?,
+            // DateUTC — the segment's clock, not its film.
+            // (The Duration, 0x4489, is the film's own length
+            // and always stands.)
+            0x4461 => ebml_void(out, &el)?,
+            0xBF => crcs.push(el),
+            _ => {}
+        }
+        pos = el.end;
+    }
+    if out[info.start..info.end] != before[..] {
+        ebml_rest_crc(out, &crcs, info.end)?;
+    }
+    Ok(())
+}
+
+fn strip_webm(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
+    let mut out = bytes.to_vec();
+    // The EBML header opens the file; its payload names the
+    // document kind, never the filmer, and passes whole.
+    let header = ebml_read_element(&out, 0, out.len())?;
+    if header.id != 0x1A45_DFA3 || header.size.is_none() {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let segment = ebml_read_element(&out, header.end, out.len())?;
+    if segment.id != 0x1853_8067 {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    if segment.size.is_some() && segment.end != out.len() {
+        return Err(VIDEO_REFUSAL.to_string());
+    }
+    let mut crcs: Vec<EbmlElement> = Vec::new();
+    let mut pos = segment.payload;
+    while pos < segment.end {
+        let el = ebml_read_element(&out, pos, segment.end)?;
+        if el.size.is_none() && el.id != 0x1F43_B675 {
+            // Only a Cluster may stand unknown-sized beside the
+            // header region; it runs to the segment's end and
+            // the walk is done — the diary always stands before
+            // the media.
+            return Err(VIDEO_REFUSAL.to_string());
+        }
+        match el.id {
+            // Tags: every tag the muxer wrote — location,
+            // creation time, encoder — in one element.
+            0x1254_C367 => ebml_void(&mut out, &el)?,
+            0x1549_A966 => strip_webm_info(&mut out, &el)?,
+            0xBF => crcs.push(el),
+            _ => {}
+        }
+        pos = el.end;
+    }
+    if out[..] != bytes[..] {
+        ebml_rest_crc(&mut out, &crcs, segment.end)?;
+    }
+    let outcome = if out[..] != bytes[..] {
+        StripOutcome::Stripped
+    } else {
+        StripOutcome::NoMetadata
+    };
+    Ok((out, outcome))
+}
+
 /// JPEG surgery: walk the segments before the scan data; drop
 /// APP1 (0xE1 — EXIF + XMP) and COM (0xFE); pass every other
 /// segment and all of the image data through byte-identical.
@@ -2079,6 +2485,346 @@ mod tests {
             store.unpublish_picture("trip.jpg").unwrap_err(),
             PLAZA_NOT_PUBLISHED_WORDS
         );
+    }
+
+
+    // ----- §1b: the video strip's fixtures and proofs -----
+
+    fn mp4_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(payload.len() + 8);
+        b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+        b.extend_from_slice(kind);
+        b.extend_from_slice(payload);
+        b
+    }
+
+    /// A whole small MP4, built box by box: ftyp, a moov (mvhd,
+    /// one trak with tkhd/mdhd, an stbl whose stco names the
+    /// mdat payload), then the mdat itself. With `diary` set,
+    /// the header times stand at a distinctive capture moment
+    /// and udta/meta boxes carry the camera's name and a
+    /// location fix; without it, the file is already clean.
+    fn mp4_fixture(diary: bool) -> Vec<u8> {
+        let media: &[u8] = b"MEDIAPAYLOAD-0123456789";
+        let times: u32 = if diary { 0xE20B_073F } else { 0 };
+        let mut mvhd = vec![0u8; 100];
+        mvhd[4..8].copy_from_slice(&times.to_be_bytes());
+        mvhd[8..12].copy_from_slice(&times.to_be_bytes());
+        mvhd[12..16].copy_from_slice(&1000u32.to_be_bytes());
+        mvhd[16..20].copy_from_slice(&5000u32.to_be_bytes());
+        let mut tkhd = vec![0u8; 84];
+        tkhd[4..8].copy_from_slice(&times.to_be_bytes());
+        tkhd[8..12].copy_from_slice(&times.to_be_bytes());
+        let mut mdhd = vec![0u8; 24];
+        mdhd[4..8].copy_from_slice(&times.to_be_bytes());
+        mdhd[8..12].copy_from_slice(&times.to_be_bytes());
+        mdhd[12..16].copy_from_slice(&30000u32.to_be_bytes());
+        let mut stsd = Vec::new();
+        stsd.extend_from_slice(&[0u8; 4]);
+        stsd.extend_from_slice(&0u32.to_be_bytes());
+        let stts = stsd.clone();
+        let stsc = stsd.clone();
+        let mut stsz = Vec::new();
+        stsz.extend_from_slice(&[0u8; 4]);
+        stsz.extend_from_slice(&0u32.to_be_bytes());
+        stsz.extend_from_slice(&1u32.to_be_bytes());
+        stsz.extend_from_slice(&(media.len() as u32).to_be_bytes());
+        let mut stco = Vec::new();
+        stco.extend_from_slice(&[0u8; 4]);
+        stco.extend_from_slice(&1u32.to_be_bytes());
+        stco.extend_from_slice(&0u32.to_be_bytes()); // patched below
+        let build = |stco_entry: u32| -> Vec<u8> {
+            let mut stco = stco.clone();
+            stco[8..12].copy_from_slice(&stco_entry.to_be_bytes());
+            let stbl = [
+                mp4_box(b"stsd", &stsd),
+                mp4_box(b"stts", &stts),
+                mp4_box(b"stsc", &stsc),
+                mp4_box(b"stsz", &stsz),
+                mp4_box(b"stco", &stco),
+            ]
+            .concat();
+            let minf = mp4_box(b"minf", &mp4_box(b"stbl", &stbl));
+            let mdia = mp4_box(b"mdia", &[mp4_box(b"mdhd", &mdhd), minf].concat());
+            let trak = mp4_box(b"trak", &[mp4_box(b"tkhd", &tkhd), mdia].concat());
+            let mut moov_parts = vec![mp4_box(b"mvhd", &mvhd), trak];
+            if diary {
+                let udta = mp4_box(
+                    b"udta",
+                    &[
+                        mp4_box(b"\xa9too", b"SecretCam 3000"),
+                        mp4_box(b"\xa9xyz", b"+51.5007-0.1246/"),
+                        mp4_box(b"loci", b"the pier"),
+                    ]
+                    .concat(),
+                );
+                let mut meta_payload = vec![0u8; 4];
+                meta_payload.extend_from_slice(&mp4_box(
+                    b"ilst",
+                    &mp4_box(b"\xa9day", b"2024-03-04T05:06:07Z"),
+                ));
+                moov_parts.push(udta);
+                moov_parts.push(mp4_box(b"meta", &meta_payload));
+            }
+            let moov = mp4_box(b"moov", &moov_parts.concat());
+            let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+            let mdat = mp4_box(b"mdat", media);
+            [ftyp, moov, mdat].concat()
+        };
+        // stco must name the mdat payload's true offset; the box
+        // sizes do not depend on the entry's value, so a second
+        // pass with the measured offset is exact.
+        let draft = build(0);
+        let mdat_at = draft.windows(4).position(|w| w == b"mdat").expect("mdat") - 4;
+        build((mdat_at + 8) as u32)
+    }
+
+    #[test]
+    fn mp4_strip_empties_the_diary_and_keeps_the_film() {
+        let full = mp4_fixture(true);
+        let (out, outcome) = strip_video_bytes("clip.mp4", &full).expect("strip");
+        assert_eq!(outcome, StripOutcome::Stripped);
+        // In place: the file keeps its exact length.
+        assert_eq!(out.len(), full.len());
+        // The diary strings are gone from every corner.
+        for needle in [&b"SecretCam"[..], b"+51.5007", b"2024-03-04", b"the pier"] {
+            assert!(
+                !out.windows(needle.len()).any(|w| w == needle),
+                "diary string survived: {}",
+                String::from_utf8_lossy(needle)
+            );
+        }
+        // The header times stand zeroed (mvhd, tkhd, mdhd alike).
+        for kind in [&b"mvhd"[..], b"tkhd", b"mdhd"] {
+            let at = out.windows(4).position(|w| w == kind).expect("header box") + 4;
+            assert_eq!(&out[at + 4..at + 12], &[0u8; 8], "times zeroed in {kind:?}");
+        }
+        // udta and meta stand as free boxes with zeroed payloads.
+        let top = mp4_boxes(&out, 0, out.len()).expect("top boxes");
+        let moov = top.iter().find(|b| &b.kind == b"moov").expect("moov");
+        let children = mp4_boxes(&out, moov.payload, moov.end).expect("moov boxes");
+        let freed: Vec<&Mp4Box> = children.iter().filter(|b| &b.kind == b"free").collect();
+        assert_eq!(freed.len(), 2, "udta and meta both freed");
+        for b in freed {
+            assert!(out[b.payload..b.end].iter().all(|&x| x == 0), "free payload zeroed");
+        }
+        // The film itself: stco still names the payload, and the
+        // payload bytes are the very bytes that arrived.
+        let stco_at = out.windows(4).position(|w| w == b"stco").expect("stco") + 4;
+        let count = u32::from_be_bytes(out[stco_at + 4..stco_at + 8].try_into().unwrap());
+        assert_eq!(count, 1);
+        let offset =
+            u32::from_be_bytes(out[stco_at + 8..stco_at + 12].try_into().unwrap()) as usize;
+        let media: &[u8] = b"MEDIAPAYLOAD-0123456789";
+        assert_eq!(&out[offset..offset + media.len()], media);
+        // And the whole file still walks as whole boxes.
+        assert!(mp4_boxes(&out, 0, out.len()).is_ok());
+    }
+
+    #[test]
+    fn mp4_without_a_diary_passes_byte_identical() {
+        let clean = mp4_fixture(false);
+        let (out, outcome) = strip_video_bytes("clip.mp4", &clean).expect("strip");
+        assert_eq!(outcome, StripOutcome::NoMetadata);
+        assert_eq!(out, clean);
+    }
+
+    #[test]
+    fn mp4_malformed_is_refused_whole() {
+        let full = mp4_fixture(true);
+        assert!(strip_video_bytes("clip.mp4", &full[..full.len() - 3]).is_err());
+        assert!(strip_video_bytes("clip.mp4", b"not a video at all, honestly").is_err());
+        assert!(strip_video_bytes("clip.mp4", &[]).is_err());
+        // A WebM wearing an .mp4 name is refused, not passed.
+        let webm = webm_fixture(true);
+        assert!(strip_video_bytes("clip.mp4", &webm).is_err());
+    }
+
+    fn ebml_id_bytes(id: u32) -> Vec<u8> {
+        let len = if id <= 0xFF {
+            1
+        } else if id <= 0xFFFF {
+            2
+        } else if id <= 0xFF_FFFF {
+            3
+        } else {
+            4
+        };
+        id.to_be_bytes()[4 - len..].to_vec()
+    }
+
+    fn ebml_size_bytes(value: u64) -> Vec<u8> {
+        for w in 1..=8usize {
+            if value <= (1u64 << (7 * w)) - 2 {
+                let v = value | (1u64 << (7 * w));
+                return v.to_be_bytes()[8 - w..].to_vec();
+            }
+        }
+        panic!("size too large");
+    }
+
+    fn ebml_elem(id: u32, payload: &[u8]) -> Vec<u8> {
+        let mut e = ebml_id_bytes(id);
+        e.extend_from_slice(&ebml_size_bytes(payload.len() as u64));
+        e.extend_from_slice(payload);
+        e
+    }
+
+    fn ebml_uint(id: u32, value: u64, width: usize) -> Vec<u8> {
+        ebml_elem(id, &value.to_be_bytes()[8 - width..])
+    }
+
+    fn ebml_str(id: u32, text: &str) -> Vec<u8> {
+        ebml_elem(id, text.as_bytes())
+    }
+
+    /// A whole small WebM, element by element: an EBML header,
+    /// then a Segment holding Info, Tracks, (the diary: Info
+    /// strings, a DateUTC, and a Tags element) and one Cluster
+    /// whose SimpleBlock carries a distinctive frame payload.
+    fn webm_fixture(diary: bool) -> Vec<u8> {
+        let header = ebml_elem(
+            0x1A45_DFA3,
+            &[
+                ebml_uint(0x4286, 1, 1),
+                ebml_uint(0x42F7, 1, 1),
+                ebml_uint(0x42F2, 4, 1),
+                ebml_uint(0x42F3, 8, 1),
+                ebml_str(0x4282, "webm"),
+                ebml_uint(0x4287, 2, 1),
+                ebml_uint(0x4285, 2, 1),
+            ]
+            .concat(),
+        );
+        let mut info_parts = vec![ebml_uint(0x2AD7_B1, 1_000_000, 3)];
+        if diary {
+            info_parts.push(ebml_str(0x4D80, "SecretMux 9"));
+            info_parts.push(ebml_str(0x5741, "SecretCam 3000"));
+            info_parts.push(ebml_elem(0x4461, &731_000_000_000_000_000i64.to_be_bytes()));
+        }
+        // The Duration stands either way — the strip must keep it.
+        info_parts.push(ebml_elem(0x4489, &2000f64.to_be_bytes()));
+        let info = ebml_elem(0x1549_A966, &info_parts.concat());
+        let video = ebml_elem(
+            0xE0,
+            &[ebml_uint(0xB0, 320, 2), ebml_uint(0xBA, 240, 2)].concat(),
+        );
+        let track = ebml_elem(
+            0xAE,
+            &[
+                ebml_uint(0xD7, 1, 1),
+                ebml_uint(0x73C5, 7, 1),
+                ebml_uint(0x83, 1, 1),
+                ebml_str(0x86, "V_VP9"),
+                video,
+            ]
+            .concat(),
+        );
+        let tracks = ebml_elem(0x1654_AE6B, &track);
+        let mut segment_parts = vec![info, tracks];
+        if diary {
+            let simple = |name: &str, value: &str| {
+                ebml_elem(
+                    0x67C8,
+                    &[ebml_str(0x45A3, name), ebml_str(0x4487, value)].concat(),
+                )
+            };
+            let tag = ebml_elem(
+                0x7373,
+                &[
+                    ebml_elem(0x63C0, &[]),
+                    simple("LOCATION", "+51.5007-0.1246/"),
+                    simple("ENCODER", "SecretCam 3000"),
+                    simple("CREATION_TIME", "2024-03-04T05:06:07Z"),
+                ]
+                .concat(),
+            );
+            segment_parts.push(ebml_elem(0x1254_C367, &tag));
+        }
+        let mut block = vec![0x81u8, 0x00, 0x00, 0x80];
+        block.extend_from_slice(b"FRAMEDATA-xyz");
+        let cluster = ebml_elem(
+            0x1F43_B675,
+            &[ebml_uint(0xE7, 0, 1), ebml_elem(0xA3, &block)].concat(),
+        );
+        segment_parts.push(cluster);
+        let segment = ebml_elem(0x1853_8067, &segment_parts.concat());
+        [header, segment].concat()
+    }
+
+    #[test]
+    fn webm_strip_empties_the_diary_and_keeps_the_film() {
+        let full = webm_fixture(true);
+        let (out, outcome) = strip_video_bytes("clip.webm", &full).expect("strip");
+        assert_eq!(outcome, StripOutcome::Stripped);
+        assert_eq!(out.len(), full.len(), "in place: length kept");
+        for needle in [&b"SecretCam"[..], b"SecretMux", b"+51.5007", b"LOCATION", b"2024-03-04"] {
+            assert!(
+                !out.windows(needle.len()).any(|w| w == needle),
+                "diary string survived: {}",
+                String::from_utf8_lossy(needle)
+            );
+        }
+        // The Duration and the timecode scale stand untouched,
+        // and the date's bytes stand nowhere.
+        assert!(out
+            .windows(8)
+            .any(|w| w == 2000f64.to_be_bytes()), "duration kept");
+        assert!(
+            !out.windows(8)
+                .any(|w| w == 731_000_000_000_000_000i64.to_be_bytes()),
+            "the DateUTC itself is gone"
+        );
+        assert!(out.windows(3).any(|w| w == [0x0F, 0x42, 0x40]), "timecode scale kept");
+        // The frame payload stands at the very offset it arrived at.
+        let at = full.windows(9).position(|w| w == b"FRAMEDATA").expect("frame");
+        assert_eq!(&out[at..at + 13], b"FRAMEDATA-xyz");
+        // The Tags element now stands as a Void of the same span,
+        // and the whole segment still walks element by element.
+        let header = ebml_read_element(&out, 0, out.len()).expect("header");
+        let segment = ebml_read_element(&out, header.end, out.len()).expect("segment");
+        let mut pos = segment.payload;
+        let mut saw_void = false;
+        let mut saw_cluster = false;
+        while pos < segment.end {
+            let el = ebml_read_element(&out, pos, segment.end).expect("child");
+            if el.id == 0xEC {
+                saw_void = true;
+            }
+            if el.id == 0x1F43_B675 {
+                saw_cluster = true;
+            }
+            pos = el.end;
+        }
+        assert!(saw_void && saw_cluster, "tags voided, cluster stands");
+    }
+
+    #[test]
+    fn webm_without_a_diary_passes_byte_identical() {
+        let clean = webm_fixture(false);
+        let (out, outcome) = strip_video_bytes("clip.webm", &clean).expect("strip");
+        assert_eq!(outcome, StripOutcome::NoMetadata);
+        assert_eq!(out, clean);
+    }
+
+    #[test]
+    fn webm_malformed_is_refused_whole() {
+        let full = webm_fixture(true);
+        assert!(strip_video_bytes("clip.webm", &full[..full.len() - 5]).is_err());
+        assert!(strip_video_bytes("clip.webm", b"not a video at all, honestly").is_err());
+        assert!(strip_video_bytes("clip.webm", &[]).is_err());
+    }
+
+    #[test]
+    fn ogg_video_is_the_documented_gap() {
+        // Ogg's comment headers ride inside the stream's own
+        // packets and page checksums; there is no safe in-place
+        // cut, so the bytes pass untouched and say so — and no
+        // words anywhere claim Ogg is stripped.
+        let ogg: &[u8] = b"OggS\x00\x02fake-theora-bytes";
+        let (out, outcome) = strip_video_bytes("clip.ogv", ogg).expect("strip");
+        assert_eq!(outcome, StripOutcome::NotApplicable);
+        assert_eq!(out, ogg);
     }
 
     #[test]
