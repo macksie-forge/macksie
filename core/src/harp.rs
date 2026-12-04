@@ -384,25 +384,37 @@ impl HarpStore {
             .tracks
             .lock()
             .map_err(|_| "Tracks lock failed".to_string())?;
+        // Every offered field is validated BEFORE anything is
+        // mutated: a refused edit must leave the stored track
+        // exactly as it stood, in memory as on disk — mutating
+        // field by field would strand a half-edited track whose
+        // signature no longer matches its contents the moment a
+        // later, unrelated save wrote the catalog out.
+        if let Some(title) = &update.title {
+            require_label(title, "Track title", MAX_TITLE_BYTES)?;
+        }
+        if let Some(audio_ref) = &update.audio_ref {
+            require_label(audio_ref, "Audio reference", MAX_AUDIO_REF_BYTES)?;
+        }
+        if let Some(duration_seconds) = update.duration_seconds {
+            if duration_seconds == 0 {
+                return Err("Track duration must be greater than zero seconds".to_string());
+            }
+        }
         let track = tracks
             .iter_mut()
             .find(|t| t.track_id == track_id && t.creator_identity == creator_identity)
             .ok_or_else(|| "Track not found".to_string())?;
         if let Some(title) = &update.title {
-            require_label(title, "Track title", MAX_TITLE_BYTES)?;
             track.title = title.clone();
         }
         if let Some(audio_ref) = &update.audio_ref {
-            require_label(audio_ref, "Audio reference", MAX_AUDIO_REF_BYTES)?;
             track.audio_ref = audio_ref.clone();
         }
         if let Some(kind) = update.kind {
             track.kind = kind;
         }
         if let Some(duration_seconds) = update.duration_seconds {
-            if duration_seconds == 0 {
-                return Err("Track duration must be greater than zero seconds".to_string());
-            }
             track.duration_seconds = duration_seconds;
         }
         if let Some(value_block_id) = update.value_block_id {
@@ -2067,5 +2079,48 @@ mod playlist_tests {
                 .expect_err("second delete must fail"),
             "Track not found"
         );
+    }
+    #[test]
+    fn a_refused_track_update_leaves_the_track_exactly_as_it_stood() {
+        // Regression (run #4 hardening): update_track used to
+        // mutate fields one by one, validating as it went — a
+        // refusal partway (a good title, then a bad audio_ref)
+        // left the in-memory track half-edited under its OLD
+        // signature, and the next unrelated save wrote the
+        // corrupted catalog to disk.
+        let (_directory, store, keys, created, _other) = store_with_tracks();
+
+        let refused = store.update_track(
+            &created.track_id,
+            "knight.macksie.local",
+            TrackUpdate {
+                title: Some("Changed".to_string()),
+                audio_ref: Some(String::new()),
+                ..Default::default()
+            },
+            &keys,
+        );
+        assert!(refused.is_err(), "an empty audio_ref must refuse");
+
+        let refused_zero = store.update_track(
+            &created.track_id,
+            "knight.macksie.local",
+            TrackUpdate {
+                title: Some("Changed".to_string()),
+                duration_seconds: Some(0),
+                ..Default::default()
+            },
+            &keys,
+        );
+        assert!(refused_zero.is_err(), "a zero duration must refuse");
+
+        let standing = store.list_tracks().expect("list").into_iter().find(|t| t.track_id == created.track_id).expect("the track stands");
+        assert_eq!(standing.title, "Song A", "no field may move on a refused edit");
+        assert_eq!(standing.audio_ref, "vault:a");
+        assert_eq!(standing.duration_seconds, 100);
+        assert_eq!(standing.signature, created.signature, "the signature is untouched");
+        standing
+            .verify(&keys.public_key_base64())
+            .expect("the track still verifies against its signature");
     }
 }
