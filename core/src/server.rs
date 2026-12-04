@@ -3208,14 +3208,32 @@ mod tests {
         use axum::{body::{Body, to_bytes}, http::Request};
         use tower::ServiceExt;
         let state = test_state();
+        // Lab clips are whole MP4s now that the Ivy door strips
+        // real containers (library §1b): ftyp, a timeless moov,
+        // and an mdat carrying the tag.
+        let mp4 = |tag: &str| -> Vec<u8> {
+            let bx = |kind: &[u8; 4], payload: &[u8]| -> Vec<u8> {
+                let mut b = Vec::with_capacity(payload.len() + 8);
+                b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+                b.extend_from_slice(kind);
+                b.extend_from_slice(payload);
+                b
+            };
+            let mut v = bx(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+            v.extend_from_slice(&bx(b"moov", &bx(b"mvhd", &[0u8; 100])));
+            v.extend_from_slice(&bx(b"mdat", tag.as_bytes()));
+            v
+        };
+        let private_bytes = mp4("private film");
+        let public_bytes = mp4("public film");
         let private = state.ivy.create_video(
             "Private".into(), "Secret".into(), "short".into(), 1,
-            crate::ivy::VideoAudience::Private, false, false, b"private bytes".to_vec(),
+            crate::ivy::VideoAudience::Private, false, false, private_bytes,
             "private.mp4", &state.identity.identity, 1, &state.device_keys,
         ).unwrap();
         let public = state.ivy.create_video(
             "Public".into(), "Published".into(), "short".into(), 1,
-            crate::ivy::VideoAudience::Public, true, false, b"public bytes".to_vec(),
+            crate::ivy::VideoAudience::Public, true, false, public_bytes.clone(),
             "public.mp4", &state.identity.identity, 2, &state.device_keys,
         ).unwrap();
         let router = routes::ivy::router(state);
@@ -3234,7 +3252,7 @@ mod tests {
             .uri(format!("/api/v1/ivy/public/videos/{}/stream", public.video_id))
             .body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(stream.status(), StatusCode::OK);
-        assert_eq!(&to_bytes(stream.into_body(), 65536).await.unwrap()[..], b"public bytes");
+        assert_eq!(&to_bytes(stream.into_body(), 65536).await.unwrap()[..], &public_bytes[..]);
     }
 
     #[tokio::test]

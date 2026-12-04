@@ -77,6 +77,23 @@ fn b64(bytes: &[u8]) -> String {
     base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes)
 }
 
+/// A minimal whole MP4 — ftyp, a timeless moov, and an mdat
+/// carrying `tag` — because the Ivy door strips real containers
+/// now (library §1b), and lab clips must be real containers.
+fn mp4(tag: &str) -> Vec<u8> {
+    fn bx(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(payload.len() + 8);
+        b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+        b.extend_from_slice(kind);
+        b.extend_from_slice(payload);
+        b
+    }
+    let mut v = bx(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+    v.extend_from_slice(&bx(b"moov", &bx(b"mvhd", &[0u8; 100])));
+    v.extend_from_slice(&bx(b"mdat", tag.as_bytes()));
+    v
+}
+
 #[tokio::test]
 async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
     let dir = TempDir::new().expect("temp state dir");
@@ -121,7 +138,7 @@ async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
         Some(json!({
             "title": "commons clip", "description": "", "format": "short",
             "duration_seconds": 5, "audience": "private", "rights_attested": true,
-            "adult_content": false, "file_name": "c.mp4", "file_base64": b64(b"clip bytes"),
+            "adult_content": false, "file_name": "c.mp4", "file_base64": b64(&mp4("clip bytes")),
         })),
     )
     .await;
