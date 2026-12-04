@@ -14,6 +14,12 @@ import org.junit.Test
  * repository will meet them, the desktop's resume rule, the Core's
  * speed bounds, download progress and trickle-cap words, playlist
  * reorder rules, and the Vault reference a music track carries.
+ *
+ * Run #5 pins the track rename: the PATCH body and road the
+ * repository sends, the Core's title limits checked before the
+ * ask, the re-signed answer parsed back, and the rename standing
+ * in every piece of screen state that showed the old title —
+ * the shelf, the playlists already loaded, and now-playing.
  */
 class HarpWireTest {
 
@@ -125,6 +131,91 @@ class HarpWireTest {
         assertFalse(HarpLogic.isTrueReorder(listOf("a", "b"), listOf("a", "c")))
         assertEquals(listOf("b", "a"), HarpLogic.moved(listOf("a", "b"), 0, 1))
         assertEquals(listOf("a", "b"), HarpLogic.moved(listOf("a", "b"), 0, -1))
+    }
+
+    @Test
+    fun updateTrackBodyCarriesOnlyTheCleanedTitle() {
+        val body = HarpLogic.buildUpdateTrackBody("  Golden Hour (remaster)  ")
+        assertEquals(1, body.length())
+        assertEquals("Golden Hour (remaster)", body.optString("title"))
+        assertFalse(body.has("audio_ref"))
+        assertFalse(body.has("kind"))
+        assertFalse(body.has("duration_seconds"))
+        assertFalse(body.has("value_block_id"))
+    }
+
+    @Test
+    fun updateTrackPathIsTheCoresTrackRoad() {
+        assertEquals("/api/v1/harp/tracks/t1", HarpLogic.trackPath("t1"))
+        assertEquals("/api/v1/harp/tracks/t+1", HarpLogic.trackPath("t 1"))
+    }
+
+    @Test
+    fun cleanedTrackTitleFollowsTheCoresLimits() {
+        assertEquals("New Title", HarpLogic.cleanedTrackTitle("  New Title  "))
+        assertNull(HarpLogic.cleanedTrackTitle(""))
+        assertNull(HarpLogic.cleanedTrackTitle("   "))
+        // The Core counts bytes: 256 pass, 257 are refused, and a
+        // two-byte letter fills the limit twice as fast.
+        assertEquals("a".repeat(256), HarpLogic.cleanedTrackTitle("a".repeat(256)))
+        assertNull(HarpLogic.cleanedTrackTitle("a".repeat(257)))
+        assertEquals("é".repeat(128), HarpLogic.cleanedTrackTitle("é".repeat(128)))
+        assertNull(HarpLogic.cleanedTrackTitle("é".repeat(129)))
+    }
+
+    @Test
+    fun editedTrackAnswerParsesWithItsNewTitle() {
+        val updated = HarpTrack.parse(trackJson("t1", "Golden Hour (remaster)"))
+        assertEquals("t1", updated.trackId)
+        assertEquals("Golden Hour (remaster)", updated.title)
+        assertEquals("vault/file-t1", updated.audioRef)
+    }
+
+    @Test
+    fun renameStandsOnTheShelfInThePlaylistsAndInNowPlaying() {
+        val before = HarpTrack.parse(trackJson("t1", "Golden Hour"))
+        val other = HarpTrack.parse(trackJson("t2", "Second Song"))
+        val updated = HarpTrack.parse(trackJson("t1", "Golden Hour (remaster)"))
+
+        val shelf = HarpLogic.withRenamedTrack(listOf(before, other), updated)
+        assertEquals(listOf("Golden Hour (remaster)", "Second Song"), shelf.map { it.title })
+        assertEquals(listOf("t1", "t2"), shelf.map { it.trackId })
+
+        fun playlist(id: String, tracks: List<HarpTrack>) = HarpPlaylist(
+            playlistId = id,
+            ownerIdentity = "knight.macksie.local",
+            name = id,
+            trackIds = tracks.map { it.trackId },
+            tracks = tracks,
+            unresolvedTrackIds = emptyList(),
+            createdAtUnix = 10,
+            updatedAtUnix = 11,
+        )
+        val playlists = HarpLogic.withRenamedTrackInPlaylists(
+            listOf(playlist("with", listOf(other, before)), playlist("without", listOf(other))),
+            updated,
+        )
+        assertEquals(listOf("Second Song", "Golden Hour (remaster)"), playlists[0].tracks.map { it.title })
+        assertEquals(listOf("Second Song"), playlists[1].tracks.map { it.title })
+
+        // Now-playing follows only when the renamed track is the one playing.
+        assertEquals(
+            "Golden Hour (remaster)",
+            HarpLogic.renamedPlayingTitle("t1", "Golden Hour", updated),
+        )
+        assertEquals("Some Episode", HarpLogic.renamedPlayingTitle("pi:42:9", "Some Episode", updated))
+        assertNull(HarpLogic.renamedPlayingTitle(null, null, updated))
+    }
+
+    @Test
+    fun renameOfATrackNotOnTheShelfChangesNothing() {
+        val before = HarpTrack.parse(trackJson("t1", "Golden Hour"))
+        val stranger = HarpTrack.parse(trackJson("t9", "Not Mine"))
+        assertEquals(listOf(before), HarpLogic.withRenamedTrack(listOf(before), stranger))
+        assertEquals(
+            "Golden Hour",
+            HarpLogic.renamedPlayingTitle("t1", "Golden Hour", stranger),
+        )
     }
 
     @Test

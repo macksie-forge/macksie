@@ -26,6 +26,10 @@ import java.net.URLEncoder
  * Podcast CREATION is not wired here: the desktop keeps the
  * create-a-show roads; this app is for listening, as the lane was
  * scoped.
+ *
+ * Run #5 adds the one edit the shelf was missing: renaming a music
+ * track through the Core's PATCH track road (title only — that road
+ * carries no artist or album).
  */
 class HarpRepository(
     private val sessionManager: SessionManager,
@@ -127,10 +131,17 @@ class HarpRepository(
         request("POST", "/api/v1/harp/queue", body.toString())
     }
 
+    /** Rename one of this member's own tracks (Run #5): PATCH the
+     *  Core's track road with the new title only, and the Core
+     *  answers with the whole track, re-signed. A track that is not
+     *  this member's — and one that does not exist — both answer
+     *  404 "Track not found", which arrives here as the thrown
+     *  message, in the Core's own plain words. */
     suspend fun updateTrack(trackId: String, title: String): HarpTrack {
-        val body = JSONObject().put("title", title)
-        val path = "/api/v1/harp/tracks/${URLEncoder.encode(trackId, "UTF-8")}"
-        return HarpTrack.parse(JSONObject(request("PATCH", path, body.toString())))
+        val body = HarpLogic.buildUpdateTrackBody(title)
+        return HarpTrack.parse(
+            JSONObject(request("PATCH", HarpLogic.trackPath(trackId), body.toString())),
+        )
     }
 
     suspend fun deleteTrack(trackId: String) {

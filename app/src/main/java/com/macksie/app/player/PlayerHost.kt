@@ -89,6 +89,17 @@ class PlayerHost(private val appContext: Context) {
         )
     }
 
+    /** Rename what is playing, in place (Run #5): playback does not
+     *  restart and the place is kept — only the name it stands under
+     *  changes, in this state, the player dock and the playback
+     *  notification that read it. A Harp track rename calls this when
+     *  the renamed track is the one playing. Nothing playing, nothing
+     *  renamed. */
+    fun retitleNowPlaying(title: String) {
+        val now = _state.value.now ?: return
+        _state.value = _state.value.copy(now = now.copy(title = title))
+    }
+
     /** Start (or replace) playback. The foreground service rises
      *  with the first sound, per the house pattern. */
     fun play(address: String, title: String, subtitle: String, kind: Kind, live: Boolean) {

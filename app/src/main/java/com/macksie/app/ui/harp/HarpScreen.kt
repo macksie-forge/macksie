@@ -51,9 +51,20 @@ import kotlinx.coroutines.launch
  *
  * The music shelf adds this run's named playlists: create, rename,
  * delete, add and remove tracks, reorder, and play from a playlist.
- * A member's own tracks can be renamed or deleted here too (the
- * Core re-signs an edit; a delete takes the track out of queues,
- * playlists and playback state with it).
+ * A member's own tracks can be deleted here too (a delete takes the
+ * track out of queues, playlists and playback state with it).
+ *
+ * Run #5 adds the track edit the shelf was missing: EDIT TRACK on a
+ * member's own track renames it through the Core's PATCH track road.
+ * Title is the field a member edits — the Core's road carries no
+ * artist or album, and its other fields (audio_ref, kind, duration)
+ * are facts about the file, not words to rename. The Core re-signs
+ * the edited track and answers with it; the new title then stands
+ * on the shelf, in any playlist already on this screen that holds
+ * the track, in this screen's now-playing line, and in the house
+ * player's own now-playing name (the dock and the playback
+ * notification read that) when it is the track playing. A refusal
+ * is shown in the Core's own plain words.
  *
  * Podcast CREATION stands only on the desktop in this run — it is
  * not hidden, it is simply not built here, and the screen says so.
@@ -75,6 +86,8 @@ fun HarpScreen(
     var tracks by remember { mutableStateOf<List<HarpTrack>>(emptyList()) }
     var playlists by remember { mutableStateOf<List<HarpPlaylist>>(emptyList()) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var editingTrackId by remember { mutableStateOf<String?>(null) }
+    var editTrackTitle by remember { mutableStateOf("") }
     var chosenPlaylistId by remember { mutableStateOf<String?>(null) }
     var speed by remember { mutableFloatStateOf(1f) }
     var playingKey by remember { mutableStateOf<String?>(null) }
@@ -371,12 +384,60 @@ fun HarpScreen(
                     },
                 ) { Text("ADD TO PLAYLIST") }
                 OutlinedButton(onClick = {
+                    editingTrackId = track.trackId
+                    editTrackTitle = track.title
+                }) { Text("EDIT TRACK") }
+            }
+            Row {
+                OutlinedButton(onClick = {
                     scope.launch {
                         runCatching { repository.deleteTrack(track.trackId) }
-                            .onSuccess { refreshLibrary(); notice = "Track deleted — its queue, playlist and playback entries went with it." }
+                            .onSuccess {
+                                if (editingTrackId == track.trackId) editingTrackId = null
+                                refreshLibrary()
+                                notice = "Track deleted — its queue, playlist and playback entries went with it."
+                            }
                             .onFailure { notice = it.message }
                     }
                 }) { Text("DELETE TRACK") }
+            }
+            if (editingTrackId == track.trackId) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = editTrackTitle,
+                    onValueChange = { editTrackTitle = it },
+                    label = { Text("Track title") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    Button(
+                        enabled = HarpLogic.cleanedTrackTitle(editTrackTitle) != null,
+                        onClick = {
+                            val title = HarpLogic.cleanedTrackTitle(editTrackTitle)
+                            if (title == null) {
+                                notice = "A track title needs at least one letter, and at most 256 bytes."
+                            } else {
+                                scope.launch {
+                                    runCatching { repository.updateTrack(track.trackId, title) }
+                                        .onSuccess { updated ->
+                                            tracks = HarpLogic.withRenamedTrack(tracks, updated)
+                                            playlists = HarpLogic.withRenamedTrackInPlaylists(playlists, updated)
+                                            playingTitle = HarpLogic.renamedPlayingTitle(playingKey, playingTitle, updated)
+                                            if (playingKey == updated.trackId) {
+                                                playerHost.retitleNowPlaying(updated.title)
+                                            }
+                                            editingTrackId = null
+                                            notice = "Track renamed. ${updated.title} stands."
+                                        }
+                                        .onFailure { notice = it.message ?: "That track could not be renamed." }
+                                }
+                            }
+                        },
+                    ) { Text("SAVE NEW TITLE") }
+                    OutlinedButton(onClick = { editingTrackId = null }) { Text("KEEP IT AS IT WAS") }
+                }
             }
         }
 
