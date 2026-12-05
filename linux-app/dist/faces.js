@@ -1322,6 +1322,63 @@ function createFaces(deps) {
       };
     },
 
+
+    /* Run 7 — the Planner (My Lists). Every reading and mark
+     * offers the member's own day (?today=), the Android
+     * convention; mutations that answer a shaped item are shaped
+     * here, and the room re-reads the list after any mutation. */
+    async plannerLists(today) {
+      const path = plannerDayPath("/api/v1/planner/lists", today || plannerTodayStamp(Date.now()));
+      return plannerListsView(await authedRequest("GET", path, null));
+    },
+    async plannerCreateList(name, kind) {
+      return plannerListView(await authedRequest("POST", "/api/v1/planner/lists", plannerCreateListRequest(name, kind)));
+    },
+    async plannerList(id, today) {
+      const path = plannerDayPath(`/api/v1/planner/lists/${encodeURIComponent(id)}`, today || plannerTodayStamp(Date.now()));
+      return plannerDetailView(await authedRequest("GET", path, null));
+    },
+    async plannerAddItem(listId, fields) {
+      const answer = await authedRequest("POST", `/api/v1/planner/lists/${encodeURIComponent(listId)}/items`, plannerAddItemRequest(fields));
+      return plannerItemView(answer);
+    },
+    async plannerRenameList(id, name, today) {
+      const path = plannerDayPath(`/api/v1/planner/lists/${encodeURIComponent(id)}/rename`, today || plannerTodayStamp(Date.now()));
+      return plannerListView(await authedRequest("POST", path, plannerRenameRequest(name)));
+    },
+    async plannerRemoveList(id) {
+      const answer = await authedRequest("POST", `/api/v1/planner/lists/${encodeURIComponent(id)}/remove`, {});
+      return { removed: !!(answer && answer.removed) };
+    },
+    async plannerDone(id, today) {
+      const path = plannerDayPath(`/api/v1/planner/items/${encodeURIComponent(id)}/done`, today || plannerTodayStamp(Date.now()));
+      return plannerDoneView(await authedRequest("POST", path, {}));
+    },
+    async plannerUndone(id, today) {
+      const path = plannerDayPath(`/api/v1/planner/items/${encodeURIComponent(id)}/undone`, today || plannerTodayStamp(Date.now()));
+      return plannerItemView(await authedRequest("POST", path, {}));
+    },
+    async plannerRemoveItem(id) {
+      const answer = await authedRequest("POST", `/api/v1/planner/items/${encodeURIComponent(id)}/remove`, {});
+      return { removed: !!(answer && answer.removed) };
+    },
+    async plannerEditItem(id, patch) {
+      const answer = await authedRequest("POST", `/api/v1/planner/items/${encodeURIComponent(id)}/edit`, plannerEditRequest(patch));
+      return plannerItemView(answer);
+    },
+
+    /* Run 7 — the member Notifications inbox. */
+    async notificationsInbox() {
+      return notificationsView(await authedRequest("GET", "/api/v1/notifications", null));
+    },
+    async notificationRead(id) {
+      return notificationView(await authedRequest("POST", `/api/v1/notifications/${encodeURIComponent(id)}/read`, {}));
+    },
+    async notificationDismiss(id) {
+      await authedRequest("POST", `/api/v1/notifications/${encodeURIComponent(id)}/dismiss`, {});
+      return { dismissed: true, id: String(id) };
+    },
+
     /* Talk */
     async talkThread(since = 0) {
       const path = since ? `/api/v1/talk?since=${encodeURIComponent(since)}` : "/api/v1/talk";
@@ -2572,5 +2629,383 @@ if (typeof window !== "undefined" && window.MacksieFaces) {
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(module.exports, {
     LOAD_RETRY_MS, loadGate,
+  });
+}
+
+/* ---------------- Run 7 — the Planner (My Lists) + the member
+ * Notifications inbox ----------------
+ *
+ * The planner heart: pure shaping + wire over the Core planner
+ * roads (core/src/routes/planner.rs) and the member notification
+ * roads, in the Library/Mail idiom — transports injected, every
+ * answer shaped here, rendering in app.js.
+ *
+ * Planner roads:
+ *   GET  /api/v1/planner/lists?today=YYYY-MM-DD   -> {lists:[list]}
+ *   POST /api/v1/planner/lists {name, kind}       -> list
+ *   GET  /api/v1/planner/lists/{id}?today=        -> {list, items}
+ *   POST /api/v1/planner/lists/{id}/items {words, due_at?,
+ *        remind_at?, repeat?, weekdays?}          -> item
+ *   POST /api/v1/planner/lists/{id}/rename {name} -> list
+ *   POST /api/v1/planner/lists/{id}/remove {}     -> {removed:true}
+ *   POST /api/v1/planner/items/{id}/done?today=   -> {item, next}
+ *   POST /api/v1/planner/items/{id}/undone?today= -> item
+ *   POST /api/v1/planner/items/{id}/remove {}     -> {removed:true}
+ *   POST /api/v1/planner/items/{id}/edit {words?, due_at?,
+ *        remind_at?, repeat?, weekdays?}          -> item
+ * A list is {id, name, kind: "list"|"habits", open, created_at}.
+ * A plain item is {id, list_id, words, done, done_at, due_at,
+ * remind_at, repeat, weekdays?, created_at}; a habit item answers
+ * {days:[YYYY-MM-DD...], done_today} instead of the done flag.
+ * `weekdays` is additive: ints 0=Sunday..6=Saturday; absent or
+ * empty means the habit stands every day.
+ *
+ * The day offer: readings and marks carry the member's own day as
+ * ?today=YYYY-MM-DD — the Android PlannerWire convention, and the
+ * Core roads' own TodayQuery. Absent, the Core falls back to its
+ * UTC day; this face always offers the member's local day.
+ *
+ * Notification roads (member session):
+ *   GET  /api/v1/notifications            -> own only, newest first
+ *   POST /api/v1/notifications/{id}/read
+ *   POST /api/v1/notifications/{id}/dismiss
+ * A notification is {id, kind, owner, source_identity, summary,
+ * payload, created_at_unix, read}.
+ */
+
+const PLANNER_INTRO = "Your lists and habits. Only you can see them.";
+const PLANNER_EMPTY_WORDS = "No lists yet. Make your first list below.";
+const PLANNER_NO_ITEMS_WORDS = "Nothing stands in this list yet.";
+const NOTIFICATIONS_INTRO = "Your notifications. Only you can see them.";
+const NOTIFICATIONS_EMPTY_WORDS = "No notifications. All is quiet.";
+const PLANNER_REPEAT_CHOICES = ["none", "daily", "weekly"];
+const PLANNER_WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const PLANNER_WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const PLANNER_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The member's own day as a YYYY-MM-DD stamp, in their local
+ *  time — the day the planner roads are offered. */
+function plannerTodayStamp(nowMs) {
+  const d = new Date(Number(nowMs) || Date.now());
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** A path with the day offer riding it — the Android dayPath
+ *  convention: ?today= when the path carries no query yet,
+ *  &today= when it does. No stamp, no offer. */
+function plannerDayPath(path, today) {
+  if (!today) return String(path);
+  const joiner = String(path).includes("?") ? "&" : "?";
+  return `${path}${joiner}today=${encodeURIComponent(today)}`;
+}
+
+/** Parse a strict YYYY-MM-DD stamp to whole days since the epoch
+ *  (UTC civil math, the Core planner's own reckoning). A stamp
+ *  that is not a real calendar day parses to null. */
+function plannerParseDay(stamp) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(stamp || ""));
+  if (!m) return null;
+  const days = Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  const back = new Date(days * 86400000);
+  if (back.getUTCFullYear() !== Number(m[1]) || back.getUTCMonth() !== Number(m[2]) - 1 || back.getUTCDate() !== Number(m[3])) return null;
+  return days;
+}
+
+/** Render whole days since the epoch back to a YYYY-MM-DD stamp. */
+function plannerStampFromDays(days) {
+  const d = new Date((Number(days) || 0) * 86400000);
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${mm}-${dd}`;
+}
+
+/** The stamp `count` days after `stamp` (negative walks back). */
+function plannerAddDays(stamp, count) {
+  const days = plannerParseDay(stamp);
+  if (days === null) return null;
+  return plannerStampFromDays(days + (Number(count) || 0));
+}
+
+/** The weekday of a stamp: 0=Sunday..6=Saturday. */
+function plannerWeekdayOf(stamp) {
+  const days = plannerParseDay(stamp);
+  if (days === null) return null;
+  // 1970-01-01 was a Thursday (weekday 4).
+  return (((days + 4) % 7) + 7) % 7;
+}
+
+/** The local calendar day a unix time falls on, as a stamp —
+ *  the day a due item stands on in the member's own calendar. */
+function plannerDayOfUnix(unixSeconds) {
+  const seconds = Number(unixSeconds) || 0;
+  if (!seconds) return null;
+  return plannerTodayStamp(seconds * 1000);
+}
+
+/** A unix time as an <input type="datetime-local"> value, in
+ *  local time — the edit form's prefill. Empty when unset. */
+function plannerLocalInputValue(unixSeconds) {
+  const seconds = Number(unixSeconds) || 0;
+  if (!seconds) return "";
+  const d = new Date(seconds * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** A datetime-local value back to unix seconds (null when the
+ *  field stands empty or unreadable). */
+function plannerUnixFromInput(value) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  const ms = new Date(text).getTime();
+  if (!Number.isFinite(ms)) return null;
+  return Math.floor(ms / 1000);
+}
+
+/** Weekdays shaped for the wire and the toggles: whole ints in
+ *  0..6, sorted, de-duplicated. Anything else is dropped. */
+function plannerWeekdaysView(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  for (const day of value) {
+    const n = Number(day);
+    if (Number.isInteger(n) && n >= 0 && n <= 6) seen.add(n);
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
+/** Whether a habit stands on the day `stamp`: its weekday pattern
+ *  allows it (no pattern = every day). */
+function plannerHabitStandsOn(item, stamp) {
+  const weekdays = plannerWeekdaysView(item && item.weekdays);
+  if (weekdays.length === 0) return true;
+  const weekday = plannerWeekdayOf(stamp);
+  return weekday !== null && weekdays.includes(weekday);
+}
+
+/** One planner list as the room renders it. */
+function plannerListView(list) {
+  if (!list) return null;
+  return {
+    id: String(list.id || ""),
+    name: String(list.name || ""),
+    kind: list.kind === "habits" ? "habits" : "list",
+    isHabits: list.kind === "habits",
+    open: Number(list.open) || 0,
+    createdAt: Number(list.created_at) || 0,
+  };
+}
+
+function plannerListsView(answer) {
+  const lists = ((answer && answer.lists) || []).map(plannerListView).filter(Boolean);
+  return { lists };
+}
+
+/** One planner item as the room renders it. A habit item's done
+ *  reading is its done_today; a plain item's is its done flag —
+ *  both stand in `done` here so the room draws one shape. */
+function plannerItemView(item, habit) {
+  if (!item) return null;
+  const isHabit = habit === true || (habit === undefined && Array.isArray(item.days));
+  const days = Array.isArray(item.days) ? item.days.map(String) : [];
+  return {
+    id: String(item.id || ""),
+    listId: String(item.list_id || ""),
+    words: String(item.words || ""),
+    isHabit,
+    done: isHabit ? !!item.done_today : !!item.done,
+    doneToday: isHabit ? !!item.done_today : false,
+    doneAt: isHabit ? null : (item.done_at == null ? null : Number(item.done_at) || 0),
+    days,
+    dueAt: item.due_at == null ? null : Number(item.due_at) || 0,
+    remindAt: item.remind_at == null ? null : Number(item.remind_at) || 0,
+    repeat: PLANNER_REPEAT_CHOICES.includes(item.repeat) ? item.repeat : "none",
+    weekdays: plannerWeekdaysView(item.weekdays),
+    createdAt: Number(item.created_at) || 0,
+  };
+}
+
+/** One list read whole: its standing and its items. */
+function plannerDetailView(answer) {
+  const list = plannerListView(answer && answer.list);
+  const habit = !!(list && list.isHabits);
+  const items = ((answer && answer.items) || []).map((item) => plannerItemView(item, habit)).filter(Boolean);
+  return { list, items };
+}
+
+/** The done road's answer: the item, and the next instance a
+ *  repeating item bore (null when none was born). */
+function plannerDoneView(answer, habit) {
+  return {
+    item: plannerItemView(answer && answer.item, habit),
+    next: plannerItemView(answer && answer.next, habit),
+  };
+}
+
+function plannerCreateListRequest(name, kind) {
+  return { name: String(name || ""), kind: kind === "habits" ? "habits" : "list" };
+}
+
+function plannerRenameRequest(name) {
+  return { name: String(name || "") };
+}
+
+/** The add-item body: only the fields that stand are sent, in
+ *  the Core road's own names. Weekdays ride only when a pattern
+ *  stands (absent = every day). */
+function plannerAddItemRequest(fields) {
+  const f = fields || {};
+  const body = { words: String(f.words || "") };
+  if (f.dueAt != null) body.due_at = Number(f.dueAt) || 0;
+  if (f.remindAt != null) body.remind_at = Number(f.remindAt) || 0;
+  if (f.repeat && f.repeat !== "none") body.repeat = String(f.repeat);
+  const weekdays = plannerWeekdaysView(f.weekdays);
+  if (weekdays.length > 0) body.weekdays = weekdays;
+  return body;
+}
+
+/** The edit body: any of the item's fields, only the ones the
+ *  form changed hands with. A field handed in as null clears —
+ *  it rides as an explicit null; weekdays handed in ride shaped
+ *  (an empty pattern rides as [], which the Core reads as every
+ *  day). A field not handed in is not sent at all. */
+function plannerEditRequest(patch) {
+  const p = patch || {};
+  const body = {};
+  if ("words" in p) body.words = String(p.words || "");
+  if ("dueAt" in p) body.due_at = p.dueAt == null ? null : Number(p.dueAt) || 0;
+  if ("remindAt" in p) body.remind_at = p.remindAt == null ? null : Number(p.remindAt) || 0;
+  if ("repeat" in p) body.repeat = p.repeat ? String(p.repeat) : "none";
+  if ("weekdays" in p) body.weekdays = plannerWeekdaysView(p.weekdays);
+  return body;
+}
+
+/** A habit's last fourteen days as stones: one per day, oldest
+ *  first, ending today — filled when the day stands in the
+ *  habit's stamps, a pattern stone when the habit does not stand
+ *  that weekday, empty otherwise. */
+function plannerHabitStones(item, todayStamp) {
+  const today = plannerParseDay(todayStamp);
+  if (today === null) return [];
+  const stamped = new Set((item && item.days) || []);
+  const stones = [];
+  for (let back = 13; back >= 0; back -= 1) {
+    const stamp = plannerStampFromDays(today - back);
+    stones.push({
+      stamp,
+      weekday: plannerWeekdayOf(stamp),
+      done: stamped.has(stamp),
+      stands: plannerHabitStandsOn(item, stamp),
+      isToday: back === 0,
+    });
+  }
+  return stones;
+}
+
+/** One month of the planner calendar, shaped pure: weeks of day
+ *  cells (Sunday first), each carrying the plain items due that
+ *  day and whether a habit stands that day. `entries` is every
+ *  item the room holds, already plannerItemView-shaped, each
+ *  knowing its own list's habit-ness via isHabit. Days outside
+ *  the month stand as null cells. */
+function plannerMonthView(year, month, entries, todayStamp) {
+  const y = Number(year) || 0;
+  const m = Number(month) || 0;
+  const firstStamp = `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const firstDays = plannerParseDay(firstStamp);
+  if (firstDays === null) return { year: y, month: m, monthName: PLANNER_MONTH_NAMES[m] || "", weeks: [] };
+  const lead = plannerWeekdayOf(firstStamp) || 0;
+  const nextFirst = m === 11 ? plannerParseDay(`${y + 1}-01-01`) : plannerParseDay(`${y}-${String(m + 2).padStart(2, "0")}-01`);
+  const dayCount = (nextFirst === null ? firstDays + 30 : nextFirst) - firstDays;
+  const items = Array.isArray(entries) ? entries : [];
+  const cells = [];
+  for (let i = 0; i < lead; i += 1) cells.push(null);
+  for (let day = 1; day <= dayCount; day += 1) {
+    const stamp = plannerStampFromDays(firstDays + day - 1);
+    const due = items.filter((item) => !item.isHabit && item.dueAt && plannerDayOfUnix(item.dueAt) === stamp);
+    const habits = items.filter((item) => item.isHabit && plannerHabitStandsOn(item, stamp));
+    cells.push({
+      stamp,
+      day,
+      weekday: plannerWeekdayOf(stamp),
+      isToday: stamp === todayStamp,
+      dueCount: due.length,
+      dueIds: due.map((item) => item.id),
+      habitCount: habits.length,
+      habitIds: habits.map((item) => item.id),
+    });
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return { year: y, month: m, monthName: PLANNER_MONTH_NAMES[m] || "", weeks };
+}
+
+/** One day's agenda: the plain items due that day, and the
+ *  habits standing that day with their done reading for it. */
+function plannerAgendaForDay(entries, stamp) {
+  const items = Array.isArray(entries) ? entries : [];
+  return {
+    stamp,
+    due: items.filter((item) => !item.isHabit && item.dueAt && plannerDayOfUnix(item.dueAt) === stamp),
+    habits: items
+      .filter((item) => item.isHabit && plannerHabitStandsOn(item, stamp))
+      .map((item) => ({ ...item, doneThatDay: (item.days || []).includes(stamp) })),
+  };
+}
+
+/** One member notification as the inbox renders it. */
+function notificationView(entry) {
+  if (!entry) return null;
+  return {
+    id: String(entry.id || ""),
+    kind: String(entry.kind || ""),
+    owner: String(entry.owner || ""),
+    sourceIdentity: String(entry.source_identity || ""),
+    summary: String(entry.summary || ""),
+    payload: entry.payload == null ? null : entry.payload,
+    createdAtUnix: Number(entry.created_at_unix) || 0,
+    read: !!entry.read,
+  };
+}
+
+/** The inbox read whole: the member's own notifications, newest
+ *  first, however the road wraps them (a bare list, or under
+ *  `notifications` / `items`). */
+function notificationsView(answer) {
+  const raw = Array.isArray(answer) ? answer : ((answer && (answer.notifications || answer.items)) || []);
+  const items = raw.map(notificationView).filter(Boolean)
+    .sort((a, b) => (b.createdAtUnix - a.createdAtUnix) || String(b.id).localeCompare(String(a.id)));
+  return { items, unread: items.filter((item) => !item.read).length };
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    PLANNER_INTRO, PLANNER_EMPTY_WORDS, PLANNER_NO_ITEMS_WORDS,
+    NOTIFICATIONS_INTRO, NOTIFICATIONS_EMPTY_WORDS,
+    PLANNER_REPEAT_CHOICES, PLANNER_WEEKDAY_NAMES, PLANNER_WEEKDAY_SHORT, PLANNER_MONTH_NAMES,
+    plannerTodayStamp, plannerDayPath, plannerParseDay, plannerStampFromDays,
+    plannerAddDays, plannerWeekdayOf, plannerDayOfUnix, plannerLocalInputValue,
+    plannerUnixFromInput, plannerWeekdaysView, plannerHabitStandsOn,
+    plannerListView, plannerListsView, plannerItemView, plannerDetailView, plannerDoneView,
+    plannerCreateListRequest, plannerRenameRequest, plannerAddItemRequest, plannerEditRequest,
+    plannerHabitStones, plannerMonthView, plannerAgendaForDay,
+    notificationView, notificationsView,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    PLANNER_INTRO, PLANNER_EMPTY_WORDS, PLANNER_NO_ITEMS_WORDS,
+    NOTIFICATIONS_INTRO, NOTIFICATIONS_EMPTY_WORDS,
+    PLANNER_REPEAT_CHOICES, PLANNER_WEEKDAY_NAMES, PLANNER_WEEKDAY_SHORT, PLANNER_MONTH_NAMES,
+    plannerTodayStamp, plannerDayPath, plannerParseDay, plannerStampFromDays,
+    plannerAddDays, plannerWeekdayOf, plannerDayOfUnix, plannerLocalInputValue,
+    plannerUnixFromInput, plannerWeekdaysView, plannerHabitStandsOn,
+    plannerListView, plannerListsView, plannerItemView, plannerDetailView, plannerDoneView,
+    plannerCreateListRequest, plannerRenameRequest, plannerAddItemRequest, plannerEditRequest,
+    plannerHabitStones, plannerMonthView, plannerAgendaForDay,
+    notificationView, notificationsView,
   });
 }
