@@ -11,7 +11,10 @@
 //! A git token is scoped to this git transport alone: the
 //! face's roads, including the git-token management roads
 //! below, resolve members from the accounts store only, so a
-//! git token presented there is refused. A private repo answers
+//! git token presented there is refused. A token may further
+//! be limited to named repos of its owner; the transport
+//! resolves it against the repo on the road, and outside its
+//! list it is refused exactly like an unknown token. A private repo answers
 //! the one no-oracle sentence to everyone but its owner; a
 //! public repo may be read and cloned by any member, and
 //! pushed to or deleted only by its owner. Local listener
@@ -85,18 +88,29 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// git token. Git tokens resolve through the Forge store only —
 /// they never pass `session_member`, so they cannot open any
 /// general API road.
-fn git_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+fn git_member(
+    state: &AppState,
+    headers: &HeaderMap,
+    now: u64,
+    repo_owner: &str,
+    repo_name: &str,
+) -> Result<String, ApiError> {
     if let Ok(member) = session_member(state, headers, now) {
         return Ok(member);
     }
     // Bearer with a git token (the session Bearer was tried
-    // above and refused).
+    // above and refused). A repo-scoped git token resolves
+    // only for its named repos; on any other repo it is
+    // refused exactly like an unknown token.
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
     if let Some(token) = bearer {
-        if let Some(member) = state.forge.authenticate_git_token(token, now) {
+        if let Some(member) = state
+            .forge
+            .authenticate_git_token_for_repo(token, repo_owner, repo_name, now)
+        {
             return Ok(member);
         }
     }
@@ -116,7 +130,10 @@ fn git_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String,
                     return Ok(account_name);
                 }
             }
-            if let Some(owner) = state.forge.authenticate_git_token(token, now) {
+            if let Some(owner) = state
+                .forge
+                .authenticate_git_token_for_repo(token, repo_owner, repo_name, now)
+            {
                 if owner.eq_ignore_ascii_case(user) {
                     return Ok(owner);
                 }
@@ -321,6 +338,7 @@ fn git_token_json(view: &crate::forge::GitTokenView) -> Value {
         "label": view.label,
         "created_at": view.created_at,
         "last_used_at": view.last_used_at,
+        "repos": view.repos,
     })
 }
 
@@ -328,6 +346,11 @@ fn git_token_json(view: &crate::forge::GitTokenView) -> Value {
 struct CreateGitTokenRequest {
     #[serde(default)]
     label: String,
+    /// Optional per-repo scope: names of the caller's own
+    /// repos this token may open. Absent or empty = the token
+    /// is not repo-scoped, exactly as tokens always were.
+    #[serde(default)]
+    repos: Vec<String>,
 }
 
 async fn create_git_token(
@@ -338,7 +361,7 @@ async fn create_git_token(
     let (member, now) = member(&state, &headers)?;
     let (view, plain) = state
         .forge
-        .create_git_token(&member, &request.label, now)
+        .create_git_token(&member, &request.label, &request.repos, now)
         .map_err(store_error)?;
     let mut body = git_token_json(&view);
     body["token"] = json!(plain);
@@ -409,11 +432,11 @@ async fn git_info_refs(
         Ok(now) => now,
         Err(error) => return error.into_response(),
     };
-    let member = match git_member(&state, &headers, now) {
+    let name = git_repo_name(&repo);
+    let member = match git_member(&state, &headers, now, &owner, &name) {
         Ok(member) => member,
         Err(_) => return unauthenticated(),
     };
-    let name = git_repo_name(&repo);
     let service = query.service.unwrap_or_default();
     let short = match service.as_str() {
         "git-upload-pack" => "upload-pack",
@@ -473,11 +496,11 @@ async fn git_service(
         Ok(now) => now,
         Err(error) => return error.into_response(),
     };
-    let member = match git_member(&state, &headers, now) {
+    let name = git_repo_name(&repo);
+    let member = match git_member(&state, &headers, now, &owner, &name) {
         Ok(member) => member,
         Err(_) => return unauthenticated(),
     };
-    let name = git_repo_name(&repo);
     let record = match state.forge.get_repo(&member, &owner, &name) {
         Ok(record) => record,
         Err(error) => return store_error(error).into_response(),

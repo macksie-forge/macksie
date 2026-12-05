@@ -110,6 +110,7 @@ export default function ForgePage() {
   const [repoForm, setRepoForm] = useState({ name: "", description: "", visibility: "private" });
   const [tokens, setTokens] = useState(null);
   const [tokenLabel, setTokenLabel] = useState("");
+  const [tokenRepos, setTokenRepos] = useState([]);
   const [freshToken, setFreshToken] = useState("");
 
   const loadRepos = useCallback(async () => {
@@ -149,9 +150,10 @@ export default function ForgePage() {
     event.preventDefault();
     setNotice("");
     try {
-      const created = await createGitToken(tokenLabel);
+      const created = await createGitToken(tokenLabel, tokenRepos);
       setFreshToken(created.token || "");
       setTokenLabel("");
+      setTokenRepos([]);
       await loadTokens();
     } catch (error) {
       setNotice(error.message);
@@ -203,18 +205,29 @@ export default function ForgePage() {
     </section>
     <section className="forge-repos">
       <header><div><span>GIT ACCESS · THIS CORE ONLY</span><h2>Git tokens</h2></div><FiKey aria-hidden="true"/></header>
-      <p>A git token is a long-lived password for git alone: use your member name and the token when git asks. It opens nothing else in Macksie, and revoking it stops git access at once — your session and password are untouched.</p>
+      <p>A git token is a long-lived password for git alone: use your member name and the token when git asks. It opens nothing else in Macksie, and revoking it stops git access at once — your session and password are untouched. You may also limit a token to named repositories below; outside those it does not work at all.</p>
       {freshToken ? <div className="forge-fresh-token"><strong>Your new git token — copy it now, it is shown only once:</strong><code>{freshToken}</code></div> : null}
       {tokens === null ? <p>Git tokens are not answering right now.</p> : tokens.length === 0 ? <p>No git tokens yet.</p> : (
         <ul className="forge-repo-list">{tokens.map((token) => (
           <li key={token.id} className="forge-token-row">
-            <span><strong>{token.label || "Git token"}</strong><small>Created {new Date(token.created_at * 1000).toLocaleDateString()}{token.last_used_at ? ` · Last used ${new Date(token.last_used_at * 1000).toLocaleDateString()}` : " · Never used"}</small></span>
+            <span><strong>{token.label || "Git token"}</strong><small>Created {new Date(token.created_at * 1000).toLocaleDateString()}{token.last_used_at ? ` · Last used ${new Date(token.last_used_at * 1000).toLocaleDateString()}` : " · Never used"}</small><small>{token.repos?.length ? `Only for ${token.repos.join(", ")}` : "For all your repositories"}</small></span>
             <button type="button" onClick={() => revoke(token.id)}>Revoke</button>
           </li>
         ))}</ul>
       )}
       <form className="forge-create" onSubmit={submitToken}>
         <label>Label<input value={tokenLabel} onChange={(event) => setTokenLabel(event.target.value)} maxLength={80} placeholder="e.g. Laptop git" /></label>
+        {repos?.mine?.length ? (
+          <fieldset className="forge-token-scope">
+            <legend>Limit to repositories — optional; leave every box unticked and the token works on all your repositories</legend>
+            {repos.mine.map((repo) => (
+              <label key={repo.id}>
+                <input type="checkbox" checked={tokenRepos.includes(repo.name)} onChange={(event) => setTokenRepos(event.target.checked ? [...tokenRepos, repo.name] : tokenRepos.filter((name) => name !== repo.name))} />
+                {repo.owner}/{repo.name}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <button type="submit">Create git token</button>
       </form>
     </section>
