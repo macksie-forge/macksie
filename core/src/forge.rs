@@ -369,6 +369,14 @@ impl ForgeStore {
                 "A git token's label is at most {MAX_GIT_TOKEN_LABEL_CHARS} letters."
             ));
         }
+        // A scope can never name more repos than a member can
+        // own; a longer list is refused whole rather than
+        // walked entry by entry.
+        if repos.len() > MAX_REPOS_PER_MEMBER {
+            return Err(format!(
+                "A git token's scope names at most {MAX_REPOS_PER_MEMBER} repos."
+            ));
+        }
         let plain = new_git_token()?;
         let mut data = self.lock()?;
         // Resolve the requested scope to the caller's own
