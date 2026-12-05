@@ -310,4 +310,26 @@ object HarpLogic {
      *  accepts 0 for "not counted". */
     fun durationSeconds(durationMillis: Long): Long =
         if (durationMillis > 0) durationMillis / 1000 else 0
+
+    // -- A created show's episodes, listed (Run #9, Lane C) -----------
+
+    /** The stable playback/download key for one of the member's own
+     *  shows' episodes: `own:{show_id}:{episode_id}` — its own
+     *  shape, never confused with a Podcast Index episode's
+     *  `pi:` key. */
+    fun createdEpisodeKey(showId: String, episodeId: String): String =
+        "own:$showId:$episodeId"
+
+    /** Where a created episode's audio is served: the Core's public
+     *  show-episode audio road (core/src/routes/harp.rs,
+     *  /api/v1/harp/shows/{show_id}/episodes/{episode_id}/audio). */
+    fun showEpisodeAudioPath(showId: String, episodeId: String): String =
+        "/api/v1/harp/shows/${URLEncoder.encode(showId, "UTF-8")}" +
+            "/episodes/${URLEncoder.encode(episodeId, "UTF-8")}/audio"
+
+    /** The art an episode row shows: the episode's own art when the
+     *  publisher gave it one, otherwise the show's art, otherwise
+     *  nothing (the row then stands on its title alone). */
+    fun episodeArtwork(episode: HarpEpisode, feedImage: String?): String? =
+        episode.image ?: feedImage
 }

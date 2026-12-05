@@ -61,6 +61,7 @@ import com.macksie.app.ivy.IvyCreatorPage
 import com.macksie.app.ivy.IvyFeedKind
 import com.macksie.app.ivy.IvyFeedState
 import com.macksie.app.ivy.IvyFollows
+import com.macksie.app.ivy.IvyHeld
 import com.macksie.app.ivy.IvyPreload
 import com.macksie.app.ivy.IvyRepository
 import com.macksie.app.ivy.IvyUpload
@@ -234,6 +235,7 @@ fun IvyFeedScreen(
         IvyCommentsPanel(
             repository = repository,
             clip = commentsFor!!,
+            ownName = ownName,
             onPosted = { feedState.noteCommentPosted(commentsFor!!.videoId); syncItems() },
             onClose = { commentsFor = null },
         )
@@ -404,6 +406,7 @@ private fun IvyCoverImage(url: String, hasCover: Boolean) {
 private fun IvyCommentsPanel(
     repository: IvyRepository,
     clip: IvyClip,
+    ownName: String?,
     onPosted: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -419,6 +422,17 @@ private fun IvyCommentsPanel(
             onSuccess = { comments = it },
             onFailure = { error = it.message ?: "The comments could not be read." },
         )
+    }
+
+    // The owner's release valve (Run #9, Lane C): on your own clip,
+    // the comments moderation held back wait here for your word.
+    var held by remember(clip.videoId) { mutableStateOf<List<IvyComment>>(emptyList()) }
+    val canReviewHeld = IvyHeld.canReview(clip, ownName)
+    LaunchedEffect(clip.videoId, canReviewHeld) {
+        if (canReviewHeld) {
+            runCatching { repository.heldComments(clip.videoId) }
+                .onSuccess { held = it }
+        }
     }
 
     Box(
@@ -473,6 +487,58 @@ private fun IvyCommentsPanel(
                 label = { Text("Add a comment") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (canReviewHeld && held.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Held comments — waiting for you",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GoldPale,
+                )
+                Text(
+                    "Moderation held these words back. Release one to publish it on your clip, or refuse it to remove it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VioletPale,
+                )
+                held.forEach { heldComment ->
+                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        Text(
+                            heldComment.authorIdentity,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = GoldBright,
+                        )
+                        Text(heldComment.body, style = MaterialTheme.typography.bodyMedium)
+                        Row {
+                            Button(onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        repository.placeHeldComment(clip.videoId, heldComment.commentId, true)
+                                    }.fold(
+                                        onSuccess = { placed ->
+                                            held = held.filterNot { it.commentId == heldComment.commentId }
+                                            comments = (comments ?: emptyList()) + placed
+                                            note = "Released — the comment stands on your clip."
+                                        },
+                                        onFailure = { note = it.message ?: "That comment could not be released." },
+                                    )
+                                }
+                            }) { Text("RELEASE") }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        repository.placeHeldComment(clip.videoId, heldComment.commentId, false)
+                                    }.fold(
+                                        onSuccess = {
+                                            held = held.filterNot { it.commentId == heldComment.commentId }
+                                            note = "Refused — the comment is gone."
+                                        },
+                                        onFailure = { note = it.message ?: "That comment could not be refused." },
+                                    )
+                                }
+                            }) { Text("REFUSE") }
+                        }
+                    }
+                }
+            }
             if (note != null) {
                 Text(note!!, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }

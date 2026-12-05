@@ -251,6 +251,65 @@ class HarpRepository(
      *  screen to show the member — podcast apps subscribe to it. */
     fun showFeedUrl(showId: String): String = root + HarpLogic.showFeedPath(showId)
 
+    /** One of the member's own shows' episodes, oldest first (Run
+     *  #9, Lane C): the GET on the same road the add-episode POST
+     *  rides. A show that is not this member's answers 404 "Show
+     *  not found" on the Core, in its own words. */
+    suspend fun createdEpisodes(showId: String): List<HarpCreatedEpisode> =
+        HarpCreatedEpisode.parseList(
+            JSONArray(request("GET", HarpLogic.myShowEpisodesPath(showId), null)),
+        )
+
+    /** Where one of the member's own episodes' audio is served. */
+    fun createdEpisodeAudioUrl(showId: String, episodeId: String): String =
+        root + HarpLogic.showEpisodeAudioPath(showId, episodeId)
+
+    /** Ask for one of the member's own episodes to be downloaded,
+     *  through the same downloads road (and the same daily trickle
+     *  cap) as a Podcast Index episode: the enclosure the Core
+     *  fetches is the episode's own audio road on this Core. */
+    suspend fun startCreatedDownload(show: HarpCreatedShow, episode: HarpCreatedEpisode): HarpDownload {
+        val body = JSONObject()
+            .put("episode_key", HarpLogic.createdEpisodeKey(show.showId, episode.episodeId))
+            .put("title", episode.title)
+            .put("enclosure_url", createdEpisodeAudioUrl(show.showId, episode.episodeId))
+        return HarpDownload.parse(JSONObject(request("POST", "/api/v1/harp/downloads", body.toString())))
+    }
+
+    /** Where a created show's artwork is served, when the show has
+     *  any: the Vault file the show's record names, through the
+     *  Vault's own content road. */
+    fun createdShowArtworkUrl(show: HarpCreatedShow): String? =
+        show.artworkFileId?.let { vaultContentUrl(it) }
+
+    /** Fetch a piece of podcast art and decode it (Run #9, Lane C).
+     *  Art on this Core (a created show's Vault artwork) rides with
+     *  the member's session; a publisher's art out on the web is
+     *  fetched plainly, the way the Ivy cover frames are. Null when
+     *  nothing decodes — the row then stands on its title alone. */
+    suspend fun artworkBitmap(url: String): android.graphics.Bitmap? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5_000
+                    readTimeout = 10_000
+                    if (url.startsWith(root)) {
+                        sessionManager.current()?.let {
+                            setRequestProperty("Authorization", "Bearer ${it.tokens.accessToken}")
+                        }
+                    }
+                }
+                try {
+                    if (connection.responseCode !in 200..299) null
+                    else connection.inputStream.use {
+                        android.graphics.BitmapFactory.decodeStream(it)
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+        }
+
     // -- The road itself ---------------------------------------------------
 
     private suspend fun request(method: String, path: String, payload: String?): String =
