@@ -2956,9 +2956,109 @@ function plannerAgendaForDay(entries, stamp) {
   };
 }
 
+/** The plain-words label each notification kind stands under in
+ *  the inbox — words a member understands, never the wire kind.
+ *  A kind this desk does not know (a future kind, a legacy dotted
+ *  kind) still renders, under the neutral NOTICE label. */
+const NOTIFICATION_KIND_LABELS = {
+  reminder: "REMINDER",
+  talk: "MESSAGE",
+  room: "ROOM",
+  comment: "YOUR VIDEO",
+  mark: "YOUR VIDEO",
+  like: "YOUR VIDEO",
+  follow: "FOLLOWER",
+  friend_request: "FRIENDS",
+  friend_accepted: "FRIENDS",
+};
+const NOTIFICATION_UNKNOWN_LABEL = "NOTICE";
+
+/** The label for a wire kind: the part after any legacy dotted
+ *  prefix ("planner.reminder" reads as "reminder") decides, and
+ *  anything unrecognised falls back to the neutral label. */
+function notificationKindLabel(kind) {
+  const raw = String(kind || "").toLowerCase();
+  const key = raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
+  return NOTIFICATION_KIND_LABELS[key] || NOTIFICATION_UNKNOWN_LABEL;
+}
+
+/** A notification payload read defensively: the wire may carry
+ *  an object, a JSON string, a plain string, or nothing at all.
+ *  Only a plain object (or a string that parses to one) yields
+ *  fields; everything else reads as no fields. */
+function notificationPayloadView(payload) {
+  if (payload == null) return {};
+  if (typeof payload === "string") {
+    const text = payload.trim();
+    if (!text) return {};
+    try {
+      const parsed = JSON.parse(text);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  if (typeof payload === "object" && !Array.isArray(payload)) return payload;
+  return {};
+}
+
+/** One payload field as words: a standing string or number, else "". */
+function notificationPayloadField(payloadView, name) {
+  const value = payloadView ? payloadView[name] : undefined;
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+/** Where a notification honestly leads, or null when this desk
+ *  has no face that can address its target — a row with no
+ *  target stands as words only, never a dead door. The faces
+ *  that can address a target today: Talk opens a conversation
+ *  with a named member, Rooms opens a room by its topic, Ivy
+ *  plays a video by id and opens a creator's page, and My Lists
+ *  opens a list by id. Friend news carries only a name and no
+ *  desktop face addresses a friend by name, so it stands as
+ *  words only, as does any kind this desk does not know. */
+function notificationTarget(kind, payloadView) {
+  const raw = String(kind || "").toLowerCase();
+  const key = raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
+  const view = payloadView || {};
+  if (key === "talk") {
+    const withName = notificationPayloadField(view, "with");
+    return withName ? { action: "talk", href: "#/talk", value: withName, words: "Open the conversation" } : null;
+  }
+  if (key === "room") {
+    const topicId = notificationPayloadField(view, "topic_id");
+    return topicId ? { action: "room", href: "#/rooms", value: topicId, words: "Open the room" } : null;
+  }
+  if (key === "comment" || key === "mark" || key === "like") {
+    const videoId = notificationPayloadField(view, "video_id");
+    return videoId ? { action: "ivy-video", href: "#/ward/ivy", value: videoId, words: "Open the video" } : null;
+  }
+  if (key === "follow") {
+    const creator = notificationPayloadField(view, "creator");
+    return creator ? { action: "ivy-creator", href: "#/ward/ivy", value: creator, words: "Open their page" } : null;
+  }
+  if (key === "reminder") {
+    const listId = notificationPayloadField(view, "list_id");
+    return listId
+      ? { action: "planner-list", href: "#/mylists", value: listId, words: "Open the list" }
+      : { action: "planner-list", href: "#/mylists", value: "", words: "Open My Lists" };
+  }
+  return null;
+}
+
+/** The inbox door's label, with the unread count in its words
+ *  when any stand unread — the count the inbox itself counts. */
+function notificationsDoorLabel(unread) {
+  const n = Math.max(0, Number(unread) || 0);
+  return n ? `Notifications (${n} unread)` : "Notifications";
+}
+
 /** One member notification as the inbox renders it. */
 function notificationView(entry) {
   if (!entry) return null;
+  const payloadView = notificationPayloadView(entry.payload);
   return {
     id: String(entry.id || ""),
     kind: String(entry.kind || ""),
@@ -2966,6 +3066,9 @@ function notificationView(entry) {
     sourceIdentity: String(entry.source_identity || ""),
     summary: String(entry.summary || ""),
     payload: entry.payload == null ? null : entry.payload,
+    payloadView,
+    label: notificationKindLabel(entry.kind),
+    target: notificationTarget(entry.kind, payloadView),
     createdAtUnix: Number(entry.created_at_unix) || 0,
     read: !!entry.read,
   };
@@ -2993,6 +3096,8 @@ if (typeof window !== "undefined" && window.MacksieFaces) {
     plannerCreateListRequest, plannerRenameRequest, plannerAddItemRequest, plannerEditRequest,
     plannerHabitStones, plannerMonthView, plannerAgendaForDay,
     notificationView, notificationsView,
+    NOTIFICATION_KIND_LABELS, NOTIFICATION_UNKNOWN_LABEL,
+    notificationKindLabel, notificationPayloadView, notificationTarget, notificationsDoorLabel,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -3007,5 +3112,7 @@ if (typeof module !== "undefined" && module.exports) {
     plannerCreateListRequest, plannerRenameRequest, plannerAddItemRequest, plannerEditRequest,
     plannerHabitStones, plannerMonthView, plannerAgendaForDay,
     notificationView, notificationsView,
+    NOTIFICATION_KIND_LABELS, NOTIFICATION_UNKNOWN_LABEL,
+    notificationKindLabel, notificationPayloadView, notificationTarget, notificationsDoorLabel,
   });
 }

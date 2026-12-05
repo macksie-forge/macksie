@@ -723,7 +723,7 @@ function renderWardRail(route) {
   // both rails' innerHTML every time — a standing tax on every refresh.
   // The rails only change when the route (or the ward it stands in)
   // changes, so an unchanged signature keeps the standing DOM.
-  const railSignature = `${route}|${activeWardSlug(route) || ""}`;
+  const railSignature = `${route}|${activeWardSlug(route) || ""}|${inboxUnreadCount()}`;
   if (renderWardRail._last === railSignature) return;
   renderWardRail._last = railSignature;
   const rail = document.getElementById("ward-rail");
@@ -742,7 +742,7 @@ function renderWardRail(route) {
       FUNCTIONING_NODES.map(nodeLink).join("") +
       `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>` +
       `<a class="side-ward${route === "mylists" ? " active" : ""}" href="#/mylists"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2630")}</span><span class="side-text"><b>MY LISTS</b><small>Your Lists &amp; Habits</small></span></a>` +
-      `<a class="side-ward${route === "inbox" ? " active" : ""}" href="#/inbox"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2709")}</span><span class="side-text"><b>NOTIFICATIONS</b><small>Your Inbox</small></span></a>`;
+      `<a class="side-ward${route === "inbox" ? " active" : ""}" href="#/inbox"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2709")}</span><span class="side-text"><b>NOTIFICATIONS</b><small>${inboxUnreadCount() ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox"}</small></span></a>`;
   }
 
   // The same rail, folded into tiles for the drawer.
@@ -753,7 +753,7 @@ function renderWardRail(route) {
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
       `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>` +
       `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
-      `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>Notifications</b></a>`;
+      `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>${escapeHtml(FacesLib.notificationsDoorLabel(inboxUnreadCount()))}</b></a>`;
   }
 }
 
@@ -5569,6 +5569,11 @@ function inboxUnreadCount() {
 }
 
 function inboxRepaint() {
+  // The doors carry the unread count too — repaint them from the
+  // same standing so a mark-read or dismiss moves every count at
+  // once, with no reload.
+  renderWardRail._last = null;
+  renderWardRail(currentPage());
   const el = document.getElementById("page");
   if (el && currentPage() === "inbox") {
     el.innerHTML = renderInboxFace();
@@ -5611,8 +5616,9 @@ function renderInboxFace() {
       <div class="item-list">${inbox.items.map((entry) => `
         <div class="item">
           <div class="item-title"><span>${escapeHtml(entry.summary || entry.kind || "A notification")}</span><span class="badge ${entry.read ? "neutral" : "warn"}">${entry.read ? "Read" : "New"}</span></div>
-          <div class="item-meta">${escapeHtml(entry.kind)}${entry.sourceIdentity ? ` · from ${escapeHtml(entry.sourceIdentity)}` : ""} · ${escapeHtml(FacesLib.mailDateWords(entry.createdAtUnix))}</div>
+          <div class="item-meta">${escapeHtml(entry.label || "NOTICE")}${entry.sourceIdentity ? ` · from ${escapeHtml(entry.sourceIdentity)}` : ""} · ${escapeHtml(FacesLib.mailDateWords(entry.createdAtUnix))}</div>
           <div class="item-actions">
+            ${entry.target ? `<button class="btn" data-inbox-open="${escapeHtml(entry.target.action)}" data-inbox-value="${escapeHtml(entry.target.value)}">${escapeHtml(entry.target.words)}</button>` : ""}
             ${entry.read ? "" : `<button class="btn" data-inbox-read="${escapeHtml(entry.id)}">Mark as read</button>`}
             <button class="btn" data-inbox-dismiss="${escapeHtml(entry.id)}">Dismiss</button>
           </div>
@@ -5624,6 +5630,44 @@ function renderInboxFace() {
     ${inboxState.error ? `<div class="banner bad">${escapeHtml(inboxState.error)}</div>` : ""}
     ${body}
   `;
+}
+
+/** Walk a notification's honest tap-through: the pure heart in
+ *  faces.js named the target; here the named face is stood up on
+ *  it — the Talk conversation with that member, the room itself,
+ *  the Ivy video or creator page, or the planner list. A kind
+ *  with no target never renders this hand at all. */
+async function inboxOpenTarget(btn) {
+  const action = btn.getAttribute("data-inbox-open");
+  const value = btn.getAttribute("data-inbox-value") || "";
+  if (action === "talk") {
+    talkState.selected = value;
+    talkState.draftTo = value;
+    window.location.hash = "#/talk";
+  } else if (action === "room") {
+    window.location.hash = "#/rooms";
+    try {
+      roomsState.room = await dp0Faces().roomRead(value);
+      roomsState.joined = false;
+      roomsState.error = null;
+    } catch (error) {
+      roomsState.error = playCleanError(error);
+    }
+    bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+  } else if (action === "ivy-video") {
+    window.location.hash = "#/ward/ivy";
+    ivyPlayVideo(value);
+  } else if (action === "ivy-creator") {
+    window.location.hash = "#/ward/ivy";
+    ivyOpenCreator(value);
+  } else if (action === "planner-list") {
+    if (value) {
+      plannerState.selectedListId = value;
+      plannerState.detail = null;
+    }
+    window.location.hash = "#/mylists";
+    plannerReload();
+  }
 }
 
 function bindInboxFace() {
@@ -5652,6 +5696,9 @@ function bindInboxFace() {
       }
       loadInboxFace();
     });
+  });
+  document.querySelectorAll("[data-inbox-open]").forEach((btn) => {
+    btn.addEventListener("click", () => { inboxOpenTarget(btn); });
   });
   document.querySelectorAll("[data-inbox-dismiss]").forEach((btn) => {
     btn.addEventListener("click", async () => {
