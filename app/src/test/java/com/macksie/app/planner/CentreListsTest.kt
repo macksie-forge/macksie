@@ -17,11 +17,17 @@ import org.junit.Test
 class CentreListsTest {
 
     @Test fun grownUpCentreButtonsAreUnchangedPlusLists() {
-        assertEquals(listOf("MY DEVICES", "MY FAMILY", "MY LISTS"), CentreLists.GROWN_UP_BUTTONS)
+        // Run 7 adds the NOTIFICATIONS door beside MY LISTS; the
+        // three standing buttons keep their order ahead of it.
+        assertEquals(
+            listOf("MY DEVICES", "MY FAMILY", "MY LISTS", "NOTIFICATIONS"),
+            CentreLists.GROWN_UP_BUTTONS,
+        )
     }
 
     @Test fun kidCentreIncludesLists() {
         assertTrue("MY LISTS" in CentreLists.KID_BUTTONS)
+        assertTrue("NOTIFICATIONS" in CentreLists.KID_BUTTONS)
         assertEquals(FamilyMode.State.TRANSFORMED, FamilyMode.state(33))
         assertFalse(33 in FamilyMode.ABSENT)
     }

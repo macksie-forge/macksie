@@ -200,5 +200,21 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- The planner's own clock (run 7): an on-device
+             reminder alarm the member set themselves. -->
+        <receiver
+            android:name=".planner.PlannerReminderReceiver"
+            android:exported="false" />
+
+        <!-- A reboot re-arms the reminders still ahead, from
+             the on-phone cache. -->
+        <receiver
+            android:name=".planner.PlannerBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

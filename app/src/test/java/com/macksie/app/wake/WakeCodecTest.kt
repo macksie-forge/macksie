@@ -42,6 +42,49 @@ class WakeCodecTest {
     }
 
     @Test
+    fun reminderPayloadIsItsOwnKind() {
+        assertEquals(
+            WakeCodec.WakePayload.ReminderDue,
+            WakeCodec.parseWakeKind("reminder:due"),
+        )
+        assertEquals(
+            WakeCodec.WakePayload.ReminderDue,
+            WakeCodec.parseWakeKind("  reminder:due  "),
+        )
+        // Talk keeps its exact old reading through the kind door.
+        assertEquals(WakeCodec.WakePayload.Talk(41L), WakeCodec.parseWakeKind("talk:41"))
+        // And the old door still drops the reminder body, unchanged:
+        // parseWakePayload's contract did not move.
+        assertNull(WakeCodec.parseWakePayload("reminder:due"))
+        // Junk is still junk, in every shape.
+        assertNull(WakeCodec.parseWakeKind("reminder:later"))
+        assertNull(WakeCodec.parseWakeKind("reminder:"))
+        assertNull(WakeCodec.parseWakeKind("hello"))
+        assertNull(WakeCodec.parseWakeKind(""))
+    }
+
+    @Test
+    fun reminderStreamLinesYieldTheReminderKind() {
+        val topic = "mk-talk-b1c7c1a1b56e9a82d40aa9063835edcc"
+        val knock = """{"id":"r1","time":1730000000,"event":"message","topic":"$topic","message":"reminder:due"}"""
+        assertEquals(
+            WakeCodec.WakePayload.ReminderDue,
+            WakeCodec.wakeFromStreamLine(knock, topic),
+        )
+        assertEquals("r1", WakeCodec.streamMessageId(knock))
+        // The talk reading of the same stream is untouched.
+        val talk = """{"id":"a1","time":1730000000,"event":"message","topic":"$topic","message":"talk:41"}"""
+        assertEquals(WakeCodec.WakePayload.Talk(41L), WakeCodec.wakeFromStreamLine(talk, topic))
+        assertEquals(41L, WakeCodec.wakeIdFromStreamLine(talk, topic))
+        // Other topics, other events, and junk stay silence.
+        val other = """{"id":"r2","time":1730000001,"event":"message","topic":"mk-talk-0000","message":"reminder:due"}"""
+        assertNull(WakeCodec.wakeFromStreamLine(other, topic))
+        val open = """{"id":"0","time":1730000000,"event":"open","topic":"$topic"}"""
+        assertNull(WakeCodec.wakeFromStreamLine(open, topic))
+        assertNull(WakeCodec.wakeFromStreamLine("not json at all", topic))
+    }
+
+    @Test
     fun streamLinesYieldOnlyTrueKnocks() {
         val topic = "mk-talk-b1c7c1a1b56e9a82d40aa9063835edcc"
         val knock = """{"id":"a1","time":1730000000,"event":"message","topic":"$topic","message":"talk:41"}"""

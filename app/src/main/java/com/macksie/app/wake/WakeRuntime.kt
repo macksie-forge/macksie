@@ -42,6 +42,11 @@ class WakeRuntime(
     context: Context,
     internal val standingProvider: suspend () -> AuthRepository.WakeStanding,
     internal val onWake: suspend () -> Unit,
+    /** Run 7: a `reminder:due` knock refreshes the planner (and
+     *  re-arms the on-device reminder alarms) instead of — or
+     *  alongside — Talk sync. Defaults to nothing so existing
+     *  constructions stand unchanged. */
+    internal val onReminderWake: suspend () -> Unit = {},
 ) {
 
     private val appContext = context.applicationContext

@@ -124,6 +124,68 @@ class PlannerWireTest {
         assertEquals("2 open.", PlannerWords.openWords(2))
     }
 
+    @Test fun habitWeekdaysParseAndRideTheBodies() {
+        val item = PlannerWire.parseItem(JSONObject(
+            """{"id":"i-3","list_id":"l-2","words":"Push-ups","weekdays":[5,1,3,3],"repeat":"none"}"""
+        ))
+        assertEquals(listOf(1, 3, 5), item.weekdays)
+        val noDays = PlannerWire.parseItem(JSONObject(
+            """{"id":"i-4","list_id":"l-2","words":"Walk","repeat":"none"}"""
+        ))
+        assertTrue(noDays.weekdays.isEmpty())
+        val add = PlannerWire.buildAddItemBody("Push-ups", weekdays = listOf(5, 1, 3))
+        val days = add.getJSONArray("weekdays")
+        assertEquals(listOf(1, 3, 5), (0 until days.length()).map { days.getInt(it) })
+        // No weekdays named: the field stays off the wire entirely.
+        assertFalse(PlannerWire.buildAddItemBody("Walk").has("weekdays"))
+        assertFalse(PlannerWire.buildAddItemBody("Walk", weekdays = emptyList()).has("weekdays"))
+    }
+
+    @Test fun editBodyCarriesOnlyWhatTheEditNames() {
+        val wordsOnly = PlannerWire.buildEditItemBody(PlannerItemEdit(words = "New words"))
+        assertEquals(1, wordsOnly.length())
+        assertEquals("New words", wordsOnly.getString("words"))
+        val full = PlannerWire.buildEditItemBody(
+            PlannerItemEdit(dueAt = 111L, remindAt = 222L, repeat = "daily", weekdays = listOf(2, 4)),
+        )
+        assertEquals(111L, full.getLong("due_at")); assertEquals(222L, full.getLong("remind_at"))
+        assertEquals("daily", full.getString("repeat"))
+        assertEquals(2, full.getJSONArray("weekdays").length())
+        // Clearing a time sends an explicit null.
+        val cleared = PlannerWire.buildEditItemBody(PlannerItemEdit(clearDue = true, clearRemind = true))
+        assertTrue(cleared.isNull("due_at")); assertTrue(cleared.isNull("remind_at"))
+        // The answer reads bare or wrapped.
+        val bare = PlannerWire.parseEditAnswer(JSONObject(
+            """{"id":"i-1","list_id":"l-1","words":"Edited","repeat":"none"}"""
+        ))
+        assertEquals("Edited", bare.words)
+        val wrapped = PlannerWire.parseEditAnswer(JSONObject(
+            """{"item":{"id":"i-1","list_id":"l-1","words":"Wrapped","repeat":"none"}}"""
+        ))
+        assertEquals("Wrapped", wrapped.words)
+    }
+
+    @Test fun fakeEditChangesOnlyWhatItNames() = runBlocking {
+        val fake = FakePlannerRepository()
+        val habits = fake.createList("Habits", "habits")
+        val habit = fake.addItem(habits.id, "Push-ups", remindAt = 500L)
+        val edited = fake.editItem(habit.id, PlannerItemEdit(words = "Sit-ups", weekdays = listOf(1, 3, 5)))
+        assertEquals("Sit-ups", edited.words)
+        assertEquals(listOf(1, 3, 5), edited.weekdays)
+        assertEquals(500L, edited.remindAt)
+        val cleared = fake.editItem(habit.id, PlannerItemEdit(clearRemind = true))
+        assertNull(cleared.remindAt)
+        assertEquals("Sit-ups", cleared.words)
+    }
+
+    @Test fun reminderStandingLineIsPlain() {
+        assertEquals("Reminders are set on this phone.", PlannerWords.reminderStandingLine(true))
+        assertEquals(
+            "Reminders may arrive late — exact alarms are off for Macksie.",
+            PlannerWords.reminderStandingLine(false),
+        )
+    }
+
     @Test fun fakeRepeatBirthsNextAndHabitStampsOnce() = runBlocking {
         val fake = FakePlannerRepository()
         val list = fake.createList("Home", "list")

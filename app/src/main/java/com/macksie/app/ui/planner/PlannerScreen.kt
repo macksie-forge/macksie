@@ -31,10 +31,16 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.macksie.app.MacksieApp
 import com.macksie.app.planner.HabitDays
+import com.macksie.app.planner.PlannerAlarmScheduler
+import com.macksie.app.planner.PlannerCalendar
 import com.macksie.app.planner.PlannerDetail
 import com.macksie.app.planner.PlannerItem
+import com.macksie.app.planner.PlannerItemEdit
 import com.macksie.app.planner.PlannerList
 import com.macksie.app.planner.PlannerWords
+import com.macksie.app.planner.ReminderPlanner
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.VioletPale
@@ -130,6 +136,10 @@ fun PlannerScreen(onBack: () -> Unit) {
 
     fun reload() {
         scope.launch {
+            // Every load or mutation rebuilds the on-device
+            // reminder alarms from current data (run 7, item 2:
+            // rebuild-on-refresh — no stale alarm ever stands).
+            scope.launch { PlannerAlarmScheduler.refreshAndArm(app) }
             runCatching { repo.lists() }.fold(
                 onSuccess = { lists = it },
                 onFailure = { note = it.message ?: "Your lists could not be read." },
@@ -255,6 +265,8 @@ private fun PlannerListFace(
     val scope = rememberCoroutineScope()
     val list = detail.list
     val habits = list.isHabits
+    var editing by remember(list.id) { mutableStateOf<PlannerItem?>(null) }
+    var showCalendar by remember(list.id) { mutableStateOf(false) }
 
     Text(list.name, style = MaterialTheme.typography.titleLarge, color = GoldPale)
     Spacer(Modifier.height(6.dp))
@@ -268,20 +280,55 @@ private fun PlannerListFace(
     }
     Spacer(Modifier.height(6.dp))
     Text(PlannerWords.REMINDER_NOTE, style = MaterialTheme.typography.bodySmall, color = VioletPale)
+    Spacer(Modifier.height(6.dp))
+    // The honesty line (run 7, item 3): how reminders reach THIS
+    // phone, read from whether exact alarms stand permitted now.
+    Text(
+        PlannerWords.reminderStandingLine(PlannerAlarmScheduler.exactAlarmsAllowed(context)),
+        style = MaterialTheme.typography.bodySmall, color = GoldBright,
+    )
     note?.let {
         Spacer(Modifier.height(8.dp))
         Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
     }
     Spacer(Modifier.height(16.dp))
 
-    if (detail.items.isEmpty()) {
+    editing?.let { item ->
+        ItemEditPanel(
+            item = item,
+            habits = habits,
+            onNote = onNote,
+            onChanged = onChanged,
+            onClose = { editing = null },
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+
+    Row {
+        Button(onClick = { showCalendar = false }) {
+            Text(if (!showCalendar) "▸ LIST" else "LIST")
+        }
+        Spacer(Modifier.width(8.dp))
+        Button(onClick = { showCalendar = true }) {
+            Text(if (showCalendar) "▸ CALENDAR" else "CALENDAR")
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+
+    if (showCalendar) {
+        PlannerCalendarFace(
+            detail = detail,
+            habits = habits,
+            onEdit = { editing = it },
+        )
+    } else if (detail.items.isEmpty()) {
         Text("Nothing stands here yet.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
     } else {
         detail.items.forEach { item ->
             if (habits) {
-                HabitRow(item = item, onNote = onNote, onChanged = onChanged)
+                HabitRow(item = item, onNote = onNote, onChanged = onChanged, onEdit = { editing = item })
             } else {
-                PlainItemRow(item = item, onNote = onNote, onChanged = onChanged, onOpenDetail = onOpenDetail, currentListId = list.id)
+                PlainItemRow(item = item, onNote = onNote, onChanged = onChanged, onOpenDetail = onOpenDetail, currentListId = list.id, onEdit = { editing = item })
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -334,6 +381,19 @@ private fun PlannerListFace(
             }
         }
     }
+    var habitWeekdays by remember(list.id) { mutableStateOf<Set<Int>>(emptySet()) }
+    if (habits) {
+        Spacer(Modifier.height(8.dp))
+        Text("Days", style = MaterialTheme.typography.bodySmall, color = GoldPale)
+        Text(
+            "Pick the days this habit stands on. No days picked means every day.",
+            style = MaterialTheme.typography.bodySmall, color = VioletPale,
+        )
+        Spacer(Modifier.height(4.dp))
+        WeekdayChips(selected = habitWeekdays, onToggle = { day ->
+            habitWeekdays = if (day in habitWeekdays) habitWeekdays - day else habitWeekdays + day
+        })
+    }
     Spacer(Modifier.height(8.dp))
     Text("Remind me", style = MaterialTheme.typography.bodySmall, color = GoldPale)
     Row {
@@ -360,7 +420,11 @@ private fun PlannerListFace(
             if (text.isEmpty()) return@Button
             scope.launch {
                 runCatching {
-                    repo.addItem(list.id, text, duePicked ?: due.at(), remindPicked ?: remind.at(), if (habits) null else repeat.wire)
+                    repo.addItem(
+                        list.id, text, duePicked ?: due.at(), remindPicked ?: remind.at(),
+                        if (habits) null else repeat.wire,
+                        if (habits) habitWeekdays.sorted() else null,
+                    )
                 }.fold(
                     onSuccess = { words = ""; onNote("Added. ${it.words} stands.") },
                     onFailure = { onNote(it.message ?: "The item could not be added.") },
@@ -422,6 +486,7 @@ private fun PlainItemRow(
     onChanged: () -> Unit,
     onOpenDetail: (PlannerDetail) -> Unit,
     currentListId: String,
+    onEdit: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as MacksieApp
     val repo = app.plannerRepository
@@ -474,6 +539,8 @@ private fun PlainItemRow(
                 }) { Text("UNDO") }
             }
             Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = onEdit) { Text("EDIT") }
+            Spacer(Modifier.width(8.dp))
             if (!removeAsk) {
                 OutlinedButton(onClick = { removeAsk = true }) { Text("REMOVE") }
             }
@@ -499,7 +566,12 @@ private fun PlainItemRow(
 }
 
 @Composable
-private fun HabitRow(item: PlannerItem, onNote: (String?) -> Unit, onChanged: () -> Unit) {
+private fun HabitRow(
+    item: PlannerItem,
+    onNote: (String?) -> Unit,
+    onChanged: () -> Unit,
+    onEdit: () -> Unit = {},
+) {
     val app = LocalContext.current.applicationContext as MacksieApp
     val repo = app.plannerRepository
     val scope = rememberCoroutineScope()
@@ -509,6 +581,13 @@ private fun HabitRow(item: PlannerItem, onNote: (String?) -> Unit, onChanged: ()
     val doneToday = HabitDays.doneTodayLocal(item.days, today)
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(item.words, style = MaterialTheme.typography.bodyLarge, color = GoldPale)
+        if (item.weekdays.isNotEmpty()) {
+            Text(
+                "Stands on: " + WEEKDAY_LABELS.filter { it.second in item.weekdays }
+                    .joinToString(" ") { it.first } + ".",
+                style = MaterialTheme.typography.bodySmall, color = VioletPale,
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text("Your days", style = MaterialTheme.typography.bodySmall, color = GoldPale)
         Spacer(Modifier.height(4.dp))
@@ -544,6 +623,8 @@ private fun HabitRow(item: PlannerItem, onNote: (String?) -> Unit, onChanged: ()
                 }) { Text("UNDO") }
             }
             Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = onEdit) { Text("EDIT") }
+            Spacer(Modifier.width(8.dp))
             if (!removeAsk) {
                 OutlinedButton(onClick = { removeAsk = true }) { Text("REMOVE") }
             }
@@ -563,6 +644,253 @@ private fun HabitRow(item: PlannerItem, onNote: (String?) -> Unit, onChanged: ()
                 }) { Text("YES, REMOVE IT") }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+            }
+        }
+    }
+}
+
+/** Weekday chips in Mon..Sun order, carrying the wire's ints
+ *  (0=Sunday..6=Saturday). Shared by habit creation and edit. */
+private val WEEKDAY_LABELS: List<Pair<String, Int>> = listOf(
+    "Mon" to 1, "Tue" to 2, "Wed" to 3, "Thu" to 4,
+    "Fri" to 5, "Sat" to 6, "Sun" to 0,
+)
+
+@Composable
+private fun WeekdayChips(selected: Set<Int>, onToggle: (Int) -> Unit) {
+    Row {
+        WEEKDAY_LABELS.forEach { (label, day) ->
+            OutlinedButton(onClick = { onToggle(day) }) {
+                Text(if (day in selected) "▸ $label" else label)
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+    }
+}
+
+/**
+ * The item edit sheet (run 7, item 4): the creation pickers,
+ * seeded with the item as it stands, saving through the edit
+ * road. After a save the face re-reads the list (onChanged), per
+ * house lesson — the answer is never trusted as the new state.
+ * Habits edit their weekday pattern here; plain items edit
+ * words, due, remind and repeat.
+ */
+@Composable
+private fun ItemEditPanel(
+    item: PlannerItem,
+    habits: Boolean,
+    onNote: (String?) -> Unit,
+    onChanged: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as MacksieApp
+    val repo = app.plannerRepository
+    val scope = rememberCoroutineScope()
+
+    var words by remember(item.id) { mutableStateOf(item.words) }
+    var due by remember(item.id) { mutableStateOf(DueChoice.NONE) }
+    var duePicked by remember(item.id) { mutableStateOf(item.dueAt) }
+    var dueCleared by remember(item.id) { mutableStateOf(false) }
+    var remind by remember(item.id) { mutableStateOf(RemindChoice.NONE) }
+    var remindPicked by remember(item.id) { mutableStateOf(item.remindAt) }
+    var remindCleared by remember(item.id) { mutableStateOf(false) }
+    var repeat by remember(item.id) {
+        mutableStateOf(
+            when (item.repeat) {
+                "daily" -> RepeatChoice.DAILY
+                "weekly" -> RepeatChoice.WEEKLY
+                else -> RepeatChoice.NONE
+            },
+        )
+    }
+    var weekdays by remember(item.id) { mutableStateOf(item.weekdays.toSet()) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("EDIT THIS ITEM", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+        Spacer(Modifier.height(6.dp))
+        Text("Change what you want, then save. The rest stands as it was.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = words, onValueChange = { words = it.take(200) },
+            label = { Text("The words") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (!habits) {
+            Spacer(Modifier.height(8.dp))
+            Text("Due day", style = MaterialTheme.typography.bodySmall, color = GoldPale)
+            Row {
+                DueChoice.entries.forEach { choice ->
+                    OutlinedButton(onClick = {
+                        due = choice
+                        if (choice == DueChoice.NONE) { duePicked = null; dueCleared = true }
+                        else dueCleared = false
+                    }) { Text(if (due == choice && !dueCleared) "▸ ${choice.label}" else choice.label) }
+                    Spacer(Modifier.width(6.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                pickDayAndTime(context, 20, 0) { duePicked = it; dueCleared = false }
+            }) { Text("PICK A DAY AND TIME") }
+            duePicked?.let {
+                Spacer(Modifier.height(6.dp))
+                Text("Due: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Repeat", style = MaterialTheme.typography.bodySmall, color = GoldPale)
+            Row {
+                RepeatChoice.entries.forEach { choice ->
+                    OutlinedButton(onClick = { repeat = choice }) {
+                        Text(if (repeat == choice) "▸ ${choice.label}" else choice.label)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
+            }
+        }
+        if (habits) {
+            Spacer(Modifier.height(8.dp))
+            Text("Days", style = MaterialTheme.typography.bodySmall, color = GoldPale)
+            Text(
+                "Pick the days this habit stands on. No days picked means every day.",
+                style = MaterialTheme.typography.bodySmall, color = VioletPale,
+            )
+            Spacer(Modifier.height(4.dp))
+            WeekdayChips(selected = weekdays, onToggle = { day ->
+                weekdays = if (day in weekdays) weekdays - day else weekdays + day
+            })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Remind me", style = MaterialTheme.typography.bodySmall, color = GoldPale)
+        Row {
+            RemindChoice.entries.forEach { choice ->
+                OutlinedButton(onClick = {
+                    remind = choice
+                    if (choice == RemindChoice.NONE) { remindPicked = null; remindCleared = true }
+                    else remindCleared = false
+                }) { Text(if (remind == choice && !remindCleared) "▸ ${choice.label}" else choice.label) }
+                Spacer(Modifier.width(6.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = {
+            val nowTime = LocalTime.now()
+            pickDayAndTime(context, nowTime.hour, nowTime.minute) {
+                remindPicked = it; remindCleared = false
+            }
+        }) { Text("PICK A DAY AND TIME") }
+        remindPicked?.let {
+            Spacer(Modifier.height(6.dp))
+            Text("Remind: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row {
+            Button(onClick = {
+                val text = words.trim()
+                if (text.isEmpty()) return@Button
+                val edit = PlannerItemEdit(
+                    words = text,
+                    dueAt = when {
+                        dueCleared || habits -> null
+                        duePicked != null && (due == DueChoice.NONE) -> duePicked
+                        due != DueChoice.NONE -> due.at()
+                        else -> duePicked
+                    },
+                    clearDue = dueCleared && !habits,
+                    remindAt = when {
+                        remindCleared -> null
+                        remindPicked != null && remind == RemindChoice.NONE -> remindPicked
+                        remind != RemindChoice.NONE -> remind.at()
+                        else -> remindPicked
+                    },
+                    clearRemind = remindCleared,
+                    repeat = if (habits) null else (repeat.wire ?: "none"),
+                    weekdays = if (habits) weekdays.sorted() else null,
+                )
+                scope.launch {
+                    runCatching { repo.editItem(item.id, edit) }.fold(
+                        onSuccess = { onNote("Saved. ${it.words} stands.") },
+                        onFailure = { onNote(it.message ?: "The item could not be saved.") },
+                    )
+                    onChanged()
+                    onClose()
+                }
+            }) { Text("SAVE") }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = onClose) { Text("NEVER MIND") }
+        }
+    }
+}
+
+/**
+ * The calendar face (run 7, item 6): a month grid over the data
+ * already on the phone. A day with due items shows its count; a
+ * habit pattern day carries a ◦. Tapping a day lists its agenda
+ * beneath; tapping an agenda item opens its edit sheet.
+ */
+@Composable
+private fun PlannerCalendarFace(
+    detail: PlannerDetail,
+    habits: Boolean,
+    onEdit: (PlannerItem) -> Unit,
+) {
+    var month by remember(detail.list.id) { mutableStateOf(YearMonth.now()) }
+    var selectedDay by remember(detail.list.id) { mutableStateOf<LocalDate?>(null) }
+    val habitIds = if (habits) setOf(detail.list.id) else emptySet()
+    val cells = PlannerCalendar.monthGrid(month, detail.items, habitIds)
+    val monthLabel = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.US))
+
+    Row {
+        OutlinedButton(onClick = { month = month.minusMonths(1) }) { Text("← EARLIER") }
+        Spacer(Modifier.width(8.dp))
+        Text(monthLabel, style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = { month = month.plusMonths(1) }) { Text("LATER →") }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "Mon Tue Wed Thu Fri Sat Sun",
+        style = MaterialTheme.typography.bodySmall, color = VioletPale,
+    )
+    Spacer(Modifier.height(4.dp))
+    cells.chunked(7).forEach { week ->
+        Row(modifier = Modifier.fillMaxWidth()) {
+            week.forEach { cell ->
+                val label = buildString {
+                    append(cell.date.dayOfMonth)
+                    if (cell.dueCount > 0) append(" ·").append(cell.dueCount)
+                    if (cell.isHabitPatternDay) append(" ◦")
+                }
+                if (selectedDay == cell.date) {
+                    Button(onClick = { selectedDay = cell.date }) { Text(label) }
+                } else {
+                    OutlinedButton(onClick = { selectedDay = cell.date }) { Text(label) }
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+    selectedDay?.let { day ->
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Day: ${day.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.US))}.",
+            style = MaterialTheme.typography.bodyMedium, color = GoldBright,
+        )
+        Spacer(Modifier.height(6.dp))
+        val agenda = PlannerCalendar.agendaForDay(detail.items, habitIds, day)
+        if (agenda.isEmpty()) {
+            Text("Nothing stands on this day.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
+        } else {
+            agenda.forEach { item ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { onEdit(item) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(item.words) }
+                }
+                Spacer(Modifier.height(6.dp))
             }
         }
     }

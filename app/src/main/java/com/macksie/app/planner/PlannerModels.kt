@@ -47,6 +47,10 @@ data class PlannerItem(
     val remindAt: Long? = null,
     val repeat: String = "none",
     val days: List<String> = emptyList(),
+    /** Habit pattern days (run 7, additive): ints 0=Sunday..
+     *  6=Saturday. Absent/empty = every day. Plain items ignore
+     *  this; the Core stores it on habit items. */
+    val weekdays: List<Int> = emptyList(),
     /** The Core's done_today, which now reads the member's own
      *  day — the day the phone offered it (see HabitDays). */
     val doneTodayCore: Boolean = false,
@@ -110,6 +114,15 @@ object PlannerWords {
     const val DAY_RULE =
         "Your day is the day where you are. Your habits are counted by your day, not by a far-away clock."
     const val LIST_INTRO = "Your list. Only you can see it."
+    /** The planner's honesty line (run 7): how reminders reach
+     *  THIS phone, in plain words, read from whether exact
+     *  alarms stand permitted for Macksie right now. */
+    const val REMINDERS_ON_PHONE = "Reminders are set on this phone."
+    const val REMINDERS_MAY_BE_LATE =
+        "Reminders may arrive late — exact alarms are off for Macksie."
+
+    fun reminderStandingLine(exactAlarmsAllowed: Boolean): String =
+        if (exactAlarmsAllowed) REMINDERS_ON_PHONE else REMINDERS_MAY_BE_LATE
 
     /** A picked day and time, read back in plain words:
      *  "Mon 30 Nov 2026, 20:00". */
@@ -135,8 +148,9 @@ object PlannerWords {
  * own private business).
  */
 object CentreLists {
-    val GROWN_UP_BUTTONS: List<String> = listOf("MY DEVICES", "MY FAMILY", "MY LISTS")
-    val KID_BUTTONS: List<String> = listOf("MY LISTS")
+    val GROWN_UP_BUTTONS: List<String> =
+        listOf("MY DEVICES", "MY FAMILY", "MY LISTS", "NOTIFICATIONS")
+    val KID_BUTTONS: List<String> = listOf("MY LISTS", "NOTIFICATIONS")
 }
 
 object PlannerWire {
@@ -169,6 +183,10 @@ object PlannerWire {
         val daysArray = json.optJSONArray("days")
         val days = if (daysArray == null) emptyList() else
             (0 until daysArray.length()).map { daysArray.optString(it) }.filter { it.isNotBlank() }
+        val weekdaysArray = json.optJSONArray("weekdays")
+        val weekdays = if (weekdaysArray == null) emptyList() else
+            (0 until weekdaysArray.length()).map { weekdaysArray.optInt(it) }
+                .filter { it in 0..6 }.distinct().sorted()
         return PlannerItem(
             id = json.optString("id"),
             listId = json.optString("list_id"),
@@ -179,6 +197,7 @@ object PlannerWire {
             remindAt = optLong(json, "remind_at"),
             repeat = json.optString("repeat").ifBlank { "none" },
             days = days,
+            weekdays = weekdays,
             doneTodayCore = json.optBoolean("done_today"),
             createdAt = optLong(json, "created_at") ?: 0L,
         )
@@ -213,11 +232,62 @@ object PlannerWire {
         dueAt: Long? = null,
         remindAt: Long? = null,
         repeat: String? = null,
+        weekdays: List<Int>? = null,
     ): JSONObject {
         val body = JSONObject().put("words", words)
         if (dueAt != null) body.put("due_at", dueAt)
         if (remindAt != null) body.put("remind_at", remindAt)
         if (!repeat.isNullOrBlank() && repeat != "none") body.put("repeat", repeat)
+        if (!weekdays.isNullOrEmpty()) {
+            val array = org.json.JSONArray()
+            weekdays.filter { it in 0..6 }.distinct().sorted().forEach { array.put(it) }
+            if (array.length() > 0) body.put("weekdays", array)
+        }
         return body
     }
+
+    /**
+     * The edit body (run 7): POST /api/v1/planner/items/{id}/edit
+     * with any of {words, due_at, remind_at, repeat, weekdays}.
+     * A field the edit does not mention is not sent, and the Core
+     * leaves it standing. Clearing a due/remind time sends an
+     * explicit JSON null — the same null the read side already
+     * treats as "no time stands".
+     */
+    fun buildEditItemBody(edit: PlannerItemEdit): JSONObject {
+        val body = JSONObject()
+        edit.words?.let { body.put("words", it) }
+        if (edit.clearDue) body.put("due_at", JSONObject.NULL)
+        else edit.dueAt?.let { body.put("due_at", it) }
+        if (edit.clearRemind) body.put("remind_at", JSONObject.NULL)
+        else edit.remindAt?.let { body.put("remind_at", it) }
+        edit.repeat?.let { body.put("repeat", it) }
+        edit.weekdays?.let { days ->
+            val array = org.json.JSONArray()
+            days.filter { it in 0..6 }.distinct().sorted().forEach { array.put(it) }
+            body.put("weekdays", array)
+        }
+        return body
+    }
+
+    /** An edit answer is the updated item — bare, or wrapped as
+     *  {item: ...}; both readings stand. */
+    fun parseEditAnswer(root: JSONObject): PlannerItem =
+        parseItem(root.optJSONObject("item") ?: root)
 }
+
+/**
+ * One item edit, as the face builds it (run 7). A null field
+ * means "leave it standing"; [clearDue]/[clearRemind] mean
+ * "take the time away". [weekdays] is the habit's whole new
+ * pattern (empty = every day), sent whenever it stands non-null.
+ */
+data class PlannerItemEdit(
+    val words: String? = null,
+    val dueAt: Long? = null,
+    val clearDue: Boolean = false,
+    val remindAt: Long? = null,
+    val clearRemind: Boolean = false,
+    val repeat: String? = null,
+    val weekdays: List<Int>? = null,
+)

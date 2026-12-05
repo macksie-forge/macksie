@@ -202,6 +202,7 @@ fun FamilyTableFace() {
 @Composable
 fun FamilyCentreFace(accountName: String, giftsSentence: String?,
     onLists: () -> Unit = {},
+    onNotifications: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as MacksieApp
     val familyRepository = app.familyRepository
@@ -218,6 +219,8 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
         Text(accountName, style = MaterialTheme.typography.titleMedium, color = GoldBright)
         Spacer(Modifier.height(10.dp))
         Button(onClick = onLists) { Text("MY LISTS") }
+        Spacer(Modifier.height(6.dp))
+        Button(onClick = onNotifications) { Text("NOTIFICATIONS") }
         Spacer(Modifier.height(4.dp))
         Text(
             "Your lists and habits. Only you can see them.",

@@ -38,6 +38,14 @@ import com.macksie.app.ui.theme.MacksieTheme
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** A notification's road into the house (run 7): the
+         *  reminder notifications carry EXTRA_OPEN=OPEN_PLANNER,
+         *  and the butterfly opens MY LISTS for it. */
+        const val EXTRA_OPEN = "com.macksie.app.extra.OPEN"
+        const val OPEN_PLANNER = "planner"
+    }
+
     /** The widget host's listening follows the activity's own
      *  standing (the AppWidgetHost contract): listening while the
      *  home stands in front, silent while it does not. */
@@ -47,6 +55,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as MacksieApp
+        noteOpenRequest(intent, app)
         val manager = com.macksie.app.launcher.WidgetHostManager(this)
         widgetHostManager = manager
         app.widgetHostManager = manager
@@ -82,6 +91,13 @@ class MainActivity : ComponentActivity() {
         if (intent.categories?.contains(android.content.Intent.CATEGORY_HOME) == true) {
             val app = application as MacksieApp
             app.homePulse.value += 1
+        }
+        noteOpenRequest(intent, application as MacksieApp)
+    }
+
+    private fun noteOpenRequest(intent: android.content.Intent?, app: MacksieApp) {
+        if (intent?.getStringExtra(EXTRA_OPEN) == OPEN_PLANNER) {
+            app.plannerPulse.value += 1
         }
     }
 }

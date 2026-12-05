@@ -246,6 +246,16 @@ class MacksieApp : Application() {
     lateinit var plannerRepository: com.macksie.app.planner.PlannerRepository
         private set
 
+    /** NOTIFICATIONS (run 7): the member's own inbox on the home
+     *  Core — owner-only, newest first. */
+    lateinit var notificationsRepository: com.macksie.app.notifications.NotificationsRepository
+        private set
+
+    /** A reminder notification's tap lands here (run 7): the
+     *  count rises, and the butterfly opens MY LISTS. The same
+     *  shape as [homePulse]. */
+    val plannerPulse = kotlinx.coroutines.flow.MutableStateFlow(0)
+
     /** THE HEARTHSTONE (space 5, BENEVOLENCE.md §7 slice B1):
      *  the Benevolence room — the place board, the cards, the
      *  lifecycle, the Book, and the Standing reading — on the
@@ -519,6 +529,10 @@ class MacksieApp : Application() {
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )
+        notificationsRepository = com.macksie.app.notifications.HttpNotificationsRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
         benevolenceRepository = com.macksie.app.benevolence.HttpBenevolenceRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
@@ -579,6 +593,11 @@ class MacksieApp : Application() {
             this,
             standingProvider = { authRepository.wakeStanding() },
             onWake = { httpMessages.syncNow() },
+            // A reminder knock refreshes the planner and re-arms
+            // the on-device alarms from the fresh data (run 7).
+            onReminderWake = {
+                com.macksie.app.planner.PlannerAlarmScheduler.refreshAndArm(this)
+            },
         )
         wakeRuntime.resumeIfEnabled()
     }

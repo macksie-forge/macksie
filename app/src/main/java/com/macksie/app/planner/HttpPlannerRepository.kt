@@ -32,13 +32,23 @@ class HttpPlannerRepository(
         dueAt: Long?,
         remindAt: Long?,
         repeat: String?,
+        weekdays: List<Int>?,
     ): PlannerItem = PlannerWire.parseItem(
         request(
             "POST",
             "/api/v1/planner/lists/${enc(listId)}/items",
-            PlannerWire.buildAddItemBody(words, dueAt, remindAt, repeat),
+            PlannerWire.buildAddItemBody(words, dueAt, remindAt, repeat, weekdays),
         ),
     )
+
+    override suspend fun editItem(itemId: String, edit: PlannerItemEdit): PlannerItem =
+        PlannerWire.parseEditAnswer(
+            request(
+                "POST",
+                "/api/v1/planner/items/${enc(itemId)}/edit",
+                PlannerWire.buildEditItemBody(edit),
+            ),
+        )
 
     override suspend fun markDone(itemId: String): PlannerDoneAnswer =
         PlannerWire.parseDone(

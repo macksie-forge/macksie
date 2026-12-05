@@ -57,6 +57,12 @@ class WakeService : Service() {
     @Volatile
     private var lastKnockId: Long = -1
 
+    /** The last reminder knock heard, by its ntfy message id —
+     *  `reminder:due` carries no id of its own, so a replayed
+     *  stream line must not knock twice. */
+    @Volatile
+    private var lastReminderMessageId: String? = null
+
     override fun onCreate() {
         super.onCreate()
         createChannels()
@@ -144,12 +150,24 @@ class WakeService : Service() {
             conn.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
                 for (line in lines) {
                     if (!scope.isActive) return
-                    val id = WakeCodec.wakeIdFromStreamLine(line, topic) ?: continue
-                    if (id <= lastKnockId) continue
-                    lastKnockId = id
-                    runtime.noteWake(System.currentTimeMillis())
-                    runCatching { runtime.onWake() }
-                    raiseWordWaits()
+                    when (val knock = WakeCodec.wakeFromStreamLine(line, topic)) {
+                        is WakeCodec.WakePayload.Talk -> {
+                            if (knock.id <= lastKnockId) continue
+                            lastKnockId = knock.id
+                            runtime.noteWake(System.currentTimeMillis())
+                            runCatching { runtime.onWake() }
+                            raiseWordWaits()
+                        }
+                        WakeCodec.WakePayload.ReminderDue -> {
+                            val messageId = WakeCodec.streamMessageId(line)
+                            if (messageId != null && messageId == lastReminderMessageId) continue
+                            if (messageId != null) lastReminderMessageId = messageId
+                            runtime.noteWake(System.currentTimeMillis())
+                            runCatching { runtime.onReminderWake() }
+                            raiseReminderDue()
+                        }
+                        null -> continue
+                    }
                 }
             }
         } finally {
@@ -176,6 +194,53 @@ class WakeService : Service() {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply { description = "A knock when a word waits in Talk." },
         )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                com.macksie.app.planner.PlannerReminderChannel.ID,
+                com.macksie.app.planner.PlannerReminderChannel.NAME,
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "A knock when one of your reminders is due."
+            },
+        )
+    }
+
+    /** The planner door: MainActivity carries the extra, and
+     *  MacksieApp's planner pulse opens MY LISTS over the grid. */
+    private fun openPlannerIntent(): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_PLANNER)
+        }
+        return PendingIntent.getActivity(
+            this,
+            1,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    /**
+     * A reminder knock raises this — and ONLY this. The knock
+     * carries no item words (a knock is never a letter), so the
+     * words here are honest and content-free: a reminder is due.
+     * The item's own words wait at home, in the planner, which
+     * the knock also refreshes (see WakeRuntime.onReminderWake).
+     */
+    private fun raiseReminderDue() {
+        val notification = NotificationCompat.Builder(
+            this, com.macksie.app.planner.PlannerReminderChannel.ID,
+        )
+            .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setContentTitle("A reminder is due")
+            .setContentText("One of your reminders is due. Open your lists to see it.")
+            .setContentIntent(openPlannerIntent())
+            .setAutoCancel(true)
+            .build()
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                .notify(REMINDER_NOTIFICATION_ID, notification)
+        }
     }
 
     private fun openHouseIntent(): PendingIntent {
@@ -218,6 +283,7 @@ class WakeService : Service() {
         const val WORD_CHANNEL = "talk-wakes"
         const val EAR_NOTIFICATION_ID = 7333
         const val WORD_NOTIFICATION_ID = 7334
+        const val REMINDER_NOTIFICATION_ID = 7335
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 90_000
         const val FIRST_RETRY_MS = 5_000L

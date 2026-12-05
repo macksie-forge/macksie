@@ -43,6 +43,49 @@ object WakeCodec {
         return trimmed.removePrefix("talk:").toLongOrNull()?.takeIf { it >= 0 }
     }
 
+    /** The reminder knock's exact body (Core's reminder sweep). */
+    const val REMINDER_PAYLOAD = "reminder:due"
+
+    /**
+     * A parsed knock, by KIND. Talk behaviour is unchanged: a
+     * `talk:<id>` body is [Talk] with the same id
+     * [parseWakePayload] has always returned. Run 7 adds the
+     * second kind the Core knocks: `reminder:due` — the reminder
+     * sweep's knock, which carries NO id and NO item words (a
+     * knock is never a letter). Before this, reminder knocks fell
+     * through [parseWakePayload] as null and were dropped
+     * silently; now they stand as [ReminderDue] so the ear can
+     * raise the Reminders channel and refresh the planner.
+     */
+    sealed interface WakePayload {
+        data class Talk(val id: Long) : WakePayload
+        data object ReminderDue : WakePayload
+    }
+
+    /** Any known knock body -> its kind; anything else -> null. */
+    fun parseWakeKind(body: String): WakePayload? {
+        val trimmed = body.trim()
+        if (trimmed == REMINDER_PAYLOAD) return WakePayload.ReminderDue
+        return parseWakePayload(trimmed)?.let { WakePayload.Talk(it) }
+    }
+
+    /**
+     * One stream line -> the knock it carries, by kind, or null.
+     * Same gates as [wakeIdFromStreamLine]: a `message` event on
+     * the member's own topic only.
+     */
+    fun wakeFromStreamLine(line: String, topic: String): WakePayload? {
+        if (stringField(line, "event") != "message") return null
+        if (stringField(line, "topic") != topic) return null
+        val message = stringField(line, "message") ?: return null
+        return parseWakeKind(message)
+    }
+
+    /** The ntfy message id of a stream line, when it carries one
+     *  (the reminder knock has no id of its own, so the service
+     *  dedupes reminder knocks by this). */
+    fun streamMessageId(line: String): String? = stringField(line, "id")
+
     /**
      * One line of ntfy's JSON event stream -> the wake id it
      * carries, or null. Only a `message` event on the member's
