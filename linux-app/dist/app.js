@@ -504,6 +504,7 @@ function render() {
   else if (route === "sync") el.innerHTML = renderSyncFace();
   else if (route === "mail") el.innerHTML = renderMailFace();
   else if (route === "mylists") el.innerHTML = renderPlannerFace();
+  else if (route === "contacts") el.innerHTML = renderContactsFace();
   else if (route === "inbox") el.innerHTML = renderInboxFace();
   else if (route === "talk") el.innerHTML = renderTalkFace();
   else if (route === "know") el.innerHTML = renderKnowFace();
@@ -536,6 +537,7 @@ function render() {
   if (route === "sync") bindSyncFace();
   if (route === "mail") bindMailFace();
   if (route === "mylists") bindPlannerFace();
+  if (route === "contacts") bindContactsFace();
   if (route === "inbox") bindInboxFace();
   if (route === "talk") bindTalkFace();
   if (route === "know") bindKnowFace();
@@ -585,6 +587,7 @@ function setSystemWard(route) {
     : route === "sync" ? "Files — Space 32"
     : route === "mail" ? "Mail — Space 2"
     : route === "mylists" ? "My Lists — your own lists and habits"
+    : route === "contacts" ? "Contacts — your own address book"
     : route === "inbox" ? "Notifications — your own inbox"
     : route === "know" ? "Know — Space 4"
     : route === "invite" ? "Invite — Space 6"
@@ -742,6 +745,7 @@ function renderWardRail(route) {
       FUNCTIONING_NODES.map(nodeLink).join("") +
       `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>` +
       `<a class="side-ward${route === "mylists" ? " active" : ""}" href="#/mylists"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2630")}</span><span class="side-text"><b>MY LISTS</b><small>Your Lists &amp; Habits</small></span></a>` +
+      `<a class="side-ward${route === "contacts" ? " active" : ""}" href="#/contacts"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2706")}</span><span class="side-text"><b>MY CONTACTS</b><small>Your Address Book</small></span></a>` +
       `<a class="side-ward${route === "inbox" ? " active" : ""}" href="#/inbox"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2709")}</span><span class="side-text"><b>NOTIFICATIONS</b><small>${inboxUnreadCount() ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox"}</small></span></a>`;
   }
 
@@ -753,6 +757,7 @@ function renderWardRail(route) {
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
       `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>` +
       `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
+      `<a class="rail-ward${route === "contacts" ? " active" : ""}" href="#/contacts" title="Your address book"><span aria-hidden="true">${textGlyph("\u2706")}</span><b>My Contacts</b></a>` +
       `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>${escapeHtml(FacesLib.notificationsDoorLabel(inboxUnreadCount()))}</b></a>`;
   }
 }
@@ -5542,6 +5547,258 @@ function bindPlannerFace() {
   });
 
   if (FacesLib.loadGate(plannerState, !!(plannerState.lists || plannerState.detail), Date.now())) plannerReload();
+}
+
+/* ---------------- Run 9 (Lane A wave 2) — the Contacts face (My Contacts) ----------------
+ *
+ * The member's own private address book, over the Core contacts
+ * roads whose pure heart stands in faces.js. The room follows
+ * the Planner face's idiom: name + one plain sentence at the
+ * top, every control labelled in words, a visible way back (the
+ * rail and the Crown never leave), a refusal keeps the draft and
+ * speaks the Core's own sentence, and after any mutation the
+ * book is RE-READ. The search reads names on this desk only.
+ * The desktop has no phone book of its own to import — the
+ * import lives on the phone; a book imported there syncs here
+ * through the Core like everything else of the member's.
+ */
+
+let contactsState = {
+  book: null,           // FacesLib.contactsView
+  loading: false,
+  failed: false,
+  retryAt: 0,
+  error: null,
+  note: "",
+  noteTone: "",
+  query: "",
+  editingId: null,      // the contact the form is changing, when it is
+  formName: "",
+  formPhones: "",
+  formEmails: "",
+  formAddress: "",
+  formNote: "",
+};
+
+function contactsRepaint() {
+  const el = document.getElementById("page");
+  if (el && currentPage() === "contacts") {
+    el.innerHTML = renderContactsFace();
+    bindContactsFace();
+    dp0AfterRender("contacts");
+  }
+}
+
+async function contactsReload(keepNote) {
+  if (contactsState.loading) return;
+  contactsState.loading = true;
+  try {
+    contactsState.book = await dp0Faces().contactsList();
+    contactsState.failed = false;
+    contactsState.error = null;
+    if (contactsState.editingId
+      && !contactsState.book.contacts.some((contact) => contact.id === contactsState.editingId)) {
+      contactsClearForm();
+    }
+  } catch (error) {
+    contactsState.failed = true;
+    contactsState.error = playCleanError(error);
+  }
+  contactsState.loading = false;
+  if (!keepNote) { contactsState.note = ""; contactsState.noteTone = ""; }
+  contactsRepaint();
+}
+
+/** Run one contacts mutation, then re-read the book — the house
+ *  rule for this face. A refusal keeps the form and says why. */
+async function contactsMutate(work) {
+  try {
+    await work(dp0Faces());
+    contactsState.error = null;
+    await contactsReload(true);
+  } catch (error) {
+    contactsState.note = playCleanError(error);
+    contactsState.noteTone = "err";
+    contactsRepaint();
+  }
+}
+
+function contactsLinesToEntries(text) {
+  const seen = new Set();
+  const out = [];
+  for (const line of String(text || "").split("\n")) {
+    const entry = line.trim();
+    if (entry && !seen.has(entry)) { seen.add(entry); out.push(entry); }
+  }
+  return out;
+}
+
+function contactsFormHtml() {
+  const editing = contactsState.editingId != null;
+  return `
+    <h2 class="section-title">${editing ? "Change this contact" : "Add a contact"}</h2>
+    <div class="form-note ${escapeHtml(contactsState.noteTone)}" id="ct-note">${escapeHtml(contactsState.note)}</div>
+    <label class="field"><span>Name</span><input type="text" id="ct-name" value="${escapeHtml(contactsState.formName)}" /></label>
+    <label class="field"><span>Phone numbers, one on each line</span><textarea id="ct-phones" rows="3">${escapeHtml(contactsState.formPhones)}</textarea></label>
+    <label class="field"><span>Email addresses, one on each line</span><textarea id="ct-emails" rows="3">${escapeHtml(contactsState.formEmails)}</textarea></label>
+    <label class="field"><span>Address</span><input type="text" id="ct-address" value="${escapeHtml(contactsState.formAddress)}" /></label>
+    <label class="field"><span>Note</span><textarea id="ct-note-field" rows="3">${escapeHtml(contactsState.formNote)}</textarea></label>
+    <div class="item-actions" style="margin-top:10px">
+      <button class="btn" id="ct-save">${editing ? "Save the change" : "Add the contact"}</button>
+      ${editing ? `<button class="btn" id="ct-cancel">Stop changing</button>
+      <button class="btn" id="ct-remove">Remove this contact</button>` : ""}
+    </div>`;
+}
+
+function renderContactsFace() {
+  const book = contactsState.book;
+  let body = "";
+  if (!book) {
+    body = contactsState.failed
+      ? `<p class="hint">Your contacts could not be fetched.</p>`
+      : `<p class="hint">Your contacts are being fetched&hellip;</p>`;
+  } else {
+    const shown = FacesLib.contactsFilterByName(book.contacts, contactsState.query);
+    body = `
+      <div class="item-actions">
+        <button class="btn" id="ct-refresh">Ask again</button>
+      </div>
+      <p class="hint">${escapeHtml(FacesLib.contactsCountWords(book.contacts.length))}</p>
+      <label class="field"><span>Search your contacts by name</span><input type="text" id="ct-query" value="${escapeHtml(contactsState.query)}" /></label>
+      ${book.contacts.length === 0 ? `<p class="hint">${escapeHtml(FacesLib.CONTACTS_EMPTY_WORDS)}</p>`
+        : shown.length === 0 ? `<p class="hint">${escapeHtml(FacesLib.CONTACTS_NO_MATCH_WORDS)}</p>`
+        : `<div class="item-list">${shown.map((contact) => `
+        <div class="item" data-ct-open="${escapeHtml(contact.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(contact.name)}</span></div>
+          ${contact.phones.length ? `<div class="item-meta">${escapeHtml(contact.phones.join(" · "))}</div>` : ""}
+          ${contact.emails.length ? `<div class="item-meta">${escapeHtml(contact.emails.join(" · "))}</div>` : ""}
+          ${contact.address ? `<div class="item-meta">${escapeHtml(contact.address)}</div>` : ""}
+          ${contact.note ? `<div class="item-meta">${escapeHtml(contact.note)}</div>` : ""}
+          <div class="item-meta">Pick it to change it.</div>
+        </div>`).join("")}</div>`}
+      ${contactsFormHtml()}`;
+  }
+  return `
+    <h1 class="page-title">My Contacts</h1>
+    <p class="page-sub">${escapeHtml(FacesLib.CONTACTS_INTRO)}</p>
+    ${contactsState.error ? `<div class="banner bad">${escapeHtml(contactsState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+function contactsStartEdit(contact) {
+  contactsState.editingId = contact.id;
+  contactsState.formName = contact.name;
+  contactsState.formPhones = contact.phones.join("\n");
+  contactsState.formEmails = contact.emails.join("\n");
+  contactsState.formAddress = contact.address || "";
+  contactsState.formNote = contact.note || "";
+  contactsState.note = "";
+  contactsState.noteTone = "";
+}
+
+function contactsClearForm() {
+  contactsState.editingId = null;
+  contactsState.formName = "";
+  contactsState.formPhones = "";
+  contactsState.formEmails = "";
+  contactsState.formAddress = "";
+  contactsState.formNote = "";
+}
+
+function bindContactsFace() {
+  const keepForm = () => {
+    const name = document.getElementById("ct-name");
+    if (name) contactsState.formName = name.value;
+    const phones = document.getElementById("ct-phones");
+    if (phones) contactsState.formPhones = phones.value;
+    const emails = document.getElementById("ct-emails");
+    if (emails) contactsState.formEmails = emails.value;
+    const address = document.getElementById("ct-address");
+    if (address) contactsState.formAddress = address.value;
+    const note = document.getElementById("ct-note-field");
+    if (note) contactsState.formNote = note.value;
+  };
+  ["ct-name", "ct-phones", "ct-emails", "ct-address", "ct-note-field"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepForm);
+  });
+  document.getElementById("ct-query")?.addEventListener("input", (event) => {
+    contactsState.query = event.target.value;
+    // Repaint the list only — rebuilding the whole face would
+    // drop the search field's focus on every letter.
+    contactsRepaintPreservingQuery();
+  });
+  document.getElementById("ct-refresh")?.addEventListener("click", () => { contactsReload(); });
+
+  document.querySelectorAll("[data-ct-open]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const contact = contactsState.book
+        ? contactsState.book.contacts.find((entry) => entry.id === row.getAttribute("data-ct-open"))
+        : null;
+      if (contact) { contactsStartEdit(contact); contactsRepaint(); }
+    });
+  });
+
+  document.getElementById("ct-save")?.addEventListener("click", async () => {
+    keepForm();
+    const name = contactsState.formName.trim();
+    if (!name) {
+      contactsState.note = "A contact needs a name.";
+      contactsState.noteTone = "err";
+      contactsRepaint();
+      return;
+    }
+    const input = {
+      name,
+      phones: contactsLinesToEntries(contactsState.formPhones),
+      emails: contactsLinesToEntries(contactsState.formEmails),
+      address: contactsState.formAddress,
+      note: contactsState.formNote,
+    };
+    if (contactsState.editingId) {
+      const id = contactsState.editingId;
+      await contactsMutate(async (faces) => {
+        await faces.contactsEdit(id, input);
+        contactsClearForm();
+        contactsState.note = "The change stands.";
+        contactsState.noteTone = "ok";
+      });
+    } else {
+      await contactsMutate(async (faces) => {
+        await faces.contactsCreate(input);
+        contactsClearForm();
+        contactsState.note = "The contact stands in your book.";
+        contactsState.noteTone = "ok";
+      });
+    }
+  });
+  document.getElementById("ct-cancel")?.addEventListener("click", () => { contactsClearForm(); contactsRepaint(); });
+  document.getElementById("ct-remove")?.addEventListener("click", async () => {
+    if (!contactsState.editingId) return;
+    if (!confirm("Remove this contact? This cannot be undone.")) return;
+    const id = contactsState.editingId;
+    await contactsMutate(async (faces) => {
+      await faces.contactsRemove(id);
+      contactsClearForm();
+      contactsState.note = "The contact is removed.";
+      contactsState.noteTone = "ok";
+    });
+  });
+
+  if (FacesLib.loadGate(contactsState, !!contactsState.book, Date.now())) contactsReload();
+}
+
+/** Repaint for a search keystroke: the full face re-renders,
+ *  then the search field takes its focus and caret back. */
+function contactsRepaintPreservingQuery() {
+  const queryEl = document.getElementById("ct-query");
+  const caret = queryEl ? queryEl.selectionStart : null;
+  contactsRepaint();
+  const again = document.getElementById("ct-query");
+  if (again) {
+    again.focus();
+    if (caret != null) { try { again.setSelectionRange(caret, caret); } catch { /* older engines */ } }
+  }
 }
 
 /* ---------------- Run 7 — the Notifications inbox face ----------------

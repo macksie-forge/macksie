@@ -1367,6 +1367,28 @@ function createFaces(deps) {
       return plannerItemView(answer);
     },
 
+    /* Run 9 (Lane A wave 2) — MY CONTACTS: the member's own
+     * private address book. Every road is owner-only on the
+     * Core; the room re-reads the book after any mutation. */
+    async contactsList() {
+      return contactsView(await authedRequest("GET", "/api/v1/contacts", null));
+    },
+    async contactsCreate(input) {
+      return contactView(await authedRequest("POST", "/api/v1/contacts", contactInputRequest(input)));
+    },
+    async contactsEdit(id, input) {
+      const answer = await authedRequest("POST", `/api/v1/contacts/${encodeURIComponent(id)}/edit`, contactInputRequest(input));
+      return contactView(answer);
+    },
+    async contactsRemove(id) {
+      const answer = await authedRequest("POST", `/api/v1/contacts/${encodeURIComponent(id)}/remove`, {});
+      return { removed: !!(answer && answer.removed) };
+    },
+    async contactsImport(chunk) {
+      const answer = await authedRequest("POST", "/api/v1/contacts/import", contactImportRequest(chunk));
+      return contactImportedView(answer);
+    },
+
     /* Run 7 — the member Notifications inbox. */
     async notificationsInbox() {
       return notificationsView(await authedRequest("GET", "/api/v1/notifications", null));
@@ -3114,5 +3136,146 @@ if (typeof module !== "undefined" && module.exports) {
     notificationView, notificationsView,
     NOTIFICATION_KIND_LABELS, NOTIFICATION_UNKNOWN_LABEL,
     notificationKindLabel, notificationPayloadView, notificationTarget, notificationsDoorLabel,
+  });
+}
+
+/* ---------------- Run 9 (Lane A wave 2) — MY CONTACTS ----------------
+ *
+ * The contacts heart: pure shaping + wire over the Core contacts
+ * roads (core/src/routes/contacts.rs), in the planner idiom —
+ * transports injected above, every answer shaped here, rendering
+ * in app.js.
+ *
+ * Contacts roads:
+ *   GET  /api/v1/contacts                    -> {contacts:[contact]}
+ *   POST /api/v1/contacts {name, phones, emails, address, note}
+ *                                            -> contact
+ *   GET  /api/v1/contacts/{id}               -> contact
+ *   POST /api/v1/contacts/{id}/edit {any field; an explicit null
+ *        address/note clears it}             -> contact
+ *   POST /api/v1/contacts/{id}/remove {}     -> {removed:true}
+ *   POST /api/v1/contacts/import {contacts:[input]}
+ *                                            -> {imported, contacts}
+ * A contact is {id, name, phones:[..], emails:[..], address|null,
+ * note|null, created_at, updated_at}. The book is the member's own
+ * private business: every road is owner-only, another member's id
+ * answers the same 404 sentence as an id that does not stand, and
+ * nothing here feeds any search.
+ *
+ * The import cap stands with the Core: one call carries at most
+ * CONTACT_IMPORT_CHUNK (500) contacts, validated all-or-nothing —
+ * a bigger book is split into chunks by contactsImportChunks.
+ */
+
+const CONTACTS_INTRO = "Your address book. Only you can see it.";
+const CONTACTS_EMPTY_WORDS = "You have no contacts yet. Add your first one below.";
+const CONTACTS_NO_MATCH_WORDS = "No contact matches that name.";
+const CONTACT_IMPORT_CHUNK = 500;
+
+/** One contact as the room renders it. */
+function contactView(contact) {
+  if (!contact) return null;
+  const strings = (value) => (Array.isArray(value) ? value.map(String).filter((s) => s.trim() !== "") : []);
+  const text = (value) => {
+    const s = value == null ? "" : String(value).trim();
+    return s === "" ? null : s;
+  };
+  return {
+    id: String(contact.id || ""),
+    name: String(contact.name || ""),
+    phones: strings(contact.phones),
+    emails: strings(contact.emails),
+    address: text(contact.address),
+    note: text(contact.note),
+    createdAt: Number(contact.created_at) || 0,
+    updatedAt: Number(contact.updated_at) || 0,
+  };
+}
+
+/** The book read whole: the member's own contacts, in the
+ *  Core's own order. */
+function contactsView(answer) {
+  const contacts = ((answer && answer.contacts) || []).map(contactView).filter(Boolean);
+  return { contacts };
+}
+
+/** One contact input on the wire: name always; phones and
+ *  emails as trimmed, non-empty string lists; address and note
+ *  as words or an explicit null (the create road reads null as
+ *  none; the edit road reads it as "clear it"). The face edits
+ *  the whole contact, so every field rides every time. */
+function contactInputRequest(input) {
+  const f = input || {};
+  const strings = (value) => (Array.isArray(value) ? value : [])
+    .map((s) => String(s || "").trim()).filter((s) => s !== "");
+  const text = (value) => {
+    const s = value == null ? "" : String(value).trim();
+    return s === "" ? null : s;
+  };
+  return {
+    name: String(f.name || "").trim(),
+    phones: strings(f.phones),
+    emails: strings(f.emails),
+    address: text(f.address),
+    note: text(f.note),
+  };
+}
+
+/** The import body: {contacts: [input, ...]} — one chunk, shaped
+ *  by the same hand as a single create. */
+function contactImportRequest(chunk) {
+  return { contacts: (Array.isArray(chunk) ? chunk : []).map(contactInputRequest) };
+}
+
+/** The import answer: how many the Core took in — its own
+ *  `imported`, or the contacts it hands back. */
+function contactImportedView(answer) {
+  if (answer && answer.imported != null) return { imported: Number(answer.imported) || 0 };
+  const contacts = (answer && answer.contacts) || [];
+  return { imported: Array.isArray(contacts) ? contacts.length : 0 };
+}
+
+/** Split an import into calls the Core accepts: chunks of at
+ *  most CONTACT_IMPORT_CHUNK inputs, in order. An empty book
+ *  makes no chunks and no calls. */
+function contactsImportChunks(inputs) {
+  const list = Array.isArray(inputs) ? inputs : [];
+  const chunks = [];
+  for (let i = 0; i < list.length; i += CONTACT_IMPORT_CHUNK) {
+    chunks.push(list.slice(i, i + CONTACT_IMPORT_CHUNK));
+  }
+  return chunks;
+}
+
+/** The room's search: my contacts whose NAME carries the words,
+ *  in the book's own order. A blank search stands the whole
+ *  book. The search reads names only, on this desk only. */
+function contactsFilterByName(contacts, query) {
+  const list = Array.isArray(contacts) ? contacts : [];
+  const needle = String(query || "").trim().toLowerCase();
+  if (needle === "") return list.slice();
+  return list.filter((contact) => String((contact && contact.name) || "").toLowerCase().includes(needle));
+}
+
+/** The count, in plain words. */
+function contactsCountWords(count) {
+  const n = Math.max(0, Number(count) || 0);
+  if (n === 0) return "No contacts.";
+  if (n === 1) return "1 contact.";
+  return `${n} contacts.`;
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    CONTACTS_INTRO, CONTACTS_EMPTY_WORDS, CONTACTS_NO_MATCH_WORDS, CONTACT_IMPORT_CHUNK,
+    contactView, contactsView, contactInputRequest, contactImportRequest,
+    contactImportedView, contactsImportChunks, contactsFilterByName, contactsCountWords,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    CONTACTS_INTRO, CONTACTS_EMPTY_WORDS, CONTACTS_NO_MATCH_WORDS, CONTACT_IMPORT_CHUNK,
+    contactView, contactsView, contactInputRequest, contactImportRequest,
+    contactImportedView, contactsImportChunks, contactsFilterByName, contactsCountWords,
   });
 }
