@@ -12,6 +12,7 @@ use crate::{
     kin::{KinStore, Revocation},
     message::{MessageStore, StoredMessage},
     pairing::{PairingManager, TrustedDevice},
+    planner::{PlannerSlice, PlannerStore},
     server::AppState,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -50,6 +51,12 @@ pub struct SyncPullResponse {
     pub messages: Vec<StoredMessage>,
     pub trusted_devices: Vec<TrustedDevice>,
     pub revocations: Vec<Revocation>,
+    /// The planner slice (run #8): the mapped owner's lists,
+    /// items, and tombstones changed since the puller's
+    /// watermark. Defaulted (empty) so responses from peers
+    /// built before planner sync still parse.
+    #[serde(default)]
+    pub planner: PlannerSlice,
 }
 
 impl SyncPullRequest {
@@ -165,6 +172,7 @@ pub fn handle_pull(
     messages: &MessageStore,
     pairing: &PairingManager,
     kin: &KinStore,
+    planner: &PlannerStore,
 ) -> AppResult<SyncPullResponse> {
     let public_key = cache
         .public_key_for(&request.device_id)
@@ -176,10 +184,20 @@ pub fn handle_pull(
         .revocations()
         .map_err(|error| format!("Could not read revocations: {error}"))?;
 
+    // Planner: serve ONLY the entries of the owner the
+    // request's identity maps to (see
+    // `planner::planner_owner_for_identity`), stamped after
+    // the puller's watermark. No mapped owner -> empty slice.
+    let planner_slice = match crate::planner::planner_owner_for_identity(&request.identity) {
+        Some(owner) => planner.slice_for_owner(&owner, request.since_unix)?,
+        None => PlannerSlice::default(),
+    };
+
     Ok(SyncPullResponse {
         messages: messages.list_since(request.since_unix)?,
         trusted_devices: pairing.trusted_devices()?,
         revocations,
+        planner: planner_slice,
     })
 }
 
@@ -258,6 +276,12 @@ async fn pull_from_sibling(
         let _ = state.kin.accept_revocation_trusted(revocation);
     }
 
+    // Planner merge: the store itself refuses anything that is
+    // not this identity's mapped owner's (defence in depth).
+    state
+        .planner
+        .merge_slice(payload.planner, &state.identity.identity)?;
+
     Ok(now)
 }
 
@@ -315,12 +339,16 @@ mod tests {
         )
         .expect("kin store");
         let cache = SiblingCache::new("desktop".to_string());
+        let planner = PlannerStore::load_from_path(
+            tempdir().expect("tempdir").path().join("planner.json"),
+        )
+        .expect("planner store");
 
         let keys = test_keys();
         let request =
             SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &keys).expect("sign request");
 
-        let error = handle_pull(&request, &cache, &messages, &pairing, &kin)
+        let error = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner)
             .expect_err("unregistered sibling must be rejected");
 
         assert!(error.contains("Unknown sibling device"));
@@ -371,8 +399,12 @@ mod tests {
         let request = SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &phone_keys)
             .expect("sign request");
 
-        let response =
-            handle_pull(&request, &cache, &messages, &pairing, &kin).expect("handle known sibling");
+        let planner = PlannerStore::load_from_path(
+            tempdir().expect("tempdir").path().join("planner.json"),
+        )
+        .expect("planner store");
+        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner)
+            .expect("handle known sibling");
 
         assert_eq!(response.messages.len(), 1);
         assert_eq!(response.messages[0].body, "hello from desktop");
@@ -439,8 +471,12 @@ mod tests {
         let request = SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &phone_keys)
             .expect("sign request");
 
-        let response =
-            handle_pull(&request, &cache, &messages, &pairing, &kin).expect("handle known sibling");
+        let planner = PlannerStore::load_from_path(
+            tempdir().expect("tempdir").path().join("planner.json"),
+        )
+        .expect("planner store");
+        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner)
+            .expect("handle known sibling");
 
         assert_eq!(response.revocations.len(), 1);
         assert_eq!(response.revocations[0].revocation_id, "rv-test-1");
@@ -495,4 +531,230 @@ mod tests {
             "duplicate should be detected as already exists"
         );
     }
+    // ---- Run #8 Lane C: planner node-to-node sync proofs ----
+    //
+    // Two lab stores sharing identity "labmember.test" / account
+    // "labmember", plus a second member "othermember" on node A.
+    // Pulls go through the real `handle_pull` (signed request,
+    // sibling cache) and land through the real `merge_slice`.
+
+    fn planner_store() -> PlannerStore {
+        PlannerStore::load_from_path(tempdir().expect("tempdir").path().join("planner.json"))
+            .expect("planner store")
+    }
+
+    /// Pull `planner`'s slice for `identity` at `since` through
+    /// the real handle_pull, with fresh dummy stores for the
+    /// other sync slices.
+    fn pull_slice(planner: &PlannerStore, identity: &str, since: u64) -> PlannerSlice {
+        let messages = MessageStore::load_from_path(
+            tempdir().expect("tempdir").path().join("messages.json"),
+        )
+        .expect("message store");
+        let pairing = PairingManager::load_from_path(
+            tempdir().expect("tempdir").path().join("trusted.json"),
+            identity,
+        )
+        .expect("pairing manager");
+        let kin = KinStore::load_from_path(tempdir().expect("tempdir").path().join("kin.json"))
+            .expect("kin store");
+        let cache = SiblingCache::new("desktop".to_string());
+        let phone_keys = test_keys();
+        cache.replace(vec![SiblingDevice {
+            identity: identity.to_string(),
+            device_id: "phone".to_string(),
+            address: "http://192.168.1.20:7332".to_string(),
+            public_key: phone_keys.public_key_base64(),
+            tls_certificate_sha256: None,
+            last_seen_unix: 1,
+        }]);
+        let request = SyncPullRequest::sign(identity, "phone", since, &phone_keys)
+            .expect("sign request");
+        handle_pull(&request, &cache, &messages, &pairing, &kin, planner)
+            .expect("handle pull")
+            .planner
+    }
+
+    #[test]
+    fn planner_sync_create_edit_complete_travels_and_other_member_never_does() {
+        let a = planner_store();
+        let b = planner_store();
+        let list = a.create_list("labmember", "Bills", "list", 1000).expect("list");
+        let item = a
+            .add_item("labmember", &list.id, "pay rent", None, None, None, 1000)
+            .expect("item");
+        let other_list = a.create_list("othermember", "Secrets", "list", 1000).expect("other list");
+        a.add_item("othermember", &other_list.id, "not yours", None, None, None, 1000)
+            .expect("other item");
+
+        // (e, serving side) othermember never appears in the slice.
+        let slice = pull_slice(&a, "labmember.test", 0);
+        assert!(slice.lists.iter().all(|l| l.owner == "labmember"));
+        assert_eq!(slice.lists.len(), 1);
+        assert_eq!(slice.items.len(), 1);
+
+        // (a) create lands on B.
+        b.merge_slice(slice, "labmember.test").expect("merge");
+        let b_lists = b.lists_for("labmember", "2026-01-05").expect("b lists");
+        assert_eq!(b_lists.len(), 1);
+        assert_eq!(b.items_of(&list.id).expect("b items").len(), 1);
+        assert!(b.lists_for("othermember", "2026-01-05").expect("b other").is_empty());
+
+        // (a) edit + complete on A land on B via an incremental pull.
+        a.edit_item("labmember", &item.id, Some("pay rent late"), None, None, None, None, 2000)
+            .expect("edit");
+        a.mark_done("labmember", &item.id, 3000, "2026-01-05").expect("done");
+        let slice = pull_slice(&a, "labmember.test", 1500);
+        b.merge_slice(slice, "labmember.test").expect("merge 2");
+        let b_item = &b.items_of(&list.id).expect("b items")[0];
+        assert_eq!(b_item.words, "pay rent late");
+        assert!(b_item.done);
+        assert_eq!(b_item.done_at, Some(3000));
+    }
+
+    #[test]
+    fn planner_sync_delete_tombstones_and_stale_copies_cannot_resurrect() {
+        let a = planner_store();
+        let b = planner_store();
+        let list = a.create_list("labmember", "Bills", "list", 1000).expect("list");
+        let item = a
+            .add_item("labmember", &list.id, "pay rent", None, None, None, 1000)
+            .expect("item");
+        let stale_slice = pull_slice(&a, "labmember.test", 0);
+        b.merge_slice(stale_slice.clone(), "labmember.test").expect("merge");
+        assert_eq!(b.items_of(&list.id).expect("items").len(), 1);
+
+        // (b) delete on A -> tombstone -> B's copy dies.
+        a.remove_item("labmember", &item.id, 6000).expect("remove");
+        let slice = pull_slice(&a, "labmember.test", 0);
+        assert_eq!(slice.tombstones.len(), 1);
+        assert!(slice.items.is_empty());
+        b.merge_slice(slice, "labmember.test").expect("merge delete");
+        assert!(b.items_of(&list.id).expect("items").is_empty());
+
+        // A later full re-pull of the stale pre-delete slice does
+        // NOT resurrect the item (the recorded tombstone blocks it).
+        b.merge_slice(stale_slice, "labmember.test").expect("merge stale");
+        assert!(b.items_of(&list.id).expect("items").is_empty());
+
+        // List removal tombstones the list and its remaining items.
+        let item2 = a
+            .add_item("labmember", &list.id, "pay water", None, None, None, 6500)
+            .expect("item2");
+        let slice = pull_slice(&a, "labmember.test", 0);
+        b.merge_slice(slice, "labmember.test").expect("merge item2");
+        assert_eq!(b.items_of(&list.id).expect("items").len(), 1);
+        a.remove_list("labmember", &list.id, 7000).expect("remove list");
+        let slice = pull_slice(&a, "labmember.test", 0);
+        assert!(slice.tombstones.iter().any(|t| t.id == list.id && t.list_id.is_empty()));
+        assert!(slice.tombstones.iter().any(|t| t.id == item2.id));
+        b.merge_slice(slice, "labmember.test").expect("merge list delete");
+        assert!(b.list_for_owner(&list.id, "labmember").expect("look").is_none());
+        assert!(b.items_of(&list.id).expect("items").is_empty());
+    }
+
+    #[test]
+    fn planner_sync_newer_completion_survives_older_not_done_copy() {
+        let a = planner_store();
+        let b = planner_store();
+        let list = a.create_list("labmember", "Bills", "list", 1000).expect("list");
+        let item = a
+            .add_item("labmember", &list.id, "call mom", None, None, None, 1000)
+            .expect("item");
+        b.merge_slice(pull_slice(&a, "labmember.test", 0), "labmember.test").expect("merge");
+
+        // (c) B completes at a newer time; A still holds not-done.
+        b.mark_done("labmember", &item.id, 5000, "2026-01-05").expect("b done");
+        // Reverse pull (A's older copy into B) leaves B's completion standing.
+        b.merge_slice(pull_slice(&a, "labmember.test", 0), "labmember.test").expect("merge old into b");
+        let b_item = &b.items_of(&list.id).expect("items")[0];
+        assert!(b_item.done, "newer completion must survive the older not-done copy");
+        assert_eq!(b_item.done_at, Some(5000));
+        // And B's completion travels to A.
+        a.merge_slice(pull_slice(&b, "labmember.test", 0), "labmember.test").expect("merge b into a");
+        let a_item = &a.items_of(&list.id).expect("items")[0];
+        assert!(a_item.done);
+        assert_eq!(a_item.done_at, Some(5000));
+    }
+
+    #[test]
+    fn planner_sync_habit_days_union_across_nodes() {
+        let a = planner_store();
+        let b = planner_store();
+        let habits = a.create_list("labmember", "Habits", "habits", 1000).expect("habits");
+        let item = a
+            .add_item("labmember", &habits.id, "push-ups", None, None, None, 1000)
+            .expect("item");
+        a.mark_done("labmember", &item.id, 2000, "2026-01-05").expect("a day5");
+        b.merge_slice(pull_slice(&a, "labmember.test", 0), "labmember.test").expect("merge");
+
+        // (d) days marked on both nodes union; none lost.
+        b.mark_done("labmember", &item.id, 3000, "2026-01-06").expect("b day6");
+        a.mark_done("labmember", &item.id, 4000, "2026-01-07").expect("a day7");
+        b.merge_slice(pull_slice(&a, "labmember.test", 0), "labmember.test").expect("merge a into b");
+        a.merge_slice(pull_slice(&b, "labmember.test", 0), "labmember.test").expect("merge b into a");
+        for store in [&a, &b] {
+            let items = store.items_of(&habits.id).expect("items");
+            assert_eq!(
+                items[0].days,
+                vec!["2026-01-05".to_string(), "2026-01-06".to_string(), "2026-01-07".to_string()],
+                "habit days must union across nodes"
+            );
+        }
+    }
+
+    #[test]
+    fn planner_sync_forged_slice_for_another_member_is_refused() {
+        let b = planner_store();
+        // (e, merging side) a hand-forged slice carrying
+        // othermember's entries is refused wholesale by B's merge.
+        let forged = PlannerSlice {
+            lists: vec![crate::planner::PlannerList {
+                id: "forged-list".to_string(),
+                owner: "othermember".to_string(),
+                name: "Secrets".to_string(),
+                kind: "list".to_string(),
+                created_at: 1000,
+                updated_at: 1000,
+            }],
+            items: vec![crate::planner::PlannerItem {
+                id: "forged-item".to_string(),
+                list_id: "forged-list".to_string(),
+                words: "not yours".to_string(),
+                done: false,
+                done_at: None,
+                due_at: None,
+                remind_at: None,
+                reminded_at: None,
+                repeat: "none".to_string(),
+                days: Vec::new(),
+                weekdays: Vec::new(),
+                created_at: 1000,
+                updated_at: 1000,
+            }],
+            tombstones: vec![crate::planner::PlannerTombstone {
+                id: "forged-item".to_string(),
+                owner: "othermember".to_string(),
+                list_id: "forged-list".to_string(),
+                deleted_at: 2000,
+            }],
+        };
+        b.merge_slice(forged, "labmember.test").expect("merge forged");
+        assert!(b.lists_for("othermember", "2026-01-05").expect("lists").is_empty());
+        assert!(b.items_of("forged-list").expect("items").is_empty());
+        assert!(b.lists_for("labmember", "2026-01-05").expect("lists").is_empty());
+    }
+
+    #[test]
+    fn old_format_sync_response_without_planner_field_still_parses() {
+        // (f) a pre-planner-sync peer's response has no planner field.
+        let parsed: SyncPullResponse = serde_json::from_str(
+            r#"{"messages":[],"trusted_devices":[],"revocations":[]}"#,
+        )
+        .expect("old-format response must parse");
+        assert!(parsed.planner.lists.is_empty());
+        assert!(parsed.planner.items.is_empty());
+        assert!(parsed.planner.tombstones.is_empty());
+    }
 }
+
