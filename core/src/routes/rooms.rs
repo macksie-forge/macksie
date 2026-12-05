@@ -69,6 +69,37 @@ fn now() -> Result<u64, ApiError> {
     now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
+
+/// Best-effort social notification (run #8, lane B): a failed
+/// push never fails the mark that caused it, and a member is
+/// never notified of their own act. Summaries and payloads
+/// carry ids and names only — never the line's words.
+fn notify_once(
+    state: &AppState,
+    owner: &str,
+    actor: &str,
+    kind: &str,
+    summary: String,
+    payload: Value,
+    dedupe_key: &str,
+    now: u64,
+) {
+    if owner.trim().eq_ignore_ascii_case(actor.trim()) {
+        return;
+    }
+    if let Err(error) = state.notifications.push_once(
+        owner,
+        kind.to_string(),
+        actor.to_string(),
+        summary,
+        payload,
+        now,
+        dedupe_key,
+    ) {
+        eprintln!("rooms: could not push {kind} notification: {error}");
+    }
+}
+
 fn bad_request(error: String) -> ApiError {
     api_error(StatusCode::BAD_REQUEST, error)
 }
@@ -469,6 +500,35 @@ async fn mark_line(
         .chatrooms
         .toggle_mark(&topic_id, &member, request.message_id, mark)
         .map_err(bad_request)?;
+    // Room marks toggle like Ivy's: only a placement is an
+    // event, and the line's author is named on the room record.
+    // A mark on your own line notifies no one (the helper's
+    // actor==owner guard), and a lift notifies no one.
+    if placed {
+        let author = state
+            .chatrooms
+            .room(&topic_id)
+            .ok()
+            .flatten()
+            .and_then(|room| {
+                room.messages
+                    .iter()
+                    .find(|line| line.id == request.message_id)
+                    .map(|line| line.author.clone())
+            });
+        if let Some(author) = author {
+            notify_once(
+                &state,
+                &author,
+                &member,
+                "mark",
+                format!("{member} marked your line"),
+                json!({ "topic_id": topic_id, "message_id": request.message_id, "mark": mark.as_str() }),
+                &format!("room-mark:{topic_id}:{}:{member}:{}", request.message_id, mark.as_str()),
+                now,
+            );
+        }
+    }
     Ok(Json(json!({ "placed": placed, "rise": rise })))
 }
 

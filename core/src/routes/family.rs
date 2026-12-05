@@ -74,6 +74,37 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
     Ok((member, now))
 }
 
+
+/// Best-effort social notification (run #8, lane B): a failed
+/// push never fails the friend action that caused it, and no
+/// one is notified of their own act. Summaries and payloads
+/// carry names only — never content bodies.
+fn notify_once(
+    state: &AppState,
+    owner: &str,
+    actor: &str,
+    kind: &str,
+    summary: String,
+    payload: Value,
+    dedupe_key: &str,
+    now: u64,
+) {
+    if owner.trim().eq_ignore_ascii_case(actor.trim()) {
+        return;
+    }
+    if let Err(error) = state.notifications.push_once(
+        owner,
+        kind.to_string(),
+        actor.to_string(),
+        summary,
+        payload,
+        now,
+        dedupe_key,
+    ) {
+        eprintln!("family: could not push {kind} notification: {error}");
+    }
+}
+
 fn bad_request(error: String) -> ApiError {
     api_error(StatusCode::BAD_REQUEST, error)
 }
@@ -139,6 +170,20 @@ async fn request_friend(
         .friends
         .request(&state.accounts, &member, &request.other, now)
         .map_err(friend_error)?;
+    // The asked child hears of the ask (best-effort). The store
+    // refuses a duplicate standing request, so a repeat ask
+    // errors above and never reaches this push; the dedupe key
+    // is the connection's own stable id.
+    notify_once(
+        &state,
+        &connection.b,
+        &member,
+        "friend_request",
+        format!("{member} asked to be friends"),
+        json!({ "from": member }),
+        &format!("friend_request:{}", connection.id),
+        now,
+    );
     Ok(Json(connection_json(&connection)))
 }
 
@@ -159,6 +204,24 @@ async fn approve_friend(
         .friends
         .approve(&state.accounts, &member, &request.id, now)
         .map_err(friend_error)?;
+    // Approval is per side, by a linked parent: the friendship
+    // stands only when both sides have said yes. The original
+    // requester hears of it at exactly that completing moment —
+    // the store refuses an approve on a standing friendship, so
+    // this transition fires once. The actor named is the parent
+    // whose hand completed it.
+    if connection.state == crate::friends::FriendState::Friends {
+        notify_once(
+            &state,
+            &connection.requested_by,
+            &member,
+            "friend_accepted",
+            format!("{member} accepted your friend request"),
+            json!({ "from": member }),
+            &format!("friend_accepted:{}", connection.id),
+            now,
+        );
+    }
     Ok(Json(connection_json(&connection)))
 }
 
