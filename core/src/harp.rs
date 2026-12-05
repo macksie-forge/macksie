@@ -1364,6 +1364,9 @@ impl HarpStore {
         if categories.len() > 10 {
             return Err("A show has at most 10 categories".to_string());
         }
+        if categories.iter().any(|category| category.len() > 100) {
+            return Err("A show category is at most 100 letters".to_string());
+        }
         let mut show = CreatedShow {
             protocol_version: HARP_PROTOCOL_VERSION,
             show_id: Uuid::new_v4().to_string(),
@@ -1415,6 +1418,9 @@ impl HarpStore {
         episode: CreatedEpisode,
     ) -> AppResult<CreatedEpisode> {
         require_label(&episode.title, "Episode title", MAX_TITLE_BYTES)?;
+        if episode.description.len() > 4000 {
+            return Err("Episode description must be at most 4000 bytes".to_string());
+        }
         if episode.size_bytes == 0 {
             return Err("Episode audio must not be empty".to_string());
         }
