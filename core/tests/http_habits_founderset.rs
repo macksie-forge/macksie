@@ -887,7 +887,7 @@ async fn fired_reminder_lands_once_in_the_http_inbox() {
             "the sweep never landed a notification in the http inbox"
         );
         tokio::time::sleep(Duration::from_secs(2)).await;
-    }
+    };
     let entries = inbox.as_array().expect("inbox array");
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0]["kind"], "reminder");
