@@ -1257,6 +1257,24 @@ pub(crate) async fn push_museum(state: &AppState) {
             .and_then(|resolved| {
                 std::fs::read(&resolved).map_err(|error| error.to_string())
             });
+        // The Meet ladder holds on the porch too (founder
+        // rule, 2026-11-30; see `crate::meet_photo`): a
+        // photograph that is its owner's Meet photo rides the
+        // push only as the mosaicked derivative — the porch
+        // is read by strangers, who stand at zero exchanges
+        // with everyone.
+        let bytes = match bytes {
+            Ok(bytes)
+                if state
+                    .accounts
+                    .meet_photo(&owner)
+                    .map(|meet| meet == photo_path)
+                    .unwrap_or(false) =>
+            {
+                crate::meet_photo::mosaic_photo(&bytes)
+            }
+            other => other,
+        };
         match bytes {
             Ok(bytes) => photos.push(json!({
                 "key": key,

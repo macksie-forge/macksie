@@ -517,6 +517,34 @@ impl MessageStore {
             .collect())
     }
 
+    /// How many messages this pair has exchanged — the
+    /// Meet photo threshold's count (see `crate::meet_photo`).
+    /// Both directions count: a message either member sent the
+    /// other is an exchange. Only standing messages count —
+    /// a message the Table removed or the Hunt quarantined
+    /// has its words withheld everywhere, and a vanished
+    /// message is gone from the store entirely; neither stands
+    /// as texting. House lines (system notices, the Table's
+    /// own voice) are not a member's texting and never count.
+    pub fn exchanged_between(&self, a: &str, b: &str, now: u64) -> AppResult<usize> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        Ok(file
+            .items
+            .iter()
+            .filter(|message| {
+                !message.system
+                    && !message.removed
+                    && !message.quarantined
+                    && !message_expired(message, now)
+                    && ((message.from == a && message.to == b)
+                        || (message.from == b && message.to == a))
+            })
+            .count())
+    }
+
     /// One message by its id, exactly as recorded — words and
     /// all. The Round Table's flag resolves its case through
     /// this: the case snapshots the words from the record, even

@@ -1271,6 +1271,20 @@ impl LibraryStore {
         Some((copy, name))
     }
 
+    /// The source pictures-shelf path standing behind one
+    /// wall id, if a mark carries that id. The wall bytes
+    /// road asks this so a wall picture that is also a
+    /// member's Meet photo can be held to the Meet ladder
+    /// (see `crate::meet_photo`) even on the Plaza.
+    pub fn plaza_source_path(&self, id: &str) -> Option<String> {
+        let keepings = self.keepings.lock().ok()?;
+        let (key, _) = keepings
+            .published
+            .iter()
+            .find(|(_, mark)| mark.id == id)?;
+        Some(key.strip_prefix("pictures:").unwrap_or(key).to_string())
+    }
+
     /// Bring the in-memory index back in step for one file
     /// after a write landed on it outside the upload road (a
     /// version restore): the entry is rebuilt from the file on

@@ -365,6 +365,18 @@ struct Account {
     /// Pulse existed.
     #[serde(default)]
     pulse_follows: Vec<String>,
+    /// The member's Meet photo (founder rule, 2026-11-30): the
+    /// path, on this node's pictures shelf, of the one picture
+    /// that stands as their photo in Meet. Served sharp only
+    /// under the ladder in `crate::meet_photo` — to the member
+    /// themselves always, to another member only once the pair
+    /// has exchanged the threshold of Talk messages; before
+    /// that, every road serves the server's mosaicked
+    /// derivative and the sharp bytes never leave the Core.
+    /// Absent in every account written before Meet photos
+    /// stood, and for every member who has not chosen one.
+    #[serde(default)]
+    meet_photo: Option<String>,
     /// A formal warning standing on this member (MODERATION.md
     /// §2.5): a decided warning case at the Round Table, recorded
     /// here by the verdict's execution so the member's own face
@@ -1263,6 +1275,7 @@ impl AccountsStore {
             iptv: None,
             shop: None,
             pulse_follows: Vec::new(),
+            meet_photo: None,
             warning: None,
             demotion: None,
             frozen: None,
@@ -1500,6 +1513,7 @@ impl AccountsStore {
             iptv: None,
             shop: None,
             pulse_follows: Vec::new(),
+            meet_photo: None,
             warning: None,
             demotion: None,
             frozen: None,
@@ -1936,6 +1950,7 @@ impl AccountsStore {
             iptv: None,
             shop: None,
             pulse_follows: Vec::new(),
+            meet_photo: None,
             warning: None,
             demotion: None,
             frozen: None,
@@ -3495,6 +3510,56 @@ impl AccountsStore {
         let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
         account.pulse_follows = cleaned.clone();
         data.audit(now, "account.pulse_follows_set", &name, &name, "set");
+        self.save(&data)?;
+        Ok(cleaned)
+    }
+
+    // ---- The member's Meet photo (founder rule, 2026-11-30) ----
+
+    /// The member's Meet photo: the pictures-shelf path they
+    /// chose to stand as their photo in Meet, if they chose
+    /// one. See `crate::meet_photo` for how it may be served.
+    pub fn meet_photo(&self, name: &str) -> Option<String> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .and_then(|account| account.meet_photo.clone())
+    }
+
+    /// Set the member's whole Meet photo at once (None puts
+    /// it down entirely). The path is a pictures-shelf path:
+    /// at most 300 letters, no climbing out of the shelf.
+    /// Validated whole — a refused path writes nothing. The
+    /// road that calls this proves the picture stands on the
+    /// shelf as an image before it is ever set.
+    pub fn set_meet_photo(
+        &self,
+        name: &str,
+        path: Option<String>,
+        now: u64,
+    ) -> AccountsResult<Option<String>> {
+        let cleaned = match &path {
+            Some(path) => {
+                let path = path.trim().to_string();
+                if path.is_empty()
+                    || path.chars().count() > 300
+                    || path.starts_with('/')
+                    || path.split('/').any(|part| part == ".." || part.is_empty())
+                {
+                    return Err(AccountsError::Policy(
+                        "a Meet photo is named by its path on the pictures shelf".to_string(),
+                    ));
+                }
+                Some(path)
+            }
+            None => None,
+        };
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.meet_photo = cleaned.clone();
+        let detail = if cleaned.is_some() { "set" } else { "cleared" };
+        data.audit(now, "account.meet_photo_set", &name, &name, detail);
         self.save(&data)?;
         Ok(cleaned)
     }

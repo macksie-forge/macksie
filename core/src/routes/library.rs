@@ -686,17 +686,43 @@ async fn plaza_bytes(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, ApiError> {
-    let _member = session_member(&state, &headers, now()?)?;
+    let member = session_member(&state, &headers, now()?)?;
     let id = query.get("id").map(String::as_str).unwrap_or("");
     let (copy, name) = state.library.plaza_copy_for(id).ok_or_else(|| {
         api_error(StatusCode::NOT_FOUND, PLAZA_NOT_PUBLISHED_WORDS)
     })?;
-    let bytes = tokio::fs::read(&copy).await.map_err(|error| {
+    let mut bytes = tokio::fs::read(&copy).await.map_err(|error| {
         api_error(
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("That picture would not speak: {error}"),
         )
     })?;
+    // The Meet ladder holds on the Plaza too (founder rule,
+    // 2026-11-30; see `crate::meet_photo`): a wall picture
+    // that is the owner's Meet photo is served to another
+    // member only as the mosaicked derivative until the pair
+    // has exchanged the threshold of Talk messages — putting
+    // a picture on the wall must not become a side door
+    // around the ladder. The owner always sees it sharp.
+    if let Some(source) = state.library.plaza_source_path(id) {
+        let owner = state.library.plaza_owner().unwrap_or("");
+        let is_meet_photo = !owner.is_empty()
+            && state
+                .accounts
+                .meet_photo(owner)
+                .map(|meet| meet == source)
+                .unwrap_or(false);
+        if is_meet_photo && !member.eq_ignore_ascii_case(owner) {
+            let exchanged = state
+                .talk_messages
+                .exchanged_between(&member, owner, now()?)
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            if !crate::meet_photo::may_serve_sharp(&member, owner, exchanged) {
+                bytes = crate::meet_photo::mosaic_photo(&bytes)
+                    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+            }
+        }
+    }
     let mut response = Response::new(Body::from(bytes));
     response.headers_mut().insert(
         header::CONTENT_TYPE,
