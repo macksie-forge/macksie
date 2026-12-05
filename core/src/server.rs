@@ -1085,6 +1085,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::ledger::router(state.clone()))
         .merge(routes::family::router(state.clone()))
         .merge(routes::planner::router(state.clone()))
+        .merge(routes::notifications::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
         .merge(routes::places::router(state.clone()))
         .merge(routes::directory::router(state.clone()))
@@ -1377,6 +1378,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/family/dashboard"
             | "/api/v1/family/pins"
             | "/api/v1/planner/lists"
+            | "/api/v1/notifications"
             | "/api/v1/forge/repos"
             | "/api/v1/wall"
             | "/api/v1/wall/install"
@@ -1584,6 +1586,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/market/storage/contracts/")
         || path.starts_with("/api/v1/market/compute/jobs/")
         || path.starts_with("/api/v1/planner/items/")
+        || path.starts_with("/api/v1/notifications/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
 }
