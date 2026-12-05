@@ -5,7 +5,6 @@ import DashboardPage from "./pages/DashboardPage";
 import ComPage from "./pages/ComPage";
 import CourtPage from "./pages/CourtPage";
 import ChroniclePage from "./pages/ChroniclePage";
-import GitPage from "./pages/GitPage";
 import LauncherPage from "./pages/LauncherPage";
 import ModulesPage from "./pages/ModulesPage";
 import PortraitPage from "./pages/PortraitPage";
@@ -193,7 +192,7 @@ export default function App() {
   if (path === "/com") return <ComPage />;
   if (path === "/court") return <CourtPage />;
   if (path === "/chronicle") return <ChroniclePage />;
-  if (path === "/git") return <GitPage />;
+  if (path === "/git") return <ForgePage />;
   if (path === "/forge") return <ForgePage />;
   if (path === "/patronage") return <PatronagePage />;
   if (path === "/treasury") return <TreasuryPage />;

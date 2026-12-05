@@ -104,7 +104,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route(
             "/api/v1/harp/my-shows/{show_id}/episodes",
-            post(add_my_episode),
+            get(list_my_episodes).post(add_my_episode),
         )
         .route(
             "/api/v1/harp/my-shows/{show_id}/submit",
@@ -605,6 +605,29 @@ async fn list_my_shows(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Crea
     state
         .harp
         .created_shows_for(&state.identity.identity)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+/// One of the member's own shows' episodes, oldest first (Run #9,
+/// Lane C): the list the show's face was missing — the store has
+/// always kept the episodes (`created_episodes_for`); only the
+/// road was absent. A show that is not this member's answers
+/// "Show not found", exactly as the add-episode road answers it.
+async fn list_my_episodes(
+    State(state): State<Arc<AppState>>,
+    Path(show_id): Path<String>,
+) -> ApiResult<Vec<CreatedEpisode>> {
+    let show = state
+        .harp
+        .created_show(&show_id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .filter(|show| show.creator_identity == state.identity.identity)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
+    let _ = show;
+    state
+        .harp
+        .created_episodes_for(&show_id)
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }

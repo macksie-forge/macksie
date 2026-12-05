@@ -968,6 +968,69 @@ impl IvyStore {
             .collect())
     }
 
+    /// The held comments on one of the owner's own clips, oldest
+    /// first — the owner's release valve (Run #9, Lane C). The clip
+    /// must be the owner's: a clip that is not theirs answers exactly
+    /// like a clip that does not exist, so the held list never
+    /// confirms another member's moderation state.
+    pub fn list_held_comments_for_owner(
+        &self,
+        video_id: &str,
+        owner: &str,
+    ) -> AppResult<Vec<IvyComment>> {
+        let data = self.lock()?;
+        let owned = data
+            .items
+            .iter()
+            .any(|v| v.video_id == video_id && v.author_identity == owner);
+        if !owned {
+            return Err("Unknown video".to_string());
+        }
+        Ok(data
+            .comments
+            .iter()
+            .filter(|c| c.video_id == video_id && c.held)
+            .cloned()
+            .collect())
+    }
+
+    /// The owner places a held comment on their own clip, or refuses
+    /// it: placing lifts the hold and the comment stands for every
+    /// reader; refusing removes the comment from the record whole.
+    /// The same ownership gate as the held list — another member's
+    /// clip answers "Unknown video", and a comment that does not
+    /// stand held on it answers in kind.
+    pub fn place_comment_by_owner(
+        &self,
+        video_id: &str,
+        comment_id: &str,
+        owner: &str,
+        place: bool,
+    ) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let owned = data
+            .items
+            .iter()
+            .any(|v| v.video_id == video_id && v.author_identity == owner);
+        if !owned {
+            return Err("Unknown video".to_string());
+        }
+        let position = data
+            .comments
+            .iter()
+            .position(|c| c.comment_id == comment_id && c.video_id == video_id && c.held)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        let comment = if place {
+            let comment = &mut data.comments[position];
+            comment.held = false;
+            comment.clone()
+        } else {
+            data.comments.remove(position)
+        };
+        self.save(&data)?;
+        Ok(comment)
+    }
+
     // ---- Follows ----
 
     /// Follow a creator. Idempotent: following a creator you already
@@ -1457,6 +1520,78 @@ mod tests {
         assert!(gone.is_empty());
         let gone = store.unfollow("fan", "ana.macksie.local").expect("unfollow again");
         assert!(gone.is_empty());
+    }
+
+    #[test]
+    fn owner_places_or_refuses_held_comments_lane_c() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let held_one = store
+            .create_comment(&video.video_id, None, "held one".to_string(), "masked", 20, &keys)
+            .expect("comment one");
+        store.hold_comment(&held_one.comment_id).expect("hold one");
+        let held_two = store
+            .create_comment(&video.video_id, None, "held two".to_string(), "masked", 21, &keys)
+            .expect("comment two");
+        store.hold_comment(&held_two.comment_id).expect("hold two");
+        let standing = store
+            .create_comment(&video.video_id, None, "standing".to_string(), "fan", 22, &keys)
+            .expect("standing comment");
+
+        // The owner sees exactly the held words; a standing comment
+        // is not in the held list.
+        let held = store
+            .list_held_comments_for_owner(&video.video_id, "ana.macksie.local")
+            .expect("owner held list");
+        assert_eq!(held.len(), 2);
+        assert!(held.iter().all(|c| c.held));
+        assert!(!held.iter().any(|c| c.comment_id == standing.comment_id));
+
+        // A non-owner — even the comments' own author — gets the
+        // answer a missing clip would give, for listing and placing.
+        assert_eq!(
+            store.list_held_comments_for_owner(&video.video_id, "masked").unwrap_err(),
+            "Unknown video"
+        );
+        assert_eq!(
+            store
+                .place_comment_by_owner(&video.video_id, &held_one.comment_id, "masked", true)
+                .unwrap_err(),
+            "Unknown video"
+        );
+        assert_eq!(
+            store.list_held_comments_for_owner("no-such-clip", "ana.macksie.local").unwrap_err(),
+            "Unknown video"
+        );
+
+        // The owner refuses the first: it leaves the record whole.
+        let refused = store
+            .place_comment_by_owner(&video.video_id, &held_one.comment_id, "ana.macksie.local", false)
+            .expect("owner refuses");
+        assert_eq!(refused.comment_id, held_one.comment_id);
+        let visible = store.list_comments(&video.video_id, None).expect("comments");
+        assert!(!visible.iter().any(|c| c.comment_id == held_one.comment_id));
+
+        // The owner places the second: it stands for every reader.
+        let placed = store
+            .place_comment_by_owner(&video.video_id, &held_two.comment_id, "ana.macksie.local", true)
+            .expect("owner places");
+        assert!(!placed.held);
+        let visible = store.list_comments(&video.video_id, None).expect("comments");
+        assert!(visible.iter().any(|c| c.comment_id == held_two.comment_id && !c.held));
+        assert!(store
+            .list_held_comments_for_owner(&video.video_id, "ana.macksie.local")
+            .expect("held list now")
+            .is_empty());
+
+        // A comment that does not stand held cannot be placed again.
+        assert_eq!(
+            store
+                .place_comment_by_owner(&video.video_id, &held_two.comment_id, "ana.macksie.local", true)
+                .unwrap_err(),
+            "Comment not found"
+        );
     }
 
     #[test]

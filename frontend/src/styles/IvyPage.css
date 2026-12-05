@@ -14,3 +14,13 @@
 .ivy-feed-comments{margin-top:12px;border:1px solid #171D30;border-radius:14px;padding:14px;display:grid;gap:10px}
 .ivy-feed-comments textarea{padding:11px;border-radius:10px;border:1px solid #171D30;background:#0E1220;color:#F7F5FF;font:inherit}
 .ivy-feed-creator-clips p{color:#B9BED6}
+.ivy-held{margin-top:12px;border:1px solid #171D30;border-radius:12px;padding:12px;display:grid;gap:8px}
+.ivy-held>p{color:#B9BED6;font-size:.75rem;line-height:1.5;margin:0}
+.ivy-held-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ivy-held-row>span:first-child{display:grid;gap:3px;color:#B9BED6;font-size:.78rem;overflow-wrap:anywhere}
+.ivy-held-row b{color:#B79CFF}
+.ivy-held-actions{display:flex;gap:6px}
+.ivy-held-actions button{padding:7px 10px;border:0;border-radius:8px;background:#B79CFF;color:#0E1220;font-weight:700;cursor:pointer}
+.ivy-held-actions button:last-child{background:#171D30;color:#F7F5FF}
+.ivy-held-actions button:disabled{opacity:.5;cursor:wait}
+.ivy-held-note{color:#68D477}
