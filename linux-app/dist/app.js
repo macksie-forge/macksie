@@ -503,6 +503,8 @@ function render() {
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
   else if (route === "sync") el.innerHTML = renderSyncFace();
   else if (route === "mail") el.innerHTML = renderMailFace();
+  else if (route === "mylists") el.innerHTML = renderPlannerFace();
+  else if (route === "inbox") el.innerHTML = renderInboxFace();
   else if (route === "talk") el.innerHTML = renderTalkFace();
   else if (route === "know") el.innerHTML = renderKnowFace();
   else if (route === "invite") el.innerHTML = renderInviteFace();
@@ -533,6 +535,8 @@ function render() {
   if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
   if (route === "sync") bindSyncFace();
   if (route === "mail") bindMailFace();
+  if (route === "mylists") bindPlannerFace();
+  if (route === "inbox") bindInboxFace();
   if (route === "talk") bindTalkFace();
   if (route === "know") bindKnowFace();
   if (route === "invite") bindInviteFace();
@@ -580,6 +584,8 @@ function setSystemWard(route) {
     : route === "talk" ? "Talk — Space 1"
     : route === "sync" ? "Files — Space 32"
     : route === "mail" ? "Mail — Space 2"
+    : route === "mylists" ? "My Lists — your own lists and habits"
+    : route === "inbox" ? "Notifications — your own inbox"
     : route === "know" ? "Know — Space 4"
     : route === "invite" ? "Invite — Space 6"
     : route === "rooms" ? "Rooms — Space 10"
@@ -734,7 +740,9 @@ function renderWardRail(route) {
   if (rail) {
     rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>The 33 Spaces</small></span></a>` +
       FUNCTIONING_NODES.map(nodeLink).join("") +
-      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>`;
+      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>` +
+      `<a class="side-ward${route === "mylists" ? " active" : ""}" href="#/mylists"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2630")}</span><span class="side-text"><b>MY LISTS</b><small>Your Lists &amp; Habits</small></span></a>` +
+      `<a class="side-ward${route === "inbox" ? " active" : ""}" href="#/inbox"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2709")}</span><span class="side-text"><b>NOTIFICATIONS</b><small>Your Inbox</small></span></a>`;
   }
 
   // The same rail, folded into tiles for the drawer.
@@ -743,7 +751,9 @@ function renderWardRail(route) {
     const drawerNodeLink = ([slug, name, tag, sigil, target, external]) =>
       `<a class="rail-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""} title="${escapeHtml(tag)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`;
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
-      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>`;
+      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>` +
+      `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
+      `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>Notifications</b></a>`;
   }
 }
 
@@ -3032,6 +3042,7 @@ function renderManor() {
     <p class="page-sub">The same butterfly as the website's porch — every space named in words. A space with a room on this desk is a door; a space without one stands its line below and says where it lives. The circle in the middle is Heaven and Hell — it is you. Xu, the butterfly, rests at the centre.</p>
     ${pickerInviteHtml()}
     ${renderButterflyHome()}
+    ${renderHomeDoors()}
 
     <h2 class="section-title">This node, in plain state</h2>
     <p class="page-sub">${escapeHtml(id?.display_name || "This node")} · ${escapeHtml(id?.identity || "…")} · device ${escapeHtml(state.device?.device_name || "…")}</p>
@@ -5088,6 +5099,595 @@ function bindMailFace() {
     }
   });
   if (FacesLib.loadGate(mailState, !!(mailState.inbox || mailState.letter), Date.now())) loadMailFace();
+}
+
+/* ---------------- Run 7 — the Planner face (My Lists) ----------------
+ *
+ * The member's own lists and habits, over the Core planner roads
+ * whose pure heart stands in faces.js. The room follows the Mail
+ * face's idiom: name + one plain sentence at the top, every
+ * control labelled in words, a refusal keeps the draft and speaks
+ * the Core's own sentence, and after any mutation the list is
+ * RE-READ — mutation answers vary, a fresh reading never lies.
+ * The Calendar view is a pure shaping over the same planner data
+ * (faces.js plannerMonthView / plannerAgendaForDay); no new roads.
+ */
+
+let plannerState = {
+  lists: null,          // FacesLib.plannerListsView
+  detail: null,         // FacesLib.plannerDetailView for the open list
+  selectedListId: null,
+  allEntries: null,     // every item across lists, for the calendar
+  view: "lists",        // "lists" | "calendar"
+  calYear: 0,
+  calMonth: 0,
+  calDay: null,         // the calendar day standing open (a stamp)
+  loading: false,
+  failed: false,
+  retryAt: 0,
+  error: null,
+  note: "",
+  noteTone: "",
+  newListName: "",
+  newListKind: "list",
+  renameDraft: null,    // the open list's name while renaming
+  editingItemId: null,  // the item the form is editing, when it is
+  formWords: "",
+  formDue: "",
+  formRemind: "",
+  formRepeat: "none",
+  formWeekdays: [],
+};
+
+function plannerToday() {
+  return FacesLib.plannerTodayStamp(Date.now());
+}
+
+function plannerRepaint() {
+  const el = document.getElementById("page");
+  if (el && currentPage() === "mylists") {
+    el.innerHTML = renderPlannerFace();
+    bindPlannerFace();
+    dp0AfterRender("mylists");
+  }
+}
+
+async function plannerReload(keepNote) {
+  if (plannerState.loading) return;
+  plannerState.loading = true;
+  try {
+    const faces = dp0Faces();
+    const today = plannerToday();
+    plannerState.lists = await faces.plannerLists(today);
+    plannerState.failed = false;
+    plannerState.error = null;
+    if (plannerState.selectedListId
+      && !plannerState.lists.lists.some((list) => list.id === plannerState.selectedListId)) {
+      plannerState.selectedListId = null;
+      plannerState.detail = null;
+      plannerState.editingItemId = null;
+    }
+    if (plannerState.selectedListId) {
+      plannerState.detail = await faces.plannerList(plannerState.selectedListId, today);
+    }
+    if (plannerState.view === "calendar") {
+      const entries = [];
+      for (const list of plannerState.lists.lists) {
+        const detail = list.id === plannerState.selectedListId && plannerState.detail
+          ? plannerState.detail
+          : await faces.plannerList(list.id, today);
+        for (const item of detail.items) entries.push(item);
+      }
+      plannerState.allEntries = entries;
+    }
+  } catch (error) {
+    plannerState.failed = true;
+    plannerState.error = playCleanError(error);
+  }
+  plannerState.loading = false;
+  if (!keepNote) { plannerState.note = ""; plannerState.noteTone = ""; }
+  plannerRepaint();
+}
+
+/** Run one planner mutation, then re-read the world — the house
+ *  rule for this face. A refusal keeps the form and says why. */
+async function plannerMutate(work) {
+  try {
+    await work(dp0Faces());
+    plannerState.error = null;
+    await plannerReload(true);
+  } catch (error) {
+    plannerState.note = playCleanError(error);
+    plannerState.noteTone = "err";
+    plannerRepaint();
+  }
+}
+
+function plannerWeekdayTogglesHtml(selected) {
+  return `<div class="item-actions" role="group" aria-label="Days of the week">${FacesLib.PLANNER_WEEKDAY_SHORT.map((name, day) => {
+    // Toggles stand in Monday-first reading order; the wire keeps
+    // 0=Sunday..6=Saturday.
+    const wireDay = (day + 1) % 7;
+    const on = (selected || []).includes(wireDay);
+    return `<button class="btn${on ? " btn-on" : ""}" type="button" data-pl-weekday="${wireDay}" aria-pressed="${on}">${name}</button>`;
+  }).join("")}</div>
+  <p class="hint">Days this habit stands on. None picked means every day.</p>`;
+}
+
+function plannerItemFormHtml(list) {
+  const editing = plannerState.editingItemId
+    ? (plannerState.detail ? plannerState.detail.items.find((item) => item.id === plannerState.editingItemId) : null)
+    : null;
+  const habit = list.isHabits;
+  return `
+    <h2 class="section-title">${editing ? "Change this item" : "Add an item"}</h2>
+    <div class="form-note ${escapeHtml(plannerState.noteTone)}" id="pl-note">${escapeHtml(plannerState.note)}</div>
+    <label class="field"><span>Words</span><input type="text" id="pl-words" value="${escapeHtml(plannerState.formWords)}" /></label>
+    ${habit ? plannerWeekdayTogglesHtml(plannerState.formWeekdays) : `
+    <label class="field"><span>Due</span><input type="datetime-local" id="pl-due" value="${escapeHtml(plannerState.formDue)}" /></label>
+    <label class="field"><span>Remind me</span><input type="datetime-local" id="pl-remind" value="${escapeHtml(plannerState.formRemind)}" /></label>
+    <label class="field"><span>Repeat</span><select id="pl-repeat">${FacesLib.PLANNER_REPEAT_CHOICES.map((choice) => `<option value="${choice}"${plannerState.formRepeat === choice ? " selected" : ""}>${choice === "none" ? "Does not repeat" : choice === "daily" ? "Every day" : "Every week"}</option>`).join("")}</select></label>`}
+    <div class="item-actions" style="margin-top:10px">
+      <button class="btn" id="pl-item-save">${editing ? "Save the change" : "Add the item"}</button>
+      ${editing ? `<button class="btn" id="pl-item-cancel">Stop changing</button>` : ""}
+    </div>`;
+}
+
+function plannerStonesHtml(item) {
+  const stones = FacesLib.plannerHabitStones(item, plannerToday());
+  return `<span class="pl-stones" aria-label="The last fourteen days">${stones.map((stone) => `<span class="pl-stone${stone.done ? " done" : ""}${stone.stands ? "" : " off"}${stone.isToday ? " today" : ""}" title="${escapeHtml(stone.stamp)}"></span>`).join("")}</span>`;
+}
+
+function plannerDetailHtml() {
+  const detail = plannerState.detail;
+  if (!plannerState.selectedListId) {
+    return `<p class="hint">Pick a list above to see what stands in it.</p>`;
+  }
+  if (!detail || !detail.list) {
+    return plannerState.failed
+      ? `<p class="hint">That list could not be fetched.</p>`
+      : `<p class="hint">The list is being fetched&hellip;</p>`;
+  }
+  const list = detail.list;
+  const items = detail.items.length === 0
+    ? `<p class="hint">${escapeHtml(FacesLib.PLANNER_NO_ITEMS_WORDS)}</p>`
+    : `<div class="item-list">${detail.items.map((item) => `
+      <div class="item">
+        <div class="item-title"><span>${escapeHtml(item.words)}</span>${item.done ? `<span class="badge ok">${list.isHabits ? "Done today" : "Done"}</span>` : ""}</div>
+        ${list.isHabits ? `<div class="item-meta">${plannerStonesHtml(item)}</div>
+        <div class="item-meta">${item.weekdays.length ? `Stands on ${item.weekdays.map((d) => FacesLib.PLANNER_WEEKDAY_SHORT[d]).join(", ")}` : "Stands every day"}</div>` : `
+        <div class="item-meta">${item.dueAt ? `Due ${escapeHtml(FacesLib.mailDateWords(item.dueAt))}` : "No due time"}${item.remindAt ? ` · Remind ${escapeHtml(FacesLib.mailDateWords(item.remindAt))}` : ""}${item.repeat !== "none" ? ` · Repeats ${item.repeat === "daily" ? "every day" : "every week"}` : ""}</div>`}
+        <div class="item-actions">
+          ${list.isHabits
+            ? (item.doneToday ? `<button class="btn" data-pl-undo="${escapeHtml(item.id)}">Undo today</button>` : `<button class="btn" data-pl-done="${escapeHtml(item.id)}">Done today</button>`)
+            : (item.done ? `<button class="btn" data-pl-undo="${escapeHtml(item.id)}">Mark not done</button>` : `<button class="btn" data-pl-done="${escapeHtml(item.id)}">Mark done</button>`)}
+          <button class="btn" data-pl-edit="${escapeHtml(item.id)}">Change</button>
+          <button class="btn" data-pl-remove-item="${escapeHtml(item.id)}">Remove</button>
+        </div>
+      </div>`).join("")}</div>`;
+  return `
+    <h2 class="section-title">${escapeHtml(list.name)}</h2>
+    <label class="field"><span>List name</span><input type="text" id="pl-rename" value="${escapeHtml(plannerState.renameDraft != null ? plannerState.renameDraft : list.name)}" /></label>
+    <div class="item-actions">
+      <button class="btn" id="pl-rename-save">Rename the list</button>
+      <button class="btn" id="pl-list-remove">Remove the list</button>
+    </div>
+    ${items}
+    ${plannerItemFormHtml(list)}`;
+}
+
+function plannerCalendarHtml() {
+  const now = new Date();
+  if (!plannerState.calYear) { plannerState.calYear = now.getFullYear(); plannerState.calMonth = now.getMonth(); }
+  const view = FacesLib.plannerMonthView(plannerState.calYear, plannerState.calMonth, plannerState.allEntries || [], plannerToday());
+  const agendaDay = plannerState.calDay || plannerToday();
+  const agenda = FacesLib.plannerAgendaForDay(plannerState.allEntries || [], agendaDay);
+  const entryById = new Map((plannerState.allEntries || []).map((item) => [item.id, item]));
+  return `
+    <h2 class="section-title">${escapeHtml(view.monthName)} ${view.year}</h2>
+    <div class="item-actions">
+      <button class="btn" id="pl-cal-prev">Month before</button>
+      <button class="btn" id="pl-cal-today">This month</button>
+      <button class="btn" id="pl-cal-next">Month after</button>
+    </div>
+    <table class="pl-cal"><thead><tr>${FacesLib.PLANNER_WEEKDAY_SHORT.map((name) => `<th>${name}</th>`).join("")}</tr></thead>
+    <tbody>${view.weeks.map((week) => `<tr>${week.map((cell) => cell === null ? `<td class="pl-cal-off"></td>` : `<td><button class="btn pl-cal-day${cell.isToday ? " btn-on" : ""}${cell.stamp === agendaDay ? " pl-cal-picked" : ""}" type="button" data-pl-day="${escapeHtml(cell.stamp)}">${cell.day}${cell.dueCount ? ` · ${cell.dueCount} due` : ""}${cell.habitCount ? ` · ${cell.habitCount} habit${cell.habitCount === 1 ? "" : "s"}` : ""}</button></td>`).join("")}</tr>`).join("")}</tbody></table>
+    <h2 class="section-title">That day — ${escapeHtml(agendaDay)}</h2>
+    ${agenda.due.length === 0 && agenda.habits.length === 0 ? `<p class="hint">Nothing stands on that day.</p>` : `<div class="item-list">
+      ${agenda.due.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge neutral">Due</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
+      ${agenda.habits.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge ${item.doneThatDay ? "ok" : "neutral"}">${item.doneThatDay ? "Done that day" : "Habit"}</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
+    </div>`}
+    ${plannerState.editingItemId && entryById.get(plannerState.editingItemId) ? plannerItemFormHtml({ isHabits: entryById.get(plannerState.editingItemId).isHabit }) : ""}`;
+}
+
+function renderPlannerFace() {
+  const lists = plannerState.lists;
+  let body = "";
+  if (!lists) {
+    body = plannerState.failed
+      ? `<p class="hint">Your lists could not be fetched.</p>`
+      : `<p class="hint">Your lists are being fetched&hellip;</p>`;
+  } else {
+    const inCalendar = plannerState.view === "calendar";
+    body = `
+      <div class="item-actions">
+        <button class="btn" id="pl-view-lists">${inCalendar ? "" : "▸ "}Lists</button>
+        <button class="btn" id="pl-view-cal">${inCalendar ? "▸ " : ""}Calendar</button>
+        <button class="btn" id="pl-refresh">Ask again</button>
+      </div>
+      ${inCalendar ? plannerCalendarHtml() : `
+      <h2 class="section-title">Your lists</h2>
+      ${lists.lists.length === 0 ? `<p class="hint">${escapeHtml(FacesLib.PLANNER_EMPTY_WORDS)}</p>` : `<div class="item-list">${lists.lists.map((list) => `
+        <div class="item" data-pl-list="${escapeHtml(list.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(list.name)}</span><span class="badge ${plannerState.selectedListId === list.id ? "warn" : "neutral"}">${list.isHabits ? "Habits" : "List"} · ${list.open} open</span></div>
+        </div>`).join("")}</div>`}
+      ${plannerDetailHtml()}
+      <h2 class="section-title">Make a list</h2>
+      <label class="field"><span>List name</span><input type="text" id="pl-new-name" value="${escapeHtml(plannerState.newListName)}" /></label>
+      <label class="field"><span>Kind</span><select id="pl-new-kind">
+        <option value="list"${plannerState.newListKind === "list" ? " selected" : ""}>A plain list</option>
+        <option value="habits"${plannerState.newListKind === "habits" ? " selected" : ""}>A habits list</option>
+      </select></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="pl-list-create">Make the list</button>
+      </div>`}`;
+  }
+  return `
+    <h1 class="page-title">My Lists</h1>
+    <p class="page-sub">${escapeHtml(FacesLib.PLANNER_INTRO)}</p>
+    ${plannerState.error ? `<div class="banner bad">${escapeHtml(plannerState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+function plannerStartEdit(item) {
+  plannerState.editingItemId = item.id;
+  plannerState.formWords = item.words;
+  plannerState.formDue = FacesLib.plannerLocalInputValue(item.dueAt);
+  plannerState.formRemind = FacesLib.plannerLocalInputValue(item.remindAt);
+  plannerState.formRepeat = item.repeat;
+  plannerState.formWeekdays = [...item.weekdays];
+  plannerState.note = "";
+  plannerState.noteTone = "";
+}
+
+function plannerClearForm() {
+  plannerState.editingItemId = null;
+  plannerState.formWords = "";
+  plannerState.formDue = "";
+  plannerState.formRemind = "";
+  plannerState.formRepeat = "none";
+  plannerState.formWeekdays = [];
+}
+
+function bindPlannerFace() {
+  const keepForm = () => {
+    const words = document.getElementById("pl-words");
+    if (words) plannerState.formWords = words.value;
+    const due = document.getElementById("pl-due");
+    if (due) plannerState.formDue = due.value;
+    const remind = document.getElementById("pl-remind");
+    if (remind) plannerState.formRemind = remind.value;
+    const repeat = document.getElementById("pl-repeat");
+    if (repeat) plannerState.formRepeat = repeat.value;
+  };
+  ["pl-words", "pl-due", "pl-remind", "pl-repeat"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepForm);
+    document.getElementById(id)?.addEventListener("change", keepForm);
+  });
+  document.getElementById("pl-new-name")?.addEventListener("input", (event) => { plannerState.newListName = event.target.value; });
+  document.getElementById("pl-new-kind")?.addEventListener("change", (event) => { plannerState.newListKind = event.target.value; });
+  document.getElementById("pl-rename")?.addEventListener("input", (event) => { plannerState.renameDraft = event.target.value; });
+
+  document.getElementById("pl-view-lists")?.addEventListener("click", () => { plannerState.view = "lists"; plannerRepaint(); });
+  document.getElementById("pl-view-cal")?.addEventListener("click", () => { plannerState.view = "calendar"; plannerReload(); });
+  document.getElementById("pl-refresh")?.addEventListener("click", () => { plannerReload(); });
+
+  document.querySelectorAll("[data-pl-list]").forEach((row) => {
+    row.addEventListener("click", () => {
+      plannerState.selectedListId = row.getAttribute("data-pl-list");
+      plannerState.detail = null;
+      plannerState.renameDraft = null;
+      plannerClearForm();
+      plannerReload();
+    });
+  });
+
+  document.getElementById("pl-list-create")?.addEventListener("click", async () => {
+    const name = plannerState.newListName.trim();
+    if (!name) return;
+    await plannerMutate(async (faces) => {
+      const made = await faces.plannerCreateList(name, plannerState.newListKind);
+      plannerState.newListName = "";
+      if (made && made.id) { plannerState.selectedListId = made.id; plannerState.renameDraft = null; }
+      plannerState.note = "The list stands.";
+      plannerState.noteTone = "ok";
+    });
+  });
+  document.getElementById("pl-rename-save")?.addEventListener("click", async () => {
+    const name = (plannerState.renameDraft != null ? plannerState.renameDraft : "").trim();
+    if (!name || !plannerState.selectedListId) return;
+    await plannerMutate(async (faces) => {
+      await faces.plannerRenameList(plannerState.selectedListId, name, plannerToday());
+      plannerState.renameDraft = null;
+      plannerState.note = "The list is renamed.";
+      plannerState.noteTone = "ok";
+    });
+  });
+  document.getElementById("pl-list-remove")?.addEventListener("click", async () => {
+    if (!plannerState.selectedListId) return;
+    if (!confirm("Remove this list and everything in it? This cannot be undone.")) return;
+    const id = plannerState.selectedListId;
+    await plannerMutate(async (faces) => {
+      await faces.plannerRemoveList(id);
+      plannerState.selectedListId = null;
+      plannerState.detail = null;
+      plannerState.renameDraft = null;
+      plannerClearForm();
+    });
+  });
+
+  document.querySelectorAll("[data-pl-weekday]").forEach((toggle) => {
+    toggle.addEventListener("click", () => {
+      keepForm();
+      const day = Number(toggle.getAttribute("data-pl-weekday"));
+      plannerState.formWeekdays = plannerState.formWeekdays.includes(day)
+        ? plannerState.formWeekdays.filter((d) => d !== day)
+        : [...plannerState.formWeekdays, day];
+      plannerRepaint();
+    });
+  });
+
+  document.getElementById("pl-item-save")?.addEventListener("click", async () => {
+    keepForm();
+    const words = plannerState.formWords.trim();
+    if (!words) return;
+    const dueAt = FacesLib.plannerUnixFromInput(plannerState.formDue);
+    const remindAt = FacesLib.plannerUnixFromInput(plannerState.formRemind);
+    if (plannerState.editingItemId) {
+      const id = plannerState.editingItemId;
+      await plannerMutate(async (faces) => {
+        await faces.plannerEditItem(id, {
+          words,
+          dueAt,
+          remindAt,
+          repeat: plannerState.formRepeat,
+          weekdays: plannerState.formWeekdays,
+        });
+        plannerClearForm();
+        plannerState.note = "The change stands.";
+        plannerState.noteTone = "ok";
+      });
+    } else if (plannerState.selectedListId) {
+      const listId = plannerState.selectedListId;
+      // In the calendar view the form edits only; an add there has
+      // no list standing open, so it never fires from that view.
+      await plannerMutate(async (faces) => {
+        await faces.plannerAddItem(listId, {
+          words,
+          dueAt,
+          remindAt,
+          repeat: plannerState.formRepeat,
+          weekdays: plannerState.formWeekdays,
+        });
+        plannerClearForm();
+        plannerState.note = "The item stands in the list.";
+        plannerState.noteTone = "ok";
+      });
+    }
+  });
+  document.getElementById("pl-item-cancel")?.addEventListener("click", () => { plannerClearForm(); plannerRepaint(); });
+
+  document.querySelectorAll("[data-pl-done]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-pl-done");
+      await plannerMutate(async (faces) => { await faces.plannerDone(id, plannerToday()); });
+    });
+  });
+  document.querySelectorAll("[data-pl-undo]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-pl-undo");
+      await plannerMutate(async (faces) => { await faces.plannerUndone(id, plannerToday()); });
+    });
+  });
+  document.querySelectorAll("[data-pl-remove-item]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Remove this item? This cannot be undone.")) return;
+      const id = btn.getAttribute("data-pl-remove-item");
+      if (plannerState.editingItemId === id) plannerClearForm();
+      await plannerMutate(async (faces) => { await faces.plannerRemoveItem(id); });
+    });
+  });
+  const openEdit = (item) => {
+    if (item.listId && item.listId !== plannerState.selectedListId) {
+      plannerState.selectedListId = item.listId;
+      plannerState.detail = null;
+      plannerState.renameDraft = null;
+    }
+    plannerStartEdit(item);
+    plannerReload(true);
+  };
+  document.querySelectorAll("[data-pl-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = plannerState.detail && plannerState.detail.items.find((entry) => entry.id === btn.getAttribute("data-pl-edit"));
+      if (item) { plannerStartEdit(item); plannerRepaint(); }
+    });
+  });
+  document.querySelectorAll("[data-pl-agenda]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const item = (plannerState.allEntries || []).find((entry) => entry.id === row.getAttribute("data-pl-agenda"));
+      if (item) openEdit(item);
+    });
+  });
+
+  document.getElementById("pl-cal-prev")?.addEventListener("click", () => {
+    plannerState.calMonth -= 1;
+    if (plannerState.calMonth < 0) { plannerState.calMonth = 11; plannerState.calYear -= 1; }
+    plannerRepaint();
+  });
+  document.getElementById("pl-cal-next")?.addEventListener("click", () => {
+    plannerState.calMonth += 1;
+    if (plannerState.calMonth > 11) { plannerState.calMonth = 0; plannerState.calYear += 1; }
+    plannerRepaint();
+  });
+  document.getElementById("pl-cal-today")?.addEventListener("click", () => {
+    const now = new Date();
+    plannerState.calYear = now.getFullYear();
+    plannerState.calMonth = now.getMonth();
+    plannerState.calDay = plannerToday();
+    plannerRepaint();
+  });
+  document.querySelectorAll("[data-pl-day]").forEach((btn) => {
+    btn.addEventListener("click", () => { plannerState.calDay = btn.getAttribute("data-pl-day"); plannerRepaint(); });
+  });
+
+  if (FacesLib.loadGate(plannerState, !!(plannerState.lists || plannerState.detail), Date.now())) plannerReload();
+}
+
+/* ---------------- Run 7 — the Notifications inbox face ----------------
+ *
+ * The member's own notifications, newest first, over the member
+ * roads whose pure heart stands in faces.js. The Tauri poller
+ * that raises OS notifications from the local road is untouched;
+ * this is the reading room for the same news. The home door's
+ * unread count reads this face's standing whenever it stands.
+ */
+
+let inboxState = {
+  inbox: null,          // FacesLib.notificationsView
+  loading: false,
+  failed: false,
+  retryAt: 0,
+  error: null,
+  note: "",
+  noteTone: "",
+};
+
+function inboxUnreadCount() {
+  if (inboxState.inbox) return inboxState.inbox.unread;
+  return (state.notifications || []).filter((n) => !n.read).length;
+}
+
+function inboxRepaint() {
+  const el = document.getElementById("page");
+  if (el && currentPage() === "inbox") {
+    el.innerHTML = renderInboxFace();
+    bindInboxFace();
+    dp0AfterRender("inbox");
+  }
+}
+
+async function loadInboxFace() {
+  if (inboxState.loading) return;
+  inboxState.loading = true;
+  try {
+    inboxState.inbox = await dp0Faces().notificationsInbox();
+    inboxState.failed = false;
+    inboxState.error = null;
+  } catch (error) {
+    inboxState.failed = true;
+    inboxState.error = playCleanError(error);
+  }
+  inboxState.loading = false;
+  inboxRepaint();
+}
+
+function renderInboxFace() {
+  const inbox = inboxState.inbox;
+  let body = "";
+  if (!inbox) {
+    body = inboxState.failed
+      ? `<p class="hint">Your notifications could not be fetched.</p>`
+      : `<p class="hint">Your notifications are being fetched&hellip;</p>`;
+  } else if (inbox.items.length === 0) {
+    body = `<p class="hint">${escapeHtml(FacesLib.NOTIFICATIONS_EMPTY_WORDS)}</p>`;
+  } else {
+    body = `
+      <div class="item-actions">
+        <button class="btn" id="inbox-refresh">Ask again</button>
+        ${inbox.unread ? `<button class="btn" id="inbox-read-all">Mark all as read</button>` : ""}
+      </div>
+      <div class="form-note ${escapeHtml(inboxState.noteTone)}" id="inbox-note">${escapeHtml(inboxState.note)}</div>
+      <div class="item-list">${inbox.items.map((entry) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(entry.summary || entry.kind || "A notification")}</span><span class="badge ${entry.read ? "neutral" : "warn"}">${entry.read ? "Read" : "New"}</span></div>
+          <div class="item-meta">${escapeHtml(entry.kind)}${entry.sourceIdentity ? ` · from ${escapeHtml(entry.sourceIdentity)}` : ""} · ${escapeHtml(FacesLib.mailDateWords(entry.createdAtUnix))}</div>
+          <div class="item-actions">
+            ${entry.read ? "" : `<button class="btn" data-inbox-read="${escapeHtml(entry.id)}">Mark as read</button>`}
+            <button class="btn" data-inbox-dismiss="${escapeHtml(entry.id)}">Dismiss</button>
+          </div>
+        </div>`).join("")}</div>`;
+  }
+  return `
+    <h1 class="page-title">Notifications</h1>
+    <p class="page-sub">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
+    ${inboxState.error ? `<div class="banner bad">${escapeHtml(inboxState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+function bindInboxFace() {
+  document.getElementById("inbox-refresh")?.addEventListener("click", () => { inboxState.inbox = null; inboxRepaint(); loadInboxFace(); });
+  document.getElementById("inbox-read-all")?.addEventListener("click", async () => {
+    try {
+      const unread = (inboxState.inbox ? inboxState.inbox.items : []).filter((entry) => !entry.read);
+      for (const entry of unread) await dp0Faces().notificationRead(entry.id);
+      inboxState.note = "All are read.";
+      inboxState.noteTone = "ok";
+      inboxState.error = null;
+    } catch (error) {
+      inboxState.note = playCleanError(error);
+      inboxState.noteTone = "err";
+    }
+    loadInboxFace();
+  });
+  document.querySelectorAll("[data-inbox-read]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await dp0Faces().notificationRead(btn.getAttribute("data-inbox-read"));
+        inboxState.error = null;
+      } catch (error) {
+        inboxState.note = playCleanError(error);
+        inboxState.noteTone = "err";
+      }
+      loadInboxFace();
+    });
+  });
+  document.querySelectorAll("[data-inbox-dismiss]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await dp0Faces().notificationDismiss(btn.getAttribute("data-inbox-dismiss"));
+        inboxState.error = null;
+      } catch (error) {
+        inboxState.note = playCleanError(error);
+        inboxState.noteTone = "err";
+      }
+      loadInboxFace();
+    });
+  });
+  if (FacesLib.loadGate(inboxState, !!inboxState.inbox, Date.now())) loadInboxFace();
+}
+
+/** The home doors for the member's own rooms: My Lists and the
+ *  Notifications inbox stand beside the butterfly, labelled in
+ *  words — they are the member's own rooms, not butterfly spaces,
+ *  so they never join the grid. */
+function renderHomeDoors() {
+  const unread = inboxUnreadCount();
+  return `
+    <h2 class="section-title">Your own rooms</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>My Lists</h3>
+        <p class="hint">${escapeHtml(FacesLib.PLANNER_INTRO)}</p>
+        <div class="item-actions"><a class="btn" href="#/mylists">Open My Lists</a></div>
+      </div>
+      <div class="card">
+        <h3>Notifications${unread ? ` <span class="count">${unread} new</span>` : ""}</h3>
+        <p class="hint">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
+        <div class="item-actions"><a class="btn" href="#/inbox">Open your notifications</a></div>
+      </div>
+    </div>`;
 }
 
 /* ---------------- the Talk face — space 1 ----------------

@@ -2426,3 +2426,57 @@ button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); backg
   width: 100%; height: calc(100vh - 250px); min-height: 460px;
   border: 1px solid var(--gold-dim); border-radius: 12px; background: #0E1220;
 }
+
+/* Run 7 — My Lists: habit stones, the month calendar, and the
+ * picked/toggled button state the planner face shares. */
+.btn-on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.pl-stones {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+.pl-stone {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  display: inline-block;
+}
+.pl-stone.done {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.pl-stone.off {
+  opacity: 0.3;
+}
+.pl-stone.today {
+  outline: 1px solid var(--gold);
+  outline-offset: 1px;
+}
+.pl-cal {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 560px;
+}
+.pl-cal th {
+  font-size: 11px;
+  color: var(--text-faint);
+  padding: 4px;
+  text-align: center;
+}
+.pl-cal td {
+  padding: 2px;
+  text-align: center;
+}
+.pl-cal-day {
+  width: 100%;
+  font-size: 11px;
+}
+.pl-cal-picked {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
