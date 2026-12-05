@@ -43,6 +43,18 @@ pub struct RecipientWrappedCek {
     pub issued_at_unix: u64,
 }
 
+/// One member's vault exchange key pair, held in this key index
+/// (the 0600 `vault_keys.json`, the same keeping as the VMK
+/// itself) so a share can be wrapped for that member and opened
+/// by them on this Core. The private half never leaves the key
+/// index: no route returns it and nothing logs it.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct MemberExchangeKey {
+    pub member: String,
+    pub exchange_private_key_base64: String,
+    pub exchange_public_key_base64: String,
+}
+
 /// A recovery shard wrapped for a guardian device.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct RecoveryShard {
@@ -66,6 +78,8 @@ struct VaultKeyFile {
     vmk_base64: String,
     vmk_wrapped_cek: Vec<VmkWrappedCek>,
     recipient_wrapped_ceks: Vec<RecipientWrappedCek>,
+    #[serde(default)]
+    member_exchange_keys: Vec<MemberExchangeKey>,
     recovery_shards: Vec<RecoveryShard>,
 }
 
@@ -95,6 +109,7 @@ impl VaultKeyIndex {
             vmk_base64: STANDARD.encode(vmk),
             vmk_wrapped_cek: Vec::new(),
             recipient_wrapped_ceks: Vec::new(),
+            member_exchange_keys: Vec::new(),
             recovery_shards: Vec::new(),
         };
 
@@ -298,6 +313,89 @@ impl VaultKeyIndex {
         )
     }
 
+    /// Returns the member's vault exchange key pair, generating
+    /// and persisting a fresh X25519 pair the first time the
+    /// member takes part in a share (as its recipient). The pair
+    /// is this member's vault identity on this Core: shares are
+    /// wrapped to its public half and opened with its private
+    /// half, both through this index only.
+    pub fn member_exchange_keypair(
+        &self,
+        member: &str,
+    ) -> Result<([u8; 32], [u8; 32]), String> {
+        {
+            let guard = self
+                .data
+                .lock()
+                .map_err(|_| "Vault key index lock failed".to_string())?;
+            if let Some(entry) = guard
+                .member_exchange_keys
+                .iter()
+                .find(|e| e.member == member)
+            {
+                let private = decode_key32(&entry.exchange_private_key_base64)?;
+                let public = decode_key32(&entry.exchange_public_key_base64)?;
+                return Ok((private, public));
+            }
+        }
+
+        // Generate a fresh clamped X25519 key pair, the same
+        // shape the device exchange keys use.
+        use getrandom::rand_core::Rng;
+        let mut private = [0u8; 32];
+        getrandom::rand_core::UnwrapErr(getrandom::SysRng).fill_bytes(&mut private);
+        private[0] &= 248;
+        private[31] &= 127;
+        private[31] |= 64;
+        let public = x25519_dalek::x25519(private, x25519_dalek::X25519_BASEPOINT_BYTES);
+
+        let mut guard = self
+            .data
+            .lock()
+            .map_err(|_| "Vault key index lock failed".to_string())?;
+        // Another caller may have created the pair while this
+        // one was being generated; keep the first.
+        if let Some(entry) = guard
+            .member_exchange_keys
+            .iter()
+            .find(|e| e.member == member)
+        {
+            let private = decode_key32(&entry.exchange_private_key_base64)?;
+            let public = decode_key32(&entry.exchange_public_key_base64)?;
+            return Ok((private, public));
+        }
+        guard.member_exchange_keys.push(MemberExchangeKey {
+            member: member.to_string(),
+            exchange_private_key_base64: STANDARD.encode(private),
+            exchange_public_key_base64: STANDARD.encode(public),
+        });
+        drop(guard);
+        self.persist()?;
+        Ok((private, public))
+    }
+
+    /// The member's vault exchange private key, when they
+    /// already hold one. Never creates a pair: the opening road
+    /// must not mint a key for a member who was never granted a
+    /// share.
+    pub fn member_exchange_private(&self, member: &str) -> Option<[u8; 32]> {
+        let guard = self.data.lock().ok()?;
+        let entry = guard
+            .member_exchange_keys
+            .iter()
+            .find(|e| e.member == member)?;
+        decode_key32(&entry.exchange_private_key_base64).ok()
+    }
+
+    /// Every recipient wrap in the index — the share records
+    /// themselves. Callers filter by file or by recipient.
+    pub fn recipient_wraps(&self) -> Vec<RecipientWrappedCek> {
+        match self.data.lock() {
+            Ok(guard) => guard.recipient_wrapped_ceks.clone(),
+            Err(_) => Vec::new(),
+        }
+    }
+
     /// Removes all wrapped CEKs for a file. Called when an object is
     /// deleted or when a grant is revoked.
     pub fn remove_ceks_for_file(&self, file_id: &str) -> Result<(), String> {
@@ -392,6 +490,16 @@ impl VaultKeyIndex {
     }
 }
 
+/// Decodes one base64 32-byte key field of the key index.
+fn decode_key32(encoded: &str) -> Result<[u8; 32], String> {
+    let bytes = STANDARD
+        .decode(encoded)
+        .map_err(|e| format!("Invalid key encoding in vault key index: {e}"))?;
+    bytes
+        .try_into()
+        .map_err(|_| "Key in vault key index must contain 32 bytes".to_string())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -409,6 +517,26 @@ mod tests {
         let mut index = VaultKeyIndex::load_or_create(path).expect("create key index");
         index.set_vmk(generate_vmk());
         index
+    }
+
+    #[test]
+    fn member_exchange_keypair_is_stable_per_member_and_distinct_across_members() {
+        let index = temp_key_index();
+
+        // No pair exists before the member first takes part in
+        // a share: the opening road must not mint one.
+        assert!(index.member_exchange_private("dame").is_none());
+
+        let (dame_private, dame_public) =
+            index.member_exchange_keypair("dame").expect("dame pair");
+        let (again_private, again_public) =
+            index.member_exchange_keypair("dame").expect("dame pair again");
+        assert!(dame_private == again_private && dame_public == again_public);
+        assert!(index.member_exchange_private("dame").is_some());
+
+        let (_other_private, other_public) =
+            index.member_exchange_keypair("scarlett").expect("scarlett pair");
+        assert!(dame_public != other_public);
     }
 
     #[test]

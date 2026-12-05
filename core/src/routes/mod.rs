@@ -76,3 +76,4 @@ pub mod groupings;
 pub mod teddy;
 
 pub mod patronage;
+pub mod vault;

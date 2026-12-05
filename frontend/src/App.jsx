@@ -21,6 +21,7 @@ import ForgePage from "./pages/ForgePage";
 import PatronagePage from "./pages/PatronagePage";
 import TreasuryPage from "./pages/TreasuryPage";
 import WardPage from "./pages/WardPage";
+import VaultPage from "./pages/VaultPage";
 import { WARDS } from "./data/wards";
 
 const MANOR_URL = window.location.origin;
@@ -204,6 +205,7 @@ export default function App() {
   if (path === "/herald") return <HeraldPage />;
   if (path === "/melee") return <MeleePage />;
   if (path === "/harp") return <HarpPage />;
+  if (path === "/vault-sharing") return <VaultPage />;
   if (path === "/ivy") return <IvyPage />;
   if (path === "/modules") return <ModulesPage />;
   if (path === "/" || path === "/manor") return <LauncherPage />;

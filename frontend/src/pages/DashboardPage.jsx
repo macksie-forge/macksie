@@ -294,6 +294,11 @@ export default function DashboardPage() {
 
           <Card title="Vault" count={files?.length} wide>
             <p>Files stored on this Core, reachable from your paired devices.</p>
+            <p>
+              <a className="dash-file-link" href="/vault-sharing">
+                Share a private file with a member, or open what was shared with you
+              </a>
+            </p>
             <div className="dash-file-upload">
               <label className="dash-file-label">
                 {uploadFile ? uploadFile.name : "Choose File"}
