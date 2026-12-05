@@ -98,6 +98,37 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), crate::server:
 /// Whether this viewer may see adult-marked clips: never for a linked
 /// child account, and only when the member's own Sanctuary preferences
 /// do not hide adult content (the default hides it) — the Plaza rule.
+
+/// Best-effort social notification (run #8, lane B): a failed
+/// push never fails the action that caused it, and a member is
+/// never notified of their own act. Summaries and payloads
+/// carry ids and names only — never content bodies.
+fn notify_once(
+    state: &AppState,
+    owner: &str,
+    actor: &str,
+    kind: &str,
+    summary: String,
+    payload: Value,
+    dedupe_key: &str,
+    now: u64,
+) {
+    if owner.trim().eq_ignore_ascii_case(actor.trim()) {
+        return;
+    }
+    if let Err(error) = state.notifications.push_once(
+        owner,
+        kind.to_string(),
+        actor.to_string(),
+        summary,
+        payload,
+        now,
+        dedupe_key,
+    ) {
+        eprintln!("ivy: could not push {kind} notification: {error}");
+    }
+}
+
 fn adult_ok(state: &AppState, member: &str) -> bool {
     if !crate::friends::linked_parents_of(&state.accounts, member).is_empty() {
         return false;
@@ -587,12 +618,30 @@ async fn create_ivy_comment(
             }
         })?;
     // A demoted member's comment is born held, in the same breath.
-    if state.accounts.demotion(&member).is_some() {
-        return state
+    let comment = if state.accounts.demotion(&member).is_some() {
+        state
             .ivy
             .hold_comment(&comment.comment_id)
-            .map(Json)
-            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error));
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+    } else {
+        comment
+    };
+    // A standing comment notifies the clip's owner (best-effort).
+    // A held comment stands for no reader yet, so it notifies no
+    // one. The summary names the actor only — never the words.
+    if !comment.held {
+        if let Ok(video) = state.ivy.get_video(&video_id) {
+            notify_once(
+                &state,
+                &video.author_identity,
+                &member,
+                "comment",
+                format!("{member} commented on your video"),
+                json!({ "video_id": video_id, "comment_id": comment.comment_id }),
+                &format!("comment:{}", comment.comment_id),
+                now,
+            );
+        }
     }
     Ok(Json(comment))
 }
@@ -626,9 +675,10 @@ fn mark_response(
     video_id: &str,
     mark: Mark,
     now: u64,
+    like: bool,
 ) -> ApiResult<Value> {
     // Marks stand on the commons surface: the clip must stand public.
-    state
+    let video = state
         .ivy
         .get_public_video(video_id)
         .map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
@@ -636,6 +686,35 @@ fn mark_response(
         .ivy
         .toggle_mark(member, video_id, mark, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    // Marks toggle: only a placement is an event. A second call
+    // with the same mark withdraws it and notifies no one; the
+    // dedupe key names the placement, so a re-placement after a
+    // withdrawal is the same key and does not notify twice.
+    if placed {
+        if like {
+            notify_once(
+                state,
+                &video.author_identity,
+                member,
+                "like",
+                format!("{member} liked your video"),
+                json!({ "video_id": video_id, "mark": mark.as_str() }),
+                &format!("like:{video_id}:{member}"),
+                now,
+            );
+        } else {
+            notify_once(
+                state,
+                &video.author_identity,
+                member,
+                "mark",
+                format!("{member} marked your video"),
+                json!({ "video_id": video_id, "mark": mark.as_str() }),
+                &format!("mark:{video_id}:{member}:{}", mark.as_str()),
+                now,
+            );
+        }
+    }
     let mine = state
         .ivy
         .viewer_marks(member, video_id)
@@ -660,7 +739,7 @@ async fn mark_ivy_video(
     require_unfrozen(&state, &member)?;
     let mark = Mark::parse(&request.mark)
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "that is not one of the Ten Marks"))?;
-    mark_response(&state, &member, &video_id, mark, now)
+    mark_response(&state, &member, &video_id, mark, now, false)
 }
 
 /// A like, by its plain name: a 👍 Rise mark through the Ten Marks,
@@ -673,7 +752,7 @@ async fn like_ivy_video(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
-    mark_response(&state, &member, &video_id, Mark::Rise, now)
+    mark_response(&state, &member, &video_id, Mark::Rise, now, true)
 }
 
 // ---- Follows ----
@@ -691,11 +770,36 @@ async fn follow_creator(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
-    state
+    let creator = request.creator.trim().to_string();
+    // The follow road is idempotent: following a creator already
+    // followed changes nothing, so the notification rides only
+    // on the state change — read the standing list first.
+    let already = state
+        .ivy
+        .follows_of_member(&member)
+        .map(|follows| follows.iter().any(|standing| standing == &creator))
+        .unwrap_or(false);
+    let follows = state
         .ivy
         .follow(&member, &request.creator, now)
-        .map(|follows| Json(json!({ "follows": follows })))
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    if !already {
+        // A re-follow after an unfollow is a new follow record
+        // with a new creation stamp: the dedupe key carries the
+        // stamp plus a fresh id, so the new event notifies again
+        // while a repeated (no-change) follow never reaches here.
+        notify_once(
+            &state,
+            &creator,
+            &member,
+            "follow",
+            format!("{member} follows you now"),
+            json!({ "creator": creator, "follower": member }),
+            &format!("follow:{member}:{creator}:{now}:{}", uuid::Uuid::new_v4()),
+            now,
+        );
+    }
+    Ok(Json(json!({ "follows": follows })))
 }
 
 async fn unfollow_creator(
