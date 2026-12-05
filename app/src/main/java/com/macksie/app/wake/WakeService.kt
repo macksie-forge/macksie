@@ -120,7 +120,7 @@ class WakeService : Service() {
                 val base = (standing.baseUrl ?: BuildConfig.MACKSIE_WAKE_BASE_URL)
                     .trimEnd('/')
                 val topic = standing.topic ?: WakeCodec.topicForSecret(secret)
-                subscribeOnce(base, topic, runtime)
+                subscribeOnce(base, topic, standing.authToken, runtime)
                 backoffMillis = FIRST_RETRY_MS
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
@@ -133,11 +133,17 @@ class WakeService : Service() {
         }
     }
 
-    /** One subscription, held until it drops; returns on any failure. */
-    private suspend fun subscribeOnce(base: String, topic: String, runtime: WakeRuntime) {
+    /** One subscription, held until it drops; returns on any failure.
+     *  On the locked house the subscription carries the credential
+     *  the Core handed this member's session — without it the house
+     *  answers 401 and the ear honestly reports REACHING. */
+    private suspend fun subscribeOnce(base: String, topic: String, authToken: String?, runtime: WakeRuntime) {
         val conn = URL("$base/$topic/json").openConnection() as HttpURLConnection
         connection = conn
         try {
+            if (!authToken.isNullOrBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer $authToken")
+            }
             conn.connectTimeout = CONNECT_TIMEOUT_MS
             // ntfy speaks a keepalive well inside this window; a
             // silent line for longer is a dead line, and we would
