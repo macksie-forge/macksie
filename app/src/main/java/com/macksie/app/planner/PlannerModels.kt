@@ -149,7 +149,7 @@ object PlannerWords {
  */
 object CentreLists {
     val GROWN_UP_BUTTONS: List<String> =
-        listOf("MY DEVICES", "MY FAMILY", "MY LISTS", "NOTIFICATIONS")
+        listOf("MY DEVICES", "MY FAMILY", "MY LISTS", "MY CONTACTS", "NOTIFICATIONS")
     val KID_BUTTONS: List<String> = listOf("MY LISTS", "NOTIFICATIONS")
 }
 

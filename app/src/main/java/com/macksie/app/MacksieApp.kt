@@ -246,6 +246,12 @@ class MacksieApp : Application() {
     lateinit var plannerRepository: com.macksie.app.planner.PlannerRepository
         private set
 
+    /** MY CONTACTS (run 9, Lane A wave 2): the member's own
+     *  private address book on the home Core — list, add, edit,
+     *  remove, and the phone-book import. Owner-only. */
+    lateinit var contactsRepository: com.macksie.app.contacts.ContactsRepository
+        private set
+
     /** NOTIFICATIONS (run 7): the member's own inbox on the home
      *  Core — owner-only, newest first. */
     lateinit var notificationsRepository: com.macksie.app.notifications.NotificationsRepository
@@ -526,6 +532,10 @@ class MacksieApp : Application() {
             BuildConfig.MACKSIE_API_BASE_URL,
         )
         plannerRepository = com.macksie.app.planner.HttpPlannerRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        contactsRepository = com.macksie.app.contacts.HttpContactsRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )

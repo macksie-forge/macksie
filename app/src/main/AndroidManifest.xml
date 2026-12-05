@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- CAMERA: video calls. Asked for only when a video call starts. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- READ_CONTACTS: the Contacts face's phone-book import
+         (run 9). Asked for only when the member taps
+         "Import from phone book" on the Contacts screen —
+         never on screen open, never at first launch. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- ACCESS_WIFI_STATE + CHANGE_WIFI_MULTICAST_STATE: the Beacon
          (mesh presence, core/src/mesh.rs) holds a Wi-Fi multicast

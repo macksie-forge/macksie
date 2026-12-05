@@ -802,6 +802,15 @@ fun ButterflyHomeScreen() {
         return
     }
 
+    // MY CONTACTS stands off the centre beside MY LISTS
+    // (run 9, Lane A wave 2): the member's own private
+    // address book, and the phone-book import.
+    var atContacts by remember { mutableStateOf(false) }
+    if (atContacts) {
+        com.macksie.app.ui.contacts.ContactsScreen(onBack = { atContacts = false })
+        return
+    }
+
     // A reminder notification's tap raises the planner pulse:
     // MY LISTS opens over the grid.
     val plannerPulse by app.plannerPulse.collectAsState()
@@ -1883,6 +1892,7 @@ fun ButterflyHomeScreen() {
                             onDevices = { atDevices = true },
                             onFamily = { atFamily = true },
                             onLists = { atLists = true },
+                            onContacts = { atContacts = true },
                             onNotifications = { atNotifications = true },
                             notificationsUnread = notificationsUnread,
                         )
@@ -1986,6 +1996,7 @@ private fun CentrePanel(
     onDevices: () -> Unit = {},
     onFamily: () -> Unit = {},
     onLists: () -> Unit = {},
+    onContacts: () -> Unit = {},
     onNotifications: () -> Unit = {},
     notificationsUnread: Int = 0,
 ) {
@@ -2005,6 +2016,10 @@ private fun CentrePanel(
         Row {
             Button(onClick = onLists) { Text("MY LISTS") }
             Spacer(Modifier.width(12.dp))
+            Button(onClick = onContacts) { Text("MY CONTACTS") }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row {
             Button(onClick = onNotifications) {
                 Text(com.macksie.app.notifications.NotificationsWords.doorLabel(notificationsUnread))
             }

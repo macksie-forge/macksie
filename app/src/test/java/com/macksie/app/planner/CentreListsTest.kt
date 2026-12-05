@@ -19,8 +19,10 @@ class CentreListsTest {
     @Test fun grownUpCentreButtonsAreUnchangedPlusLists() {
         // Run 7 adds the NOTIFICATIONS door beside MY LISTS; the
         // three standing buttons keep their order ahead of it.
+        // Run 9 (Lane A wave 2) adds the MY CONTACTS door beside
+        // MY LISTS — the member's own private address book.
         assertEquals(
-            listOf("MY DEVICES", "MY FAMILY", "MY LISTS", "NOTIFICATIONS"),
+            listOf("MY DEVICES", "MY FAMILY", "MY LISTS", "MY CONTACTS", "NOTIFICATIONS"),
             CentreLists.GROWN_UP_BUTTONS,
         )
     }
