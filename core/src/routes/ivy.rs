@@ -41,6 +41,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos/{video_id}/publish", post(publish_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/place", post(place_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/comments", get(list_ivy_comments).post(create_ivy_comment))
+        .route("/api/v1/ivy/videos/{video_id}/comments/held", get(list_held_ivy_comments))
+        .route("/api/v1/ivy/videos/{video_id}/comments/{comment_id}/place", post(place_held_ivy_comment))
         .route("/api/v1/ivy/videos/{video_id}/mark", post(mark_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/like", post(like_ivy_video))
         .route("/api/v1/ivy/feed/latest", get(feed_latest))
@@ -660,6 +662,50 @@ async fn list_ivy_comments(
         .list_comments(&video_id, viewer.as_deref())
         .map(Json)
         .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+/// The held comments on the member's own clip (Run #9, Lane C):
+/// the owner's release valve. The store answers "Unknown video"
+/// for a clip that is not the member's own, exactly as for a clip
+/// that does not exist, and that answer rides home as a 404.
+async fn list_held_ivy_comments(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+) -> ApiResult<Vec<crate::ivy::IvyComment>> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    state
+        .ivy
+        .list_held_comments_for_owner(&video_id, &member)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
+}
+
+/// Place a held comment on the member's own clip, or refuse it
+/// (Run #9, Lane C): placing publishes the comment for every
+/// reader; refusing removes it. Owner-only — the store's gate
+/// answers another member's clip as "Unknown video" (404).
+async fn place_held_ivy_comment(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((video_id, comment_id)): Path<(String, String)>,
+    Json(request): Json<PlaceRequest>,
+) -> ApiResult<crate::ivy::IvyComment> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    state
+        .ivy
+        .place_comment_by_owner(&video_id, &comment_id, &member, request.place)
+        .map(Json)
+        .map_err(|error| {
+            if error == "Unknown video" || error == "Comment not found" {
+                api_error(StatusCode::NOT_FOUND, error)
+            } else {
+                api_error(StatusCode::BAD_REQUEST, error)
+            }
+        })
 }
 
 // ---- Marks (a like is a Rise) ----

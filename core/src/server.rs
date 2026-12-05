@@ -1564,13 +1564,14 @@ fn is_auth_exempt(path: &str) -> bool {
         // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
         || path == "/api/v1/lantern/proxy"
         || path.starts_with("/api/v1/ivy/creators/")
-        // Ivy's member roads under a clip (comments, the Ten Marks,
-        // publish, place) carry the member session, resolved in the
-        // handlers; the clip roads themselves (read, stream, delete,
-        // cover) stay on the node's own token, so the exemption names
-        // the member suffixes exactly.
+        // Ivy's member roads under a clip (comments, the held
+        // comments list, the Ten Marks, publish, place) carry the
+        // member session, resolved in the handlers; the clip roads
+        // themselves (read, stream, delete, cover) stay on the
+        // node's own token, so the exemption names the member
+        // suffixes exactly.
         || (path.starts_with("/api/v1/ivy/videos/")
-            && ["/comments", "/mark", "/like", "/publish", "/place"]
+            && ["/comments", "/comments/held", "/mark", "/like", "/publish", "/place"]
                 .iter()
                 .any(|suffix| path.ends_with(suffix)))
         || path.starts_with("/api/v1/seeds/")
