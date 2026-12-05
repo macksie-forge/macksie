@@ -62,8 +62,27 @@ test('forge git token roads: list, create, revoke stay on the Core', async () =>
       ['POST', '/api/v1/forge/git-tokens'],
       ['DELETE', '/api/v1/forge/git-tokens/token-id-1'],
     ]);
-    assert.deepEqual(calls[1].args.body, { label: 'laptop git' });
+    assert.deepEqual(calls[1].args.body, { label: 'laptop git', repos: [] });
   } finally { restore(); }
+});
+
+test('forge git token mint can carry a per-repo scope', async () => {
+  const { calls, restore } = mockInvoke();
+  try {
+    await createGitToken('ci', ['demo', 'other']);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].args.method, 'POST');
+    assert.equal(calls[0].args.path, '/api/v1/forge/git-tokens');
+    assert.deepEqual(calls[0].args.body, { label: 'ci', repos: ['demo', 'other'] });
+  } finally { restore(); }
+});
+
+test('the Forge page offers repo scoping in the mint flow and shows it on tokens', () => {
+  const page = readFileSync(new URL('../src/pages/ForgePage.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('Limit to repositories'), 'the mint form offers a repo scope');
+  assert.ok(page.includes('tokenRepos'), 'the mint form tracks the chosen repos');
+  assert.ok(page.includes('Only for'), 'a scoped token shows its repos in the list');
+  assert.ok(page.includes('For all your repositories'), 'an unscoped token says so plainly');
 });
 
 test('clone addresses are built from the Core base, never an outside host', () => {

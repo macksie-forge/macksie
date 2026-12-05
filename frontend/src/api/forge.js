@@ -38,10 +38,13 @@ export function listGitTokens() {
   return coreRequest("/api/v1/forge/git-tokens");
 }
 
-export function createGitToken(label = "") {
+/* Mint a git token. `repos` optionally names the member's
+ * own repos the token is limited to; empty means the token
+ * works on every repo, exactly as tokens always have. */
+export function createGitToken(label = "", repos = []) {
   return coreRequest("/api/v1/forge/git-tokens", {
     method: "POST",
-    body: JSON.stringify({ label }),
+    body: JSON.stringify({ label, repos }),
   });
 }
 
