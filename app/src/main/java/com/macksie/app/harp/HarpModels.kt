@@ -197,3 +197,84 @@ internal fun stringList(array: JSONArray?): List<String> {
     if (array == null) return emptyList()
     return (0 until array.length()).mapNotNull { array.optString(it).takeIf { s -> s.isNotBlank() } }
 }
+
+/** A show this member created in Harp, as the Core's my-shows road
+ *  returns it (core/src/harp.rs, CreatedShow — snake_case). Signed
+ *  with the Core's device key, like a track. */
+data class HarpCreatedShow(
+    val showId: String,
+    val title: String,
+    val description: String,
+    val author: String,
+    val language: String,
+    val categories: List<String>,
+    val artworkFileId: String?,
+    val creatorIdentity: String,
+    val createdAtUnix: Long,
+) {
+    companion object {
+        fun parse(json: JSONObject): HarpCreatedShow = HarpCreatedShow(
+            showId = json.optString("show_id"),
+            title = json.optString("title"),
+            description = json.optString("description"),
+            author = json.optString("author"),
+            language = json.optString("language"),
+            categories = stringList(json.optJSONArray("categories")),
+            artworkFileId = if (json.isNull("artwork_file_id")) null else json.optString("artwork_file_id").takeIf { it.isNotBlank() },
+            creatorIdentity = json.optString("creator_identity"),
+            createdAtUnix = json.optLong("created_at_unix"),
+        )
+
+        fun parseList(array: JSONArray): List<HarpCreatedShow> =
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { parse(it) }
+    }
+}
+
+/** One episode of a member-created show, as the Core's add-episode
+ *  road answers (core/src/harp.rs, CreatedEpisode — snake_case).
+ *  The audio itself rests in the Vault under [audioFileId]. */
+data class HarpCreatedEpisode(
+    val episodeId: String,
+    val showId: String,
+    val title: String,
+    val description: String,
+    val audioFileId: String,
+    val audioContentType: String,
+    val sizeBytes: Long,
+    val durationSeconds: Long,
+    val publishedAtUnix: Long,
+) {
+    companion object {
+        fun parse(json: JSONObject): HarpCreatedEpisode = HarpCreatedEpisode(
+            episodeId = json.optString("episode_id"),
+            showId = json.optString("show_id"),
+            title = json.optString("title"),
+            description = json.optString("description"),
+            audioFileId = json.optString("audio_file_id"),
+            audioContentType = json.optString("audio_content_type"),
+            sizeBytes = json.optLong("size_bytes"),
+            durationSeconds = json.optLong("duration_seconds"),
+            publishedAtUnix = json.optLong("published_at_unix"),
+        )
+    }
+}
+
+/** A Vault file's catalog entry, as the Core's files road answers
+ *  (core/src/files.rs, StoredFile — snake_case). Harp needs only
+ *  the id, the name, the type and the size: the id is what an
+ *  episode points at. */
+data class HarpVaultFile(
+    val fileId: String,
+    val fileName: String,
+    val contentType: String,
+    val sizeBytes: Long,
+) {
+    companion object {
+        fun parse(json: JSONObject): HarpVaultFile = HarpVaultFile(
+            fileId = json.optString("file_id"),
+            fileName = json.optString("file_name"),
+            contentType = json.optString("content_type"),
+            sizeBytes = json.optLong("size_bytes"),
+        )
+    }
+}

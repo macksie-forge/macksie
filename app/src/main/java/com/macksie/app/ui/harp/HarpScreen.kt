@@ -1,5 +1,9 @@
 package com.macksie.app.ui.harp
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.macksie.app.harp.HarpCreatedShow
 import com.macksie.app.harp.HarpDownload
 import com.macksie.app.harp.HarpEpisode
 import com.macksie.app.harp.HarpFeed
@@ -36,7 +42,9 @@ import com.macksie.app.harp.HarpSavedShow
 import com.macksie.app.harp.HarpTrack
 import com.macksie.app.player.PlayerHost
 import com.macksie.app.ui.theme.GoldPale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Harp — music and podcasts (Run #4, Lane 2): the Android face of
@@ -66,8 +74,14 @@ import kotlinx.coroutines.launch
  * notification read that) when it is the track playing. A refusal
  * is shown in the Core's own plain words.
  *
- * Podcast CREATION stands only on the desktop in this run — it is
- * not hidden, it is simply not built here, and the screen says so.
+ * Run #6 brings podcast CREATION to the phone, on the same Core
+ * roads the desktop uses: make a show, pick an audio file from
+ * this phone for an episode (the file first rests in the Vault
+ * through the Vault's own road, under its 50 MB limit for one
+ * file, and the episode then names the stored file), and see the
+ * show standing with the address of the feed this Core hosts for
+ * it. Creation lives on this Core alone — nothing here sends a
+ * show to Podcast Index or anywhere else.
  */
 @Composable
 fun HarpScreen(
@@ -89,10 +103,32 @@ fun HarpScreen(
     var editingTrackId by remember { mutableStateOf<String?>(null) }
     var editTrackTitle by remember { mutableStateOf("") }
     var chosenPlaylistId by remember { mutableStateOf<String?>(null) }
+    var myShows by remember { mutableStateOf<List<HarpCreatedShow>>(emptyList()) }
+    var showTitle by remember { mutableStateOf("") }
+    var showAuthor by remember { mutableStateOf("") }
+    var showDescription by remember { mutableStateOf("") }
+    var showLanguage by remember { mutableStateOf("") }
+    var showCategories by remember { mutableStateOf("") }
+    var episodeShowId by remember { mutableStateOf<String?>(null) }
+    var episodeTitle by remember { mutableStateOf("") }
+    var episodeDescription by remember { mutableStateOf("") }
+    var pickedAudio by remember { mutableStateOf<PickedAudio?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var speed by remember { mutableFloatStateOf(1f) }
     var playingKey by remember { mutableStateOf<String?>(null) }
     var playingTitle by remember { mutableStateOf<String?>(null) }
     val playerState by playerHost.state.collectAsState()
+
+    val audioPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        pickedAudio = pickedAudioOf(context, uri)
+        if (pickedAudio == null) {
+            notice = "That file could not be read. Pick another audio file."
+        }
+    }
 
     fun refreshLibrary() {
         scope.launch {
@@ -100,6 +136,7 @@ fun HarpScreen(
             runCatching { repository.downloads() }.onSuccess { downloads = it }
             runCatching { repository.tracks() }.onSuccess { tracks = it }
             runCatching { repository.playlists() }.onSuccess { playlists = it }
+            runCatching { repository.myShows() }.onSuccess { myShows = it }
         }
     }
 
@@ -342,6 +379,200 @@ fun HarpScreen(
             OutlinedButton(onClick = { refreshLibrary() }) { Text("REFRESH DOWNLOADS") }
         }
 
+        // -- Your own podcasts ---------------------------------------------------------
+        Spacer(Modifier.height(16.dp))
+        Text("MAKE YOUR OWN PODCAST", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+        Text(
+            "Start a show here, then add episodes from audio files on this phone. " +
+                "Your Core hosts the show and its feed — the feed address stands under each show.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = showTitle,
+            onValueChange = { showTitle = it },
+            label = { Text("Show title") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = showAuthor,
+            onValueChange = { showAuthor = it },
+            label = { Text("Your name, as the show's author") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = showDescription,
+            onValueChange = { showDescription = it },
+            label = { Text("What is the show about?") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = showLanguage,
+            onValueChange = { showLanguage = it },
+            label = { Text("Language (leave empty for en)") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = showCategories,
+            onValueChange = { showCategories = it },
+            label = { Text("Categories, separated by commas (up to 10)") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            enabled = !creating,
+            onClick = {
+                val title = HarpLogic.cleanedShowTitle(showTitle)
+                val author = HarpLogic.cleanedShowAuthor(showAuthor)
+                val description = HarpLogic.cleanedShowDescription(showDescription)
+                val language = HarpLogic.cleanedShowLanguage(showLanguage)
+                val categories = HarpLogic.parsedShowCategories(showCategories)
+                when {
+                    title == null ->
+                        notice = "A show needs a title — at least one letter, and at most 256 bytes."
+                    author == null ->
+                        notice = "A show needs an author — at least one letter, and at most 256 bytes."
+                    description == null ->
+                        notice = "Say what the show is about, in at least a few words and at most 4000 bytes."
+                    language == null ->
+                        notice = "The language needs to be a short tag like en or en-us."
+                    categories.size > HarpLogic.MAX_SHOW_CATEGORIES ->
+                        notice = "A show has at most 10 categories. Take a few out and try again."
+                    else -> {
+                        creating = true
+                        scope.launch {
+                            runCatching { repository.createShow(title, description, author, language, categories) }
+                                .onSuccess { created ->
+                                    myShows = myShows + created
+                                    showTitle = ""
+                                    showAuthor = ""
+                                    showDescription = ""
+                                    showLanguage = ""
+                                    showCategories = ""
+                                    episodeShowId = created.showId
+                                    notice = "Show made. ${created.title} stands below — add its first episode."
+                                }
+                                .onFailure { notice = it.message ?: "That show could not be made." }
+                            creating = false
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("CREATE SHOW") }
+        myShows.forEach { show ->
+            Spacer(Modifier.height(12.dp))
+            Text(show.title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "by ${show.author}" +
+                    if (show.categories.isNotEmpty()) " · ${show.categories.joinToString(", ")}" else "",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "Feed: ${repository.showFeedUrl(show.showId)}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (episodeShowId != show.showId) {
+                OutlinedButton(onClick = {
+                    episodeShowId = show.showId
+                    pickedAudio = null
+                }) { Text("ADD AN EPISODE") }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = episodeTitle,
+                    onValueChange = { episodeTitle = it },
+                    label = { Text("Episode title") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = episodeDescription,
+                    onValueChange = { episodeDescription = it },
+                    label = { Text("What is this episode about? (can be left empty)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                val picked = pickedAudio
+                Text(
+                    if (picked != null) {
+                        "Audio: ${picked.name}"
+                    } else {
+                        "No audio picked yet. An episode's audio rests in your Vault, " +
+                            "and one file can be up to 50 MB."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row {
+                    OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
+                        Text("PICK AN AUDIO FILE")
+                    }
+                    OutlinedButton(onClick = {
+                        episodeShowId = null
+                        pickedAudio = null
+                    }) { Text("NOT NOW") }
+                }
+                Button(
+                    enabled = picked != null && !creating,
+                    onClick = {
+                        val audio = picked ?: return@Button
+                        val title = HarpLogic.cleanedEpisodeTitle(episodeTitle)
+                        val description = HarpLogic.cleanedEpisodeDescription(episodeDescription)
+                        val contentType = HarpLogic.episodeContentType(audio.mimeType, audio.name)
+                        when {
+                            title == null ->
+                                notice = "An episode needs a title — at least one letter, and at most 256 bytes."
+                            description == null ->
+                                notice = "The episode description is too long — at most 4000 bytes."
+                            HarpLogic.episodeAudioTooLarge(audio.sizeBytes) ->
+                                notice = HarpLogic.EPISODE_AUDIO_TOO_LARGE_WORDS
+                            contentType == null ->
+                                notice = "That file does not look like an audio file. Pick an audio recording."
+                            else -> {
+                                creating = true
+                                scope.launch {
+                                    runCatching {
+                                        val bytes = withContext(Dispatchers.IO) {
+                                            context.contentResolver.openInputStream(audio.uri)
+                                                ?.use { it.readBytes() }
+                                                ?: throw IllegalStateException("That file could not be read.")
+                                        }
+                                        val stored = repository.uploadEpisodeAudio(audio.name, contentType, bytes)
+                                        repository.addEpisode(
+                                            showId = show.showId,
+                                            title = title,
+                                            description = description,
+                                            audioFileId = stored.fileId,
+                                            durationSeconds = HarpLogic.durationSeconds(audio.durationMillis),
+                                        )
+                                    }
+                                        .onSuccess {
+                                            episodeTitle = ""
+                                            episodeDescription = ""
+                                            pickedAudio = null
+                                            episodeShowId = null
+                                            notice = "Episode added to ${show.title}. It is in the show's feed now."
+                                        }
+                                        .onFailure { notice = it.message ?: "That episode could not be added." }
+                                    creating = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (creating) "ADDING…" else "ADD EPISODE") }
+            }
+        }
+
         // -- Music shelf --------------------------------------------------------------
         Spacer(Modifier.height(16.dp))
         Text("YOUR MUSIC LIBRARY", style = MaterialTheme.typography.labelMedium, color = GoldPale)
@@ -517,10 +748,50 @@ fun HarpScreen(
 
         Spacer(Modifier.height(16.dp))
         Text(
-            "Podcast discovery is provided by Podcast Index. Creating a podcast of your own " +
-                "stands on the desktop Harp in this run — it is not built into this app yet.",
+            "Podcast discovery is provided by Podcast Index. Shows you make here live on " +
+                "your own Core, with a feed your Core hosts — this app does not send them " +
+                "to Podcast Index or anywhere else.",
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private data class PickedAudio(
+    val uri: Uri,
+    val name: String,
+    val sizeBytes: Long,
+    val mimeType: String?,
+    val durationMillis: Long,
+)
+
+/** A picked audio file's facts, from the phone's own books: its
+ *  name and size, its type, and its playing length when the phone
+ *  can read one. An unknown size reads as -1 (the Core's own
+ *  limit still guards the upload), an unknown length as 0. */
+private fun pickedAudioOf(context: android.content.Context, uri: Uri): PickedAudio? {
+    val resolver = context.contentResolver
+    var name = "episode-audio"
+    var size = -1L
+    runCatching {
+        resolver.query(uri, null, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0) cursor.getString(nameIndex)?.takeIf { it.isNotBlank() }?.let { name = it }
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+            }
+        }
+    }
+    val duration = runCatching {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+        } finally {
+            retriever.release()
+        }
+    }.getOrDefault(0L)
+    return PickedAudio(uri, name, size, resolver.getType(uri), duration)
 }
