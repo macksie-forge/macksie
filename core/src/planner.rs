@@ -82,6 +82,11 @@ pub struct PlannerList {
     /// `list` or `habits` — plain words on the wire.
     pub kind: String,
     pub created_at: u64,
+    /// Last mutation time (unix seconds), stamped by every
+    /// mutation. Defaulted so planner files from before sync
+    /// stamps stood load with 0 ("never stamped").
+    #[serde(default)]
+    pub updated_at: u64,
 }
 
 /// One item of a list. On a plain list, `done`/`done_at` carry
@@ -117,6 +122,110 @@ pub struct PlannerItem {
     #[serde(default)]
     pub weekdays: Vec<u8>,
     pub created_at: u64,
+    /// Last mutation time (unix seconds), stamped by every
+    /// mutation (edit, done/undone, habit day-stamp, rebirth).
+    /// Defaulted so old planner files load with 0.
+    #[serde(default)]
+    pub updated_at: u64,
+}
+
+/// A deletion tombstone: proof that a list or item stood and
+/// was deleted at `deleted_at`, so a stale copy arriving later
+/// from another node cannot resurrect it. `list_id` names the
+/// holding list for an item tombstone and is empty for a list
+/// tombstone (whose `id` IS the list's id).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PlannerTombstone {
+    pub id: String,
+    pub owner: String,
+    #[serde(default)]
+    pub list_id: String,
+    pub deleted_at: u64,
+}
+
+/// The planner slice carried node-to-node by same-identity
+/// sync (see `crate::sync`): one owner's lists, items, and
+/// tombstones changed since the puller's watermark.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct PlannerSlice {
+    #[serde(default)]
+    pub lists: Vec<PlannerList>,
+    #[serde(default)]
+    pub items: Vec<PlannerItem>,
+    #[serde(default)]
+    pub tombstones: Vec<PlannerTombstone>,
+}
+
+/// Tombstones younger than this are NEVER pruned: a node that
+/// has been offline longer than the retention window could
+/// still hold a pre-deletion copy, and a pruned tombstone
+/// would let that copy resurrect the record. 90 days errs
+/// large on purpose.
+pub const TOMBSTONE_RETENTION_SECS: u64 = 90 * 86_400;
+
+/// Generous per-owner tombstone cap. Only tombstones OLDER
+/// than the retention window may be shed, oldest first, and
+/// only past this cap — so in practice the store keeps every
+/// tombstone for at least 90 days no matter what.
+pub const TOMBSTONE_CAP_PER_OWNER: usize = 5_000;
+
+/// The account -> sync-identity mapping, defined once and used
+/// by both the serving and the merging side of planner sync:
+/// the planner owner for a sync identity is the identity's
+/// first DNS label, lowercased. Identity
+/// `labmember.example` serves and accepts account `labmember`
+/// — matching how planner owners are normalized account names
+/// (`normalize` lowercases them). An identity with an empty
+/// first label maps to no owner, and syncs no planner data.
+pub fn planner_owner_for_identity(identity: &str) -> Option<String> {
+    let first = identity.trim().split('.').next()?.trim().to_lowercase();
+    if first.is_empty() { None } else { Some(first) }
+}
+
+/// Record (or refresh) a tombstone, then prune conservatively:
+/// only past [`TOMBSTONE_CAP_PER_OWNER`] for the owner, only
+/// tombstones older than [`TOMBSTONE_RETENTION_SECS`] relative
+/// to `now`, oldest first.
+fn record_tombstone(data: &mut PlannerData, tombstone: PlannerTombstone, now: u64) {
+    match data.tombstones.iter_mut().find(|standing| standing.id == tombstone.id) {
+        Some(standing) => {
+            if tombstone.deleted_at >= standing.deleted_at {
+                *standing = tombstone;
+            }
+        }
+        None => data.tombstones.push(tombstone),
+    }
+    prune_tombstones(data, now);
+}
+
+fn prune_tombstones(data: &mut PlannerData, now: u64) {
+    let cutoff = now.saturating_sub(TOMBSTONE_RETENTION_SECS);
+    let mut owners: Vec<String> = data.tombstones.iter().map(|t| t.owner.clone()).collect();
+    owners.sort();
+    owners.dedup();
+    for owner in owners {
+        let count = data.tombstones.iter().filter(|t| t.owner == owner).count();
+        if count <= TOMBSTONE_CAP_PER_OWNER {
+            continue;
+        }
+        let mut excess = count - TOMBSTONE_CAP_PER_OWNER;
+        let mut candidates: Vec<(u64, String)> = data
+            .tombstones
+            .iter()
+            .filter(|t| t.owner == owner && t.deleted_at <= cutoff)
+            .map(|t| (t.deleted_at, t.id.clone()))
+            .collect();
+        candidates.sort();
+        let mut drop_ids: Vec<String> = Vec::new();
+        for (_, id) in candidates {
+            if excess == 0 {
+                break;
+            }
+            drop_ids.push(id);
+            excess -= 1;
+        }
+        data.tombstones.retain(|t| !drop_ids.contains(&t.id));
+    }
 }
 
 /// Weekday (0=Sunday..6=Saturday) of a YYYY-MM-DD stamp.
@@ -311,6 +420,10 @@ struct PlannerData {
     /// before anchors stood load unchanged.
     #[serde(default)]
     day_anchors: Vec<DayAnchor>,
+    /// Deletion tombstones for sync. Defaulted so planner
+    /// files from before tombstones stood load unchanged.
+    #[serde(default)]
+    tombstones: Vec<PlannerTombstone>,
 }
 
 /// File-backed store for the planner: one snapshot file.
@@ -389,6 +502,7 @@ impl PlannerStore {
             name,
             kind,
             created_at: now,
+            updated_at: now,
         };
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
         data.lists.push(list.clone());
@@ -566,6 +680,7 @@ impl PlannerStore {
             days: Vec::new(),
             weekdays,
             created_at: now,
+            updated_at: now,
         };
         data.items.push(item.clone());
         self.save(&data)?;
@@ -608,7 +723,7 @@ impl PlannerStore {
         remind_at: Option<Option<u64>>,
         repeat: Option<&str>,
         weekdays: Option<&[u8]>,
-        _now: u64,
+        now: u64,
     ) -> AppResult<PlannerItem> {
         let caller = normalize(caller);
         let words = match words {
@@ -660,6 +775,7 @@ impl PlannerStore {
         }
         if let Some(r) = repeat { stored.repeat = r; }
         if let Some(w) = weekdays { stored.weekdays = w; }
+        stored.updated_at = now;
         let out = stored.clone();
         self.save(&data)?;
         Ok(out)
@@ -698,10 +814,12 @@ impl PlannerStore {
                         let excess = stored.days.len() - HABIT_DAYS_CAP;
                         stored.days.drain(..excess);
                     }
+                    stored.updated_at = now;
                 }
             } else if !stored.done {
                 stored.done = true;
                 stored.done_at = Some(now);
+                stored.updated_at = now;
                 if stored.repeat == "daily" || stored.repeat == "weekly" {
                     let step = if stored.repeat == "daily" {
                         DAY_SECONDS
@@ -726,6 +844,7 @@ impl PlannerStore {
                         days: Vec::new(),
                         weekdays: Vec::new(),
                         created_at: now,
+                        updated_at: now,
                     };
                     next = Some(born);
                 }
@@ -760,10 +879,15 @@ impl PlannerStore {
             .find(|stored| stored.id == item.id)
             .expect("item stands");
         if list.kind == "habits" {
+            let before = stored.days.len();
             stored.days.retain(|day| day.as_str() != today);
-        } else {
+            if stored.days.len() != before {
+                stored.updated_at = now;
+            }
+        } else if stored.done {
             stored.done = false;
             stored.done_at = None;
+            stored.updated_at = now;
         }
         let item = stored.clone();
         self.save(&data)?;
@@ -772,17 +896,23 @@ impl PlannerStore {
 
     /// Remove one of the caller's items, and answer it as it
     /// stood.
-    pub fn remove_item(&self, caller: &str, item_id: &str) -> AppResult<PlannerItem> {
+    pub fn remove_item(&self, caller: &str, item_id: &str, now: u64) -> AppResult<PlannerItem> {
         let caller = normalize(caller);
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
         let (item, _list) = Self::item_and_list(&data, &caller, item_id)?;
         data.items.retain(|stored| stored.id != item.id);
+        record_tombstone(&mut data, PlannerTombstone {
+            id: item.id.clone(),
+            owner: caller,
+            list_id: item.list_id.clone(),
+            deleted_at: now,
+        }, now);
         self.save(&data)?;
         Ok(item)
     }
 
     /// Rename one of the caller's lists.
-    pub fn rename_list(&self, caller: &str, id: &str, name: &str) -> AppResult<PlannerList> {
+    pub fn rename_list(&self, caller: &str, id: &str, name: &str, now: u64) -> AppResult<PlannerList> {
         let caller = normalize(caller);
         let name = valid_name(name)?;
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
@@ -792,6 +922,7 @@ impl PlannerStore {
             .find(|list| list.id == id && list.owner == caller)
             .ok_or_else(no_such_list)?;
         list.name = name;
+        list.updated_at = now;
         let list = list.clone();
         self.save(&data)?;
         Ok(list)
@@ -799,7 +930,7 @@ impl PlannerStore {
 
     /// Remove one of the caller's lists and every item in it,
     /// and answer the list as it stood.
-    pub fn remove_list(&self, caller: &str, id: &str) -> AppResult<PlannerList> {
+    pub fn remove_list(&self, caller: &str, id: &str, now: u64) -> AppResult<PlannerList> {
         let caller = normalize(caller);
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
         let list = data
@@ -808,10 +939,220 @@ impl PlannerStore {
             .find(|list| list.id == id && list.owner == caller)
             .cloned()
             .ok_or_else(no_such_list)?;
+        let item_ids: Vec<String> = data
+            .items
+            .iter()
+            .filter(|item| item.list_id == list.id)
+            .map(|item| item.id.clone())
+            .collect();
         data.lists.retain(|stored| stored.id != list.id);
         data.items.retain(|item| item.list_id != list.id);
+        record_tombstone(&mut data, PlannerTombstone {
+            id: list.id.clone(),
+            owner: caller.clone(),
+            list_id: String::new(),
+            deleted_at: now,
+        }, now);
+        for item_id in item_ids {
+            record_tombstone(&mut data, PlannerTombstone {
+                id: item_id,
+                owner: caller.clone(),
+                list_id: list.id.clone(),
+                deleted_at: now,
+            }, now);
+        }
         self.save(&data)?;
         Ok(list)
+    }
+
+    /// The sync serving read: ONLY `owner`'s lists and items
+    /// stamped after `since_unix`, plus that owner's tombstones
+    /// deleted after it. Items are matched to the owner through
+    /// their holding list (items carry no owner of their own).
+    pub fn slice_for_owner(&self, owner: &str, since_unix: u64) -> AppResult<PlannerSlice> {
+        let owner = normalize(owner);
+        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let lists: Vec<PlannerList> = data
+            .lists
+            .iter()
+            .filter(|list| list.owner == owner && list.updated_at > since_unix)
+            .cloned()
+            .collect();
+        let owned_list_ids: Vec<String> = data
+            .lists
+            .iter()
+            .filter(|list| list.owner == owner)
+            .map(|list| list.id.clone())
+            .collect();
+        let items: Vec<PlannerItem> = data
+            .items
+            .iter()
+            .filter(|item| owned_list_ids.contains(&item.list_id) && item.updated_at > since_unix)
+            .cloned()
+            .collect();
+        let tombstones: Vec<PlannerTombstone> = data
+            .tombstones
+            .iter()
+            .filter(|t| t.owner == owner && t.deleted_at > since_unix)
+            .cloned()
+            .collect();
+        Ok(PlannerSlice { lists, items, tombstones })
+    }
+
+    /// Merge a planner slice pulled from a sibling node of the
+    /// SAME identity (`own_identity` is this Core's identity).
+    ///
+    /// Defence in depth: the slice is only ever accepted for
+    /// the one owner [`planner_owner_for_identity`] maps this
+    /// identity to. Any entry naming another owner is ignored —
+    /// a list directly, an item through its holding list (the
+    /// list must stand in the accepted slice or already stand
+    /// locally under the mapped owner), a tombstone directly.
+    ///
+    /// Per id, last-writer-wins on `updated_at`: an incoming
+    /// record newer than the local one (or with no local rival)
+    /// upserts; local newer-or-equal keeps local, so re-pulling
+    /// the same slice is idempotent. Tombstones win over any
+    /// record stamped at or before `deleted_at`; a record
+    /// STRICTLY newer than its tombstone survives — ids are
+    /// UUIDs, so a newer same-id record can only be a deliberate
+    /// later edit of a copy that never saw the deletion, and
+    /// keeping it (while still recording the tombstone, which
+    /// keeps blocking older copies) is the conservative reading:
+    /// no data is silently dropped, and nothing stamped before
+    /// the deletion can ever resurrect.
+    ///
+    /// Habit `days` are the one exception to newer-wins: day
+    /// stamps are append-only facts (a stamp IS a completion),
+    /// so the merged item keeps the UNION of both sides' days,
+    /// whichever side is newer — wholesale newer-wins would
+    /// silently drop days marked on the other node. The price,
+    /// documented and accepted: un-marking a habit day on one
+    /// node does not propagate; the stamp stands as a fact.
+    /// Scalar completion (`done`/`done_at`) follows newer-wins
+    /// with the rest of the record, so an older not-done copy
+    /// never overwrites a newer done one.
+    pub fn merge_slice(&self, slice: PlannerSlice, own_identity: &str) -> AppResult<()> {
+        let Some(owner) = planner_owner_for_identity(own_identity) else {
+            return Ok(());
+        };
+        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+
+        // Defence in depth: only the mapped owner's entries.
+        let inc_tombstones: Vec<PlannerTombstone> = slice
+            .tombstones
+            .into_iter()
+            .filter(|t| t.owner == owner)
+            .collect();
+        let inc_lists: Vec<PlannerList> = slice
+            .lists
+            .into_iter()
+            .filter(|list| list.owner == owner)
+            .collect();
+        let accepted_list_ids: Vec<String> = {
+            let mut ids: Vec<String> = inc_lists.iter().map(|list| list.id.clone()).collect();
+            for list in data.lists.iter().filter(|list| list.owner == owner) {
+                if !ids.contains(&list.id) {
+                    ids.push(list.id.clone());
+                }
+            }
+            ids
+        };
+        let inc_items: Vec<PlannerItem> = slice
+            .items
+            .into_iter()
+            .filter(|item| accepted_list_ids.contains(&item.list_id))
+            .collect();
+
+        // Standing tombstones (local + incoming, newest per id)
+        // gate every record, whatever order the slice listed
+        // them in: a record stamped at or before its deletion
+        // never lands.
+        let mut tombstone_by_id: std::collections::HashMap<String, u64> =
+            std::collections::HashMap::new();
+        for t in data.tombstones.iter().chain(inc_tombstones.iter()) {
+            let entry = tombstone_by_id.entry(t.id.clone()).or_insert(0);
+            *entry = (*entry).max(t.deleted_at);
+        }
+        let blocked = |id: &str, updated_at: u64| -> bool {
+            tombstone_by_id.get(id).is_some_and(|deleted_at| *deleted_at >= updated_at)
+        };
+
+        // Lists: last-writer-wins per id.
+        for incoming in inc_lists {
+            if blocked(&incoming.id, incoming.updated_at) {
+                continue;
+            }
+            match data.lists.iter_mut().find(|list| list.id == incoming.id) {
+                Some(local) => {
+                    if incoming.updated_at > local.updated_at {
+                        *local = incoming;
+                    }
+                }
+                None => data.lists.push(incoming),
+            }
+        }
+
+        // Items: last-writer-wins per id, except habit days,
+        // which union across both sides.
+        for incoming in inc_items {
+            if blocked(&incoming.id, incoming.updated_at) {
+                continue;
+            }
+            // An item whose holding list was deleted at or
+            // before the item's stamp does not land either.
+            if tombstone_by_id
+                .get(&incoming.list_id)
+                .is_some_and(|deleted_at| *deleted_at >= incoming.updated_at)
+            {
+                continue;
+            }
+            match data.items.iter_mut().find(|item| item.id == incoming.id) {
+                Some(local) => {
+                    let mut union_days: Vec<String> = local.days.clone();
+                    for day in incoming.days.iter() {
+                        if !union_days.contains(day) {
+                            union_days.push(day.clone());
+                        }
+                    }
+                    union_days.sort();
+                    if union_days.len() > HABIT_DAYS_CAP {
+                        let excess = union_days.len() - HABIT_DAYS_CAP;
+                        union_days.drain(..excess);
+                    }
+                    if incoming.updated_at > local.updated_at {
+                        let days = union_days;
+                        *local = incoming;
+                        local.days = days;
+                    } else if union_days != local.days {
+                        local.days = union_days;
+                    }
+                }
+                None => data.items.push(incoming),
+            }
+        }
+
+        // Tombstones: delete local records stamped at or before
+        // the deletion, and record every tombstone so older
+        // copies arriving later stay blocked. A strictly newer
+        // local record survives (see the doc comment above).
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        for t in inc_tombstones {
+            data.lists.retain(|list| {
+                !(list.id == t.id && t.deleted_at >= list.updated_at)
+            });
+            data.items.retain(|item| {
+                !((item.id == t.id || item.list_id == t.id)
+                    && t.deleted_at >= item.updated_at)
+            });
+            record_tombstone(&mut data, t, now);
+        }
+
+        self.save(&data)?;
+        Ok(())
     }
 
     /// The reminder sweep's detailed read (owner, ids, words).
@@ -1018,19 +1359,19 @@ mod tests {
             .add_item("dame", &bills.id, "pay the light bill", None, None, None, 110)
             .unwrap_err();
         assert_eq!(error, "No such list.");
-        let error = planner.rename_list("dame", &bills.id, "Taken").unwrap_err();
+        let error = planner.rename_list("dame", &bills.id, "Taken", 103).unwrap_err();
         assert_eq!(error, "No such list.");
-        let error = planner.remove_list("dame", &bills.id).unwrap_err();
+        let error = planner.remove_list("dame", &bills.id, 103).unwrap_err();
         assert_eq!(error, "No such list.");
         // Rename, then remove: the items go with the list.
         let renamed = planner
-            .rename_list("knight", &bills.id, "Bills and rent")
+            .rename_list("knight", &bills.id, "Bills and rent", 120)
             .expect("rename");
         assert_eq!(renamed.name, "Bills and rent");
         planner
             .add_item("knight", &bills.id, "pay rent", None, None, None, 121)
             .expect("item");
-        let removed = planner.remove_list("knight", &bills.id).expect("remove");
+        let removed = planner.remove_list("knight", &bills.id, 122).expect("remove");
         assert_eq!(removed.id, bills.id);
         assert!(planner.items_of(&bills.id).expect("items").is_empty());
         assert!(planner
@@ -1069,13 +1410,13 @@ mod tests {
         assert_eq!(error, "No such item.");
         let error = planner.mark_undone("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).unwrap_err();
         assert_eq!(error, "No such item.");
-        let error = planner.remove_item("dame", &item.id).unwrap_err();
+        let error = planner.remove_item("dame", &item.id, DAY_ONE).unwrap_err();
         assert_eq!(error, "No such item.");
         // Undone, then removed.
         let item = planner.mark_undone("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("undone");
         assert!(!item.done);
         assert_eq!(item.done_at, None);
-        planner.remove_item("knight", &item.id).expect("remove");
+        planner.remove_item("knight", &item.id, DAY_ONE).expect("remove");
         assert!(planner.items_of(&list.id).expect("items").is_empty());
     }
 

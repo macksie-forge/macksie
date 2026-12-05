@@ -276,10 +276,10 @@ async fn remove_item(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Value> {
-    let (member, _now) = member(&state, &headers)?;
+    let (member, now) = member(&state, &headers)?;
     state
         .planner
-        .remove_item(&member, &id)
+        .remove_item(&member, &id, now)
         .map_err(store_error)?;
     Ok(Json(json!({ "removed": true })))
 }
@@ -300,7 +300,7 @@ async fn rename_list(
     let (member, now) = member(&state, &headers)?;
     let list = state
         .planner
-        .rename_list(&member, &id, &request.name)
+        .rename_list(&member, &id, &request.name, now)
         .map_err(store_error)?;
     let today = state
         .planner
@@ -324,10 +324,10 @@ async fn remove_list(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Value> {
-    let (member, _now) = member(&state, &headers)?;
+    let (member, now) = member(&state, &headers)?;
     state
         .planner
-        .remove_list(&member, &id)
+        .remove_list(&member, &id, now)
         .map_err(store_error)?;
     Ok(Json(json!({ "removed": true })))
 }
