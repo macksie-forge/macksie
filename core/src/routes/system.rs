@@ -5,7 +5,6 @@ use crate::{
     device::Device,
     identity::Identity,
     iptv::{CatalogRequest, Channel, fetch_catalog},
-    notification::Notification,
     server::NetworkInfo,
     server::util::{ApiResult, VERSION, api_error},
 };
@@ -46,11 +45,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/network", get(get_network))
         .route("/api/v1/continuity/status", get(get_continuity_status))
         .route("/api/v1/node/status", get(get_node_status))
-        .route("/api/v1/notifications", get(list_notifications))
-        .route(
-            "/api/v1/notifications/{notification_id}/read",
-            post(mark_notification_read),
-        )
         .route(
             "/api/v1/calendar/events",
             get(list_calendar_events).post(add_calendar_event),
@@ -340,27 +334,6 @@ async fn iptv_catalog(
         .await
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_GATEWAY, error))
-}
-
-// ===== Notification handlers =====
-
-async fn list_notifications(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Notification>> {
-    state
-        .notifications
-        .list()
-        .map(Json)
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
-}
-
-async fn mark_notification_read(
-    State(state): State<Arc<AppState>>,
-    Path(notification_id): Path<String>,
-) -> ApiResult<Notification> {
-    state
-        .notifications
-        .mark_read(&notification_id)
-        .map(Json)
-        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
 }
 
 // ===== Calendar handlers =====

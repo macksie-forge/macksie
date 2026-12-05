@@ -41,6 +41,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/planner/items/{id}/done", post(mark_done))
         .route("/api/v1/planner/items/{id}/undone", post(mark_undone))
         .route("/api/v1/planner/items/{id}/remove", post(remove_item))
+        .route("/api/v1/planner/items/{id}/edit", post(edit_item))
         .with_state(state)
 }
 
@@ -181,6 +182,7 @@ struct AddItemRequest {
     due_at: Option<u64>,
     remind_at: Option<u64>,
     repeat: Option<String>,
+    weekdays: Option<Vec<u8>>,
 }
 
 /// Add an item to one of the caller's lists.
@@ -198,13 +200,14 @@ async fn add_item(
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::planner::no_such_list()))?;
     let item = state
         .planner
-        .add_item(
+        .add_item_with_weekdays(
             &member,
             &id,
             &request.words,
             request.due_at,
             request.remind_at,
             request.repeat.as_deref(),
+            request.weekdays.as_deref(),
             now,
         )
         .map_err(store_error)?;
@@ -327,4 +330,44 @@ async fn remove_list(
         .remove_list(&member, &id)
         .map_err(store_error)?;
     Ok(Json(json!({ "removed": true })))
+}
+
+#[derive(Deserialize)]
+struct EditItemRequest {
+    words: Option<String>,
+    #[serde(default, deserialize_with = "double_option")]
+    due_at: Option<Option<u64>>,
+    #[serde(default, deserialize_with = "double_option")]
+    remind_at: Option<Option<u64>>,
+    repeat: Option<String>,
+    weekdays: Option<Vec<u8>>,
+}
+
+fn double_option<'de, D, T>(de: D) -> Result<Option<Option<T>>, D::Error>
+where D: serde::Deserializer<'de>, T: serde::Deserialize<'de> {
+    Option::<T>::deserialize(de).map(Some)
+}
+
+/// Edit one of the caller's items: any of words, due_at, remind_at,
+/// repeat, weekdays. Same validation as creation; no-oracle 404.
+async fn edit_item(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<EditItemRequest>,
+) -> ApiResult<Value> {
+    let (member, now) = member(&state, &headers)?;
+    let item = state.planner.edit_item(
+        &member, &id,
+        request.words.as_deref(),
+        request.due_at,
+        request.remind_at,
+        request.repeat.as_deref(),
+        request.weekdays.as_deref(),
+        now,
+    ).map_err(store_error)?;
+    let list = state.planner.list_for_owner(&item.list_id, &member).map_err(server_error)?
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::planner::no_such_list()))?;
+    let today = state.planner.resolve_day(&member, now, None).map_err(server_error)?;
+    Ok(Json(item_json(&item, list.kind == "habits", &today)))
 }
