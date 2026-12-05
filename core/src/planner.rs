@@ -972,10 +972,18 @@ impl PlannerStore {
     pub fn slice_for_owner(&self, owner: &str, since_unix: u64) -> AppResult<PlannerSlice> {
         let owner = normalize(owner);
         let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        // A first sync (since_unix == 0) serves the owner's full
+        // standing state — including records written before
+        // run #8 stamps stood, whose updated_at is 0 and which a
+        // strict `>` would strand on the old node forever. Later
+        // pulls are strictly incremental. (Coordinator's fix on
+        // lane C's flagged gap; merges are idempotent, and
+        // tombstones still gate anything deleted.)
+        let first_sync = since_unix == 0;
         let lists: Vec<PlannerList> = data
             .lists
             .iter()
-            .filter(|list| list.owner == owner && list.updated_at > since_unix)
+            .filter(|list| list.owner == owner && (first_sync || list.updated_at > since_unix))
             .cloned()
             .collect();
         let owned_list_ids: Vec<String> = data
@@ -987,13 +995,13 @@ impl PlannerStore {
         let items: Vec<PlannerItem> = data
             .items
             .iter()
-            .filter(|item| owned_list_ids.contains(&item.list_id) && item.updated_at > since_unix)
+            .filter(|item| owned_list_ids.contains(&item.list_id) && (first_sync || item.updated_at > since_unix))
             .cloned()
             .collect();
         let tombstones: Vec<PlannerTombstone> = data
             .tombstones
             .iter()
-            .filter(|t| t.owner == owner && t.deleted_at > since_unix)
+            .filter(|t| t.owner == owner && (first_sync || t.deleted_at > since_unix))
             .cloned()
             .collect();
         Ok(PlannerSlice { lists, items, tombstones })

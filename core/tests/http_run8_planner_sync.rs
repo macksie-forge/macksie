@@ -61,15 +61,20 @@ fn old_planner_file_without_stamps_or_tombstones_loads_with_zero() {
     let items = planner.items_of("list-1").expect("items");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].updated_at, 0);
-    // Per the brief's serving rule (updated_at > since_unix),
-    // records stamped 0 do not serve even at a 0 watermark:
-    // pre-stamp data starts travelling when it is next mutated
-    // and re-stamped. The file itself loads intact, which is
-    // what this test pins.
+    // Coordinator's amendment to the brief's serving rule: a
+    // FIRST sync (watermark 0) serves the full standing state,
+    // so pre-stamp records (updated_at 0) DO travel then —
+    // otherwise a member's existing lists would be stranded on
+    // the old node until each happened to be edited. Later,
+    // incremental pulls stay strict (`updated_at > since`).
+    // The dedicated first-sync test below pins the merge side.
     let slice = planner.slice_for_owner("labmember", 0).expect("slice");
-    assert!(slice.lists.is_empty());
-    assert!(slice.items.is_empty());
+    assert_eq!(slice.lists.len(), 1);
+    assert_eq!(slice.items.len(), 1);
     assert!(slice.tombstones.is_empty());
+    let later = planner.slice_for_owner("labmember", 5).expect("later slice");
+    assert!(later.lists.is_empty());
+    assert!(later.items.is_empty());
 }
 
 #[test]
@@ -137,4 +142,44 @@ fn tombstone_only_slice_deletes_and_records() {
     let onward = b.slice_for_owner("labmember", 0).expect("onward slice");
     assert_eq!(onward.tombstones.len(), 1);
     assert_eq!(onward.tombstones[0].deleted_at, 6000);
+}
+
+#[test]
+fn first_sync_serves_legacy_unstamped_state_and_it_merges() {
+    let dir = TempDir::new().expect("tempdir");
+    let path = dir.path().join("planner.json");
+    std::fs::write(
+        &path,
+        r#"{
+  "lists": [
+    {"id": "list-1", "owner": "labmember", "name": "Bills", "kind": "list", "created_at": 100}
+  ],
+  "items": [
+    {"id": "item-1", "list_id": "list-1", "words": "pay rent", "created_at": 100}
+  ],
+  "day_anchors": []
+}
+"#,
+    )
+    .expect("write old planner file");
+    let a = PlannerStore::load_from_path(path).expect("old file loads");
+
+    // First sync (watermark 0): the legacy list and item travel.
+    let slice = a.slice_for_owner("labmember", 0).expect("first slice");
+    assert_eq!(slice.lists.len(), 1, "legacy list serves on first sync");
+    assert_eq!(slice.items.len(), 1, "legacy item serves on first sync");
+
+    // Incremental pull (watermark 5): unstamped records do not re-serve.
+    let later = a.slice_for_owner("labmember", 5).expect("later slice");
+    assert!(later.lists.is_empty() && later.items.is_empty());
+
+    // And the first-sync slice lands on a fresh node.
+    let b = store(&dir, "b.json");
+    b.merge_slice(slice, "labmember.test").expect("merge first slice");
+    let lists = b.lists_for("labmember", "2026-01-05").expect("b lists");
+    assert_eq!(lists.len(), 1);
+    assert_eq!(lists[0].0.name, "Bills");
+    let items = b.items_of("list-1").expect("b items");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].words, "pay rent");
 }
