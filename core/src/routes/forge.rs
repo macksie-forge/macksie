@@ -515,8 +515,18 @@ async fn git_service(
     let dir = state.forge.repo_dir(&record.owner, &record.name);
     // The transport shells out to git; run it off the async
     // worker so a slow push never stalls the router.
-    let result =
-        tokio::task::spawn_blocking(move || git_stateless(&dir, short, false, &body)).await;
+    let result = tokio::task::spawn_blocking(move || {
+        if short == "receive-pack" {
+            // The repo size cap (run #9): a push that would take
+            // the repo past MAX_REPO_BYTES is refused with a
+            // plain error and rolled back inside the Forge
+            // store, so the repo is never left half-written.
+            crate::forge::receive_pack(&dir, &body)
+        } else {
+            git_stateless(&dir, short, false, &body)
+        }
+    })
+    .await;
     match result {
         Ok(Ok(bytes)) => Response::builder()
             .status(StatusCode::OK)

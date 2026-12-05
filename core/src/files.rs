@@ -338,6 +338,15 @@ impl FileStore {
             return Err("File exceeds the 50 MiB Vault limit".to_string());
         }
 
+        // Type sniffing (run #9, lane E): the name and the
+        // claimed content type are claims; the bytes must prove
+        // the kind before anything rests in the Vault. A renamed
+        // executable or script claiming to be a picture, and a
+        // truncated or corrupt header, are refused here — the
+        // shared check lives with the library's strip parsers it
+        // reuses (`crate::library::verify_upload_bytes`).
+        crate::library::verify_upload_bytes(&file_name, Some(&content_type), bytes)?;
+
         // SHA-256, not BLAKE3 (used elsewhere in this crate) — this hash is
         // also computed independently by Android clients via the platform's
         // built-in MessageDigest to verify a signed upload's claimed hash,
@@ -705,6 +714,31 @@ mod tests {
         (directory, store)
     }
 
+    /// The smallest honest JPEG: SOI, a JFIF APP0, then SOS +
+    /// scan bytes + EOI — the shape the library's strip parser
+    /// accepts (run #9: the Vault now sniffs, so test fixtures
+    /// claiming to be pictures must be pictures).
+    fn honest_jpeg() -> Vec<u8> {
+        vec![
+            0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00,
+            0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+        ]
+    }
+
+    /// The smallest honest PNG: signature, an IHDR chunk, IEND.
+    fn honest_png() -> Vec<u8> {
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        let chunk = |png: &mut Vec<u8>, kind: &[u8; 4], payload: &[u8]| {
+            png.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+            png.extend_from_slice(kind);
+            png.extend_from_slice(payload);
+            png.extend_from_slice(&[0, 0, 0, 0]);
+        };
+        chunk(&mut png, b"IHDR", &[0u8; 13]);
+        chunk(&mut png, b"IEND", &[]);
+        png
+    }
+
     #[test]
     fn saves_and_lists_a_file() {
         let (_directory, store) = test_store();
@@ -735,7 +769,7 @@ mod tests {
             .save(
                 "photo.jpg".to_string(),
                 "image/jpeg".to_string(),
-                b"not really a jpeg",
+                &honest_jpeg(),
                 None,
                 Visibility::Private,
                 "desktop".to_string(),
@@ -745,7 +779,7 @@ mod tests {
         let (metadata, bytes) = store.read(&stored.file_id).expect("read file");
 
         assert_eq!(metadata, stored);
-        assert_eq!(bytes, b"not really a jpeg");
+        assert_eq!(bytes, honest_jpeg());
     }
 
     #[test]
@@ -764,6 +798,167 @@ mod tests {
             .expect_err("mismatched hash must fail");
 
         assert!(error.contains("does not match"));
+    }
+
+    // ----- run #9, lane E: Vault type sniffing -----
+
+    #[test]
+    fn sniffing_refuses_a_renamed_executable_or_script_claiming_to_be_a_picture() {
+        let (_directory, store) = test_store();
+        // A Windows executable wearing a .jpg name.
+        let mut exe = b"MZ".to_vec();
+        exe.extend_from_slice(&[0x90; 64]);
+        let error = store
+            .save(
+                "photo.jpg".to_string(),
+                "image/jpeg".to_string(),
+                &exe,
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .expect_err("an executable is not a jpeg");
+        assert!(error.contains("not the kind of file"), "{error}");
+        // A shell script wearing a .png name.
+        let error = store
+            .save(
+                "shot.png".to_string(),
+                "image/png".to_string(),
+                b"#!/bin/sh\nrm -rf /\n",
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .expect_err("a script is not a png");
+        assert!(error.contains("not the kind of file"), "{error}");
+        // An ELF binary claiming to be a PDF.
+        let mut elf = vec![0x7F, b'E', b'L', b'F'];
+        elf.extend_from_slice(&[0; 32]);
+        assert!(store
+            .save(
+                "doc.pdf".to_string(),
+                "application/pdf".to_string(),
+                &elf,
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .is_err());
+        // Nothing rested from any of the refusals.
+        assert!(store.list().expect("list").is_empty());
+    }
+
+    #[test]
+    fn sniffing_accepts_honest_files_of_each_accepted_kind() {
+        let (_directory, store) = test_store();
+        let mut mp3 = b"ID3".to_vec();
+        mp3.extend_from_slice(&[0; 32]);
+        let mut wav = b"RIFF".to_vec();
+        wav.extend_from_slice(&[36, 0, 0, 0]);
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&[0; 16]);
+        let mut zip = b"PK\x03\x04".to_vec();
+        zip.extend_from_slice(&[0; 32]);
+        let cases: Vec<(String, String, Vec<u8>)> = vec![
+            ("a.jpg".into(), "image/jpeg".into(), honest_jpeg()),
+            ("a.png".into(), "image/png".into(), honest_png()),
+            ("a.gif".into(), "image/gif".into(), b"GIF89a\x01\x00\x01\x00\x00\x00\x00".to_vec()),
+            ("a.pdf".into(), "application/pdf".into(), b"%PDF-1.4\nbody".to_vec()),
+            ("a.mp3".into(), "audio/mpeg".into(), mp3),
+            ("a.ogg".into(), "audio/ogg".into(), b"OggS\x00\x02fake-opus".to_vec()),
+            ("a.wav".into(), "audio/wav".into(), wav),
+            ("a.flac".into(), "audio/flac".into(), b"fLaC\x00\x00\x00\x22".to_vec()),
+            ("a.zip".into(), "application/zip".into(), zip),
+            ("a.txt".into(), "text/plain".into(), b"plain words".to_vec()),
+            // An honest generic claim: a .bin may be anything,
+            // even a program kept on purpose.
+            (
+                "tool.bin".into(),
+                "application/octet-stream".into(),
+                b"MZ\x90\x00kept on purpose".to_vec(),
+            ),
+        ];
+        for (name, content_type, bytes) in &cases {
+            store
+                .save(
+                    name.clone(),
+                    content_type.clone(),
+                    bytes,
+                    None,
+                    Visibility::Private,
+                    "desktop".to_string(),
+                )
+                .unwrap_or_else(|error| panic!("{name} must pass the sniff: {error}"));
+        }
+        assert_eq!(store.list().expect("list").len(), cases.len());
+    }
+
+    #[test]
+    fn sniffing_refuses_truncated_and_corrupt_headers_without_crashing() {
+        let (_directory, store) = test_store();
+        for (name, content_type, bytes) in [
+            ("a.jpg", "image/jpeg", &[0xFF, 0xD8, 0xFF][..]),
+            ("a.png", "image/png", &[137, 80, 78, 71][..]),
+            ("a.mp4", "video/mp4", &b"\x00\x00\x00\x18ftyp"[..]),
+            ("a.flac", "audio/flac", &b"fLa"[..]),
+            ("a.zip", "application/zip", &b"PK"[..]),
+        ] {
+            assert!(
+                store
+                    .save(
+                        name.to_string(),
+                        content_type.to_string(),
+                        bytes,
+                        None,
+                        Visibility::Private,
+                        "desktop".to_string(),
+                    )
+                    .is_err(),
+                "{name} with a truncated header must be refused"
+            );
+        }
+        assert!(store.list().expect("list").is_empty());
+    }
+
+    #[test]
+    fn sniffing_refuses_when_name_and_claimed_type_disagree() {
+        let (_directory, store) = test_store();
+        let error = store
+            .save(
+                "photo.png".to_string(),
+                "image/jpeg".to_string(),
+                &honest_jpeg(),
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .expect_err("name and type name different kinds");
+        assert!(error.contains("different kinds of file"), "{error}");
+    }
+
+    #[test]
+    fn sniffing_confirms_an_ogv_really_is_ogg() {
+        let (_directory, store) = test_store();
+        store
+            .save(
+                "clip.ogv".to_string(),
+                "video/ogg".to_string(),
+                b"OggS\x00\x02fake-theora",
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .expect("real ogg passes");
+        assert!(store
+            .save(
+                "clip2.ogv".to_string(),
+                "video/ogg".to_string(),
+                b"not ogg at all, honestly",
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .is_err());
     }
 
     #[test]
@@ -977,7 +1172,8 @@ mod tests {
     fn public_objects_remain_unencrypted() {
         let (_directory, store) = test_store_with_encryption();
 
-        let plaintext = b"public portrait photo";
+        let jpeg = honest_jpeg();
+        let plaintext = &jpeg[..];
         let stored = store
             .save(
                 "avatar.jpg".into(),
@@ -1087,7 +1283,8 @@ mod tests {
             )
             .expect("save private plaintext");
 
-        let public_data = b"pre-existing public file";
+        let public_jpeg = honest_jpeg();
+        let public_data = &public_jpeg[..];
         let stored_public = store
             .save(
                 "avatar.jpg".into(),
@@ -1181,7 +1378,7 @@ mod tests {
             .save_gallery(
                 "sunset.jpg".into(),
                 "image/jpeg".into(),
-                b"beautiful sunset",
+                &honest_jpeg(),
                 None,
                 Visibility::Private,
                 "desktop".into(),
@@ -1219,7 +1416,7 @@ mod tests {
             .save(
                 "receipt.pdf".into(),
                 "application/pdf".into(),
-                b"boring receipt",
+                b"%PDF-1.4\nboring receipt",
                 None,
                 Visibility::Private,
                 "desktop".into(),
@@ -1230,7 +1427,7 @@ mod tests {
             .save_gallery(
                 "family.jpg".into(),
                 "image/jpeg".into(),
-                b"family photo",
+                &honest_jpeg(),
                 None,
                 Visibility::Private,
                 "desktop".into(),
@@ -1286,7 +1483,7 @@ mod tests {
             .save_gallery(
                 "wall.jpg".into(),
                 "image/jpeg".into(),
-                b"wall photo",
+                &honest_jpeg(),
                 None,
                 Visibility::Private,
                 "desktop".into(),

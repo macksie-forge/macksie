@@ -28,7 +28,9 @@ use serde_json::Value;
 /// A small fake photograph: 4 bytes of "pixel data" base64-encoded.
 /// The content type is image/png; the bytes are not a real PNG but
 /// the Vault does not validate image format.
-const FAKE_PHOTO_BYTES: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0aFAKE_PHOTO";
+// Run #9: the Vault sniffs claimed types — a whole minimal
+// PNG (signature, IHDR, IEND), not just a signature.
+const FAKE_PHOTO_BYTES: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00IEND\xaeB\x60\x82";
 
 #[tokio::test]
 async fn signup_then_identity_then_vault_round_trip() {

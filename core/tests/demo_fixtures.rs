@@ -20,8 +20,11 @@ use std::process::{Child, Command};
 
 /// A small fake photograph — not a real PNG but the Vault does not
 /// validate image format.
-const FAKE_PHOTO_A: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0aDEMO_SUNSET_PHOTO";
-const FAKE_PHOTO_B: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0aDEMO_PORTRAIT_PHOTO";
+// Run #9: the Vault sniffs claimed types — the fixture is a
+// whole minimal PNG now (signature, IHDR, IEND), not just a
+// signature with words after it.
+const FAKE_PHOTO_A: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00IEND\xaeB\x60\x82";
+const FAKE_PHOTO_B: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x02\x00\x00\x00\x01\x08\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00IEND\xaeB\x60\x82";
 
 // ── DemoDirectory: a local Directory process ───────────────────────
 

@@ -3303,7 +3303,9 @@ mod tests {
             .save(
                 "family.jpg".into(),
                 "image/jpeg".into(),
-                b"private image",
+                // Run #9: the Vault sniffs claimed types, so the
+                // fixtures are real (tiny) JPEGs.
+                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
                 None,
                 Visibility::Private,
                 state.device.device_id.to_string(),
@@ -3314,7 +3316,7 @@ mod tests {
             .save(
                 "published.jpg".into(),
                 "image/jpeg".into(),
-                b"public image",
+                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
                 None,
                 Visibility::Public,
                 state.device.device_id.to_string(),

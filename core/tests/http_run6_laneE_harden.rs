@@ -333,9 +333,9 @@ async fn harp_creation_abuse_and_bounds() {
     let core = common::TestCore::spawn().await;
     let client = reqwest::Client::new();
 
-    let audio_id = upload(&client, &core, "ep1.mp3", "audio/mpeg", b"fake mp3 bytes").await;
+    let audio_id = upload(&client, &core, "ep1.mp3", "audio/mpeg", b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes").await;
     let text_id = upload(&client, &core, "notes.txt", "text/plain", b"not audio").await;
-    let image_id = upload(&client, &core, "cover.png", "image/png", b"fake png bytes").await;
+    let image_id = upload(&client, &core, "cover.png", "image/png", b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00IEND\xaeB\x60\x82").await;
 
     // Artwork must be an image file from the member's own
     // Vault: a text file and an unknown id both refuse.
@@ -438,7 +438,7 @@ async fn harp_creation_abuse_and_bounds() {
         .expect("episode audio reaches the Core");
     assert_eq!(response.status().as_u16(), 200, "episode audio serves");
     let bytes = response.bytes().await.expect("audio bytes");
-    assert_eq!(&bytes[..], b"fake mp3 bytes");
+    assert_eq!(&bytes[..], b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes");
 
     // An episode id that was never made answers 404, and an
     // episode cannot be added to a show that does not exist.
@@ -496,7 +496,7 @@ async fn episode_into_another_members_show_refuses_like_a_missing_show() {
 
     let core = common::TestCore::spawn_in_dir(dir.path().to_path_buf()).await;
     let client = reqwest::Client::new();
-    let audio_id = upload(&client, &core, "ep.mp3", "audio/mpeg", b"fake mp3 bytes").await;
+    let audio_id = upload(&client, &core, "ep.mp3", "audio/mpeg", b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes").await;
 
     let (status, body) = node_call(
         &client,

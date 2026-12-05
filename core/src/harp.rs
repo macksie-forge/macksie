@@ -889,6 +889,19 @@ pub const MAX_DAILY_DOWNLOAD_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 /// One episode larger than this is not downloaded by Harp at all.
 pub const MAX_EPISODE_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
 
+/// Product limits for a member's podcast shelf (run #9, lane E).
+/// These are product limits, not technical ones: they keep one
+/// member's Harp from growing without bound on a personal node.
+/// 500 followed (saved) shows is far past any real listening
+/// habit — people follow dozens; 50 hosted (created) shows is
+/// generous for a member-run publisher; and 1,000 episodes per
+/// show holds about three years of a daily show or twenty
+/// years of a weekly one. At a cap the answer is a clean
+/// refusal, never a silent drop.
+pub const MAX_SAVED_SHOWS_PER_MEMBER: usize = 500;
+pub const MAX_CREATED_SHOWS_PER_MEMBER: usize = 50;
+pub const MAX_EPISODES_PER_SHOW: usize = 1000;
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SavedShow {
     pub owner_identity: String,
@@ -1089,6 +1102,26 @@ impl HarpStore {
     pub fn save_show(&self, show: SavedShow) -> AppResult<SavedShow> {
         require_label(&show.title, "Show title", MAX_TITLE_BYTES)?;
         self.with_podcasts(|podcasts| {
+            // The per-member saved-shows cap (run #9): re-saving
+            // a show the member already follows replaces it and
+            // never counts against the cap; a new show at the
+            // cap refuses cleanly.
+            let already = podcasts.saved_shows.iter().any(|existing| {
+                existing.owner_identity == show.owner_identity
+                    && existing.feed_id == show.feed_id
+            });
+            if !already
+                && podcasts
+                    .saved_shows
+                    .iter()
+                    .filter(|existing| existing.owner_identity == show.owner_identity)
+                    .count()
+                    >= MAX_SAVED_SHOWS_PER_MEMBER
+            {
+                return Err(format!(
+                    "Harp holds at most {MAX_SAVED_SHOWS_PER_MEMBER} saved shows per member."
+                ));
+            }
             podcasts.saved_shows.retain(|existing| {
                 !(existing.owner_identity == show.owner_identity
                     && existing.feed_id == show.feed_id)
@@ -1383,6 +1416,18 @@ impl HarpStore {
         show.signature = keys.sign_base64(&show.proof_bytes()?);
         let created = show.clone();
         self.with_podcasts(|podcasts| {
+            // The per-member hosted-shows cap (run #9).
+            if podcasts
+                .created_shows
+                .iter()
+                .filter(|existing| existing.creator_identity == creator_identity)
+                .count()
+                >= MAX_CREATED_SHOWS_PER_MEMBER
+            {
+                return Err(format!(
+                    "Harp holds at most {MAX_CREATED_SHOWS_PER_MEMBER} shows per member."
+                ));
+            }
             podcasts.created_shows.push(show);
             Ok(created.clone())
         })
@@ -1431,6 +1476,18 @@ impl HarpStore {
                 .any(|show| show.show_id == episode.show_id)
             {
                 return Err("Show not found".to_string());
+            }
+            // The per-show episode cap (run #9).
+            if podcasts
+                .created_episodes
+                .iter()
+                .filter(|existing| existing.show_id == episode.show_id)
+                .count()
+                >= MAX_EPISODES_PER_SHOW
+            {
+                return Err(format!(
+                    "A Harp show holds at most {MAX_EPISODES_PER_SHOW} episodes."
+                ));
             }
             podcasts.created_episodes.push(episode.clone());
             Ok(episode.clone())
@@ -1805,6 +1862,147 @@ mod podcast_tests {
             store.add_created_episode(orphan).expect_err("orphan"),
             "Show not found"
         );
+    }
+
+    // ----- run #9, lane E: per-member caps at the boundary -----
+
+    fn saved_show(owner: &str, feed_id: u64) -> SavedShow {
+        SavedShow {
+            owner_identity: owner.into(),
+            feed_id,
+            title: format!("Show {feed_id}"),
+            author: "Someone".into(),
+            description: String::new(),
+            image: None,
+            feed_url: format!("https://example.com/{feed_id}.xml"),
+            saved_at_unix: 10,
+        }
+    }
+
+    #[test]
+    fn saved_shows_cap_boundary() {
+        let (_dir, store) = test_store();
+        // Cap - 1 and cap itself save fine.
+        for feed_id in 1..=(MAX_SAVED_SHOWS_PER_MEMBER as u64) {
+            store
+                .save_show(saved_show("knight.macksie.com", feed_id))
+                .unwrap_or_else(|error| panic!("save {feed_id} under the cap: {error}"));
+        }
+        assert_eq!(
+            store.saved_shows_for("knight.macksie.com").expect("list").len(),
+            MAX_SAVED_SHOWS_PER_MEMBER
+        );
+        // Cap + 1 refuses cleanly.
+        let error = store
+            .save_show(saved_show(
+                "knight.macksie.com",
+                MAX_SAVED_SHOWS_PER_MEMBER as u64 + 1,
+            ))
+            .expect_err("the show past the cap must refuse");
+        assert!(error.contains("saved shows per member"), "{error}");
+        // Re-saving a followed show at the cap still works: it
+        // replaces, it does not grow.
+        store
+            .save_show(saved_show("knight.macksie.com", 1))
+            .expect("re-save at the cap");
+        assert_eq!(
+            store.saved_shows_for("knight.macksie.com").expect("list").len(),
+            MAX_SAVED_SHOWS_PER_MEMBER
+        );
+        // Another member's shelf is untouched by knight's cap.
+        store
+            .save_show(saved_show("dame.macksie.com", 1))
+            .expect("another member saves");
+    }
+
+    #[test]
+    fn created_shows_cap_boundary() {
+        let (_dir, store) = test_store();
+        let keys = keys("knight");
+        for n in 1..=MAX_CREATED_SHOWS_PER_MEMBER {
+            store
+                .create_show(
+                    format!("Show {n}"),
+                    "A show.".into(),
+                    "Knight".into(),
+                    "en".into(),
+                    vec![],
+                    None,
+                    "knight.macksie.com",
+                    1_800_000_000,
+                    &keys,
+                )
+                .unwrap_or_else(|error| panic!("create {n} under the cap: {error}"));
+        }
+        let error = store
+            .create_show(
+                "One Too Many".into(),
+                "A show.".into(),
+                "Knight".into(),
+                "en".into(),
+                vec![],
+                None,
+                "knight.macksie.com",
+                1_800_000_000,
+                &keys,
+            )
+            .expect_err("the show past the cap must refuse");
+        assert!(error.contains("shows per member"), "{error}");
+        assert_eq!(
+            store.created_shows_for("knight.macksie.com").expect("list").len(),
+            MAX_CREATED_SHOWS_PER_MEMBER
+        );
+    }
+
+    #[test]
+    fn episodes_per_show_cap_boundary() {
+        let (_dir, store) = test_store();
+        let keys = keys("knight");
+        let make_show = |store: &HarpStore, title: &str| {
+            store
+                .create_show(
+                    title.into(),
+                    "A show.".into(),
+                    "Knight".into(),
+                    "en".into(),
+                    vec![],
+                    None,
+                    "knight.macksie.com",
+                    1_800_000_000,
+                    &keys,
+                )
+                .expect("create show")
+        };
+        let show = make_show(&store, "Daily");
+        let other = make_show(&store, "Weekly");
+        let episode = |show_id: &str, n: usize| CreatedEpisode {
+            episode_id: format!("ep-{n}"),
+            show_id: show_id.into(),
+            title: format!("Episode {n}"),
+            description: String::new(),
+            audio_file_id: "file-x".into(),
+            audio_content_type: "audio/mpeg".into(),
+            size_bytes: 10,
+            duration_seconds: 0,
+            published_at_unix: 0,
+        };
+        for n in 1..=MAX_EPISODES_PER_SHOW {
+            store
+                .add_created_episode(episode(&show.show_id, n))
+                .unwrap_or_else(|error| panic!("episode {n} under the cap: {error}"));
+        }
+        let error = store
+            .add_created_episode(episode(&show.show_id, MAX_EPISODES_PER_SHOW + 1))
+            .expect_err("the episode past the cap must refuse");
+        assert!(error.contains("episodes"), "{error}");
+        assert_eq!(
+            store.created_episodes_for(&show.show_id).expect("episodes").len(),
+            MAX_EPISODES_PER_SHOW
+        );
+        // Another show's shelf is untouched by this show's cap.
+        store
+            .add_created_episode(episode(&other.show_id, 1))
+            .expect("another show takes an episode");
     }
 
     #[test]

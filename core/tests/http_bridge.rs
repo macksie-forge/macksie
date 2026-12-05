@@ -877,7 +877,13 @@ async fn vault_gallery_returns_only_gallery_worthy_files() {
     let session_id = establish_real_session(&core, &client).await;
 
     // Upload a gallery-worthy photo.
-    let gallery_content = b"beautiful sunset photo";
+    // Run #9: the Vault sniffs claimed types — the gallery
+    // fixture is a real (tiny) JPEG, the receipt a real PDF
+    // header, not words wearing those names.
+    let gallery_content: &[u8] = &[
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00,
+        0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+    ];
     let gallery_hash = {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
@@ -921,7 +927,7 @@ async fn vault_gallery_returns_only_gallery_worthy_files() {
     );
 
     // Upload a non-gallery file.
-    let boring_content = b"tax receipt 2024";
+    let boring_content: &[u8] = b"%PDF-1.4\ntax receipt 2024";
     let boring_hash = {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
