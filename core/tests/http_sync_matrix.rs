@@ -44,6 +44,13 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// Deterministic synthetic bytes (xorshift64*), no RNG dependency.
+/// Text-safe payload of an exact length: printable ASCII, no NUL —
+/// an honest .txt body for the content sniff (run 9 lane E) to accept.
+fn synth_text(len: usize, seed: u64) -> Vec<u8> {
+    let pat = b"the quick brown fox jumps over the lazy dog. ";
+    (0..len).map(|i| pat[(i + seed as usize) % pat.len()]).collect()
+}
+
 fn synth(len: usize, seed: u64) -> Vec<u8> {
     let mut state = seed ^ 0x9E37_79B9_7F4A_7C15;
     let mut out = Vec::with_capacity(len);
@@ -285,9 +292,9 @@ async fn sync_matrix_small_cases() {
 
     // (d) duplicate filenames in different folders.
     let landed1 = round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
-        &pair.a_root, &pair.b_root, "same.txt", Some("dup/one"), synth(111, 1)).await;
+        &pair.a_root, &pair.b_root, "same.txt", Some("dup/one"), synth_text(111, 1)).await;
     let landed2 = round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
-        &pair.a_root, &pair.b_root, "same.txt", Some("dup/two"), synth(222, 2)).await;
+        &pair.a_root, &pair.b_root, "same.txt", Some("dup/two"), synth_text(222, 2)).await;
     assert_ne!(landed1, landed2);
 
     // (e) names with spaces and unicode, in name and folder.

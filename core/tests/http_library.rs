@@ -17,6 +17,17 @@ use std::{
 };
 use tempfile::TempDir;
 
+/// A minimal honest MPEG-TS body: two 188-byte packets, each opening
+/// with the 0x47 sync byte the content sniff (run 9 lane E) checks.
+fn ts_fixture() -> Vec<u8> {
+    let mut out = Vec::with_capacity(376);
+    for _ in 0..2 {
+        out.push(0x47);
+        out.extend(std::iter::repeat(0xFF).take(187));
+    }
+    out
+}
+
 fn now_unix() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -495,7 +506,7 @@ async fn library_round_trip_over_http() {
         base,
         Some(knight),
         "shelf=files&name=show.ts&folder=Recordings",
-        b"film bytes".to_vec(),
+        ts_fixture(),
     )
     .await;
     assert_eq!(status, 200, "lift: {answer}");
@@ -503,7 +514,7 @@ async fn library_round_trip_over_http() {
     assert_eq!(answer["stripped"], "not-applicable");
     assert_eq!(
         std::fs::read(files.join("Recordings/show.ts")).expect("lifted"),
-        b"film bytes"
+        ts_fixture()
     );
 
     // Labels ride the entries and feed the search.
