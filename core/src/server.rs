@@ -1152,6 +1152,7 @@ fn is_website_face_path(path: &str) -> bool {
         "/api/v1/door/device-join"
             | "/api/v1/door/device-join/poll"
             | "/api/v1/accounts/me"
+            | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/devices"
             | "/api/v1/accounts/devices/pending"
             | "/api/v1/accounts/devices/approve"
@@ -1355,6 +1356,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/refresh"
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
+            | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/tongue"
             | "/api/v1/accounts/layout"
             | "/api/v1/accounts/pins"
@@ -2588,6 +2590,7 @@ mod tests {
             "/api/v1/accounts/refresh",
             "/api/v1/accounts/logout",
             "/api/v1/accounts/me",
+            "/api/v1/accounts/me/backup",
             "/api/v1/accounts/tongue",
             "/api/v1/accounts/invite",
             "/api/v1/accounts/claim",

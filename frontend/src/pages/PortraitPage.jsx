@@ -6,6 +6,7 @@ import {
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import { usePortraitProfile } from "../hooks/usePortraitProfile";
+import { getMyBackupStatus, backupWords } from "../api/backup";
 import { PIC_ALBUM_READ_CAPABILITY, usePortraitGallery } from "../hooks/usePortraitGallery";
 import "../styles/PortraitPage.css";
 
@@ -128,6 +129,39 @@ function PrivateAlbumsPanel({ gallery, relationships, ownerIdentity }) {
   );
 }
 
+function BackupPanel() {
+  const [status, setStatus] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    getMyBackupStatus()
+      .then((answer) => { if (live) setStatus(answer); })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, []);
+
+  const words = backupWords(status);
+  return (
+    <PortraitPanel icon={FiShield} title="Backup" meta="Automatic — once a day" className="portrait-backup">
+      {failed || status == null ? (
+        <div className="portrait-empty compact"><FiShield /><strong>{failed ? "Backup state unavailable" : "Reading backup state…"}</strong><p>Your Core keeps this standing; reconnect to read it.</p></div>
+      ) : (
+        <>
+          <ul className="portrait-state-list">
+            <li><span>Last run</span><b>{words.last.replace("Last backup: ", "")}</b></li>
+            <li><span>Next run</span><b>{words.next.replace("Next backup: ", "")}</b></li>
+            <li><span>Copied today</span><b>{status.bytes_copied_today ?? 0} bytes</b></li>
+            <li><span>Held copy</span><b>{status.holder_copy_current ? "Current" : status.last_run_at ? "Still catching up" : "None yet"}</b></li>
+          </ul>
+          <p>{words.last}. {words.next}.</p>
+          <small className="portrait-gallery-boundary"><FiLock />Backups run on their own, a little each day. The copy is sealed — the member who holds it cannot read it.</small>
+        </>
+      )}
+    </PortraitPanel>
+  );
+}
+
 export default function PortraitPage() {
   const { data, errors, refresh } = useManorState();
   const { profile, save, savedAt, error: profileError, loading: profileLoading } = usePortraitProfile(data.identity);
@@ -165,6 +199,8 @@ export default function PortraitPage() {
         </PortraitPanel>
 
         <GalleryPanel gallery={gallery} />
+
+        <BackupPanel />
 
         <PrivateAlbumsPanel gallery={gallery} relationships={relationships} ownerIdentity={data.identity?.identity} />
 

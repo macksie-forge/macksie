@@ -97,6 +97,15 @@ const HOLDER_TOKEN_FILE: &str = "backup-holder-token";
 const PAIRINGS_FILE: &str = "backup-pairings.json";
 const HELD_DIR: &str = "held-backups";
 const LAST_RUN_FILE: &str = "backup-last-run.json";
+const SCHEDULE_FILE: &str = "backup-schedule.json";
+
+/// The automatic schedule's cadence: a member's backup is due once
+/// a day by default (`backup_interval_seconds` in core.json can
+/// retune it; the production default stays daily).
+pub const DEFAULT_BACKUP_INTERVAL_SECONDS: u64 = 86_400;
+
+/// How often the backup sweep wakes to ask whether a backup is due.
+pub const BACKUP_SWEEP_SECONDS: u64 = 60;
 
 /// State files that never travel: the MBK itself (it travels only in
 /// wrapped form), the daily ledger (local bookkeeping), the door
@@ -114,6 +123,7 @@ const EXCLUDED_FILES: &[&str] = &[
     "door-credential",
     "macksie-core.sock",
     LAST_RUN_FILE,
+    SCHEDULE_FILE,
 ];
 
 // ---------------------------------------------------------------------------
@@ -202,7 +212,14 @@ fn now_unix() -> u64 {
 
 /// Days since the Unix epoch, as a string key for the daily ledger.
 fn today_key() -> String {
-    format!("{}", now_unix() / 86_400)
+    day_key_for(now_unix())
+}
+
+/// The ledger's day key for an arbitrary moment: days since the
+/// Unix epoch, as a string. The sweep drives runs at explicit
+/// moments, so the day a run belongs to must be the run's own.
+fn day_key_for(now: u64) -> String {
+    format!("{}", now / 86_400)
 }
 
 fn random_bytes<const N: usize>() -> [u8; N] {
@@ -669,14 +686,18 @@ fn verify_envelope_signature(envelope: &SnapshotEnvelope) -> AppResult<()> {
 // ---------------------------------------------------------------------------
 
 fn load_ledger(state: &Path) -> Ledger {
+    load_ledger_at(state, now_unix())
+}
+
+fn load_ledger_at(state: &Path, now: u64) -> Ledger {
     let path = state.join(LEDGER_FILE);
     let mut ledger: Ledger = fs::read_to_string(&path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
-    if ledger.day != today_key() {
+    if ledger.day != day_key_for(now) {
         ledger = Ledger {
-            day: today_key(),
+            day: day_key_for(now),
             sent_bytes: 0,
         };
     }
@@ -856,6 +877,14 @@ pub fn set_holder(base_dir: Option<&Path>, address: &str, token: &str) -> AppRes
 // ---------------------------------------------------------------------------
 
 pub fn run_backup(base_dir: Option<&Path>) -> AppResult<RunReport> {
+    run_backup_at(base_dir, now_unix())
+}
+
+/// One backup run, stamped at `now`: the ledger day, the recorded
+/// last run, and the next due time all belong to that moment, so
+/// the automatic sweep (and its tests) can drive runs at explicit
+/// times while the manual road keeps the wall clock.
+pub fn run_backup_at(base_dir: Option<&Path>, now: u64) -> AppResult<RunReport> {
     let config = load_core_config(base_dir)?;
     if !config.backup_enabled {
         return Err("Member backup is off. Enable it with `member-backup set-holder` (or set backup_enabled in core.json).".to_string());
@@ -871,7 +900,7 @@ pub fn run_backup(base_dir: Option<&Path>) -> AppResult<RunReport> {
     let built = build_snapshot(base_dir, &mbk)?;
     let recovery = load_recovery_envelope(base_dir)?;
 
-    let mut ledger = load_ledger(&state);
+    let mut ledger = load_ledger_at(&state, now);
     let limit = config.backup_daily_limit_bytes;
     let mut sent_bytes: u64 = 0;
     let mut chunks_sent = 0_usize;
@@ -959,7 +988,240 @@ pub fn run_backup(base_dir: Option<&Path>) -> AppResult<RunReport> {
     let text = serde_json::to_string_pretty(&report)
         .map_err(|e| format!("Could not serialize the run report: {e}"))?;
     write_private_file(&state.join(LAST_RUN_FILE), format!("{text}\n"))?;
+    // Every finished run — manual or swept — moves the automatic
+    // schedule: it is the last run, and the next one is due one
+    // interval later. An incomplete run is progress, not failure:
+    // the holder's copy is simply not current yet, and the next
+    // due run resumes where this one stopped (chunks the holder
+    // already has are never resent).
+    let mut schedule = load_schedule(&state);
+    schedule.last_run_at = Some(now);
+    schedule.last_outcome = if report.complete {
+        "complete".to_string()
+    } else {
+        "progressing".to_string()
+    };
+    schedule.last_snapshot_id = Some(report.snapshot_id.clone());
+    schedule.holder_copy_current = report.complete;
+    schedule.daily_limit_bytes = limit;
+    schedule.next_due_at = now + backup_interval_seconds(&config);
+    save_schedule(&state, &schedule)?;
     Ok(report)
+}
+
+/// The automatic cadence for this Core, from config: daily unless
+/// the operator retuned `backup_interval_seconds` (never zero — a
+/// zero interval would spin the sweep).
+fn backup_interval_seconds(config: &crate::config::CoreConfig) -> u64 {
+    if config.backup_interval_seconds == 0 {
+        DEFAULT_BACKUP_INTERVAL_SECONDS
+    } else {
+        config.backup_interval_seconds
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The automatic schedule: per-member state + the sweep
+// ---------------------------------------------------------------------------
+
+/// The automatic backup schedule's standing record for the member
+/// this Core serves, resting beside the world in
+/// `backup-schedule.json` (never backed up itself — it is local
+/// bookkeeping, like the ledger). One Core serves one member's
+/// world, so one record is the per-member state.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupSchedule {
+    /// When the last automatic-or-manual run finished, if any.
+    #[serde(default)]
+    pub last_run_at: Option<u64>,
+    /// The last run's word: "never", "complete", "progressing"
+    /// (the daily cap stopped it; it resumes next run), or
+    /// "failed".
+    #[serde(default = "default_outcome_never")]
+    pub last_outcome: String,
+    /// When the next automatic run is due. Zero means due now —
+    /// a member who has never run is due at the first sweep.
+    #[serde(default)]
+    pub next_due_at: u64,
+    /// The snapshot the last run built, when one stands.
+    #[serde(default)]
+    pub last_snapshot_id: Option<String>,
+    /// Whether the holder's stored copy is the member's whole
+    /// current world (the last run finished whole).
+    #[serde(default)]
+    pub holder_copy_current: bool,
+    /// The daily trickle cap the last run ran under, so the
+    /// member's own status road can speak it without config.
+    #[serde(default)]
+    pub daily_limit_bytes: u64,
+}
+
+fn default_outcome_never() -> String {
+    "never".to_string()
+}
+
+impl Default for BackupSchedule {
+    fn default() -> Self {
+        BackupSchedule {
+            last_run_at: None,
+            last_outcome: default_outcome_never(),
+            next_due_at: 0,
+            last_snapshot_id: None,
+            holder_copy_current: false,
+            daily_limit_bytes: DEFAULT_DAILY_LIMIT_BYTES,
+        }
+    }
+}
+
+fn load_schedule(state: &Path) -> BackupSchedule {
+    fs::read_to_string(state.join(SCHEDULE_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_schedule(state: &Path, schedule: &BackupSchedule) -> AppResult<()> {
+    let text = serde_json::to_string_pretty(schedule)
+        .map_err(|e| format!("Could not serialize the backup schedule: {e}"))?;
+    write_private_file(&state.join(SCHEDULE_FILE), format!("{text}\n"))
+}
+
+/// The member's own backup standing, as their status road speaks
+/// it: when the last run landed, what it said, when the next run
+/// is due, how many bytes have trickled out today against the
+/// daily cap, and whether the holder's copy is current. It names
+/// no one else and carries no key material — counts and times
+/// only.
+#[derive(Debug, Clone, Serialize)]
+pub struct BackupStatus {
+    pub member: String,
+    pub enabled: bool,
+    pub last_run_at: Option<u64>,
+    pub last_outcome: String,
+    pub next_due_at: u64,
+    pub bytes_copied_today: u64,
+    pub daily_limit_bytes: u64,
+    pub holder_copy_current: bool,
+    pub last_snapshot_id: Option<String>,
+}
+
+/// The status of the member this Core serves, read at `now`.
+pub fn backup_status(base_dir: Option<&Path>, now: u64) -> AppResult<BackupStatus> {
+    let config = load_core_config(base_dir)?;
+    let state = state_dir(base_dir)?;
+    let schedule = load_schedule(&state);
+    let ledger = load_ledger_at(&state, now);
+    let member = member_name(base_dir).unwrap_or_default();
+    // A world whose last recorded run finished whole, with no
+    // later run recorded against it, stands current even before
+    // the first schedule file exists (pre-sweep manual runs).
+    let holder_copy_current = schedule.holder_copy_current
+        || (schedule.last_run_at.is_none() && last_run_complete(&state));
+    Ok(BackupStatus {
+        member,
+        enabled: config.backup_enabled,
+        last_run_at: schedule.last_run_at,
+        last_outcome: schedule.last_outcome.clone(),
+        next_due_at: schedule.next_due_at,
+        bytes_copied_today: ledger.sent_bytes,
+        daily_limit_bytes: config.backup_daily_limit_bytes,
+        holder_copy_current,
+        last_snapshot_id: schedule.last_snapshot_id.clone(),
+    })
+}
+
+fn last_run_complete(state: &Path) -> bool {
+    fs::read_to_string(state.join(LAST_RUN_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|note| note.get("complete").and_then(|v| v.as_bool()))
+        .unwrap_or(false)
+}
+
+/// One pass of the automatic backup sweep, at `now`: if this
+/// Core's member backup is set up (enabled, key made, holder
+/// paired) and a run is due, run it — no member action involved.
+/// Returns the run's report when a run happened, `None` when the
+/// pass had nothing to do (not configured, or not due yet). A run
+/// the daily cap cuts short is a report with `complete: false`,
+/// not an error: it resumes at the next due pass, and the ledger
+/// resets with the new day, so a world bigger than a day's trickle
+/// still lands whole over successive days.
+pub fn backup_sweep_pass(base_dir: Option<&Path>, now: u64) -> AppResult<Option<RunReport>> {
+    let config = load_core_config(base_dir)?;
+    if !config.backup_enabled {
+        return Ok(None);
+    }
+    if load_mbk(base_dir)?.is_none() || holder_token(base_dir).is_err() {
+        // Not set up yet: the sweep sleeps until the member's
+        // one-time setup + pairing exist. Nothing is invented.
+        return Ok(None);
+    }
+    let state = state_dir(base_dir)?;
+    let schedule = load_schedule(&state);
+    if schedule.last_run_at.is_some() && now < schedule.next_due_at {
+        return Ok(None);
+    }
+    match run_backup_at(base_dir, now) {
+        Ok(report) => Ok(Some(report)),
+        Err(error) => {
+            // A failed run is recorded as failed and retried at
+            // the next due time — never silently, never in a spin.
+            let mut schedule = load_schedule(&state);
+            schedule.last_run_at = Some(now);
+            schedule.last_outcome = "failed".to_string();
+            schedule.holder_copy_current = false;
+            schedule.next_due_at = now + backup_interval_seconds(&config);
+            let _ = save_schedule(&state, &schedule);
+            Err(error)
+        }
+    }
+}
+
+/// The automatic backup sweep, spawned at boot beside the
+/// planner's reminder sweep (the Core's established periodic-work
+/// pattern): a tokio interval that asks, every
+/// [`BACKUP_SWEEP_SECONDS`], whether this member's backup is due,
+/// and runs it in a blocking task when it is (a run is plain
+/// file + socket work). When member backup is not enabled in
+/// config the sweep is not spawned at all.
+pub(crate) fn spawn_backup_sweep(base_dir: Option<PathBuf>) {
+    let config = match load_core_config(base_dir.as_deref()) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("backup: the sweep could not read config and sleeps: {error}");
+            return;
+        }
+    };
+    if !config.backup_enabled {
+        println!("backup: member backup is off — the automatic sweep sleeps");
+        return;
+    }
+    println!(
+        "backup: the automatic sweep wakes every {BACKUP_SWEEP_SECONDS}s; a run is due every {}s",
+        backup_interval_seconds(&config)
+    );
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(BACKUP_SWEEP_SECONDS));
+        loop {
+            ticker.tick().await;
+            let dir = base_dir.clone();
+            let now = now_unix();
+            let outcome =
+                tokio::task::spawn_blocking(move || backup_sweep_pass(dir.as_deref(), now)).await;
+            match outcome {
+                Ok(Ok(Some(report))) => println!(
+                    "backup: automatic run {} — {} chunks sent, complete: {}",
+                    report.snapshot_id, report.chunks_sent, report.complete
+                ),
+                Ok(Ok(None)) => {}
+                Ok(Err(error)) => {
+                    eprintln!("backup: the automatic run failed and retries when next due: {error}")
+                }
+                Err(error) => eprintln!("backup: the sweep task failed: {error}"),
+            }
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------

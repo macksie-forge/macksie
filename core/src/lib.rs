@@ -412,6 +412,12 @@ async fn start_inner(
     // server it spawns nothing (see planner::spawn_reminder_sweep).
     planner::spawn_reminder_sweep(bound.state());
 
+    // The automatic backup sweep answers to the backup config
+    // alone: with member backup off it spawns nothing; with it
+    // on, this member's backup runs itself when due, bounded by
+    // the daily trickle (see member_backup::spawn_backup_sweep).
+    member_backup::spawn_backup_sweep(Some(state_dir_path.clone()));
+
     // The vanishing sweep answers to the Talk stores alone:
     // a fuse lit is a promise kept on the minute, whether or
     // not any reader comes (see messages::spawn_vanish_sweep).

@@ -3747,23 +3747,82 @@ impl AccountsStore {
                     .map(|(member, _)| member.clone()),
             )
         };
-        let last_run = self
-            .path
-            .parent()
-            .map(|dir| dir.join("backup-last-run.json"))
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .map(|note| {
-                serde_json::json!({
-                    "snapshot_id": note.get("snapshot_id").cloned().unwrap_or(serde_json::Value::Null),
-                    "complete": note.get("complete").cloned().unwrap_or(serde_json::json!(false)),
-                    "files": note.get("files").cloned().unwrap_or(serde_json::json!(0)),
-                })
-            });
+        let dir = self.path.parent().map(|dir| dir.to_path_buf());
+        let read_note = |name: &str| {
+            dir.as_ref()
+                .map(|dir| dir.join(name))
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        };
+        // The schedule standing belongs to the one member whose
+        // world this Core serves (`backup_member_name` in
+        // core.json, when set): any other signed-in member reads
+        // their own jewel (who holds for whom) but never this
+        // member's run standing.
+        let world_member = read_note("core.json")
+            .and_then(|config| {
+                config
+                    .get("backup_member_name")
+                    .and_then(|value| value.as_str())
+                    .map(|value| value.trim().to_lowercase())
+            })
+            .filter(|value| !value.is_empty());
+        let is_world_member = world_member
+            .as_deref()
+            .map(|member| member == name)
+            .unwrap_or(true);
+        let last_run = if is_world_member {
+            read_note("backup-last-run.json")
+        } else {
+            None
+        }
+        .map(|note| {
+            serde_json::json!({
+                "snapshot_id": note.get("snapshot_id").cloned().unwrap_or(serde_json::Value::Null),
+                "complete": note.get("complete").cloned().unwrap_or(serde_json::json!(false)),
+                "files": note.get("files").cloned().unwrap_or(serde_json::json!(0)),
+            })
+        });
+        // The automatic schedule's standing, read from the same
+        // state dir: when the last run landed, when the next is
+        // due, whether the holder's copy is current, and how many
+        // bytes have trickled out today (the ledger counts only
+        // its own day; any other day reads as zero).
+        let schedule = if is_world_member {
+            read_note("backup-schedule.json")
+        } else {
+            None
+        };
+        let now_seconds = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let bytes_copied_today = if !is_world_member {
+            0
+        } else {
+            read_note("backup-ledger.json")
+            .filter(|ledger| {
+                ledger.get("day").and_then(|day| day.as_str())
+                    == Some(format!("{}", now_seconds / 86_400).as_str())
+            })
+            .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
+            .unwrap_or(0)
+        };
+        let schedule_field = |key: &str| {
+            schedule
+                .as_ref()
+                .and_then(|note| note.get(key).cloned())
+                .unwrap_or(serde_json::Value::Null)
+        };
         serde_json::json!({
             "held_by": held_by,
             "holds_for": holds_for,
             "last_run": last_run,
+            "last_run_at": schedule_field("last_run_at"),
+            "last_outcome": schedule_field("last_outcome"),
+            "next_run_at": schedule_field("next_due_at"),
+            "bytes_copied_today": bytes_copied_today,
+            "holder_copy_current": schedule_field("holder_copy_current"),
         })
     }
 

@@ -156,6 +156,13 @@ pub struct CoreConfig {
     #[serde(default)]
     pub backup_member_name: Option<String>,
 
+    /// The automatic backup schedule's cadence: how often the
+    /// Core's sweep runs this member's backup on its own. Daily
+    /// by default — the founder's trickle design assumes a day
+    /// between runs.
+    #[serde(default = "default_backup_interval_seconds")]
+    pub backup_interval_seconds: u64,
+
     /// Push/wake (the second wake channel of RESEARCH-REFRESH
     /// §1.4): base URL of the self-hosted ntfy this Core knocks on
     /// whenever a Talk message lands, so the recipient's phone —
@@ -375,6 +382,10 @@ fn default_mesh_announce_port() -> u16 {
     crate::mesh::MESH_ANNOUNCE_PORT
 }
 
+fn default_backup_interval_seconds() -> u64 {
+    crate::member_backup::DEFAULT_BACKUP_INTERVAL_SECONDS
+}
+
 fn default_backup_daily_limit_bytes() -> u64 {
     crate::member_backup::DEFAULT_DAILY_LIMIT_BYTES
 }
@@ -416,6 +427,7 @@ impl Default for CoreConfig {
             backup_holder_port: default_backup_holder_port(),
             backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
             backup_member_name: None,
+            backup_interval_seconds: default_backup_interval_seconds(),
             wake_base_url: None,
             turn_host: None,
             turn_port: default_turn_port(),
