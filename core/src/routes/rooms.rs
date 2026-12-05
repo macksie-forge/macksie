@@ -425,11 +425,38 @@ async fn post_line(
     let member = session_member(&state, &headers, now)?;
     require_not_family(&state, &member)?;
     require_unfrozen(&state, &member)?;
-    room_of(&state, &topic_id)?;
+    let room = room_of(&state, &topic_id)?;
     let message = state
         .chatrooms
         .post(&topic_id, &member, &request.body, now)
         .map_err(bad_request)?;
+    // The notifications (run #8): the line is stored, so every
+    // member standing in the room — the presence roster is the
+    // room's honest participant list: join/heartbeat keeps a name
+    // standing, silence and the sweep let it go — except the
+    // poster gets exactly one entry naming the room and the
+    // poster, never the line's body. Members not standing in the
+    // room at post time get none: presence is the roster, and no
+    // wider one is invented. push_once keys each entry to this
+    // stored line's id, so a retry cannot double-notify.
+    // Best-effort per recipient: a failed notification must
+    // never fail the post.
+    let mut notified: Vec<String> = Vec::new();
+    for held in state.chatrooms.presence(&topic_id) {
+        if held.member == member || notified.contains(&held.member) {
+            continue;
+        }
+        notified.push(held.member.clone());
+        let _ = state.notifications.push_once(
+            &held.member,
+            "room".to_string(),
+            member.clone(),
+            format!("New post in {} from {member}", room.name),
+            json!({ "topic_id": topic_id, "line_id": message.id.to_string() }),
+            now,
+            &format!("room:{topic_id}:{}", message.id),
+        );
+    }
     Ok(Json(json!({
         "id": message.id,
         "author": message.author,

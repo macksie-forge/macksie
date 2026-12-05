@@ -219,6 +219,26 @@ async fn send_message(
         // deliberately not fatal.
         let _ = state.talk_media.mark_attached(&attachment.id, message.id);
     }
+    // The notification (run #8): the words are stored, so the
+    // recipient gets exactly one entry naming the sender — never
+    // the message body, in the summary or the payload. push_once
+    // keys the entry to this stored message's id, so a retry of
+    // the same send cannot double-notify; a distinct message has
+    // a distinct id and notifies once itself. Best-effort, like
+    // the planner reminder producer: a failed notification must
+    // never fail the send, so the result is deliberately dropped.
+    // A member writing to themselves is not notified.
+    if from != to {
+        let _ = state.notifications.push_once(
+            &to,
+            "talk".to_string(),
+            from.clone(),
+            format!("New message from {from}"),
+            json!({ "with": from, "message_id": message.id.to_string() }),
+            now,
+            &format!("talk:{}", message.id),
+        );
+    }
     // The wake: the words are stored, so now knock on the
     // recipient's ntfy topic and let their phone come and fetch
     // them. Spawned and forgotten on purpose — a slow or dead
