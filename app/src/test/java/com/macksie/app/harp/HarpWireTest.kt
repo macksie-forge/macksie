@@ -411,4 +411,66 @@ class HarpWireTest {
         assertNull(HarpLogic.vaultFileId("https://example.com/song.mp3"))
         assertNull(HarpLogic.vaultFileId("vault/"))
     }
+
+    // -- Run #9, Lane C: episode lists for created shows, and art --
+
+    @Test
+    fun createdEpisodeListParsesTheCoresShape() {
+        val episodes = HarpCreatedEpisode.parseList(
+            JSONArray(
+                """
+                [{"episode_id":"e1","show_id":"s1","title":"First Words",
+                  "description":"hello","audio_file_id":"f1",
+                  "audio_content_type":"audio/mpeg","size_bytes":12345,
+                  "duration_seconds":600,"published_at_unix":1800000000},
+                 {"episode_id":"e2","show_id":"s1","title":"Second Words",
+                  "description":"","audio_file_id":"f2",
+                  "audio_content_type":"audio/ogg","size_bytes":222,
+                  "duration_seconds":30,"published_at_unix":1800000100}]
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(2, episodes.size)
+        assertEquals("e1", episodes[0].episodeId)
+        assertEquals("Second Words", episodes[1].title)
+        assertEquals("f2", episodes[1].audioFileId)
+    }
+
+    @Test
+    fun createdEpisodeKeyAndAudioRoadAreTheCoresOwn() {
+        assertEquals("own:s1:e1", HarpLogic.createdEpisodeKey("s1", "e1"))
+        assertEquals(
+            "/api/v1/harp/shows/s1/episodes/e1/audio",
+            HarpLogic.showEpisodeAudioPath("s1", "e1"),
+        )
+        // A created episode's key never collides with a Podcast
+        // Index episode's key for the same numbers.
+        assertEquals("pi:1:2", HarpLogic.episodeKey(1, 2))
+        assertFalse(HarpLogic.createdEpisodeKey("1", "2") == HarpLogic.episodeKey(1, 2))
+    }
+
+    @Test
+    fun episodeArtParsesAndFallsBackToTheShowsArt() {
+        val withArt = HarpEpisode.parse(
+            JSONObject(
+                """
+                {"id":9,"title":"Artful","description":"","enclosureUrl":"https://x.test/a.mp3",
+                 "datePublished":1800000000,"duration":60,"image":"https://x.test/ep.png"}
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("https://x.test/ep.png", withArt.image)
+        val bare = HarpEpisode.parse(
+            JSONObject(
+                """
+                {"id":10,"title":"Bare","description":"","enclosureUrl":"https://x.test/b.mp3",
+                 "datePublished":1800000000,"duration":60}
+                """.trimIndent(),
+            ),
+        )
+        assertNull(bare.image)
+        assertEquals("https://x.test/ep.png", HarpLogic.episodeArtwork(withArt, "https://x.test/show.png"))
+        assertEquals("https://x.test/show.png", HarpLogic.episodeArtwork(bare, "https://x.test/show.png"))
+        assertNull(HarpLogic.episodeArtwork(bare, null))
+    }
 }

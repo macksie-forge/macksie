@@ -4,6 +4,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,8 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.macksie.app.harp.HarpCreatedEpisode
 import com.macksie.app.harp.HarpCreatedShow
 import com.macksie.app.harp.HarpDownload
 import com.macksie.app.harp.HarpEpisode
@@ -104,6 +109,8 @@ fun HarpScreen(
     var editTrackTitle by remember { mutableStateOf("") }
     var chosenPlaylistId by remember { mutableStateOf<String?>(null) }
     var myShows by remember { mutableStateOf<List<HarpCreatedShow>>(emptyList()) }
+    var createdEpisodes by remember { mutableStateOf<Map<String, List<HarpCreatedEpisode>>>(emptyMap()) }
+    var episodesOpenFor by remember { mutableStateOf<String?>(null) }
     var showTitle by remember { mutableStateOf("") }
     var showAuthor by remember { mutableStateOf("") }
     var showDescription by remember { mutableStateOf("") }
@@ -249,6 +256,7 @@ fun HarpScreen(
         ) { Text("DISCOVER") }
         feeds.forEach { feed ->
             Spacer(Modifier.height(8.dp))
+            HarpArtwork(repository, feed.image, feed.title)
             OutlinedButton(
                 onClick = {
                     selected = feed
@@ -266,6 +274,7 @@ fun HarpScreen(
         val feed = selected
         if (feed != null) {
             Spacer(Modifier.height(16.dp))
+            HarpArtwork(repository, feed.image, feed.title)
             Text(feed.title, style = MaterialTheme.typography.titleMedium)
             if (savedShows.any { it.feedId == feed.id }) {
                 OutlinedButton(onClick = {
@@ -286,6 +295,7 @@ fun HarpScreen(
             }
             episodes.forEach { episode ->
                 Spacer(Modifier.height(8.dp))
+                HarpArtwork(repository, HarpLogic.episodeArtwork(episode, feed.image), episode.title)
                 Text(episode.title, style = MaterialTheme.typography.bodyLarge)
                 Row {
                     Button(onClick = { playPodcast(feed, episode) }) { Text("PLAY") }
@@ -337,6 +347,7 @@ fun HarpScreen(
             Text("YOUR PODCAST LIBRARY", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             savedShows.forEach { show ->
                 Spacer(Modifier.height(8.dp))
+                HarpArtwork(repository, show.image, show.title)
                 Text(show.title, style = MaterialTheme.typography.bodyLarge)
                 Row {
                     OutlinedButton(onClick = {
@@ -480,6 +491,61 @@ fun HarpScreen(
                 "Feed: ${repository.showFeedUrl(show.showId)}",
                 style = MaterialTheme.typography.bodySmall,
             )
+            HarpArtwork(repository, repository.createdShowArtworkUrl(show), show.title)
+            if (episodesOpenFor != show.showId) {
+                OutlinedButton(onClick = {
+                    episodesOpenFor = show.showId
+                    scope.launch {
+                        runCatching { repository.createdEpisodes(show.showId) }
+                            .onSuccess { createdEpisodes = createdEpisodes + (show.showId to it) }
+                            .onFailure { notice = it.message ?: "Episodes did not answer." }
+                    }
+                }) { Text("EPISODES") }
+            } else {
+                val ownEpisodes = createdEpisodes[show.showId] ?: emptyList()
+                if (ownEpisodes.isEmpty()) {
+                    Text(
+                        "No episodes stand in this show yet. Add the first one below.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                ownEpisodes.forEach { episode ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(episode.title, style = MaterialTheme.typography.bodyLarge)
+                    if (episode.description.isNotBlank()) {
+                        Text(episode.description, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row {
+                        Button(onClick = {
+                            playingKey = HarpLogic.createdEpisodeKey(show.showId, episode.episodeId)
+                            playingTitle = episode.title
+                            playerHost.play(
+                                repository.createdEpisodeAudioUrl(show.showId, episode.episodeId),
+                                episode.title,
+                                show.title,
+                                PlayerHost.Kind.AUDIO,
+                                live = false,
+                            )
+                        }) { Text("PLAY") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                runCatching { repository.startCreatedDownload(show, episode) }
+                                    .onSuccess {
+                                        refreshLibrary()
+                                        notice = "Download started. Its progress stands in your downloads below."
+                                    }
+                                    .onFailure { error ->
+                                        notice = if (HarpLogic.isTrickleCapMessage(error.message)) {
+                                            HarpLogic.TRICKLE_CAP_WORDS
+                                        } else {
+                                            error.message ?: "That download could not start."
+                                        }
+                                    }
+                            }
+                        }) { Text("DOWNLOAD") }
+                    }
+                }
+            }
             if (episodeShowId != show.showId) {
                 OutlinedButton(onClick = {
                     episodeShowId = show.showId
@@ -794,4 +860,24 @@ private fun pickedAudioOf(context: android.content.Context, uri: Uri): PickedAud
         }
     }.getOrDefault(0L)
     return PickedAudio(uri, name, size, resolver.getType(uri), duration)
+}
+
+/** A show's or episode's art (Run #9, Lane C), where the data
+ *  carries it: the Podcast Index art a feed or episode names, a
+ *  saved show's image, or a created show's Vault artwork. Loaded
+ *  through the repository (Core art rides with the session, web
+ *  art is fetched plainly); when nothing decodes, nothing stands —
+ *  the title alone carries the row, as before. */
+@Composable
+private fun HarpArtwork(repository: HarpRepository, url: String?, contentDescription: String) {
+    if (url.isNullOrBlank()) return
+    var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(url) { bitmap = repository.artworkBitmap(url) }
+    val image = bitmap ?: return
+    Image(
+        bitmap = image.asImageBitmap(),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(56.dp),
+    )
 }

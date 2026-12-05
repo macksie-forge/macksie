@@ -221,6 +221,46 @@ class IvyWireTest {
         assertEquals(1, creator.page.items.size)
     }
 
+    // -- Run #9, Lane C: the held-comment owner's release valve --
+
+    @Test
+    fun heldRoadsAreTheCoresOwnRoads() {
+        assertEquals(
+            "/api/v1/ivy/videos/v1/comments/held",
+            IvyHeld.heldCommentsPath("v1"),
+        )
+        assertEquals(
+            "/api/v1/ivy/videos/v1/comments/c1/place",
+            IvyHeld.placeHeldCommentPath("v1", "c1"),
+        )
+        assertTrue(IvyHeld.placeBody(true).getBoolean("place"))
+        assertFalse(IvyHeld.placeBody(false).getBoolean("place"))
+    }
+
+    @Test
+    fun heldValveStandsOnlyOnTheOwnersOwnClip() {
+        val clip = IvyClip.parse(clipJson("v1", 10))
+        assertTrue(IvyHeld.canReview(clip, clip.authorIdentity))
+        assertFalse(IvyHeld.canReview(clip, "someone-else.macksie.local"))
+        assertFalse(IvyHeld.canReview(clip, null))
+        assertFalse(IvyHeld.canReview(clip, ""))
+    }
+
+    @Test
+    fun heldOnlyKeepsTheHeldWordsInOrder() {
+        fun comment(id: String, held: Boolean) = IvyComment(
+            commentId = id,
+            videoId = "v1",
+            parentCommentId = null,
+            body = "words $id",
+            authorIdentity = "masked",
+            createdAtUnix = 20,
+            held = held,
+        )
+        val all = listOf(comment("a", true), comment("b", false), comment("c", true))
+        assertEquals(listOf("a", "c"), IvyHeld.heldOnly(all).map { it.commentId })
+    }
+
     @Test
     fun feedKindsSpeakFollowingFirst() {
         assertEquals(listOf("Following", "Latest"), IvyFeedKind.entries.map { it.label })

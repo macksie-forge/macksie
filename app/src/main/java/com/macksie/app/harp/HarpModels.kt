@@ -169,7 +169,11 @@ data class HarpFeed(
     }
 }
 
-/** A Podcast Index episode, as the Core's episodes road returns it. */
+/** A Podcast Index episode, as the Core's episodes road returns it.
+ *  The Core's episode shape carries the episode's own art in
+ *  `image` when the publisher gave it one (core/src/routes/harp.rs,
+ *  PodcastIndexEpisode.image) — null when it did not, and the show's
+ *  art then stands in (HarpLogic.episodeArtwork). */
 data class HarpEpisode(
     val id: Long,
     val title: String,
@@ -177,6 +181,7 @@ data class HarpEpisode(
     val enclosureUrl: String,
     val datePublished: Long,
     val durationSeconds: Long,
+    val image: String? = null,
 ) {
     companion object {
         fun parse(json: JSONObject): HarpEpisode = HarpEpisode(
@@ -186,6 +191,10 @@ data class HarpEpisode(
             enclosureUrl = json.optString("enclosureUrl"),
             datePublished = json.optLong("datePublished"),
             durationSeconds = json.optLong("duration"),
+            image = listOf("image", "feedImage")
+                .firstNotNullOfOrNull { key ->
+                    if (json.isNull(key)) null else json.optString(key).takeIf { it.isNotBlank() }
+                },
         )
 
         fun parseList(array: JSONArray): List<HarpEpisode> =
@@ -256,6 +265,9 @@ data class HarpCreatedEpisode(
             durationSeconds = json.optLong("duration_seconds"),
             publishedAtUnix = json.optLong("published_at_unix"),
         )
+
+        fun parseList(array: JSONArray): List<HarpCreatedEpisode> =
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { parse(it) }
     }
 }
 

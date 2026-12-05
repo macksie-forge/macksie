@@ -1,6 +1,7 @@
 package com.macksie.app.ivy
 
 import org.json.JSONObject
+import java.net.URLEncoder
 
 /**
  * Ivy on the phone (Run #3, Lane 1b): the pure shape of the Core's
@@ -372,4 +373,31 @@ object IvyUpload {
     /** The publish road's body: the attestation, spoken at publish. */
     fun publishBody(rightsAttested: Boolean): JSONObject =
         JSONObject().put("rights_attested", rightsAttested)
+}
+
+/** Held comments and the owner's release valve (Run #9, Lane C):
+ *  the roads the Core grew for the clip's owner, and the one rule
+ *  the face follows — the valve stands only on your own clips.
+ *  The Core enforces the same rule: another member's held list
+ *  answers 404, exactly like a clip that does not exist. */
+object IvyHeld {
+    fun heldCommentsPath(videoId: String): String =
+        "/api/v1/ivy/videos/${URLEncoder.encode(videoId, "UTF-8")}/comments/held"
+
+    fun placeHeldCommentPath(videoId: String, commentId: String): String =
+        "/api/v1/ivy/videos/${URLEncoder.encode(videoId, "UTF-8")}/comments/" +
+            "${URLEncoder.encode(commentId, "UTF-8")}/place"
+
+    /** The place road's body, the held video road's own shape:
+     *  place publishes the comment; refusing removes it. */
+    fun placeBody(place: Boolean): JSONObject = JSONObject().put("place", place)
+
+    /** The valve stands only where the signed-in member owns the
+     *  clip — the screen asks before it ever calls the road. */
+    fun canReview(clip: IvyClip, ownName: String?): Boolean =
+        !ownName.isNullOrBlank() && clip.authorIdentity == ownName
+
+    /** The held words out of a comment list, in the order spoken. */
+    fun heldOnly(comments: List<IvyComment>): List<IvyComment> =
+        comments.filter { it.held }
 }

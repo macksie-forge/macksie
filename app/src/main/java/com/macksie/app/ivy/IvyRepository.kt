@@ -73,6 +73,26 @@ class IvyRepository(
             .map { IvyComment.parse(it) }
     }
 
+    /** The held comments on one of the member's own clips (Run
+     *  #9, Lane C). The Core answers 404 for a clip that is not the
+     *  member's own, exactly as for a clip that does not exist —
+     *  that refusal arrives here in the Core's own words. */
+    suspend fun heldComments(videoId: String): List<IvyComment> {
+        val body = request("GET", IvyHeld.heldCommentsPath(videoId), null)
+        val array = org.json.JSONArray(body)
+        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+            .map { IvyComment.parse(it) }
+    }
+
+    /** Place a held comment on the member's own clip (publishes
+     *  it for every reader), or refuse it (removes it whole). */
+    suspend fun placeHeldComment(videoId: String, commentId: String, place: Boolean): IvyComment {
+        val path = IvyHeld.placeHeldCommentPath(videoId, commentId)
+        return IvyComment.parse(
+            JSONObject(request("POST", path, IvyHeld.placeBody(place).toString())),
+        )
+    }
+
     suspend fun postComment(videoId: String, text: String): IvyComment {
         val payload = JSONObject().put("body", text.trim()).toString()
         val path = "/api/v1/ivy/videos/${URLEncoder.encode(videoId, "UTF-8")}/comments"
