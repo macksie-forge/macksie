@@ -1123,6 +1123,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::harp::router(state.clone()))
         .merge(routes::treasury::router(state.clone()))
         .merge(routes::patronage::router(state.clone()))
+        .merge(routes::vault::router(state.clone()))
         .merge(routes::herald::router(state.clone()))
         .merge(routes::sanctuary::router(state.clone()))
         .merge(routes::sentinel::router(state.clone()))
@@ -1520,6 +1521,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/work/records"
             | "/api/v1/work/mine"
             | "/api/v1/papers"
+            | "/api/v1/vault/shared-with-me"
             | "/api/v1/papers/agreements"
             | "/api/v1/houses"
             | "/api/v1/ledger"
@@ -1585,6 +1587,8 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/lives/")
         || path.starts_with("/api/v1/work/")
         || path.starts_with("/api/v1/papers/")
+        || path.starts_with("/api/v1/vault/files/")
+        || path.starts_with("/api/v1/vault/shared-with-me/")
         || path.starts_with("/api/v1/houses/")
         || path.starts_with("/api/v1/family/reports/")
         || path.starts_with("/api/v1/planner/lists/")
@@ -1734,6 +1738,16 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   paper id is part of them — everything under that prefix
 ///   still lands in the papers handlers and still needs a
 ///   member session.
+/// - `/api/v1/vault/shared-with-me`, and the roads under
+///   `/api/v1/vault/files/` and `/api/v1/vault/shared-with-me/`
+///   — the Vault sharing roads: every handler resolves the
+///   member from the accounts access token and acts only as
+///   that member (see `routes::vault`), so these routes carry
+///   their own credential too. The list path is exact; the
+///   share and open roads ride the two prefixes because the
+///   file id (and, on revoke, the share id) is part of them —
+///   everything under those prefixes still lands in the vault
+///   handlers and still needs a member session.
 /// token, except the auth-exempt page/health routes. Fail closed: a missing
 /// or wrong token is a 401, never a pass-through. A short sliding window of
 /// failures also trips a 429 to slow down any local brute-forcer.
@@ -4890,5 +4904,326 @@ mod tests {
 
         handle.abort();
     }
+
+    /// Vault sharing, end to end over HTTP (run 9, lane G): the
+    /// owner (the member named by this Core's identity) shares
+    /// one private, encrypted Vault item with a named member;
+    /// that member lists it under "shared with me" and opens it
+    /// through their own recipient-wrapped key; a member with no
+    /// share gets exactly the nonexistent-id answer — same
+    /// status, same body — for the real id; the owner takes the
+    /// share back and the opening road closes; and sharing never
+    /// changes the item's visibility (it stays Private, so the
+    /// public surfaces never see it).
+    #[tokio::test]
+    async fn vault_sharing_end_to_end_over_http() {
+        let state = test_state_for("knight.macksie.com", None);
+        // Production attaches the vault key index at startup
+        // (lib.rs); the harness builds the store first, so attach
+        // it here the same way before anything is saved.
+        let key_index = Arc::new(
+            crate::vault_key_index::VaultKeyIndex::load_or_create(
+                std::env::temp_dir().join(format!(
+                    "macksie-vault-keys-test-{}.json",
+                    Uuid::new_v4()
+                )),
+            )
+            .expect("vault key index"),
+        );
+        state.files.set_key_index(key_index);
+
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        let activate = |name: &str| -> String {
+            state
+                .accounts
+                .seed_account(name, now)
+                .expect("seed account");
+            let code = state
+                .accounts
+                .issue_code(name, now)
+                .expect("issue code");
+            let ticket = state
+                .accounts
+                .begin_activation(name, &code, now)
+                .expect("begin activation");
+            state
+                .accounts
+                .complete_activation(
+                    &ticket,
+                    "a long and winding passphrase",
+                    &format!("{name}@example.com"),
+                    DEVICE_SPKI,
+                    None,
+                    now,
+                )
+                .expect("complete activation")
+                .access_token
+        };
+        let knight = activate("knight");
+        let dame = activate("dame");
+        let scarlett = activate("scarlett");
+
+        // One private item in the owner's Vault, encrypted at
+        // rest because the key index is attached.
+        let plaintext: &[u8] = b"the north field floods in march";
+        let saved = state
+            .files
+            .save(
+                "field-notes.txt".to_string(),
+                "text/plain".to_string(),
+                plaintext,
+                None,
+                Visibility::Private,
+                state.device.device_id.to_string(),
+            )
+            .expect("save vault item");
+        assert!(saved.is_encrypted, "private items encrypt at rest");
+        let file_id = saved.file_id.clone();
+
+        let (address, handle) = spawn_node(state.clone()).await;
+        let http = reqwest::Client::new();
+        let share_url = format!("{address}/api/v1/vault/files/{file_id}/share");
+        let shares_url = format!("{address}/api/v1/vault/files/{file_id}/shares");
+        let mine_url = format!("{address}/api/v1/vault/shared-with-me");
+        let open_url = format!("{address}/api/v1/vault/shared-with-me/{file_id}");
+
+        // No token at all: the door does not answer.
+        let anonymous = http
+            .post(&share_url)
+            .json(&serde_json::json!({ "recipient": "dame" }))
+            .send()
+            .await
+            .expect("anonymous share request");
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+        // A non-owner cannot share: the answer is the
+        // nonexistent-item answer, so the road never confirms
+        // the item exists to anyone but its owner.
+        let not_owner = http
+            .post(&share_url)
+            .bearer_auth(&dame)
+            .json(&serde_json::json!({ "recipient": "scarlett" }))
+            .send()
+            .await
+            .expect("non-owner share request");
+        assert_eq!(not_owner.status(), StatusCode::NOT_FOUND);
+        let no_such_body = not_owner.text().await.expect("no-such body");
+        assert!(no_such_body.contains("No such vault item."));
+
+        // The owner sharing a made-up item gets the same answer.
+        let ghost_item = http
+            .post(format!(
+                "{address}/api/v1/vault/files/{}/share",
+                Uuid::new_v4()
+            ))
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "recipient": "dame" }))
+            .send()
+            .await
+            .expect("ghost item share request");
+        assert_eq!(ghost_item.status(), StatusCode::NOT_FOUND);
+        assert_eq!(ghost_item.text().await.expect("ghost body"), no_such_body);
+
+        // Sharing with a name that has no account is refused in
+        // plain words.
+        let ghost_member = http
+            .post(&share_url)
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "recipient": "ghost" }))
+            .send()
+            .await
+            .expect("ghost member share request");
+        assert_eq!(ghost_member.status(), StatusCode::BAD_REQUEST);
+
+        // The owner shares the item with dame.
+        let shared = http
+            .post(&share_url)
+            .bearer_auth(&knight)
+            .json(&serde_json::json!({ "recipient": "dame" }))
+            .send()
+            .await
+            .expect("share request");
+        assert_eq!(shared.status(), StatusCode::OK);
+        let share: serde_json::Value = shared.json().await.expect("share JSON");
+        assert_eq!(share["file_id"], file_id);
+        assert_eq!(share["recipient"], "dame");
+        let share_id = share["share_id"]
+            .as_str()
+            .expect("share id")
+            .to_string();
+
+        // The owner sees the share on the item.
+        let listed = http
+            .get(&shares_url)
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("list shares request");
+        assert_eq!(listed.status(), StatusCode::OK);
+        let listed: serde_json::Value = listed.json().await.expect("shares JSON");
+        assert_eq!(listed["shares"].as_array().map(Vec::len), Some(1));
+        assert_eq!(listed["shares"][0]["share_id"], share_id);
+        assert_eq!(listed["shares"][0]["recipient"], "dame");
+
+        // A non-owner cannot list the shares either.
+        let listed_by_other = http
+            .get(&shares_url)
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("non-owner list shares request");
+        assert_eq!(listed_by_other.status(), StatusCode::NOT_FOUND);
+
+        // Dame's "shared with me" names the item; scarlett's is
+        // empty — sharing changed nobody else's view.
+        let mine = http
+            .get(&mine_url)
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("shared with me request");
+        assert_eq!(mine.status(), StatusCode::OK);
+        let mine: serde_json::Value = mine.json().await.expect("mine JSON");
+        assert_eq!(mine["items"].as_array().map(Vec::len), Some(1));
+        assert_eq!(mine["items"][0]["file_id"], file_id);
+        assert_eq!(mine["items"][0]["file_name"], "field-notes.txt");
+        assert_eq!(mine["items"][0]["shared_by"], "knight");
+
+        let others = http
+            .get(&mine_url)
+            .bearer_auth(&scarlett)
+            .send()
+            .await
+            .expect("others shared with me request");
+        let others: serde_json::Value = others.json().await.expect("others JSON");
+        assert_eq!(others["items"].as_array().map(Vec::len), Some(0));
+
+        // Dame opens the item: the plaintext comes back through
+        // her own recipient-wrapped key.
+        let opened = http
+            .get(&open_url)
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("open shared request");
+        assert_eq!(opened.status(), StatusCode::OK);
+        let opened: serde_json::Value = opened.json().await.expect("open JSON");
+        assert_eq!(opened["file_name"], "field-notes.txt");
+        let decoded = crate::files::decode_base64(
+            opened["content_base64"].as_str().expect("content base64"),
+        )
+        .expect("decode opened content");
+        assert_eq!(decoded, plaintext);
+
+        // Scarlett, with no share, gets exactly the
+        // nonexistent-id answer for the real id — and the same
+        // answer for a made-up id. The two are indistinguishable.
+        let denied = http
+            .get(&open_url)
+            .bearer_auth(&scarlett)
+            .send()
+            .await
+            .expect("non-recipient open request");
+        assert_eq!(denied.status(), StatusCode::NOT_FOUND);
+        let denied_body = denied.text().await.expect("denied body");
+        assert_eq!(denied_body, no_such_body);
+
+        let made_up = http
+            .get(format!(
+                "{address}/api/v1/vault/shared-with-me/{}",
+                Uuid::new_v4()
+            ))
+            .bearer_auth(&scarlett)
+            .send()
+            .await
+            .expect("made-up open request");
+        assert_eq!(made_up.status(), StatusCode::NOT_FOUND);
+        assert_eq!(made_up.text().await.expect("made-up body"), denied_body);
+
+        // Even the owner gets that answer on the recipient road:
+        // it is recipient-only, and the owner's own roads are
+        // the ordinary Vault roads.
+        let owner_open = http
+            .get(&open_url)
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("owner open request");
+        assert_eq!(owner_open.status(), StatusCode::NOT_FOUND);
+        assert_eq!(owner_open.text().await.expect("owner body"), denied_body);
+
+        // Sharing did not change the item's visibility: it is
+        // still Private, so the Plaza and every public surface
+        // still never see it.
+        let stored = state
+            .files
+            .list()
+            .expect("list vault")
+            .into_iter()
+            .find(|file| file.file_id == file_id)
+            .expect("stored item");
+        assert_eq!(stored.visibility, Visibility::Private);
+        assert!(stored.is_encrypted);
+
+        // Revoking a made-up share id answers like a made-up
+        // item; revoking the real share closes the road.
+        let wrong_revoke = http
+            .post(format!(
+                "{address}/api/v1/vault/files/{file_id}/shares/{}/revoke",
+                Uuid::new_v4()
+            ))
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("wrong revoke request");
+        assert_eq!(wrong_revoke.status(), StatusCode::NOT_FOUND);
+
+        let revoked = http
+            .post(format!(
+                "{address}/api/v1/vault/files/{file_id}/shares/{share_id}/revoke"
+            ))
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("revoke request");
+        assert_eq!(revoked.status(), StatusCode::OK);
+        let revoked: serde_json::Value = revoked.json().await.expect("revoke JSON");
+        assert_eq!(revoked["revoked"], true);
+
+        // After revocation dame can no longer open the item,
+        // and her "shared with me" is empty again.
+        let after = http
+            .get(&open_url)
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("open after revoke request");
+        assert_eq!(after.status(), StatusCode::NOT_FOUND);
+        assert_eq!(after.text().await.expect("after body"), denied_body);
+
+        let mine_after = http
+            .get(&mine_url)
+            .bearer_auth(&dame)
+            .send()
+            .await
+            .expect("shared with me after revoke request");
+        let mine_after: serde_json::Value =
+            mine_after.json().await.expect("mine after JSON");
+        assert_eq!(mine_after["items"].as_array().map(Vec::len), Some(0));
+
+        let shares_after = http
+            .get(&shares_url)
+            .bearer_auth(&knight)
+            .send()
+            .await
+            .expect("shares after revoke request");
+        let shares_after: serde_json::Value =
+            shares_after.json().await.expect("shares after JSON");
+        assert_eq!(shares_after["shares"].as_array().map(Vec::len), Some(0));
+
+        handle.abort();
+    }
+
 }
 

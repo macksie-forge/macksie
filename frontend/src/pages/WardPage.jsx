@@ -15,7 +15,7 @@ const CONTRACTS = {
       ["Private by default", "Yes"],
       ["Content grants", "Exact resource only"],
     ],
-    available: ["Local file inventory", "Private/public upload", "Authenticated local download"],
+    available: ["Local file inventory", "Private/public upload", "Authenticated local download", "Share a private file with a named member, with revocation"],
     missing: ["General per-file Kin grant editor", "Encrypted-at-rest Vault object keys", "Portable selective export UI"],
     action: ["Open working Vault", "/dashboard"],
   },

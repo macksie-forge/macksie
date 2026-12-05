@@ -240,8 +240,10 @@ pub struct FileStore {
     seen_requests: Mutex<HashMap<String, u64>>,
     /// Optional vault key index for per-object encryption. When `Some`,
     /// private objects are encrypted on save and decrypted on read.
-    /// When `None`, the legacy plaintext behavior is preserved.
-    key_index: Option<std::sync::Arc<crate::vault_key_index::VaultKeyIndex>>,
+    /// When `None`, the legacy plaintext behavior is preserved. Behind
+    /// a lock so a running store can gain its index after construction
+    /// (the test harness builds the store before the index exists).
+    key_index: std::sync::RwLock<Option<std::sync::Arc<crate::vault_key_index::VaultKeyIndex>>>,
 }
 
 pub fn load_file_store(base_dir: Option<&Path>) -> AppResult<FileStore> {
@@ -259,23 +261,27 @@ impl FileStore {
             files_dir,
             index: Mutex::new(files),
             seen_requests: Mutex::new(HashMap::new()),
-            key_index: None,
+            key_index: std::sync::RwLock::new(None),
         })
     }
 
     /// Attaches a vault key index for per-object encryption. Private
     /// objects saved after this call will be encrypted; reads will
     /// transparently decrypt. Public objects remain unencrypted.
-    pub fn set_key_index(
-        &mut self,
-        key_index: std::sync::Arc<crate::vault_key_index::VaultKeyIndex>,
-    ) {
-        self.key_index = Some(key_index);
+    pub fn set_key_index(&self, key_index: std::sync::Arc<crate::vault_key_index::VaultKeyIndex>) {
+        if let Ok(mut guard) = self.key_index.write() {
+            *guard = Some(key_index);
+        }
     }
 
     /// Returns whether this FileStore has encryption enabled.
     pub fn has_key_index(&self) -> bool {
-        self.key_index.is_some()
+        self.attached_key_index().is_some()
+    }
+
+    /// The attached vault key index, when one is set.
+    fn attached_key_index(&self) -> Option<std::sync::Arc<crate::vault_key_index::VaultKeyIndex>> {
+        self.key_index.read().ok().and_then(|guard| guard.clone())
     }
 
     /// Accept a signed LAN request exactly once and only near its signed time.
@@ -368,9 +374,10 @@ impl FileStore {
 
         // Encrypt private objects when a key index is available.
         // Public objects (Portrait candidates) remain unencrypted.
-        let should_encrypt = visibility == Visibility::Private && self.key_index.is_some();
+        let should_encrypt =
+            visibility == Visibility::Private && self.attached_key_index().is_some();
         let (disk_bytes, is_encrypted, encryption_algorithm) = if should_encrypt {
-            let key_index = self.key_index.as_ref().unwrap();
+            let key_index = self.attached_key_index().unwrap();
             let cek = crate::vault_crypto::ContentEncryptionKey::generate();
             let aad = crate::vault_crypto::build_associated_data(
                 &file_id,
@@ -483,8 +490,7 @@ impl FileStore {
     /// Returns the number of files migrated.
     pub fn migrate_to_encrypted(&self) -> AppResult<usize> {
         let key_index = self
-            .key_index
-            .as_ref()
+            .attached_key_index()
             .ok_or_else(|| "Cannot migrate: no vault key index attached".to_string())?;
 
         let to_migrate: Vec<StoredFile> = {
@@ -611,7 +617,7 @@ impl FileStore {
         // the key index. Falls back to returning raw bytes for legacy
         // plaintext objects (pre-migration) or when no key index is set.
         let bytes = if metadata.is_encrypted {
-            if let Some(key_index) = &self.key_index {
+            if let Some(key_index) = self.attached_key_index() {
                 let cek = key_index
                     .unwrap_cek_with_vmk(file_id)
                     .map_err(|e| format!("Could not unwrap vault key: {e}"))?;
@@ -630,6 +636,169 @@ impl FileStore {
         };
 
         Ok((metadata, bytes))
+    }
+}
+
+impl FileStore {
+    /// Shares one private, encrypted Vault item with a named
+    /// member: the item's content key is unwrapped with the VMK
+    /// (the owner's side) and re-wrapped for the recipient
+    /// member's exchange key, and the wrap — the share record —
+    /// is stored in the key index under `grant_id`. The item
+    /// itself does not move and its visibility does not change.
+    ///
+    /// `sender_exchange_private` is this Core's device exchange
+    /// private key: the wrap is made from this device, so the
+    /// recipient opens it against this device's exchange public
+    /// key. Plain refusals name the reason; a missing item is
+    /// the store's ordinary "Unknown file".
+    pub fn share_with_member(
+        &self,
+        file_id: &str,
+        recipient_member: &str,
+        recipient_device_id: &str,
+        sender_exchange_private: &[u8; 32],
+        grant_id: &str,
+        issued_at_unix: u64,
+    ) -> AppResult<(StoredFile, crate::vault_key_index::RecipientWrappedCek)> {
+        let metadata = {
+            let index = self
+                .index
+                .lock()
+                .map_err(|_| "Vault index lock failed".to_string())?;
+            index
+                .iter()
+                .find(|file| file.file_id == file_id)
+                .cloned()
+                .ok_or_else(|| "Unknown file".to_string())?
+        };
+
+        if metadata.visibility != Visibility::Private {
+            return Err(
+                "Only private vault items can be shared — this item is public.".to_string(),
+            );
+        }
+        let key_index = self.attached_key_index().ok_or_else(|| {
+            "This vault has no encryption keys, so it cannot share items.".to_string()
+        })?;
+        if !metadata.is_encrypted {
+            return Err("This item is not encrypted, so it cannot be shared yet.".to_string());
+        }
+
+        let cek = key_index
+            .unwrap_cek_with_vmk(file_id)
+            .map_err(|e| format!("Could not unwrap vault key: {e}"))?;
+        let (_recipient_private, recipient_public) =
+            key_index.member_exchange_keypair(recipient_member)?;
+        key_index.store_recipient_wrapped_cek(
+            file_id,
+            &cek,
+            recipient_member,
+            recipient_device_id,
+            &recipient_public,
+            sender_exchange_private,
+            grant_id,
+            issued_at_unix,
+        )?;
+
+        let wrap = key_index
+            .recipient_wraps()
+            .into_iter()
+            .find(|wrap| wrap.grant_id == grant_id)
+            .ok_or_else(|| "The share was stored but could not be read back.".to_string())?;
+        Ok((metadata, wrap))
+    }
+
+    /// Opens one item shared with `recipient_member`, decrypting
+    /// it with the CEK from that member's own recipient wrap.
+    /// Every failure — no such item, no wrap for this member, no
+    /// key — is the same "Unknown file", so this road cannot be
+    /// used to probe for items the caller was not given.
+    pub fn read_shared_with_member(
+        &self,
+        file_id: &str,
+        recipient_member: &str,
+        sender_exchange_public: &[u8; 32],
+    ) -> AppResult<(StoredFile, Vec<u8>)> {
+        let unknown = || "Unknown file".to_string();
+
+        let metadata = {
+            let index = self.index.lock().map_err(|_| unknown())?;
+            index
+                .iter()
+                .find(|file| file.file_id == file_id)
+                .cloned()
+                .ok_or_else(unknown)?
+        };
+
+        let key_index = self.attached_key_index().ok_or_else(unknown)?;
+        let recipient_private = key_index
+            .member_exchange_private(recipient_member)
+            .ok_or_else(unknown)?;
+        let cek = key_index
+            .unwrap_recipient_cek(file_id, &recipient_private, sender_exchange_public)
+            .map_err(|_| unknown())?;
+
+        let content_path = self.files_dir.join(&metadata.file_id);
+        let disk_bytes = fs::read(&content_path).map_err(|_| unknown())?;
+        let aad = crate::vault_crypto::build_associated_data(
+            file_id,
+            metadata.visibility.as_str(),
+            &metadata.content_hash,
+        );
+        let bytes =
+            crate::vault_crypto::decrypt_object(&cek, &disk_bytes, &aad).map_err(|_| unknown())?;
+
+        Ok((metadata, bytes))
+    }
+
+    /// The live shares on one item (empty when the item has
+    /// none, or when no key index is attached).
+    pub fn shares_for_file(
+        &self,
+        file_id: &str,
+    ) -> Vec<crate::vault_key_index::RecipientWrappedCek> {
+        match self.attached_key_index() {
+            Some(key_index) => key_index
+                .recipient_wraps()
+                .into_iter()
+                .filter(|wrap| wrap.file_id == file_id)
+                .collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// The live shares granted to one member.
+    pub fn shares_for_member(
+        &self,
+        member: &str,
+    ) -> Vec<crate::vault_key_index::RecipientWrappedCek> {
+        match self.attached_key_index() {
+            Some(key_index) => key_index
+                .recipient_wraps()
+                .into_iter()
+                .filter(|wrap| wrap.recipient_identity == member)
+                .collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Takes one share back by removing its recipient wrap.
+    /// Returns whether a live share with that id existed on
+    /// that file; other shares on the same item stand.
+    pub fn revoke_share(&self, file_id: &str, grant_id: &str) -> AppResult<bool> {
+        let Some(key_index) = self.attached_key_index() else {
+            return Ok(false);
+        };
+        let exists = key_index
+            .recipient_wraps()
+            .iter()
+            .any(|wrap| wrap.grant_id == grant_id && wrap.file_id == file_id);
+        if !exists {
+            return Ok(false);
+        }
+        key_index.remove_recipient_cek_for_grant(grant_id)?;
+        Ok(true)
     }
 }
 
