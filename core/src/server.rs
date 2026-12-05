@@ -757,7 +757,10 @@ pub async fn bind(
         livekit,
         livekit_relay,
         entrance_base_url,
-        wake: crate::wake::WakePublisher::new(config.wake_base_url.clone()),
+        wake: crate::wake::WakePublisher::with_auth(
+            config.wake_base_url.clone(),
+            config.wake_auth_token.clone(),
+        ),
         network,
         federation,
         sibling_cache,
