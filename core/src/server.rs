@@ -231,6 +231,7 @@ pub(crate) struct AppState {
     /// beside the other door stores. Private by nature — no
     /// road reads another member's lists.
     pub(crate) planner: crate::planner::PlannerStore,
+    pub(crate) contacts: crate::contacts::ContactsStore,
     /// The Benevolence room's store (see `crate::benevolence`):
     /// the place board's cards and acts, resting in
     /// `benevolence.json` beside the other door stores, and the
@@ -497,6 +498,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load kid reports store: {error}"))?;
     let planner = crate::planner::load_planner_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load planner store: {error}"))?;
+    let contacts = crate::contacts::load_contacts_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load contacts store: {error}"))?;
     let benevolence = crate::benevolence::load_benevolence_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load benevolence store: {error}"))?;
     let places = crate::places::load_places_store(state_dir.as_deref())
@@ -739,6 +742,7 @@ pub async fn bind(
         friends,
         kid_reports,
         planner,
+        contacts,
         benevolence,
         places,
         place_petitions,
@@ -1085,6 +1089,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::ledger::router(state.clone()))
         .merge(routes::family::router(state.clone()))
         .merge(routes::planner::router(state.clone()))
+        .merge(routes::contacts::router(state.clone()))
         .merge(routes::notifications::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
         .merge(routes::places::router(state.clone()))
@@ -1378,6 +1383,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/family/dashboard"
             | "/api/v1/family/pins"
             | "/api/v1/planner/lists"
+            | "/api/v1/contacts"
+            | "/api/v1/contacts/import"
             | "/api/v1/notifications"
             | "/api/v1/forge/repos"
             | "/api/v1/wall"
@@ -1586,6 +1593,7 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/market/storage/contracts/")
         || path.starts_with("/api/v1/market/compute/jobs/")
         || path.starts_with("/api/v1/planner/items/")
+        || path.starts_with("/api/v1/contacts/")
         || path.starts_with("/api/v1/notifications/")
         || path.starts_with("/api/v1/ledger/")
         || path.starts_with("/api/v1/library/versions/")
@@ -2197,6 +2205,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-planner-test-{suffix}.json")),
             )
             .expect("test planner store"),
+            contacts: crate::contacts::ContactsStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-contacts-test-{suffix}.json")),
+            )
+            .expect("test contacts store"),
             benevolence: crate::benevolence::BenevolenceStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-benevolence-test-{suffix}.json")),
                 std::env::temp_dir()

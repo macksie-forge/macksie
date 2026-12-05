@@ -12,6 +12,7 @@ use crate::{
     kin::{KinStore, Revocation},
     message::{MessageStore, StoredMessage},
     pairing::{PairingManager, TrustedDevice},
+    contacts::{ContactsSlice, ContactsStore},
     planner::{PlannerSlice, PlannerStore},
     server::AppState,
 };
@@ -57,6 +58,11 @@ pub struct SyncPullResponse {
     /// built before planner sync still parse.
     #[serde(default)]
     pub planner: PlannerSlice,
+    /// The contacts slice (run #9): the mapped owner's contacts
+    /// and tombstones changed since the puller's watermark.
+    /// Defaulted (empty) so pre-contacts peers still parse.
+    #[serde(default)]
+    pub contacts: ContactsSlice,
 }
 
 impl SyncPullRequest {
@@ -173,6 +179,7 @@ pub fn handle_pull(
     pairing: &PairingManager,
     kin: &KinStore,
     planner: &PlannerStore,
+    contacts: &ContactsStore,
 ) -> AppResult<SyncPullResponse> {
     let public_key = cache
         .public_key_for(&request.device_id)
@@ -192,12 +199,17 @@ pub fn handle_pull(
         Some(owner) => planner.slice_for_owner(&owner, request.since_unix)?,
         None => PlannerSlice::default(),
     };
+    let contacts_slice = match crate::contacts::contacts_owner_for_identity(&request.identity) {
+        Some(owner) => contacts.slice_for_owner(&owner, request.since_unix)?,
+        None => ContactsSlice::default(),
+    };
 
     Ok(SyncPullResponse {
         messages: messages.list_since(request.since_unix)?,
         trusted_devices: pairing.trusted_devices()?,
         revocations,
         planner: planner_slice,
+        contacts: contacts_slice,
     })
 }
 
@@ -281,6 +293,9 @@ async fn pull_from_sibling(
     state
         .planner
         .merge_slice(payload.planner, &state.identity.identity)?;
+    state
+        .contacts
+        .merge_slice(payload.contacts, &state.identity.identity)?;
 
     Ok(now)
 }
@@ -343,12 +358,13 @@ mod tests {
             tempdir().expect("tempdir").path().join("planner.json"),
         )
         .expect("planner store");
+        let contacts = contacts_store();
 
         let keys = test_keys();
         let request =
             SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &keys).expect("sign request");
 
-        let error = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner)
+        let error = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts)
             .expect_err("unregistered sibling must be rejected");
 
         assert!(error.contains("Unknown sibling device"));
@@ -403,7 +419,8 @@ mod tests {
             tempdir().expect("tempdir").path().join("planner.json"),
         )
         .expect("planner store");
-        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner)
+        let contacts = contacts_store();
+        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts)
             .expect("handle known sibling");
 
         assert_eq!(response.messages.len(), 1);
@@ -475,7 +492,8 @@ mod tests {
             tempdir().expect("tempdir").path().join("planner.json"),
         )
         .expect("planner store");
-        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner)
+        let contacts = contacts_store();
+        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts)
             .expect("handle known sibling");
 
         assert_eq!(response.revocations.len(), 1);
@@ -543,6 +561,11 @@ mod tests {
             .expect("planner store")
     }
 
+    fn contacts_store() -> ContactsStore {
+        ContactsStore::load_from_path(tempdir().expect("tempdir").path().join("contacts.json"))
+            .expect("contacts store")
+    }
+
     /// Pull `planner`'s slice for `identity` at `since` through
     /// the real handle_pull, with fresh dummy stores for the
     /// other sync slices.
@@ -570,7 +593,8 @@ mod tests {
         }]);
         let request = SyncPullRequest::sign(identity, "phone", since, &phone_keys)
             .expect("sign request");
-        handle_pull(&request, &cache, &messages, &pairing, &kin, planner)
+        let contacts = contacts_store();
+        handle_pull(&request, &cache, &messages, &pairing, &kin, planner, &contacts)
             .expect("handle pull")
             .planner
     }
@@ -743,6 +767,83 @@ mod tests {
         assert!(b.lists_for("othermember", "2026-01-05").expect("lists").is_empty());
         assert!(b.items_of("forged-list").expect("items").is_empty());
         assert!(b.lists_for("labmember", "2026-01-05").expect("lists").is_empty());
+    }
+
+    // ---- Run #9 Lane A: contacts node-to-node sync proofs ----
+    fn pull_contacts_slice(contacts: &ContactsStore, identity: &str, since: u64) -> ContactsSlice {
+        let messages = MessageStore::load_from_path(
+            tempdir().expect("tempdir").path().join("messages.json"),
+        ).expect("message store");
+        let pairing = PairingManager::load_from_path(
+            tempdir().expect("tempdir").path().join("trusted.json"), identity,
+        ).expect("pairing manager");
+        let kin = KinStore::load_from_path(tempdir().expect("tempdir").path().join("kin.json")).expect("kin store");
+        let planner = planner_store();
+        let cache = SiblingCache::new("desktop".to_string());
+        let phone_keys = test_keys();
+        cache.replace(vec![SiblingDevice {
+            identity: identity.to_string(), device_id: "phone".to_string(),
+            address: "http://192.168.1.20:7332".to_string(), public_key: phone_keys.public_key_base64(),
+            tls_certificate_sha256: None, last_seen_unix: 1,
+        }]);
+        let request = SyncPullRequest::sign(identity, "phone", since, &phone_keys).expect("sign request");
+        handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, contacts).expect("handle pull").contacts
+    }
+    fn cinput(name: &str) -> crate::contacts::ContactInput {
+        crate::contacts::ContactInput { name: name.to_string(), phones: vec!["555-0100".to_string()], emails: vec![], address: None, note: None }
+    }
+
+    #[test]
+    fn contacts_sync_create_edit_delete_travels_no_resurrection_and_newer_wins() {
+        let a = contacts_store(); let b = contacts_store();
+        let c = a.create("labmember", &cinput("Ada"), 1000).expect("create");
+        a.create("othermember", &cinput("Secret"), 1000).expect("other");
+        let slice = pull_contacts_slice(&a, "labmember.test", 0);
+        assert_eq!(slice.contacts.len(), 1, "other member never served");
+        assert!(slice.contacts.iter().all(|x| x.owner=="labmember"));
+        let stale = slice.clone();
+        b.merge_slice(slice, "labmember.test").expect("merge");
+        assert_eq!(b.list_for("labmember").expect("list").len(), 1);
+        // newer edit beats older copy
+        a.edit_partial("labmember", &c.id, Some("Ada New"), None, None, None, None, 2000).expect("edit");
+        b.merge_slice(pull_contacts_slice(&a, "labmember.test", 1500), "labmember.test").expect("merge edit");
+        assert_eq!(b.list_for("labmember").expect("list")[0].name, "Ada New");
+        b.merge_slice(stale, "labmember.test").expect("merge stale older");
+        assert_eq!(b.list_for("labmember").expect("list")[0].name, "Ada New", "older copy must not overwrite newer edit");
+        // delete + tombstone, stale replay does not resurrect
+        let stale2 = pull_contacts_slice(&a, "labmember.test", 0);
+        a.remove("labmember", &c.id, 6000).expect("remove");
+        let del = pull_contacts_slice(&a, "labmember.test", 0);
+        assert_eq!(del.tombstones.len(), 1);
+        b.merge_slice(del, "labmember.test").expect("merge delete");
+        assert!(b.list_for("labmember").expect("list").is_empty());
+        b.merge_slice(stale2, "labmember.test").expect("merge stale pre-delete");
+        assert!(b.list_for("labmember").expect("list").is_empty(), "deleted contact must stay deleted");
+    }
+
+    #[test]
+    fn contacts_sync_forged_slice_for_another_member_is_refused_wholesale() {
+        let b = contacts_store();
+        let forged = ContactsSlice {
+            contacts: vec![crate::contacts::Contact {
+                id: "forged-1".to_string(), owner: "othermember".to_string(), name: "Secret".to_string(),
+                phones: vec![], emails: vec![], address: None, note: None, created_at: 1000, updated_at: 1000,
+            }, crate::contacts::Contact {
+                id: "legit-1".to_string(), owner: "labmember".to_string(), name: "Legit".to_string(),
+                phones: vec![], emails: vec![], address: None, note: None, created_at: 1000, updated_at: 1000,
+            }],
+            tombstones: vec![],
+        };
+        b.merge_slice(forged, "labmember.test").expect("merge forged");
+        assert!(b.list_for("othermember").expect("list").is_empty());
+        assert!(b.list_for("labmember").expect("list").is_empty(), "mixed forged slice is refused wholesale");
+    }
+
+    #[test]
+    fn old_format_sync_response_without_contacts_field_still_parses() {
+        let parsed: SyncPullResponse = serde_json::from_str(r#"{"messages":[],"trusted_devices":[],"revocations":[]}"#).expect("old-format must parse");
+        assert!(parsed.contacts.contacts.is_empty());
+        assert!(parsed.contacts.tombstones.is_empty());
     }
 
     #[test]
