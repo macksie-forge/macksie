@@ -17,7 +17,12 @@ interface PlannerRepository {
         dueAt: Long? = null,
         remindAt: Long? = null,
         repeat: String? = null,
+        weekdays: List<Int>? = null,
     ): PlannerItem
+    /** Edit one item (run 7): any field the edit names changes;
+     *  the rest stand. The answer is the updated item — and the
+     *  face re-reads the list after mutating, per house lesson. */
+    suspend fun editItem(itemId: String, edit: PlannerItemEdit): PlannerItem
     /** Done: a plain item stands done; a repeating item's next
      *  instance answers as `next`; a habit gets today stamped. */
     suspend fun markDone(itemId: String): PlannerDoneAnswer

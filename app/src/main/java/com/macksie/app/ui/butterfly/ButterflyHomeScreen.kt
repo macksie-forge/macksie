@@ -802,6 +802,23 @@ fun ButterflyHomeScreen() {
         return
     }
 
+    // A reminder notification's tap raises the planner pulse:
+    // MY LISTS opens over the grid.
+    val plannerPulse by app.plannerPulse.collectAsState()
+    LaunchedEffect(plannerPulse) {
+        if (plannerPulse > 0) atLists = true
+    }
+
+    // NOTIFICATIONS stands beside MY LISTS at the centre (run 7):
+    // the member's own inbox — in both modes, like the lists.
+    var atNotifications by remember { mutableStateOf(false) }
+    if (atNotifications) {
+        com.macksie.app.ui.notifications.NotificationsScreen(
+            onBack = { atNotifications = false },
+        )
+        return
+    }
+
     // The invite stands beside the Table: another named door below
     // the grid, where a member gives one of their two invites.
     var atInvite by remember { mutableStateOf(false) }
@@ -1834,6 +1851,7 @@ fun ButterflyHomeScreen() {
                             accountName = accountName,
                             giftsSentence = vm.placementNote?.sentence,
                             onLists = { atLists = true },
+                            onNotifications = { atNotifications = true },
                         )
                     } else {
                         CentrePanel(
@@ -1843,6 +1861,7 @@ fun ButterflyHomeScreen() {
                             onDevices = { atDevices = true },
                             onFamily = { atFamily = true },
                             onLists = { atLists = true },
+                            onNotifications = { atNotifications = true },
                         )
                     }
                 }
@@ -1944,6 +1963,7 @@ private fun CentrePanel(
     onDevices: () -> Unit = {},
     onFamily: () -> Unit = {},
     onLists: () -> Unit = {},
+    onNotifications: () -> Unit = {},
 ) {
     val facts = vm.facts
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1960,6 +1980,8 @@ private fun CentrePanel(
         Spacer(Modifier.height(8.dp))
         Row {
             Button(onClick = onLists) { Text("MY LISTS") }
+            Spacer(Modifier.width(12.dp))
+            Button(onClick = onNotifications) { Text("NOTIFICATIONS") }
         }
         Spacer(Modifier.height(8.dp))
         Text(

@@ -49,6 +49,7 @@ class FakePlannerRepository : PlannerRepository {
         dueAt: Long?,
         remindAt: Long?,
         repeat: String?,
+        weekdays: List<Int>?,
     ): PlannerItem {
         delay(50)
         val list = lists.firstOrNull { it.id == listId }
@@ -65,10 +66,30 @@ class FakePlannerRepository : PlannerRepository {
             dueAt = dueAt,
             remindAt = remindAt,
             repeat = repeat ?: "none",
+            weekdays = weekdays?.filter { it in 0..6 }?.distinct()?.sorted() ?: emptyList(),
             createdAt = ++clock,
         )
         items += item
         return item
+    }
+
+    override suspend fun editItem(itemId: String, edit: PlannerItemEdit): PlannerItem {
+        delay(50)
+        val index = items.indexOfFirst { it.id == itemId }
+        if (index < 0) throw IllegalStateException("No such item.")
+        val item = items[index]
+        val clean = edit.words?.trim()
+        if (clean != null) require(clean.isNotEmpty()) { "An item's words are 1 to 200 letters." }
+        val updated = item.copy(
+            words = clean ?: item.words,
+            dueAt = if (edit.clearDue) null else edit.dueAt ?: item.dueAt,
+            remindAt = if (edit.clearRemind) null else edit.remindAt ?: item.remindAt,
+            repeat = edit.repeat ?: item.repeat,
+            weekdays = edit.weekdays?.filter { it in 0..6 }?.distinct()?.sorted()
+                ?: item.weekdays,
+        )
+        items[index] = updated
+        return updated
     }
 
     override suspend fun markDone(itemId: String): PlannerDoneAnswer {
