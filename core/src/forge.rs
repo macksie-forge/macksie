@@ -27,6 +27,13 @@
 //! general API roads resolve members from the accounts store
 //! alone, so a git token presented there is refused like any
 //! other unknown token. Revoking a token stops it at once.
+//!
+//! A token may also be limited to named repos of its owner:
+//! outside that list it answers exactly like a token that does
+//! not exist, so the transport never says why it refused. A
+//! token with no repo list stands as before — every repo its
+//! owner may reach. A token can never be scoped to a repo its
+//! owner does not own.
 
 use crate::{
     error::AppResult,
@@ -103,6 +110,12 @@ struct GitTokenRecord {
     created_at: u64,
     #[serde(default)]
     last_used_at: Option<u64>,
+    /// The repos this token is limited to, by their standing
+    /// names. Empty — including every ledger written before
+    /// repo scoping — means the token is not repo-scoped and
+    /// stands exactly as tokens always have.
+    #[serde(default)]
+    repos: Vec<String>,
 }
 
 /// A git token as its owner may see it after minting: no hash,
@@ -114,6 +127,10 @@ pub struct GitTokenView {
     pub label: String,
     pub created_at: u64,
     pub last_used_at: Option<u64>,
+    /// The repos this token is limited to (empty = not
+    /// repo-scoped). Names are not secrets, so the owner may
+    /// see them in the token list like the label.
+    pub repos: Vec<String>,
 }
 
 impl From<&GitTokenRecord> for GitTokenView {
@@ -124,6 +141,7 @@ impl From<&GitTokenRecord> for GitTokenView {
             label: record.label.clone(),
             created_at: record.created_at,
             last_used_at: record.last_used_at,
+            repos: record.repos.clone(),
         }
     }
 }
@@ -332,13 +350,16 @@ impl ForgeStore {
     // the plain token exactly once; the ledger keeps only its
     // hash, so a read of forge.json yields nothing spendable.
 
-    /// Mint a git token for `caller`. Returns the public view
-    /// and the plain token — the one and only time the plain
-    /// token exists outside the member's own git client.
+    /// Mint a git token for `caller`, optionally limited to
+    /// the named repos in `repos` (an empty list = not
+    /// repo-scoped, the standing behaviour). Returns the public
+    /// view and the plain token — the one and only time the
+    /// plain token exists outside the member's own git client.
     pub fn create_git_token(
         &self,
         caller: &str,
         label: &str,
+        repos: &[String],
         now: u64,
     ) -> AppResult<(GitTokenView, String)> {
         let owner = valid_owner(caller)?;
@@ -349,19 +370,32 @@ impl ForgeStore {
             ));
         }
         let plain = new_git_token()?;
-        let record = GitTokenRecord {
-            id: uuid::Uuid::new_v4().to_string(),
-            owner,
-            label,
-            token_hash: sha256_hex(plain.as_bytes()),
-            created_at: now,
-            last_used_at: None,
-        };
         let mut data = self.lock()?;
+        // Resolve the requested scope to the caller's own
+        // repos, by their standing names. A name that is not
+        // one of the caller's repos — another member's repo,
+        // or no repo at all — answers the one no-oracle
+        // sentence: a token can never be scoped to a repo its
+        // owner does not own.
+        let mut scoped: Vec<String> = Vec::new();
+        for raw in repos {
+            let name = valid_name(raw)?;
+            let repo = data
+                .repos
+                .iter()
+                .find(|repo| repo.owner == owner && repo.name.eq_ignore_ascii_case(&name))
+                .ok_or_else(|| NO_SUCH_REPO.to_string())?;
+            if !scoped
+                .iter()
+                .any(|standing| standing.eq_ignore_ascii_case(&repo.name))
+            {
+                scoped.push(repo.name.clone());
+            }
+        }
         if data
             .git_tokens
             .iter()
-            .filter(|token| token.owner == record.owner)
+            .filter(|token| token.owner == owner)
             .count()
             >= MAX_GIT_TOKENS_PER_MEMBER
         {
@@ -369,6 +403,15 @@ impl ForgeStore {
                 "The Forge holds at most {MAX_GIT_TOKENS_PER_MEMBER} git tokens per member."
             ));
         }
+        let record = GitTokenRecord {
+            id: uuid::Uuid::new_v4().to_string(),
+            owner,
+            label,
+            token_hash: sha256_hex(plain.as_bytes()),
+            created_at: now,
+            last_used_at: None,
+            repos: scoped,
+        };
         data.git_tokens.push(record.clone());
         self.save(&data)?;
         Ok((GitTokenView::from(&record), plain))
@@ -409,6 +452,32 @@ impl ForgeStore {
     /// only road a git token opens; it is consulted by the git
     /// transport alone, never by the general API auth.
     pub fn authenticate_git_token(&self, presented: &str, now: u64) -> Option<String> {
+        self.authenticate_git_token_scoped(presented, now, None)
+    }
+
+    /// Resolve a presented git token for transport against
+    /// one named repo. A repo-scoped token resolves only for
+    /// its own named repos; on any other repo it resolves to
+    /// nobody, exactly like an unknown token, so the refusal
+    /// carries no hint that the token exists at all. An
+    /// unscoped token resolves exactly as
+    /// `authenticate_git_token` always has.
+    pub fn authenticate_git_token_for_repo(
+        &self,
+        presented: &str,
+        repo_owner: &str,
+        repo_name: &str,
+        now: u64,
+    ) -> Option<String> {
+        self.authenticate_git_token_scoped(presented, now, Some((repo_owner, repo_name)))
+    }
+
+    fn authenticate_git_token_scoped(
+        &self,
+        presented: &str,
+        now: u64,
+        target: Option<(&str, &str)>,
+    ) -> Option<String> {
         let presented = presented.trim();
         if !presented.starts_with(GIT_TOKEN_PREFIX) {
             return None;
@@ -419,6 +488,22 @@ impl ForgeStore {
             .git_tokens
             .iter_mut()
             .find(|token| token.token_hash == hash)?;
+        if let Some((repo_owner, repo_name)) = target {
+            if !record.repos.is_empty() {
+                // Scoped tokens name only their owner's repos
+                // (minting enforces it), so the scope holds
+                // only under the owner's name and only for a
+                // listed repo.
+                let in_scope = record.owner.eq_ignore_ascii_case(repo_owner)
+                    && record
+                        .repos
+                        .iter()
+                        .any(|name| name.eq_ignore_ascii_case(repo_name));
+                if !in_scope {
+                    return None;
+                }
+            }
+        }
         record.last_used_at = Some(now);
         let owner = record.owner.clone();
         // Best effort: a failed stamp write must not refuse a
@@ -1104,7 +1189,7 @@ mod tests {
     fn git_tokens_mint_list_revoke_and_authenticate() {
         let (_dir, store) = store();
         let (view, plain) = store
-            .create_git_token("Knight", "laptop git", 100)
+            .create_git_token("Knight", "laptop git", &[], 100)
             .expect("mint");
         assert!(plain.starts_with(GIT_TOKEN_PREFIX));
         assert_eq!(view.owner, "knight");
@@ -1150,7 +1235,9 @@ mod tests {
     #[test]
     fn git_tokens_rest_only_as_hashes_in_the_ledger() {
         let (dir, store) = store();
-        let (_view, plain) = store.create_git_token("knight", "ci", 100).expect("mint");
+        let (_view, plain) = store
+            .create_git_token("knight", "ci", &[], 100)
+            .expect("mint");
         let ledger = fs::read_to_string(dir.path().join("forge.json")).expect("ledger");
         assert!(
             !ledger.contains(&plain),
@@ -1170,6 +1257,100 @@ mod tests {
         assert_eq!(
             reopened.authenticate_git_token(&plain, 101).as_deref(),
             Some("knight")
+        );
+    }
+
+    #[test]
+    fn git_tokens_scoped_to_named_repos() {
+        let (_dir, store) = store();
+        store
+            .create_repo("knight", "alpha", "", RepoVisibility::Private, 10)
+            .expect("alpha");
+        store
+            .create_repo("knight", "beta", "", RepoVisibility::Private, 11)
+            .expect("beta");
+        store
+            .create_repo("dame-lab", "gamma", "", RepoVisibility::Private, 12)
+            .expect("gamma");
+
+        // A token can never be scoped to a repo its owner does
+        // not own — another member's repo and a repo that does
+        // not exist answer the same no-oracle sentence.
+        assert_eq!(
+            store
+                .create_git_token("knight", "bad", &["gamma".to_string()], 100)
+                .unwrap_err(),
+            NO_SUCH_REPO
+        );
+        assert_eq!(
+            store
+                .create_git_token("knight", "bad", &["ghost".to_string()], 100)
+                .unwrap_err(),
+            NO_SUCH_REPO
+        );
+        assert!(store.list_git_tokens("knight").unwrap().is_empty());
+
+        // Scope names resolve to the repos' standing names and
+        // dedupe case-insensitively.
+        let (view, plain) = store
+            .create_git_token(
+                "knight",
+                "alpha only",
+                &["ALPHA".to_string(), "alpha".to_string()],
+                100,
+            )
+            .expect("scoped mint");
+        assert_eq!(view.repos, vec!["alpha".to_string()]);
+        let listed = store.list_git_tokens("knight").unwrap();
+        assert_eq!(listed[0].repos, vec!["alpha".to_string()]);
+
+        // The scoped token opens its own repo — and no other:
+        // not the owner's other repo, not another member's
+        // repo, not even its own repo under a foreign owner
+        // name. Each refusal is the same silence as a bad token.
+        assert_eq!(
+            store
+                .authenticate_git_token_for_repo(&plain, "knight", "alpha", 200)
+                .as_deref(),
+            Some("knight")
+        );
+        assert!(
+            store
+                .authenticate_git_token_for_repo(&plain, "knight", "beta", 200)
+                .is_none()
+        );
+        assert!(
+            store
+                .authenticate_git_token_for_repo(&plain, "dame-lab", "gamma", 200)
+                .is_none()
+        );
+        assert!(
+            store
+                .authenticate_git_token_for_repo(&plain, "dame-lab", "alpha", 200)
+                .is_none()
+        );
+
+        // An unscoped token stands exactly as before on both
+        // of its owner's repos.
+        let (_open_view, open_plain) = store
+            .create_git_token("knight", "open", &[], 100)
+            .expect("unscoped mint");
+        for name in ["alpha", "beta"] {
+            assert_eq!(
+                store
+                    .authenticate_git_token_for_repo(&open_plain, "knight", name, 201)
+                    .as_deref(),
+                Some("knight")
+            );
+        }
+
+        // Revoking the scoped token stops it at once, on the
+        // very repo it was scoped to.
+        store.revoke_git_token("knight", &view.id).unwrap();
+        assert!(
+            store
+                .authenticate_git_token_for_repo(&plain, "knight", "alpha", 300)
+                .is_none()
         );
     }
 }
