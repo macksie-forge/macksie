@@ -37,6 +37,16 @@ pub struct Notification {
     pub payload: Value,
     pub created_at_unix: u64,
     pub read: bool,
+    /// Exactly-once key for event producers (run #8): when a
+    /// producer pushes with `push_once`, an existing entry for
+    /// the same owner carrying the same key is returned instead
+    /// of a second entry being written — so a retried or
+    /// concurrent send of the same underlying event notifies
+    /// once. Absent on entries written before keys stood, and
+    /// on plain `push` entries (reminders and other one-shot
+    /// writes keep their fire-once semantics upstream).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dedupe_key: Option<String>,
 }
 
 pub fn no_such_notification() -> String {
@@ -87,6 +97,37 @@ impl NotificationStore {
         payload: Value,
         created_at_unix: u64,
     ) -> AppResult<Notification> {
+        self.push_with_key(owner, kind, source_identity, summary, payload, created_at_unix, None)
+    }
+
+    /// Push, unless an entry for this owner already carries
+    /// `dedupe_key` — then that entry is returned unchanged and
+    /// nothing is written. The check and the write hold the
+    /// same lock, so concurrent producers of the same event
+    /// still land exactly one entry.
+    pub fn push_once(
+        &self,
+        owner: &str,
+        kind: String,
+        source_identity: String,
+        summary: String,
+        payload: Value,
+        created_at_unix: u64,
+        dedupe_key: &str,
+    ) -> AppResult<Notification> {
+        self.push_with_key(owner, kind, source_identity, summary, payload, created_at_unix, Some(dedupe_key.to_string()))
+    }
+
+    fn push_with_key(
+        &self,
+        owner: &str,
+        kind: String,
+        source_identity: String,
+        summary: String,
+        payload: Value,
+        created_at_unix: u64,
+        dedupe_key: Option<String>,
+    ) -> AppResult<Notification> {
         let owner = normalize_owner(owner);
         let notification = Notification {
             id: Uuid::new_v4().to_string(),
@@ -97,8 +138,14 @@ impl NotificationStore {
             payload,
             created_at_unix,
             read: false,
+            dedupe_key,
         };
         let mut items = self.items.lock().map_err(|_| "Notification lock failed".to_string())?;
+        if let Some(key) = &notification.dedupe_key {
+            if let Some(existing) = items.iter().find(|n| &n.owner == &notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())) {
+                return Ok(existing.clone());
+            }
+        }
         items.push(notification.clone());
         // Prune: keep at most the newest CAP entries per owner.
         let count = items.iter().filter(|n| n.owner == owner).count();
@@ -249,6 +296,26 @@ mod tests {
         assert!(s.list_for_owner("knight").expect("list").is_empty());
         assert!(s.dismiss_for_owner(&n.id, "knight").is_err());
     }
+    #[test]
+    fn push_once_is_exactly_once_per_owner_and_key() {
+        let (_d, s) = store();
+        let a = s.push_once("knight", "talk".into(), "dame".into(), "New message from dame".into(), json!({}), 100, "talk:msg-1").expect("first");
+        let b = s.push_once("knight", "talk".into(), "dame".into(), "New message from dame".into(), json!({}), 101, "talk:msg-1").expect("retry");
+        assert_eq!(a.id, b.id);
+        assert_eq!(s.list_for_owner("knight").expect("list").len(), 1);
+        // Same key, another owner: a separate entry (keys are per-owner).
+        let c = s.push_once("dame", "talk".into(), "knight".into(), "New message from knight".into(), json!({}), 102, "talk:msg-1").expect("other owner");
+        assert_ne!(a.id, c.id);
+        // A different key is a different event.
+        let e = s.push_once("knight", "talk".into(), "dame".into(), "New message from dame".into(), json!({}), 103, "talk:msg-2").expect("second event");
+        assert_ne!(a.id, e.id);
+        assert_eq!(s.list_for_owner("knight").expect("list").len(), 2);
+        // Plain push never dedupes.
+        push(&s, "knight", "again", 104);
+        push(&s, "knight", "again", 105);
+        assert_eq!(s.list_for_owner("knight").expect("list").len(), 4);
+    }
+
     #[test]
     fn push_prunes_to_newest_300_per_owner() {
         let (_d, s) = store();
