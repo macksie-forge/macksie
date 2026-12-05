@@ -126,6 +126,13 @@ interface AuthRepository {
         val topic: String?,
         /** The base the Core knocks on; null while the house publishes no wakes. */
         val baseUrl: String?,
+        /** The wake house's credential, handed by the Core to the
+         *  member's own session (run 9, audit alarm A-2): the locked
+         *  wake house denies everyone by default, and the phone
+         *  presents this token on its subscription. Null while the
+         *  house runs open. Never stored in the app or its code —
+         *  it arrives with `/accounts/me` and rides the session. */
+        val authToken: String? = null,
     )
 
     /**

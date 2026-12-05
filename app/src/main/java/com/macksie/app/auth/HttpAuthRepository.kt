@@ -194,7 +194,9 @@ class HttpAuthRepository(
             else json.optString("wake_topic").takeIf { it.isNotBlank() }
         val baseUrl = if (json.isNull("wake_base_url")) null
             else json.optString("wake_base_url").takeIf { it.isNotBlank() }
-        return AuthRepository.WakeStanding(secret, topic, baseUrl)
+        val authToken = if (json.isNull("wake_auth_token")) null
+            else json.optString("wake_auth_token").takeIf { it.isNotBlank() }
+        return AuthRepository.WakeStanding(secret, topic, baseUrl, authToken)
     }
 
     /**
