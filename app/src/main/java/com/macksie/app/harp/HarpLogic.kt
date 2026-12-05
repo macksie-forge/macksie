@@ -1,5 +1,6 @@
 package com.macksie.app.harp
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 
@@ -147,4 +148,166 @@ object HarpLogic {
      *  it from its original source). */
     fun vaultFileId(audioRef: String): String? =
         audioRef.removePrefix("vault/").takeIf { it != audioRef && it.isNotBlank() }
+
+    // -- Creating a podcast of your own (Run #6) ----------------------
+
+    /** The Core's road for the member's own shows, list and create
+     *  alike (core/src/routes/harp.rs). */
+    const val MY_SHOWS_PATH: String = "/api/v1/harp/my-shows"
+
+    /** One of the member's own shows' episode road. */
+    fun myShowEpisodesPath(showId: String): String =
+        "/api/v1/harp/my-shows/${URLEncoder.encode(showId, "UTF-8")}/episodes"
+
+    /** Where a created show's hosted feed lives on this Core — the
+     *  address podcast apps subscribe to. The feed road itself is
+     *  public by nature (a feed only works if apps can fetch it);
+     *  the screen shows this address so the member can share it. */
+    fun showFeedPath(showId: String): String =
+        "/api/v1/harp/shows/${URLEncoder.encode(showId, "UTF-8")}/feed.xml"
+
+    /** The Core's own limit for a show title and a show author:
+     *  the same 1 to 256 bytes as a track title
+     *  (core/src/harp.rs, require_label with MAX_TITLE_BYTES). */
+    fun cleanedShowTitle(raw: String): String? = cleanedTrackTitle(raw)
+
+    fun cleanedShowAuthor(raw: String): String? = cleanedTrackTitle(raw)
+
+    /** The Core's own limit for a show description and an episode
+     *  description: at most 4000 bytes (core/src/harp.rs,
+     *  create_show). A show's description must say something; an
+     *  episode's may be left empty, so the two clean differently. */
+    const val MAX_SHOW_DESCRIPTION_BYTES: Int = 4000
+
+    fun cleanedShowDescription(raw: String): String? {
+        val description = raw.trim()
+        if (description.isEmpty()) return null
+        if (description.toByteArray(Charsets.UTF_8).size > MAX_SHOW_DESCRIPTION_BYTES) return null
+        return description
+    }
+
+    fun cleanedEpisodeDescription(raw: String): String? {
+        val description = raw.trim()
+        if (description.toByteArray(Charsets.UTF_8).size > MAX_SHOW_DESCRIPTION_BYTES) return null
+        return description
+    }
+
+    /** The Core's own limit for a show's language tag: a tag like
+     *  en or en-us, 1 to 35 bytes (core/src/harp.rs, create_show).
+     *  A blank field means the house default, en — the desktop
+     *  sends the same. */
+    const val MAX_LANGUAGE_BYTES: Int = 35
+
+    fun cleanedShowLanguage(raw: String): String? {
+        val language = raw.trim()
+        if (language.isEmpty()) return "en"
+        if (language.toByteArray(Charsets.UTF_8).size > MAX_LANGUAGE_BYTES) return null
+        return language
+    }
+
+    /** The Core allows a show at most 10 categories
+     *  (core/src/harp.rs, create_show). The form takes them comma
+     *  separated, the way the desktop's form does. */
+    const val MAX_SHOW_CATEGORIES: Int = 10
+
+    fun parsedShowCategories(raw: String): List<String> =
+        raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
+
+    /** The create-a-show body, in the Core's own field names
+     *  (core/src/routes/harp.rs, CreateShowRequest). Artwork is
+     *  left out: on the desktop it names a Vault image picked from
+     *  a list, and this app has no Vault image picker yet — a show
+     *  without artwork is a whole show, so the field stays null
+     *  rather than the app inventing one. */
+    fun buildCreateShowBody(
+        title: String,
+        description: String,
+        author: String,
+        language: String,
+        categories: List<String>,
+    ): JSONObject = JSONObject()
+        .put("title", title)
+        .put("description", description)
+        .put("author", author)
+        .put("language", language)
+        .put("categories", JSONArray(categories))
+        .put("artwork_file_id", JSONObject.NULL)
+
+    /** An episode title follows the same rule as every Harp
+     *  label: 1 to 256 bytes (core/src/harp.rs,
+     *  add_created_episode). */
+    fun cleanedEpisodeTitle(raw: String): String? = cleanedTrackTitle(raw)
+
+    /** The add-an-episode body, in the Core's own field names
+     *  (core/src/routes/harp.rs, AddEpisodeRequest). The audio
+     *  rides by Vault file id — the bytes themselves went up
+     *  through the Vault's own road first. */
+    fun buildAddEpisodeBody(
+        title: String,
+        description: String,
+        audioFileId: String,
+        durationSeconds: Long,
+    ): JSONObject = JSONObject()
+        .put("title", title)
+        .put("description", description)
+        .put("audio_file_id", audioFileId)
+        .put("duration_seconds", durationSeconds)
+
+    /** The Vault's own road for a file's bytes, on the local door
+     *  (core/src/routes/sanctuary.rs, POST /api/v1/files): the
+     *  bytes ride as base64 in a JSON body, and the answer is the
+     *  stored file's catalog entry. */
+    const val VAULT_FILES_PATH: String = "/api/v1/files"
+
+    fun buildVaultUploadBody(fileName: String, contentType: String, contentBase64: String): JSONObject =
+        JSONObject()
+            .put("file_name", fileName)
+            .put("content_type", contentType)
+            .put("content_base64", contentBase64)
+
+    /** The Vault's own size limit for one file: 50 MiB
+     *  (core/src/files.rs, MAX_FILE_BYTES — "File exceeds the
+     *  50 MiB Vault limit"). An episode's audio rests in the
+     *  Vault, so the limit is the episode's limit too. The screen
+     *  checks a picked file's size first and says so in words
+     *  instead of sending an upload the Core must refuse; the
+     *  Core still checks, and its refusal arrives in its own
+     *  words like every other. */
+    const val MAX_VAULT_FILE_BYTES: Long = 50L * 1024 * 1024
+
+    const val EPISODE_AUDIO_TOO_LARGE_WORDS: String =
+        "That audio file is bigger than the Vault's 50 MB limit for one file, " +
+            "so it cannot be an episode as it stands. Pick a smaller file, " +
+            "or save the recording as a smaller file first."
+
+    fun episodeAudioTooLarge(sizeBytes: Long): Boolean =
+        sizeBytes > MAX_VAULT_FILE_BYTES
+
+    /** What kind of audio a picked file is, for the Vault and for
+     *  the Core's episode road, which accepts only files whose
+     *  type starts with audio/. The phone's own type for the file
+     *  wins when it is an audio type; otherwise the file name's
+     *  ending speaks. Null when nothing says this is audio — the
+     *  screen then asks for an audio file instead of uploading
+     *  something the Core would refuse. */
+    fun episodeContentType(mimeType: String?, fileName: String): String? {
+        if (mimeType != null && mimeType.startsWith("audio/")) return mimeType
+        return when (fileName.substringAfterLast('.', "").lowercase()) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "ogg" -> "audio/ogg"
+            "opus" -> "audio/opus"
+            "wav" -> "audio/wav"
+            "flac" -> "audio/flac"
+            "aac" -> "audio/aac"
+            else -> null
+        }
+    }
+
+    /** A picked file's playing length, the way the episode road
+     *  counts it: whole seconds. The phone's books answer in
+     *  milliseconds, and an unknown length is 0 — the Core
+     *  accepts 0 for "not counted". */
+    fun durationSeconds(durationMillis: Long): Long =
+        if (durationMillis > 0) durationMillis / 1000 else 0
 }

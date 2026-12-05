@@ -23,9 +23,14 @@ import java.net.URLEncoder
  * music), the music shelf and queue, and the named playlists the
  * Core gained this run.
  *
- * Podcast CREATION is not wired here: the desktop keeps the
- * create-a-show roads; this app is for listening, as the lane was
- * scoped.
+ * Run #6 wires podcast CREATION here too, on the Core roads the
+ * desktop already uses: list and create the member's own shows,
+ * and add an episode — the episode's audio first rides up through
+ * the Vault's local files road (POST /api/v1/files, base64 in a
+ * JSON body, the same bearer trust as every road here), then the
+ * episode road names the stored file's id. Creating stays on this
+ * Core alone: nothing here submits a show to Podcast Index or
+ * anywhere else.
  *
  * Run #5 adds the one edit the shelf was missing: renaming a music
  * track through the Core's PATCH track road (title only — that road
@@ -185,6 +190,66 @@ class HarpRepository(
         val path = "/api/v1/harp/playlists/${URLEncoder.encode(playlistId, "UTF-8")}/order"
         return HarpPlaylist.parse(JSONObject(request("POST", path, body.toString())))
     }
+
+    // -- Creating a podcast of your own --------------------------------
+
+    suspend fun myShows(): List<HarpCreatedShow> =
+        HarpCreatedShow.parseList(JSONArray(request("GET", HarpLogic.MY_SHOWS_PATH, null)))
+
+    /** Create one of the member's own shows. The words are cleaned
+     *  by the screen against the Core's own limits first; a refusal
+     *  still arrives here as the Core's own plain words. */
+    suspend fun createShow(
+        title: String,
+        description: String,
+        author: String,
+        language: String,
+        categories: List<String>,
+    ): HarpCreatedShow {
+        val body = HarpLogic.buildCreateShowBody(title, description, author, language, categories)
+        return HarpCreatedShow.parse(
+            JSONObject(request("POST", HarpLogic.MY_SHOWS_PATH, body.toString())),
+        )
+    }
+
+    /** Carry a local audio file into the member's Vault through
+     *  the Vault's own local road, and answer with its catalog
+     *  entry — the entry's id is what an episode points at. The
+     *  Vault's 50 MiB limit is the Core's to enforce; its refusal
+     *  arrives as the thrown message, in its own words. */
+    suspend fun uploadEpisodeAudio(
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray,
+    ): HarpVaultFile {
+        val body = HarpLogic.buildVaultUploadBody(
+            fileName,
+            contentType,
+            java.util.Base64.getEncoder().encodeToString(bytes),
+        )
+        return HarpVaultFile.parse(
+            JSONObject(request("POST", HarpLogic.VAULT_FILES_PATH, body.toString())),
+        )
+    }
+
+    /** Add an episode to one of the member's own shows, naming
+     *  the Vault file that holds its audio. */
+    suspend fun addEpisode(
+        showId: String,
+        title: String,
+        description: String,
+        audioFileId: String,
+        durationSeconds: Long,
+    ): HarpCreatedEpisode {
+        val body = HarpLogic.buildAddEpisodeBody(title, description, audioFileId, durationSeconds)
+        return HarpCreatedEpisode.parse(
+            JSONObject(request("POST", HarpLogic.myShowEpisodesPath(showId), body.toString())),
+        )
+    }
+
+    /** The full address of a created show's hosted feed, for the
+     *  screen to show the member — podcast apps subscribe to it. */
+    fun showFeedUrl(showId: String): String = root + HarpLogic.showFeedPath(showId)
 
     // -- The road itself ---------------------------------------------------
 
