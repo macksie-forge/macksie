@@ -812,9 +812,30 @@ fun ButterflyHomeScreen() {
     // NOTIFICATIONS stands beside MY LISTS at the centre (run 7):
     // the member's own inbox — in both modes, like the lists.
     var atNotifications by remember { mutableStateOf(false) }
+    // The door's unread count (run 8): read from the same list
+    // the inbox shows, and read again whenever the inbox closes,
+    // so the door and the inbox always agree.
+    var notificationsUnread by remember { mutableStateOf(0) }
+    LaunchedEffect(atNotifications) {
+        if (!atNotifications) {
+            runCatching { app.notificationsRepository.list() }.getOrNull()?.let {
+                notificationsUnread =
+                    com.macksie.app.notifications.NotificationsWords.unreadCount(it)
+            }
+        }
+    }
     if (atNotifications) {
         com.macksie.app.ui.notifications.NotificationsScreen(
             onBack = { atNotifications = false },
+            onOpenTalk = { other ->
+                atNotifications = false
+                vm.selectTalkContact(other)
+                vm.select(1)
+            },
+            onOpenPlanner = {
+                atNotifications = false
+                atLists = true
+            },
         )
         return
     }
@@ -1852,6 +1873,7 @@ fun ButterflyHomeScreen() {
                             giftsSentence = vm.placementNote?.sentence,
                             onLists = { atLists = true },
                             onNotifications = { atNotifications = true },
+                            notificationsUnread = notificationsUnread,
                         )
                     } else {
                         CentrePanel(
@@ -1862,6 +1884,7 @@ fun ButterflyHomeScreen() {
                             onFamily = { atFamily = true },
                             onLists = { atLists = true },
                             onNotifications = { atNotifications = true },
+                            notificationsUnread = notificationsUnread,
                         )
                     }
                 }
@@ -1964,6 +1987,7 @@ private fun CentrePanel(
     onFamily: () -> Unit = {},
     onLists: () -> Unit = {},
     onNotifications: () -> Unit = {},
+    notificationsUnread: Int = 0,
 ) {
     val facts = vm.facts
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1981,7 +2005,9 @@ private fun CentrePanel(
         Row {
             Button(onClick = onLists) { Text("MY LISTS") }
             Spacer(Modifier.width(12.dp))
-            Button(onClick = onNotifications) { Text("NOTIFICATIONS") }
+            Button(onClick = onNotifications) {
+                Text(com.macksie.app.notifications.NotificationsWords.doorLabel(notificationsUnread))
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(

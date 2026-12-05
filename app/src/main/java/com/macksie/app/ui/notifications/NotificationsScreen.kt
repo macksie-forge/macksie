@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.macksie.app.MacksieApp
 import com.macksie.app.notifications.MacksieNotification
 import com.macksie.app.notifications.NotificationsWords
+import com.macksie.app.notifications.payloadFields
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.VioletPale
@@ -40,9 +41,23 @@ import kotlinx.coroutines.launch
  * WorkManager here by house principle — this inbox is read from
  * the home Core when the member opens it, and knocks (the wake
  * ear, the on-device alarms) are what say something stands here.
+ *
+ * Run 8 (lane D): every row carries its kind's short label in
+ * words (MESSAGE, ROOM, YOUR VIDEO, FOLLOWER, FRIENDS, REMINDER;
+ * a kind the app does not know reads NOTICE) and the moment it
+ * stood. Tap-through goes only where an honest target stands in
+ * this app: a MESSAGE row opens that Talk conversation, and a
+ * REMINDER row opens MY LISTS. The Ivy feed cannot be opened at
+ * one video, the rooms cannot be opened at one topic, and no
+ * creator page can be opened from outside Ivy, so those rows are
+ * words only — no dead taps.
  */
 @Composable
-fun NotificationsScreen(onBack: () -> Unit) {
+fun NotificationsScreen(
+    onBack: () -> Unit,
+    onOpenTalk: (String) -> Unit = {},
+    onOpenPlanner: () -> Unit = {},
+) {
     val app = LocalContext.current.applicationContext as MacksieApp
     val repo = app.notificationsRepository
     val scope = rememberCoroutineScope()
@@ -71,6 +86,17 @@ fun NotificationsScreen(onBack: () -> Unit) {
         Text(NotificationsWords.TITLE, style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(6.dp))
         Text(NotificationsWords.INTRO, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
+        items?.let { standing ->
+            val unread = NotificationsWords.unreadCount(standing)
+            if (unread > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "$unread new",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GoldBright,
+                )
+            }
+        }
         note?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
@@ -84,14 +110,36 @@ fun NotificationsScreen(onBack: () -> Unit) {
                 Text(NotificationsWords.EMPTY, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             else -> standing.forEach { item ->
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        NotificationsWords.kindLabel(item.kind),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GoldBright,
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Button(
                         onClick = {
-                            if (!item.read) {
-                                scope.launch {
+                            // The honest targets, and only those:
+                            // a talk row with a named counterpart
+                            // opens that conversation; a reminder
+                            // opens the planner. Every other kind
+                            // is words only — the tap marks read.
+                            val talkWith = if (item.kind == "talk") {
+                                item.payloadFields().withName
+                            } else {
+                                null
+                            }
+                            val openPlanner = item.kind == "reminder"
+                            scope.launch {
+                                if (!item.read) {
                                     runCatching { repo.markRead(item.id) }.fold(
-                                        onSuccess = { reload() },
+                                        onSuccess = {},
                                         onFailure = { note = it.message ?: "It could not be marked read." },
                                     )
+                                }
+                                when {
+                                    talkWith != null -> onOpenTalk(talkWith)
+                                    openPlanner -> onOpenPlanner()
+                                    else -> reload()
                                 }
                             }
                         },
@@ -119,6 +167,16 @@ fun NotificationsScreen(onBack: () -> Unit) {
                                 )
                             }
                         }) { Text("DISMISS") }
+                        val moment = NotificationsWords.momentLine(item.createdAtUnix)
+                        if (moment.isNotBlank()) {
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                moment,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VioletPale,
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
