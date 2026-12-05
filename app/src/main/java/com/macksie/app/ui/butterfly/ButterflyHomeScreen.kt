@@ -2058,6 +2058,20 @@ private fun CentrePanel(
                 style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
             )
+            // AUTOMATIC BACKUPS (run 9): the sweep runs the
+            // member's backup on its own, once a day; the centre
+            // says when it last ran and when it runs next, in
+            // plain words.
+            Text(
+                com.macksie.app.data.BackupWords.lastBackupLine(jewel),
+                style = MaterialTheme.typography.bodySmall,
+                color = VioletPale,
+            )
+            Text(
+                com.macksie.app.data.BackupWords.nextBackupLine(jewel),
+                style = MaterialTheme.typography.bodySmall,
+                color = VioletPale,
+            )
             // THE FAIR's centre line (design §4): the market
             // holding, read from contracts/mine and computed
             // on this phone — market-held for others, and the

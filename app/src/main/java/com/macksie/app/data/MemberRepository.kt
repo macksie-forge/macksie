@@ -13,7 +13,40 @@ data class BackupJewel(
     val holdsFor: String?,
     val lastRunComplete: Boolean?,
     val lastRunFiles: Int?,
+    /** When the last automatic (or manual) run landed, epoch seconds. */
+    val lastRunAt: Long? = null,
+    /** When the next automatic run is due, epoch seconds. */
+    val nextRunAt: Long? = null,
+    /** Bytes trickled to the holder so far today. */
+    val bytesCopiedToday: Long = 0,
+    /** Whether the holder's stored copy is the whole current world. */
+    val holderCopyCurrent: Boolean? = null,
+    /** The last run's word: complete / progressing / failed / never. */
+    val lastOutcome: String? = null,
 )
+
+/** The jewel, parsed null-tolerantly from /me's `backup` object:
+ *  the schedule fields ride only when the Core's sweep has
+ *  recorded a standing, and every field may be absent. */
+fun parseBackupJewel(backup: org.json.JSONObject?): BackupJewel {
+    val lastRun = backup?.optJSONObject("last_run")
+    fun longOrNull(key: String): Long? =
+        if (backup == null || backup.isNull(key)) null else backup.optLong(key)
+    fun stringOrNull(key: String): String? =
+        backup?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+    return BackupJewel(
+        heldBy = stringOrNull("held_by"),
+        holdsFor = stringOrNull("holds_for"),
+        lastRunComplete = if (lastRun == null) null else lastRun.optBoolean("complete"),
+        lastRunFiles = if (lastRun == null) null else lastRun.optInt("files"),
+        lastRunAt = longOrNull("last_run_at"),
+        nextRunAt = longOrNull("next_run_at"),
+        bytesCopiedToday = longOrNull("bytes_copied_today") ?: 0,
+        holderCopyCurrent = if (backup == null || backup.isNull("holder_copy_current")) null
+            else backup.optBoolean("holder_copy_current"),
+        lastOutcome = stringOrNull("last_outcome"),
+    )
+}
 
 /** The member's Channels keeping as their own Core holds it
  *  (completion item (b)): one source + the favourite keys. A
@@ -116,19 +149,13 @@ class MemberRepository(
             key.toIntOrNull()?.let { pins[it] = pinsJson.optString(key) }
         }
         val backup = root.optJSONObject("backup")
-        val lastRun = backup?.optJSONObject("last_run")
         val carried = root.optJSONObject("carried")
         val followsJson = root.optJSONArray("pulse_follows")
         val (standingWarning, standingDemotion) = parseMemberStanding(root)
         return MemberFacts(
             layout = layout,
             pins = pins,
-            jewel = BackupJewel(
-                heldBy = backup?.optString("held_by")?.takeIf { it.isNotBlank() && it != "null" },
-                holdsFor = backup?.optString("holds_for")?.takeIf { it.isNotBlank() && it != "null" },
-                lastRunComplete = if (lastRun == null) null else lastRun.optBoolean("complete"),
-                lastRunFiles = if (lastRun == null) null else lastRun.optInt("files"),
-            ),
+            jewel = parseBackupJewel(backup),
             carriedMask = carried?.optString("mask")?.takeIf { it.isNotBlank() && it != "null" },
             carriedStanding = if (carried == null) null else carried.optInt("standing"),
             carriedBy = carried?.optString("granted_by")?.takeIf { it.isNotBlank() && it != "null" },
