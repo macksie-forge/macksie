@@ -43,6 +43,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/refresh", post(refresh))
         .route("/api/v1/accounts/logout", post(logout))
         .route("/api/v1/accounts/me", get(me))
+        .route("/api/v1/accounts/me/backup", get(me_backup))
         .route("/api/v1/accounts/tongue", post(set_tongue))
         .route("/api/v1/accounts/layout", post(set_layout))
         .route("/api/v1/accounts/pins", post(set_pins))
@@ -363,6 +364,19 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
         "wake_base_url": state.wake.base_url(),
     })))
+}
+
+/// The member's own backup standing — the same backup jewel the
+/// /me answer carries, on its own road. The session names the
+/// member; there is no name in the path and no way to ask about
+/// anyone else: an unauthenticated caller gets the one vague 401,
+/// and a signed-in member reads only their own standing (last
+/// run, next run, bytes copied today, whether the holder's copy
+/// is current).
+async fn me_backup(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    Ok(Json(state.accounts.backup_jewel(&account_name)))
 }
 
 // ---- LOG IN ONCE: devices + the family link (item (g)) ----
