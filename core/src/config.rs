@@ -174,6 +174,19 @@ pub struct CoreConfig {
     #[serde(default)]
     pub wake_base_url: Option<String>,
 
+    /// The wake house's lock (run 9, audit alarm A-2): the access
+    /// token the Core presents to the ntfy when it knocks, and
+    /// hands to the member's own phone through
+    /// `/api/v1/accounts/me` so the phone can subscribe with the
+    /// same credential (see `crate::wake`). The wake server denies
+    /// everyone by default; this token is the system's one key.
+    /// Unset (the default) means no credential is presented —
+    /// right for a wake house that still runs open, wrong for the
+    /// locked house: set it wherever `wake_base_url` points at a
+    /// server with auth on.
+    #[serde(default)]
+    pub wake_auth_token: Option<String>,
+
     /// Calls (voice/video, RESEARCH-REFRESH §1.3): the house
     /// relay's host — the coturn on OVH (`turn.macksie.com`).
     /// Unset (the default) means the house has no relay: the
@@ -429,6 +442,7 @@ impl Default for CoreConfig {
             backup_member_name: None,
             backup_interval_seconds: default_backup_interval_seconds(),
             wake_base_url: None,
+            wake_auth_token: None,
             turn_host: None,
             turn_port: default_turn_port(),
             turn_tls_port: default_turn_tls_port(),

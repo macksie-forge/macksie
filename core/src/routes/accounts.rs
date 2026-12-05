@@ -364,6 +364,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
         "wake_base_url": state.wake.base_url(),
+        "wake_auth_token": state.wake.auth_token(),
     })))
 }
 

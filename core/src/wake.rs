@@ -132,12 +132,23 @@ pub fn game_meet_payload() -> String {
 #[derive(Clone, Debug, Default)]
 pub struct WakePublisher {
     base_url: Option<String>,
+    auth_token: Option<String>,
 }
 
 impl WakePublisher {
     pub fn new(base_url: Option<String>) -> Self {
+        Self::with_auth(base_url, None)
+    }
+
+    /// A publisher that also holds the wake house's credential:
+    /// every knock is presented with it, and the member's own
+    /// session can be handed it (through `/api/v1/accounts/me`)
+    /// so their phone subscribes with the same key. The token
+    /// itself is never logged.
+    pub fn with_auth(base_url: Option<String>, auth_token: Option<String>) -> Self {
         Self {
             base_url: base_url.map(|url| url.trim_end_matches('/').to_string()),
+            auth_token: auth_token.filter(|token| !token.trim().is_empty()),
         }
     }
 
@@ -156,6 +167,14 @@ impl WakePublisher {
     /// the Core publishes.
     pub fn base_url(&self) -> Option<&str> {
         self.base_url.as_deref()
+    }
+
+    /// The wake house's credential, as `/api/v1/accounts/me`
+    /// hands it to the member's own phone so the phone can hold
+    /// its subscription on the locked house. `None` when the
+    /// house runs open or wakes do not exist.
+    pub fn auth_token(&self) -> Option<&str> {
+        self.auth_token.as_deref()
     }
 
     /// Knock once. Never fails the caller: every outcome other
@@ -178,9 +197,12 @@ impl WakePublisher {
             return;
         };
         let url = format!("{base}/{topic}");
-        let outcome = http
-            .post(&url)
-            .header("Cache", "no")
+        let request = http.post(&url).header("Cache", "no");
+        let request = match &self.auth_token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        };
+        let outcome = request
             .body(payload.to_string())
             .timeout(std::time::Duration::from_secs(5))
             .send()
@@ -265,6 +287,24 @@ mod tests {
         assert_eq!(hunt_payload(7), "hunt:7");
         // No room in it for a name or a word of the content.
         assert!(!hunt_payload(7).contains(' '));
+    }
+
+    #[test]
+    fn a_publisher_holds_its_house_credential_without_speaking_it() {
+        let locked = WakePublisher::with_auth(
+            Some("https://wake.example".to_string()),
+            Some("the-house-key".to_string()),
+        );
+        assert_eq!(locked.auth_token(), Some("the-house-key"));
+        // A blank token is no token at all.
+        let blank = WakePublisher::with_auth(
+            Some("https://wake.example".to_string()),
+            Some("  ".to_string()),
+        );
+        assert_eq!(blank.auth_token(), None);
+        // The plain constructor stays credential-free.
+        let open = WakePublisher::new(Some("https://wake.example".to_string()));
+        assert_eq!(open.auth_token(), None);
     }
 
     #[test]
