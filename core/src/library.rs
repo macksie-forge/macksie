@@ -840,6 +840,9 @@ impl LibraryStore {
             .root(shelf)
             .ok_or_else(|| UNLIT_WORDS.to_string())?;
         let name = clean_upload_name(name)?;
+        // §1c: the name is a claim; the first bytes must wear
+        // that kind's shape before anything lands (run #9).
+        verify_upload_header_file(temp, &name)?;
         // §1: the strip happens before the bytes rest.
         let stripped = if shelf == Shelf::Pictures {
             strip_picture_file(temp, &name)?
@@ -1612,8 +1615,318 @@ pub fn strip_video_bytes(name: &str, bytes: &[u8]) -> Result<(Vec<u8>, StripOutc
         strip_mp4(bytes)
     } else if lower.ends_with(".webm") || lower.ends_with(".mkv") {
         strip_webm(bytes)
+    } else if lower.ends_with(".ogv") || lower.ends_with(".ogg") {
+        // The pinned Ogg decision stands — the bytes pass
+        // unstripped — but sniffing (run #9, lane E, §1c below)
+        // still confirms the file actually is Ogg: a non-Ogg
+        // body wearing an Ogg name is refused whole.
+        if bytes.starts_with(b"OggS") {
+            Ok((bytes.to_vec(), StripOutcome::NotApplicable))
+        } else {
+            Err(VIDEO_REFUSAL.to_string())
+        }
     } else {
         Ok((bytes.to_vec(), StripOutcome::NotApplicable))
+    }
+}
+
+// ----- §1c: upload type sniffing (run #9, lane E) -----
+//
+// A file's name and its claimed content type are claims; the
+// bytes are the truth. Before an upload rests — on the Vault
+// road (`FileStore::save`, which calls `verify_upload_bytes`)
+// and on this library's own landing road (`finish_upload`,
+// which calls `verify_upload_header`) — the bytes must wear
+// the shape of the kind they claim to be. A renamed executable
+// or script claiming to be a picture is refused whole, and a
+// header too short or broken to prove the kind is refused
+// with it. Nothing here panics on short input: every check is
+// a length-guarded prefix test.
+//
+// The deep checks reuse §1/§1b: a claimed JPEG/PNG must
+// survive the strip parser's walk, and a claimed MP4/WebM
+// must survive the container walk — the same parsers that
+// already refuse a malformed file at the strip door. The
+// strip itself is NOT applied by sniffing: sniffing only
+// reads. (The Vault stores the member's own bytes untouched;
+// stripping stays the library / Plaza rule.)
+//
+// Ogg is the pinned exception from §1b: its bytes are never
+// stripped — but sniffing still confirms an `.ogv`/`.ogg`/
+// `.opus` really is Ogg (`OggS`), here and in
+// `strip_video_bytes`.
+//
+// An honest generic claim — no recognised extension and
+// `application/octet-stream` — carries no shape to check
+// against and passes: a `.bin` may be anything, including a
+// program the member keeps on purpose. The refusal is for
+// lying about a kind, not for keeping binaries.
+
+/// The kinds of file a name or a content type can claim, at
+/// the grain the bytes can prove. Formats whose containers
+/// share one provable shape share one kind: the ISO-BMFF
+/// family (mp4/mov/m4v/m4a) all open with an `ftyp` box, and
+/// WebM/Matroska share the EBML header.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ClaimedKind {
+    Jpeg,
+    Png,
+    Gif,
+    Webp,
+    Bmp,
+    Heic,
+    Ftyp,
+    Ebml,
+    Mp2t,
+    Mp3,
+    Ogg,
+    Wav,
+    Flac,
+    Wma,
+    Pdf,
+    Zip,
+    Gzip,
+    Text,
+}
+
+fn kind_for_name(name: &str) -> Option<ClaimedKind> {
+    let extension = name
+        .rsplit('.')
+        .next()
+        .filter(|_| name.contains('.'))
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    kind_for_extension(&extension)
+}
+
+fn kind_for_extension(extension: &str) -> Option<ClaimedKind> {
+    Some(match extension {
+        "jpg" | "jpeg" => ClaimedKind::Jpeg,
+        "png" => ClaimedKind::Png,
+        "gif" => ClaimedKind::Gif,
+        "webp" => ClaimedKind::Webp,
+        "bmp" => ClaimedKind::Bmp,
+        "heic" | "heif" => ClaimedKind::Heic,
+        "mp4" | "mov" | "m4v" | "m4a" => ClaimedKind::Ftyp,
+        "webm" | "mkv" => ClaimedKind::Ebml,
+        "ts" => ClaimedKind::Mp2t,
+        "mp3" => ClaimedKind::Mp3,
+        "ogg" | "ogv" | "opus" => ClaimedKind::Ogg,
+        "wav" => ClaimedKind::Wav,
+        "flac" => ClaimedKind::Flac,
+        "wma" => ClaimedKind::Wma,
+        "pdf" => ClaimedKind::Pdf,
+        "zip" => ClaimedKind::Zip,
+        "gz" => ClaimedKind::Gzip,
+        "txt" | "md" | "json" | "csv" => ClaimedKind::Text,
+        _ => return None,
+    })
+}
+
+/// The kind a claimed content type names, if it names one the
+/// bytes can prove. Parameters (`; charset=…`) are not part of
+/// the claim.
+pub fn kind_for_content_type(content_type: &str) -> Option<ClaimedKind> {
+    let main = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    Some(match main.as_str() {
+        "image/jpeg" => ClaimedKind::Jpeg,
+        "image/png" => ClaimedKind::Png,
+        "image/gif" => ClaimedKind::Gif,
+        "image/webp" => ClaimedKind::Webp,
+        "image/bmp" | "image/x-ms-bmp" => ClaimedKind::Bmp,
+        "image/heic" | "image/heif" => ClaimedKind::Heic,
+        "video/mp4" | "video/quicktime" | "video/x-m4v" | "audio/mp4" => ClaimedKind::Ftyp,
+        "video/webm" | "video/x-matroska" => ClaimedKind::Ebml,
+        "video/mp2t" => ClaimedKind::Mp2t,
+        "audio/mpeg" => ClaimedKind::Mp3,
+        "audio/ogg" | "video/ogg" | "audio/opus" => ClaimedKind::Ogg,
+        "audio/wav" | "audio/x-wav" | "audio/wave" => ClaimedKind::Wav,
+        "audio/flac" | "audio/x-flac" => ClaimedKind::Flac,
+        "audio/x-ms-wma" => ClaimedKind::Wma,
+        "application/pdf" => ClaimedKind::Pdf,
+        "application/zip" | "application/x-zip-compressed" => ClaimedKind::Zip,
+        "application/gzip" | "application/x-gzip" => ClaimedKind::Gzip,
+        "application/json" => ClaimedKind::Text,
+        _ if main.starts_with("text/") => ClaimedKind::Text,
+        _ => return None,
+    })
+}
+
+fn sniff_refusal(name: &str) -> String {
+    format!("Those bytes are not the kind of file '{name}' claims to be, so it was not kept.")
+}
+
+/// Does `bytes` (a whole file, or a prefix of one) wear
+/// `kind`'s shape? Every arm is length-guarded, so a short or
+/// truncated header simply answers no.
+fn header_matches(kind: ClaimedKind, bytes: &[u8]) -> bool {
+    match kind {
+        ClaimedKind::Jpeg => bytes.len() >= 3 && bytes[..3] == [0xFF, 0xD8, 0xFF],
+        ClaimedKind::Png => {
+            bytes.len() >= 8 && bytes[..8] == [137, 80, 78, 71, 13, 10, 26, 10]
+        }
+        ClaimedKind::Gif => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
+        ClaimedKind::Webp => {
+            bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP"
+        }
+        ClaimedKind::Bmp => bytes.len() >= 14 && bytes.starts_with(b"BM"),
+        ClaimedKind::Heic => {
+            bytes.len() >= 12
+                && &bytes[4..8] == b"ftyp"
+                && matches!(
+                    &bytes[8..12],
+                    b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"mif2" | b"msf1"
+                )
+        }
+        ClaimedKind::Ftyp => {
+            // An `ftyp` box whose size is 0 (to end of file), 1
+            // (a largesize follows), or a real size >= its own
+            // 8-byte header.
+            bytes.len() >= 8
+                && &bytes[4..8] == b"ftyp"
+                && matches!(u32::from_be_bytes(bytes[..4].try_into().unwrap()), 0 | 1 | 8..)
+        }
+        ClaimedKind::Ebml => bytes.len() >= 4 && bytes[..4] == [0x1A, 0x45, 0xDF, 0xA3],
+        // MPEG-TS wears no magic beyond its sync byte, repeated
+        // every 188 bytes; a second sync is required whenever
+        // the file is long enough to hold one.
+        ClaimedKind::Mp2t => {
+            !bytes.is_empty()
+                && bytes[0] == 0x47
+                && (bytes.len() <= 188 || bytes[188] == 0x47)
+        }
+        ClaimedKind::Mp3 => {
+            bytes.starts_with(b"ID3")
+                || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
+        }
+        ClaimedKind::Ogg => bytes.starts_with(b"OggS"),
+        ClaimedKind::Wav => {
+            bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE"
+        }
+        ClaimedKind::Flac => bytes.starts_with(b"fLaC"),
+        ClaimedKind::Wma => {
+            bytes.starts_with(&[
+                0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00,
+                0x62, 0xCE, 0x6C,
+            ])
+        }
+        ClaimedKind::Pdf => bytes.starts_with(b"%PDF-"),
+        ClaimedKind::Zip => {
+            bytes.starts_with(b"PK\x03\x04")
+                || bytes.starts_with(b"PK\x05\x06")
+                || bytes.starts_with(b"PK\x07\x08")
+        }
+        ClaimedKind::Gzip => bytes.len() >= 2 && bytes[..2] == [0x1F, 0x8B],
+        // A text header: no NUL, and not wearing any binary
+        // kind's shape. (Whole-file UTF-8 proof is the full
+        // check's work, in `verify_upload_bytes`; a header may
+        // end mid-character.)
+        ClaimedKind::Text => {
+            !bytes.contains(&0)
+                && ![
+                    ClaimedKind::Jpeg,
+                    ClaimedKind::Png,
+                    ClaimedKind::Gif,
+                    ClaimedKind::Webp,
+                    ClaimedKind::Heic,
+                    ClaimedKind::Ftyp,
+                    ClaimedKind::Ebml,
+                    ClaimedKind::Mp3,
+                    ClaimedKind::Ogg,
+                    ClaimedKind::Flac,
+                    ClaimedKind::Pdf,
+                    ClaimedKind::Zip,
+                    ClaimedKind::Gzip,
+                ]
+                .iter()
+                .any(|other| header_matches(*other, bytes))
+                && !bytes.starts_with(b"MZ")
+                && !bytes.starts_with(&[0x7F, b'E', b'L', b'F'])
+        }
+    }
+}
+
+/// The header-level sniff, for a road that streams: `header`
+/// is the file's first bytes (up to the caller's read), and
+/// the name is the claim. A name claiming no provable kind
+/// passes unchecked.
+pub fn verify_upload_header(name: &str, header: &[u8]) -> Result<(), String> {
+    let Some(kind) = kind_for_name(name) else {
+        return Ok(());
+    };
+    if header_matches(kind, header) {
+        Ok(())
+    } else {
+        Err(sniff_refusal(name))
+    }
+}
+
+/// Read a temp file's first bytes and sniff them against its
+/// name — `finish_upload`'s door check.
+fn verify_upload_header_file(temp: &Path, name: &str) -> Result<(), String> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(temp)
+        .map_err(|error| format!("The upload would not read back: {error}"))?;
+    let mut header = Vec::new();
+    file.take(8192)
+        .read_to_end(&mut header)
+        .map_err(|error| format!("The upload would not read back: {error}"))?;
+    verify_upload_header(name, &header)
+}
+
+/// The full sniff, for a road holding the whole file in
+/// memory (the Vault, whose cap is 50 MiB): the name and the
+/// claimed content type must agree with each other, and the
+/// bytes must prove the kind — structurally, for the kinds
+/// §1/§1b already parse. A claim of no provable kind (an
+/// `.bin`, an octet stream) passes.
+pub fn verify_upload_bytes(
+    name: &str,
+    content_type: Option<&str>,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let ext_kind = kind_for_name(name);
+    let type_kind = content_type.and_then(kind_for_content_type);
+    if let (Some(by_name), Some(by_type)) = (ext_kind, type_kind)
+        && by_name != by_type
+    {
+        return Err(format!(
+            "The name '{name}' and the claimed type '{}' name different kinds of file, so it was not kept.",
+            content_type.unwrap_or("")
+        ));
+    }
+    let Some(kind) = ext_kind.or(type_kind) else {
+        return Ok(());
+    };
+    if bytes.is_empty() {
+        return Err(sniff_refusal(name));
+    }
+    match kind {
+        // The strip parsers are the proof: they walk the whole
+        // structure and refuse anything malformed or truncated.
+        ClaimedKind::Jpeg => strip_jpeg(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Png => strip_png(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Ftyp => strip_mp4(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Ebml => strip_webm(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Text => {
+            if std::str::from_utf8(bytes).is_ok() && header_matches(ClaimedKind::Text, bytes) {
+                Ok(())
+            } else {
+                Err(sniff_refusal(name))
+            }
+        }
+        _ => {
+            if header_matches(kind, bytes) {
+                Ok(())
+            } else {
+                Err(sniff_refusal(name))
+            }
+        }
     }
 }
 
@@ -2440,7 +2753,13 @@ mod tests {
         // recordings lift's road), and a folder that steps
         // outside is refused.
         let temp = store.new_upload_temp();
-        std::fs::write(&temp, b"film").unwrap();
+        // Two 188-byte TS packets, each opening with the sync
+        // byte — the shape the run #9 header sniff asks of a
+        // `.ts` claim.
+        let ts: Vec<u8> = (0..376)
+            .map(|i| if i % 188 == 0 { 0x47 } else { 0x11 })
+            .collect();
+        std::fs::write(&temp, &ts).unwrap();
         let (path, _, stripped) = store
             .finish_upload(Shelf::Files, "show.ts", Some("Recordings"), &temp, 1_700_000_000)
             .expect("lift");
@@ -2454,6 +2773,69 @@ mod tests {
                 .is_err()
         );
         let _ = std::fs::remove_file(&temp);
+    }
+
+    #[test]
+    fn upload_sniffing_refuses_renamed_and_truncated_files() {
+        // Run #9, lane E: finish_upload sniffs the header
+        // against the name's claim before anything lands.
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        let files = dir.path().join("docs");
+        std::fs::create_dir_all(&pictures).unwrap();
+        std::fs::create_dir_all(&files).unwrap();
+        let store = store_with_roots(&pictures, &files);
+        let attempt = |store: &LibraryStore, shelf: Shelf, name: &str, bytes: &[u8]| {
+            let temp = store.new_upload_temp();
+            std::fs::write(&temp, bytes).unwrap();
+            store.finish_upload(shelf, name, None, &temp, 1_700_000_000)
+        };
+        // An executable renamed to a picture, on either shelf.
+        let mut exe = b"MZ".to_vec();
+        exe.extend_from_slice(&[0x90; 32]);
+        assert!(attempt(&store, Shelf::Pictures, "evil.jpg", &exe).is_err());
+        assert!(attempt(&store, Shelf::Files, "evil.png", &exe).is_err());
+        // A script claiming to be a song.
+        assert!(attempt(&store, Shelf::Files, "song.mp3", b"#!/bin/sh\necho hi\n").is_err());
+        // A truncated header is refused, not crashed on.
+        assert!(attempt(&store, Shelf::Files, "half.jpg", &[0xFF, 0xD8]).is_err());
+        assert!(attempt(&store, Shelf::Files, "half.png", &[137, 80, 78]).is_err());
+        // An .ogv that is not Ogg is refused; a real one lands.
+        assert!(attempt(&store, Shelf::Files, "clip.ogv", b"definitely not ogg").is_err());
+        let (path, _, _) = attempt(&store, Shelf::Files, "clip.ogv", b"OggS\x00\x02theora")
+            .expect("real ogg lands");
+        assert!(path.ends_with("clip.ogv"));
+        // Honest files of other kinds still land.
+        let mp3 = b"ID3\x04\x00\x00\x00\x00\x00\x00\x00track";
+        assert!(attempt(&store, Shelf::Files, "track.mp3", mp3).is_ok());
+        assert!(attempt(&store, Shelf::Files, "notes.txt", b"words").is_ok());
+        // And nothing from the refusals stands on any shelf.
+        assert_eq!(store.entries(Shelf::Files).len(), 3);
+        assert!(store.entries(Shelf::Pictures).is_empty());
+    }
+
+    #[test]
+    fn sniff_full_check_uses_the_strip_parsers() {
+        // The Vault-grade check: structural, not just magic.
+        let (full, _clean) = jpeg_with_metadata();
+        assert!(verify_upload_bytes("a.jpg", Some("image/jpeg"), &full).is_ok());
+        // Magic alone would pass this; the JPEG walk refuses it
+        // (a segment promising bytes the file does not hold).
+        let bad = [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x28, b'E', b'x'];
+        assert!(verify_upload_bytes("a.jpg", Some("image/jpeg"), &bad).is_err());
+        // Name and type naming different kinds refuses.
+        assert!(verify_upload_bytes("a.png", Some("image/jpeg"), &full).is_err());
+        // No provable claim: an octet-stream .bin passes as-is.
+        assert!(verify_upload_bytes("a.bin", Some("application/octet-stream"), b"MZ\x90").is_ok());
+    }
+
+    #[test]
+    fn ogv_that_is_not_ogg_is_refused_by_the_video_strip_door() {
+        // The strip behaviour for real Ogg is unchanged (see
+        // ogg_video_is_the_documented_gap); a non-Ogg body under
+        // an Ogg name now refuses instead of passing.
+        assert!(strip_video_bytes("clip.ogv", b"not ogg at all").is_err());
+        assert!(strip_video_bytes("clip.ogg", b"RIFF\x00\x00\x00\x00WAVE").is_err());
     }
 
     #[test]

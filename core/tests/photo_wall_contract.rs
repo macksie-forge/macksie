@@ -83,12 +83,23 @@ async fn get_device_id(url: &str, token: &str) -> String {
 
 /// Upload a photo through the Bridge vault/save endpoint.
 async fn vault_save(url: &str, session_id: &str, name: &str, gallery: bool) -> String {
-    let content = format!("fake-photo-content-{name}");
-    let content_b64 = STANDARD.encode(content.as_bytes());
+    // Run #9: the Vault sniffs claimed types — the content is
+    // a whole minimal PNG with the name riding after IEND
+    // (bytes a PNG reader never reaches), not words in a
+    // PNG's clothing.
+    let mut content = vec![
+        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, b'I', b'H',
+        b'D', b'R', 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, b'I', b'E', b'N', b'D', 0xae,
+        b'B',
+        0x60, 0x82,
+    ];
+    content.extend_from_slice(format!("fake-photo-content-{name}").as_bytes());
+    let content_b64 = STANDARD.encode(&content);
     let hash = format!("sha256:{}", {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        h.update(content.as_bytes());
+        h.update(&content);
         h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
     });
 

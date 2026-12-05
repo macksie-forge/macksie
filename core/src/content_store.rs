@@ -171,7 +171,9 @@ mod tests {
             .write_private_object(ContentWriteRequest {
                 file_name: "photo.jpg".into(),
                 content_type: "image/jpeg".into(),
-                bytes: vec![0xFF; 100],
+                // Run #9: the Vault sniffs — a claimed JPEG must
+                // be one, so the fixture wears a real JPEG shape.
+                bytes: vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
                 visibility: "private".into(),
                 uploaded_by_device_id: "d-test-1".into(),
             })
@@ -181,7 +183,7 @@ mod tests {
         let metadata = content_store.list_metadata().await.expect("list");
         assert_eq!(metadata.len(), 1);
         assert_eq!(metadata[0].file_name, "photo.jpg");
-        assert_eq!(metadata[0].size_bytes, 100);
+        assert_eq!(metadata[0].size_bytes, 23);
     }
 
     #[tokio::test]

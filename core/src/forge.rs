@@ -67,6 +67,14 @@ pub const MAX_REPOS_PER_MEMBER: usize = 100;
 /// A file read answers at most this many bytes; a bigger blob
 /// is refused plainly rather than truncated silently.
 pub const MAX_FILE_BYTES: u64 = 512 * 1024;
+/// The total-size cap for one repo, on disk (run #9, lane E).
+/// This is a product limit, not a technical one: 1 GiB holds a
+/// generous personal project — code, history and all — while
+/// keeping one repo from eating a personal node's disk whole.
+/// A push that would take a repo past it is refused with a
+/// plain error and rolled back, so the repo stands exactly as
+/// it was (see `receive_pack`).
+pub const MAX_REPO_BYTES: u64 = 1024 * 1024 * 1024;
 const BINARY_SNIFF_BYTES: usize = 8192;
 
 /// Git tokens carry this prefix, so a leaked string names
@@ -786,6 +794,132 @@ pub fn git_stateless(
     Ok(output.stdout)
 }
 
+/// The size of one repo on disk: every file under its bare
+/// directory, summed. This is the measure `MAX_REPO_BYTES`
+/// caps.
+pub fn repo_size_bytes(dir: &Path) -> u64 {
+    fn walk(path: &Path) -> u64 {
+        let Ok(metadata) = fs::metadata(path) else {
+            return 0;
+        };
+        if metadata.is_file() {
+            return metadata.len();
+        }
+        let Ok(entries) = fs::read_dir(path) else {
+            return 0;
+        };
+        entries.flatten().map(|entry| walk(&entry.path())).sum()
+    }
+    walk(dir)
+}
+
+/// Every ref in a bare repo, name -> object id, as the
+/// rollback snapshot for a capped write.
+fn snapshot_refs(dir: &Path) -> Vec<(String, String)> {
+    let Ok(out) = git_in(dir, &["for-each-ref", "--format=%(refname) %(objectname)"]) else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&out)
+        .lines()
+        .filter_map(|line| {
+            let (name, oid) = line.split_once(' ')?;
+            Some((name.to_string(), oid.to_string()))
+        })
+        .collect()
+}
+
+/// Every file resting under a bare repo's `objects/` tree,
+/// named relative to that tree — the weight snapshot for a
+/// capped write.
+fn snapshot_object_files(dir: &Path) -> std::collections::HashSet<PathBuf> {
+    fn walk(base: &Path, path: &Path, out: &mut std::collections::HashSet<PathBuf>) {
+        let Ok(entries) = fs::read_dir(path) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let entry_path = entry.path();
+            if entry_path.is_dir() {
+                walk(base, &entry_path, out);
+            } else if let Ok(relative) = entry_path.strip_prefix(base) {
+                out.insert(relative.to_path_buf());
+            }
+        }
+    }
+    let objects = dir.join("objects");
+    let mut out = std::collections::HashSet::new();
+    walk(&objects, &objects, &mut out);
+    out
+}
+
+/// Put a bare repo's refs back to a snapshot and remove every
+/// object file the write brought in, so a refused write
+/// leaves neither new history nor its weight behind. The
+/// removal is by file set, not by gc: gc would repack the
+/// standing objects and leave pack indexes and a commit-graph
+/// behind, and the repo would come back heavier than it
+/// stood. Best effort per step — the refs are the correctness;
+/// the sweep is the tidiness. A final `prune` drops any loose
+/// unreachable objects the sweep's set arithmetic missed.
+fn restore_refs(
+    dir: &Path,
+    snapshot: &[(String, String)],
+    object_files: &std::collections::HashSet<PathBuf>,
+) {
+    for (name, _) in snapshot_refs(dir) {
+        if !snapshot.iter().any(|(held, _)| held == &name) {
+            let _ = git_in(dir, &["update-ref", "-d", &name]);
+        }
+    }
+    for (name, oid) in snapshot {
+        let _ = git_in(dir, &["update-ref", name, oid]);
+    }
+    let objects = dir.join("objects");
+    for relative in snapshot_object_files(dir).difference(object_files) {
+        let _ = fs::remove_file(objects.join(relative));
+    }
+    let _ = git_in(dir, &["prune", "--expire", "now"]);
+}
+
+/// Run one write against a repo under a total-size cap: the
+/// write runs, the repo is measured, and a repo past the cap
+/// is rolled back to its pre-write refs before the refusal is
+/// returned — never a half-written repo. A write that lands
+/// at or under the cap stands whole, so a shrinking push can
+/// still rescue a repo already over the cap.
+pub fn apply_capped_write<F>(dir: &Path, cap_bytes: u64, write: F) -> AppResult<Vec<u8>>
+where
+    F: FnOnce() -> AppResult<Vec<u8>>,
+{
+    // Keep git's own housekeeping out of the road: an auto-gc
+    // mid-write would repack the standing objects and muddy
+    // both the measurement and the rollback.
+    let _ = git_in(dir, &["config", "gc.auto", "0"]);
+    let snapshot = snapshot_refs(dir);
+    let object_files = snapshot_object_files(dir);
+    let out = write()?;
+    if repo_size_bytes(dir) > cap_bytes {
+        restore_refs(dir, &snapshot, &object_files);
+        return Err(format!(
+            "That push takes this repo past the Forge's repo size limit of {cap_bytes} bytes, so it was refused and the repo stands as it was."
+        ));
+    }
+    Ok(out)
+}
+
+/// `git receive-pack`, capped at a named size — the push road
+/// with the repo size limit enforced (see `apply_capped_write`).
+pub fn receive_pack_with_cap(dir: &Path, body: &[u8], cap_bytes: u64) -> AppResult<Vec<u8>> {
+    apply_capped_write(dir, cap_bytes, || {
+        git_stateless(dir, "receive-pack", false, body)
+    })
+}
+
+/// `git receive-pack` under the Forge's repo size limit
+/// (`MAX_REPO_BYTES`): the road the git transport serves.
+pub fn receive_pack(dir: &Path, body: &[u8]) -> AppResult<Vec<u8>> {
+    receive_pack_with_cap(dir, body, MAX_REPO_BYTES)
+}
+
 /// One pkt-line, as the smart-HTTP advertisement opens with.
 pub fn pkt_line(payload: &str) -> Vec<u8> {
     let len = payload.len() + 4;
@@ -1183,6 +1317,121 @@ mod tests {
         assert!(bin.content_base64.is_some());
         let big = store.read_file("knight", "knight", "bin", None, "big.txt");
         assert!(big.is_err(), "oversize file must refuse, got {big:?}");
+    }
+
+    /// Land one more commit the member's way: clone the bare
+    /// repo, write one file, commit, push back.
+    fn push_file_commit(dir: &Path, name: &str, bytes: &[u8], message: &str) {
+        let scratch = tempdir().expect("scratch");
+        let work = scratch.path().join("work");
+        let run = |args: &[&str], cwd: &Path| {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(cwd)
+                .output()
+                .expect("git");
+            assert!(
+                output.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        };
+        run(
+            &[
+                "clone",
+                "--quiet",
+                dir.to_str().unwrap(),
+                work.to_str().unwrap(),
+            ],
+            scratch.path(),
+        );
+        fs::write(work.join(name), bytes).unwrap();
+        run(&["add", "."], &work);
+        run(
+            &[
+                "-c",
+                "user.email=lab@macksie.test",
+                "-c",
+                "user.name=Lab",
+                "commit",
+                "--quiet",
+                "-m",
+                message,
+            ],
+            &work,
+        );
+        run(&["push", "--quiet", "origin", "HEAD:main"], &work);
+    }
+
+    #[test]
+    fn repo_size_bytes_counts_what_rests_on_disk() {
+        let dir = tempdir().expect("tempdir");
+        fs::write(dir.path().join("a"), vec![0u8; 100]).unwrap();
+        fs::create_dir_all(dir.path().join("sub")).unwrap();
+        fs::write(dir.path().join("sub/b"), vec![0u8; 50]).unwrap();
+        assert_eq!(repo_size_bytes(dir.path()), 150);
+        assert_eq!(repo_size_bytes(&dir.path().join("missing")), 0);
+    }
+
+    #[test]
+    fn repo_size_cap_refuses_the_crossing_write_and_leaves_the_repo_intact() {
+        // Run #9, lane E: the production cap is MAX_REPO_BYTES;
+        // the boundary is exercised here through the same
+        // capped-write road with a lab-sized cap.
+        let (_dir, store) = store();
+        let repo = store
+            .create_repo("knight", "capped", "", RepoVisibility::Private, 10)
+            .expect("create");
+        let dir = store.repo_dir(&repo.owner, &repo.name);
+        seed_commit(&store, &repo);
+        let before = repo_size_bytes(&dir);
+        assert!(before > 0);
+
+        // Under the cap: a further write is accepted whole.
+        apply_capped_write(&dir, before + 1_000_000, || {
+            push_file_commit(&dir, "small.txt", b"small\n", "small");
+            Ok(Vec::new())
+        })
+        .expect("under-cap write stands");
+        assert!(
+            store
+                .read_file("knight", "knight", "capped", None, "small.txt")
+                .is_ok()
+        );
+
+        // The crossing write: a cap a whisker above the current
+        // size, then a push carrying ~200 KB of bytes git
+        // cannot compress away.
+        let cap = repo_size_bytes(&dir) + 1024;
+        let big: Vec<u8> = (0..200_000u32)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8)
+            .collect();
+        let error = apply_capped_write(&dir, cap, || {
+            push_file_commit(&dir, "big.bin", &big, "big");
+            Ok(Vec::new())
+        })
+        .expect_err("the crossing write must refuse");
+        assert!(error.contains("size limit"), "{error}");
+
+        // The repo stands as it was: the big file never landed,
+        // the earlier files still read, and the weight is gone.
+        assert!(
+            store
+                .read_file("knight", "knight", "capped", None, "big.bin")
+                .is_err()
+        );
+        let readme = store
+            .read_file("knight", "knight", "capped", None, "README.md")
+            .expect("readme still readable");
+        assert!(
+            readme.text.as_deref().unwrap_or("").contains("Hello Forge"),
+            "{readme:?}"
+        );
+        assert!(
+            repo_size_bytes(&dir) <= cap,
+            "size {} must be back under the cap {cap}",
+            repo_size_bytes(&dir)
+        );
     }
 
     #[test]
