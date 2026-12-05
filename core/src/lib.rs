@@ -31,6 +31,7 @@ pub mod game;
 pub mod shop;
 pub mod library;
 pub mod meetings;
+pub mod meet_photo;
 pub mod chatrooms;
 pub mod work;
 pub mod papers;

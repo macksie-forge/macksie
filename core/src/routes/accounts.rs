@@ -355,6 +355,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "iptv": state.accounts.iptv(&account_name),
         "shop": state.accounts.shop(&account_name),
         "pulse_follows": state.accounts.pulse_follows(&account_name),
+        "meet_photo": state.accounts.meet_photo(&account_name),
         "is_family": state.accounts.is_family(&account_name),
         "warning": state.accounts.warning(&account_name),
         "demotion": state.accounts.demotion(&account_name),

@@ -1252,7 +1252,8 @@ async fn website_face_cors(request: AxumRequest, next: Next) -> Response {
 ///   carry their own credential too.
 /// - `/api/v1/bond`, `/api/v1/bond/ask`, `/api/v1/bond/answer`,
 ///   `/api/v1/bond/end`, `/api/v1/bond/propose`,
-///   `/api/v1/bond/propose/answer`, `/api/v1/meet/pass` — the
+///   `/api/v1/bond/propose/answer`, `/api/v1/meet/pass`,
+///   `/api/v1/meet/photo` — the
 ///   Bond and the Meet pass: every handler resolves the member
 ///   from the accounts access token and acts only as that member
 ///   (see `routes::bond`), so these routes carry their own
@@ -1458,6 +1459,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/bond/propose"
             | "/api/v1/bond/propose/answer"
             | "/api/v1/meet/pass"
+            | "/api/v1/meet/photo"
             | "/api/v1/talk"
             | "/api/v1/talk/media"
             | "/api/v1/talk/call"
@@ -2621,6 +2623,7 @@ mod tests {
             "/api/v1/bond/propose",
             "/api/v1/bond/propose/answer",
             "/api/v1/meet/pass",
+            "/api/v1/meet/photo",
             "/api/v1/game/mine",
             "/api/v1/game/stones",
             "/api/v1/game/stones/open",
@@ -2898,6 +2901,8 @@ mod tests {
             "/api/v1/bond/proposex",
             "/api/v1/meet/pass/extra",
             "/api/v1/meet/passx",
+            "/api/v1/meet/photo/extra",
+            "/api/v1/meet/photox",
             "/api/v1/meet",
             "/api/v1/game",
             "/api/v1/game/stonesx",

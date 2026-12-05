@@ -30,8 +30,10 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::State,
+    body::Body,
+    extract::{Query, State},
     http::{HeaderMap, StatusCode, header},
+    response::Response,
     routing::{get, post},
 };
 use serde::Deserialize;
@@ -47,6 +49,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/bond/propose", post(propose))
         .route("/api/v1/bond/propose/answer", post(propose_answer))
         .route("/api/v1/meet/pass", post(meet_pass))
+        .route(
+            "/api/v1/meet/photo",
+            get(meet_photo).post(set_meet_photo),
+        )
         .with_state(state)
 }
 
@@ -254,4 +260,144 @@ async fn meet_pass(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Ap
     let member = session_member(&state, &headers, now)?;
     let pass = state.accounts.mint_meet_pass(&member, now).map_err(fail)?;
     Ok(Json(json!({ "pass": pass })))
+}
+
+#[derive(Debug, Deserialize)]
+struct MeetPhotoQuery {
+    /// Whose photo to read. Absent, the caller's own — and a
+    /// member always sees their own photo sharp.
+    #[serde(default)]
+    member: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SetMeetPhotoRequest {
+    /// The pictures-shelf path of the caller's own photo, or
+    /// null to put the photo down.
+    #[serde(default)]
+    path: Option<String>,
+}
+
+/// Choose the caller's own Meet photo: a picture that stands
+/// on this node's pictures shelf as an image. The shelf is
+/// the node's owner's; a member whose photo does not stand
+/// there has no Meet photo yet, and the refusal says so in
+/// plain words.
+async fn set_meet_photo(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<SetMeetPhotoRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    if state.accounts.is_family(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Family accounts do not enter Meet — the photo is for grown members only.",
+        ));
+    }
+    if let Some(path) = &request.path {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let stands = state.library.is_lit(crate::library::Shelf::Pictures)
+            && state
+                .library
+                .resolve_bytes(crate::library::Shelf::Pictures, path)
+                .is_ok()
+            && crate::library::kind_for(name) == "image";
+        if !stands {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "That photo does not stand on the pictures shelf.",
+            ));
+        }
+    }
+    let set = state
+        .accounts
+        .set_meet_photo(&member, request.path, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "meet_photo": set })))
+}
+
+/// Read a member's Meet photo — THE PRIVACY LADDER, IN BYTES
+/// (founder rule, 2026-11-30; see `crate::meet_photo`).
+///
+/// The caller is a member of this node; the member named (or
+/// the caller, unnamed) must have chosen a Meet photo. Then:
+///
+/// - the member's OWN photo is served sharp, always;
+/// - another member's photo is served sharp only once the
+///   pair's Talk thread holds the threshold of exchanged
+///   messages, counted by the server from the thread itself;
+/// - before that, the answer is the server's mosaicked
+///   derivative — the sharp bytes are never in the response,
+///   so no client can unblur what it was never sent.
+///
+/// The answer says which it served in `x-meet-photo`:
+/// `sharp` or `mosaic`. Family accounts hold no Meet photo
+/// and are refused the road, as at the pass.
+async fn meet_photo(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<MeetPhotoQuery>,
+) -> Result<Response, ApiError> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let viewer = session_member(&state, &headers, now)?;
+    let owner = query
+        .member
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or(&viewer)
+        .to_string();
+    if state.accounts.is_family(&owner) || !state.accounts.member_exists(&owner) {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "That member has no Meet photo.",
+        ));
+    }
+    let Some(path) = state.accounts.meet_photo(&owner) else {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "That member has no Meet photo.",
+        ));
+    };
+    let resolved = state
+        .library
+        .resolve_bytes(crate::library::Shelf::Pictures, &path)
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))?;
+    let bytes = tokio::fs::read(&resolved).await.map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("That photo would not speak: {error}"),
+        )
+    })?;
+    let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+    let content_type = crate::library::content_type_for(&name);
+    let exchanged = if viewer.eq_ignore_ascii_case(&owner) {
+        usize::MAX
+    } else {
+        state
+            .talk_messages
+            .exchanged_between(&viewer, &owner, now)
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+    };
+    let (served, mode) = if crate::meet_photo::may_serve_sharp(&viewer, &owner, exchanged) {
+        (bytes, "sharp")
+    } else {
+        (
+            crate::meet_photo::mosaic_photo(&bytes)
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+            "mosaic",
+        )
+    };
+    let mut response = Response::new(Body::from(served));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        content_type.parse().expect("content type"),
+    );
+    response.headers_mut().insert(
+        "x-meet-photo",
+        mode.parse().expect("meet photo mode"),
+    );
+    Ok(response)
 }
