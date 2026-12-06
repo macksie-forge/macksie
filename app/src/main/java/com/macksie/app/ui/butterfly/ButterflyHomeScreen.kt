@@ -875,6 +875,14 @@ fun ButterflyHomeScreen() {
         return
     }
 
+    // GAME SAVES stands beside the arcade (run 15): the member's
+    // wired games and their synced progress, on the home Core.
+    var atSaves by remember { mutableStateOf(false) }
+    if (atSaves) {
+        com.macksie.app.ui.saves.SavesScreen(onBack = { atSaves = false })
+        return
+    }
+
     // The wake stands beside the beacon: the ear that hears a
     // word knock while Talk is closed.
     var atWake by remember { mutableStateOf(false) }
@@ -1643,6 +1651,8 @@ fun ButterflyHomeScreen() {
                 if (module == 3) {
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { atPlay = true }) { Text("MELEE ARCADE") }
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { atSaves = true }) { Text("GAME SAVES") }
                     if (!vm.isKid) {
                         Spacer(Modifier.height(8.dp))
                         if ("kart" in installedKits) {

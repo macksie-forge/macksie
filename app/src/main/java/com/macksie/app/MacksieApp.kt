@@ -285,6 +285,7 @@ class MacksieApp : Application() {
      *  member repositories — never the anonymous entrance. */
     lateinit var splitRepository: com.macksie.app.split.SplitRepository
     lateinit var bankRepository: com.macksie.app.bank.BankRepository
+    lateinit var savesRepository: com.macksie.app.saves.SavesRepository
     lateinit var phoneRepository: com.macksie.app.phone.PhoneRepository
         private set
 
@@ -570,6 +571,10 @@ class MacksieApp : Application() {
             BuildConfig.MACKSIE_API_BASE_URL,
         )
         bankRepository = com.macksie.app.bank.HttpBankRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        savesRepository = com.macksie.app.saves.HttpSavesRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )
