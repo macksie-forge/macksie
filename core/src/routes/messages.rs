@@ -304,6 +304,10 @@ async fn list_messages(
         "member": member,
         "messages": messages,
         "latest": latest,
+        // The member's own phone standing (Run #14): state and
+        // last four only — never the full number — plus the
+        // plain note the Talk face shows about calls and texts.
+        "phone": crate::phone::talk_phone_json(&state.accounts, &member, state.phone_provider.switched_on()),
     })))
 }
 

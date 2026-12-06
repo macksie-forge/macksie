@@ -23,6 +23,7 @@ pub mod comments;
 pub mod joining;
 pub mod auth;
 pub mod bank;
+pub mod phone;
 pub mod split;
 pub mod boards;
 pub mod bond;

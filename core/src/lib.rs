@@ -7,6 +7,7 @@ pub mod auth;
 pub mod authorization_query;
 pub mod backup;
 pub mod bank;
+pub mod phone;
 pub mod beacon;
 pub mod bridge;
 pub mod calendar;
