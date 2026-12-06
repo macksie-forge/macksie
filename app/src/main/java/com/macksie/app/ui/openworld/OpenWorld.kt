@@ -50,11 +50,11 @@ enum class PublicRoom(
         "The troll board: every visible post from the road, placed or not.",
     ),
     BOARDS(
-        4, "▦", "THE BOARDS",
+        4, "▦", "The boards",
         "Boards the trolls are growing. A board flies open when its streak stands full.",
     ),
     BANK(
-        19, "●", "THE BANK",
+        19, "●", "The bank",
         "The treasury stone, watched in the open by anyone.",
     ),
     FORGE(
@@ -70,7 +70,7 @@ enum class PublicRoom(
         "The climbing showcase: moving pictures the Table has placed, and — within — the Channels: your own television, from codes you bring yourself.",
     ),
     HARP(
-        20, "♫", "THE HARP",
+        20, "♫", "The harp",
         "The music house: sounding stones the Table has placed, played where they stand.",
     ),
     ;

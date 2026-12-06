@@ -82,19 +82,19 @@ fun DevicesScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← The centre") }
         Spacer(Modifier.height(16.dp))
-        Text("MY DEVICES", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+        Text("My devices", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         note?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
 
         if (pending.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text("WAITING TO JOIN", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+            Spacer(Modifier.height(24.dp))
+            Text("Waiting to join", style = MaterialTheme.typography.titleMedium, color = GoldBright)
             pending.forEach { join ->
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 PendingJoinRow(
                     join = join,
                     onYes = {
@@ -119,9 +119,9 @@ fun DevicesScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("ADD A DEVICE", style = MaterialTheme.typography.titleMedium, color = GoldBright)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(24.dp))
+        Text("Add a device", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+        Spacer(Modifier.height(8.dp))
         Text(
             "On the new device, choose JOIN WITH A CODE. Type the code it shows here.",
             style = MaterialTheme.typography.bodySmall,
@@ -142,12 +142,12 @@ fun DevicesScreen(onBack: () -> Unit) {
                     foundCode = codeText.trim()
                     reload()
                 },
-            ) { Text("FIND IT") }
+            ) { Text("Find it") }
         }
         val wanted = foundCode
         if (wanted != null) {
             val match = pending.firstOrNull { it.userCode.equals(wanted, ignoreCase = true) }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             if (match == null) {
                 Text(
                     "No device is waiting with that code yet. Give it a moment, then FIND IT again.",
@@ -179,7 +179,7 @@ fun DevicesScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         val list = devices
         if (list == null) {
             Text("Your devices are being read…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
@@ -187,7 +187,7 @@ fun DevicesScreen(onBack: () -> Unit) {
             Text("No devices stand yet.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         } else {
             list.forEach { device ->
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 TabletPanel(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         "${deviceClassSign(device.deviceClass)}  ${device.name}",
@@ -197,13 +197,13 @@ fun DevicesScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         buildString {
-                            if (device.thisDevice) append("THIS DEVICE · ")
+                            if (device.thisDevice) append("This device · ")
                             append(
                                 device.lastSeenAtMillis?.let {
                                     "Last seen ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))}"
                                 } ?: "Last seen time not spoken",
                             )
-                            device.addedBy?.let { append(" · Let in by $it") }
+                            device.addedBy?.let { append("· Let in by $it") }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = VioletPale,
@@ -217,10 +217,10 @@ fun DevicesScreen(onBack: () -> Unit) {
                         )
                     }
                     if (!device.thisDevice && !device.revoked) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         val asking = revokeAsk?.deviceId == device.deviceId
                         if (!asking) {
-                            MacksieButton(onClick = { revokeAsk = device }) { Text("REVOKE") }
+                            MacksieButton(onClick = { revokeAsk = device }) { Text("Revoke") }
                         } else {
                             Text(
                                 "This device will be signed out and cannot speak for you until it joins again.",
@@ -240,9 +240,9 @@ fun DevicesScreen(onBack: () -> Unit) {
                                             reload()
                                         }
                                     },
-                                ) { Text("YES") }
+                                ) { Text("Yes") }
                                 Spacer(Modifier.width(12.dp))
-                                MacksieButton(onClick = { revokeAsk = null }) { Text("NO") }
+                                MacksieButton(onClick = { revokeAsk = null }) { Text("No") }
                             }
                         }
                     }
@@ -267,11 +267,11 @@ private fun PendingJoinRow(join: PendingJoin, onYes: () -> Unit, onNo: () -> Uni
             style = MaterialTheme.typography.bodySmall,
             color = VioletPale,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row {
-            MacksieButton(onClick = onYes) { Text("YES") }
+            MacksieButton(onClick = onYes) { Text("Yes") }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(onClick = onNo) { Text("NO") }
+            MacksieButton(onClick = onNo) { Text("No") }
         }
     }
 }

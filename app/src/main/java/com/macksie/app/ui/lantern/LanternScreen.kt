@@ -75,8 +75,8 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("← BACK") }
-            Text("LANTERN", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+            MacksieTextButton(onClick = onBack) { Text("← Back") }
+            Text("Lantern", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         }
         Text(
             "The built-in browser. An address opens in Lantern's own view first; " +
@@ -102,7 +102,7 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
                 proxyNote = null
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("OPEN") }
+        ) { Text("Open") }
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
@@ -134,7 +134,7 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
                 "Showing through the public-pages proxy: ${currentProxied.url} — carried by your Core as a public, signed-out page: nothing of your sign-in was sent, and the page set no cookies.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            MacksieSecondaryButton(onClick = { proxied = null }) { Text("CLOSE THIS VIEW") }
+            MacksieSecondaryButton(onClick = { proxied = null }) { Text("Close this view") }
             Spacer(Modifier.height(8.dp))
             AndroidView(
                 factory = {
@@ -150,7 +150,7 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
             )
         } else if (viewUrl != null) {
             Text("Showing: $viewUrl", style = MaterialTheme.typography.bodySmall)
-            MacksieSecondaryButton(onClick = { viewUrl = null }) { Text("CLOSE THIS VIEW") }
+            MacksieSecondaryButton(onClick = { viewUrl = null }) { Text("Close this view") }
             Spacer(Modifier.height(8.dp))
             // A separate WebView per mode: the Tor window's view
             // never shares cookies with the normal window, and
@@ -188,7 +188,7 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
                     if (!step.available && step.whyUnavailable != null) {
                         Text(step.whyUnavailable, style = MaterialTheme.typography.bodySmall)
                     } else if (step.url != null && (step.how == LanternLogic.How.NATIVE_WINDOW || step.how == LanternLogic.How.AHMIA)) {
-                        MacksieSecondaryButton(onClick = { viewUrl = step.url }) { Text("OPEN THIS WAY") }
+                        MacksieSecondaryButton(onClick = { viewUrl = step.url }) { Text("Open this way") }
                     } else if (step.url != null && step.how == LanternLogic.How.PROXY && proxyRepository != null) {
                         MacksieSecondaryButton(onClick = {
                             val target = step.url
@@ -198,7 +198,7 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
                                     .onSuccess { page -> proxied = page; proxyNote = null }
                                     .onFailure { error -> proxyNote = error.message ?: "That page could not be carried through the proxy." }
                             }
-                        }) { Text("OPEN THIS WAY") }
+                        }) { Text("Open this way") }
                     }
                 }
                 if (currentPlan.note != null) {

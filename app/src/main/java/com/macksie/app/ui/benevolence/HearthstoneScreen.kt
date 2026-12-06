@@ -231,7 +231,7 @@ fun HearthstoneScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -241,7 +241,7 @@ fun HearthstoneScreen(
         }
 
         Text(
-            "ᛟ THE HEARTHSTONE",
+            "ᛟ the hearthstone",
             style = MaterialTheme.typography.titleLarge,
             color = GoldPale,
         )
@@ -255,13 +255,13 @@ fun HearthstoneScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                HearthTab.HOME to "THE ROOM",
-                HearthTab.BOARD to "THE BOARD",
-                HearthTab.POST to "POST A CARD",
-                HearthTab.HAND to "MY HAND",
-                HearthTab.BOOK to "THE BOOK",
-                HearthTab.PATTERNS to "PATTERNS",
-                HearthTab.HEARTHS to "HEARTHS",
+                HearthTab.HOME to "The room",
+                HearthTab.BOARD to "The board",
+                HearthTab.POST to "Post a card",
+                HearthTab.HAND to "My hand",
+                HearthTab.BOOK to "The book",
+                HearthTab.PATTERNS to "Patterns",
+                HearthTab.HEARTHS to "Hearths",
             ).forEach { (face, label) ->
                 if (tab == face) {
                     MacksieButton(onClick = { tab = face }) { Text(label) }
@@ -271,7 +271,7 @@ fun HearthstoneScreen(
             }
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -520,7 +520,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
 ) {
     item {
         Text(
-            "MY GIFTS",
+            "My gifts",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -560,13 +560,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
     item {
         Spacer(Modifier.height(8.dp))
         Text(
-            "THE DOORS",
+            "The doors",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "THE PLACES",
+            "The places",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -588,7 +588,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
             // above opens the board, and that IS standing
             // there. An unresolved place shows nothing.
             nearPlaces[place.place]?.let { near ->
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     NearBoard.suggestionWords(near.packName, place.place),
                     style = MaterialTheme.typography.bodySmall,
@@ -596,7 +596,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
                 )
             }
             if (place.unmetNeeds > 0) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     BenevolenceWords.unmetWords(place.unmetNeeds),
                     style = MaterialTheme.typography.bodySmall,
@@ -606,17 +606,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
         }
     }
     item {
-        MacksieButton(onClick = onBoard) { Text("THE BOARD") }
+        MacksieButton(onClick = onBoard) { Text("The board") }
         Spacer(Modifier.height(8.dp))
-        MacksieButton(onClick = onPost) { Text("POST A CARD") }
+        MacksieButton(onClick = onPost) { Text("Post a card") }
         Spacer(Modifier.height(8.dp))
-        MacksieButton(onClick = onHand) { Text("MY HAND") }
+        MacksieButton(onClick = onHand) { Text("My hand") }
         Spacer(Modifier.height(8.dp))
-        MacksieButton(onClick = onBook) { Text("THE BOOK") }
+        MacksieButton(onClick = onBook) { Text("The book") }
         Spacer(Modifier.height(8.dp))
-        MacksieButton(onClick = onPatterns) { Text("PATTERNS") }
+        MacksieButton(onClick = onPatterns) { Text("Patterns") }
         Spacer(Modifier.height(8.dp))
-        MacksieButton(onClick = onHearths) { Text("HEARTHS") }
+        MacksieButton(onClick = onHearths) { Text("Hearths") }
         Spacer(Modifier.height(16.dp))
         Text(
             BenevolenceWords.EMERGENCY_WORDS,
@@ -650,7 +650,7 @@ private fun GiftCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 if (gloss.isNotBlank()) {
                     "${BenevolenceWords.giftWords(gift.gift)} — $gloss."
@@ -679,7 +679,7 @@ private fun GiftCard(
                     color = GoldBright,
                 )
                 Spacer(Modifier.height(8.dp))
-                MacksieButton(onClick = { onRestGift(gift) }) { Text("REST THIS GIFT") }
+                MacksieButton(onClick = { onRestGift(gift) }) { Text("Rest this gift") }
             } else {
                 Text(
                     BenevolenceWords.GIFT_RESTED_WORDS,
@@ -702,7 +702,7 @@ private fun GiftCard(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = { onLightGift(gift, band) }) { Text("TURN OUTWARD") }
+                    MacksieButton(onClick = { onLightGift(gift, band) }) { Text("Turn outward") }
                 }
             }
         }
@@ -816,7 +816,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardFace(
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(card.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "${BenevolenceWords.kindWords(card.kind)} · ${card.family} · posted by ${card.author}.",
                         style = MaterialTheme.typography.bodySmall,
@@ -854,7 +854,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.patternsFace(
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(pattern.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "${pattern.family} · ${BenevolenceWords.bandWords(pattern.band)} · written by ${pattern.author}.",
                     style = MaterialTheme.typography.bodySmall,
@@ -862,7 +862,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.patternsFace(
                 )
                 pattern.hearth?.let { ref -> HearthLine(ref) }
                 if (pattern.note.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(pattern.note, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
                 }
             }
@@ -885,7 +885,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.hearthsFace(
 ) {
     item {
         Text(
-            "HEARTHS",
+            "Hearths",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -944,7 +944,7 @@ private fun HearthRow(
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Text(hearth.name, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "${hearth.place} · ${hearth.neighborhood}",
                 style = MaterialTheme.typography.bodySmall,
@@ -956,7 +956,7 @@ private fun HearthRow(
                 color = VioletPale,
             )
             if (hearth.about.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(hearth.about, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
             Spacer(Modifier.height(4.dp))
@@ -990,12 +990,12 @@ private fun HearthRow(
             }
             if (hearth.state == "unproven" && hearth.steward != myName) {
                 Spacer(Modifier.height(8.dp))
-                MacksieButton(onClick = onWitness) { Text("WITNESS THE VISIT") }
+                MacksieButton(onClick = onWitness) { Text("Witness the visit") }
             }
             if (hearth.state != "fallen" && hearth.steward != myName) {
                 Spacer(Modifier.height(8.dp))
                 if (!showFall) {
-                    MacksieSecondaryButton(onClick = { showFall = true }) { Text("FALL THIS HEARTH") }
+                    MacksieSecondaryButton(onClick = { showFall = true }) { Text("Fall this hearth") }
                 } else {
                     Text(
                         "Only a seated member of the Round Table can mark a hearth fallen, and a hearth falls for a stated reason.",
@@ -1014,7 +1014,7 @@ private fun HearthRow(
                     MacksieButton(
                         onClick = { onFall(reason.trim()) },
                         enabled = reason.isNotBlank(),
-                    ) { Text("MARK THIS HEARTH FALLEN") }
+                    ) { Text("Mark this hearth fallen") }
                 }
             }
         }
@@ -1036,7 +1036,7 @@ private fun RaiseHearthForm(
     var about by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "RAISE A HEARTH",
+            "Raise a hearth",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1047,7 +1047,7 @@ private fun RaiseHearthForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        Text("PLACE", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("Place", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         if (places.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 places.forEach { standing ->
@@ -1103,7 +1103,7 @@ private fun RaiseHearthForm(
                 about = ""
             },
             enabled = name.isNotBlank(),
-        ) { Text("RAISE THIS HEARTH") }
+        ) { Text("Raise this hearth") }
     }
 }
 
@@ -1120,7 +1120,7 @@ private fun HearthLine(ref: BenHearthRef) {
     )
     if (ref.state == "unproven") {
         Text(
-            "UNPROVEN",
+            "Unproven",
             style = MaterialTheme.typography.bodySmall,
             color = GoldBright,
         )
@@ -1148,13 +1148,13 @@ private fun CardRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(card.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
             if (card.words.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(card.words, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "${card.family} · ${BenevolenceWords.giftWords(card.gift)} · ${BenevolenceWords.bandWords(card.band)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -1177,7 +1177,7 @@ private fun CardRow(
             if (card.risky) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "RISKY WORK",
+                    "Risky work",
                     style = MaterialTheme.typography.bodySmall,
                     color = GoldBright,
                 )
@@ -1185,7 +1185,7 @@ private fun CardRow(
                     Text(riskNote, style = MaterialTheme.typography.bodySmall, color = GoldBright)
                 }
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 BenevolenceWords.cardStateWords(card),
                 style = MaterialTheme.typography.bodySmall,
@@ -1194,19 +1194,19 @@ private fun CardRow(
             Spacer(Modifier.height(8.dp))
             when {
                 card.author != myName && (card.state == "open" || card.state == "answered") ->
-                    MacksieButton(onClick = onAnswer) { Text("ANSWER THIS CARD") }
+                    MacksieButton(onClick = onAnswer) { Text("Answer this card") }
                 card.author == myName && card.state == "answered" ->
-                    MacksieButton(onClick = onAccept) { Text("ACCEPT THE ANSWER") }
+                    MacksieButton(onClick = onAccept) { Text("Accept the answer") }
             }
             if (card.author == myName &&
                 (card.state == "open" || card.state == "answered" || card.state == "accepted")
             ) {
-                MacksieSecondaryButton(onClick = onWithdraw) { Text("WITHDRAW MY CARD") }
+                MacksieSecondaryButton(onClick = onWithdraw) { Text("Withdraw my card") }
             }
             val partner = BenevolenceWords.talkPartner(acceptedAct?.talkThreadId, myName)
             if (card.state == "accepted" && partner != null) {
                 Spacer(Modifier.height(8.dp))
-                MacksieButton(onClick = { onOpenTalk(partner) }) { Text("OPEN THE TALK") }
+                MacksieButton(onClick = { onOpenTalk(partner) }) { Text("Open the talk") }
             }
         }
     }
@@ -1248,7 +1248,7 @@ private fun PostCardForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        Text("KIND", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("Kind", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("offer", "ask").forEach { option ->
                 if (kind == option) {
@@ -1261,7 +1261,7 @@ private fun PostCardForm(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("FAMILY", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("Family", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         BenevolenceWords.FAMILIES.chunked(3).forEach { rowFamilies ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowFamilies.forEach { (name, _) ->
@@ -1280,7 +1280,7 @@ private fun PostCardForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        Text("GIFT", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("Gift", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("time", "talent", "treasure").forEach { option ->
                 if (gift == option) {
@@ -1293,7 +1293,7 @@ private fun PostCardForm(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("HOW BIG IS IT", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("How big is it", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("errand", "task", "day").forEach { option ->
                 if (band == option) {
@@ -1312,7 +1312,7 @@ private fun PostCardForm(
         )
         if (myHearths.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Text("FOR A HEARTH", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+            Text("For a hearth", style = MaterialTheme.typography.bodySmall, color = GoldBright)
             Text(
                 "Post this card for yourself, or for a hearth you keep. A hearth's card wears the hearth's name, with you as its contact.",
                 style = MaterialTheme.typography.bodySmall,
@@ -1321,9 +1321,9 @@ private fun PostCardForm(
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (hearthId == null) {
-                    MacksieButton(onClick = { hearthId = null }) { Text("FOR MYSELF") }
+                    MacksieButton(onClick = { hearthId = null }) { Text("For myself") }
                 } else {
-                    MacksieSecondaryButton(onClick = { hearthId = null }) { Text("FOR MYSELF") }
+                    MacksieSecondaryButton(onClick = { hearthId = null }) { Text("For myself") }
                 }
                 myHearths.forEach { hearth ->
                     if (hearthId == hearth.id) {
@@ -1343,7 +1343,7 @@ private fun PostCardForm(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("PLACE", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("Place", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         if (chosenHearth != null) {
             Text(
                 "This card stands on the ${chosenHearth.place} board — a hearth's cards stand on its own place board.",
@@ -1380,7 +1380,7 @@ private fun PostCardForm(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Text("DAYS IT STANDS", style = MaterialTheme.typography.bodySmall, color = GoldBright)
+        Text("Days it stands", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         MacksieTextField(
             value = daysText,
             onValueChange = { daysText = it.filter { ch -> ch.isDigit() }.take(3) },
@@ -1425,7 +1425,7 @@ private fun PostCardForm(
                 }
             },
             enabled = title.isNotBlank(),
-        ) { Text("POST THIS CARD") }
+        ) { Text("Post this card") }
     }
 }
 
@@ -1475,7 +1475,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.handFace(
         item {
             Spacer(Modifier.height(8.dp))
             Text(
-                "MY CARDS",
+                "My cards",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
@@ -1490,7 +1490,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.handFace(
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(card.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     card.hearth?.let { ref -> HearthLine(ref) }
                     Text(
                         BenevolenceWords.cardStateWords(card),
@@ -1517,7 +1517,7 @@ private fun ActRow(
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Text(act.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "${act.family} · ${BenevolenceWords.bandWords(act.band)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -1543,7 +1543,7 @@ private fun ActRow(
             val partner = BenevolenceWords.talkPartner(act.talkThreadId, myName)
             if (partner != null) {
                 Spacer(Modifier.height(8.dp))
-                MacksieButton(onClick = { onOpenTalk(partner) }) { Text("OPEN THE TALK") }
+                MacksieButton(onClick = { onOpenTalk(partner) }) { Text("Open the talk") }
             }
             val iAmParty = myName == act.helper || myName == act.receiver
             if (act.state != "closed" && iAmParty) {
@@ -1576,9 +1576,9 @@ private fun ActRow(
                 ) {
                     Text(
                         if (act.state == "close_pending" && act.closePendingBy != myName) {
-                            "CLOSE IT TOO"
+                            "Close it too"
                         } else {
-                            "SAY THIS HELP IS DONE"
+                            "Say this help is done"
                         },
                     )
                 }
@@ -1608,7 +1608,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bookFace(
     item {
         Spacer(Modifier.height(4.dp))
         Text(
-            "MY STANDING",
+            "My standing",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1658,7 +1658,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bookFace(
         item {
             Spacer(Modifier.height(4.dp))
             Text(
-                "HOW IT WAS EARNED",
+                "How it was earned",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
@@ -1693,7 +1693,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bookFace(
     item {
         Spacer(Modifier.height(8.dp))
         Text(
-            "MY ACTS",
+            "My acts",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1719,7 +1719,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bookFace(
     item {
         Spacer(Modifier.height(8.dp))
         Text(
-            "MY PATTERNS",
+            "My patterns",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1743,7 +1743,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bookFace(
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(pattern.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 pattern.hearth?.let { ref -> HearthLine(ref) }
                 Text(pattern.note, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
@@ -1757,7 +1757,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bookFace(
     if (other != null) {
         item {
             Text(
-                "THE ACTS OF ${other.member.uppercase()}",
+                "The acts of ${other.member.uppercase()}",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
@@ -1797,7 +1797,7 @@ private fun BookActRow(
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Text(act.title, style = MaterialTheme.typography.titleMedium, color = GoldPale)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "${act.helper} helped ${act.receiver}.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -1832,7 +1832,7 @@ private fun BookActRow(
             if (onMarkPattern != null) {
                 Spacer(Modifier.height(8.dp))
                 if (!showNote) {
-                    MacksieSecondaryButton(onClick = { showNote = true }) { Text("MARK AS A PATTERN") }
+                    MacksieSecondaryButton(onClick = { showNote = true }) { Text("Mark as a pattern") }
                 } else {
                     Text(
                         BenevolenceWords.PATTERN_NOTE_WORDS,
@@ -1858,7 +1858,7 @@ private fun BookActRow(
                             }
                         },
                         enabled = patternNote.isNotBlank(),
-                    ) { Text("POST THE PATTERN") }
+                    ) { Text("Post the pattern") }
                 }
             }
         }
@@ -1871,7 +1871,7 @@ private fun OtherBookForm(onReadOther: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "READ ANOTHER MEMBER'S BOOK",
+            "Read another member's book",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1893,6 +1893,6 @@ private fun OtherBookForm(onReadOther: (String) -> Unit) {
         MacksieButton(
             onClick = { onReadOther(name.trim()) },
             enabled = name.isNotBlank(),
-        ) { Text("READ THEIR BOOK") }
+        ) { Text("Read their book") }
     }
 }

@@ -60,7 +60,7 @@ fun KartBoardScreen(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+        MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
 
         val stopped = refusal
         if (stopped != null) {
@@ -80,7 +80,7 @@ fun KartBoardScreen(
             }
             is KartAnswer.Board -> {
                 Text(
-                    "KINGDOM KART",
+                    "Kingdom kart",
                     style = MaterialTheme.typography.titleLarge,
                     color = GoldPale,
                 )

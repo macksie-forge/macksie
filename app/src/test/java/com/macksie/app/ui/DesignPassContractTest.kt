@@ -63,17 +63,17 @@ class DesignPassContractTest {
     fun thePublicRoomsCarryNameSentenceAndWordedMarks() {
         val rooms = read("openworld/PublicRoomsScreen.kt")
         assertTrue(rooms.contains("room.note"))
-        assertTrue(rooms.contains("⚑ Report"))
+        assertTrue(rooms.contains("Report"))
         assertTrue(rooms.contains("\"Blade\""))
-        assertTrue(rooms.contains("‹ THE BUTTERFLY"))
+        assertTrue(rooms.contains("The Butterfly"))
     }
 
     @Test
     fun thePanelDoorsCarryTheirWords() {
         val home = read("butterfly/ButterflyHomeScreen.kt")
-        assertTrue(home.contains("◎ THE HERALD"))
-        assertTrue(home.contains("♫ THE HARP"))
-        assertTrue(home.contains("⤒ THE SHOPS"))
+        assertTrue(home.contains("The Herald"))
+        assertTrue(home.contains("The Harp"))
+        assertTrue(home.contains("The Shops"))
         assertTrue(home.contains("Hairline()"))
     }
 

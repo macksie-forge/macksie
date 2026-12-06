@@ -204,7 +204,7 @@ fun OpenGridScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("MACKSIE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                Text("Macksie", style = MaterialTheme.typography.titleMedium, color = GoldPale)
                 Text("✿", style = MaterialTheme.typography.titleMedium, color = GoldBright)
             }
             Spacer(Modifier.height(16.dp))
@@ -251,7 +251,7 @@ fun OpenGridScreen(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        MacksieButton(onClick = onOpenDoor) { Text("THE DOOR") }
+                        MacksieButton(onClick = onOpenDoor) { Text("The door") }
                     }
 
                     cell == 22 -> TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -262,7 +262,7 @@ fun OpenGridScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "DÙ",
+                            "Dù",
                             style = MaterialTheme.typography.titleLarge,
                             color = GoldPale,
                         )
@@ -273,7 +273,7 @@ fun OpenGridScreen(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        MacksieButton(onClick = { replayingDu = true }) { Text("✿ DÙ") }
+                        MacksieButton(onClick = { replayingDu = true }) { Text("Dù") }
                     }
 
                     PublicRoom.at(cell) != null -> {
@@ -328,7 +328,7 @@ fun OpenGridScreen(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        MacksieButton(onClick = { atApps = true }) { Text("▩ ALL APPS") }
+                        MacksieButton(onClick = { atApps = true }) { Text("▩ All apps") }
                     }
 
                     cell in OpenFaces.memberDoorSpaces -> {
@@ -354,13 +354,13 @@ fun OpenGridScreen(
                             )
                             Spacer(Modifier.height(16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                MacksieButton(onClick = onOpenDoor) { Text("THE DOOR") }
-                                MacksieButton(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("∩ THE BRIDGE") }
+                                MacksieButton(onClick = onOpenDoor) { Text("The door") }
+                                MacksieButton(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("∩ The bridge") }
                                 if (cell == 29 && keyState == KeyState.TROLL) {
-                                    MacksieButton(onClick = { atMeet = true }) { Text("♡ MEET") }
+                                    MacksieButton(onClick = { atMeet = true }) { Text("♡ Meet") }
                                 }
                                 if (cell == 31 && keyState == KeyState.TROLL) {
-                                    MacksieButton(onClick = { atShops = true }) { Text("⤒ THE SHOPS") }
+                                    MacksieButton(onClick = { atShops = true }) { Text("The Shops") }
                                 }
                             }
                         }

@@ -90,9 +90,9 @@ fun VoiceNoteBubble(
         Text(
             buildString {
                 append(fromLabel)
-                append(" · Voice note")
-                if (sizeBytes != null) append(" · ${(sizeBytes + 1023) / 1024} KB")
-                if (localPath == null) append(" · at home")
+                append("· Voice note")
+                if (sizeBytes != null) append("· ${(sizeBytes + 1023) / 1024} kb")
+                if (localPath == null) append("· at home")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = Starlight,

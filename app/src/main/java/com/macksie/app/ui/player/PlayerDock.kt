@@ -81,9 +81,9 @@ fun PlayerDock(host: PlayerHost, modifier: Modifier = Modifier) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = when (now.kind) {
-                            PlayerHost.Kind.AUDIO -> "♫ ${now.title}"
-                            PlayerHost.Kind.LIVE -> "❧ ${now.title} · LIVE"
-                            PlayerHost.Kind.VIDEO -> "❧ ${now.title}"
+                            PlayerHost.Kind.AUDIO -> "${now.title}"
+                            PlayerHost.Kind.LIVE -> "${now.title} · Live"
+                            PlayerHost.Kind.VIDEO -> "${now.title}"
                         },
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
@@ -103,7 +103,7 @@ fun PlayerDock(host: PlayerHost, modifier: Modifier = Modifier) {
                     }
                 }
                 MacksieButton(onClick = { host.toggle() }) {
-                    Text(if (state.playing) "❚❚ Pause" else "▶ Play")
+                    Text(if (state.playing) "Pause" else "▶ Play")
                 }
                 MacksieSecondaryButton(onClick = { host.stop() }) {
                     Text("■ Stop")

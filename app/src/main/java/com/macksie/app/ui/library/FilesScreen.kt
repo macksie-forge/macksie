@@ -143,9 +143,9 @@ fun FilesScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
-        Text("▦ FILES", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+        Text("▦ Files", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
             "The house's files — the same tree your computers keep, folder by folder. " +
@@ -156,18 +156,18 @@ fun FilesScreen(
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face == FilesFace.TREE) {
-                MacksieButton(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
+                MacksieButton(onClick = { face = FilesFace.TREE }) { Text("The tree") }
             } else {
-                MacksieSecondaryButton(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
+                MacksieSecondaryButton(onClick = { face = FilesFace.TREE }) { Text("The tree") }
             }
             if (face == FilesFace.ADD) {
-                MacksieButton(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+                MacksieButton(onClick = { face = FilesFace.ADD }) { Text("Add") }
             } else {
-                MacksieSecondaryButton(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+                MacksieSecondaryButton(onClick = { face = FilesFace.ADD }) { Text("Add") }
             }
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -188,7 +188,7 @@ fun FilesScreen(
                         if (folder.isNotBlank()) {
                             MacksieSecondaryButton(onClick = {
                                 loadFolder(folder.substringBeforeLast('/', ""))
-                            }) { Text("‹ UP") }
+                            }) { Text("Up") }
                         }
                         Text(
                             if (folder.isBlank()) "The root of the tree" else folder,
@@ -197,7 +197,7 @@ fun FilesScreen(
                             modifier = Modifier.padding(top = 10.dp),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     val picked = chosen
                     if (picked != null && !picked.folder) {
                         TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -205,22 +205,22 @@ fun FilesScreen(
                             Text(
                                 "${LibraryWords.kindWords(picked.kind)} · ${LibraryWords.sizeWords(picked.size)}" +
                                     (LibraryWords.dateWords(picked.modified).takeIf { it.isNotBlank() }
-                                        ?.let { " · $it" } ?: "") +
+                                        ?.let { "· $it" } ?: "") +
                                     "\n${picked.path}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MacksieButton(
                                     enabled = !busy,
                                     onClick = { saver.launch(picked.name) },
-                                ) { Text(if (busy) "CARRYING…" else "DOWNLOAD") }
-                                MacksieSecondaryButton(onClick = { chosen = null }) { Text("CLOSE") }
+                                ) { Text(if (busy) "Carrying…" else "Download") }
+                                MacksieSecondaryButton(onClick = { chosen = null }) { Text("Close") }
                             }
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(16.dp))
                             Text(
-                                "VERSIONS",
+                                "Versions",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = GoldBright,
                             )
@@ -284,7 +284,7 @@ fun FilesScreen(
                                             )
                                         }
                                     },
-                                ) { Text("TAKE A VERSION") }
+                                ) { Text("Take a version") }
                                 if (versions.isEmpty()) {
                                     Spacer(Modifier.height(8.dp))
                                     Text(
@@ -294,7 +294,7 @@ fun FilesScreen(
                                     )
                                 }
                                 versions.forEach { version ->
-                                    Spacer(Modifier.height(10.dp))
+                                    Spacer(Modifier.height(12.dp))
                                     Text(
                                         LibraryWords.versionLine(version),
                                         style = MaterialTheme.typography.bodyMedium,
@@ -329,16 +329,16 @@ fun FilesScreen(
                                                         )
                                                     }
                                                 },
-                                            ) { Text("YES, RESTORE THESE WORDS") }
+                                            ) { Text("Yes, restore these words") }
                                             MacksieSecondaryButton(onClick = { pendingRestore = null }) {
-                                                Text("NOT YET")
+                                                Text("Not yet")
                                             }
                                         }
                                     } else {
                                         Spacer(Modifier.height(4.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             MacksieSecondaryButton(onClick = { pendingRestore = version }) {
-                                                Text("RESTORE")
+                                                Text("Restore")
                                             }
                                             MacksieSecondaryButton(
                                                 onClick = {
@@ -357,7 +357,7 @@ fun FilesScreen(
                                                         )
                                                     }
                                                 },
-                                            ) { Text("FORGET") }
+                                            ) { Text("Forget") }
                                         }
                                     }
                                 }
@@ -445,7 +445,7 @@ fun FilesScreen(
                     }
                 }
                 TabletPanel(modifier = Modifier.fillMaxWidth()) {
-                    Text("BRING A FILE HOME", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+                    Text("Bring a file home", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (folder.isBlank()) {
@@ -462,7 +462,7 @@ fun FilesScreen(
                     GardenPrimaryButton(
                         enabled = !busy,
                         onClick = { picker.launch(arrayOf("*/*")) },
-                    ) { Text(if (busy) "CARRYING…" else "PICK A FILE") }
+                    ) { Text(if (busy) "Carrying…" else "Pick a file") }
                 }
             }
         }

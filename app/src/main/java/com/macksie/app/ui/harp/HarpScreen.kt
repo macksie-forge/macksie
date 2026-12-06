@@ -226,8 +226,8 @@ fun HarpScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("← BACK") }
-            Text("HARP", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+            MacksieTextButton(onClick = onBack) { Text("← Back") }
+            Text("Harp", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         }
         Text(
             "Find independent shows, save the ones you love, and listen — " +
@@ -258,7 +258,7 @@ fun HarpScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("DISCOVER") }
+        ) { Text("Discover") }
         feeds.forEach { feed ->
             Spacer(Modifier.height(8.dp))
             HarpArtwork(repository, feed.image, feed.title)
@@ -288,7 +288,7 @@ fun HarpScreen(
                             .onSuccess { refreshLibrary() }
                             .onFailure { notice = it.message }
                     }
-                }) { Text("SAVED — REMOVE FROM YOUR LIBRARY") }
+                }) { Text("Saved — remove from your library") }
             } else {
                 MacksieButton(onClick = {
                     scope.launch {
@@ -296,7 +296,7 @@ fun HarpScreen(
                             .onSuccess { refreshLibrary(); notice = "Show saved to your Harp library." }
                             .onFailure { notice = it.message }
                     }
-                }) { Text("SAVE SHOW TO YOUR LIBRARY") }
+                }) { Text("Save show to your library") }
             }
             episodes.forEach { episode ->
                 Spacer(Modifier.height(8.dp))
@@ -319,7 +319,7 @@ fun HarpScreen(
                                     }
                                 }
                         }
-                    }) { Text("DOWNLOAD") }
+                    }) { Text("Download") }
                 }
             }
         }
@@ -327,13 +327,13 @@ fun HarpScreen(
         // -- Now playing ------------------------------------------------------
         if (playingTitle != null) {
             Spacer(Modifier.height(16.dp))
-            Text("NOW PLAYING", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+            Text("Now playing", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             Text(playingTitle!!, style = MaterialTheme.typography.bodyLarge)
             Row {
                 MacksieSecondaryButton(onClick = { playerHost.toggle() }) {
-                    Text(if (playerState.playing) "PAUSE" else "RESUME")
+                    Text(if (playerState.playing) "Pause" else "Resume")
                 }
-                MacksieSecondaryButton(onClick = { savePlace() }) { Text("MARK MY PLACE") }
+                MacksieSecondaryButton(onClick = { savePlace() }) { Text("Mark my place") }
             }
             Row {
                 listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { option ->
@@ -349,7 +349,7 @@ fun HarpScreen(
         // -- Saved shows ---------------------------------------------------------
         if (savedShows.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            Text("YOUR PODCAST LIBRARY", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+            Text("Your podcast library", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             savedShows.forEach { show ->
                 Spacer(Modifier.height(8.dp))
                 HarpArtwork(repository, show.image, show.title)
@@ -371,14 +371,14 @@ fun HarpScreen(
                                 .onSuccess { episodes = it }
                                 .onFailure { notice = it.message }
                         }
-                    }) { Text("EPISODES") }
+                    }) { Text("Episodes") }
                     MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { repository.unsaveShow(show.feedId) }
                                 .onSuccess { refreshLibrary() }
                                 .onFailure { notice = it.message }
                         }
-                    }) { Text("REMOVE") }
+                    }) { Text("Remove") }
                 }
             }
         }
@@ -386,18 +386,18 @@ fun HarpScreen(
         // -- Downloads ------------------------------------------------------------
         if (downloads.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            Text("DOWNLOADS — ON THIS CORE", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+            Text("Downloads — on this core", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             downloads.forEach { download ->
                 Spacer(Modifier.height(8.dp))
                 Text(download.title, style = MaterialTheme.typography.bodyLarge)
                 Text(HarpLogic.downloadLine(download), style = MaterialTheme.typography.bodySmall)
             }
-            MacksieSecondaryButton(onClick = { refreshLibrary() }) { Text("REFRESH DOWNLOADS") }
+            MacksieSecondaryButton(onClick = { refreshLibrary() }) { Text("Refresh downloads") }
         }
 
         // -- Your own podcasts ---------------------------------------------------------
         Spacer(Modifier.height(16.dp))
-        Text("MAKE YOUR OWN PODCAST", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+        Text("Make your own podcast", style = MaterialTheme.typography.labelMedium, color = GoldPale)
         Text(
             "Start a show here, then add episodes from audio files on this phone. " +
                 "Your Core hosts the show and its feed — the feed address stands under each show.",
@@ -483,13 +483,13 @@ fun HarpScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("CREATE SHOW") }
+        ) { Text("Create show") }
         myShows.forEach { show ->
             Spacer(Modifier.height(12.dp))
             Text(show.title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 "by ${show.author}" +
-                    if (show.categories.isNotEmpty()) " · ${show.categories.joinToString(", ")}" else "",
+                    if (show.categories.isNotEmpty()) "· ${show.categories.joinToString(", ")}" else "",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
@@ -497,7 +497,7 @@ fun HarpScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             if (commentsRepository != null) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 com.macksie.app.ui.comments.ThreadCommentsPanel(
                     repository = commentsRepository,
                     surface = com.macksie.app.comments.ThreadCommentRoads.HARP,
@@ -513,7 +513,7 @@ fun HarpScreen(
                             .onSuccess { createdEpisodes = createdEpisodes + (show.showId to it) }
                             .onFailure { notice = it.message ?: "Episodes did not answer." }
                     }
-                }) { Text("EPISODES") }
+                }) { Text("Episodes") }
             } else {
                 val ownEpisodes = createdEpisodes[show.showId] ?: emptyList()
                 if (ownEpisodes.isEmpty()) {
@@ -555,7 +555,7 @@ fun HarpScreen(
                                         }
                                     }
                             }
-                        }) { Text("DOWNLOAD") }
+                        }) { Text("Download") }
                     }
                 }
             }
@@ -563,7 +563,7 @@ fun HarpScreen(
                 MacksieSecondaryButton(onClick = {
                     episodeShowId = show.showId
                     pickedAudio = null
-                }) { Text("ADD AN EPISODE") }
+                }) { Text("Add an episode") }
             } else {
                 Spacer(Modifier.height(8.dp))
                 MacksieTextField(
@@ -593,12 +593,12 @@ fun HarpScreen(
                 )
                 Row {
                     MacksieSecondaryButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
-                        Text("PICK AN AUDIO FILE")
+                        Text("Pick an audio file")
                     }
                     MacksieSecondaryButton(onClick = {
                         episodeShowId = null
                         pickedAudio = null
-                    }) { Text("NOT NOW") }
+                    }) { Text("Not now") }
                 }
                 MacksieButton(
                     enabled = picked != null && !creating,
@@ -648,13 +648,13 @@ fun HarpScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (creating) "ADDING…" else "ADD EPISODE") }
+                ) { Text(if (creating) "Adding…" else "Add episode") }
             }
         }
 
         // -- Music shelf --------------------------------------------------------------
         Spacer(Modifier.height(16.dp))
-        Text("YOUR MUSIC LIBRARY", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+        Text("Your music library", style = MaterialTheme.typography.labelMedium, color = GoldPale)
         if (tracks.isEmpty()) {
             Text(
                 "No tracks stand in this Core's Harp yet. Add one from an audio file in your Vault on the desktop, then return here.",
@@ -676,7 +676,7 @@ fun HarpScreen(
                             .onSuccess { notice = "Added to your listening queue." }
                             .onFailure { notice = it.message }
                     }
-                }) { Text("QUEUE") }
+                }) { Text("Queue") }
             }
             Row {
                 val target = playlists.firstOrNull { it.playlistId == chosenPlaylistId }
@@ -692,11 +692,11 @@ fun HarpScreen(
                             }
                         }
                     },
-                ) { Text("ADD TO PLAYLIST") }
+                ) { Text("Add to playlist") }
                 MacksieSecondaryButton(onClick = {
                     editingTrackId = track.trackId
                     editTrackTitle = track.title
-                }) { Text("EDIT TRACK") }
+                }) { Text("Edit track") }
             }
             Row {
                 MacksieSecondaryButton(onClick = {
@@ -709,7 +709,7 @@ fun HarpScreen(
                             }
                             .onFailure { notice = it.message }
                     }
-                }) { Text("DELETE TRACK") }
+                }) { Text("Delete track") }
             }
             if (editingTrackId == track.trackId) {
                 Spacer(Modifier.height(8.dp))
@@ -745,15 +745,15 @@ fun HarpScreen(
                                 }
                             }
                         },
-                    ) { Text("SAVE NEW TITLE") }
-                    MacksieSecondaryButton(onClick = { editingTrackId = null }) { Text("KEEP IT AS IT WAS") }
+                    ) { Text("Save new title") }
+                    MacksieSecondaryButton(onClick = { editingTrackId = null }) { Text("Keep it as it was") }
                 }
             }
         }
 
         // -- Playlists ---------------------------------------------------------------------
         Spacer(Modifier.height(16.dp))
-        Text("YOUR PLAYLISTS", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+        Text("Your playlists", style = MaterialTheme.typography.labelMedium, color = GoldPale)
         MacksieTextField(
             value = newPlaylistName,
             onValueChange = { newPlaylistName = it },
@@ -771,13 +771,13 @@ fun HarpScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("CREATE PLAYLIST") }
+        ) { Text("Create playlist") }
         playlists.forEach { playlist ->
             Spacer(Modifier.height(12.dp))
             Row {
                 Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
                 MacksieTextButton(onClick = { chosenPlaylistId = playlist.playlistId }) {
-                    Text(if (chosenPlaylistId == playlist.playlistId) "CHOSEN FOR ADDING" else "CHOOSE")
+                    Text(if (chosenPlaylistId == playlist.playlistId) "Chosen for adding" else "Choose")
                 }
             }
             playlist.tracks.forEachIndexed { index, track ->
@@ -791,7 +791,7 @@ fun HarpScreen(
                                 .onSuccess { refreshLibrary() }
                                 .onFailure { notice = it.message }
                         }
-                    }) { Text("UP") }
+                    }) { Text("Up") }
                     MacksieTextButton(onClick = {
                         val wanted = HarpLogic.moved(playlist.trackIds, index, 1)
                         scope.launch {
@@ -799,19 +799,19 @@ fun HarpScreen(
                                 .onSuccess { refreshLibrary() }
                                 .onFailure { notice = it.message }
                         }
-                    }) { Text("DOWN") }
+                    }) { Text("Down") }
                     MacksieTextButton(onClick = {
                         scope.launch {
                             runCatching { repository.removeFromPlaylist(playlist.playlistId, track.trackId) }
                                 .onSuccess { refreshLibrary() }
                                 .onFailure { notice = it.message }
                         }
-                    }) { Text("REMOVE") }
+                    }) { Text("Remove") }
                 }
             }
             if (playlist.tracks.isNotEmpty()) {
                 MacksieSecondaryButton(onClick = { playTrack(playlist.tracks.first()) }) {
-                    Text("PLAY FROM THIS PLAYLIST")
+                    Text("Play from this playlist")
                 }
             }
             Row {
@@ -821,7 +821,7 @@ fun HarpScreen(
                             .onSuccess { refreshLibrary() }
                             .onFailure { notice = it.message }
                     }
-                }) { Text("DELETE PLAYLIST") }
+                }) { Text("Delete playlist") }
             }
         }
 

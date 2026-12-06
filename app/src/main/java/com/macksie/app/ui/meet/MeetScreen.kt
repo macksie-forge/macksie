@@ -151,8 +151,8 @@ fun MeetScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("♡ MEET", style = MaterialTheme.typography.titleLarge, color = GoldPale)
-            MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
+            Text("♡ Meet", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+            MacksieSecondaryButton(onClick = onBack) { Text("Back") }
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -165,7 +165,7 @@ fun MeetScreen(
         }
 
         if (isMember && bondRepository != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             BondPanel(
                 bondRepository = bondRepository,
                 standing = bond,
@@ -175,18 +175,18 @@ fun MeetScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         val state = meetState
         when {
             state == null -> Text("The room is being read…", color = VioletPale)
             !state.entered -> {
-                Text("THE OATH", style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                Spacer(Modifier.height(6.dp))
+                Text("The oath", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "This room is for adults. Swear you are 18 or older, and the room opens. The oath is logged.",
                     style = MaterialTheme.typography.bodyMedium, color = Starlight,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 MacksieButton(onClick = {
                     scope.launch {
                         runCatching { meetRepository.enter() }.fold(
@@ -194,7 +194,7 @@ fun MeetScreen(
                             onFailure = { note = it.message },
                         )
                     }
-                }) { Text("YES — I AM 18 OR OLDER") }
+                }) { Text("Yes — I am 18 or older") }
             }
             state.profile == null -> ProfileMaker(
                 signs = state.signs.ifEmpty { MEET_SIGNS_FALLBACK },
@@ -210,12 +210,12 @@ fun MeetScreen(
                     onNote = { note = it },
                     onMade = { refreshRoom() },
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 Text(
-                    if (shelfMode == "kindred") "❧ THE KINDRED SHELF" else "♡ THE COURTING SHELF",
+                    if (shelfMode == "kindred") "The kindred shelf" else "♡ The courting shelf",
                     style = MaterialTheme.typography.titleMedium, color = GoldPale,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 if (cards.isEmpty()) {
                     Text(
                         "No cards stand on this shelf yet.",
@@ -229,12 +229,12 @@ fun MeetScreen(
                             onNote = { note = it },
                             onLiked = { refreshRoom() },
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                Text("YOUR MATCHES", style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(24.dp))
+                Text("Your matches", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                Spacer(Modifier.height(8.dp))
                 if (threads.isEmpty()) {
                     Text(
                         "No matches yet. A ♡ from both sides opens a thread.",
@@ -254,7 +254,7 @@ fun MeetScreen(
                             )
                             Text(
                                 "Words: you ${thread.countsMine} · them ${thread.countsTheirs}" +
-                                    if (thread.sealed) " · sealed" else "",
+                                    if (thread.sealed) "· sealed" else "",
                                 style = MaterialTheme.typography.bodySmall, color = VioletPale,
                             )
                         }
@@ -289,8 +289,8 @@ private fun BondPanel(
         }
     }
 
-    Text("YOUR BOND", style = MaterialTheme.typography.titleMedium, color = GoldPale)
-    Spacer(Modifier.height(6.dp))
+    Text("Your bond", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+    Spacer(Modifier.height(8.dp))
     if (!loaded || standing == null) {
         Text("Your bond is being read…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         return
@@ -313,11 +313,11 @@ private fun BondPanel(
                             onFailure = { onNote(it.message) },
                         )
                     }
-                }) { Text("YES — END IT") }
-                MacksieSecondaryButton(onClick = { confirmingEnd = false }) { Text("NO") }
+                }) { Text("Yes — end it") }
+                MacksieSecondaryButton(onClick = { confirmingEnd = false }) { Text("No") }
             }
         } else {
-            MacksieSecondaryButton(onClick = { confirmingEnd = true }) { Text("END THE BOND") }
+            MacksieSecondaryButton(onClick = { confirmingEnd = true }) { Text("End the bond") }
         }
         // The Proposal, from this door (the ceremony itself
         // renders in Talk; this is the same act, §3a of the brief).
@@ -328,7 +328,7 @@ private fun BondPanel(
                 // the proposer, and here the proposer is the partner.
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "❂ THE RING STANDS: ${standingProposal.stone}",
+                    "The ring stands: ${standingProposal.stone}",
                     style = MaterialTheme.typography.titleMedium, color = GoldBright,
                 )
                 standingProposal.letter?.let {
@@ -342,7 +342,7 @@ private fun BondPanel(
                                 onFailure = { onNote(it.message) },
                             )
                         }
-                    }) { Text("YES") }
+                    }) { Text("Yes") }
                     MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { bondRepository.proposeAnswer(false) }.fold(
@@ -350,13 +350,13 @@ private fun BondPanel(
                                 onFailure = { onNote(it.message) },
                             )
                         }
-                    }) { Text("NO") }
+                    }) { Text("No") }
                 }
             }
             standingProposal != null -> {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "❂ Your ring stands with ${bond.with}: ${standingProposal.stone}. Waiting for their answer.",
+                    "Your ring stands with ${bond.with}: ${standingProposal.stone}. Waiting for their answer.",
                     style = MaterialTheme.typography.bodyMedium, color = VioletPale,
                 )
             }
@@ -366,8 +366,8 @@ private fun BondPanel(
                 if (cooldown != null) {
                     Text(cooldown, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
                 } else {
-                    Text("PROPOSE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
-                    Spacer(Modifier.height(6.dp))
+                    Text("Propose", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                    Spacer(Modifier.height(8.dp))
                     Text("Choose the stone for the Ring:", color = VioletPale)
                     SignPicker(
                         signs = MEET_SIGNS_FALLBACK,
@@ -399,7 +399,7 @@ private fun BondPanel(
                                 )
                             }
                         },
-                    ) { Text("❂ SEND THE RING") }
+                    ) { Text("Send the ring") }
                 }
             }
         }
@@ -411,8 +411,8 @@ private fun BondPanel(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MacksieButton(onClick = { act { bondRepository.answer(true) } }) { Text("YES") }
-                MacksieSecondaryButton(onClick = { act { bondRepository.answer(false) } }) { Text("NO") }
+                MacksieButton(onClick = { act { bondRepository.answer(true) } }) { Text("Yes") }
+                MacksieSecondaryButton(onClick = { act { bondRepository.answer(false) } }) { Text("No") }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -440,13 +440,13 @@ private fun BondPanel(
             MacksieButton(
                 enabled = askName.isNotBlank(),
                 onClick = { act { bondRepository.ask(askName) } },
-            ) { Text("ASK") }
+            ) { Text("Ask") }
         }
         standing.askCooldowns.forEach { cooldown ->
             val days = ((cooldown.until - System.currentTimeMillis() / 1000) + 86_399) / 86_400
             if (days > 0) {
                 Text(
-                    "${cooldown.with} said not now. Asking again opens in $days day${if (days == 1L) "" else "s"}.",
+                    "${cooldown.with} said not now. Asking again opens in $days day${if (days == 1L) ""else"s"}.",
                     style = MaterialTheme.typography.bodySmall, color = VioletPale,
                 )
             }
@@ -472,7 +472,7 @@ private fun SignPicker(
                     ) { Text(if (isChosen) "[$sign]" else sign) }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -509,15 +509,15 @@ private fun ProfileMaker(
     }
 
     Text(
-        if (existingMode == null) "MAKE YOUR PROFILE" else "YOUR PROFILE",
+        if (existingMode == null) "Make your profile" else "Your profile",
         style = MaterialTheme.typography.titleMedium, color = GoldPale,
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     Text("One face, blurred until the ladder clears it:", color = VioletPale)
-    Spacer(Modifier.height(6.dp))
-    MacksieButton(onClick = { picker.launch("image/*") }) { Text("BRING A PHOTO") }
+    Spacer(Modifier.height(8.dp))
+    MacksieButton(onClick = { picker.launch("image/*") }) { Text("Bring a photo") }
     photoName?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright) }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     Text("Choose exactly three signs to speak for you:", color = VioletPale)
     SignPicker(
         signs = signs,
@@ -527,17 +527,17 @@ private fun ProfileMaker(
             chosen = if (sign in chosen) chosen - sign else chosen + sign
         },
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     Text("Which shelf do you stand on?", color = VioletPale)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MacksieButton(onClick = { mode = "courting" }) {
-            Text(if (mode == "courting") "[♡ COURTING]" else "♡ COURTING")
+            Text(if (mode == "courting") "[♡ Courting]" else "♡ Courting")
         }
         MacksieButton(onClick = { mode = "kindred" }) {
-            Text(if (mode == "kindred") "[❧ KINDRED]" else "❧ KINDRED")
+            Text(if (mode == "kindred") "[❧ Kindred]" else "Kindred")
         }
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     MacksieButton(
         enabled = chosen.size == 3 && (photoId != null || existingMode != null),
         onClick = {
@@ -557,7 +557,7 @@ private fun ProfileMaker(
                 )
             }
         },
-    ) { Text("STAND ON THE SHELF") }
+    ) { Text("Stand on the shelf") }
     if (existingMode != null) {
         Text(
             "To change only your signs or shelf, bring the photo again — the room keeps no copy here.",
@@ -587,7 +587,7 @@ private fun CardRow(
             style = MaterialTheme.typography.titleMedium, color = GoldBright,
         )
         Text(
-            if (card.mode == "kindred") "❧ KINDRED" else "♡ COURTING",
+            if (card.mode == "kindred") "Kindred" else "♡ Courting",
             style = MaterialTheme.typography.bodySmall, color = VioletPale,
         )
         card.bond?.let {
@@ -615,7 +615,7 @@ private fun CardRow(
                         onFailure = { onNote(it.message) },
                     )
                 }
-            }) { Text("REPORT") }
+            }) { Text("Report") }
         }
     }
 }

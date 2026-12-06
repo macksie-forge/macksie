@@ -204,10 +204,10 @@ fun PlayScreen(
                         }
                     }
                 },
-            ) { Text("‹ THE BUTTERFLY", color = GoldPale) }
+            ) { Text("The Butterfly", color = GoldPale) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "MELEE ARCADE",
+                    text = "Melee arcade",
                     color = GoldPale,
                     style = MaterialTheme.typography.headlineMedium,
                 )
@@ -224,11 +224,11 @@ fun PlayScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            PlayHeaderButton(label = "⤒ ADD") {
+            PlayHeaderButton(label = "Add") {
                 picker.launch(arrayOf("*/*"))
             }
             Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-            PlayHeaderButton(label = "TRAY${if (trayItems.isNotEmpty()) " · ${trayItems.size}" else ""}") {
+            PlayHeaderButton(label = "TRAY${if (trayItems.isNotEmpty()) " · ${trayItems.size}"else""}") {
                 view = PlayView.Tray
             }
         }
@@ -261,7 +261,7 @@ fun PlayScreen(
                                 .background(GoldPale),
                         )
                     }
-                    Text("$sent of $total", color = TextSecondary, fontSize = 11.sp)
+                    Text("$sent of $total", color = TextSecondary, fontSize = 13.sp)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -347,7 +347,7 @@ private fun PlayHeaderButton(label: String, onClick: () -> Unit) {
     Text(
         text = label,
         color = GoldPale,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
@@ -371,7 +371,7 @@ private fun ShelvesGrid(
                 color = TextPrimary,
                 style = MaterialTheme.typography.titleMedium,
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 "This desk keeps no game library the Arcade can read — " +
                     "or its games live somewhere the librarian has not been told of. " +
@@ -404,7 +404,7 @@ private fun ShelvesGrid(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = when {
                             system.total == 0 -> "an empty shelf"
@@ -413,7 +413,7 @@ private fun ShelvesGrid(
                             else -> "${system.total} games · all ready"
                         },
                         color = TextSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -453,7 +453,7 @@ private fun ShelfGrid(
                 Text(
                     text = entry.title,
                     color = if (entry.ready) TextPrimary else TextTertiary,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -461,7 +461,7 @@ private fun ShelfGrid(
                     Text(
                         text = "dim",
                         color = TextTertiary,
-                        fontSize = 10.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -526,7 +526,7 @@ private fun GameSheet(
                 .aspectRatio(1.4f)
                 .clip(RoundedCornerShape(10.dp)),
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = entry.title,
             color = TextPrimary,
@@ -537,9 +537,9 @@ private fun GameSheet(
             val whenText = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(played * 1000))
             Text(
                 text = "Last played $whenText" +
-                    (entry.playCount?.let { " · played $it times" } ?: ""),
+                    (entry.playCount?.let { "· played $it times" } ?: ""),
                 color = TextSecondary,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -564,18 +564,18 @@ private fun GameSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (launching) "SPEAKING TO THE DESK…" else "▶  PLAY HERE",
+                    text = if (launching) "Speaking to the desk…" else "▶  Play here",
                     color = OnAccent,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 "It opens on this desk's screen, the way RetroDECK opens it.",
                 color = TextSecondary,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
             )
             Spacer(modifier = Modifier.height(18.dp))
             Column(
@@ -586,14 +586,14 @@ private fun GameSheet(
                     .border(1.dp, LineTone, RoundedCornerShape(10.dp))
                     .padding(14.dp),
             ) {
-                Text("PLAY IT STREAMED", color = GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Play it streamed", color = GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     "Open Moonlight, choose this desk, and step into its Desktop or " +
                         "RetroDECK — the game runs there and its picture rides to your phone. " +
                         "One tap inside the Arcade itself is a later carving.",
                     color = TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                 )
             }
         } else {
@@ -605,7 +605,7 @@ private fun GameSheet(
                     .border(1.dp, LineTone, RoundedCornerShape(10.dp))
                     .padding(14.dp),
             ) {
-                Text("IT CANNOT BE PLAYED HERE — YET", color = TextTertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("It cannot be played here — yet", color = TextTertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     entry.dimReason ?: "This desk cannot run it.",
@@ -650,11 +650,11 @@ private fun TrayList(
                     .padding(12.dp),
             ) {
                 Text(item.filename, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(item.reason, color = TextSecondary, fontSize = 12.sp)
+                Text(item.reason, color = TextSecondary, fontSize = 13.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlayHeaderButton(label = "NAME ITS SHELF") { picking = !picking }
-                    PlayHeaderButton(label = "TAKE BACK") { onTakeBack(item) }
+                    PlayHeaderButton(label = "Name its shelf") { picking = !picking }
+                    PlayHeaderButton(label = "Take back") { onTakeBack(item) }
                 }
                 if (picking) {
                     Spacer(modifier = Modifier.height(8.dp))

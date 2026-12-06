@@ -133,7 +133,7 @@ fun PapersScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -149,7 +149,7 @@ fun PapersScreen(
         }
 
         Text(
-            "✎ THE PAPERS",
+            "✎ The papers",
             style = MaterialTheme.typography.titleLarge,
             color = GoldPale,
         )
@@ -239,11 +239,11 @@ fun PapersScreen(
             }
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MacksieButton(onClick = { tab = PapersTab.MINE }) { Text("MY PAPERS") }
-                    MacksieButton(onClick = { tab = PapersTab.AGREEMENTS }) { Text("AGREEMENTS") }
+                    MacksieButton(onClick = { tab = PapersTab.MINE }) { Text("My papers") }
+                    MacksieButton(onClick = { tab = PapersTab.AGREEMENTS }) { Text("Agreements") }
                 }
                 note?.let { spoken ->
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                 }
                 Spacer(Modifier.height(16.dp))
@@ -287,7 +287,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.mineFace(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        MacksieButton(onClick = onWrite) { Text("WRITE A PAPER") }
+        MacksieButton(onClick = onWrite) { Text("Write a paper") }
     }
     if (papers.isEmpty()) {
         item {
@@ -323,7 +323,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.agreementsFace(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        MacksieButton(onClick = onWrite) { Text("WRITE AN AGREEMENT") }
+        MacksieButton(onClick = onWrite) { Text("Write an agreement") }
     }
     if (papers.isEmpty()) {
         item {
@@ -359,13 +359,13 @@ private fun PaperRow(paper: Paper, onOpen: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 paper.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 when {
                     paper.kind == "agreement" -> PapersWords.signingWords(paper)
@@ -393,7 +393,7 @@ private fun WritePaperForm(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("Back", color = VioletPale) }
             }
             Text(
                 "Write a paper. It is yours alone until you grant it to a named member for a named time.",
@@ -420,7 +420,7 @@ private fun WritePaperForm(
             MacksieButton(
                 onClick = { onWrite(title.trim(), words) },
                 enabled = title.isNotBlank(),
-            ) { Text("WRITE THIS PAPER") }
+            ) { Text("Write this paper") }
         }
     }
 }
@@ -438,7 +438,7 @@ private fun WriteAgreementForm(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("Back", color = VioletPale) }
             }
             Text(
                 "Write an agreement with one other member. Read the words with care: " +
@@ -474,7 +474,7 @@ private fun WriteAgreementForm(
             MacksieButton(
                 onClick = { onWrite(other.trim(), title.trim(), words) },
                 enabled = other.isNotBlank() && title.isNotBlank(),
-            ) { Text("MAKE THIS AGREEMENT") }
+            ) { Text("Make this agreement") }
         }
     }
 }
@@ -499,14 +499,14 @@ private fun PrivateDetail(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("Back", color = VioletPale) }
             }
             Text(
                 PapersWords.kindWords(paper.kind),
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 paper.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -548,7 +548,7 @@ private fun PrivateDetail(
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "THE WORDS",
+                        "The words",
                         style = MaterialTheme.typography.titleMedium,
                         color = GoldPale,
                     )
@@ -570,13 +570,13 @@ private fun PrivateDetail(
                     MacksieButton(
                         onClick = { onEdit(editWords) },
                         enabled = editWords != paper.text,
-                    ) { Text("SAVE THE NEW WORDS") }
+                    ) { Text("Save the new words") }
                 }
             }
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "WHO CAN READ THIS PAPER",
+                        "Who can read this paper",
                         style = MaterialTheme.typography.titleMedium,
                         color = GoldPale,
                     )
@@ -597,7 +597,7 @@ private fun PrivateDetail(
                             color = VioletPale,
                         )
                         MacksieSecondaryButton(onClick = { onRevoke(grant.member) }) {
-                            Text("TAKE THIS GRANT BACK")
+                            Text("Take this grant back")
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -636,7 +636,7 @@ private fun PrivateDetail(
                     MacksieButton(
                         onClick = { onGrant(member, days ?: 0L) },
                         enabled = member.isNotBlank() && days != null && days in 1..365,
-                    ) { Text("GRANT THIS PAPER") }
+                    ) { Text("Grant this paper") }
                 }
             }
         }
@@ -658,14 +658,14 @@ private fun AgreementDetail(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("Back", color = VioletPale) }
             }
             Text(
                 PapersWords.kindWords(paper.kind),
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 paper.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -695,7 +695,7 @@ private fun AgreementDetail(
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "THE WORDS",
+                    "The words",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
@@ -728,7 +728,7 @@ private fun AgreementDetail(
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "THE SIGNS",
+                    "The signs",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
@@ -766,14 +766,14 @@ private fun AgreementDetail(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = onSign) { Text("YES — SIGN THESE WORDS") }
+                    MacksieButton(onClick = onSign) { Text("Yes — sign these words") }
                 }
             }
         }
 
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
-                MacksieSecondaryButton(onClick = onVerify) { Text("CHECK THE SIGNS") }
+                MacksieSecondaryButton(onClick = onVerify) { Text("Check the signs") }
                 val answer = verifyAnswer
                 if (answer != null) {
                     Spacer(Modifier.height(8.dp))

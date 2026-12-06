@@ -164,7 +164,7 @@ fun WorkScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -180,7 +180,7 @@ fun WorkScreen(
         }
 
         Text(
-            "⚒ THE WORK BOARD",
+            "⚒ The work board",
             style = MaterialTheme.typography.titleLarge,
             color = GoldPale,
         )
@@ -241,12 +241,12 @@ fun WorkScreen(
             }
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MacksieButton(onClick = { tab = WorkTab.BOARD }) { Text("THE BOARD") }
-                    MacksieButton(onClick = { tab = WorkTab.POST }) { Text("POST WORK") }
-                    MacksieButton(onClick = { tab = WorkTab.MINE }) { Text("MY WORK") }
+                    MacksieButton(onClick = { tab = WorkTab.BOARD }) { Text("The board") }
+                    MacksieButton(onClick = { tab = WorkTab.POST }) { Text("Post work") }
+                    MacksieButton(onClick = { tab = WorkTab.MINE }) { Text("My work") }
                 }
                 note?.let { spoken ->
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                 }
                 Spacer(Modifier.height(16.dp))
@@ -310,9 +310,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardFace(
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (kindFilter == null) {
-                MacksieButton(onClick = { onFilter(null) }) { Text("ALL WORK") }
+                MacksieButton(onClick = { onFilter(null) }) { Text("All work") }
             } else {
-                MacksieSecondaryButton(onClick = { onFilter(null) }) { Text("ALL WORK") }
+                MacksieSecondaryButton(onClick = { onFilter(null) }) { Text("All work") }
             }
             listOf("need", "skill", "shift").forEach { kind ->
                 if (kindFilter == kind) {
@@ -427,7 +427,7 @@ private fun PostWorkForm(
         if (houses.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "UNDER WHOSE NAME",
+                "Under whose name",
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
@@ -441,9 +441,9 @@ private fun PostWorkForm(
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (houseId == null) {
-                    MacksieButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieButton(onClick = { houseId = null }) { Text("My own name") }
                 } else {
-                    MacksieSecondaryButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieSecondaryButton(onClick = { houseId = null }) { Text("My own name") }
                 }
                 houses.forEach { house ->
                     if (houseId == house.id) {
@@ -460,7 +460,7 @@ private fun PostWorkForm(
                 onPost(kind, title.trim(), body.trim(), price.trim(), where.trim(), whenText.trim(), houseId)
             },
             enabled = title.isNotBlank(),
-        ) { Text("POST THIS WORK") }
+        ) { Text("Post this work") }
     }
 }
 
@@ -500,7 +500,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.mineFace(
     item {
         Spacer(Modifier.height(8.dp))
         Text(
-            "MY WORK RECORD",
+            "My work record",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -542,13 +542,13 @@ private fun PostRow(post: WorkPost, onOpen: () -> Unit, onAuthor: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 post.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 WorkWords.priceWords(post.price),
                 style = MaterialTheme.typography.bodyMedium,
@@ -563,14 +563,14 @@ private fun PostRow(post: WorkPost, onOpen: () -> Unit, onAuthor: () -> Unit) {
                 )
             }
             if (post.where.isNotBlank() || post.whenText.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    listOf(post.where, post.whenText).filter { it.isNotBlank() }.joinToString(" · "),
+                    listOf(post.where, post.whenText).filter { it.isNotBlank() }.joinToString("·"),
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 WorkWords.stateWords(post),
                 style = MaterialTheme.typography.bodySmall,
@@ -601,7 +601,7 @@ private fun ActRow(record: WorkRecord) {
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Posted by ${record.poster}. Done by ${record.worker}.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -644,10 +644,10 @@ private fun ActRow(record: WorkRecord) {
 private fun RecordsView(member: String, records: List<WorkRecord>, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("Back", color = VioletPale) }
         }
         Text(
-            "THE ACTS OF ${member.uppercase()}",
+            "The acts of ${member.uppercase()}",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -693,14 +693,14 @@ private fun PostDetail(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("Back", color = VioletPale) }
             }
             Text(
                 WorkWords.kindWords(post.kind),
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 post.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -771,12 +771,12 @@ private fun PostDetail(
 
         if (post.state == "open" && post.author != myName) {
             item {
-                MacksieButton(onClick = onTake) { Text("TAKE THIS WORK") }
+                MacksieButton(onClick = onTake) { Text("Take this work") }
             }
         }
         if (post.author == myName && (post.state == "open" || post.state == "taken")) {
             item {
-                MacksieSecondaryButton(onClick = onWithdraw) { Text("WITHDRAW THIS POST") }
+                MacksieSecondaryButton(onClick = onWithdraw) { Text("Withdraw this post") }
             }
         }
 
@@ -809,9 +809,9 @@ private fun PostDetail(
                     MacksieButton(onClick = { onClose(receipt.trim()) }) {
                         Text(
                             if (post.closePendingBy != null && post.closePendingBy != myName) {
-                                "CLOSE IT TOO"
+                                "Close it too"
                             } else {
-                                "SAY THIS WORK IS DONE"
+                                "Say this work is done"
                             },
                         )
                     }
@@ -824,7 +824,7 @@ private fun PostDetail(
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "THE RECORD IS WRITTEN",
+                        "The record is written",
                         style = MaterialTheme.typography.titleMedium,
                         color = GoldPale,
                     )

@@ -144,7 +144,7 @@ fun FairScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -167,11 +167,11 @@ fun FairScreen(
         Spacer(Modifier.height(16.dp))
 
         listOf(
-            FairTab.BOARD to "THE BOARD",
-            FairTab.OFFER to "MY OFFER",
-            FairTab.CONTRACTS to "MY CONTRACTS",
-            FairTab.COMPUTE to "COMPUTE",
-            FairTab.JOBS to "MY JOBS",
+            FairTab.BOARD to "The board",
+            FairTab.OFFER to "My offer",
+            FairTab.CONTRACTS to "My contracts",
+            FairTab.COMPUTE to "Compute",
+            FairTab.JOBS to "My jobs",
         ).chunked(3).forEach { rowTabs ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowTabs.forEach { (face, label) ->
@@ -185,7 +185,7 @@ fun FairScreen(
             Spacer(Modifier.height(8.dp))
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -477,7 +477,7 @@ private fun ProposeForm(
                     trickle.toDoubleOrNull() ?: return@MacksieButton,
                 )
             },
-        ) { Text("PROPOSE A CONTRACT") }
+        ) { Text("Propose a contract") }
     }
 }
 
@@ -523,7 +523,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myOfferFace(
                 )
                 Text(FairWords.holdingWords(mine.holding), color = VioletPale)
                 Spacer(Modifier.height(12.dp))
-                MacksieButton(onClick = onRemove) { Text("TAKE IT DOWN") }
+                MacksieButton(onClick = onRemove) { Text("Take it down") }
             }
         }
     }
@@ -589,7 +589,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myOfferFace(
                         months.toLongOrNull() ?: return@MacksieButton,
                     )
                 },
-            ) { Text(if (mine == null) "PUT MY OFFER UP" else "PUT MY NEW OFFER UP") }
+            ) { Text(if (mine == null) "Put my offer up" else "Put my new offer up") }
         }
     }
 }
@@ -684,8 +684,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contractsFace(
             if (contract.state == "proposed" && iHold) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MacksieButton(onClick = { onAccept(contract.id) }) { Text("ACCEPT") }
-                    MacksieSecondaryButton(onClick = { onDecline(contract.id) }) { Text("DECLINE") }
+                    MacksieButton(onClick = { onAccept(contract.id) }) { Text("Accept") }
+                    MacksieSecondaryButton(onClick = { onDecline(contract.id) }) { Text("Decline") }
                 }
             }
             if ((contract.state == "active" || contract.state == "settling") && !iHold) {
@@ -704,9 +704,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contractsFace(
                 MacksieSecondaryButton(onClick = { onClose(contract.id) }) {
                     Text(
                         when (contract.state) {
-                            "proposed" -> "END THIS WAIT"
-                            "settling" -> "CLOSE"
-                            else -> "CLOSE THIS CONTRACT"
+                            "proposed" -> "End this wait"
+                            "settling" -> "Close"
+                            else -> "Close this contract"
                         },
                     )
                 }
@@ -753,7 +753,7 @@ private fun SettleForm(
         MacksieButton(
             enabled = amount.isNotBlank() && hash.isNotBlank(),
             onClick = { onSettle(contract.id, amount, hash) },
-        ) { Text("RECORD THE MONTH") }
+        ) { Text("Record the month") }
     }
 }
 

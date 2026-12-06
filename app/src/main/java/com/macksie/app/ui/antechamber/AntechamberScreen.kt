@@ -75,7 +75,7 @@ fun AntechamberScreen(onEntered: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 48.dp),
     ) {
-        Text("THE ANTECHAMBER", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
+        Text("The antechamber", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
             "Three seeds were planted for you. Answer, and enter.",
@@ -87,11 +87,11 @@ fun AntechamberScreen(onEntered: () -> Unit) {
         if (state.tongueStepDone) {
             state.tongue?.let { tongue ->
                 Text(
-                    "TONGUE · ${tongue.ownName}",
+                    "Tongue · ${tongue.ownName}",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
             }
             GiftMarks(answered = state.waiting.count { it.answer != null }, total = state.waiting.size)
             Spacer(Modifier.height(32.dp))
@@ -241,7 +241,7 @@ private fun SeedStep(
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("ANSWER")
+            Text("Answer")
         }
     }
 }

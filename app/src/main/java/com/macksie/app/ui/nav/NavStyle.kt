@@ -22,17 +22,17 @@ import java.io.File
 object NavStyle {
 
     // The theme's own colours, as hex the style understands.
-    private const val FIELD = "#0E1220"      // Ink (the Garden ground)
-    private const val LAND = "#171D30"       // SurfaceTone
-    private const val WATER = "#2E3852"      // LineTone
-    private const val GOLD = "#FFC98A"        // WingPeach (motorways, place seeds)
-    private const val GOLD_DIM = "#B79CFF"    // Accent iris
-    private const val ROAD_MAJOR = "#F2A7C3" // WingRose
-    private const val ROAD_MID = "#B79CFF"   // Accent iris
-    private const val ROAD_MINOR = "#7C84A3" // TextTertiary
-    private const val BUILDING = "#1F2740"   // SurfaceRaised
-    private const val STARLIGHT = "#F7F5FF"  // TextPrimary
-    private const val WATER_LABEL = "#8FD0FF" // WingSky
+    private const val FIELD = "#E8EBE6"      // paper field (map ground)
+    private const val LAND = "#FAFAF7"       // paper land
+    private const val WATER = "#DCE8E2"      // pale water
+    private const val GOLD = "#FFFFFF"        // white (motorways, place seeds)
+    private const val GOLD_DIM = "#0F6657"    // the one accent (routes)
+    private const val ROAD_MAJOR = "#C6CFC8" // road line
+    private const val ROAD_MID = "#C6CFC8"   // road line
+    private const val ROAD_MINOR = "#9FB4A8" // faint road line
+    private const val BUILDING = "#E3E7E1"   // building fill
+    private const val STARLIGHT = "#1D2521"  // ink (labels)
+    private const val WATER_LABEL = "#55605A" // muted (water labels)
 
     /** The font stack the letter layers ask for — the one the
      *  bundled glyphs carry (see nav/GlyphServer). */
@@ -50,7 +50,7 @@ object NavStyle {
     fun styleJson(tiles: File, glyphsUrl: String? = null): String {
         val root = JSONObject()
         root.put("version", 8)
-        root.put("name", "Macksie Night")
+        root.put("name", "Macksie Day")
         val sources = JSONObject()
         sources.put(
             SOURCE_ID,
@@ -149,7 +149,7 @@ object NavStyle {
             )
             layers.put(
                 symbolLayer(
-                    "place-labels-major", "place", 5, 15.0, GOLD,
+                    "place-labels-major", "place", 5, 15.0, STARLIGHT,
                     linePlacement = false,
                 ).put(
                     "filter",

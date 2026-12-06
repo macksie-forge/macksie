@@ -114,7 +114,7 @@ fun PodcastRoom(
                     runCatching { repository.importOpml(text) }.fold(
                         onSuccess = { added ->
                             message = if (added > 0) {
-                                "⤒ $added shelved from the file."
+                                "$added shelved from the file."
                             } else {
                                 "✕ Nothing new in that file."
                             }
@@ -158,20 +158,20 @@ fun PodcastRoom(
                                 onSuccess = {
                                     shelf = it
                                     urlField = ""
-                                    message = "⤒ ✓ Shelved."
+                                    message = "✓ Shelved."
                                 },
                                 onFailure = { message = "✕ ${it.message ?: "That feed could not be shelved."}" },
                             )
                         }
                     }
-                }) { Text("⤒ SHELVE") }
+                }) { Text("Shelve") }
                 Spacer(Modifier.size(12.dp))
                 MacksieTextButton(onClick = {
                     exportOpml.launch("macksie-podcast-shelf.opml")
-                }) { Text("⤓ OPML") }
+                }) { Text("⤓ Opml") }
                 MacksieTextButton(onClick = {
                     importOpml.launch(arrayOf("*/*"))
-                }) { Text("⤒ OPML") }
+                }) { Text("Opml") }
             }
             val said = message
             if (said != null) {
@@ -183,7 +183,7 @@ fun PodcastRoom(
         if (shelfRead && shelf.isEmpty()) {
             item {
                 Text(
-                    "◎ · · ·",
+                    "· · ·",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
@@ -243,7 +243,7 @@ private fun PodcastFeedSection(
                     color = VioletPale,
                 )
             }
-            MacksieTextButton(onClick = onUnshelve) { Text("✕ REMOVE") }
+            MacksieTextButton(onClick = onUnshelve) { Text("✕ Remove") }
         }
         Spacer(Modifier.height(4.dp))
         val read = parsed
@@ -251,19 +251,19 @@ private fun PodcastFeedSection(
         when {
             refused != null -> {
                 Text(
-                    "◎ ✕ $refused",
+                    "✕ $refused",
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
                 MacksieTextButton(onClick = { attempt++ }) { Text("↻ Try again") }
             }
             read == null -> Text(
-                "◎ ◔",
+                "◔",
                 style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
             read.episodes.isEmpty() -> Text(
-                "◎ · · ·",
+                "· · ·",
                 style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
@@ -294,12 +294,12 @@ private fun PodcastFeedSection(
                     ) {
                         Text(
                             episode.title +
-                                (episode.dateMs?.let { " · ${podcastDay(it)}" } ?: ""),
+                                (episode.dateMs?.let { "· ${podcastDay(it)}" } ?: ""),
                             style = MaterialTheme.typography.titleSmall,
                             color = GoldPale,
                         )
                         if (episode.description.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 episode.description,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -307,7 +307,7 @@ private fun PodcastFeedSection(
                             )
                         }
                         Text(
-                            if (playerHost != null) "▶ PLAY" else "▶ OPENS AT ITS SOURCE",
+                            if (playerHost != null) "▶ Play" else "▶ Opens at its source",
                             style = MaterialTheme.typography.bodySmall,
                             color = GoldBright,
                         )

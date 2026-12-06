@@ -107,9 +107,9 @@ private fun ShowcaseWall(
  *  own words. Null: no length was ever measured. */
 fun classOfStone(durationSec: Int?): String? = when {
     durationSec == null -> null
-    durationSec < 180 -> "SHORT"
-    durationSec < 33 * 60 -> "MIDDLE"
-    else -> "LONG"
+    durationSec < 180 -> "Short"
+    durationSec < 33 * 60 -> "Middle"
+    else -> "Long"
 }
 
 @Composable
@@ -191,7 +191,7 @@ fun IvyRoom(
             MacksieButton(
                 onClick = { atChannels = true },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("❧ CHANNELS — your own television") }
+            ) { Text("CHANNELS — your own television") }
             Text(
                 "Bring your own source — an Xtream login or a playlist. " +
                     "Your codes are never kept by the entrance, and nobody's channels are preloaded here.",
@@ -201,16 +201,16 @@ fun IvyRoom(
             )
         } else {
             com.macksie.app.ui.wall.WallShelfDoor(
-                roomName = "THE CHANNELS",
+                roomName = "The channels",
                 shelfLine = com.macksie.app.wall.WallWords.CHANNELS_SHELF_LINE,
                 onTake = { onTakeChannels?.invoke() },
             )
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val classes = listOf<String?>(null, "SHORT", "MIDDLE", "LONG")
+            val classes = listOf<String?>(null, "Short", "Middle", "Long")
             for (choice in classes) {
-                val label = choice ?: "ALL"
+                val label = choice ?: "All"
                 if (stoneClass == choice) {
                     MacksieButton(onClick = { stoneClass = choice }) { Text(label) }
                 } else {

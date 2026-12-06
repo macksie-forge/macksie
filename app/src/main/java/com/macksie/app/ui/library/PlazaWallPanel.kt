@@ -58,14 +58,14 @@ fun PlazaWallPanel(
             .onFailure { note = it.message }
     }
     Column(modifier = modifier.fillMaxWidth()) {
-        Text("THE PICTURE WALL", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+        Text("The picture wall", style = MaterialTheme.typography.titleMedium, color = GoldBright)
         Spacer(Modifier.height(4.dp))
         Text(
             PlazaWords.INTRO,
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         note?.let { spoken ->
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
             Spacer(Modifier.height(8.dp))
@@ -84,7 +84,7 @@ fun PlazaWallPanel(
             )
             standing != null -> standing.items.forEach { entry ->
                 PlazaWallEntry(libraryRepository = libraryRepository, entry = entry, threadCommentsRepository = threadCommentsRepository)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -119,7 +119,7 @@ private fun PlazaWallEntry(
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
         }
         Text(entry.name, style = MaterialTheme.typography.titleSmall, color = GoldPale)
         Text(
@@ -129,7 +129,7 @@ private fun PlazaWallEntry(
             modifier = Modifier.padding(top = 2.dp),
         )
         if (threadCommentsRepository != null) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             com.macksie.app.ui.comments.ThreadCommentsPanel(
                 repository = threadCommentsRepository,
                 surface = com.macksie.app.comments.ThreadCommentRoads.LIBRARY,

@@ -201,7 +201,7 @@ private fun OpenWorldRoot(app: MacksieApp) {
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomCenter)
                     .padding(24.dp),
-            ) { Text("JOIN WITH A CODE") }
+            ) { Text("Join with a code") }
         }
         return
     }
@@ -215,7 +215,7 @@ private fun OpenWorldRoot(app: MacksieApp) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("MACKSIE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                Text("Macksie", style = MaterialTheme.typography.titleMedium, color = GoldPale)
                 Text("✿", style = MaterialTheme.typography.titleMedium, color = GoldBright)
             }
             Spacer(Modifier.height(16.dp))

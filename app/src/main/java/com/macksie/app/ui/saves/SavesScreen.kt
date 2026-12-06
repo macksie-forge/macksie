@@ -83,7 +83,7 @@ fun SavesFace(repository: SavesRepository, onBack: () -> Unit, modifier: Modifie
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieTextButton(onClick = onBack) { Text("‹ Back") }
+        MacksieTextButton(onClick = onBack) { Text("Back") }
         Text(SavesWords.TITLE, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
         Spacer(Modifier.height(4.dp))
         Text(SavesWords.INTRO, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)

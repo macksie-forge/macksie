@@ -69,26 +69,26 @@ fun ThreadCommentsPanel(
         MacksieSecondaryButton(onClick = {
             open = !open
             if (open && comments == null) load()
-        }) { Text(if (open) "HIDE COMMENTS" else "COMMENTS") }
+        }) { Text(if (open) "Hide comments" else "Comments") }
         if (!open) return@Column
         Spacer(Modifier.height(8.dp))
         Text(ThreadCommentRoads.INTRO, style = MaterialTheme.typography.bodySmall, color = VioletPale)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         val standing = comments
         when {
             standing == null -> Text("On the road…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             standing.isEmpty() -> Text(ThreadCommentRoads.EMPTY_WORDS, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             else -> standing.forEach { comment ->
                 ThreadCommentRow(comment)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
         if (held.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(ThreadCommentRoads.HELD_HEADING, style = MaterialTheme.typography.titleSmall, color = GoldBright)
             Text(ThreadCommentRoads.HELD_LINE, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             held.forEach { comment ->
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 ThreadCommentRow(comment)
                 Row {
                     MacksieButton(
@@ -140,7 +140,7 @@ fun ThreadCommentsPanel(
             Spacer(Modifier.height(4.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         MacksieButton(
             enabled = !busy,
             onClick = {
@@ -160,7 +160,7 @@ fun ThreadCommentsPanel(
                     busy = false
                 }
             },
-        ) { Text("POST COMMENT") }
+        ) { Text("Post comment") }
     }
 }
 

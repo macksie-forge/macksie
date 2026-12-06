@@ -108,7 +108,7 @@ fun AppDrawerScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
-                MacksieTextButton(onClick = { atWidgets = false }) { Text("‹ BACK") }
+                MacksieTextButton(onClick = { atWidgets = false }) { Text("Back") }
                 Text(
                     "The widget ground is not ready on this phone.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -128,7 +128,7 @@ fun AppDrawerScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly") }
             Spacer(Modifier.width(4.dp))
             Text("▩", style = MaterialTheme.typography.headlineMedium, color = GoldBright)
         }
@@ -152,7 +152,7 @@ fun AppDrawerScreen(
         EssentialsRow(onAnyLaunch = onBack)
         Spacer(Modifier.height(8.dp))
         // The widget ground (Slice D): real widgets, hosted here.
-        MacksieTextButton(onClick = { atWidgets = true }) { Text("WIDGETS") }
+        MacksieTextButton(onClick = { atWidgets = true }) { Text("Widgets") }
         Spacer(Modifier.height(8.dp))
 
         // Seek first: the field is the visitor's own typing.
@@ -448,7 +448,7 @@ private fun AppActionsSheet(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly") }
             Spacer(Modifier.width(4.dp))
             Text(app.label, style = MaterialTheme.typography.titleLarge, color = GoldPale)
         }
@@ -536,7 +536,7 @@ private fun AppActionsSheet(
         }
         if (onPinApp != null) {
             Spacer(Modifier.height(12.dp))
-            MacksieButton(onClick = { choosingSpace = true }) { Text("PIN TO A SPACE") }
+            MacksieButton(onClick = { choosingSpace = true }) { Text("PIN to a space") }
         }
     }
 }

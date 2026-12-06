@@ -177,8 +177,8 @@ fun MeetThreadScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("A THREAD", style = MaterialTheme.typography.titleLarge, color = GoldPale)
-            MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
+            Text("A thread", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+            MacksieSecondaryButton(onClick = onBack) { Text("Back") }
         }
         val current = full
         if (current == null) {
@@ -189,7 +189,7 @@ fun MeetThreadScreen(
         val view = current.view
         val bothMembers = isMember && view.partner.member
         val ladder = MeetLadder.read(view, bothMembers)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             MeetPhoto(
                 photoUrl = view.partner.photoUrl,
@@ -220,10 +220,10 @@ fun MeetThreadScreen(
             }
         }
         note?.let {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -277,7 +277,7 @@ fun MeetThreadScreen(
                     }
                 }) { Text("Send") }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             if (earClosed) {
                 Text(
                     "The ear is closed. Without leave to use the microphone, a voice note cannot be spoken.",
@@ -307,8 +307,8 @@ fun MeetThreadScreen(
         }
         // Rung 3: video by two yeses.
         if (ladder.showVideoButtons) {
-            Spacer(Modifier.height(10.dp))
-            Text("VIDEO", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+            Spacer(Modifier.height(12.dp))
+            Text("Video", style = MaterialTheme.typography.titleMedium, color = GoldPale)
             view.videoNote?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
@@ -321,7 +321,7 @@ fun MeetThreadScreen(
                                 onFailure = { note = it.message },
                             )
                         }
-                    }) { Text("MY YES: YES — TAKE IT BACK") }
+                    }) { Text("My yes: yes — take it back") }
                 } else {
                     MacksieButton(onClick = {
                         scope.launch {
@@ -330,7 +330,7 @@ fun MeetThreadScreen(
                                 onFailure = { note = it.message },
                             )
                         }
-                    }) { Text("VIDEO: YES") }
+                    }) { Text("Video: yes") }
                 }
                 Text(
                     if (view.videoTheirs) "Their yes: YES" else "Their yes: not yet",
@@ -339,7 +339,7 @@ fun MeetThreadScreen(
                 )
             }
             if (ladder.showCallButton) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 when (val state = callState) {
                     is CallUiState.Ringing -> {
                         Text(
@@ -348,15 +348,15 @@ fun MeetThreadScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!state.outgoing) {
-                                MacksieButton(onClick = { callVm.accept() }) { Text("ANSWER") }
-                                MacksieSecondaryButton(onClick = { callVm.decline() }) { Text("NO") }
+                                MacksieButton(onClick = { callVm.accept() }) { Text("Answer") }
+                                MacksieSecondaryButton(onClick = { callVm.decline() }) { Text("No") }
                             }
-                            MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("END") }
+                            MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("End") }
                         }
                     }
                     is CallUiState.InCall -> {
                         Text("On a call (${state.connection}). Calls are never recorded.", color = GoldPale)
-                        MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("END THE CALL") }
+                        MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("End the call") }
                     }
                     else -> MacksieButton(onClick = {
                         val name = ladder.partnerName
@@ -367,13 +367,13 @@ fun MeetThreadScreen(
                             connectedAtMs = null
                             callVm.startCall(name, "video")
                         }
-                    }) { Text("CALL") }
+                    }) { Text("Call") }
                 }
             }
         }
         // Rung 4: names, each shown only by its owner's press.
         if (ladder.showRevealButton) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             if (confirmingReveal) {
                 Text("Show your name? A shown name cannot be unshown to this person.", color = VioletPale)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,11 +385,11 @@ fun MeetThreadScreen(
                                 onFailure = { note = it.message },
                             )
                         }
-                    }) { Text("YES — SHOW MY NAME") }
-                    MacksieSecondaryButton(onClick = { confirmingReveal = false }) { Text("NO") }
+                    }) { Text("Yes — show my name") }
+                    MacksieSecondaryButton(onClick = { confirmingReveal = false }) { Text("No") }
                 }
             } else {
-                MacksieButton(onClick = { confirmingReveal = true }) { Text("SHOW MY NAME") }
+                MacksieButton(onClick = { confirmingReveal = true }) { Text("Show my name") }
             }
         }
         if (view.namesMine) {
@@ -406,10 +406,10 @@ fun MeetThreadScreen(
                             onFailure = { note = it.message },
                         )
                     }
-                }) { Text("YES — END THE THREAD") }
-                MacksieSecondaryButton(onClick = { confirmingEnd = false }) { Text("NO") }
+                }) { Text("Yes — end the thread") }
+                MacksieSecondaryButton(onClick = { confirmingEnd = false }) { Text("No") }
             } else if (!view.sealed) {
-                MacksieSecondaryButton(onClick = { confirmingEnd = true }) { Text("END THREAD") }
+                MacksieSecondaryButton(onClick = { confirmingEnd = true }) { Text("End thread") }
             }
             MacksieSecondaryButton(onClick = {
                 scope.launch {
@@ -418,7 +418,7 @@ fun MeetThreadScreen(
                         onFailure = { note = it.message },
                     )
                 }
-            }) { Text("REPORT") }
+            }) { Text("Report") }
         }
         Spacer(Modifier.height(12.dp))
     }

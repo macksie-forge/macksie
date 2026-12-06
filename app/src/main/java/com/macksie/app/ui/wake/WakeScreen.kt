@@ -96,7 +96,7 @@ fun WakeScreen(onBack: () -> Unit) {
             tick++
         }
     }
-    @Suppress("UNUSED_EXPRESSION") tick
+    @Suppress("Unused_expression") tick
 
     // Notifications are asked for in context, at the moment the
     // member opens the ear — never at first launch.
@@ -130,7 +130,7 @@ fun WakeScreen(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             MacksieTextButton(onClick = onBack) {
-                Text("‹ THE BUTTERFLY", color = VioletPale)
+                Text("The Butterfly", color = VioletPale)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -188,7 +188,7 @@ fun WakeScreen(onBack: () -> Unit) {
                 MacksieSecondaryButton(
                     onClick = { vm.setEnabled(false) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("CLOSE THE EAR") }
+                ) { Text("Close the ear") }
             } else {
                 Text(
                     "The ear is closed.",
@@ -206,7 +206,7 @@ fun WakeScreen(onBack: () -> Unit) {
                 MacksieButton(
                     onClick = { openTheEar() },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("OPEN THE EAR") }
+                ) { Text("Open the ear") }
                 if (houseWakes == false) {
                     Spacer(Modifier.height(8.dp))
                     Text(

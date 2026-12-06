@@ -63,7 +63,7 @@ fun PinAppPicker(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MacksieTextButton(onClick = onBack) { Text("‹ BACK") }
+            MacksieTextButton(onClick = onBack) { Text("Back") }
             Spacer(Modifier.width(4.dp))
             Text("Pin an app here", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         }
@@ -176,7 +176,7 @@ fun PinSpacePicker(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MacksieTextButton(onClick = onBack) { Text("‹ BACK") }
+            MacksieTextButton(onClick = onBack) { Text("Back") }
             Spacer(Modifier.width(4.dp))
             Text(
                 "Pin $appLabel to a space",

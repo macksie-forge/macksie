@@ -229,7 +229,7 @@ fun TeddyScreen(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+        MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
 
         val stopped = refusal
         if (stopped != null) {
@@ -240,7 +240,7 @@ fun TeddyScreen(
         }
 
         Text(
-            "🐾 TEDDY QUEST",
+            "Teddy quest",
             style = MaterialTheme.typography.titleLarge,
             color = GoldPale,
         )
@@ -251,7 +251,7 @@ fun TeddyScreen(
             color = VioletPale,
         )
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -275,7 +275,7 @@ fun TeddyScreen(
             item {
                 TabletPanel(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "PHOTOGRAPH A THING",
+                        "Photograph a thing",
                         style = MaterialTheme.typography.titleMedium,
                         color = GoldBright,
                     )
@@ -289,18 +289,18 @@ fun TeddyScreen(
                     MacksieButton(
                         enabled = !busy,
                         onClick = { picker.launch("image/*") },
-                    ) { Text(if (busy) "CARRYING…" else "PHOTOGRAPH A THING") }
+                    ) { Text(if (busy) "Carrying…" else "Photograph a thing") }
                     val landed = pending
                     if (landed != null) {
                         stripNote?.let { verdict ->
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             Text(
                                 verdict,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = GoldBright,
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         MacksieTextField(
                             value = newName,
                             onValueChange = { newName = it.take(120) },
@@ -321,7 +321,7 @@ fun TeddyScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = GoldBright,
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         KindPicker(
                             kinds = treeKinds,
                             chosenId = if (proposingKind) null else chosenKindId,
@@ -334,7 +334,7 @@ fun TeddyScreen(
                                 color = GoldBright,
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         MacksieSecondaryButton(
                             onClick = { proposingKind = !proposingKind },
                         ) { Text(TeddyWords.NEW_KIND_CHOICE) }
@@ -347,7 +347,7 @@ fun TeddyScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 TeddyWords.NEW_KIND_PARENT_LABEL,
                                 style = MaterialTheme.typography.bodySmall,
@@ -358,7 +358,7 @@ fun TeddyScreen(
                                 chosenId = newKindParentId,
                                 onChoose = { newKindParentId = it },
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             MacksieTextField(
                                 value = newKindLine,
                                 onValueChange = { newKindLine = it.take(300) },
@@ -367,7 +367,7 @@ fun TeddyScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         MacksieButton(
                             enabled = !busy && newName.isNotBlank() &&
                                 (!proposingKind || newKindName.isNotBlank()),
@@ -409,7 +409,7 @@ fun TeddyScreen(
                                     busy = false
                                 }
                             },
-                        ) { Text("PUT IT ON MY SHELF") }
+                        ) { Text("Put it on my shelf") }
                     }
                 }
             }
@@ -446,14 +446,14 @@ fun TeddyScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = GoldBright,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         TeddyWords.questSourceLine(quest, myName),
                         style = MaterialTheme.typography.bodySmall,
                         color = VioletPale,
                     )
                     quest.answered?.let { answer ->
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             TeddyWords.questAnsweredLine(answer),
                             style = MaterialTheme.typography.bodySmall,
@@ -484,7 +484,7 @@ fun TeddyScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     MacksieButton(
                         enabled = offerText.isNotBlank(),
                         onClick = {
@@ -515,7 +515,7 @@ fun TeddyScreen(
                             color = GoldBright,
                         )
                         offered.forEach { quest ->
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 quest.text,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -542,7 +542,7 @@ fun TeddyScreen(
 
             item {
                 Text(
-                    "MY SHELF",
+                    "My shelf",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
@@ -682,7 +682,7 @@ fun TeddyScreen(
             item {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "THE FAMILY SHELF",
+                    "The family shelf",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
@@ -885,7 +885,7 @@ fun TeddyScreen(
                 item {
                     TabletPanel(modifier = Modifier.fillMaxWidth()) {
                         MacksieTextButton(onClick = { kindPage = null }) {
-                            Text("‹ ${TeddyWords.TREE_SECTION}", color = VioletPale)
+                            Text("${TeddyWords.TREE_SECTION}", color = VioletPale)
                         }
                         val kind = page.kind
                         if (kind != null) {
@@ -939,12 +939,12 @@ fun TeddyScreen(
                             }
                         }
                         if (page.children.isNotEmpty()) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             page.children.forEach { child ->
                                 MacksieSecondaryButton(onClick = { openKind(child.id) }) {
                                     Text("${child.name} — ${child.specimenCount}")
                                 }
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -966,7 +966,7 @@ fun TeddyScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = VioletPale,
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
                     }
@@ -1050,14 +1050,14 @@ fun TeddyScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (keepers.isNotEmpty()) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 "Keepers now: ${keepers.joinToString(", ")}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MacksieButton(
                                 enabled = keeperMember.isNotBlank(),
@@ -1146,7 +1146,7 @@ private fun ProposalCard(
         )
         val parentName = kinds.firstOrNull { it.id == proposal.parentId }?.name
         if (parentName != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Under $parentName",
                 style = MaterialTheme.typography.bodySmall,
@@ -1154,7 +1154,7 @@ private fun ProposalCard(
             )
         }
         proposal.proposedBy?.let { proposer ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Proposed by $proposer.",
                 style = MaterialTheme.typography.bodySmall,
@@ -1175,7 +1175,7 @@ private fun ProposalCard(
             style = MaterialTheme.typography.bodySmall,
             color = VioletPale,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         MacksieTextField(
             value = newName,
             onValueChange = { newName = it.take(120) },
@@ -1185,13 +1185,13 @@ private fun ProposalCard(
         )
         Spacer(Modifier.height(8.dp))
         MacksieSecondaryButton(onClick = { showParents = !showParents }) {
-            Text("THE SHELF IT HANGS FROM")
+            Text("The shelf it hangs from")
         }
         if (showParents) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             KindPicker(kinds = kinds, chosenId = parentId, onChoose = { parentId = it })
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MacksieButton(
                 onClick = {
@@ -1273,7 +1273,7 @@ private fun SpecimenCard(
             color = GoldBright,
         )
         if (!mine) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Put here by ${specimen.owner}",
                 style = MaterialTheme.typography.bodySmall,
@@ -1288,7 +1288,7 @@ private fun SpecimenCard(
                 color = Starlight,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             TeddyWords.portraitLine(specimen.portrait),
             style = MaterialTheme.typography.bodyMedium,
@@ -1318,7 +1318,7 @@ private fun SpecimenCard(
                 )
                 val maker = specimen.portrait.maker
                 if (!maker.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "${TeddyWords.PORTRAIT_MADE_BY} $maker",
                         style = MaterialTheme.typography.bodySmall,
@@ -1334,7 +1334,7 @@ private fun SpecimenCard(
             color = VioletPale,
         )
         if (specimen.kindStatus == "proposed") {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 TeddyWords.KIND_UNCONFIRMED,
                 style = MaterialTheme.typography.bodySmall,
@@ -1342,7 +1342,7 @@ private fun SpecimenCard(
             )
         }
         if (specimen.photos.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 TeddyWords.photosLine(specimen.photos),
                 style = MaterialTheme.typography.bodySmall,
@@ -1350,7 +1350,7 @@ private fun SpecimenCard(
             )
         }
         specimen.placement.forEach { move ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 TeddyWords.placementLine(move),
                 style = MaterialTheme.typography.bodySmall,
@@ -1358,7 +1358,7 @@ private fun SpecimenCard(
             )
         }
         if (specimen.mergedNames.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 TeddyWords.mergedNamesLine(specimen.mergedNames),
                 style = MaterialTheme.typography.bodySmall,
@@ -1368,7 +1368,7 @@ private fun SpecimenCard(
         // The quest marks (slice 4): every quest this
         // thing answers, named on its card.
         specimen.quests.forEach { mark ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 TeddyWords.questMarkLine(mark.text),
                 style = MaterialTheme.typography.bodySmall,
@@ -1401,7 +1401,7 @@ private fun SpecimenCard(
         }
         if (!mine) return@TabletPanel
         if (editing) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             MacksieTextField(
                 value = editName,
                 onValueChange = { onEditName(it.take(120)) },
@@ -1416,31 +1416,31 @@ private fun SpecimenCard(
                 label = "Its story (it may be empty)",
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MacksieButton(
                     enabled = editName.isNotBlank(),
                     onClick = onSaveEdit,
-                ) { Text("SAVE") }
-                MacksieSecondaryButton(onClick = onCancelEdit) { Text("KEEP IT AS IT WAS") }
+                ) { Text("Save") }
+                MacksieSecondaryButton(onClick = onCancelEdit) { Text("Keep it as it was") }
             }
             return@TabletPanel
         }
         if (confirmingDrop) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 TeddyWords.dropConfirmWords(specimen.name),
                 style = MaterialTheme.typography.bodyMedium,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MacksieButton(onClick = onDrop) { Text("TAKE IT DOWN") }
-                MacksieSecondaryButton(onClick = onCancelDrop) { Text("KEEP IT") }
+                MacksieButton(onClick = onDrop) { Text("Take it down") }
+                MacksieSecondaryButton(onClick = onCancelDrop) { Text("Keep it") }
             }
             return@TabletPanel
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!specimen.portrait.isQueued) {
                 MacksieButton(onClick = onMakeCard) {
@@ -1448,13 +1448,13 @@ private fun SpecimenCard(
                         if (specimen.portrait.isReady || specimen.portrait.isHeld) {
                             TeddyWords.MAKE_CARD_AGAIN
                         } else {
-                            "MAKE ITS CARD"
+                            "Make its card"
                         },
                     )
                 }
             }
-            MacksieSecondaryButton(onClick = onEdit) { Text("EDIT") }
-            MacksieSecondaryButton(onClick = onAskDrop) { Text("TAKE IT DOWN") }
+            MacksieSecondaryButton(onClick = onEdit) { Text("Edit") }
+            MacksieSecondaryButton(onClick = onAskDrop) { Text("Take it down") }
         }
         Spacer(Modifier.height(8.dp))
         MacksieSecondaryButton(onClick = onAddPhoto) { Text(TeddyWords.ADD_PHOTO) }
@@ -1494,7 +1494,7 @@ private fun SpecimenCard(
                         MacksieSecondaryButton(onClick = { mergeTarget = other }) {
                             Text(other.name)
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             } else {
@@ -1511,8 +1511,8 @@ private fun SpecimenCard(
                             mergeTarget = null
                             showMerge = false
                         },
-                    ) { Text("MERGE THEM") }
-                    MacksieSecondaryButton(onClick = { mergeTarget = null }) { Text("KEEP THEM APART") }
+                    ) { Text("Merge them") }
+                    MacksieSecondaryButton(onClick = { mergeTarget = null }) { Text("Keep them apart") }
                 }
             }
         }
@@ -1539,7 +1539,7 @@ private fun SpecimenCard(
                             showAnswer = false
                         },
                     ) { Text(quest.text) }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -1558,14 +1558,14 @@ private fun FamilyShelfPanel(shelf: com.macksie.app.teddy.TeddyShelf) {
             style = MaterialTheme.typography.titleSmall,
             color = GoldBright,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         shelf.holes.forEach { hole ->
             Text(
                 if (hole.lit) "● ${hole.name}" else "○ ${hole.name}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (hole.lit) GoldBright else VioletPale,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -1606,7 +1606,7 @@ private fun PhotoGateRow(
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
     Text(
@@ -1615,7 +1615,7 @@ private fun PhotoGateRow(
         color = if (state == "public") GoldBright else VioletPale,
     )
     if (publication != null && publication.flags.isNotEmpty() && state != "public") {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             TeddyWords.flagsLine(publication.flags),
             style = MaterialTheme.typography.bodySmall,
@@ -1623,7 +1623,7 @@ private fun PhotoGateRow(
         )
     }
     if (!canGate) return
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     when (state) {
         "private", "held" -> MacksieButton(onClick = { onAsk(photo.path) }) {
             Text(TeddyWords.ASK_PUBLIC)
@@ -1651,7 +1651,7 @@ private fun PublicSpecimenCard(
             style = MaterialTheme.typography.titleMedium,
             color = GoldBright,
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             "Put here by ${specimen.owner}",
             style = MaterialTheme.typography.bodySmall,
@@ -1684,7 +1684,7 @@ private fun PublicSpecimenCard(
                         .fillMaxWidth()
                         .aspectRatio(4f / 3f),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
             }
             Text(
                 TeddyWords.gateLine(specimen.publicationFor(photo.path)),
@@ -1692,7 +1692,7 @@ private fun PublicSpecimenCard(
                 color = GoldBright,
             )
             if (mine) return@forEach
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             if (flaggingPath != photo.path) {
                 MacksieSecondaryButton(onClick = { flaggingPath = photo.path }) {
                     Text(TeddyWords.FLAG_PHOTO)
@@ -1703,7 +1703,7 @@ private fun PublicSpecimenCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MacksieButton(onClick = { onFlag(photo.path, false); flaggingPath = null }) {
                         Text(TeddyWords.FLAG_PERSON)
@@ -1712,8 +1712,8 @@ private fun PublicSpecimenCard(
                         Text(TeddyWords.FLAG_CHILD)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                MacksieSecondaryButton(onClick = { flaggingPath = null }) { Text("KEEP IT") }
+                Spacer(Modifier.height(8.dp))
+                MacksieSecondaryButton(onClick = { flaggingPath = null }) { Text("Keep it") }
             }
         }
     }

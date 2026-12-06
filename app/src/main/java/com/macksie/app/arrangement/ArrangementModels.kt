@@ -291,7 +291,7 @@ object ArrangementWords {
     const val VIEW_BUTTERFLY = "BUTTERFLY"
 
     /** The list view's switch label for the list. */
-    const val VIEW_LIST = "LIST OF ROOMS"
+    const val VIEW_LIST = "List of rooms"
 
     /** The list view's head sentence: the same rooms, in
      *  words, for anyone who would rather read than tap

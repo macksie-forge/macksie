@@ -240,7 +240,7 @@ fun RoomsScreen(
             MacksieTextButton(onClick = {
                 if (vm.room != null) vm.backToList() else onBack()
             }) {
-                Text(if (vm.room != null) "‹ THE ROOMS" else "‹ THE BUTTERFLY", color = VioletPale)
+                Text(if (vm.room != null) "The rooms" else "The butterfly", color = VioletPale)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -306,7 +306,7 @@ private fun RoomsListFace(vm: RoomsViewModel) {
                 )
                 Spacer(Modifier.height(8.dp))
                 MacksieButton(onClick = { vm.enter(room.topicId) }, enabled = !vm.busy) {
-                    Text("ENTER THE ROOM")
+                    Text("Enter the room")
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -316,7 +316,7 @@ private fun RoomsListFace(vm: RoomsViewModel) {
     // ---- open a room beside a board I host ----
     Spacer(Modifier.height(8.dp))
     Text(
-        "OPEN A ROOM",
+        "Open a room",
         style = MaterialTheme.typography.titleMedium,
         color = GoldPale,
     )
@@ -348,10 +348,10 @@ private fun RoomsListFace(vm: RoomsViewModel) {
                 ) { Text(board.name ?: board.topicId) }
                 if (chosen == board.topicId) {
                     Spacer(Modifier.height(4.dp))
-                    Text("  — the room stands beside this board", color = GoldBright)
+                    Text("— the room stands beside this board", color = GoldBright)
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
         }
         RoomsWords.DOORS.forEach { (word, line) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -359,9 +359,9 @@ private fun RoomsListFace(vm: RoomsViewModel) {
                     Text(word.uppercase())
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("  $line", style = MaterialTheme.typography.bodySmall, color = VioletPale)
+                Text("$line", style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
         }
         MacksieTextField(singleLine = false,
             value = invitedText,
@@ -398,7 +398,7 @@ private fun RoomsListFace(vm: RoomsViewModel) {
                 )
             },
             enabled = !vm.busy && chosen != null,
-        ) { Text("OPEN THE ROOM") }
+        ) { Text("Open the room") }
     }
 }
 
@@ -451,7 +451,7 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     if (message.pinned) {
-                        "${message.wornName} — PINNED TO THE BOARD"
+                        "${message.wornName} — Pinned to the board"
                     } else {
                         message.wornName
                     },
@@ -464,7 +464,7 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
                     color = Starlight,
                 )
                 if (!message.pinned && vm.standing) {
-                    MacksieTextButton(onClick = { vm.pin(message.id) }) { Text("PIN TO THE BOARD") }
+                    MacksieTextButton(onClick = { vm.pin(message.id) }) { Text("PIN to the board") }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -482,7 +482,7 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        MacksieButton(onClick = { vm.join(worn) }, enabled = !vm.busy) { Text("JOIN THE ROOM") }
+        MacksieButton(onClick = { vm.join(worn) }, enabled = !vm.busy) { Text("Join the room") }
     } else {
         var draft by remember(room.topicId) { mutableStateOf("") }
         MacksieTextField(singleLine = false,
@@ -496,14 +496,14 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
             MacksieButton(
                 onClick = { vm.speak(draft); draft = "" },
                 enabled = !vm.busy && draft.isNotBlank(),
-            ) { Text("SPEAK") }
+            ) { Text("Speak") }
             Spacer(Modifier.height(4.dp))
-            MacksieSecondaryButton(onClick = { vm.leave() }, enabled = !vm.busy) { Text("LEAVE") }
+            MacksieSecondaryButton(onClick = { vm.leave() }, enabled = !vm.busy) { Text("Leave") }
         }
         if (room.hostedBy(vm.memberName)) {
             Spacer(Modifier.height(12.dp))
             MacksieSecondaryButton(onClick = { vm.close() }, enabled = !vm.busy) {
-                Text("CLOSE THE ROOM")
+                Text("Close the room")
             }
         }
     }

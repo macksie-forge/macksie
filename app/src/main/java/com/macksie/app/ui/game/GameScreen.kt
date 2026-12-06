@@ -230,14 +230,14 @@ fun GameScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MacksieSecondaryButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieSecondaryButton(onClick = onBack) { Text("The Butterfly") }
             Text(
-                "  ❖ THE FIELD",
+                "The field",
                 color = GoldPale,
                 style = MaterialTheme.typography.titleLarge,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         val refusal = refused
         val standing = mine
@@ -272,7 +272,7 @@ fun GameScreen(
                                 refreshMine()
                             }
                         }) {
-                            Text("LIGHT THE SENTRY")
+                            Text("Light the sentry")
                         }
                     }
                 }
@@ -280,9 +280,9 @@ fun GameScreen(
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((which, label) in listOf(
-                        FieldFace.STONES to "STONES",
-                        FieldFace.MEET to "MEET ME",
-                        FieldFace.BLOOM to "THE BLOOM",
+                        FieldFace.STONES to "Stones",
+                        FieldFace.MEET to "Meet me",
+                        FieldFace.BLOOM to "The bloom",
                     )) {
                         if (which == face) {
                             MacksieButton(onClick = { face = which }) { Text(label) }
@@ -299,7 +299,7 @@ fun GameScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 when (face) {
                     FieldFace.STONES -> StonesFace(
                         mine = standing,
@@ -441,7 +441,7 @@ private fun StonesFace(
     ) {
         // The pouch: three pips, filled as stones stand.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("YOUR POUCH  ", color = GoldPale)
+            Text("Your pouch  ", color = GoldPale)
             for (slot in 0 until 3) {
                 Text(
                     if (slot < mine.pouch) "● " else "○ ",
@@ -449,24 +449,24 @@ private fun StonesFace(
                     fontSize = 20.sp,
                 )
             }
-            Text("  ${mine.pouch} of 3 standing", color = VioletPale)
+            Text("${mine.pouch} of 3 standing", color = VioletPale)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         gift?.let { opened ->
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "${kindSign(opened.kind)} A GIFT OF ${kindWord(opened.kind)}",
+                        "${kindSign(opened.kind)} A gift of ${kindWord(opened.kind)}",
                         color = GoldPale,
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(opened.note, color = Starlight)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text("— planted by ${opened.planter}", color = VioletPale)
-                    Spacer(Modifier.height(10.dp))
-                    MacksieButton(onClick = onGiftClose) { Text("CARRY IT WITH ME") }
+                    Spacer(Modifier.height(12.dp))
+                    MacksieButton(onClick = onGiftClose) { Text("Carry it with me") }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -480,7 +480,7 @@ private fun StonesFace(
                 fix = fix,
                 modifier = Modifier.fillMaxWidth().height(240.dp),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
         if (near.isEmpty()) {
@@ -490,7 +490,7 @@ private fun StonesFace(
                 color = VioletPale,
             )
         } else {
-            Text("STONES NEAR", color = GoldPale)
+            Text("Stones near", color = GoldPale)
             for (stone in near) {
                 TabletPanel(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -507,7 +507,7 @@ private fun StonesFace(
                         )
                         if (stone.distanceM <= 33.0) {
                             Spacer(Modifier.height(8.dp))
-                            MacksieButton(onClick = { onOpen(stone) }) { Text("OPEN THE GIFT") }
+                            MacksieButton(onClick = { onOpen(stone) }) { Text("Open the gift") }
                         }
                     }
                 }
@@ -516,7 +516,7 @@ private fun StonesFace(
         Spacer(Modifier.height(16.dp))
 
         // Planting: the dwell ring first, then the gift's shape.
-        Text("PLANT A STONE", color = GoldPale)
+        Text("Plant a stone", color = GoldPale)
         if (fix == null) {
             Text("Waiting for the sky to find you…", color = VioletPale)
         } else if (!dwell.standing) {
@@ -542,9 +542,9 @@ private fun StonesFace(
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 for ((value, label) in listOf(
-                    "time" to "⧗ TIME",
-                    "talent" to "✦ TALENT",
-                    "treasure" to "● TREASURE",
+                    "time" to "⧗ Time",
+                    "talent" to "Talent",
+                    "treasure" to "● Treasure",
                 )) {
                     if (kind == value) {
                         MacksieButton(onClick = { kind = value }) { Text(label) }
@@ -564,16 +564,16 @@ private fun StonesFace(
                 onClick = { kind?.let { chosen -> onPlant(chosen, words); words = ""; kind = null } },
                 enabled = kind != null && words.isNotBlank(),
                 modifier = Modifier.padding(top = 10.dp),
-            ) { Text("PLANT THE STONE") }
+            ) { Text("Plant the stone") }
         }
 
         if (mine.planted.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            Text("STONES YOU PLANTED", color = GoldPale)
+            Text("Stones you planted", color = GoldPale)
             for (stone in mine.planted) {
                 Text(
                     "${kindSign(stone.kind)} ${kindWord(stone.kind)} — ${stone.state}" +
-                        " · planted ${ageWords(stone.plantedAt)}",
+                        "· planted ${ageWords(stone.plantedAt)}",
                     color = VioletPale,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
@@ -582,7 +582,7 @@ private fun StonesFace(
         }
         if (mine.received.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            Text("GIFTS YOU CARRY", color = GoldPale)
+            Text("Gifts you carry", color = GoldPale)
             for (stone in mine.received) {
                 TabletPanel(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -635,7 +635,7 @@ private fun MeetFace(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(12.dp))
-                MacksieButton(onClick = onDone) { Text("BACK TO THE FIELD") }
+                MacksieButton(onClick = onDone) { Text("Back to the field") }
             }
             rv.standing == "none" -> {
                 Text(
@@ -657,7 +657,7 @@ private fun MeetFace(
                             onClick = { onAsk(partner) },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         ) {
-                            Text("MEET ${partner.uppercase()}")
+                            Text("Meet ${partner.uppercase()}")
                         }
                     }
                 }
@@ -669,7 +669,7 @@ private fun MeetFace(
                     color = Starlight,
                 )
                 Spacer(Modifier.height(12.dp))
-                MacksieSecondaryButton(onClick = onLeave) { Text("TAKE THE ASK BACK") }
+                MacksieSecondaryButton(onClick = onLeave) { Text("Take the ask back") }
             }
             rv.standing == "asked_in" -> {
                 Text(
@@ -679,8 +679,8 @@ private fun MeetFace(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MacksieButton(onClick = { onAnswer(true) }) { Text("YES — MEET") }
-                    MacksieSecondaryButton(onClick = { onAnswer(false) }) { Text("NO") }
+                    MacksieButton(onClick = { onAnswer(true) }) { Text("Yes — meet") }
+                    MacksieSecondaryButton(onClick = { onAnswer(false) }) { Text("No") }
                 }
             }
             rv.standing == "together" -> {
@@ -716,8 +716,8 @@ private fun MeetFace(
                         "${minutesLeft(rv.endsAt ?: rv.expiresAt)} minutes left in the window",
                         color = VioletPale,
                     )
-                    Spacer(Modifier.height(14.dp))
-                    MacksieSecondaryButton(onClick = onLeave) { Text("STEP OUT") }
+                    Spacer(Modifier.height(16.dp))
+                    MacksieSecondaryButton(onClick = onLeave) { Text("Step out") }
                 }
             }
             else -> Text("The fog is unclear. Step back and try again.", color = VioletPale)
@@ -745,7 +745,7 @@ private fun BloomFace(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = bloomOn, onCheckedChange = onBloomChange)
             Text(
-                "  Walk for the Bloom",
+                "Walk for the Bloom",
                 color = if (bloomOn) GoldBright else VioletPale,
             )
         }
@@ -756,7 +756,7 @@ private fun BloomFace(
             color = VioletPale,
             style = MaterialTheme.typography.bodySmall,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         if (tiles != null) {
             FieldMap(
                 tiles = tiles,
@@ -832,7 +832,7 @@ private fun FieldMap(
                         style.addLayer(
                             CircleLayer(FIELD_STONES_LAYER, FIELD_STONES_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#FFC98A"),
+                                    PropertyFactory.circleColor("#Ffc98a"),
                                     PropertyFactory.circleRadius(8f),
                                     PropertyFactory.circleStrokeColor("#0E1220"),
                                     PropertyFactory.circleStrokeWidth(2f),
@@ -842,9 +842,9 @@ private fun FieldMap(
                         style.addLayer(
                             CircleLayer(FIELD_FLOWERS_LAYER, FIELD_FLOWERS_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#B79CFF"),
+                                    PropertyFactory.circleColor("#B79cff"),
                                     PropertyFactory.circleRadius(7f),
-                                    PropertyFactory.circleStrokeColor("#F7F5FF"),
+                                    PropertyFactory.circleStrokeColor("#F7f5ff"),
                                     PropertyFactory.circleStrokeWidth(1.5f),
                                 ),
                         )
@@ -852,9 +852,9 @@ private fun FieldMap(
                         style.addLayer(
                             CircleLayer(FIELD_ME_LAYER, FIELD_ME_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#F7F5FF"),
+                                    PropertyFactory.circleColor("#F7f5ff"),
                                     PropertyFactory.circleRadius(6f),
-                                    PropertyFactory.circleStrokeColor("#FFC98A"),
+                                    PropertyFactory.circleStrokeColor("#Ffc98a"),
                                     PropertyFactory.circleStrokeWidth(2f),
                                 ),
                         )

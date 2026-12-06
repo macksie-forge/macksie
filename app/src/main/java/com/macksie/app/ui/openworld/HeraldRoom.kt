@@ -93,9 +93,9 @@ fun HeraldRoom(
         Spacer(Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             for ((key, label) in listOf(
-                "news" to "THE NEWS",
-                "soapbox" to "THE SOAPBOX",
-                "podcast" to "◎ THE PODCAST ROOM",
+                "news" to "The news",
+                "soapbox" to "The soapbox",
+                "podcast" to "The podcast room",
             )) {
                 MacksieTextButton(onClick = { section = key }) {
                     Text(
@@ -205,7 +205,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                                     Modifier
                                 },
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 if (story.dateMs != null) {
                                     "${story.source} · ${heraldWhen(story.dateMs)}"
@@ -237,9 +237,9 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
             }
         }
         item {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
-                "YOUR SHELF",
+                "Your shelf",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
@@ -290,7 +290,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                                     attempt++
                                 }
                         }
-                    }) { Text("✕ REMOVE") }
+                    }) { Text("✕ Remove") }
                 }
             }
         }
@@ -330,7 +330,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                             },
                         )
                     }
-                }) { Text("⤒ SHELVE IT") }
+                }) { Text("Shelve it") }
                 Spacer(Modifier.size(12.dp))
                 MacksieTextButton(onClick = {
                     scope.launch {
@@ -345,7 +345,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                             },
                         )
                     }
-                }) { Text("RESET TO THE STARTER SHELF") }
+                }) { Text("Reset to the starter shelf") }
             }
             val said = message
             if (said != null) {
@@ -484,11 +484,11 @@ private fun SoapboxSection(
                         style = MaterialTheme.typography.titleMedium,
                         color = GoldPale,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         buildString {
                             append(piece.name)
-                            append(" · ")
+                            append("·")
                             append(
                                 HeraldWire.classWord(
                                     piece.authorKind,
@@ -496,10 +496,10 @@ private fun SoapboxSection(
                                     piece.name,
                                 ),
                             )
-                            append(" · ")
+                            append("·")
                             append(heraldWhen(piece.createdAt))
                             if (piece.placedBy != null) {
-                                append(" · placed by ${piece.placedBy}")
+                                append("· placed by ${piece.placedBy}")
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -508,14 +508,14 @@ private fun SoapboxSection(
                     for (paragraph in piece.body.split(Regex("\\n\\s*\\n"))) {
                         val words = paragraph.trim()
                         if (words.isEmpty()) continue
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             words,
                             style = MaterialTheme.typography.bodyMedium,
                             color = VioletPale,
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Row {
                         for ((kind, sign, word) in listOf(
                             Triple("blade", "⚔", "Blade"),
@@ -523,7 +523,7 @@ private fun SoapboxSection(
                             Triple("skull", "💀", "Skull"),
                         )) {
                             val count = piece.marks[kind] ?: 0
-                            val markWords = "$sign $word" +
+                            val markWords = word +
                                 if (count > 0) " " + "●".repeat(count.coerceAtMost(33)) else ""
                             if (hasKey) {
                                 MacksieTextButton(onClick = {
@@ -595,7 +595,7 @@ private fun SoapboxSection(
                                             },
                                         )
                                     }
-                                }) { Text("⚑ $reason") }
+                                }) { Text("$reason") }
                             }
                         }
                     }
@@ -613,9 +613,9 @@ private fun SoapboxSection(
         }
         if (hasKey) {
             item {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 Text(
-                    "YOUR PIECES",
+                    "Your pieces",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
@@ -641,7 +641,7 @@ private fun SoapboxSection(
                             style = MaterialTheme.typography.titleSmall,
                             color = GoldPale,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             when {
                                 column.status == "public" -> "Standing in the column."
@@ -658,9 +658,9 @@ private fun SoapboxSection(
             }
         }
         item {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
-                "STAND AND WRITE",
+                "Stand and write",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
@@ -687,7 +687,7 @@ private fun SoapboxSection(
                 value = titleField,
                 onValueChange = { titleField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = "TITLE",
+                label = "Title",
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
@@ -695,7 +695,7 @@ private fun SoapboxSection(
                 value = bodyField,
                 onValueChange = { bodyField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = "YOUR PIECE",
+                label = "Your piece",
                 minLines = 5,
             )
             Spacer(Modifier.height(8.dp))
@@ -729,7 +729,7 @@ private fun SoapboxSection(
                         },
                     )
                 }
-            }) { Text("PUBLISH") }
+            }) { Text("Publish") }
             val said = writeMessage
             if (said != null) {
                 Spacer(Modifier.height(8.dp))

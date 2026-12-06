@@ -176,7 +176,7 @@ fun HousesScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -192,7 +192,7 @@ fun HousesScreen(
         val house = selected
         if (house == null) {
             Text(
-                "THE HOUSES",
+                "The houses",
                 style = MaterialTheme.typography.titleLarge,
                 color = GoldPale,
             )
@@ -204,7 +204,7 @@ fun HousesScreen(
                 color = VioletPale,
             )
             note?.let { spoken ->
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
             }
             Spacer(Modifier.height(16.dp))
@@ -220,7 +220,7 @@ fun HousesScreen(
                 }) }
                 item {
                     Text(
-                        "MY HOUSES",
+                        "My houses",
                         style = MaterialTheme.typography.titleMedium,
                         color = GoldPale,
                     )
@@ -251,7 +251,7 @@ fun HousesScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = GoldPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 HousesWords.standingWords(standing, myName),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -271,7 +271,7 @@ fun HousesScreen(
 
         // -- one house's door --------------------------------
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = { selected = null }) { Text("‹ MY HOUSES", color = VioletPale) }
+            MacksieTextButton(onClick = { selected = null }) { Text("My houses", color = VioletPale) }
         }
         Text(
             house.name,
@@ -289,7 +289,7 @@ fun HousesScreen(
         if (standingDoor == null) {
             MacksieSecondaryButton(onClick = {
                 act({ roomDoor = housesRepository.houseRoom(house.id) })
-            }) { Text("OPEN THE HOUSE'S ROOM") }
+            }) { Text("Open the house's room") }
         } else {
             Text(
                 "The house's room: ${standingDoor.name}. " +
@@ -298,17 +298,17 @@ fun HousesScreen(
                 color = VioletPale,
             )
             Spacer(Modifier.height(4.dp))
-            MacksieButton(onClick = { inRoom = true }) { Text("ENTER THE ROOM") }
+            MacksieButton(onClick = { inRoom = true }) { Text("Enter the room") }
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacksieButton(onClick = { tab = HouseTab.PEOPLE }) { Text("THE PEOPLE") }
-            MacksieButton(onClick = { tab = HouseTab.BOARD }) { Text("THE BOARD") }
-            MacksieButton(onClick = { tab = HouseTab.PAPERS }) { Text("THE PAPERS") }
+            MacksieButton(onClick = { tab = HouseTab.PEOPLE }) { Text("The people") }
+            MacksieButton(onClick = { tab = HouseTab.BOARD }) { Text("The board") }
+            MacksieButton(onClick = { tab = HouseTab.PAPERS }) { Text("The papers") }
             MacksieButton(onClick = { tab = HouseTab.LEDGER }) { Text("THE LEDGER") }
         }
         Spacer(Modifier.height(16.dp))
@@ -380,7 +380,7 @@ private fun MakeHouseForm(onMake: (String) -> Unit) {
         MacksieButton(
             onClick = { onMake(name.trim()) },
             enabled = name.isNotBlank(),
-        ) { Text("FOUND THIS HOUSE") }
+        ) { Text("Found this house") }
     }
 }
 
@@ -432,7 +432,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.peopleItems(
                 )
                 if (HousesWords.isOwner(house, myName)) {
                     MacksieSecondaryButton(onClick = { onRemoveHand(hand) }) {
-                        Text("LET THIS HAND GO")
+                        Text("Let this hand go")
                     }
                 }
             }
@@ -470,7 +470,7 @@ private fun AddHandForm(onAddHand: (String) -> Unit) {
                 member = ""
             },
             enabled = member.isNotBlank(),
-        ) { Text("NAME THIS HAND") }
+        ) { Text("Name this hand") }
     }
 }
 
@@ -505,13 +505,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardItems(
                     style = MaterialTheme.typography.bodySmall,
                     color = GoldBright,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     post.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     WorkWords.priceWords(post.price),
                     style = MaterialTheme.typography.bodyMedium,
@@ -528,7 +528,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardItems(
     item {
         Spacer(Modifier.height(8.dp))
         Text(
-            "THE HOUSE'S RECORD",
+            "The house's record",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -556,7 +556,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardItems(
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Posted by ${record.poster}. Done by ${record.worker}.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -610,13 +610,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.drawerItems(drawer: L
                     style = MaterialTheme.typography.bodySmall,
                     color = GoldBright,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     paper.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Kept by ${paper.owner}.",
                     style = MaterialTheme.typography.bodySmall,

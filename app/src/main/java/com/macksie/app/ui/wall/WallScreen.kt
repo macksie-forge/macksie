@@ -86,7 +86,7 @@ fun WallScreen(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+        MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
 
         val stopped = refusal
         if (stopped != null) {
@@ -108,7 +108,7 @@ fun WallScreen(
             color = VioletPale,
         )
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -218,9 +218,9 @@ private fun KitCard(
         Text(kit.label.uninstall, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(12.dp))
         if (installed) {
-            MacksieButton(onClick = onRemove) { Text("REMOVE") }
+            MacksieButton(onClick = onRemove) { Text("Remove") }
         } else {
-            MacksieButton(onClick = onTake) { Text("TAKE") }
+            MacksieButton(onClick = onTake) { Text("Take") }
         }
     }
 }
@@ -245,5 +245,5 @@ fun WallShelfDoor(
     Spacer(Modifier.height(4.dp))
     Text(shelfLine, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
     Spacer(Modifier.height(8.dp))
-    MacksieButton(onClick = onTake) { Text("TAKE") }
+    MacksieButton(onClick = onTake) { Text("Take") }
 }

@@ -133,7 +133,7 @@ fun InviteScreen(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             MacksieTextButton(onClick = onBack) {
-                Text("‹ THE BUTTERFLY", color = VioletPale)
+                Text("The Butterfly", color = VioletPale)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -160,7 +160,7 @@ fun InviteScreen(onBack: () -> Unit) {
                     color = VioletPale,
                 )
                 Spacer(Modifier.height(8.dp))
-                MacksieSecondaryButton(onClick = { vm.load() }) { Text("COUNT AGAIN") }
+                MacksieSecondaryButton(onClick = { vm.load() }) { Text("Count again") }
             }
             else -> Text(
                 "Your invites are being counted…",
@@ -186,7 +186,7 @@ private fun InviteForm(vm: InviteViewModel) {
         MacksieTextField(
             value = name,
             onValueChange = { name = it },
-            label = "A NAME",
+            label = "A name",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -205,7 +205,7 @@ private fun InviteForm(vm: InviteViewModel) {
             enabled = name.isNotBlank() && !vm.busy,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("INVITE") }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "Choose well: an invite opens a door for someone else.",
             style = MaterialTheme.typography.bodySmall,
@@ -239,7 +239,7 @@ private fun GivenPanel(given: AuthRepository.InviteResult.Given, onDone: () -> U
                 clipboard.setText(AnnotatedString(given.code))
                 copied = true
             },
-        ) { Text(if (copied) "COPIED" else "COPY") }
+        ) { Text(if (copied) "Copied" else "Copy") }
         Spacer(Modifier.height(12.dp))
         Text(
             "Give this code to ${given.invitee} yourself. It opens their door, " +
@@ -248,6 +248,6 @@ private fun GivenPanel(given: AuthRepository.InviteResult.Given, onDone: () -> U
             color = VioletPale,
         )
         Spacer(Modifier.height(16.dp))
-        MacksieButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("DONE") }
+        MacksieButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
     }
 }

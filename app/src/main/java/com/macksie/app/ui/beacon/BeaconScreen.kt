@@ -74,7 +74,7 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
             tick++
         }
     }
-    @Suppress("UNUSED_EXPRESSION") tick
+    @Suppress("Unused_expression") tick
 
     Column(
         modifier = Modifier
@@ -83,7 +83,7 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             MacksieTextButton(onClick = onBack) {
-                Text("‹ THE BUTTERFLY", color = VioletPale)
+                Text("The Butterfly", color = VioletPale)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -115,7 +115,7 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
                 MacksieSecondaryButton(
                     onClick = { vm.setSending(false) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("QUIET MY BEACON") }
+                ) { Text("Quiet my beacon") }
             } else {
                 Text(
                     "Your beacon is quiet.",
@@ -132,12 +132,12 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
                 MacksieButton(
                     onClick = { vm.setSending(true) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("LIGHT MY BEACON") }
+                ) { Text("Light my beacon") }
             }
         }
         Spacer(Modifier.height(24.dp))
 
-        Text("HEARD NEARBY", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Text("Heard nearby", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         if (peers.isEmpty()) {
             Text(

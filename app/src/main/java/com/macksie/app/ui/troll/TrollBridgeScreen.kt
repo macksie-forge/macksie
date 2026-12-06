@@ -128,13 +128,13 @@ private fun GateAndWall(
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MacksieTextButton(onClick = { mode = GateMode.CLAIM }) {
-                    Text("⚿ CLAIM", color = if (mode == GateMode.CLAIM) GoldBright else VioletPale)
+                    Text("Claim", color = if (mode == GateMode.CLAIM) GoldBright else VioletPale)
                 }
                 MacksieTextButton(onClick = { mode = GateMode.ENTER }) {
-                    Text("⚿ ENTER", color = if (mode == GateMode.ENTER) GoldBright else VioletPale)
+                    Text("Enter", color = if (mode == GateMode.ENTER) GoldBright else VioletPale)
                 }
                 MacksieTextButton(onClick = { mode = GateMode.RECOVER }) {
-                    Text("↺ RECOVER", color = if (mode == GateMode.RECOVER) GoldBright else VioletPale)
+                    Text("↺ Recover", color = if (mode == GateMode.RECOVER) GoldBright else VioletPale)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -144,9 +144,9 @@ private fun GateAndWall(
                 GateMode.RECOVER -> RecoverForm(trollRepository)
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Text(
-            "THE BOARD",
+            "The board",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -176,7 +176,7 @@ private fun ClaimForm(repository: TrollRepository, onClaimed: () -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        MacksieButton(onClick = onClaimed) { Text("⚿ ENTER") }
+        MacksieButton(onClick = onClaimed) { Text("Enter") }
         return
     }
     MacksieTextField(
@@ -226,7 +226,7 @@ private fun ClaimForm(repository: TrollRepository, onClaimed: () -> Unit) {
                     )
             }
         },
-    ) { Text("⚿ CLAIM THE NAME") }
+    ) { Text("Claim the name") }
 }
 
 @Composable
@@ -264,7 +264,7 @@ private fun EnterForm(repository: TrollRepository) {
                 // on success the key flow turns this room into the porch
             }
         },
-    ) { Text("⚿ ENTER") }
+    ) { Text("Enter") }
     Spacer(Modifier.height(4.dp))
     Text(
         "Entering mints a fresh key — a key held anywhere else dies. That is by design.",
@@ -306,7 +306,7 @@ private fun RecoverForm(repository: TrollRepository) {
                     busy = false
                 }
             },
-        ) { Text("↺ ASK FOR THE LETTER") }
+        ) { Text("↺ Ask for the letter") }
         return
     }
     Text(
@@ -344,7 +344,7 @@ private fun RecoverForm(repository: TrollRepository) {
                 // on success the fresh key turns this room into the porch
             }
         },
-    ) { Text("⚿ SET THE PASSWORD") }
+    ) { Text("Set the password") }
 }
 
 /* ------------------------------ the porch ------------------------------ */
@@ -387,16 +387,16 @@ private fun MaskPorch(
         } else {
             MaskFace(face)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Composer(
             trollRepository = trollRepository,
             entranceRepository = entranceRepository,
             postsLeft = face?.quota?.postsLeft ?: 0,
             onPosted = { refresh++ },
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Text(
-            "MY POSTS",
+            "My posts",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -413,15 +413,15 @@ private fun MaskPorch(
         }
         Spacer(Modifier.height(12.dp))
         boards?.let { BoardsPanel(trollRepository, it, me) { refresh++ } }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         MailPanel(trollRepository) { refresh++ }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         face?.let { KnockPanel(trollRepository, it) { refresh++ } }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         KeyCare(trollRepository)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Text(
-            "THE BOARD",
+            "The board",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -445,7 +445,7 @@ private fun MaskFace(me: TrollMe) {
         Text(
             "●".repeat(me.reputation.coerceIn(0, 33)) +
                 "○".repeat((33 - me.reputation).coerceIn(0, 33)) +
-                if (me.reputation > 33) " +${me.reputation - 33}" else "",
+                if (me.reputation > 33) "+${me.reputation - 33}" else "",
             style = MaterialTheme.typography.bodyMedium,
             color = GoldBright,
         )
@@ -475,7 +475,7 @@ private fun MaskFace(me: TrollMe) {
         // The store: thirds of the 33 MiB, as pips; the bytes ride as data.
         Text(
             "▓".repeat(me.quota.mediaPips) + "░".repeat((3 - me.quota.mediaPips).coerceAtLeast(0)) +
-                "  ${me.quota.mediaBytes / 1024} KiB of ${me.quota.mediaCapBytes / (1024 * 1024)} MiB",
+                "${me.quota.mediaBytes / 1024} KiB of ${me.quota.mediaCapBytes / (1024 * 1024)} MiB",
             style = MaterialTheme.typography.bodyMedium,
             color = GoldBright,
         )
@@ -535,13 +535,13 @@ private fun MyPostRow(post: MyPost) {
             Spacer(Modifier.size(8.dp))
             Text(
                 when {
-                    post.status == "rejected" -> "refused" + (post.rejectedBy?.let { " · by $it" } ?: "")
+                    post.status == "rejected" -> "refused" + (post.rejectedBy?.let { "· by $it" } ?: "")
                     post.status == "held" -> "held"
                     post.placed -> buildString {
                         append("placed")
-                        if (post.placedPlaza) append(" · ⬡")
-                        if (post.placedCommons) append(" · ◉")
-                        if (post.placedBoard) append(" · ▦")
+                        if (post.placedPlaza) append("· ⬡")
+                        if (post.placedCommons) append("· ◉")
+                        if (post.placedBoard) append("· ▦")
                     }
                     else -> "waiting"
                 },
@@ -550,11 +550,11 @@ private fun MyPostRow(post: MyPost) {
             )
         }
         if (post.text.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(post.text, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
         }
         if (post.mediaKind != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 if (post.mediaKind == "audio") "♫" else "❧",
                 style = MaterialTheme.typography.bodySmall,
@@ -562,7 +562,7 @@ private fun MyPostRow(post: MyPost) {
             )
         }
         if (post.markTotal > 0) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 listOf("blade" to "⚔", "candle" to "🕯", "skull" to "💀")
                     .mapNotNull { (kind, sign) -> post.marks[kind]?.let { "$sign $it" } }
@@ -627,7 +627,7 @@ private fun Composer(
 
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "✎ POST UNDER THE BRIDGE",
+            "✎ Post under the bridge",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -647,10 +647,10 @@ private fun Composer(
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacksieTextButton(onClick = { picker.launch("*/*") }) { Text("♫ ❧ OFFERING") }
+            MacksieTextButton(onClick = { picker.launch("*/*") }) { Text("Offering") }
             picked?.let { media ->
                 MacksieTextButton(onClick = { picked = null }) {
-                    Text("${if (media.kind == "audio") "♫" else "❧"} ${media.bytes.size / 1024} KiB ✕")
+                    Text("${if (media.kind == "audio") "♫"else"❧"} ${media.bytes.size / 1024} KiB ✕")
                 }
             }
         }
@@ -705,7 +705,7 @@ private fun Composer(
                     busy = false
                 }
             },
-        ) { Text("✎ POST") }
+        ) { Text("✎ Post") }
         if (postsLeft <= 0) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -749,7 +749,7 @@ private fun BoardsPanel(
     var error by remember { mutableStateOf<String?>(null) }
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "▦ BOARDS",
+            "▦ Boards",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -791,7 +791,7 @@ private fun BoardsPanel(
                             busy = false
                         }
                     },
-                ) { Text("▦ PETITION THE TABLE") }
+                ) { Text("▦ Petition the table") }
             }
             else -> Text(
                 "Standing 3 opens the petition. Yours is ${boards.reputation}.",
@@ -805,7 +805,7 @@ private fun BoardsPanel(
             ruled.forEach { proposal: BoardProposal ->
                 Text(
                     (if (proposal.status == "opened") "● " else "✕ ") + "“${proposal.title}”" +
-                        (proposal.decidedBy?.let { " · by $it" } ?: ""),
+                        (proposal.decidedBy?.let { "· by $it" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
@@ -879,7 +879,7 @@ private fun MailPanel(
 
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "✉ THE BOX",
+            "✉ The box",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -903,7 +903,7 @@ private fun MailPanel(
                 color = VioletPale,
             )
             Spacer(Modifier.height(12.dp))
-            MacksieTextButton(onClick = { open = null }) { Text("← THE BOX") }
+            MacksieTextButton(onClick = { open = null }) { Text("← The box") }
             return@TabletPanel
         }
         val mailbox = box
@@ -946,7 +946,7 @@ private fun MailPanel(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "WRITE",
+            "Write",
             style = MaterialTheme.typography.titleSmall,
             color = GoldPale,
         )
@@ -997,7 +997,7 @@ private fun MailPanel(
                     busy = false
                 }
             },
-        ) { Text("✉ SEND THE LETTER") }
+        ) { Text("✉ Send the letter") }
         Spacer(Modifier.height(4.dp))
         Text(
             "Letters travel inside these walls only — to another mask, or to knight@ / dame@ here in the kingdom.",
@@ -1039,7 +1039,7 @@ private fun LetterRow(letter: TrollLetter, onOpen: () -> Unit) {
                 color = VioletPale,
             )
         }
-        MacksieTextButton(onClick = onOpen) { Text("READ") }
+        MacksieTextButton(onClick = onOpen) { Text("Read") }
     }
 }
 
@@ -1071,7 +1071,7 @@ private fun KnockPanel(
 
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "⚿ THE DOOR AT THE CENTRE",
+            "The door at the centre",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1081,7 +1081,7 @@ private fun KnockPanel(
             claim != null -> {
                 when {
                     claim.status == "redeemed" -> Text(
-                        "✶ The claim has opened its door. What the mask earned stands at the centre now.",
+                        "The claim has opened its door. What the mask earned stands at the centre now.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = VioletPale,
                     )
@@ -1096,7 +1096,7 @@ private fun KnockPanel(
                             // The one look. It is never stored; when
                             // this panel leaves composition, it is gone.
                             Text(
-                                "⚿ ✶ shown once — keep it safe; it is never shown again",
+                                "shown once — keep it safe; it is never shown again",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GoldBright,
                             )
@@ -1122,7 +1122,7 @@ private fun KnockPanel(
                                     clipboard.setText(AnnotatedString(shown.token))
                                     carried = true
                                 },
-                            ) { Text(if (carried) "⚿ IT RIDES TO THE DOOR" else "⚿ CARRY IT TO THE DOOR") }
+                            ) { Text(if (carried) "It rides to the door" else "Carry it to the door") }
                             if (carried) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
@@ -1133,7 +1133,7 @@ private fun KnockPanel(
                             }
                         } else if (claim.revealed) {
                             Text(
-                                "⚿ ✶ The claim was shown once. The note itself is kept by you alone now — the entrance will not show it again.",
+                                "The claim was shown once. The note itself is kept by you alone now — the entrance will not show it again.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = VioletPale,
                             )
@@ -1147,7 +1147,7 @@ private fun KnockPanel(
                             }
                         } else {
                             Text(
-                                "⚿ The Table granted your knock, and a sealed note waits. It is shown once — be somewhere you can keep it.",
+                                "The Table granted your knock, and a sealed note waits. It is shown once — be somewhere you can keep it.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = VioletPale,
                             )
@@ -1169,7 +1169,7 @@ private fun KnockPanel(
                                         busy = false
                                     }
                                 },
-                            ) { Text("⚿ ◔ SHOW THE CLAIM") }
+                            ) { Text("◔ Show the claim") }
                         }
                     }
                 }
@@ -1229,7 +1229,7 @@ private fun KnockPanel(
                             busy = false
                         }
                     },
-                ) { Text("⚿ KNOCK") }
+                ) { Text("Knock") }
             }
             else -> {
                 Text(
@@ -1261,7 +1261,7 @@ private fun KeyCare(trollRepository: TrollRepository) {
     var note by remember { mutableStateOf<String?>(null) }
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "⚿ THE KEY",
+            "The key",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -1304,8 +1304,8 @@ private fun KeyCare(trollRepository: TrollRepository) {
                         busy = false
                     }
                 },
-            ) { Text("⚿ CHANGE THE WORD") }
-            MacksieTextButton(onClick = { trollRepository.logout() }) { Text("PUT THE KEY DOWN") }
+            ) { Text("Change the word") }
+            MacksieTextButton(onClick = { trollRepository.logout() }) { Text("Put the key down") }
         }
         Spacer(Modifier.height(4.dp))
         Text(

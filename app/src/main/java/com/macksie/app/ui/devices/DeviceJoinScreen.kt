@@ -107,21 +107,21 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieButton(onClick = onBack) { Text("← BACK") }
+        MacksieButton(onClick = onBack) { Text("← Back") }
         Spacer(Modifier.height(16.dp))
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
-            Text("JOIN WITH A CODE", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+            Text("Join with a code", style = MaterialTheme.typography.titleLarge, color = GoldPale)
             Spacer(Modifier.height(8.dp))
             val begun = start
             when {
                 outcome != null -> {
                     Text(outcome!!, style = MaterialTheme.typography.bodyLarge, color = GoldBright)
-                    if (!outcome!!.startsWith("YES")) {
+                    if (!outcome!!.startsWith("Yes")) {
                         Spacer(Modifier.height(16.dp))
                         MacksieButton(
                             onClick = { start = null; ask() },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("TRY AGAIN") }
+                        ) { Text("Try again") }
                     }
                 }
                 begun == null -> {
@@ -140,7 +140,7 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
                         onClick = { ask() },
                         enabled = !asking,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("ASK TO JOIN") }
+                    ) { Text("Ask to join") }
                 }
                 else -> {
                     Text(

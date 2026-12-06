@@ -131,7 +131,7 @@ fun LedgerScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -164,11 +164,11 @@ fun LedgerScreen(
         Spacer(Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacksieButton(onClick = { tab = LedgerTab.FACE }) { Text("THE FACE") }
-            MacksieButton(onClick = { tab = LedgerTab.RAISE }) { Text("RAISE AN INVOICE") }
+            MacksieButton(onClick = { tab = LedgerTab.FACE }) { Text("The face") }
+            MacksieButton(onClick = { tab = LedgerTab.RAISE }) { Text("Raise an invoice") }
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -274,7 +274,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.ledgerFaceItems(
     item {
         Spacer(Modifier.height(8.dp))
         Text(
-            "MY SHOP",
+            "My shop",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -312,7 +312,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.ledgerFaceItems(
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldPale,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Bought by ${order.buyer}. The order stands: ${order.state}.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -344,14 +344,14 @@ fun InvoiceRow(
                 color = GoldPale,
             )
             if (invoice.amount.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     invoice.amount,
                     style = MaterialTheme.typography.bodyMedium,
                     color = GoldBright,
                 )
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Raised by ${invoice.issuer}. Owed by ${invoice.payer}.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -365,7 +365,7 @@ fun InvoiceRow(
                     color = VioletPale,
                 )
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 LedgerWords.stateWords(invoice),
                 style = MaterialTheme.typography.bodyMedium,
@@ -401,13 +401,13 @@ fun InvoiceRow(
                 )
                 Spacer(Modifier.height(8.dp))
                 MacksieButton(onClick = { onPaid(invoice, receipt.trim()) }) {
-                    Text("MARK PAID — THE MONEY WENT")
+                    Text("Mark paid — the money went")
                 }
             }
             if (invoice.paid && invoice.issuer == myName) {
                 Spacer(Modifier.height(8.dp))
                 MacksieSecondaryButton(onClick = { onUnpaid(invoice) }) {
-                    Text("MARK UNPAID AGAIN")
+                    Text("Mark unpaid again")
                 }
             }
         }
@@ -463,16 +463,16 @@ private fun RaiseInvoiceForm(
         if (houses.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "UNDER WHOSE NAME",
+                "Under whose name",
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (houseId == null) {
-                    MacksieButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieButton(onClick = { houseId = null }) { Text("My own name") }
                 } else {
-                    MacksieSecondaryButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieSecondaryButton(onClick = { houseId = null }) { Text("My own name") }
                 }
                 houses.forEach { house ->
                     if (houseId == house.id) {
@@ -486,16 +486,16 @@ private fun RaiseInvoiceForm(
         if (myPosts.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "FROM A WORK POST OF MINE, IF IT CAME FROM ONE",
+                "From a work post of mine, if it came from one",
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (postId == null) {
-                    MacksieButton(onClick = { postId = null }) { Text("NO POST") }
+                    MacksieButton(onClick = { postId = null }) { Text("No post") }
                 } else {
-                    MacksieSecondaryButton(onClick = { postId = null }) { Text("NO POST") }
+                    MacksieSecondaryButton(onClick = { postId = null }) { Text("No post") }
                 }
             }
             myPosts.forEach { post ->
@@ -511,6 +511,6 @@ private fun RaiseInvoiceForm(
         MacksieButton(
             onClick = { onRaise(payer.trim(), memo.trim(), amount.trim(), houseId, postId) },
             enabled = payer.isNotBlank() && memo.isNotBlank(),
-        ) { Text("RAISE THIS INVOICE") }
+        ) { Text("Raise this invoice") }
     }
 }

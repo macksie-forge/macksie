@@ -86,9 +86,9 @@ fun FamilyScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← The centre") }
         Spacer(Modifier.height(16.dp))
-        Text("MY FAMILY", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+        Text("My family", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         note?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
@@ -96,14 +96,14 @@ fun FamilyScreen(onBack: () -> Unit) {
 
         // The young member's own road: a graduation stands offered.
         if (view?.myGraduationStanding == true) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "You can stand on your own now.",
                     style = MaterialTheme.typography.titleMedium,
                     color = GoldBright,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "Your parent says you are ready to hold your own account, " +
                         "with no one watching over it. Your things stay yours. " +
@@ -122,12 +122,12 @@ fun FamilyScreen(onBack: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("YES") }
+                ) { Text("Yes") }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("BRING A CHILD IN", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+        Spacer(Modifier.height(24.dp))
+        Text("Bring a child in", style = MaterialTheme.typography.titleMedium, color = GoldBright)
         Spacer(Modifier.height(8.dp))
         MacksieTextField(
             value = childName,
@@ -136,7 +136,7 @@ fun FamilyScreen(onBack: () -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         MacksieTextField(
             value = birthYearText,
             onValueChange = { birthYearText = it.filter { ch -> ch.isDigit() }.take(4) },
@@ -153,15 +153,15 @@ fun FamilyScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row {
-            MacksieButton(onClick = { attested = true }) { Text("YES") }
+            MacksieButton(onClick = { attested = true }) { Text("Yes") }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(onClick = { attested = false }) { Text("NO") }
+            MacksieButton(onClick = { attested = false }) { Text("No") }
         }
         if (attested == true) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text("You said YES.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         MacksieButton(
             enabled = attested == true && childName.isNotBlank() &&
                 (birthYearText.toIntOrNull() ?: 0) > 1900,
@@ -184,7 +184,7 @@ fun FamilyScreen(onBack: () -> Unit) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("BRING THEM IN") }
+        ) { Text("Bring them in") }
         broughtIn?.let { result ->
             // The child's own door word, shown exactly once —
             // the invite hand-off, in the family's words.
@@ -201,14 +201,14 @@ fun FamilyScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge,
                     color = GoldBright,
                 )
-                Spacer(Modifier.height(10.dp))
-                MacksieButton(onClick = { broughtIn = null }) { Text("DONE") }
+                Spacer(Modifier.height(12.dp))
+                MacksieButton(onClick = { broughtIn = null }) { Text("Done") }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("LINK ME TO A CHILD", style = MaterialTheme.typography.titleMedium, color = GoldBright)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(24.dp))
+        Text("Link me to a child", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+        Spacer(Modifier.height(8.dp))
         Text(
             "The second parent's road: name a child in this house, and your link stands beside the first parent's.",
             style = MaterialTheme.typography.bodySmall,
@@ -222,7 +222,7 @@ fun FamilyScreen(onBack: () -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             "This is my child, or a child in my care.",
             style = MaterialTheme.typography.bodyMedium,
@@ -230,11 +230,11 @@ fun FamilyScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row {
-            MacksieButton(onClick = { linkAttested = true }) { Text("YES") }
+            MacksieButton(onClick = { linkAttested = true }) { Text("Yes") }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(onClick = { linkAttested = false }) { Text("NO") }
+            MacksieButton(onClick = { linkAttested = false }) { Text("No") }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         MacksieButton(
             enabled = linkName.isNotBlank() && linkAttested == true,
             onClick = {
@@ -246,9 +246,9 @@ fun FamilyScreen(onBack: () -> Unit) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("LINK ME") }
+        ) { Text("Link me") }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         val family = view
         if (family == null) {
             Text("Your family is being read…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
@@ -256,7 +256,7 @@ fun FamilyScreen(onBack: () -> Unit) {
             Text("No children stand in your family yet.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         } else {
             family.children.forEach { child ->
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 TabletPanel(modifier = Modifier.fillMaxWidth()) {
                     Text(child.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
@@ -275,19 +275,19 @@ fun FamilyScreen(onBack: () -> Unit) {
                         color = VioletPale,
                     )
                     if (child.graduationStanding) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             "A graduation stands offered — it waits on ${child.name}'s own YES.",
                             style = MaterialTheme.typography.bodySmall,
                             color = GoldPale,
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     MacksieButton(
                         onClick = { dashChild = if (dashChild == child.name) null else child.name },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("THE DASHBOARD") }
-                    Spacer(Modifier.height(10.dp))
+                    ) { Text("The dashboard") }
+                    Spacer(Modifier.height(12.dp))
                     Row {
                         MacksieButton(
                             onClick = {
@@ -298,14 +298,14 @@ fun FamilyScreen(onBack: () -> Unit) {
                                     )
                                 }
                             },
-                        ) { Text("UNLINK ME") }
+                        ) { Text("Unlink me") }
                         Spacer(Modifier.width(12.dp))
                         if (!child.graduationStanding) {
-                            MacksieButton(onClick = { graduateAsk = child.name }) { Text("GRADUATE") }
+                            MacksieButton(onClick = { graduateAsk = child.name }) { Text("Graduate") }
                         }
                     }
                     if (graduateAsk == child.name) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text(
                             "Offer ${child.name} their graduation? They accept it themselves, " +
                                 "in their own words, before anything changes.",
@@ -324,16 +324,16 @@ fun FamilyScreen(onBack: () -> Unit) {
                                         )
                                     }
                                 },
-                            ) { Text("YES") }
+                            ) { Text("Yes") }
                             Spacer(Modifier.width(12.dp))
-                            MacksieButton(onClick = { graduateAsk = null }) { Text("NO") }
+                            MacksieButton(onClick = { graduateAsk = null }) { Text("No") }
                         }
                     }
                 }
             }
         }
         dashChild?.let { name ->
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             ParentDashboardSection(childName = name)
         }
         Spacer(Modifier.height(24.dp))

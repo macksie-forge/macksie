@@ -152,7 +152,7 @@ fun CommonsScreen(
             Spacer(Modifier.height(12.dp))
             Text(closed!!, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
             Spacer(Modifier.height(16.dp))
-            MacksieButton(onClick = onBack) { Text("BACK") }
+            MacksieButton(onClick = onBack) { Text("Back") }
         }
         return
     }
@@ -162,7 +162,7 @@ fun CommonsScreen(
             val standing = room
             Column(Modifier.fillMaxSize().padding(24.dp)) {
                 Text(
-                    "THE BOARD",
+                    "The board",
                     style = MaterialTheme.typography.titleLarge,
                     color = GoldPale,
                 )
@@ -201,7 +201,7 @@ fun CommonsScreen(
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = GoldPale,
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     post.author,
                                     style = MaterialTheme.typography.bodySmall,
@@ -209,7 +209,7 @@ fun CommonsScreen(
                                 )
                                 val boardChapter = standing?.chapter
                                 if (boardChapter != null && post.postId in boardChapter.pins) {
-                                    Spacer(Modifier.height(2.dp))
+                                    Spacer(Modifier.height(4.dp))
                                     Text(
                                         "Pinned by the steward.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -239,7 +239,7 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text(if (pinnedNow) "UNPIN" else "PIN") }
+                                    ) { Text(if (pinnedNow) "Unpin" else "PIN") }
                                 }
                             }
                         }
@@ -270,10 +270,10 @@ fun CommonsScreen(
                                 busy = false
                             }
                         },
-                    ) { Text("POST") }
+                    ) { Text("Post") }
                 }
                 Spacer(Modifier.height(12.dp))
-                MacksieButton(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
+                MacksieButton(onClick = { face = CommonsFace.WALK; note = null }) { Text("Back to the place") }
             }
             return
         }
@@ -383,13 +383,13 @@ fun CommonsScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = GoldPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 "under ${petition.parentName}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 if (petition.mine) {
                                     "${PlacesWords.PETITION_MINE} Asked by ${petition.by}."
@@ -399,7 +399,7 @@ fun CommonsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 PlacesWords.petitionStateLine(petition),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -438,7 +438,7 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text("PLACE IT") }
+                                    ) { Text("Place it") }
                                     Spacer(Modifier.padding(4.dp))
                                     MacksieSecondaryButton(
                                         onClick = {
@@ -460,14 +460,14 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text("DECLINE") }
+                                    ) { Text("Decline") }
                                 }
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                MacksieButton(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
+                MacksieButton(onClick = { face = CommonsFace.WALK; note = null }) { Text("Back to the place") }
             }
             return
         }
@@ -476,7 +476,7 @@ fun CommonsScreen(
             val mineNow = mine
             Column(Modifier.fillMaxSize().padding(24.dp)) {
                 Text(
-                    "MY PLACES",
+                    "My places",
                     style = MaterialTheme.typography.titleLarge,
                     color = GoldPale,
                 )
@@ -528,7 +528,7 @@ fun CommonsScreen(
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = GoldPale,
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     label,
                                     style = MaterialTheme.typography.bodySmall,
@@ -539,7 +539,7 @@ fun CommonsScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                MacksieButton(onClick = { face = CommonsFace.WALK }) { Text("BACK TO THE PLACE") }
+                MacksieButton(onClick = { face = CommonsFace.WALK }) { Text("Back to the place") }
             }
             return
         }
@@ -594,14 +594,14 @@ fun CommonsScreen(
                     color = VioletPale,
                 )
                 if (standingRoom.handsRaised > 0) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         PlacesWords.handsLine(standingRoom.handsRaised),
                         style = MaterialTheme.typography.bodyMedium,
                         color = GoldBright,
                     )
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     PlacesWords.memberWords(standingRoom.peopleCount),
                     style = MaterialTheme.typography.bodyMedium,
@@ -614,9 +614,9 @@ fun CommonsScreen(
                         note = null
                         board = null
                         loadBoard(standingRoom.place.id)
-                    }) { Text("THE BOARD") }
+                    }) { Text("The board") }
                     Spacer(Modifier.padding(4.dp))
-                    MacksieSecondaryButton(onClick = { face = CommonsFace.MINE }) { Text("MY PLACES") }
+                    MacksieSecondaryButton(onClick = { face = CommonsFace.MINE }) { Text("My places") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -638,7 +638,7 @@ fun CommonsScreen(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = onOpenHearthstone) { Text("THE HEARTHSTONE") }
+                    MacksieButton(onClick = onOpenHearthstone) { Text("The hearthstone") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -650,7 +650,7 @@ fun CommonsScreen(
                 MacksieSecondaryButton(onClick = {
                     face = CommonsFace.BUSINESSES
                     note = null
-                }) { Text("BUSINESSES") }
+                }) { Text("Businesses") }
                 val chapter = standingRoom.chapter
                 if (chapter != null) {
                     Spacer(Modifier.height(16.dp))
@@ -679,7 +679,7 @@ fun CommonsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = VioletPale,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         PlacesWords.seatsLine(chapter),
                         style = MaterialTheme.typography.bodyMedium,
@@ -687,7 +687,7 @@ fun CommonsScreen(
                     )
                     val dutyWords = PlacesWords.dutyLine(chapter)
                     if (dutyWords.isNotEmpty()) {
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             dutyWords,
                             style = MaterialTheme.typography.bodyMedium,
@@ -711,7 +711,7 @@ fun CommonsScreen(
                                             busy = false
                                         }
                                     },
-                                ) { Text("STAND DOWN") }
+                                ) { Text("Stand down") }
                             } else {
                                 MacksieButton(
                                     onClick = {
@@ -726,7 +726,7 @@ fun CommonsScreen(
                                             busy = false
                                         }
                                     },
-                                ) { Text("STAND FOR THE CHAPTER") }
+                                ) { Text("Stand for the chapter") }
                             }
                             if (chapter.memberCount >= 9) {
                                 Spacer(Modifier.padding(4.dp))
@@ -744,7 +744,7 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text("STEP DOWN AS STEWARD") }
+                                    ) { Text("Step down as steward") }
                                 } else {
                                     MacksieSecondaryButton(
                                         onClick = {
@@ -759,7 +759,7 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text("STAND AS STEWARD") }
+                                    ) { Text("Stand as steward") }
                                 }
                             }
                         }
@@ -789,7 +789,7 @@ fun CommonsScreen(
                                         busy = false
                                     }
                                 },
-                            ) { Text("SET THE WELCOME") }
+                            ) { Text("Set the welcome") }
                             if (chapter.memberCount >= 333) {
                                 Spacer(Modifier.height(8.dp))
                                 MacksieTextField(singleLine = false,
@@ -818,7 +818,7 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text("SEAT DUTY") }
+                                    ) { Text("Seat duty") }
                                     Spacer(Modifier.padding(4.dp))
                                     MacksieSecondaryButton(
                                         onClick = {
@@ -838,7 +838,7 @@ fun CommonsScreen(
                                                 busy = false
                                             }
                                         },
-                                    ) { Text("LIFT DUTY") }
+                                    ) { Text("Lift duty") }
                                 }
                             }
                         }
@@ -863,7 +863,7 @@ fun CommonsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                         }
                     }
                 }
@@ -921,14 +921,14 @@ fun CommonsScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = GoldPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 PlacesWords.childLine(child),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
                             if (child.handsRaised > 0) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     PlacesWords.handsLine(child.handsRaised),
                                     style = MaterialTheme.typography.bodySmall,
@@ -941,6 +941,6 @@ fun CommonsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        MacksieButton(onClick = onBack) { Text("BACK") }
+        MacksieButton(onClick = onBack) { Text("Back") }
     }
 }

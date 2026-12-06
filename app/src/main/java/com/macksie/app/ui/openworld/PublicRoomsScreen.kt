@@ -1,4 +1,5 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.LineTone
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 
@@ -100,7 +101,7 @@ fun PublicRoomScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly") }
             Spacer(Modifier.size(4.dp))
             Column {
                 Text(
@@ -266,16 +267,16 @@ private fun LibraryRoom(repository: EntranceRepository) {
                             style = MaterialTheme.typography.titleMedium,
                             color = GoldPale,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             listOfNotNull(
                                 work.author.ifBlank { null },
                                 work.year?.toString(),
-                            ).joinToString(" · "),
+                            ).joinToString("·"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = VioletPale,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             "${work.license} · ${work.sourceName}",
                             style = MaterialTheme.typography.bodySmall,
@@ -442,7 +443,7 @@ private fun BankStone(
         }
         item {
             Text(
-                "${view.btc?.let { "%.8f".format(it).trimEnd('0').trimEnd('.') } ?: "—"} BTC",
+                "${view.btc?.let { "%.8f".format(it).trimEnd('0').trimEnd('.') } ?: "—"} Btc",
                 style = MaterialTheme.typography.headlineSmall,
                 color = GoldPale,
             )
@@ -452,7 +453,7 @@ private fun BankStone(
             }
             view.usdValue?.let {
                 Text(
-                    "≈ $%.2f".format(it) + if (view.usdStale || view.stale) " · as last read" else "",
+                    "≈ $%.2f".format(it) + if (view.usdStale || view.stale) "· as last read" else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
@@ -460,7 +461,7 @@ private fun BankStone(
             view.gifts?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Gifts: " + "●".repeat(it.coerceAtMost(33)) + if (it > 33) " +${it - 33}" else "",
+                    "Gifts: " + "●".repeat(it.coerceAtMost(33)) + if (it > 33) "+${it - 33}" else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = GoldBright,
                 )
@@ -513,7 +514,7 @@ private fun BankSplitSection(reading: Reading<SplitView>, onRetry: () -> Unit) {
             Hairline()
             Spacer(Modifier.height(16.dp))
             Text(
-                "THE SPLIT",
+                "The split",
                 style = MaterialTheme.typography.titleMedium,
                 color = GoldPale,
             )
@@ -538,7 +539,7 @@ private fun SplitPanel(view: SplitView) {
         Hairline()
         Spacer(Modifier.height(16.dp))
         Text(
-            "THE SPLIT",
+            "The split",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
@@ -580,8 +581,8 @@ private fun SplitPanel(view: SplitView) {
             Spacer(Modifier.height(12.dp))
             Text(
                 "Commons reserve: ${view.commons.reserveSats} sats" +
-                    (view.commons.reserveUsd?.let { " · ≈ $%.2f".format(it) } ?: "") +
-                    " of a $%.2f cap".format(view.commons.targetUsd),
+                    (view.commons.reserveUsd?.let { "· ≈ $%.2f".format(it) } ?: "") +
+                    "of a $%.2f cap".format(view.commons.targetUsd),
                 style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
@@ -589,7 +590,7 @@ private fun SplitPanel(view: SplitView) {
             Hairline()
             Spacer(Modifier.height(12.dp))
             Text(
-                "MY SHARE — COUNTED",
+                "My share — counted",
                 style = MaterialTheme.typography.titleSmall,
                 color = GoldPale,
             )
@@ -608,7 +609,7 @@ private fun SplitPanel(view: SplitView) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Total counted: ${view.mine.totalSats} sats" +
-                    (view.mine.totalUsd?.let { " · ≈ $%.2f".format(it) } ?: ""),
+                    (view.mine.totalUsd?.let { "· ≈ $%.2f".format(it) } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
@@ -643,7 +644,7 @@ private fun SocketRow(lit: Int) {
                             .size(14.dp)
                             .clip(CircleShape)
                             .background(
-                                if (index < lit) GoldBright else Brass.copy(alpha = 0.25f),
+                                if (index < lit) GoldBright else LineTone.copy(alpha = 0.6f),
                             ),
                     )
                 }
@@ -699,14 +700,14 @@ private fun BoardsRoom(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (board.live) GoldBright else GoldPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 "kept by ${board.host}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
                             if (board.about.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     board.about,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -714,7 +715,7 @@ private fun BoardsRoom(
                                 )
                             }
                             if (!board.live) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     "●".repeat(board.streak.coerceAtMost(board.streakGoal)) +
                                         "○".repeat((board.streakGoal - board.streak).coerceAtLeast(0)),
@@ -749,7 +750,7 @@ private fun BoardPostsView(
         )
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        MacksieTextButton(onClick = onBackToShelf) { Text("‹ BACK") }
+        MacksieTextButton(onClick = onBackToShelf) { Text("Back") }
         Spacer(Modifier.height(8.dp))
         when (val state = reading) {
             Reading.OnTheRoad -> OnTheRoadNote()
@@ -864,7 +865,7 @@ fun PostRow(
             )
         }
         if (post.text.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 post.text,
                 style = MaterialTheme.typography.bodyLarge,
@@ -872,12 +873,12 @@ fun PostRow(
             )
         }
         if (post.mediaKind != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             val sign = when (post.mediaKind) {
                 "audio" -> "♫"
                 "video" -> "❧"
                 else -> "▣"
-            } + (post.durationSec?.let { " ${it / 60}:${"%02d".format(it % 60)}" } ?: "")
+            } + (post.durationSec?.let { "${it / 60}:${"%02d".format(it % 60)}" } ?: "")
             if (playerHost != null && repository != null && post.mediaUrl != null &&
                 (post.mediaKind == "audio" || post.mediaKind == "video")
             ) {
@@ -907,7 +908,7 @@ fun PostRow(
             }
         }
         if (post.marksTotal > 0) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "●".repeat(post.marksTotal.coerceAtMost(33)),
                 style = MaterialTheme.typography.bodySmall,
@@ -956,7 +957,7 @@ private fun MarkRow(post: PublicPost, trollRepository: TrollRepository) {
                 )
             }
         }
-        MacksieTextButton(onClick = { showReasons = !showReasons }) { Text("⚑ Report") }
+        MacksieTextButton(onClick = { showReasons = !showReasons }) { Text("Report") }
     }
     if (showReasons && !reported) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -980,7 +981,7 @@ private fun MarkRow(post: PublicPost, trollRepository: TrollRepository) {
     }
     if (reported) {
         Text(
-            if (held) "❚❚ held by the reports" else "⚑ reported",
+            if (held) "held by the reports" else "reported",
             style = MaterialTheme.typography.bodySmall,
             color = GoldBright,
         )

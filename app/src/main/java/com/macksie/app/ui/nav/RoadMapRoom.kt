@@ -394,7 +394,7 @@ fun RoadMapRoom(
                                             listOfNotNull(
                                                 hit.kind,
                                                 hit.distanceM?.let { d -> NavMath.formatDist(d) },
-                                            ).joinToString(" · "),
+                                            ).joinToString("·"),
                                             color = VioletPale,
                                             style = MaterialTheme.typography.bodySmall,
                                         )
@@ -435,14 +435,14 @@ fun RoadMapRoom(
                                     "${NavMath.formatDist(current.distanceM)} · " +
                                         NavMath.formatDuration(adjusted) +
                                         if (adjusted > current.durationS + 30) {
-                                            " (traffic counted)"
+                                            "(traffic counted)"
                                         } else "",
                                     color = Starlight,
                                 )
                                 if (slowCount > 0) {
                                     Text(
                                         "Traffic is crawling on $slowCount stretch" +
-                                            if (slowCount == 1) "" else "es" + " of this road.",
+                                            if (slowCount == 1) "" else "es" + "of this road.",
                                         color = GoldBright,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
@@ -469,12 +469,12 @@ fun RoadMapRoom(
                                     MacksieButton(
                                         onClick = { startDrive() },
                                         modifier = Modifier.padding(end = 8.dp),
-                                    ) { Text("START") }
+                                    ) { Text("Start") }
                                     MacksieSecondaryButton(onClick = {
                                         route = null
                                         destHit = null
                                         setPhase(RoadPhaseMirror.MAP)
-                                    }) { Text("NOT THIS ONE") }
+                                    }) { Text("Not this one") }
                                 }
                             }
                         }
@@ -528,7 +528,7 @@ fun RoadMapRoom(
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                 }
-                                MacksieSecondaryButton(onClick = { endDrive() }) { Text("END") }
+                                MacksieSecondaryButton(onClick = { endDrive() }) { Text("End") }
                             }
                         }
                     }
@@ -546,13 +546,13 @@ fun RoadMapRoom(
                                 guidance?.snapshot?.destName ?: destHit?.name ?: "",
                                 color = Starlight,
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             MacksieButton(onClick = {
                                 GuidanceHost.stop()
                                 route = null
                                 destHit = null
                                 setPhase(RoadPhaseMirror.MAP)
-                            }) { Text("DONE") }
+                            }) { Text("Done") }
                         }
                     }
                 }
@@ -637,7 +637,7 @@ private fun RoadMapView(
                         style.addLayer(
                             LineLayer(NavStyle.TRAFFIC_LAYER, NavStyle.TRAFFIC_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.lineColor("#F2A7C3"),
+                                    PropertyFactory.lineColor("#F2a7c3"),
                                     PropertyFactory.lineWidth(5f),
                                     PropertyFactory.lineOpacity(0.85f),
                                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
@@ -656,7 +656,7 @@ private fun RoadMapView(
                         style.addLayer(
                             LineLayer(NavStyle.ROUTE_LAYER, NavStyle.ROUTE_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.lineColor("#FFC98A"),
+                                    PropertyFactory.lineColor("#Ffc98a"),
                                     PropertyFactory.lineWidth(5f),
                                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -666,9 +666,9 @@ private fun RoadMapView(
                         style.addLayer(
                             CircleLayer(NavStyle.MARKER_LAYER, NavStyle.MARKER_SOURCE)
                                 .withProperties(
-                                    PropertyFactory.circleColor("#F7F5FF"),
+                                    PropertyFactory.circleColor("#F7f5ff"),
                                     PropertyFactory.circleRadius(6f),
-                                    PropertyFactory.circleStrokeColor("#FFC98A"),
+                                    PropertyFactory.circleStrokeColor("#Ffc98a"),
                                     PropertyFactory.circleStrokeWidth(2f),
                                 ),
                         )

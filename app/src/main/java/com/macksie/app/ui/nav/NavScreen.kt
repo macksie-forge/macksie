@@ -190,7 +190,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
             .padding(16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = GoldBright) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = GoldBright) }
             Column {
                 Text(
                     "THE ROAD",
@@ -212,7 +212,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                     router?.close()
                     router = null
                     placeIndex = null
-                }) { Text("PACKS", color = VioletPale) }
+                }) { Text("Packs", color = VioletPale) }
             }
         }
 
@@ -238,7 +238,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                         prefs.edit().putBoolean("traffic.asked", true)
                             .putBoolean("traffic.on", true).apply()
                         trafficAskOpen = false
-                    }) { Text("SHARE SPEEDS") }
+                    }) { Text("Share speeds") }
                 },
                 dismissButton = {
                     MacksieSecondaryButton(onClick = {
@@ -247,7 +247,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                         prefs.edit().putBoolean("traffic.asked", true)
                             .putBoolean("traffic.on", false).apply()
                         trafficAskOpen = false
-                    }) { Text("KEEP QUIET") }
+                    }) { Text("Keep quiet") }
                 },
             )
         }
@@ -327,12 +327,12 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                 when {
                                     progress != null -> Text(
                                         "Bringing it home: ${formatBytes(progress.first)}" +
-                                            " of ${formatBytes(progress.second)}",
+                                            "of ${formatBytes(progress.second)}",
                                         color = GoldBright,
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     isIn -> MacksieButton(onClick = { openPack(pack.id) }) {
-                                        Text("TAKE THE ROAD")
+                                        Text("Take the road")
                                     }
                                     else -> MacksieButton(onClick = {
                                         scope.launch {
@@ -354,7 +354,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                             downloads = downloads - pack.id
                                             installed = packStore.installedIds()
                                         }
-                                    }) { Text("DOWNLOAD") }
+                                    }) { Text("Download") }
                                 }
                             }
                         }
@@ -376,7 +376,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Spacer(Modifier.height(8.dp))
-                                    MacksieButton(onClick = { openPack(id) }) { Text("TAKE THE ROAD") }
+                                    MacksieButton(onClick = { openPack(id) }) { Text("Take the road") }
                                 }
                             }
                         }
@@ -385,7 +385,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                     TabletPanel(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(
-                                "ASK FOR A ROAD",
+                                "Ask for a road",
                                 color = GoldPale,
                                 style = MaterialTheme.typography.titleMedium,
                             )
@@ -438,9 +438,9 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                 },
                                 enabled = askRegion.isNotBlank(),
                                 modifier = Modifier.padding(top = 8.dp),
-                            ) { Text("ASK") }
+                            ) { Text("Ask") }
                             for (ask in myRequests) {
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(ask.region, color = Starlight)

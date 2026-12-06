@@ -76,7 +76,7 @@ import java.util.Calendar
  */
 
 private enum class DueChoice(val label: String) {
-    NONE("NO DUE DAY"), TODAY("DUE TODAY"), TOMORROW("DUE TOMORROW"), WEEK("DUE IN 7 DAYS");
+    NONE("No due day"), TODAY("Due today"), TOMORROW("Due tomorrow"), WEEK("Due in 7 days");
 
     fun at(): Long? = when (this) {
         NONE -> null
@@ -91,7 +91,7 @@ private enum class DueChoice(val label: String) {
 }
 
 private enum class RemindChoice(val label: String) {
-    NONE("NO REMINDER"), HOUR("IN 1 HOUR"), MORNING("TOMORROW AT 9 IN THE MORNING"), DAY("IN 1 DAY");
+    NONE("No reminder"), HOUR("In 1 hour"), MORNING("Tomorrow at 9 in the morning"), DAY("In 1 day");
 
     fun at(): Long? = when (this) {
         NONE -> null
@@ -103,7 +103,7 @@ private enum class RemindChoice(val label: String) {
 }
 
 private enum class RepeatChoice(val label: String, val wire: String?) {
-    NONE("NO REPEAT", null), DAILY("EVERY DAY", "daily"), WEEKLY("EVERY WEEK", "weekly")
+    NONE("No repeat", null), DAILY("Every day", "daily"), WEEKLY("Every week", "weekly")
 }
 
 /** The day, then the clock — the system's own pickers (the
@@ -175,13 +175,13 @@ fun PlannerScreen(onBack: () -> Unit) {
     ) {
         MacksieButton(onClick = {
             if (open != null) { open = null; reload() } else onBack()
-        }) { Text(if (open != null) "← MY LISTS" else "← THE CENTRE") }
+        }) { Text(if (open != null) "← My lists" else "← The centre") }
         Spacer(Modifier.height(16.dp))
 
         val detail = open
         if (detail == null) {
             Text(PlannerWords.TITLE, style = MaterialTheme.typography.titleLarge, color = GoldPale)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(PlannerWords.INTRO, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             note?.let {
                 Spacer(Modifier.height(8.dp))
@@ -214,9 +214,9 @@ fun PlannerScreen(onBack: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-            Text("NEW LIST", style = MaterialTheme.typography.titleMedium, color = GoldBright)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(24.dp))
+            Text("New list", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+            Spacer(Modifier.height(8.dp))
             Text("Make a new list. Give it a name, then say what kind it is.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             Spacer(Modifier.height(8.dp))
             MacksieTextField(
@@ -227,11 +227,11 @@ fun PlannerScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row {
                 MacksieButton(onClick = { newKind = "list" }) {
-                    Text(if (newKind == "list") "▸ A LIST" else "A LIST")
+                    Text(if (newKind == "list") "▸ A list" else "A list")
                 }
                 Spacer(Modifier.width(8.dp))
                 MacksieButton(onClick = { newKind = "habits" }) {
-                    Text(if (newKind == "habits") "▸ A HABITS LIST" else "A HABITS LIST")
+                    Text(if (newKind == "habits") "▸ A habits list" else "A habits list")
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -248,7 +248,7 @@ fun PlannerScreen(onBack: () -> Unit) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("MAKE THE LIST") }
+            ) { Text("Make the list") }
         } else {
             PlannerListFace(
                 detail = detail,
@@ -312,22 +312,22 @@ private fun PlannerListFace(
         }
     }
     var missedSeen by remember(list.id) { mutableStateOf(0) }
-    @Suppress("UNUSED_EXPRESSION") missedSeen
+    @Suppress("Unused_expression") missedSeen
     val missedKnocks = PlannerAlarmScheduler.missedKnocks(context)
 
     Text(list.name, style = MaterialTheme.typography.titleLarge, color = GoldPale)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     Text(
         if (habits) PlannerWords.HABITS_INTRO else PlannerWords.LIST_INTRO,
         style = MaterialTheme.typography.bodyMedium, color = VioletPale,
     )
     if (habits) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(PlannerWords.DAY_RULE, style = MaterialTheme.typography.bodySmall, color = VioletPale)
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     Text(PlannerWords.REMINDER_NOTE, style = MaterialTheme.typography.bodySmall, color = VioletPale)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     // The honesty line (run 7, item 3): how reminders reach THIS
     // phone, read from whether exact alarms stand permitted now.
     Text(
@@ -339,20 +339,20 @@ private fun PlannerListFace(
     // the allow button — and any knock that already came due
     // while it was off is read back, not lost.
     if (!notificationsAllowed) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             PlannerWords.NOTIFICATIONS_OFF_LINE,
             style = MaterialTheme.typography.bodySmall, color = GoldBright,
         )
         if (Build.VERSION.SDK_INT >= 33 && !permissionGranted) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             MacksieSecondaryButton(onClick = {
                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }) { Text(PlannerWords.NOTIFICATIONS_ALLOW) }
         }
     }
     if (missedKnocks != null) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             PlannerWords.missedKnocksWords(missedKnocks.count, missedKnocks.lastWords),
             style = MaterialTheme.typography.bodySmall, color = GoldBright,
@@ -381,11 +381,11 @@ private fun PlannerListFace(
 
     Row {
         MacksieButton(onClick = { showCalendar = false }) {
-            Text(if (!showCalendar) "▸ LIST" else "LIST")
+            Text(if (!showCalendar) "▸ List" else "List")
         }
         Spacer(Modifier.width(8.dp))
         MacksieButton(onClick = { showCalendar = true }) {
-            Text(if (showCalendar) "▸ CALENDAR" else "CALENDAR")
+            Text(if (showCalendar) "▸ Calendar" else "Calendar")
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -411,8 +411,8 @@ private fun PlannerListFace(
 
     // ADD AN ITEM
     Spacer(Modifier.height(12.dp))
-    Text("ADD AN ITEM", style = MaterialTheme.typography.titleMedium, color = GoldBright)
-    Spacer(Modifier.height(6.dp))
+    Text("Add an item", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+    Spacer(Modifier.height(8.dp))
     Text("Write the item in plain words. The rest is your choice.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
     var words by remember(list.id) { mutableStateOf("") }
     var due by remember(list.id) { mutableStateOf(DueChoice.NONE) }
@@ -440,9 +440,9 @@ private fun PlannerListFace(
         Spacer(Modifier.height(8.dp))
         MacksieSecondaryButton(onClick = {
             pickDayAndTime(context, 20, 0) { duePicked = it }
-        }) { Text("PICK A DAY AND TIME") }
+        }) { Text("Pick a day and time") }
         duePicked?.let {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text("Due: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
         Spacer(Modifier.height(8.dp))
@@ -483,9 +483,9 @@ private fun PlannerListFace(
     MacksieSecondaryButton(onClick = {
         val nowTime = LocalTime.now()
         pickDayAndTime(context, nowTime.hour, nowTime.minute) { remindPicked = it }
-    }) { Text("PICK A DAY AND TIME") }
+    }) { Text("Pick a day and time") }
     remindPicked?.let {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text("Remind: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
     }
     Spacer(Modifier.height(8.dp))
@@ -515,11 +515,11 @@ private fun PlannerListFace(
             }
         },
         modifier = Modifier.fillMaxWidth(),
-    ) { Text("ADD IT") }
+    ) { Text("Add it") }
 
     // RENAME + REMOVE THE LIST
     Spacer(Modifier.height(24.dp))
-    Text("THE LIST ITSELF", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+    Text("The list itself", style = MaterialTheme.typography.titleMedium, color = GoldBright)
     var renameText by remember(list.id) { mutableStateOf(list.name) }
     Spacer(Modifier.height(8.dp))
     MacksieTextField(
@@ -538,11 +538,11 @@ private fun PlannerListFace(
             )
             onChanged()
         }
-    }) { Text("RENAME") }
+    }) { Text("Rename") }
     var removeAsk by remember(list.id) { mutableStateOf(false) }
     Spacer(Modifier.height(12.dp))
     if (!removeAsk) {
-        MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("REMOVE THIS LIST") }
+        MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("Remove this list") }
     } else {
         Text("Remove this list and all its items? This cannot be undone.", style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         Spacer(Modifier.height(8.dp))
@@ -554,9 +554,9 @@ private fun PlannerListFace(
                         onFailure = { onNote(it.message ?: "The list could not be removed."); removeAsk = false },
                     )
                 }
-            }) { Text("YES, REMOVE IT") }
+            }) { Text("Yes, remove it") }
             Spacer(Modifier.width(8.dp))
-            MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+            MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("No, keep it") }
         }
     }
 }
@@ -587,7 +587,7 @@ private fun PlainItemRow(
                 style = MaterialTheme.typography.bodySmall, color = VioletPale,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row {
             if (!item.done) {
                 MacksieButton(onClick = {
@@ -608,7 +608,7 @@ private fun PlainItemRow(
                         )
                         onChanged()
                     }
-                }) { Text("DONE") }
+                }) { Text("Done") }
             } else {
                 MacksieButton(onClick = {
                     scope.launch {
@@ -618,17 +618,17 @@ private fun PlainItemRow(
                         )
                         onChanged()
                     }
-                }) { Text("UNDO") }
+                }) { Text("Undo") }
             }
             Spacer(Modifier.width(8.dp))
-            MacksieSecondaryButton(onClick = onEdit) { Text("EDIT") }
+            MacksieSecondaryButton(onClick = onEdit) { Text("Edit") }
             Spacer(Modifier.width(8.dp))
             if (!removeAsk) {
-                MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("REMOVE") }
+                MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("Remove") }
             }
         }
         if (removeAsk) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text("Remove this item? This cannot be undone.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
             Row {
                 MacksieButton(onClick = {
@@ -639,9 +639,9 @@ private fun PlainItemRow(
                         )
                         onChanged()
                     }
-                }) { Text("YES, REMOVE IT") }
+                }) { Text("Yes, remove it") }
                 Spacer(Modifier.width(8.dp))
-                MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+                MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("No, keep it") }
             }
         }
     }
@@ -670,7 +670,7 @@ private fun HabitRow(
                 style = MaterialTheme.typography.bodySmall, color = VioletPale,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text("Your days", style = MaterialTheme.typography.bodySmall, color = GoldPale)
         Spacer(Modifier.height(4.dp))
         // The last 14 days as stones: lit ●, unlit ○, today last.
@@ -679,7 +679,7 @@ private fun HabitRow(
             style = MaterialTheme.typography.titleMedium,
             color = GoldBright,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row {
             if (!doneToday) {
                 MacksieButton(onClick = {
@@ -690,7 +690,7 @@ private fun HabitRow(
                         )
                         onChanged()
                     }
-                }) { Text("DONE TODAY") }
+                }) { Text("Done today") }
             } else {
                 Text("Done today.", style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                 Spacer(Modifier.width(8.dp))
@@ -702,17 +702,17 @@ private fun HabitRow(
                         )
                         onChanged()
                     }
-                }) { Text("UNDO") }
+                }) { Text("Undo") }
             }
             Spacer(Modifier.width(8.dp))
-            MacksieSecondaryButton(onClick = onEdit) { Text("EDIT") }
+            MacksieSecondaryButton(onClick = onEdit) { Text("Edit") }
             Spacer(Modifier.width(8.dp))
             if (!removeAsk) {
-                MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("REMOVE") }
+                MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("Remove") }
             }
         }
         if (removeAsk) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text("Remove this habit? This cannot be undone.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
             Row {
                 MacksieButton(onClick = {
@@ -723,9 +723,9 @@ private fun HabitRow(
                         )
                         onChanged()
                     }
-                }) { Text("YES, REMOVE IT") }
+                }) { Text("Yes, remove it") }
                 Spacer(Modifier.width(8.dp))
-                MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+                MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("No, keep it") }
             }
         }
     }
@@ -811,8 +811,8 @@ private fun ItemEditPanel(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text("EDIT THIS ITEM", style = MaterialTheme.typography.titleMedium, color = GoldBright)
-        Spacer(Modifier.height(6.dp))
+        Text("Edit this item", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+        Spacer(Modifier.height(8.dp))
         Text("Change what you want, then save. The rest stands as it was.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(8.dp))
         MacksieTextField(singleLine = false,
@@ -836,9 +836,9 @@ private fun ItemEditPanel(
             Spacer(Modifier.height(8.dp))
             MacksieSecondaryButton(onClick = {
                 pickDayAndTime(context, 20, 0) { duePicked = it; dueCleared = false }
-            }) { Text("PICK A DAY AND TIME") }
+            }) { Text("Pick a day and time") }
             duePicked?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text("Due: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
             }
             Spacer(Modifier.height(8.dp))
@@ -882,9 +882,9 @@ private fun ItemEditPanel(
             pickDayAndTime(context, nowTime.hour, nowTime.minute) {
                 remindPicked = it; remindCleared = false
             }
-        }) { Text("PICK A DAY AND TIME") }
+        }) { Text("Pick a day and time") }
         remindPicked?.let {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text("Remind: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
         Spacer(Modifier.height(8.dp))
@@ -927,9 +927,9 @@ private fun ItemEditPanel(
                     onChanged()
                     onClose()
                 }
-            }) { Text("SAVE") }
+            }) { Text("Save") }
             Spacer(Modifier.width(8.dp))
-            MacksieSecondaryButton(onClick = onClose) { Text("NEVER MIND") }
+            MacksieSecondaryButton(onClick = onClose) { Text("Never mind") }
         }
     }
 }
@@ -953,13 +953,13 @@ private fun PlannerCalendarFace(
     val monthLabel = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.US))
 
     Row {
-        MacksieSecondaryButton(onClick = { month = month.minusMonths(1) }) { Text("← EARLIER") }
+        MacksieSecondaryButton(onClick = { month = month.minusMonths(1) }) { Text("← Earlier") }
         Spacer(Modifier.width(8.dp))
         Text(monthLabel, style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.width(8.dp))
-        MacksieSecondaryButton(onClick = { month = month.plusMonths(1) }) { Text("LATER →") }
+        MacksieSecondaryButton(onClick = { month = month.plusMonths(1) }) { Text("Later →") }
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     Text(
         "Mon Tue Wed Thu Fri Sat Sun",
         style = MaterialTheme.typography.bodySmall, color = VioletPale,
@@ -970,8 +970,8 @@ private fun PlannerCalendarFace(
             week.forEach { cell ->
                 val label = buildString {
                     append(cell.date.dayOfMonth)
-                    if (cell.dueCount > 0) append(" ·").append(cell.dueCount)
-                    if (cell.isHabitPatternDay) append(" ◦")
+                    if (cell.dueCount > 0) append("·").append(cell.dueCount)
+                    if (cell.isHabitPatternDay) append("◦")
                 }
                 if (selectedDay == cell.date) {
                     MacksieButton(onClick = { selectedDay = cell.date }) { Text(label) }
@@ -989,7 +989,7 @@ private fun PlannerCalendarFace(
             "Day: ${day.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.US))}.",
             style = MaterialTheme.typography.bodyMedium, color = GoldBright,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         val agenda = PlannerCalendar.agendaForDay(detail.items, habitIds, day)
         if (agenda.isEmpty()) {
             Text("Nothing stands on this day.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
@@ -1001,7 +1001,7 @@ private fun PlannerCalendarFace(
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(item.words) }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

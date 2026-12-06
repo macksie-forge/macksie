@@ -157,7 +157,7 @@ fun IvyFeedScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE IVY") }
+            MacksieTextButton(onClick = onBack) { Text("The ivy") }
             Spacer(Modifier.weight(1f))
             MacksieTextButton(onClick = { creating = true }) { Text("＋ Add a clip") }
         }
@@ -350,7 +350,7 @@ private fun IvyPager(
                 )
                 if (page == currentPage && playerHost != null && !hostState.playing && hostState.now != null) {
                     Text(
-                        "❚❚ Paused — tap the clip to play",
+                        "Paused — tap the clip to play",
                         style = MaterialTheme.typography.bodySmall,
                         color = GoldPale,
                     )
@@ -366,10 +366,10 @@ private fun IvyPager(
             ) {
                 val risen = clip.videoId in feedState.risen
                 MacksieButton(onClick = { onRise(clip) }) {
-                    Text(if (risen) "👍 Risen · ${clip.markCounts.rise}" else "👍 Rise · ${clip.markCounts.rise}")
+                    Text(if (risen) "Risen · ${clip.markCounts.rise}" else "Rise · ${clip.markCounts.rise}")
                 }
                 MacksieSecondaryButton(onClick = { onComments(clip) }) {
-                    Text("💬 ${clip.commentCount}")
+                    Text("${clip.commentCount}")
                 }
                 MacksieSecondaryButton(onClick = { onCreator(clip.authorIdentity) }) {
                     Text("Creator")
@@ -525,7 +525,7 @@ private fun IvyCommentsPanel(
                                         onFailure = { note = it.message ?: "That comment could not be released." },
                                     )
                                 }
-                            }) { Text("RELEASE") }
+                            }) { Text("Release") }
                             MacksieSecondaryButton(onClick = {
                                 scope.launch {
                                     runCatching {
@@ -538,7 +538,7 @@ private fun IvyCommentsPanel(
                                         onFailure = { note = it.message ?: "That comment could not be refused." },
                                     )
                                 }
-                            }) { Text("REFUSE") }
+                            }) { Text("Refuse") }
                         }
                     }
                 }
@@ -595,7 +595,7 @@ private fun IvyCreatorPanel(
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        MacksieTextButton(onClick = onBack) { Text("‹ Back to the feed") }
+        MacksieTextButton(onClick = onBack) { Text("Back to the feed") }
         Text(creator, style = MaterialTheme.typography.headlineSmall, color = GoldBright)
         val following = IvyFollows.isFollowing(follows, creator)
         Text(
@@ -642,7 +642,7 @@ private fun IvyCreatorPanel(
             ) {
                 Text(clip.title, style = MaterialTheme.typography.titleSmall, color = GoldPale)
                 Text(
-                    "👍 ${clip.markCounts.rise} · 💬 ${clip.commentCount} · ${clip.durationSeconds}s",
+                    "${clip.markCounts.rise} · ${clip.commentCount} · ${clip.durationSeconds}s",
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
@@ -796,7 +796,7 @@ private fun IvyCreatePanel(
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        MacksieTextButton(onClick = onCancel) { Text("‹ Back to the feed") }
+        MacksieTextButton(onClick = onCancel) { Text("Back to the feed") }
         Text("Add a clip", style = MaterialTheme.typography.headlineSmall, color = GoldBright)
         Text(
             "Pick a video from this device, or film a new one — the phone's camera app does the filming, and the clip lands here on the same road in.",

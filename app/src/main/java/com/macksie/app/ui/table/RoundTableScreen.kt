@@ -68,6 +68,7 @@ import com.macksie.app.table.DarkRoom
 import com.macksie.app.table.HttpTableRepository
 import com.macksie.app.table.TableAccounting
 import com.macksie.app.ui.theme.Brass
+import com.macksie.app.ui.theme.TextSecondary
 import com.macksie.app.ui.theme.GlassVioletBottom
 import com.macksie.app.ui.theme.GlassVioletTop
 import com.macksie.app.ui.theme.GoldBright
@@ -232,10 +233,10 @@ fun RoundTableScreen(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             MacksieTextButton(onClick = onBack) {
-                Text("‹ THE BUTTERFLY", color = VioletPale)
+                Text("The Butterfly", color = VioletPale)
             }
         }
-        Text("THE ROUND TABLE", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+        Text("The round table", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
             "Where bad things are judged. There is no head at this table: " +
@@ -267,7 +268,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
                 onClick = { vm.setSeat(false) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Leave the table") }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 "You sit at the Table. Your verdict counts.",
                 style = MaterialTheme.typography.bodySmall,
@@ -278,7 +279,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
                 onClick = { vm.setSeat(true) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Take your seat") }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 "You do not sit. The cases and the ledger are still yours to read.",
                 style = MaterialTheme.typography.bodySmall,
@@ -298,7 +299,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
             }
             item {
                 Text(
-                    "OPEN CASES",
+                    "Open cases",
                     style = MaterialTheme.typography.labelMedium,
                     color = GoldPale,
                 )
@@ -318,7 +319,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
             if (table.openAppeals.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(8.dp))
-                    Text("APPEALS BEFORE THE TABLE", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                    Text("Appeals before the table", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 }
                 items(table.openAppeals, key = { "appeal-" + it.id }) { case ->
                     AppealRow(snapshot = table, case = case, vm = vm)
@@ -327,7 +328,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
             if (table.appealable.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(8.dp))
-                    Text("YOUR WORDS THAT WERE REMOVED", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                    Text("Your words that were removed", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 }
                 items(table.appealable, key = { "appealable-" + it.id }) { case ->
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -337,7 +338,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
                         } else {
                             Text("“${case.body}”", style = MaterialTheme.typography.bodyMedium, color = Starlight)
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         MacksieButton(onClick = { vm.appeal(case.id) }) { Text("Appeal — ask a fresh panel") }
                     }
                 }
@@ -362,19 +363,19 @@ fun RoundTableScreen(onBack: () -> Unit) {
             items(table.ledger, key = { it.seq }) { entry ->
                 Column {
                     Hairline()
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     LedgerLine(entry)
                 }
             }
             item {
                 Spacer(Modifier.height(8.dp))
-                Text("ACCOUNTING", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                Text("Accounting", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 Spacer(Modifier.height(4.dp))
                 AccountingBlock(table.accounting)
             }
             item {
                 Spacer(Modifier.height(16.dp))
-                Text("THE DARK SIDE — THE CENTRE", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                Text("The dark side — the centre", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Heaven and Hell: what the Table weighed here was lawful, but flagged — kept only behind the gate, marked red. What the law forbids is never sent here; it is removed.",
@@ -392,13 +393,13 @@ fun RoundTableScreen(onBack: () -> Unit) {
                 }
                 items(room.items, key = { "dark-" + it.id }) { item ->
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Hairline(); Spacer(Modifier.height(6.dp))
+                        Hairline(); Spacer(Modifier.height(8.dp))
                         if (item.markedRed) {
-                            Text("■ MARKED RED", style = MaterialTheme.typography.labelMedium, color = ErrorRed)
-                            Spacer(Modifier.height(2.dp))
+                            Text("■ Marked red", style = MaterialTheme.typography.labelMedium, color = ErrorRed)
+                            Spacer(Modifier.height(4.dp))
                         }
                         Text("“${item.body}”", style = MaterialTheme.typography.bodyMedium, color = Starlight)
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text("Spoken by ${item.author} · cast by Case ${item.caseId}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
                         Spacer(Modifier.height(4.dp))
                         MacksieSecondaryButton(onClick = { vm.flagDark(item.id) }) { Text("Flag — harassment is moderated even here") }
@@ -451,6 +452,7 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
         val cGlassBottom = GlassVioletBottom
         val cInkOnGold = InkOnGold
         val cVioletPale = VioletPale
+        val cMuted = TextSecondary
     Canvas(modifier = modifier) {
         val minDim = minOf(size.width, size.height)
         val center = Offset(size.width / 2, size.height / 2)
@@ -473,7 +475,7 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
             style = Stroke(width = 3f),
         )
         drawCircle(
-            color = Brass.copy(alpha = 0.35f),
+            color = cMuted.copy(alpha = 0.35f),
             radius = tableRadius * 1.08f,
             center = center,
             style = Stroke(width = 1.2f),
@@ -513,7 +515,7 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
                     center = seat,
                 )
                 drawCircle(
-                    color = Brass.copy(alpha = 0.55f),
+                    color = cMuted.copy(alpha = 0.55f),
                     radius = seatRadius,
                     center = seat,
                     style = Stroke(width = 1.4f),
@@ -588,7 +590,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
     Column(modifier = Modifier.fillMaxWidth()) {
         Hairline()
         Spacer(Modifier.height(12.dp))
-        Text("CASE ${case.id}", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+        Text("Case ${case.id}", style = MaterialTheme.typography.labelMedium, color = GoldPale)
         courtLine(case)?.let { line ->
             Spacer(Modifier.height(4.dp))
             Text(line, style = MaterialTheme.typography.bodySmall, color = GoldBright)
@@ -598,14 +600,14 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             // judgement — the place's steward or council may
             // carry the case up; the Core refuses any other
             // hand in its own sentence.
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             MacksieSecondaryButton(onClick = { vm.carry(case.id) }) {
-                Text("CARRY THIS CASE TO THE FOUNDING TABLE")
+                Text("Carry this case to the founding table")
             }
         }
         Spacer(Modifier.height(4.dp))
         if (case.isHunt) {
-            Text("🔥 THE HUNT — ${categoryPlain(case.category)}", style = MaterialTheme.typography.bodyLarge, color = Starlight)
+            Text("The hunt — ${categoryPlain(case.category)}", style = MaterialTheme.typography.bodyLarge, color = Starlight)
             Spacer(Modifier.height(4.dp))
             if (!case.contentHash.isNullOrBlank()) {
                 Text("the words' mark: ${shortHash(case.contentHash)}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
@@ -621,7 +623,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
                 when (case.kind) {
                     "warning" -> "⚠ A WARNING — against ${case.from}"
                     "demotion" -> "ᚦ A DEMOTION — the mask, against ${case.from}"
-                    else -> "⚿ A RESTORATION — ${case.from} knocks to climb back"
+                    else -> "A RESTORATION — ${case.from} knocks to climb back"
                 },
                 style = MaterialTheme.typography.bodyLarge, color = Starlight,
             )
@@ -640,7 +642,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             // photograph itself, its specimen, its asker,
             // and the house screen's sentences. The seated
             // judge one thing only: object only?
-            Text("📷 A PHOTO FOR THE PUBLIC SHELF", style = MaterialTheme.typography.bodyLarge, color = Starlight)
+            Text("A photo for the public shelf", style = MaterialTheme.typography.bodyLarge, color = Starlight)
             Spacer(Modifier.height(4.dp))
             // The Core's card carries the evidence sentence as
             // the body: the specimen's name, the photo's path,
@@ -701,7 +703,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
                 case.clockStage == "appeal" -> "the appeal is due by ${fmtDate(case.clockDueAt)}"
                 else -> "the verdict is due by ${fmtDate(case.clockDueAt)}"
             }
-            Text(listOf(age, clockLine).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = VioletPale)
+            Text(listOf(age, clockLine).filter { it.isNotBlank() }.joinToString("·"), style = MaterialTheme.typography.bodySmall, color = VioletPale)
         }
         if (case.votes.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -709,8 +711,8 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
                 val line = buildString {
                     append("${v.member} — ${v.verdict}")
                     val g = v.ground ?: case.decidedGround
-                    if (v.verdict == "remove" && g != null) append(" · ${groundPlain(g)}")
-                    if (v.reason.isNotBlank()) append(" — “${v.reason}”")
+                    if (v.verdict == "remove" && g != null) append("· ${groundPlain(g)}")
+                    if (v.reason.isNotBlank()) append("— “${v.reason}”")
                 }
                 Text(line, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
@@ -724,7 +726,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
         if (canSpeakStatement) {
             Spacer(Modifier.height(8.dp))
             MacksieTextField(singleLine = false,value = statementText, onValueChange = { statementText = it }, label = "Your statement", modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             MacksieSecondaryButton(onClick = { if (statementText.isNotBlank()) vm.statement(case.id, statementText) }) { Text("Speak my statement") }
         }
         // Hunt sealed record
@@ -754,7 +756,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MacksieButton(onClick = { vm.vote(case.id, "keep", reasonText, null) }, enabled = reason == null) {
-                Text(if (case.isPhoto) "YES — OBJECT ONLY" else "Keep")
+                Text(if (case.isPhoto) "Yes — object only" else "Keep")
             }
             MacksieButton(onClick = {
                 if (case.isPhoto) {
@@ -768,10 +770,10 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
                 } else {
                     vm.vote(case.id, "remove", reasonText, null)
                 }
-            }, enabled = reason == null) { Text(if (case.isPhoto) "NO" else "Remove") }
+            }, enabled = reason == null) { Text(if (case.isPhoto) "No" else "Remove") }
         }
         if (case.canCast) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             MacksieSecondaryButton(
                 onClick = { vm.vote(case.id, "cast", reasonText, null) },
                 enabled = reason == null,
@@ -808,7 +810,7 @@ private fun HuntRecordExpansion(record: HuntRecord, isDuty: Boolean, vm: RoundTa
         Spacer(Modifier.height(4.dp))
         Text("preservation confirmed by ${ev.checklist.preservationConfirmedBy ?: "not yet"} · freeze confirmed by ${ev.checklist.freezeConfirmedBy ?: "not yet"} · verified by ${ev.checklist.verifiedBy ?: "not yet"}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
         if (isDuty) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MacksieSecondaryButton(onClick = { vm.huntChecklist(record.caseId, "preservation") }) { Text("Preservation") }
                 MacksieSecondaryButton(onClick = { vm.huntChecklist(record.caseId, "freeze") }) { Text("Freeze") }
@@ -817,7 +819,7 @@ private fun HuntRecordExpansion(record: HuntRecord, isDuty: Boolean, vm: RoundTa
         }
         ev.accessLog.forEach { a ->
             Spacer(Modifier.height(4.dp))
-            Text("${a.member} ${a.what.ifBlank { "read the record" }} · ${fmtDate(a.atUnix)}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
+            Text("${a.member} ${a.what.ifBlank { "read the record"}} · ${fmtDate(a.atUnix)}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
         }
     }
 }
@@ -841,7 +843,7 @@ private fun AppealRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableVi
         }
         appeal?.votes?.forEach { v ->
             Spacer(Modifier.height(4.dp))
-            Text("${v.member} — ${v.verdict}" + if (v.reason.isNotBlank()) " — “${v.reason}”" else "", style = MaterialTheme.typography.bodySmall, color = VioletPale)
+            Text("${v.member} — ${v.verdict}" + if (v.reason.isNotBlank()) "— “${v.reason}”" else "", style = MaterialTheme.typography.bodySmall, color = VioletPale)
         }
         Spacer(Modifier.height(8.dp))
         MacksieTextField(singleLine = false,value = reasonText, onValueChange = { reasonText = it }, label = "Your reason, written", modifier = Modifier.fillMaxWidth())
@@ -872,26 +874,26 @@ private fun LedgerLine(entry: TableLedgerEntry) {
         "case_opened" -> "${entry.seq} · Case ${entry.caseId} opened · brought by ${entry.actor}"
         "verdict" -> buildString {
             append("${entry.seq} · $casePart — ${(entry.verdict ?: "decided").uppercase()}")
-            if (entry.verdict == "keep") append(" · weighed and cleared")
-            if (entry.verdict == "cast") append(" · cast to the Dark Side")
-            if (entry.ground != null) append(" · ground: ${groundPlain(entry.ground)}")
-            if (!entry.reason.isNullOrBlank()) append(" · “${entry.reason}”")
-            if (entry.panel.isNotEmpty()) append(" · panel: ${entry.panel.joinToString(", ")}")
-            append(" · spoken by ${entry.actor}")
-            if (entry.sanction != null && entry.sanction != "removal") append(" · the sentence: ${sanctionPlain(entry.sanction)}")
-            else if (entry.sanction == "removal") append(" · the sentence: ${sanctionPlain(entry.sanction)}")
-            entry.minorityNotes.forEach { append(" · minority: $it") }
+            if (entry.verdict == "keep") append("· weighed and cleared")
+            if (entry.verdict == "cast") append("· cast to the Dark Side")
+            if (entry.ground != null) append("· ground: ${groundPlain(entry.ground)}")
+            if (!entry.reason.isNullOrBlank()) append("· “${entry.reason}”")
+            if (entry.panel.isNotEmpty()) append("· panel: ${entry.panel.joinToString(", ")}")
+            append("· spoken by ${entry.actor}")
+            if (entry.sanction != null && entry.sanction != "removal") append("· the sentence: ${sanctionPlain(entry.sanction)}")
+            else if (entry.sanction == "removal") append("· the sentence: ${sanctionPlain(entry.sanction)}")
+            entry.minorityNotes.forEach { append("· minority: $it") }
         }
         "appeal_opened" -> "${entry.seq} · $casePart — APPEAL OPENED · by ${entry.actor}"
         "appeal_verdict" -> buildString {
             append("${entry.seq} · $casePart — APPEAL ${(entry.appealVerdict ?: entry.verdict ?: "").uppercase()}")
-            if (!entry.reason.isNullOrBlank()) append(" · “${entry.reason}”")
-            if (entry.panel.isNotEmpty()) append(" · panel: ${entry.panel.joinToString(", ")}")
-            append(" · spoken by ${entry.actor}")
+            if (!entry.reason.isNullOrBlank()) append("· “${entry.reason}”")
+            if (entry.panel.isNotEmpty()) append("· panel: ${entry.panel.joinToString(", ")}")
+            append("· spoken by ${entry.actor}")
         }
         "hunt_quarantine" -> "${entry.seq} · $casePart — THE HUNT QUARANTINES · ${categoryPlain(entry.category)} · mark ${shortHash(entry.contentHash)} · by ${entry.actor}"
         "hunt_escalation" -> "${entry.seq} · $casePart — THE HUNT TAKES IT UP · ${categoryPlain(entry.category)} · mark ${shortHash(entry.contentHash)} · by ${entry.actor}"
-        "carried" -> "${entry.seq} · $casePart — CARRIED TO THE FOUNDING TABLE · by ${entry.actor}"
+        "carried" -> "${entry.seq} · $casePart — carried to the founding table · by ${entry.actor}"
         "collapsed" -> "${entry.seq} · $casePart — the words fold (net sink ${entry.netSink ?: entry.markCounts.sink})"
         "uncollapsed" -> "${entry.seq} · $casePart — the words stand again"
         else -> "${entry.seq} · $casePart — ${entry.kind} · spoken by ${entry.actor}"

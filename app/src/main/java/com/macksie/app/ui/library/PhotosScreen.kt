@@ -119,9 +119,9 @@ fun PhotosScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
-        Text("◫ PHOTOS", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+        Text("◫ Photos", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
             "The house's pictures — the same shelf your computers keep, " +
@@ -138,18 +138,18 @@ fun PhotosScreen(
                 MacksieSecondaryButton(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
             }
             if (face == PhotosFace.ALBUMS) {
-                MacksieButton(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
+                MacksieButton(onClick = { face = PhotosFace.ALBUMS }) { Text("Albums") }
             } else {
-                MacksieSecondaryButton(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
+                MacksieSecondaryButton(onClick = { face = PhotosFace.ALBUMS }) { Text("Albums") }
             }
             if (face == PhotosFace.ADD) {
-                MacksieButton(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+                MacksieButton(onClick = { face = PhotosFace.ADD }) { Text("Add") }
             } else {
-                MacksieSecondaryButton(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+                MacksieSecondaryButton(onClick = { face = PhotosFace.ADD }) { Text("Add") }
             }
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -200,7 +200,7 @@ fun PhotosScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MacksieButton(onClick = { loadWall() }) { Text("SEEK") }
+                        MacksieButton(onClick = { loadWall() }) { Text("Seek") }
                         Text(
                             "$total in the house",
                             style = MaterialTheme.typography.bodyMedium,
@@ -225,7 +225,7 @@ fun PhotosScreen(
                     item {
                         var newName by remember { mutableStateOf("") }
                         TabletPanel(modifier = Modifier.fillMaxWidth()) {
-                            Text("MAKE AN ALBUM", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+                            Text("Make an album", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                             Spacer(Modifier.height(8.dp))
                             MacksieTextField(
                                 value = newName,
@@ -247,7 +247,7 @@ fun PhotosScreen(
                                         )
                                     }
                                 },
-                            ) { Text("MAKE IT") }
+                            ) { Text("Make it") }
                         }
                     }
                     if (albums.isEmpty()) {
@@ -270,7 +270,7 @@ fun PhotosScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MacksieButton(onClick = { face = PhotosFace.WALL; loadAlbum(album) }) { Text("OPEN") }
+                                MacksieButton(onClick = { face = PhotosFace.WALL; loadAlbum(album) }) { Text("Open") }
                                 MacksieSecondaryButton(onClick = {
                                     scope.launch {
                                         runCatching { libraryRepository.albumDrop(album.id) }.fold(
@@ -278,7 +278,7 @@ fun PhotosScreen(
                                             onFailure = { note = it.message },
                                         )
                                     }
-                                }) { Text("LET GO") }
+                                }) { Text("Let go") }
                             }
                         }
                     }
@@ -312,7 +312,7 @@ fun PhotosScreen(
                     }
                 }
                 TabletPanel(modifier = Modifier.fillMaxWidth()) {
-                    Text("BRING A PICTURE HOME", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+                    Text("Bring a picture home", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Pick a picture from this phone. At the door its location and camera " +
@@ -323,7 +323,7 @@ fun PhotosScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     GardenPrimaryButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                        Text(if (busy) "CARRYING…" else "PICK A PICTURE")
+                        Text(if (busy) "Carrying…" else "Pick a picture")
                     }
                 }
             }
@@ -447,7 +447,7 @@ private fun PhotoDetail(
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                MacksieTextButton(onClick = onClose) { Text("‹ THE WALL", color = VioletPale) }
+                MacksieTextButton(onClick = onClose) { Text("The wall", color = VioletPale) }
             }
         }
         item {
@@ -466,7 +466,7 @@ private fun PhotoDetail(
             Text(entry.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
             Text(
                 "${LibraryWords.kindWords(entry.kind)} · ${LibraryWords.sizeWords(entry.size)}" +
-                    (LibraryWords.dateWords(entry.modified).takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") +
+                    (LibraryWords.dateWords(entry.modified).takeIf { it.isNotBlank() }?.let { "· $it" } ?: "") +
                     "\n${entry.path}",
                 style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
@@ -480,8 +480,8 @@ private fun PhotoDetail(
         item {
             var labelText by remember(entry.path) { mutableStateOf(entry.labels.joinToString(", ")) }
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
-                Text("YOUR WORDS ON IT", style = MaterialTheme.typography.labelMedium, color = GoldPale)
-                Spacer(Modifier.height(6.dp))
+                Text("Your words on it", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                Spacer(Modifier.height(8.dp))
                 MacksieTextField(singleLine = false,
                     value = labelText,
                     onValueChange = { labelText = it.take(200) },
@@ -491,12 +491,12 @@ private fun PhotoDetail(
                 Spacer(Modifier.height(8.dp))
                 MacksieButton(onClick = {
                     onLabels(labelText.split(",").map { it.trim() }.filter { it.isNotBlank() })
-                }) { Text("SET THE LABELS") }
+                }) { Text("Set the labels") }
             }
         }
         if (albums.isNotEmpty()) {
             item {
-                Text("STAND IT IN AN ALBUM", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                Text("Stand it in an album", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             }
             items(albums, key = { it.id }) { album ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -551,7 +551,7 @@ private fun PlazaPublishAct(
 
     TabletPanel(modifier = Modifier.fillMaxWidth()) {
         Text("THE PLAZA", style = MaterialTheme.typography.labelMedium, color = GoldPale)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         val unstrippable = PlazaWords.unstrippableWords(entry.name.ifBlank { entry.path })
         when {
             standing != null -> {

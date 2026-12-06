@@ -416,7 +416,7 @@ fun MacksieTextField(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Box(Modifier.border(3.dp, ring, RoundedCornerShape(9.dp))) {
             OutlinedTextField(
                 value = value,

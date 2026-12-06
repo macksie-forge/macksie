@@ -83,15 +83,15 @@ fun NotificationsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← The centre") }
         Spacer(Modifier.height(16.dp))
         Text(NotificationsWords.TITLE, style = MaterialTheme.typography.titleLarge, color = GoldPale)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(NotificationsWords.INTRO, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         items?.let { standing ->
             val unread = NotificationsWords.unreadCount(standing)
             if (unread > 0) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "$unread new",
                     style = MaterialTheme.typography.bodyMedium,
@@ -152,7 +152,7 @@ fun NotificationsScreen(
                                 if (!item.read) append("● ")
                                 append(item.summary.ifBlank { item.kind })
                                 if (item.sourceIdentity.isNotBlank()) {
-                                    append(" — from ")
+                                    append("— from")
                                     append(item.sourceIdentity)
                                 }
                             },
@@ -168,7 +168,7 @@ fun NotificationsScreen(
                                     onFailure = { note = it.message ?: "It could not be dismissed." },
                                 )
                             }
-                        }) { Text("DISMISS") }
+                        }) { Text("Dismiss") }
                         val moment = NotificationsWords.momentLine(item.createdAtUnix)
                         if (moment.isNotBlank()) {
                             Spacer(Modifier.width(12.dp))

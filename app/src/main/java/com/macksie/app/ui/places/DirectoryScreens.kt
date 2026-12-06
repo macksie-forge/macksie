@@ -140,7 +140,7 @@ fun DirectoryListScreen(
             Spacer(Modifier.height(12.dp))
             Text(closed!!, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
             Spacer(Modifier.height(16.dp))
-            MacksieButton(onClick = onBack) { Text("BACK TO THE PLACE") }
+            MacksieButton(onClick = onBack) { Text("Back to the place") }
         }
         return
     }
@@ -160,9 +160,9 @@ fun DirectoryListScreen(
             color = GoldBright,
         )
         coverage?.let { held ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                "${DirectoryWords.grouped(held.totalBusinesses)} businesses are listed in the directory, in ${held.regions.size} region${if (held.regions.size == 1) "" else "s"}.",
+                "${DirectoryWords.grouped(held.totalBusinesses)} businesses are listed in the directory, in ${held.regions.size} region${if (held.regions.size == 1) ""else"s"}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
             )
@@ -185,7 +185,7 @@ fun DirectoryListScreen(
                     searching = searchDraft.trim().ifBlank { null }
                     loadFirst()
                 },
-            ) { Text("SEARCH") }
+            ) { Text("Search") }
             if (searching != null) {
                 Spacer(Modifier.padding(4.dp))
                 MacksieSecondaryButton(
@@ -194,7 +194,7 @@ fun DirectoryListScreen(
                         searchDraft = ""
                         loadFirst()
                     },
-                ) { Text("SHOW ALL") }
+                ) { Text("Show all") }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -205,18 +205,18 @@ fun DirectoryListScreen(
                         discussed = false
                         loadFirst()
                     },
-                ) { Text("NAME ORDER") }
+                ) { Text("Name order") }
                 Spacer(Modifier.padding(4.dp))
-                MacksieButton(onClick = {}) { Text("NEWEST DISCUSSION") }
+                MacksieButton(onClick = {}) { Text("Newest discussion") }
             } else {
-                MacksieButton(onClick = {}) { Text("NAME ORDER") }
+                MacksieButton(onClick = {}) { Text("Name order") }
                 Spacer(Modifier.padding(4.dp))
                 MacksieSecondaryButton(
                     onClick = {
                         discussed = true
                         loadFirst()
                     },
-                ) { Text("NEWEST DISCUSSION") }
+                ) { Text("Newest discussion") }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -248,20 +248,20 @@ fun DirectoryListScreen(
                         )
                         val category = DirectoryWords.categoryWords(business.basicCategory)
                         if (category.isNotEmpty()) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 category,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             DirectoryWords.anchorLine(business.anchor),
                             style = MaterialTheme.typography.bodySmall,
                             color = VioletPale,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             if (business.thread.materialized) {
                                 when (business.thread.commentCount) {
@@ -280,12 +280,12 @@ fun DirectoryListScreen(
             if (standing != null && businesses.size < standing.count) {
                 Spacer(Modifier.height(8.dp))
                 MacksieSecondaryButton(onClick = { loadMore() }) {
-                    Text("SHOW MORE BUSINESSES")
+                    Text("Show more businesses")
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        MacksieButton(onClick = onBack) { Text("BACK TO THE PLACE") }
+        MacksieButton(onClick = onBack) { Text("Back to the place") }
     }
 }
 
@@ -363,7 +363,7 @@ fun BusinessScreen(
             Spacer(Modifier.height(12.dp))
             Text(closed!!, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
             Spacer(Modifier.height(16.dp))
-            MacksieButton(onClick = onBack) { Text("BACK TO THE BUSINESSES") }
+            MacksieButton(onClick = onBack) { Text("Back to the businesses") }
         }
         return
     }
@@ -387,11 +387,11 @@ fun BusinessScreen(
             Text(facts.name, style = MaterialTheme.typography.titleLarge, color = GoldPale)
             val category = DirectoryWords.categoryWords(facts.basicCategory)
             if (category.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(category, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
             facts.brand?.let { brand ->
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text("Brand: $brand.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
             Spacer(Modifier.height(4.dp))
@@ -405,11 +405,11 @@ fun BusinessScreen(
                 Text(address, style = MaterialTheme.typography.bodyLarge, color = GoldPale)
             }
             facts.phones.forEach { phone ->
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text("Phone: $phone", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
             facts.websites.forEach { website ->
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text("Website: $website", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             }
             if (facts.sources.isNotEmpty()) {
@@ -422,7 +422,7 @@ fun BusinessScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Listed from the Overture Maps ${facts.refresh.overtureRelease} release, taken in ${facts.refresh.ingestedAt}.",
                 style = MaterialTheme.typography.bodySmall,
@@ -433,7 +433,7 @@ fun BusinessScreen(
                 Text(words, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
             if (standing.thread.correctionCount > 0) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     when (standing.thread.correctionCount) {
                         1 -> "1 proposed correction stands in the thread."
@@ -449,7 +449,7 @@ fun BusinessScreen(
             Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
-        Text("THE THREAD", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Text("The thread", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(4.dp))
         val standingThread = thread
         if (standingThread != null && (!standingThread.materialized || standingThread.comments.isEmpty())) {
@@ -473,7 +473,7 @@ fun BusinessScreen(
                             )
                         }
                         if (stateWords.isNotEmpty()) {
-                            if (showBody || comment.body != null) Spacer(Modifier.height(2.dp))
+                            if (showBody || comment.body != null) Spacer(Modifier.height(4.dp))
                             Text(
                                 stateWords,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -483,17 +483,17 @@ fun BusinessScreen(
                         if (comment.collapsed && comment.body != null && comment.postId !in expanded) {
                             Spacer(Modifier.height(4.dp))
                             MacksieTextButton(onClick = { expanded = expanded + comment.postId }) {
-                                Text("READ THE WORDS")
+                                Text("Read the words")
                             }
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             "${comment.author} · ${commentTime(comment.createdAtUnix)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = VioletPale,
                         )
                         comment.correctionLabel?.let { label ->
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 label,
                                 style = MaterialTheme.typography.bodySmall,
@@ -502,7 +502,7 @@ fun BusinessScreen(
                         }
                         val marks = DirectoryWords.marksLine(comment.marks)
                         if (marks.isNotEmpty()) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 marks,
                                 style = MaterialTheme.typography.bodySmall,
@@ -527,7 +527,7 @@ fun BusinessScreen(
                                         busy = false
                                     }
                                 },
-                            ) { Text("FLAG") }
+                            ) { Text("Flag") }
                         }
                     }
                 }
@@ -535,7 +535,7 @@ fun BusinessScreen(
             if (standingThread.comments.size < standingThread.count) {
                 Spacer(Modifier.height(8.dp))
                 MacksieSecondaryButton(onClick = { loadMoreThread() }) {
-                    Text("SHOW MORE COMMENTS")
+                    Text("Show more comments")
                 }
             }
         }
@@ -580,8 +580,8 @@ fun BusinessScreen(
                     busy = false
                 }
             },
-        ) { Text("POST") }
+        ) { Text("Post") }
         Spacer(Modifier.height(12.dp))
-        MacksieButton(onClick = onBack) { Text("BACK TO THE BUSINESSES") }
+        MacksieButton(onClick = onBack) { Text("Back to the businesses") }
     }
 }

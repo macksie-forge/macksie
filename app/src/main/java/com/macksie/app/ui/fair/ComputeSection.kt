@@ -101,7 +101,7 @@ fun LazyListScope.computeFace(
                     Spacer(Modifier.height(8.dp))
                     Text("This is your offer.", color = GoldPale)
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = onRemoveCompute) { Text("TAKE IT DOWN") }
+                    MacksieButton(onClick = onRemoveCompute) { Text("Take it down") }
                 } else {
                     Spacer(Modifier.height(12.dp))
                     SendJobForm(offer = offer, audioChoices = audioChoices, onSendJob = onSendJob)
@@ -181,7 +181,7 @@ private fun MyComputeOfferForm(
             onClick = {
                 onPublishCompute(price, startHour ?: return@MacksieButton, endHour ?: return@MacksieButton)
             },
-        ) { Text(if (mine == null) "PUT MY OFFER UP" else "PUT MY NEW OFFER UP") }
+        ) { Text(if (mine == null) "Put my offer up" else "Put my new offer up") }
     }
 }
 
@@ -223,7 +223,7 @@ private fun SendJobForm(
                         Text("${audio.name} · ${audio.source}")
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -237,7 +237,7 @@ private fun SendJobForm(
         MacksieButton(
             enabled = picked != null,
             onClick = { picked?.let { onSendJob(offer.member, it) } },
-        ) { Text("SEND THE JOB") }
+        ) { Text("Send the job") }
     }
 }
 
@@ -317,8 +317,8 @@ fun LazyListScope.computeJobsFace(
             if (job.state == "proposed" && !iBuy) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MacksieButton(onClick = { onAccept(job.id) }) { Text("ACCEPT") }
-                    MacksieSecondaryButton(onClick = { onDecline(job.id) }) { Text("DECLINE") }
+                    MacksieButton(onClick = { onAccept(job.id) }) { Text("Accept") }
+                    MacksieSecondaryButton(onClick = { onDecline(job.id) }) { Text("Decline") }
                 }
             }
             if (iBuy && (job.state == "done" || job.state == "confirmed" ||
@@ -352,7 +352,7 @@ private fun ResultReader(
         val read = shown
         if (read?.resultText == null) {
             MacksieButton(onClick = { onReadResult(job.id) { shown = it } }) {
-                Text("READ THE WORDS")
+                Text("Read the words")
             }
         } else {
             Text("The words:", color = GoldPale)
@@ -404,7 +404,7 @@ private fun ConfirmJobForm(
         MacksieButton(
             enabled = amount.isNotBlank() && hash.isNotBlank(),
             onClick = { onConfirm(job.id, amount, hash) },
-        ) { Text("CONFIRM") }
+        ) { Text("Confirm") }
     }
 }
 
@@ -437,6 +437,6 @@ private fun DisputeJobForm(
         MacksieButton(
             enabled = reason.isNotBlank(),
             onClick = { onDispute(job.id, reason) },
-        ) { Text("OPEN THE DISPUTE") }
+        ) { Text("Open the dispute") }
     }
 }

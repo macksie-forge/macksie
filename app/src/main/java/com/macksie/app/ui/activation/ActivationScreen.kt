@@ -60,7 +60,7 @@ fun ActivationScreen() {
         contentAlignment = Alignment.Center,
     ) {
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
-            Text("MACKSIE", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
+            Text("Macksie", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
             Spacer(Modifier.height(8.dp))
             // The clarity law: each step first names itself in
             // words and says in one plain sentence what happens
@@ -102,7 +102,7 @@ fun ActivationScreen() {
                 style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             StepMarks(step = state.step)
             Spacer(Modifier.height(28.dp))
 
@@ -146,7 +146,7 @@ private fun StepMarks(step: ActivationViewModel.Step) {
         ActivationViewModel.Step.DONE -> 3
     }
     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        listOf("I", "II", "III").forEachIndexed { index, numeral ->
+        listOf("I", "Ii", "Iii").forEachIndexed { index, numeral ->
             Text(
                 numeral,
                 style = MaterialTheme.typography.titleLarge,
@@ -194,7 +194,7 @@ private fun SecretStep(
         MacksieTextField(
             value = claim,
             onValueChange = onClaimChange,
-            label = "⚿ Sealed note — only if the Table granted you one",
+            label = "Sealed note — only if the Table granted you one",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

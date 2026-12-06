@@ -123,9 +123,9 @@ fun MusicScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("The Butterfly", color = VioletPale) }
         }
-        Text("♪ MUSIC", style = MaterialTheme.typography.titleLarge, color = GoldPale)
+        Text("♪ Music", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
             "The house's music — the same songs your computers keep, folder by folder. " +
@@ -136,18 +136,18 @@ fun MusicScreen(
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face == MusicFace.TREE) {
-                MacksieButton(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
+                MacksieButton(onClick = { face = MusicFace.TREE }) { Text("The tree") }
             } else {
-                MacksieSecondaryButton(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
+                MacksieSecondaryButton(onClick = { face = MusicFace.TREE }) { Text("The tree") }
             }
             if (face == MusicFace.ADD) {
-                MacksieButton(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+                MacksieButton(onClick = { face = MusicFace.ADD }) { Text("Add") }
             } else {
-                MacksieSecondaryButton(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+                MacksieSecondaryButton(onClick = { face = MusicFace.ADD }) { Text("Add") }
             }
         }
         note?.let { spoken ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
@@ -168,7 +168,7 @@ fun MusicScreen(
                         if (folder.isNotBlank()) {
                             MacksieSecondaryButton(onClick = {
                                 loadFolder(folder.substringBeforeLast('/', ""))
-                            }) { Text("‹ UP") }
+                            }) { Text("Up") }
                         }
                         Text(
                             if (folder.isBlank()) "The root of the tree" else folder,
@@ -177,7 +177,7 @@ fun MusicScreen(
                             modifier = Modifier.padding(top = 10.dp),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     val picked = chosen
                     if (picked != null && !picked.folder) {
                         TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -185,31 +185,31 @@ fun MusicScreen(
                             Text(
                                 "${LibraryWords.kindWords(picked.kind)} · ${LibraryWords.sizeWords(picked.size)}" +
                                     (LibraryWords.dateWords(picked.modified).takeIf { it.isNotBlank() }
-                                        ?.let { " · $it" } ?: "") +
+                                        ?.let { "· $it" } ?: "") +
                                     "\n${picked.path}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
                             val unplayable = LibraryWords.musicUnplayableWords(picked)
                             if (unplayable != null) {
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Text(
                                     unplayable,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = GoldBright,
                                 )
                             } else if (LibraryWords.musicPlayable(picked)) {
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     MacksieButton(
                                         enabled = !busy,
                                         onClick = { play(picked) },
-                                    ) { Text(if (busy) "FETCHING…" else "PLAY") }
-                                    MacksieSecondaryButton(onClick = { chosen = null }) { Text("CLOSE") }
+                                    ) { Text(if (busy) "Fetching…" else "PLAY") }
+                                    MacksieSecondaryButton(onClick = { chosen = null }) { Text("Close") }
                                 }
                             } else {
-                                Spacer(Modifier.height(10.dp))
-                                MacksieSecondaryButton(onClick = { chosen = null }) { Text("CLOSE") }
+                                Spacer(Modifier.height(12.dp))
+                                MacksieSecondaryButton(onClick = { chosen = null }) { Text("Close") }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -290,7 +290,7 @@ fun MusicScreen(
                     }
                 }
                 TabletPanel(modifier = Modifier.fillMaxWidth()) {
-                    Text("BRING A SONG HOME", style = MaterialTheme.typography.titleMedium, color = GoldBright)
+                    Text("Bring a song home", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (folder.isBlank()) {
@@ -307,7 +307,7 @@ fun MusicScreen(
                     GardenPrimaryButton(
                         enabled = !busy,
                         onClick = { picker.launch(arrayOf("audio/*")) },
-                    ) { Text(if (busy) "CARRYING…" else "PICK A SONG") }
+                    ) { Text(if (busy) "Carrying…" else "Pick a song") }
                 }
             }
         }

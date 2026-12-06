@@ -148,10 +148,10 @@ fun ContactsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← The centre") }
         Spacer(Modifier.height(16.dp))
         Text(ContactsWords.TITLE, style = MaterialTheme.typography.titleLarge, color = GoldPale)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(ContactsWords.INTRO, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         note?.let {
             Spacer(Modifier.height(8.dp))
@@ -290,7 +290,7 @@ fun ContactsScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(24.dp))
         Text("Your phone book", style = MaterialTheme.typography.titleMedium, color = GoldPale)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(ContactsWords.IMPORT_INTRO, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(8.dp))
         val pending = pendingImport

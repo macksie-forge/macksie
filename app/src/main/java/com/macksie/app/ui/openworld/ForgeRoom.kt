@@ -89,7 +89,7 @@ fun ForgeRoom(repository: EntranceRepository) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (stack.size > 1) {
-            MacksieTextButton(onClick = pop) { Text("‹ BACK") }
+            MacksieTextButton(onClick = pop) { Text("Back") }
             Spacer(Modifier.height(4.dp))
         }
         when (step) {
@@ -181,7 +181,7 @@ private fun ForgeWorlds(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = GoldPale,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 if (world.empty) {
                                     "An empty project — no files yet."
@@ -272,21 +272,21 @@ private fun ForgeWorldView(
                     ) {
                         Text(
                             (if (timeline.name == chosen) "● " else "○ ") + timeline.name +
-                                (if (timeline.isDefault) " · the default branch" else "") +
-                                (if (timeline.current) " · current" else ""),
+                                (if (timeline.isDefault) "· the default branch" else "") +
+                                (if (timeline.current) "· current" else ""),
                             style = MaterialTheme.typography.titleSmall,
                             color = if (timeline.name == chosen) GoldBright else GoldPale,
                         )
                         val drift = listOfNotNull(
                             timeline.ahead?.let { "$it ahead" },
                             timeline.behind?.let { "$it behind" },
-                        ).joinToString(" · ")
+                        ).joinToString("·")
                         Text(
                             listOfNotNull(
                                 timeline.head?.let { shortSha(it) },
                                 forgeDay(timeline.lastCommitAt),
                                 drift.ifBlank { null },
-                            ).joinToString(" · "),
+                            ).joinToString("·"),
                             style = MaterialTheme.typography.bodySmall,
                             color = VioletPale,
                         )
@@ -296,7 +296,7 @@ private fun ForgeWorldView(
                     item {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "MILESTONES",
+                            "Milestones",
                             style = MaterialTheme.typography.titleSmall,
                             color = GoldBright,
                         )
@@ -312,7 +312,7 @@ private fun ForgeWorldView(
                             val sub = listOfNotNull(
                                 milestone.createdAt?.let { forgeDay(it) },
                                 milestone.note.ifBlank { null },
-                            ).joinToString(" · ")
+                            ).joinToString("·")
                             if (sub.isNotBlank()) {
                                 Text(
                                     sub,
@@ -326,7 +326,7 @@ private fun ForgeWorldView(
                 item {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "CHANGES",
+                        "Changes",
                         style = MaterialTheme.typography.titleSmall,
                         color = GoldBright,
                     )
@@ -391,13 +391,13 @@ private fun ForgeMoments(
                     style = MaterialTheme.typography.titleSmall,
                     color = GoldPale,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     listOfNotNull(
                         shortSha(moment.sha),
                         moment.author.ifBlank { null },
                         forgeDay(moment.authorAt),
-                    ).joinToString(" · "),
+                    ).joinToString("·"),
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
@@ -406,7 +406,7 @@ private fun ForgeMoments(
             if (loading) {
                 Text("On the road…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             } else if (hasMore) {
-                MacksieTextButton(onClick = { page++ }) { Text("MORE CHANGES") }
+                MacksieTextButton(onClick = { page++ }) { Text("More changes") }
             }
         }
     }
@@ -450,7 +450,7 @@ private fun ForgeMomentView(
                             shortSha(moment.sha),
                             moment.author.ifBlank { null },
                             forgeDay(moment.authorAt),
-                        ).joinToString(" · "),
+                        ).joinToString("·"),
                         style = MaterialTheme.typography.bodySmall,
                         color = VioletPale,
                     )
@@ -464,13 +464,13 @@ private fun ForgeMomentView(
                     }
                     Spacer(Modifier.height(12.dp))
                     Row {
-                        MacksieButton(onClick = onTree) { Text("THE FILES") }
+                        MacksieButton(onClick = onTree) { Text("The files") }
                         Spacer(Modifier.size(12.dp))
                         MacksieButton(onClick = {
                             if (diff == null) {
                                 diff = ForgeReading.OnTheRoad
                             }
-                        }) { Text("THE CHANGE") }
+                        }) { Text("The change") }
                     }
                     Spacer(Modifier.height(12.dp))
                 }

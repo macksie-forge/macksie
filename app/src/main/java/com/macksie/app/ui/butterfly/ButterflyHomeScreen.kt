@@ -1,6 +1,7 @@
 package com.macksie.app.ui.butterfly
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -147,7 +148,7 @@ object Modules {
     )
 
     fun slotFor(cell: Int): ModuleSlot =
-        byCell[cell] ?: ModuleSlot("SPACE $cell", "An empty space. A module will live here.")
+        byCell[cell] ?: ModuleSlot("Space $cell", "An empty space. A module will live here.")
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -1339,7 +1340,7 @@ fun ButterflyHomeScreen() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("MACKSIE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+            Text("Macksie", style = MaterialTheme.typography.titleMedium, color = GoldPale)
             Text(accountName, style = MaterialTheme.typography.titleMedium, color = VioletPale)
         }
         Spacer(Modifier.height(12.dp))
@@ -1483,16 +1484,30 @@ fun ButterflyHomeScreen() {
         // rooms in words, beside the butterfly, behind one
         // labelled switch.
         var listView by remember { mutableStateOf(false) }
+        // The view switch (run #17): a segmented pair — the view
+        // you are in wears the primary dress, the other wears the
+        // secondary dress; both stay tappable, so the current view
+        // never reads as disabled.
         Row {
-            MacksieButton(
-                onClick = { listView = false },
-                enabled = listView,
-            ) { Text(com.macksie.app.arrangement.ArrangementWords.VIEW_BUTTERFLY) }
+            if (listView) {
+                MacksieSecondaryButton(onClick = { listView = false }) {
+                    Text(com.macksie.app.arrangement.ArrangementWords.VIEW_BUTTERFLY)
+                }
+            } else {
+                MacksieButton(onClick = { listView = false }) {
+                    Text(com.macksie.app.arrangement.ArrangementWords.VIEW_BUTTERFLY)
+                }
+            }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(
-                onClick = { listView = true },
-                enabled = !listView,
-            ) { Text(com.macksie.app.arrangement.ArrangementWords.VIEW_LIST) }
+            if (listView) {
+                MacksieButton(onClick = { listView = true }) {
+                    Text(com.macksie.app.arrangement.ArrangementWords.VIEW_LIST)
+                }
+            } else {
+                MacksieSecondaryButton(onClick = { listView = true }) {
+                    Text(com.macksie.app.arrangement.ArrangementWords.VIEW_LIST)
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
 
@@ -1547,7 +1562,7 @@ fun ButterflyHomeScreen() {
                 style = MaterialTheme.typography.bodySmall,
                 color = GoldBright,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1556,7 +1571,7 @@ fun ButterflyHomeScreen() {
                     MacksieButton(onClick = { tapCell(space.n) }) {
                         Text(
                             "${space.n} · ${space.name}" +
-                                (space.kitName?.let { " — $it" } ?: ""),
+                                (space.kitName?.let { "— $it" } ?: ""),
                         )
                     }
                 }
@@ -1613,19 +1628,19 @@ fun ButterflyHomeScreen() {
                         style = MaterialTheme.typography.bodySmall,
                         color = VioletPale,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     MacksieButton(onClick = { stackFlipped = !stackFlipped }) {
                         Text(
                             if (stackFlipped) {
-                                "FLIP TO THE HUNG KIT"
+                                "Flip to the hung kit"
                             } else {
-                                "FLIP TO THE HOME ROOM"
+                                "Flip to the home room"
                             },
                         )
                     }
                 }
                 if (resolvedSpace?.quiet == true) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         com.macksie.app.arrangement.ArrangementWords.QUIET_LINE,
                         style = MaterialTheme.typography.bodySmall,
@@ -1633,7 +1648,7 @@ fun ButterflyHomeScreen() {
                     )
                 }
                 if (resolvedSpace?.pinned == true) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         com.macksie.app.arrangement.ArrangementWords.PINNED_LINE,
                         style = MaterialTheme.typography.bodySmall,
@@ -1652,16 +1667,16 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 3) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atPlay = true }) { Text("MELEE ARCADE") }
+                    MacksieButton(onClick = { atPlay = true }) { Text("Melee arcade") }
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = { atSaves = true }) { Text("GAME SAVES") }
+                    MacksieButton(onClick = { atSaves = true }) { Text("Game saves") }
                     if (!vm.isKid) {
                         Spacer(Modifier.height(8.dp))
                         if ("kart" in installedKits) {
-                            MacksieButton(onClick = { atKart = true }) { Text("KINGDOM KART") }
+                            MacksieButton(onClick = { atKart = true }) { Text("Kingdom kart") }
                         } else {
                             com.macksie.app.ui.wall.WallShelfDoor(
-                                roomName = "THE KART",
+                                roomName = "The kart",
                                 shelfLine = com.macksie.app.wall.WallWords.shelfLine("Kart"),
                                 onTake = { wallFocus = "kart"; atWall = true },
                             )
@@ -1686,7 +1701,7 @@ fun ButterflyHomeScreen() {
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(8.dp))
-                        MacksieButton(onClick = { atHearthstone = true }) { Text("THE HEARTHSTONE") }
+                        MacksieButton(onClick = { atHearthstone = true }) { Text("The hearthstone") }
                     }
                 }
                 if (module == 6) {
@@ -1695,7 +1710,7 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 8) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atRoom = PublicRoom.HERALD }) { Text("◎ THE HERALD") }
+                    MacksieButton(onClick = { atRoom = PublicRoom.HERALD }) { Text("The Herald") }
                 }
                 if (module == 11) {
                     Spacer(Modifier.height(16.dp))
@@ -1706,7 +1721,7 @@ fun ButterflyHomeScreen() {
                             onOpenPhotos = { atPhotos = true },
                         )
                     } else {
-                        MacksieButton(onClick = { atRoom = PublicRoom.IVY }) { Text("❧ THE IVY") }
+                        MacksieButton(onClick = { atRoom = PublicRoom.IVY }) { Text("The ivy") }
                     }
                 }
                 if (module == 20) {
@@ -1718,9 +1733,9 @@ fun ButterflyHomeScreen() {
                             onOpenPhotos = { atPhotos = true },
                         )
                     } else {
-                        MacksieButton(onClick = { atRoom = PublicRoom.HARP }) { Text("♫ THE HARP") }
+                        MacksieButton(onClick = { atRoom = PublicRoom.HARP }) { Text("The Harp") }
                         Spacer(Modifier.height(8.dp))
-                        MacksieButton(onClick = { atHarp = true }) { Text("♫ HARP — YOUR MUSIC & PODCASTS") }
+                        MacksieButton(onClick = { atHarp = true }) { Text("Harp — your music & podcasts") }
                     }
                 }
                 if (module == 9) {
@@ -1761,7 +1776,7 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 15) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atShops = true }) { Text("⤒ THE SHOPS") }
+                    MacksieButton(onClick = { atShops = true }) { Text("The Shops") }
                 }
                 if (module == 16 && !vm.isKid) {
                     // MEETINGS at its canonical space (the
@@ -1778,7 +1793,7 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 17) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atRoom = PublicRoom.FORGE }) { Text("⚒ THE FORGE") }
+                    MacksieButton(onClick = { atRoom = PublicRoom.FORGE }) { Text("⚒ The forge") }
                 }
                 if (module == 13) {
                     Spacer(Modifier.height(16.dp))
@@ -1810,7 +1825,7 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 30) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atLantern = true }) { Text("LANTERN — THE BUILT-IN BROWSER") }
+                    MacksieButton(onClick = { atLantern = true }) { Text("Lantern — the built-in browser") }
                 }
                 if (module == 27) {
                     Spacer(Modifier.height(16.dp))
@@ -1821,7 +1836,7 @@ fun ButterflyHomeScreen() {
                             onTake = { wallFocus = "sentry"; atWall = true },
                         )
                     } else {
-                        MacksieButton(onClick = { atLocation = true }) { Text("◎ THE SENTRY") }
+                        MacksieButton(onClick = { atLocation = true }) { Text("The sentry") }
                     }
                 }
                 if (module == 28) {
@@ -1838,15 +1853,15 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 29) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atMeet = true }) { Text("♡ MEET") }
+                    MacksieButton(onClick = { atMeet = true }) { Text("♡ Meet") }
                 }
                 if (module == 23) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atField = true }) { Text("❖ THE FIELD") }
+                    MacksieButton(onClick = { atField = true }) { Text("The field") }
                 }
                 if (module == 30) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atApps = true }) { Text("▩ ALL APPS") }
+                    MacksieButton(onClick = { atApps = true }) { Text("▩ All apps") }
                 }
                 if (module == 31) {
                     Spacer(Modifier.height(16.dp))
@@ -1854,7 +1869,7 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 14 && workFamily != true && !vm.isKid) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atWork = com.macksie.app.ui.work.WorkFace.BOARD }) { Text("THE WORK BOARD") }
+                    MacksieButton(onClick = { atWork = com.macksie.app.ui.work.WorkFace.BOARD }) { Text("The work board") }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "The Commons is every place in the world. Walk the places, read their boards, and make one your home.",
@@ -1866,11 +1881,11 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 18 && workFamily != true && !vm.isKid) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atWork = com.macksie.app.ui.work.WorkFace.MINE }) { Text("MY WORK") }
+                    MacksieButton(onClick = { atWork = com.macksie.app.ui.work.WorkFace.MINE }) { Text("My work") }
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = { atPapers = true }) { Text("THE PAPERS") }
+                    MacksieButton(onClick = { atPapers = true }) { Text("The papers") }
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = { atHouses = true }) { Text("HOUSES") }
+                    MacksieButton(onClick = { atHouses = true }) { Text("Houses") }
                 }
                 if (module == 19 && vm.isKid) {
                     Spacer(Modifier.height(16.dp))
@@ -1882,13 +1897,13 @@ fun ButterflyHomeScreen() {
                 }
                 if (module == 7) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atPhotos = true }) { Text("◫ PHOTOS") }
+                    MacksieButton(onClick = { atPhotos = true }) { Text("◫ Photos") }
                     Spacer(Modifier.height(8.dp))
-                    MacksieButton(onClick = { atMusic = true }) { Text("♪ MUSIC") }
+                    MacksieButton(onClick = { atMusic = true }) { Text("♪ Music") }
                 }
                 if (module == 32) {
                     Spacer(Modifier.height(16.dp))
-                    MacksieButton(onClick = { atFiles = true }) { Text("▦ FILES") }
+                    MacksieButton(onClick = { atFiles = true }) { Text("▦ Files") }
                 }
                 if (module == ButterflyLayout.CENTRE) {
                     Spacer(Modifier.height(16.dp))
@@ -1949,10 +1964,10 @@ fun ButterflyHomeScreen() {
                     MacksieButton(onClick = {
                         vm.unpinApp(tendingSpace)
                         vm.tendDone()
-                    }) { Text("UNPIN") }
+                    }) { Text("Unpin") }
                 }
             } else {
-                MacksieButton(onClick = { pinningSpace = tendingSpace }) { Text("PIN AN APP HERE") }
+                MacksieButton(onClick = { pinningSpace = tendingSpace }) { Text("PIN an app here") }
             }
         }
     }
@@ -1987,7 +2002,7 @@ private fun GiftsPanel(vm: ButterflyHomeViewModel) {
                         .padding(vertical = 6.dp),
                 ) {
                     Text(board.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "Your answer founded this board.",
                         style = MaterialTheme.typography.bodySmall,
@@ -2026,15 +2041,15 @@ private fun CentrePanel(
         // and the children linked to them.
         Spacer(Modifier.height(12.dp))
         Row {
-            GardenPrimaryButton(onClick = onDevices) { Text("MY DEVICES") }
+            GardenPrimaryButton(onClick = onDevices) { Text("My devices") }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(onClick = onFamily) { Text("MY FAMILY") }
+            MacksieButton(onClick = onFamily) { Text("My family") }
         }
         Spacer(Modifier.height(8.dp))
         Row {
             MacksieButton(onClick = onLists) { Text("MY LISTS") }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(onClick = onContacts) { Text("MY CONTACTS") }
+            MacksieButton(onClick = onContacts) { Text("My contacts") }
         }
         Spacer(Modifier.height(8.dp))
         Row {
@@ -2057,11 +2072,11 @@ private fun CentrePanel(
             color = VioletPale,
         )
         vm.placementNote?.let { placement ->
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(placement.sentence, style = MaterialTheme.typography.bodyMedium, color = GoldPale)
         }
         if (facts == null) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 "The centre is being read\u2026",
                 style = MaterialTheme.typography.bodySmall,
@@ -2069,14 +2084,14 @@ private fun CentrePanel(
             )
         } else {
             facts.carriedMask?.let { mask ->
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "You came by the troll road, as $mask, and the Table let you in.",
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             val jewel = facts.jewel
             Text(
                 "Your copy is held by ${jewel.heldBy ?: "no one yet"}.",
@@ -2125,7 +2140,7 @@ private fun CentrePanel(
                     fairContracts = runCatching { fairRepository.contractsMine() }.getOrNull()
                 }
                 fairContracts?.let { contracts ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         com.macksie.app.fair.FairWords.centreLine(contracts, accountName),
                         style = MaterialTheme.typography.bodySmall,
@@ -2138,7 +2153,7 @@ private fun CentrePanel(
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 if (facts.invitesLeft == null) {
                     "Your giving has no number."
@@ -2158,7 +2173,7 @@ private fun CentrePanel(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "The Table has warned you — case ${warning.caseId}" +
-                        if (warning.atText.isNotBlank()) " · ${warning.atText}" else "",
+                        if (warning.atText.isNotBlank()) "· ${warning.atText}" else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = GoldBright,
                 )
@@ -2168,12 +2183,12 @@ private fun CentrePanel(
                 Text(
                     "THE MASK STANDS ON YOU since " +
                         demotion.atText.ifBlank { "the Table's verdict" } +
-                        " — case ${demotion.caseId}, on the warning of case ${demotion.warningCaseId}. " +
+                        "— case ${demotion.caseId}, on the warning of case ${demotion.warningCaseId}." +
                         "You keep every feature; your public words are held until a seated Table member places them.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = GoldBright,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 var knockWords by remember { mutableStateOf("") }
                 MacksieTextField(singleLine = false,
                     value = knockWords,
@@ -2182,37 +2197,37 @@ private fun CentrePanel(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 vm.knockNote?.let { spoken ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(spoken, style = MaterialTheme.typography.bodySmall, color = GoldBright)
                 }
                 Spacer(Modifier.height(8.dp))
                 MacksieButton(
                     enabled = !vm.knockBusy && knockWords.isNotBlank(),
                     onClick = { vm.knockForRestoration(knockWords) },
-                ) { Text("KNOCK FOR RESTORATION") }
+                ) { Text("Knock for restoration") }
             }
             if (facts.carriedMask == null) {
                 // The post-entry claim door (Slice 4): a member who
                 // came by the troll road but did not carry the note
                 // in at activation can lay it here — once.
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 var claimText by remember { mutableStateOf("") }
                 MacksieTextField(
                     value = claimText,
                     onValueChange = { claimText = it },
-                    label = "⚿ Sealed note — if the Table granted your mask one",
+                    label = "Sealed note — if the Table granted your mask one",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 vm.claimNote?.let { note ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(note, style = MaterialTheme.typography.bodySmall, color = GoldBright)
                 }
                 Spacer(Modifier.height(8.dp))
                 MacksieButton(
                     enabled = !vm.claimBusy && claimText.isNotBlank(),
                     onClick = { vm.layClaim(claimText.trim()) },
-                ) { Text("⚿ LAY THE CLAIM") }
+                ) { Text("Lay the claim") }
             }
         }
     }
@@ -2238,7 +2253,7 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
         // as for a grown-up (space 4 is PRESENT in the family
         // version), so this one door stands for both faces —
         // never gated !vm.isKid.
-        MacksieButton(onClick = onTeddy) { Text("🐾 TEDDY QUEST") }
+        MacksieButton(onClick = onTeddy) { Text("Teddy quest") }
         Spacer(Modifier.height(4.dp))
         Text(
             com.macksie.app.teddy.TeddyWords.DOOR_LINE,
@@ -2254,14 +2269,14 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         if (detail != null) {
             Text(detail.summary.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "${detail.summary.inviter} planted · ${detail.summary.invitee} answered",
                 style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
             )
             if (detail.rules.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(detail.rules, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
             Spacer(Modifier.height(12.dp))
@@ -2275,14 +2290,14 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = VioletPale,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                     }
                 }
                 Text(post.author, style = MaterialTheme.typography.bodySmall, color = GoldPale)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(post.body, style = MaterialTheme.typography.bodyMedium, color = Starlight)
                 if (post.held) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         com.macksie.app.boards.BoardsWords.HELD_LINE,
                         style = MaterialTheme.typography.bodySmall,
@@ -2290,7 +2305,7 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                     )
                 }
                 if (post.placedBy != null) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         com.macksie.app.boards.BoardsWords.placedLine(post.placedBy),
                         style = MaterialTheme.typography.bodySmall,
@@ -2347,9 +2362,9 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                     if (text.isEmpty() || vm.boardBusy) return@MacksieButton
                     vm.postToBoard(text, replyTo?.postId)
                 },
-            ) { Text("POST") }
+            ) { Text("Post") }
             Spacer(Modifier.height(8.dp))
-            MacksieButton(onClick = { vm.closeBoard() }) { Text("THE BOARDS") }
+            MacksieButton(onClick = { vm.closeBoard() }) { Text("The boards") }
         } else {
             val list = vm.boardList
             when {
@@ -2371,7 +2386,7 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                             .padding(vertical = 6.dp),
                     ) {
                         Text(board.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             "${board.inviter} planted · ${board.invitee} answered",
                             style = MaterialTheme.typography.bodySmall,
@@ -2616,7 +2631,7 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
                                 color = GoldPale,
                             )
                             if (message.body.isNotBlank()) {
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text(message.body, style = MaterialTheme.typography.bodyMedium, color = Starlight)
                             }
                             val answered = record?.answeredWords()
@@ -2628,8 +2643,8 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
                                 standing && !message.outgoing -> {
                                     Spacer(Modifier.height(8.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MacksieButton(onClick = { vm.answerProposal(true) }) { Text("YES") }
-                                        MacksieButton(onClick = { vm.answerProposal(false) }) { Text("NO") }
+                                        MacksieButton(onClick = { vm.answerProposal(true) }) { Text("Yes") }
+                                        MacksieButton(onClick = { vm.answerProposal(false) }) { Text("No") }
                                     }
                                 }
                                 standing -> {
@@ -2741,12 +2756,12 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
                                     vm.flagMessage(remoteId) { spoken ->
                                         flagNotes[message.id] = spoken
                                     }
-                                }) { Text("BRING") }
-                                MacksieButton(onClick = { confirmingFlagId = null }) { Text("LET BE") }
+                                }) { Text("Bring") }
+                                MacksieButton(onClick = { confirmingFlagId = null }) { Text("Let be") }
                             }
                         }
                         else -> Text(
-                            if (vm.isKid) "THIS FEELS BAD" else "BRING TO THE TABLE",
+                            if (vm.isKid) "This feels bad" else "Bring to the table",
                             style = MaterialTheme.typography.bodySmall,
                             color = VioletPale,
                             modifier = Modifier
@@ -2876,14 +2891,14 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
         }
         if (letter != null) {
             Text(letter.subject.ifBlank { "(no subject)" }, style = MaterialTheme.typography.titleMedium, color = GoldBright)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "From ${letter.from} · ${mailDate(letter.dateUnix)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = VioletPale,
             )
             if (letter.fromHtml) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "This letter came dressed in finery; it is read here in plain words.",
                     style = MaterialTheme.typography.bodySmall,
@@ -2894,8 +2909,8 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
             Text(letter.text, style = MaterialTheme.typography.bodyMedium, color = Starlight)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MacksieButton(onClick = { vm.closeMailLetter() }) { Text("THE LETTERS") }
-                MacksieButton(onClick = { vm.startReply(letter) }) { Text("WRITE BACK") }
+                MacksieButton(onClick = { vm.closeMailLetter() }) { Text("The letters") }
+                MacksieButton(onClick = { vm.startReply(letter) }) { Text("Write back") }
             }
             return@Column
         }
@@ -2922,10 +2937,10 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MacksieButton(onClick = { vm.loadMail("INBOX") }) {
-                        Text(if (vm.mailFolder == "INBOX") "▸ LETTERS IN" else "LETTERS IN")
+                        Text(if (vm.mailFolder == "INBOX") "▸ Letters in" else "Letters in")
                     }
                     MacksieButton(onClick = { vm.loadMail("Sent") }) {
-                        Text(if (vm.mailFolder == "Sent") "▸ LETTERS SENT" else "LETTERS SENT")
+                        Text(if (vm.mailFolder == "Sent") "▸ Letters sent" else "Letters sent")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -2952,7 +2967,7 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (summary.seen) Starlight else GoldBright,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 summary.from,
                                 style = MaterialTheme.typography.bodySmall,
@@ -2960,7 +2975,7 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                             )
                             Text(
                                 mailDate(summary.dateUnix) +
-                                    if (summary.hasAttachment) " · a parcel rides with it" else "",
+                                    if (summary.hasAttachment) "· a parcel rides with it" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                             )
@@ -2974,7 +2989,7 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("WRITE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                Text("Write", style = MaterialTheme.typography.titleMedium, color = GoldPale)
                 Spacer(Modifier.height(8.dp))
                 var to by remember { mutableStateOf("") }
                 var subject by remember { mutableStateOf("") }
@@ -3003,7 +3018,7 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                             style = MaterialTheme.typography.bodySmall,
                             color = VioletPale,
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3054,7 +3069,7 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("SEND THE LETTER") }
+                ) { Text("Send the letter") }
             }
         }
         vm.mailNote?.let { note ->
@@ -3099,7 +3114,7 @@ private fun ButterflyListColumn(
             ) {
                 Text(
                     "${space.n} · ${space.name}" +
-                        (space.kitName?.let { " — hangs here: $it" } ?: ""),
+                        (space.kitName?.let { "— hangs here: $it" } ?: ""),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (space.pinned) GoldBright else GoldPale,
                 )

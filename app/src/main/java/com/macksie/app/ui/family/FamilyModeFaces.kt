@@ -73,7 +73,7 @@ fun FamilyTableFace() {
             style = MaterialTheme.typography.bodySmall,
             color = VioletPale,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             FamilyMode.TABLE_INTRO,
             style = MaterialTheme.typography.bodyMedium,
@@ -84,7 +84,7 @@ fun FamilyTableFace() {
             MacksieButton(
                 onClick = { open = true },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("THIS FEELS BAD") }
+            ) { Text("This feels bad") }
         } else {
             Text("What is it about?", style = MaterialTheme.typography.titleMedium, color = GoldBright)
             Spacer(Modifier.height(8.dp))
@@ -154,9 +154,9 @@ fun FamilyTableFace() {
                             )
                         }
                     },
-                ) { Text("SEND") }
+                ) { Text("Send") }
                 Spacer(Modifier.width(12.dp))
-                MacksieButton(onClick = { open = false }) { Text("NOT NOW") }
+                MacksieButton(onClick = { open = false }) { Text("Not now") }
             }
         }
         note?.let {
@@ -164,8 +164,8 @@ fun FamilyTableFace() {
             Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
         Spacer(Modifier.height(16.dp))
-        Text("MY REPORTS", style = MaterialTheme.typography.titleMedium, color = GoldPale)
-        Spacer(Modifier.height(6.dp))
+        Text("My reports", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Spacer(Modifier.height(8.dp))
         val mine = stones
         when {
             mine == null -> Text(
@@ -220,9 +220,9 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(accountName, style = MaterialTheme.typography.titleMedium, color = GoldBright)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         MacksieButton(onClick = onLists) { Text("MY LISTS") }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         MacksieButton(onClick = onNotifications) {
             Text(com.macksie.app.notifications.NotificationsWords.doorLabel(notificationsUnread))
         }
@@ -232,7 +232,7 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
             style = MaterialTheme.typography.bodySmall,
             color = VioletPale,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "This mark is yours. It stands on everything you make here.",
             style = MaterialTheme.typography.bodyMedium,
@@ -242,21 +242,21 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
             Spacer(Modifier.height(8.dp))
             Text(sentence, style = MaterialTheme.typography.bodyMedium, color = GoldPale)
         }
-        Spacer(Modifier.height(14.dp))
-        Text("YOUR THREE GIFTS", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Spacer(Modifier.height(16.dp))
+        Text("Your three gifts", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(4.dp))
         Text(
             "Your three gifts are the answers you gave at the door. Only your family can see them.",
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
-            "WHAT YOUR GROWN-UP CAN SEE",
+            "What your grown-up can see",
             style = MaterialTheme.typography.titleMedium,
             color = GoldPale,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Text(
                 FamilyMode.HONESTY_KID,
@@ -265,7 +265,7 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
             )
         }
         if (graduationStanding) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 "Your grown-up says you can stand on your own now. It waits on your word, here at MY FAMILY.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -280,7 +280,7 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
         // centre as on MY FAMILY (item (g)'s face): the same
         // road, the same YES.
         if (graduationStanding) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             MacksieButton(
                 onClick = {
                     scope.launch {
@@ -293,7 +293,7 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
                         )
                     }
                 },
-            ) { Text("YES, I AM READY") }
+            ) { Text("Yes, I am ready") }
         }
     }
 }
@@ -309,7 +309,7 @@ fun FamilyGiftsFace() {
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "Only your family can see them. There are no boards here, and no asking or giving with anyone outside your family.",
             style = MaterialTheme.typography.bodyMedium,
@@ -328,7 +328,7 @@ fun FamilyBookFace() {
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "No money stands in this Book, and no one is compared with anyone.",
             style = MaterialTheme.typography.bodyMedium,
@@ -361,7 +361,7 @@ fun FamilyShelfFace(
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "Nothing plays on its own. Every watch is a picking-up.",
             style = MaterialTheme.typography.bodyMedium,
@@ -371,7 +371,7 @@ fun FamilyShelfFace(
         Row {
             MacksieButton(onClick = onOpenLibrary) { Text("THE LIBRARY") }
             Spacer(Modifier.width(12.dp))
-            MacksieButton(onClick = onOpenPhotos) { Text("MY PICTURES") }
+            MacksieButton(onClick = onOpenPhotos) { Text("My pictures") }
         }
     }
 }
@@ -411,12 +411,12 @@ fun ParentDashboardSection(childName: String) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "THE DASHBOARD — $childName",
+            "The dashboard — $childName",
             style = MaterialTheme.typography.titleMedium,
             color = GoldBright,
         )
         note?.let {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
         val dash = dashboard
@@ -429,7 +429,7 @@ fun ParentDashboardSection(childName: String) {
             )
             return@Column
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Text(
                 FamilyMode.HONESTY_PARENT,
@@ -438,7 +438,7 @@ fun ParentDashboardSection(childName: String) {
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text("FRIENDS", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         if (dash.contacts.isEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -453,8 +453,8 @@ fun ParentDashboardSection(childName: String) {
             Column {
                 Text(contact.friend, style = MaterialTheme.typography.bodyLarge, color = GoldPale)
                 Text(
-                    "Approved by ${contact.approvedBy.joinToString(", ").ifBlank { "—" }}" +
-                        (contact.whenUnix?.let { " · ${plainDate(it)}" } ?: ""),
+                    "Approved by ${contact.approvedBy.joinToString(", ").ifBlank { "—"}}" +
+                        (contact.whenUnix?.let { "· ${plainDate(it)}" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
@@ -487,13 +487,13 @@ fun ParentDashboardSection(childName: String) {
                             reload()
                         }
                     },
-                ) { Text("END THE FRIENDSHIP WITH ${contact.friend.uppercase()}") }
-                Spacer(Modifier.height(6.dp))
+                ) { Text("End the friendship with ${contact.friend.uppercase()}") }
+                Spacer(Modifier.height(8.dp))
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-        Text("WAITING FOR YOUR WORD", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Spacer(Modifier.height(16.dp))
+        Text("Waiting for your word", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         if (dash.approvals.isEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -512,12 +512,12 @@ fun ParentDashboardSection(childName: String) {
                 )
                 Text(
                     "Asked by ${ask.requestedBy}" +
-                        " · this side: ${if (ask.a == childName) ask.aSide else ask.bSide}" +
-                        " · the other side: ${if (ask.a == childName) ask.bSide else ask.aSide}",
+                        "· this side: ${if (ask.a == childName) ask.aSide else ask.bSide}" +
+                        "· the other side: ${if (ask.a == childName) ask.bSide else ask.aSide}",
                     style = MaterialTheme.typography.bodySmall,
                     color = VioletPale,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Row {
                     MacksieButton(
                         onClick = {
@@ -529,7 +529,7 @@ fun ParentDashboardSection(childName: String) {
                                 reload()
                             }
                         },
-                    ) { Text("APPROVE") }
+                    ) { Text("Approve") }
                     Spacer(Modifier.width(12.dp))
                     MacksieButton(
                         onClick = {
@@ -541,13 +541,13 @@ fun ParentDashboardSection(childName: String) {
                                 reload()
                             }
                         },
-                    ) { Text("END") }
+                    ) { Text("End") }
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-        Text("REPORTS", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Spacer(Modifier.height(16.dp))
+        Text("Reports", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(4.dp))
         Text(
             "Made by $childName: ${dash.reportsMade.size} · About $childName: ${dash.reportsAbout.size}",
@@ -569,8 +569,8 @@ fun ParentDashboardSection(childName: String) {
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-        Text("THE DRAWER PINS", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Spacer(Modifier.height(16.dp))
+        Text("The drawer pins", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(4.dp))
         Text(
             "Pick which phone apps stand on $childName's butterfly. Spaces run 1 to 32; the centre (33) and Dù's post (22) never carry a pin.",
@@ -605,7 +605,7 @@ fun ParentDashboardSection(childName: String) {
                             reload()
                         }
                     },
-                ) { Text("REMOVE") }
+                ) { Text("Remove") }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -651,6 +651,6 @@ fun ParentDashboardSection(childName: String) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("SET THE PIN") }
+        ) { Text("Set the PIN") }
     }
 }

@@ -157,7 +157,7 @@ fun LocationScreen(onBack: () -> Unit) {
             tick++
         }
     }
-    @Suppress("UNUSED_EXPRESSION") tick
+    @Suppress("Unused_expression") tick
     val nowSeconds = System.currentTimeMillis() / 1000
 
     // --- the phone's leaves ---
@@ -199,7 +199,7 @@ fun LocationScreen(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             MacksieTextButton(onClick = onBack) {
-                Text("‹ THE BUTTERFLY", color = VioletPale)
+                Text("The Butterfly", color = VioletPale)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -320,14 +320,14 @@ fun LocationScreen(onBack: () -> Unit) {
                         runCatching { context.startActivity(intent) }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("OPEN SETTINGS") }
+                ) { Text("Open settings") }
             }
         }
 
         Spacer(Modifier.height(24.dp))
 
         // ---- who can see me ----
-        Text("WHO CAN SEE ME", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Text("Who can see me", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         val visibleTo = me?.visibleTo.orEmpty()
         if (visibleTo.isEmpty()) {
@@ -349,7 +349,7 @@ fun LocationScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(24.dp))
 
         // ---- my people ----
-        Text("MY PEOPLE", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+        Text("My people", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         if (vm.people.isEmpty()) {
             Text(
@@ -508,7 +508,7 @@ private fun PersonMap(
             Text(
                 distanceWords(
                     distanceMeters(own.lat, own.lon, selected.fix.lat, selected.fix.lon),
-                ) + " from you.",
+                ) + "from you.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Starlight,
             )
@@ -522,7 +522,7 @@ private fun PersonMap(
         }
         Spacer(Modifier.height(16.dp))
         MacksieSecondaryButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text("‹ MY PEOPLE")
+            Text("My people")
         }
     }
 }
