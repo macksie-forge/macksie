@@ -1,13 +1,23 @@
 /* ============================================================
    Macksie Design Tokens — canonical source of truth
-   Midnight Garden surfaces, the iris accent, and clear state colors
+   Professional system (website pro.css values): warm paper canvas,
+   the one teal accent, brass only for butterfly/Xu marks, clear state colors
    All surfaces (web, linux-app, OS) must import or copy these
    ============================================================ */
 
+/* Inter, self-hosted — the same inter-latin.woff2 the website serves,
+ * copied into src/assets so Vite bundles it for web and desktop alike. */
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
-  --m-violet: #9A7B24;   /* brass — tiny butterfly/Xu marks only */
-  --m-glow: 0 1px 2px rgba(20,30,25,.05);
+  --m-brass: #9A7B24;   /* brass — butterfly/Xu marks ONLY, never chrome or text */
 
   /* --- canvas --- */
   --m-black:         #FAFAF7;   /* base canvas, everywhere (run 14 light) */
@@ -17,7 +27,8 @@
 
   /* --- the iris accent (legacy token names retained for compatibility) --- */
   --m-gold:          #0F6657;   /* THE ACCENT — deep teal: borders, active states, primary actions */
-  --m-gold-bright:   #0B5546;   /* hover, pressed — the accent, darker */
+  --m-gold-bright:   #0B5448;   /* hover — the accent, darker */
+  --m-gold-pressed:  #094538;   /* pressed — the accent, darkest */
   --m-gold-dim:      #D8DED9;  /* hairline borders */
   --m-gold-mid:      #C6CFC8;  /* stronger borders (also the input border) */
 
@@ -30,6 +41,11 @@
   --m-cream:         #1D2521;   /* alias — same value, keep both names */
   --m-paper-ink:     #FFFFFF;   /* text rendered on accent surfaces */
   --m-muted:         #5C6862;   /* secondary labels, timestamps, metadata */
+  --m-placeholder:   #8A958D;   /* input placeholder text */
+  --m-input-line:    #C6CFC8;   /* input border */
+  --m-input-hover:   #9FAEA5;   /* input border on hover */
+  --m-disabled-fill: #E9EDEA;   /* disabled control fill */
+  --m-disabled-text: #7A857E;   /* disabled control text */
 
   /* --- state colors — always paired with text, never color-only --- */
   --m-green:         #1E7B34;   /* verified / healthy / online */
@@ -38,12 +54,12 @@
   --m-wax:           #B3261E;   /* deep danger / wax seal */
 
   /* --- typography --- */
-  /* Display face */
-  --m-serif: system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Mono: protocol data, addresses, timestamps, status labels, control labels */
+  /* Serif alias kept for compatibility — it IS the sans (no serif in chrome) */
+  --m-serif: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Mono: addresses, keys and code ONLY — never controls, headings or labels */
   --m-mono:  ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* Sans: conversational content, body copy */
-  --m-sans:  system-ui, -apple-system, "Segoe UI", ui-sans-serif, sans-serif;
+  /* Sans: everything else — body 15px, small text 13px, h1 24/600, h2/h3 16/600 */
+  --m-sans:  "Inter", system-ui, -apple-system, "Segoe UI", ui-sans-serif, sans-serif;
 
   /* --- geometry --- */
   --m-radius:        10px;       /* panels, cards (run 14) */
@@ -54,28 +70,7 @@
   --m-topbar-height: 64px;
   --m-dock-height:   66px;
 
-  /* --- Ward accents: all converged to the one iris (DESIGN.md, no rainbow-per-room) --- */
-  --m-accent-manor:     #0F6657;  /* violet */
-  --m-accent-plaza:     #0F6657;  /* green */
-  --m-accent-herald:    #0F6657;  /* ochre */
-  --m-accent-portrait:  #0F6657;  /* rose */
-  --m-accent-court:     #0F6657;  /* steel/lilac */
-  --m-accent-vault:     #0F6657;  /* blue */
-  --m-accent-sanctuary: #0F6657;  /* teal */
-  --m-accent-beacon:    #0F6657;  /* cyan */
-  --m-accent-harp:      #0F6657;  /* amber-brown */
-  --m-accent-ivy:       #0F6657;  /* forest */
-  --m-accent-treasury:  #0F6657;  /* gold */
-  --m-accent-patronage: #0F6657;  /* mauve */
-  --m-accent-faire:     #0F6657;  /* terracotta */
-  --m-accent-guild:     #0F6657;  /* teal */
-  --m-accent-melee:     #0F6657;  /* bronze */
-  --m-accent-sentinel:  #0F6657;  /* grey-blue */
-  --m-accent-chronicle: #0F6657;  /* sage */
-  --m-accent-forge:     #0F6657;  /* iron */
-
-  /* --- the wing gradient (DESIGN.md) --- */
-  --m-wing:          #9A7B24;   /* run 14: no gradients — the butterfly mark is flat brass */
+  /* --- Ward accents: collapsed to the one accent (run 17) — pages use var(--m-gold) --- */
 
   /* --- focus ring --- */
   --m-focus: 0 0 0 3px rgba(15, 102, 87, 0.22);
