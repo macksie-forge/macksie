@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -59,6 +60,8 @@ import com.macksie.app.table.courtLine
 import com.macksie.app.table.TableRepository
 import com.macksie.app.table.TableSnapshot
 import com.macksie.app.table.HuntRecord
+import com.macksie.app.table.DarkRoom
+import com.macksie.app.table.HttpTableRepository
 import com.macksie.app.table.TableAccounting
 import com.macksie.app.ui.theme.Brass
 import com.macksie.app.ui.theme.GlassVioletBottom
@@ -69,6 +72,7 @@ import com.macksie.app.ui.theme.IndigoDeep
 import com.macksie.app.ui.theme.InkOnGold
 import com.macksie.app.ui.theme.Starlight
 import com.macksie.app.ui.theme.Hairline
+import com.macksie.app.ui.theme.ErrorRed
 import com.macksie.app.ui.theme.VioletPale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -90,6 +94,28 @@ class RoundTableViewModel(private val table: TableRepository) : ViewModel() {
     val error: StateFlow<String?> = _error
     private val _huntRecords = MutableStateFlow<Map<Long, HuntRecord>>(emptyMap())
     val huntRecords: StateFlow<Map<Long, HuntRecord>> = _huntRecords
+
+    /** The Dark Side room (the Centre, run #10): null until
+     *  first read. A child's read fails with the Core's 404 —
+     *  the room that does not exist's own answer — and stands
+     *  here as standing "none", with the same words. */
+    private val _darkRoom = MutableStateFlow<DarkRoom?>(null)
+    val darkRoom: StateFlow<DarkRoom?> = _darkRoom
+    fun loadDarkRoom() {
+        viewModelScope.launch {
+            runCatching { table.darkRoom() }
+                .onSuccess { _darkRoom.value = it }
+                .onFailure { failure ->
+                    val code = (failure as? HttpTableRepository.HttpFailure)?.code
+                    _darkRoom.value = if (code == 404) {
+                        DarkRoom(standing = "none", line = "No room by that name.")
+                    } else {
+                        DarkRoom(standing = "dark", line = failure.message ?: "The room did not answer.")
+                    }
+                }
+        }
+    }
+    fun flagDark(itemId: Long) = act { table.flagDark(itemId); loadDarkRoom() }
 
     private fun act(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -192,6 +218,8 @@ fun RoundTableScreen(onBack: () -> Unit) {
     val snapshot by vm.snapshot.collectAsState()
     val errorLine by vm.error.collectAsState()
     val huntRecords by vm.huntRecords.collectAsState()
+    val darkRoom by vm.darkRoom.collectAsState()
+    LaunchedEffect(Unit) { vm.loadDarkRoom() }
 
     Column(
         modifier = Modifier
@@ -339,6 +367,39 @@ fun RoundTableScreen(onBack: () -> Unit) {
                 Text("ACCOUNTING", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 Spacer(Modifier.height(4.dp))
                 AccountingBlock(table.accounting)
+            }
+            item {
+                Spacer(Modifier.height(16.dp))
+                Text("THE DARK SIDE — THE CENTRE", style = MaterialTheme.typography.labelMedium, color = GoldPale)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Heaven and Hell: what the Table weighed here was lawful, but flagged — kept only behind the gate, marked red. What the law forbids is never sent here; it is removed.",
+                    style = MaterialTheme.typography.bodySmall, color = VioletPale,
+                )
+            }
+            val room = darkRoom
+            if (room == null) {
+                item { Text("The room is being read…", style = MaterialTheme.typography.bodyMedium, color = VioletPale) }
+            } else if (room.standing != "lit") {
+                item { Text(room.line, style = MaterialTheme.typography.bodyMedium, color = VioletPale) }
+            } else {
+                if (room.items.isEmpty()) {
+                    item { Text("Nothing stands in the dark. The gate has nothing to guard.", style = MaterialTheme.typography.bodyMedium, color = VioletPale) }
+                }
+                items(room.items, key = { "dark-" + it.id }) { item ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Hairline(); Spacer(Modifier.height(6.dp))
+                        if (item.markedRed) {
+                            Text("■ MARKED RED", style = MaterialTheme.typography.labelMedium, color = ErrorRed)
+                            Spacer(Modifier.height(2.dp))
+                        }
+                        Text("“${item.body}”", style = MaterialTheme.typography.bodyMedium, color = Starlight)
+                        Spacer(Modifier.height(2.dp))
+                        Text("Spoken by ${item.author} · cast by Case ${item.caseId}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedButton(onClick = { vm.flagDark(item.id) }) { Text("Flag — harassment is moderated even here") }
+                    }
+                }
             }
         }
     }
@@ -699,6 +760,14 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
                 }
             }, enabled = reason == null) { Text(if (case.isPhoto) "NO" else "Remove") }
         }
+        if (case.canCast) {
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = { vm.vote(case.id, "cast", reasonText, null) },
+                enabled = reason == null,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Cast to the Dark Side — lawful, but behind the gate") }
+        }
         if (photoReasonWarning) {
             Spacer(Modifier.height(8.dp))
             Text("Write the reason first — it becomes the kind words on the owner's card.", style = MaterialTheme.typography.bodySmall, color = GoldPale)
@@ -777,7 +846,7 @@ private fun AppealRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableVi
 @Composable
 private fun AccountingBlock(acc: TableAccounting) {
     Column {
-        Text("Cases opened: ${acc.casesOpened} · verdicts: ${acc.verdicts} (removed ${acc.removals}, kept ${acc.keeps}) · the Hunt has ridden ${acc.huntQuarantines + acc.huntEscalations} times · appeals: ${acc.appealsOpened} opened, ${acc.appealsRestored} restored, ${acc.appealsUpheld} upheld", style = MaterialTheme.typography.bodySmall, color = VioletPale)
+        Text("Cases opened: ${acc.casesOpened} · verdicts: ${acc.verdicts} (removed ${acc.removals}, kept ${acc.keeps}, cast ${acc.casts}) · the Hunt has ridden ${acc.huntQuarantines + acc.huntEscalations} times · appeals: ${acc.appealsOpened} opened, ${acc.appealsRestored} restored, ${acc.appealsUpheld} upheld", style = MaterialTheme.typography.bodySmall, color = VioletPale)
         if (acc.byGround.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text("Verdicts by ground: " + acc.byGround.entries.joinToString(", ") { "${groundPlain(it.key)} ${it.value}" }, style = MaterialTheme.typography.bodySmall, color = VioletPale)
@@ -793,6 +862,8 @@ private fun LedgerLine(entry: TableLedgerEntry) {
         "case_opened" -> "${entry.seq} · Case ${entry.caseId} opened · brought by ${entry.actor}"
         "verdict" -> buildString {
             append("${entry.seq} · $casePart — ${(entry.verdict ?: "decided").uppercase()}")
+            if (entry.verdict == "keep") append(" · weighed and cleared")
+            if (entry.verdict == "cast") append(" · cast to the Dark Side")
             if (entry.ground != null) append(" · ground: ${groundPlain(entry.ground)}")
             if (!entry.reason.isNullOrBlank()) append(" · “${entry.reason}”")
             if (entry.panel.isNotEmpty()) append(" · panel: ${entry.panel.joinToString(", ")}")
