@@ -19,6 +19,7 @@ import IvyPage from "./pages/IvyPage";
 import ForgePage from "./pages/ForgePage";
 import PatronagePage from "./pages/PatronagePage";
 import TreasuryPage from "./pages/TreasuryPage";
+import SavesPage from "./pages/SavesPage";
 import WardPage from "./pages/WardPage";
 import VaultPage from "./pages/VaultPage";
 import { WARDS } from "./data/wards";
@@ -197,6 +198,8 @@ export default function App() {
   if (path === "/forge") return <ForgePage />;
   if (path === "/patronage") return <PatronagePage />;
   if (path === "/treasury") return <TreasuryPage />;
+  if (path === "/saves") return <SavesPage />;
+  if (path === "/game-saves") return <SavesPage />;
   if (path === "/portrait") return <PortraitPage />;
   if (path === "/sanctuary") return <SanctuaryPage />;
   if (path === "/sentinel") return <SentinelPage />;

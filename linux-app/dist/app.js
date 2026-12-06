@@ -1200,6 +1200,120 @@ function playShelfSection(shelf) {
   </section>`;
 }
 
+/* ------------------------------------------------------------------ *
+ *  The Game saves section (run 15 lane B) — on the Play face,
+ *  beside the shelves. The pure shaping lives in faces.js; here
+ *  is state, rendering and binding, in the Phone section's idiom.
+ *  Restore asks first, in plain words; nothing here claims a
+ *  race works.
+ * ------------------------------------------------------------------ */
+
+let savesState = { games: null, status: null, backups: {}, multiplayer: null, loading: false, note: null, pendingRestore: null, pretendoDone: false };
+
+function renderSavesSection() {
+  let body = `<h2 class="section-title">${escapeHtml(FacesLib.SAVES_TITLE)}</h2><p>${escapeHtml(FacesLib.SAVES_INTRO)}</p>`;
+  if (!savesState.games) {
+    return `<div class="card" id="saves-section">${body}<p class="hint">${savesState.loading ? "Reading your game saves…" : "Your game saves have not loaded yet."}</p></div>`;
+  }
+  for (const game of savesState.games.games) {
+    const status = savesState.status ? savesState.status.byGame[game.id] : null;
+    body += `<h3>${escapeHtml(game.name)}</h3>`;
+    if (game.platform) body += `<p class="hint">${escapeHtml(game.platform)}</p>`;
+    body += `<p>${status && status.hasSave ? escapeHtml(status.words) : escapeHtml(FacesLib.savesNoSaveWords(game.name))}</p>`;
+    body += `<button class="btn primary" id="saves-sync" type="button">Sync now</button>`;
+    if (status && !status.cemuFound) {
+      body += `<p>${escapeHtml(FacesLib.SAVES_CEMU_NOT_FOUND)}</p>
+        <div class="form-row"><label for="saves-cemu-dir">Cemu data folder</label>
+        <input id="saves-cemu-dir" type="text" placeholder="The folder that holds your Cemu data" />
+        <p class="hint">Tell Macksie where Cemu keeps its data on this computer.</p></div>
+        <button class="btn" id="saves-local-save" type="button">Save</button>`;
+    }
+    body += `<h3>${escapeHtml(FacesLib.SAVES_BACKUPS_HEADING)}</h3>`;
+    const backups = savesState.backups[game.id] || [];
+    if (!backups.length) body += `<p class="hint">No older saves are kept yet.</p>`;
+    for (const backup of backups) {
+      body += `<p>${escapeHtml(backup.words)} <button class="btn" data-saves-restore="${escapeHtml(game.id)}|${escapeHtml(backup.id)}" type="button">Put this save back</button></p>`;
+    }
+  }
+  if (savesState.pendingRestore) {
+    body += `<div class="form-note"><p>${escapeHtml(FacesLib.SAVES_RESTORE_CONFIRM)}</p>
+      <button class="btn primary" id="saves-restore-confirm" type="button">Put this save back</button>
+      <button class="btn" id="saves-restore-cancel" type="button">Cancel</button></div>`;
+  }
+  const mp = savesState.multiplayer;
+  if (mp) {
+    body += `<h3>${escapeHtml(FacesLib.SAVES_MULTIPLAYER_HEADING)}</h3>
+      <p>${escapeHtml(FacesLib.SAVES_SPLIT_SCREEN)}</p>
+      <p>${escapeHtml(FacesLib.SAVES_PRETENDO_EXPLAINER)}</p>`;
+    if (savesState.pretendoDone) {
+      body += `<p>${escapeHtml(FacesLib.SAVES_PRETENDO_SELECTED)}</p>`;
+    } else {
+      body += `<p>${escapeHtml(mp.words)}</p>`;
+      if (mp.canSelectPretendo) body += `<button class="btn primary" id="saves-pretendo" type="button">Point Cemu at Pretendo</button>`;
+    }
+  }
+  return `<div class="card" id="saves-section">${body}${savesState.note ? `<div class="form-note">${escapeHtml(savesState.note)}</div>` : ""}</div>`;
+}
+
+async function loadSavesSection() {
+  if (savesState.loading) return;
+  savesState.loading = true;
+  try {
+    const faces = dp0Faces();
+    savesState.games = await faces.savesGames();
+    savesState.status = await faces.savesStatus();
+    savesState.backups = {};
+    for (const game of savesState.games.games) {
+      savesState.backups[game.id] = (await faces.savesBackups(game.id)).backups;
+    }
+    savesState.multiplayer = await faces.savesMultiplayer();
+  } catch (error) {
+    savesState.note = "Game saves could not be read just now. Check your connection and try again.";
+  }
+  savesState.loading = false;
+  refreshPlay();
+}
+
+function bindSavesSection() {
+  if (savesState.games === null && !savesState.loading) loadSavesSection();
+  const rerender = () => refreshPlay();
+  document.getElementById("saves-sync")?.addEventListener("click", async () => {
+    const answer = await dp0Faces().savesSyncNow().catch(() => null);
+    if (answer && answer.note) savesState.note = answer.note;
+    savesState.games = null; loadSavesSection();
+  });
+  document.querySelectorAll("[data-saves-restore]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const [gameId, backupId] = button.getAttribute("data-saves-restore").split("|");
+      savesState.pendingRestore = { gameId, backupId };
+      rerender();
+    });
+  });
+  document.getElementById("saves-restore-confirm")?.addEventListener("click", async () => {
+    const pending = savesState.pendingRestore;
+    savesState.pendingRestore = null;
+    if (pending) {
+      await dp0Faces().savesRestore(pending.gameId, pending.backupId);
+      savesState.note = FacesLib.SAVES_RESTORED;
+    }
+    savesState.games = null; loadSavesSection();
+  });
+  document.getElementById("saves-restore-cancel")?.addEventListener("click", () => {
+    savesState.pendingRestore = null; rerender();
+  });
+  document.getElementById("saves-pretendo")?.addEventListener("click", async () => {
+    savesState.multiplayer = await dp0Faces().savesSelectPretendo();
+    savesState.pretendoDone = true;
+    rerender();
+  });
+  document.getElementById("saves-local-save")?.addEventListener("click", async () => {
+    const dir = document.getElementById("saves-cemu-dir")?.value || "";
+    if (!dir.trim()) { savesState.note = "Type the Cemu data folder first."; rerender(); return; }
+    await dp0Faces().savesLocalSetup(dir);
+    savesState.games = null; loadSavesSection();
+  });
+}
+
 function renderPlayHome() {
   const kartEntry = findKartEntry();
   const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>The kingdom's own kart game — a citizen of this room. Host a race night, join one, and read the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
@@ -1216,6 +1330,7 @@ function renderPlayHome() {
     <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
     <div id="play-search-results"></div>
     ${renderPlayUploadCard()}
+    ${renderSavesSection()}
     ${kartCard}
     <div id="play-shelves">${shelvesHtml}</div>`;
 }
@@ -1767,6 +1882,7 @@ function bindPlay(route) {
   hydratePlayMedia();
   if (route === "games") {
     bindPlayUpload();
+    bindSavesSection();
     document.getElementById("play-search")?.addEventListener("input", renderPlaySearchResults);
     if (!playState.systems && !playState.loading) playLoadLibrary();
     else if (playState.systems) renderPlaySearchResults();
