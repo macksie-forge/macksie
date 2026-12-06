@@ -70,6 +70,7 @@ pub mod ledger;
 pub mod family;
 pub mod planner;
 pub mod contacts;
+pub mod saves;
 pub mod notifications;
 pub mod benevolence;
 pub mod places;

@@ -45,6 +45,7 @@ pub mod friends;
 pub mod kid_reports;
 pub mod planner;
 pub mod contacts;
+pub mod saves;
 pub mod benevolence;
 pub mod split;
 pub mod places;
