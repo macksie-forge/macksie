@@ -76,13 +76,14 @@ function EmailSignup({ source }) {
 
   return (
     <form className="signup-form" onSubmit={handleSubmit}>
+      <label htmlFor="early-access-email">Email address</label>
       <input
+        id="early-access-email"
         type="email"
         required
         placeholder="you@example.com"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
-        aria-label="Email address"
       />
       <button className="button primary-button" type="submit" disabled={state.status === "sending"}>
         {state.status === "sending" ? "Signing you up…" : "Get early access"}
