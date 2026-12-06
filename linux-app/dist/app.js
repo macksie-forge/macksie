@@ -1005,8 +1005,10 @@ function bindButterflyHome() {
 function renderWardFrame(slug) {
   const ward = wardEntry(slug);
   const name = ward ? ward[1] : slug;
+  const what = ward ? ward[2] : "This room stands inside the Macksie shell.";
   return `<header class="module-head"><div><span class="eyebrow">A ROOM INSIDE THE SHELL</span><h1 class="page-title">${escapeHtml(name)}</h1>
-    <p class="page-sub">This room stands inside the Macksie shell. The window controls at the top — MINIMIZE, FULLSCREEN, CLOSE, EXIT — always work, and Xu, the butterfly at the top left, always takes you home.</p></div></header>
+    <p class="page-sub">${escapeHtml(what)}</p>
+    <p class="hint">This room stands inside the Macksie shell. The window controls at the top — MINIMIZE, FULLSCREEN, CLOSE, EXIT — always work, and Xu, the butterfly at the top left, always takes you home.</p></div></header>
     ${renderCoreBanner()}
     <iframe class="ward-frame" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}"></iframe>`;
 }

@@ -97,6 +97,13 @@ test("the framed wards are one named list — and the shell frames them, never s
   assert.match(app, /renderWardFrame/, "the framed-ward face stands in the shell");
   assert.match(app, /class="ward-frame"/, "the room stands in a frame inside the page");
 });
+test("a framed ward's header says what the room does, in one plain sentence", () => {
+  const app = read("../dist/app.js");
+  const frame = app.slice(app.indexOf("function renderWardFrame"), app.indexOf("function standSpaceDetail"));
+  assert.match(frame, /page-sub">\$\{escapeHtml\(what\)\}/, "the frame's top line is the room's own one-sentence account of itself");
+  assert.match(frame, /ward \? ward\[2\]/, "that sentence comes from the ward's own table entry, not a generic shell note");
+  assert.match(frame, /always takes you home/, "the shell note (window controls, Xu home) still stands, demoted to a hint");
+});
 
 test("the home renders the lattice, not only the card grid", () => {
   const app = read("../dist/app.js");
