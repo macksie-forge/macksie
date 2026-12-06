@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+        name="description"
+        content="Plaza — Macksie's public forum, where every Topic answers to its own founder, not one central crown."
+    >
+
+    <title>Plaza — Maxwell's Macksie</title>
+
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/assets/wards-data.js" defer></script>
+    <script src="/assets/chrome.js" defer></script>
+    <script src="/site.js" defer></script>
+</head>
+
+<body data-module="plaza">
+    <div id="site-chrome-top"></div>
+
+    <main class="page-shell module-page">
+        <section class="module-hero">
+            <div>
+                <p class="eyebrow">WARD</p>
+                <h1>PLAZA</h1>
+                <p>The public forum, ruled by no one crown.</p>
+            </div>
+
+            <div class="module-status-badge status-live">
+                <span>STATUS</span>
+                <strong>LIVE</strong>
+                <small>open for business</small>
+            </div>
+        </section>
+
+        <div class="module-body">
+            <div>
+                <section class="myspace-box">
+                    <h2>What Plaza Is</h2>
+
+                    <article class="blurb">
+                        <p>
+                            A public square, built into every Macksie
+                            profile. Today it's one shared wall — post
+                            something, and anyone can read it. Eventually,
+                            anyone will be able to start their own Topic and
+                            set the rules for it, instead of one central
+                            admin moderating everything.
+                        </p>
+                    </article>
+
+                    <article class="blurb">
+                        <h3>On the troll score</h3>
+                        <p>
+                            Every account is meant to carry a public
+                            <strong>troll score</strong> — a distinct
+                            "this is trolling" flag, separate from a normal
+                            downvote, tracked for fun rather than punishment.
+                            Not yet built, but part of the plan.
+                        </p>
+                    </article>
+                </section>
+
+                <section class="myspace-box" id="blog">
+                    <h2>The Wall</h2>
+
+                    <div id="login-box" class="login-box">
+                        <input
+                            id="login-password"
+                            type="password"
+                            placeholder="Password"
+                            autocomplete="current-password"
+                        >
+                        <button
+                            type="button"
+                            id="login-button"
+                            class="win98-button"
+                        >
+                            LOG IN TO POST
+                        </button>
+                        <span id="login-message" class="form-message"></span>
+                    </div>
+
+                    <div id="compose-box" class="compose-box" hidden>
+                        <textarea
+                            id="compose-body"
+                            placeholder="Speak your mind..."
+                            maxlength="5000"
+                        ></textarea>
+                        <div class="actions">
+                            <button
+                                type="button"
+                                id="compose-submit"
+                                class="win98-button"
+                            >
+                                POST TO THE PLAZA
+                            </button>
+                            <button
+                                type="button"
+                                id="logout-button"
+                                class="win98-button"
+                            >
+                                LOG OUT
+                            </button>
+                        </div>
+                        <span id="compose-message" class="form-message"></span>
+                    </div>
+
+                    <div id="wall-feed" class="wall-feed">
+                        <p class="wall-empty">Loading the Plaza…</p>
+                    </div>
+                </section>
+            </div>
+
+            <aside>
+                <section class="myspace-box">
+                    <h2>Get Notified</h2>
+                    <article class="blurb">
+                        <p>
+                            Signups aren't live yet. Leave your email and
+                            we'll let you know when they open.
+                        </p>
+                    </article>
+                    <div class="compose-box" id="signup-form">
+                        <input
+                            id="signup-email"
+                            type="email"
+                            placeholder="you@email.com"
+                            autocomplete="email"
+                        >
+                        <div class="actions">
+                            <button
+                                type="button"
+                                id="signup-button"
+                                class="win98-button"
+                            >
+                                NOTIFY ME
+                            </button>
+                        </div>
+                        <span id="signup-message" class="form-message"></span>
+                    </div>
+                </section>
+
+                <section class="myspace-box">
+                    <h2>More Wards</h2>
+                    <div class="related-modules" id="related-modules"></div>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <div id="site-chrome-footer"></div>
+
+    <script src="/assets/related-wards.js" defer></script>
+</body>
+</html>

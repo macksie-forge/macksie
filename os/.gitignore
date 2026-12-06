@@ -1,0 +1,6 @@
+# images
+# Build artifacts (qcow2, ISO, staged payloads, acceptance keys). Never commit.
+images/
+*.qcow2
+*.iso
+payload.tar.gz

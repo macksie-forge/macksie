@@ -1,0 +1,29 @@
+{
+  "plugins":[
+    {
+      "id":"website",
+      "name":"Website Monitor",
+      "enabled":true
+    },
+    {
+      "id":"brain",
+      "name":"Project Brain",
+      "enabled":true
+    },
+    {
+      "id":"ai",
+      "name":"Local AI",
+      "enabled":true
+    },
+    {
+      "id":"git",
+      "name":"Git Integration",
+      "enabled":true
+    },
+    {
+      "id":"dashboard",
+      "name":"Dashboard",
+      "enabled":true
+    }
+  ]
+}

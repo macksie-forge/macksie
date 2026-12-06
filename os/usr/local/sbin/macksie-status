@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+#
+# macksie-status — honest node status for Macksie OS.
+#
+# Reports exactly what Core reports: identity, health, mesh peers, sanctuary
+# redundancy, and the update slot state. No field here is ever fabricated —
+# if a check failed the field says so. Used by the recovery screen, the
+# dashboard launcher, and the acceptance suite.
+set -euo pipefail
+
+CORE_URL="${CORE_URL:-http://127.0.0.1:7331}"
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+
+curl_json() {
+    curl -fsS --max-time 5 "$CORE_URL$1" 2>/dev/null || echo '{"error":"unreachable"}'
+}
+
+identity="$(curl_json /api/v1/identity)"
+health="$(curl_json /api/v1/health)"
+sanctuary="$(curl_json /api/v1/sanctuary/status)"
+mesh="$(curl_json /api/v1/mesh/peers)"
+delivery="$(curl_json /api/v1/kin/delivery-status 2>/dev/null || echo '{"error":"unavailable"}')"
+
+os_version="$(cat /etc/macksie/version 2>/dev/null || echo unknown)"
+active_slot="$(cat "$DATA_DIR/current-version" 2>/dev/null || echo "$os_version")"
+last_update="$(cat "$DATA_DIR/last-update.json" 2>/dev/null || echo '{}')"
+core_service="$(systemctl is-active macksie-core 2>/dev/null || echo unknown)"
+firstboot="not-done"
+[ -f "$DATA_DIR/firstboot-done" ] && firstboot="done"
+
+jq -n \
+    --argjson identity "$identity" \
+    --argjson health "$health" \
+    --argjson sanctuary "$sanctuary" \
+    --argjson mesh "$mesh" \
+    --argjson delivery "$delivery" \
+    --argjson last_update "$last_update" \
+    --arg os_version "$os_version" \
+    --arg active_slot "$active_slot" \
+    --arg core_service "$core_service" \
+    --arg firstboot "$firstboot" \
+    '{
+      os_version: $os_version,
+      active_slot: $active_slot,
+      firstboot: $firstboot,
+      core_service: $core_service,
+      identity: $identity,
+      health: $health,
+      sanctuary: $sanctuary,
+      mesh_peers: $mesh,
+      kin_delivery: $delivery,
+      last_update: $last_update
+    }'

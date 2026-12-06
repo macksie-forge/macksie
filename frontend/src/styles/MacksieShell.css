@@ -1,0 +1,515 @@
+/* ============================================================
+   MacksieShell — persistent chrome styles
+   Tokens come from tokens.css (must be loaded first)
+   Visual contract: docs/MACKSIE_FINAL_VISION_V1.md
+   ============================================================ */
+
+/* ──────────────────────────────────────────────────────────
+   Root shell grid
+   Desktop: [204px rail] [flex workspace]
+   Mobile:  single column + fixed bottom dock
+   ────────────────────────────────────────────────────────── */
+
+.m-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: var(--m-rail-width) minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  color: var(--m-parchment);
+  background: var(--m-black);
+  font-family: var(--m-mono);
+  position: relative;
+}
+
+/* Subtle grid-line texture — CRT phosphor feel */
+.m-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.27;
+  background-image:
+    linear-gradient(rgba(183, 156, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(183, 156, 255, 0.025) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Left Ward rail
+   ────────────────────────────────────────────────────────── */
+
+.m-shell-rail {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--m-gold-dim);
+  background: rgba(14, 18, 32, 0.97);
+  overflow: hidden;
+}
+
+/* Wordmark / logo row */
+.m-wordmark {
+  flex: none;
+  min-height: var(--m-topbar-height);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--m-gold-dim);
+  color: var(--m-gold);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.m-wordmark:hover {
+  color: var(--m-gold-bright);
+}
+
+.m-wordmark-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.m-wordmark strong {
+  font: 900 0.78rem / 1 var(--m-sans);
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+}
+
+.m-wordmark small {
+  margin-top: 4px;
+  color: var(--m-muted);
+  font: 400 0.42rem / 1 var(--m-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Crest SVG in the rail */
+.m-crest {
+  flex: none;
+}
+
+/* Ward nav list */
+.m-shell-rail nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 7px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--m-gold-mid) transparent;
+}
+
+.m-shell-rail nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--m-radius);
+  color: var(--m-muted);
+  text-decoration: none;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.m-shell-rail nav a > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--m-gold);
+  opacity: 0.7;
+  transition: opacity 0.12s;
+}
+
+.m-shell-rail nav a > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Ward name — serif per spec */
+.m-shell-rail nav strong {
+  font: 700 0.67rem / 1.1 var(--m-serif);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Status badge — monospace per spec */
+.m-shell-rail nav small {
+  margin-top: 3px;
+  color: var(--m-muted);
+  font: 400 0.42rem / 1 var(--m-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Hover / active state */
+.m-shell-rail nav a:hover,
+.m-shell-rail nav a.active {
+  color: var(--m-ink);
+  border-color: var(--m-gold-mid);
+  background: linear-gradient(110deg, var(--m-gold-bright), var(--m-gold));
+  box-shadow: 0 0 20px rgba(183, 156, 255, 0.12);
+}
+
+.m-shell-rail nav a:hover > svg,
+.m-shell-rail nav a.active > svg {
+  color: #17102B;
+  opacity: 1;
+}
+
+.m-shell-rail nav a:hover small,
+.m-shell-rail nav a.active small {
+  color: #17102B;
+}
+
+/* Manage / All Wards link at rail bottom */
+.m-manage-link {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--m-gold-dim);
+  color: var(--m-muted);
+  font: 400 0.55rem / 1 var(--m-mono);
+  letter-spacing: 0.10em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: color 0.12s;
+}
+
+.m-manage-link:hover {
+  color: var(--m-gold);
+}
+
+.m-manage-link > svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Shell workspace (right of rail)
+   ────────────────────────────────────────────────────────── */
+
+.m-shell-workspace {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Topbar
+   ────────────────────────────────────────────────────────── */
+
+.m-shell-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--m-topbar-height);
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  border-bottom: 1px solid var(--m-gold-dim);
+  background: rgba(14, 18, 32, 0.94);
+  backdrop-filter: blur(12px);
+  font: 400 0.56rem / 1 var(--m-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Node identity chip */
+.m-node {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--m-muted);
+}
+
+.m-node strong {
+  color: var(--m-parchment);
+  font-weight: 700;
+}
+
+/* Connection state — dot + text, color never alone */
+.m-connection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--m-red);
+}
+
+.m-connection i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.m-connection.online {
+  color: var(--m-green);
+}
+
+.m-connection.online i {
+  box-shadow: 0 0 8px currentColor;
+}
+
+/* Action strip */
+.m-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.m-peer-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 9px;
+  color: var(--m-muted);
+  border: 1px solid transparent;
+}
+
+.m-peer-count > svg {
+  width: 13px;
+  height: 13px;
+}
+
+.m-top-actions button,
+.m-top-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--m-radius);
+  color: var(--m-muted);
+  background: transparent;
+  text-decoration: none;
+  transition: border-color 0.12s, color 0.12s;
+  cursor: pointer;
+}
+
+.m-top-actions button:hover,
+.m-top-actions a:hover {
+  border-color: var(--m-gold-dim);
+  color: var(--m-gold);
+}
+
+.m-top-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.m-top-actions button:disabled:hover {
+  border-color: transparent;
+  color: var(--m-muted);
+}
+
+/* Mobile-only elements — hidden on desktop */
+.m-mobile-back,
+.m-mobile-title {
+  display: none;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Offline banner — rendered when online === false
+   Never hidden; shown below topbar, above content
+   ────────────────────────────────────────────────────────── */
+
+.m-offline-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid rgba(255, 138, 147, 0.4);
+  background: rgba(255, 138, 147, 0.12);
+  color: var(--m-red);
+  font: 400 0.6rem / 1.5 var(--m-mono);
+  letter-spacing: 0.06em;
+}
+
+.m-offline-banner > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.m-offline-banner strong {
+  font-weight: 700;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Shell content area
+   ────────────────────────────────────────────────────────── */
+
+.m-shell-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Ward accent colors — applied to .m-shell via .ward-<slug>
+   Affects rail hover and subtle Ward identity signals
+   Gold is still the primary action color; these are subordinate
+   ────────────────────────────────────────────────────────── */
+
+.ward-manor     { --m-ward-accent: var(--m-accent-manor); }
+.ward-plaza     { --m-ward-accent: var(--m-accent-plaza); }
+.ward-herald    { --m-ward-accent: var(--m-accent-herald); }
+.ward-portrait  { --m-ward-accent: var(--m-accent-portrait); }
+.ward-court     { --m-ward-accent: var(--m-accent-court); }
+.ward-vault     { --m-ward-accent: var(--m-accent-vault); }
+.ward-sanctuary { --m-ward-accent: var(--m-accent-sanctuary); }
+.ward-beacon    { --m-ward-accent: var(--m-accent-beacon); }
+.ward-harp      { --m-ward-accent: var(--m-accent-harp); }
+.ward-ivy       { --m-ward-accent: var(--m-accent-ivy); }
+.ward-treasury  { --m-ward-accent: var(--m-accent-treasury); }
+.ward-patronage { --m-ward-accent: var(--m-accent-patronage); }
+.ward-faire     { --m-ward-accent: var(--m-accent-faire); }
+.ward-guild     { --m-ward-accent: var(--m-accent-guild); }
+.ward-melee     { --m-ward-accent: var(--m-accent-melee); }
+.ward-sentinel  { --m-ward-accent: var(--m-accent-sentinel); }
+.ward-chronicle { --m-ward-accent: var(--m-accent-chronicle); }
+.ward-forge     { --m-ward-accent: var(--m-accent-forge); }
+
+/* ──────────────────────────────────────────────────────────
+   Mobile dock — five destinations, fixed at bottom
+   Shown only when viewport < 900 px
+   ────────────────────────────────────────────────────────── */
+
+.m-mobile-dock {
+  display: none;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Responsive breakpoints
+   ────────────────────────────────────────────────────────── */
+
+/* Tablet / phone — hide rail, show dock */
+@media (max-width: 899px) {
+  .m-shell {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--m-dock-height);
+  }
+
+  .m-shell-rail {
+    display: none;
+  }
+
+  /* Topbar adjustments */
+  .m-shell-topbar {
+    height: 56px;
+    padding: 0 12px;
+    gap: 10px;
+  }
+
+  .m-mobile-back {
+    display: flex;
+    align-items: center;
+    color: var(--m-gold);
+    text-decoration: none;
+    flex: none;
+  }
+
+  .m-node,
+  .m-connection,
+  .m-peer-count {
+    display: none;
+  }
+
+  .m-mobile-title {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--m-gold);
+    font: 800 0.64rem / 1 var(--m-sans);
+    letter-spacing: 0.10em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .m-top-actions {
+    margin-left: auto;
+  }
+
+  /* Five-destination dock */
+  .m-mobile-dock {
+    position: fixed;
+    z-index: 10;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--m-dock-height);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--m-gold-dim);
+    background: rgba(14, 18, 32, 0.98);
+  }
+
+  .m-mobile-dock a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--m-muted);
+    font: 400 0.42rem / 1 var(--m-mono);
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.12s;
+  }
+
+  .m-mobile-dock a > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .m-mobile-dock a.active {
+    color: var(--m-gold);
+  }
+
+  /* Centre crest destination */
+  .m-mobile-dock a.mark {
+    position: relative;
+  }
+
+  .m-mobile-dock a.mark .m-crest {
+    filter: drop-shadow(0 0 6px rgba(183, 156, 255, 0.35));
+  }
+
+  .m-offline-banner {
+    padding: 8px 12px;
+    font-size: 0.52rem;
+  }
+}
+
+/* Small phone — trim further */
+@media (max-width: 519px) {
+  .m-shell-topbar {
+    padding: 0 8px;
+    gap: 6px;
+  }
+}

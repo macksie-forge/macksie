@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+#
+# macksie-ensure-state — pre-start state guard for the hardened Core service.
+#
+# Runs as the `macksie` user before Core starts (ExecStartPre). Makes sure
+# the state tree exists with 0700 permissions so the Core never has to create
+# world-readable directories, and records where the slot symlink points so
+# macksie-update/macksie-status can report honest current/rolled-back state.
+set -euo pipefail
+
+STATE_DIR="${STATE_DIR:-/home/macksie/.config/macksie}"
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+
+for dir in "$STATE_DIR" "$DATA_DIR" "$DATA_DIR/backups" "$DATA_DIR/updates" "$DATA_DIR/slots" "$DATA_DIR/credentials"; do
+    mkdir -p "$dir"
+    chmod 0700 "$dir"
+done
+
+KEY_CREDENTIAL="$DATA_DIR/credentials/key-passphrase"
+if [ ! -s "$KEY_CREDENTIAL" ]; then
+    credential_tmp="$DATA_DIR/credentials/.key-passphrase.$$"
+    cleanup_credential() { rm -f "$credential_tmp"; }
+    trap cleanup_credential EXIT
+    umask 077
+    openssl rand -base64 48 > "$credential_tmp"
+    chmod 0600 "$credential_tmp"
+    mv "$credential_tmp" "$KEY_CREDENTIAL"
+    trap - EXIT
+fi
+
+# Every installed node owns distinct TLS material. The image contains only
+# the path configuration; this pre-start guard creates the certificate and
+# private key on the installed machine, never in the distributable image.
+# A temporary pair is generated together and then renamed so Core cannot see
+# a half-written or mismatched certificate/key pair after an interrupted boot.
+TLS_DIR="$STATE_DIR/tls"
+TLS_CERT="$TLS_DIR/cert.pem"
+TLS_KEY="$TLS_DIR/key.pem"
+mkdir -p "$TLS_DIR"
+chmod 0700 "$TLS_DIR"
+if [ ! -s "$TLS_CERT" ] || [ ! -s "$TLS_KEY" ]; then
+    rm -f "$TLS_CERT" "$TLS_KEY"
+    cert_tmp="$TLS_DIR/.cert.pem.$$"
+    key_tmp="$TLS_DIR/.key.pem.$$"
+    cleanup_tls() { rm -f "$cert_tmp" "$key_tmp"; }
+    trap cleanup_tls EXIT
+    umask 077
+    openssl req -x509 -newkey ed25519 -nodes -days 825 \
+        -subj "/CN=macksie.local" \
+        -addext "subjectAltName=DNS:macksie.local,DNS:localhost,IP:127.0.0.1" \
+        -keyout "$key_tmp" -out "$cert_tmp" >/dev/null 2>&1
+    chmod 0600 "$key_tmp" "$cert_tmp"
+    mv "$key_tmp" "$TLS_KEY"
+    mv "$cert_tmp" "$TLS_CERT"
+    trap - EXIT
+fi
+
+# If a slot was activated via a systemd drop-in, record it (best effort;
+# this is only a status marker, not a trust boundary).
+if [ -f /etc/systemd/system/macksie-core.service.d/slot.conf ]; then
+    slot="$(sed -n 's#.*ExecStart=##p' /etc/systemd/system/macksie-core.service.d/slot.conf 2>/dev/null | head -1)"
+    [ -n "$slot" ] && printf '%s\n' "$slot" > "$DATA_DIR/active-slot"
+fi
+
+exit 0

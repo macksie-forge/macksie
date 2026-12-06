@@ -1,0 +1,13 @@
+# Macksie Recovery — boot-time system recovery target.
+#
+# Boot with `systemd.unit=macksie-recovery.target` (or pick the recovery
+# entry in the grub menu) to land in the recovery screen instead of the
+# launcher session. The launcher also exposes an explicit escape into this
+# screen via `sudo macksie-recovery`.
+[Unit]
+Description=Macksie System Recovery
+Requires=macksie-recovery.service
+After=systemd-remount-fs.service
+
+[Install]
+WantedBy=sysinit.target

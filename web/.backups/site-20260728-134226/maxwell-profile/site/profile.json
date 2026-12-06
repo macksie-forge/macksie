@@ -1,0 +1,53 @@
+{
+  "name": "Maxwell",
+  "handle": "maxwell.macksie.com",
+  "status": "NODE ONLINE",
+  "mood": "building the internet again",
+  "location": "Florida, USA",
+  "tagline": "My profile. My server. My corner of the internet.",
+  "about": "I am building Macksie: an open-source, self-hosted personal internet where people own their identity, files, communication, media and digital life.",
+  "mission": "Bring the fun and personality of the old web back—with modern privacy, creator ownership, direct payments and no corporate landlord.",
+  "email": "maxwell@macksie.com",
+  "modules": [
+    {
+      "name": "Com",
+      "description": "Messages, calls, groups and private communication.",
+      "status": "BUILDING"
+    },
+    {
+      "name": "Files",
+      "description": "Your cloud, documents, photos and backups.",
+      "status": "PLANNED"
+    },
+    {
+      "name": "Music",
+      "description": "Creator-owned music, feeds and direct Lightning support.",
+      "status": "PLANNED"
+    },
+    {
+      "name": "Video",
+      "description": "Creator-owned video without surrendering the original.",
+      "status": "PLANNED"
+    },
+    {
+      "name": "Arcade",
+      "description": "Games, servers, emulators and automatic netplay.",
+      "status": "PLANNED"
+    },
+    {
+      "name": "Software",
+      "description": "Open-source discovery, publishing and funding.",
+      "status": "PLANNED"
+    },
+    {
+      "name": "Pay",
+      "description": "Direct noncustodial Lightning payments and splits.",
+      "status": "PLANNED"
+    },
+    {
+      "name": "Relay",
+      "description": "Resilient offline and emergency communication.",
+      "status": "FUTURE"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+[package]
+name = "macksie-core"
+version = "0.0.1"
+edition = "2024"
+
+[dependencies]
+macksie-node-api = { path = "../macksie-node-api" }
+axum = "0.8.9"
+base64 = "0.23.0"
+ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
+x25519-dalek = { version = "2.0.1", features = ["getrandom"] }
+getrandom = { version = "0.4.3", features = ["sys_rng"] }
+hyper = "1.8.1"
+hyper-util = { version = "0.1.20", features = ["server-auto", "service", "tokio"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls", "stream"] }
+rustls = "0.23.42"
+rustls-native-certs = "0.8.4"
+rustls-pki-types = { version = "1.15.1", features = ["std"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+flate2 = "1.1"
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "time", "sync", "signal", "io-util", "fs"] }
+tokio-util = { version = "0.7", features = ["io"] }
+futures-util = "0.3"
+tokio-rustls = "0.26.4"
+uuid = { version = "1.24.0", features = ["v4", "serde"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+blake3 = "1.8.2"
+sha2 = "0.11.0"
+hmac = "0.12"
+sha1 = "0.10"
+ring = "0.17.14"
+aes-gcm = "0.10.3"
+argon2 = "0.5.3"
+zeroize = "1.9.0"
+socket2 = { version = "0.6.5", features = ["all"] }
+thiserror = "2.0.19"
+async-trait = "0.1.91"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+flate2 = "1.1"
+tower = { version = "0.5", features = ["util"] }

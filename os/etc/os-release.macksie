@@ -1,0 +1,11 @@
+NAME="Macksie OS"
+ID=macksie-os
+ID_LIKE=fedora
+VARIANT_ID=macksie-os
+VERSION="0.1.0"
+PRETTY_NAME="Macksie OS 0.1.0"
+ANSI_COLOR="1;34"
+# This is a FRAGMENT describing the Macksie appliance layer on top of the
+# Fedora base. It deliberately does NOT replace /etc/os-release (Fedora's
+# ID=fedora stays authoritative for rpm/dnf); readers should consult both.
+HOME_URL="https://macksie.com"

@@ -1,0 +1,8 @@
+{
+  "devDependencies": {
+    "wrangler": "^4.86.0"
+  },
+  "scripts": {
+    "build": "node scripts/build-static-site.mjs"
+  }
+}

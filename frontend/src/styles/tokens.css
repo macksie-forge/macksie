@@ -1,0 +1,172 @@
+/* ============================================================
+   Macksie Design Tokens — canonical source of truth
+   Midnight Garden surfaces, the iris accent, and clear state colors
+   All surfaces (web, linux-app, OS) must import or copy these
+   ============================================================ */
+
+:root {
+  color-scheme: dark;
+  --m-violet: #B79CFF;
+  --m-glow: 0 18px 50px rgba(0,0,0,.28);
+
+  /* --- canvas --- */
+  --m-black:         #0E1220;   /* base canvas, everywhere */
+  --m-ink:           #171D30;   /* deepest ink (text on light) */
+  --m-panel:         #171D30;   /* raised cards, rail, topbar */
+  --m-panel-raised:  #1F2740;   /* double-raised panels */
+
+  /* --- the iris accent (legacy token names retained for compatibility) --- */
+  --m-gold:          #B79CFF;   /* borders, active states, primary actions */
+  --m-gold-bright:   #E4D9FF;   /* hover, focus ring, pressed */
+  --m-gold-dim:      rgba(183, 156, 255, 0.19);  /* hairline borders */
+  --m-gold-mid:      rgba(183, 156, 255, 0.52);  /* stronger borders */
+
+  /* --- aliases kept for CSS var compatibility --- */
+  --m-line:          var(--m-gold-dim);
+  --m-line-strong:   var(--m-gold-mid);
+
+  /* --- text --- */
+  --m-parchment:     #F7F5FF;   /* primary body text */
+  --m-cream:         #F7F5FF;   /* alias — same value, keep both names */
+  --m-paper-ink:     #17102B;   /* text rendered on parchment surfaces */
+  --m-muted:         #B9BED6;   /* secondary labels, timestamps, metadata */
+
+  /* --- state colors — always paired with text, never color-only --- */
+  --m-green:         #68d477;   /* verified / healthy / online */
+  --m-amber:         #FFC98A;   /* pending / degraded / queued */
+  --m-red:           #FF8A93;   /* failed / revoked / error */
+  --m-wax:           #F2A7C3;   /* deep danger / wax seal */
+
+  /* --- typography --- */
+  /* Display face */
+  --m-serif: Georgia, "Times New Roman", serif;
+  /* Mono: protocol data, addresses, timestamps, status labels, control labels */
+  --m-mono:  ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Sans: conversational content, body copy */
+  --m-sans:  Inter, ui-sans-serif, system-ui, sans-serif;
+
+  /* --- geometry --- */
+  --m-radius:        18px;       /* panels, cards (Garden scale 16-20px) */
+  --m-radius-lg:     20px;       /* only for large focal panels */
+
+  /* --- shell dimensions --- */
+  --m-rail-width:    204px;
+  --m-topbar-height: 64px;
+  --m-dock-height:   66px;
+
+  /* --- Ward accents: all converged to the one iris (DESIGN.md, no rainbow-per-room) --- */
+  --m-accent-manor:     #B79CFF;  /* violet */
+  --m-accent-plaza:     #B79CFF;  /* green */
+  --m-accent-herald:    #B79CFF;  /* ochre */
+  --m-accent-portrait:  #B79CFF;  /* rose */
+  --m-accent-court:     #B79CFF;  /* steel/lilac */
+  --m-accent-vault:     #B79CFF;  /* blue */
+  --m-accent-sanctuary: #B79CFF;  /* teal */
+  --m-accent-beacon:    #B79CFF;  /* cyan */
+  --m-accent-harp:      #B79CFF;  /* amber-brown */
+  --m-accent-ivy:       #B79CFF;  /* forest */
+  --m-accent-treasury:  #B79CFF;  /* gold */
+  --m-accent-patronage: #B79CFF;  /* mauve */
+  --m-accent-faire:     #B79CFF;  /* terracotta */
+  --m-accent-guild:     #B79CFF;  /* teal */
+  --m-accent-melee:     #B79CFF;  /* bronze */
+  --m-accent-sentinel:  #B79CFF;  /* grey-blue */
+  --m-accent-chronicle: #B79CFF;  /* sage */
+  --m-accent-forge:     #B79CFF;  /* iron */
+
+  /* --- the wing gradient (DESIGN.md) --- */
+  --m-wing:          linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A);
+
+  /* --- focus ring --- */
+  --m-focus: 0 0 0 2px var(--m-black), 0 0 0 4px #B79CFF;
+}
+
+/* ============================================================
+   Global resets
+   ============================================================ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--m-black);
+  /* prevent flash of unstyled content */
+}
+
+body {
+  margin: 0;
+  background: var(--m-black);
+  color: var(--m-parchment);
+  font-family: var(--m-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 0;
+  box-shadow: var(--m-focus);
+}
+
+::selection {
+  color: var(--m-black);
+  background: var(--m-gold-bright);
+}
+
+/* ============================================================
+   Reduced-motion
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   Utility classes
+   ============================================================ */
+
+/* Text rendering roles */
+.m-serif  { font-family: var(--m-serif); }
+.m-mono   { font-family: var(--m-mono); }
+.m-sans   { font-family: var(--m-sans); }
+
+/* State colors (always accompany text, never color alone) */
+.m-state-online   { color: var(--m-green); }
+.m-state-pending  { color: var(--m-amber); }
+.m-state-failed   { color: var(--m-red); }
+.m-state-muted    { color: var(--m-muted); }
+
+/* Gold panel border — applied to any bordered surface */
+.m-border {
+  border: 1px solid var(--m-gold-dim);
+}
+.m-border-strong {
+  border: 1px solid var(--m-gold-mid);
+}
+
+/* Panel backgrounds */
+.m-panel         { background: var(--m-panel); }
+.m-panel-raised  { background: var(--m-panel-raised); }

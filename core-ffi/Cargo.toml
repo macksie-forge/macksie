@@ -1,0 +1,23 @@
+[package]
+name = "macksie-core-ffi"
+version = "0.0.1"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "macksie_core_ffi"
+
+[dependencies]
+macksie-core = { path = "../core" }
+thiserror = "2.0.17"
+tokio = { version = "1.53.1", features = ["rt-multi-thread"] }
+uniffi = "0.29.4"
+zeroize = "1.9.0"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["uniffi-bindgen"]
+
+[features]
+uniffi-bindgen = ["uniffi/cli"]

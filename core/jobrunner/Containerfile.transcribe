@@ -1,0 +1,28 @@
+# THE TRANSCRIBE CAGE IMAGE — Slice C1's one reference recipe
+# (COMPUTE-AND-STORAGE-MARKET.md §1.3 + §1.5).
+#
+# whisper.cpp with the base.en model baked in, built once and
+# pre-staged by the SELLER as their own act (§1.5.5): a job
+# never reaches the network to fetch its tools. The runner
+# starts this image with no network, a read-only root, the
+# job's WAV mounted read-only at /job/input.wav, and one
+# writable scratch at /job/out — the entrypoint writes the
+# words to /job/out/result.txt and its own CPU time
+# (user+sys, from `time -p`) to /job/out/time.txt.
+FROM docker.io/library/debian:trixie
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential cmake git ca-certificates curl libgomp1 \
+ && git clone --depth 1 https://github.com/ggml-org/whisper.cpp /opt/whisper.cpp \
+ && cmake -S /opt/whisper.cpp -B /opt/whisper.cpp/build -DCMAKE_BUILD_TYPE=Release -DWHISPER_FFMPEG=OFF -DBUILD_SHARED_LIBS=OFF \
+ && cmake --build /opt/whisper.cpp/build -j 4 --target whisper-cli \
+ && cp /opt/whisper.cpp/build/bin/whisper-cli /usr/local/bin/whisper-cli \
+ && mkdir -p /models \
+ && curl -L -o /models/ggml-base.en.bin \
+      https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin \
+ && apt-get purge -y build-essential cmake git \
+ && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/* /opt/whisper.cpp
+COPY transcribe-entrypoint.sh /usr/local/bin/transcribe-entrypoint
+RUN chmod +x /usr/local/bin/transcribe-entrypoint
+ENTRYPOINT ["/usr/local/bin/transcribe-entrypoint"]

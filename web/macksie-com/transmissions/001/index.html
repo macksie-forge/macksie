@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transmission 001: The First Identity — Macksie</title>
+    <meta name="description" content="The story of the first Macksie node coming online. One machine, one identity, one cryptographic proof that a person can own their digital self.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20261018-home2">
+  <script src="/site.js?v=1" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="var(--signal)" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation"><a href="/#what-it-is">What it is</a><a href="/wards/">The Wards</a><a href="/roadmap/">How it works</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" data-menu-toggle>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <article class="page-content" style="padding-top: var(--s8);">
+        <div class="container container--narrow">
+
+            <p class="transmission-card__number">TRANSMISSION 001 · AUGUST 2026</p>
+            <h1>The First Identity</h1>
+
+            <p>Before there was a network, there was one person with a vision and a machine.</p>
+
+            <p>The Dell OptiPlex sat on a desk in a house. Fedora Linux installed. Rust compiled. The Keep — Macksie's protocol engine — started for the first time.</p>
+
+            <p>There was no ceremony. No press release. No venture capital announcement. Just a terminal, a build, and a question: <em>can a person claim a digital identity without asking permission?</em></p>
+
+            <h2>The Keys</h2>
+
+            <p>Ed25519 keypair generated. A private key that will never leave this machine unencrypted. A public key that anyone in the world can use to verify that a message really came from this node.</p>
+
+            <p>No certificate authority signed it. No corporation issued it. No platform approved it. The key exists because the person who holds it decided it should exist. That is the entire basis of identity in Macksie — not trust in an institution, but trust in mathematics.</p>
+
+            <h2>The Claim</h2>
+
+            <p><code>maxwell.macksie.com</code>.</p>
+
+            <p>One domain. One identity. Claimed by one person on one machine. The Kin protocol recorded it — signed, timestamped, and verifiable. Any other Macksie node that encounters this identity can check the signature and know: this is real. This was claimed by the person who holds the private key. No one else can speak for this identity.</p>
+
+            <p>It seems small. One node. One identity. But consider what it means: a person has declared their digital self, cryptographically, without asking any intermediary for permission. The internet has a new citizen, and no government or corporation granted it citizenship.</p>
+
+            <h2>The Network Begins</h2>
+
+            <p>One node is not a network. But one node is where a network begins.</p>
+
+            <p>The Keep is running. The identity is real. The protocol is proven. Somewhere, another machine will boot another Keep. Another person will generate another keypair. Another identity will be claimed. And the two nodes will find each other — over LAN, over Tailscale, over the ordinary internet — and they will exchange signed events. They will verify each other's signatures. They will form a relationship that neither platform nor corporation can sever.</p>
+
+            <p>That is the network. Not a service. Not a platform. A mesh of sovereign nodes, each one a person who owns their own identity, their own data, their own relationships. Connected by cryptographic proof, not by corporate infrastructure.</p>
+
+            <p>The first node is online. The first identity is claimed. The Keeper of Time has begun keeping time.</p>
+
+            <div class="divider"></div>
+
+            <figure style="margin: var(--s6) 0;">
+                <div class="product-window">
+                    <div class="product-window__titlebar">
+                        <div class="product-window__dots">
+                            <span class="product-window__dot"></span>
+                            <span class="product-window__dot"></span>
+                            <span class="product-window__dot"></span>
+                        </div>
+                        <span class="product-window__title">megadesk — macksie-keep</span>
+                    </div>
+                    <div class="product-window__content">
+                        <img src="/assets/concepts/macksie-home-v2.png" alt="Macksie Home dashboard concept art — the Manor Ward showing node status, identity, and Ward grid" loading="lazy">
+                    </div>
+                </div>
+                <figcaption class="caption mt-4 text-center">Macksie Home — In Development</figcaption>
+            </figure>
+
+            <div class="divider"></div>
+
+            <nav aria-label="Transmission navigation">
+                <a href="/transmissions">← All Transmissions</a>
+            </nav>
+
+        </div>
+    </article>
+</main>
+
+<footer class="site-footer"><div class="container footer-inner"><a class="wordmark wordmark--footer" href="/"><span class="wordmark-icon">m</span><span>Macksie</span></a><p>Your space. Your people. Your internet.</p><nav><a href="/story/">Story</a><a href="/roadmap/">Roadmap</a><a href="/wards/">The Wards</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav><small>Built in the open. Still growing.</small></div></footer>
+
+</body>
+</html>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network Security Config for Macksie.
+
+  Rules:
+  - HTTPS is required for every address except the phone's own embedded Core.
+  - HTTP (cleartext) is permitted ONLY to 127.0.0.1 / localhost — the loopback
+    address where the embedded Core binds. No other cleartext destination is
+    allowed.
+  - A changed or untrusted TLS certificate on a non-loopback host must be
+    explicitly re-verified; the system default (fail-closed) applies.
+-->
+<network-security-config>
+
+    <!-- Default: HTTPS everywhere, no cleartext. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- The embedded Core runs on loopback — HTTP is safe here. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">::1</domain>
+    </domain-config>
+
+</network-security-config>

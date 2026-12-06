@@ -1,0 +1,23 @@
+@import "./styles/tokens.css";
+
+html, body, #root {
+  width: 100%;
+  min-height: 100%;
+  background-color: var(--m-black);
+  color: var(--m-cream);
+  font-family: var(--m-sans);
+}
+
+body {
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--m-gold-bright);
+  color: var(--m-black);
+}
+
+a {
+  color: var(--m-gold);
+  text-decoration: none;
+}

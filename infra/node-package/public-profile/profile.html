@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{DISPLAY_NAME}} — Keeper of Macksie</title>
+<meta name="description" content="{{DISPLAY_NAME}}'s personal Macksie node. User-owned, local-first, open source.">
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root {
+  color-scheme: dark;
+  --void: #0a0a0a;
+  --signal: #f2c230;
+  --signal-dim: #b8941f;
+  --paper: #eee9dc;
+  --muted: #8a8d86;
+  --surface: #141414;
+  --border: rgba(242,194,48,0.15);
+  --live: #4a9c3d;
+  --progress: #c48a2a;
+  --foretold: #5a5d56;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 56px; }
+body {
+  font-family: 'SF Mono','Cascadia Code','Fira Code','JetBrains Mono',monospace;
+  background: var(--void); color: var(--paper);
+  min-height: 100vh; line-height: 1.6;
+}
+a { color: var(--signal); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.container { max-width: 720px; margin: 0 auto; padding: 0 1.5rem 4rem; }
+
+/* ── Sticky Nav ──────────────────────────────────── */
+.top-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(10,10,10,0.92); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  height: 48px;
+}
+.nav-inner {
+  max-width: 720px; margin: 0 auto; padding: 0 1.5rem;
+  display: flex; align-items: center; height: 100%;
+}
+.nav-brand {
+  display: flex; align-items: center; gap: 0.5rem;
+  color: var(--signal); font-size: 0.85rem; font-weight: 700;
+  margin-right: auto; text-decoration: none; white-space: nowrap;
+}
+.nav-brand:hover { text-decoration: none; }
+.nav-brand span { font-size: 1.1rem; }
+.nav-links {
+  display: flex; gap: 0; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-links a {
+  font-size: 0.72rem; color: var(--muted); text-decoration: none;
+  padding: 0.35rem 0.75rem; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  border-radius: 3px; transition: color 0.2s, background 0.2s;
+}
+.nav-links a:hover, .nav-links a.active {
+  color: var(--signal); background: rgba(242,194,48,0.07);
+  text-decoration: none;
+}
+
+/* ── Profile Card ────────────────────────────────── */
+.profile-card {
+  margin-top: 64px; padding: 2rem 1.5rem;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); text-align: center;
+}
+.pc-avatar { font-size: 3rem; margin-bottom: 0.5rem; }
+.pc-name {
+  font-size: 1.8rem; color: var(--signal); font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
+.pc-handle { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.5rem; }
+.pc-tagline {
+  font-size: 0.88rem; color: var(--paper); font-style: italic;
+  letter-spacing: 0.02em; margin-bottom: 1rem;
+}
+.pc-stats {
+  display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap;
+  font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem;
+}
+.pc-stats .sep { color: var(--border); }
+.pc-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.78rem; padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border); border-radius: 4px;
+  background: var(--void);
+}
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--foretold);
+}
+.dot.online { background: var(--live); animation: pulse 2s infinite; }
+.dot.offline { background: #9c3d3d; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.pc-about {
+  margin-top: 1rem; padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem; color: var(--muted); line-height: 1.5;
+  max-width: 560px; margin-left: auto; margin-right: auto;
+}
+.pc-links {
+  margin-top: 0.75rem; display: flex; justify-content: center; gap: 1rem;
+  font-size: 0.78rem;
+}
+.pc-links a { color: var(--signal-dim); }
+.pc-links a:hover { color: var(--signal); }
+
+/* ── Section titles ──────────────────────────────── */
+.sec-title {
+  color: var(--signal); font-size: 0.82rem;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-bottom: 1rem; padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.section { margin-top: 2.5rem; }
+
+/* ── Ward Grid ───────────────────────────────────── */
+.ward-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem;
+}
+.ward-card {
+  padding: 0.75rem 0.85rem; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface);
+  cursor: pointer; transition: border-color 0.2s, transform 0.15s;
+  display: flex; flex-direction: column; gap: 0.25rem;
+}
+.ward-card:hover { border-color: rgba(242,194,48,0.4); transform: translateY(-2px); }
+.ward-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+}
+.ward-card-name {
+  font-size: 0.82rem; color: var(--signal); font-weight: 600;
+  display: flex; align-items: center; gap: 0.3rem;
+}
+.ward-card-icon { font-size: 0.95rem; }
+.ward-card-tag {
+  font-size: 0.68rem; color: var(--muted); line-height: 1.3;
+}
+.ward-badge {
+  font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 0.15rem 0.45rem; border-radius: 3px; white-space: nowrap;
+  flex-shrink: 0;
+}
+.badge-live { background: rgba(74,156,61,0.15); color: var(--live); border: 1px solid rgba(74,156,61,0.3); }
+.badge-progress { background: rgba(196,138,42,0.15); color: var(--progress); border: 1px solid rgba(196,138,42,0.3); }
+.badge-foretold { background: rgba(90,93,86,0.15); color: var(--muted); border: 1px solid rgba(90,93,86,0.3); }
+.ward-card[data-tooltip]:hover::after {
+  content: attr(data-tooltip); position: absolute;
+  background: var(--void); color: var(--muted); font-size: 0.7rem;
+  padding: 0.3rem 0.6rem; border-radius: 4px; border: 1px solid var(--border);
+  margin-top: 100%; z-index: 10; white-space: nowrap; left: 50%;
+  transform: translateX(-50%);
+}
+.ward-card { position: relative; }
+
+/* ── The Wall ────────────────────────────────────── */
+.wall-empty, .ivy-empty, .chronicle-empty, .activity-empty {
+  text-align: center; color: var(--muted); font-size: 0.85rem;
+  padding: 2rem 0; font-style: italic;
+}
+.topic-group { margin-bottom: 1.5rem; }
+.topic-header {
+  font-size: 0.8rem; color: var(--signal-dim);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;
+}
+.topic-header::before { content: "⬢"; font-size: 0.7rem; }
+.post-card {
+  padding: 1rem 1.25rem; margin-bottom: 0.75rem;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); cursor: pointer; transition: border-color 0.2s;
+}
+.post-card:hover { border-color: rgba(242,194,48,0.35); }
+.post-meta {
+  font-size: 0.7rem; color: var(--muted); margin-bottom: 0.4rem;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.post-author { color: var(--signal-dim); font-weight: 600; }
+.post-body {
+  font-size: 0.85rem; color: var(--paper); line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+}
+.post-footer { margin-top: 0.5rem; font-size: 0.7rem; color: var(--muted); }
+.comment-section {
+  display: none; margin-top: 0.75rem; padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.comment-section.open { display: block; }
+.comment {
+  padding: 0.5rem 0; border-bottom: 1px solid rgba(242,194,48,0.07);
+  font-size: 0.8rem;
+}
+.comment:last-child { border-bottom: none; }
+.comment-meta { font-size: 0.65rem; color: var(--muted); margin-bottom: 0.2rem; }
+.comment-author { color: var(--signal-dim); }
+.comment-body { color: var(--paper); line-height: 1.4; }
+.comments-loading { color: var(--muted); font-size: 0.75rem; font-style: italic; padding: 0.5rem 0; }
+
+/* ── Activity Feed ───────────────────────────────── */
+.activity-item {
+  padding: 0.75rem 1.1rem; margin-bottom: 0.5rem;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); display: flex; align-items: flex-start; gap: 0.65rem;
+  transition: border-color 0.2s;
+}
+.activity-item:hover { border-color: rgba(242,194,48,0.3); }
+.activity-icon { font-size: 1rem; flex-shrink: 0; margin-top: 0.1rem; }
+.activity-info { flex: 1; min-width: 0; }
+.activity-ward {
+  font-size: 0.65rem; color: var(--signal-dim); text-transform: uppercase;
+  letter-spacing: 0.05em; font-weight: 600;
+}
+.activity-preview {
+  font-size: 0.82rem; color: var(--paper); line-height: 1.4;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.activity-time { font-size: 0.65rem; color: var(--muted); margin-top: 0.15rem; }
+
+/* ── Ivy ─────────────────────────────────────────── */
+.ivy-tabs { display: flex; gap: 0; margin-bottom: 1rem; }
+.ivy-tab {
+  font-family: inherit; font-size: 0.72rem; padding: 0.35rem 1rem;
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  cursor: pointer; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.ivy-tab:first-child { border-radius: 4px 0 0 4px; }
+.ivy-tab:last-child { border-radius: 0 4px 4px 0; }
+.ivy-tab:not(:first-child) { border-left: none; }
+.ivy-tab.active {
+  background: rgba(242,194,48,0.1); color: var(--signal);
+  border-color: var(--signal-dim);
+}
+.ivy-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.85rem;
+}
+.ivy-card {
+  padding: 1.1rem 1.25rem; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface); cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+  display: flex; flex-direction: column; gap: 0.4rem;
+}
+.ivy-card:hover { border-color: rgba(242,194,48,0.35); transform: translateY(-2px); }
+.ivy-card-title {
+  font-size: 0.88rem; color: var(--paper); font-weight: 600;
+  line-height: 1.3; word-break: break-word;
+}
+.ivy-card-meta {
+  font-size: 0.7rem; color: var(--muted);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.ivy-format-badge {
+  font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 0.15rem 0.5rem; border-radius: 3px;
+  background: rgba(242,194,48,0.1); color: var(--signal-dim);
+  border: 1px solid rgba(242,194,48,0.2);
+}
+.ivy-player {
+  display: none; margin-top: 1rem; padding: 1rem;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+}
+.ivy-player.open { display: block; }
+.ivy-player-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 0.75rem;
+}
+.ivy-player-title { font-size: 0.85rem; color: var(--signal); font-weight: 600; }
+.ivy-player-close {
+  font-family: inherit; font-size: 0.75rem; color: var(--muted);
+  background: none; border: 1px solid var(--border); border-radius: 4px;
+  padding: 0.2rem 0.6rem; cursor: pointer;
+}
+.ivy-player-close:hover { color: var(--paper); border-color: rgba(242,194,48,0.4); }
+.ivy-player video { width: 100%; border-radius: 4px; background: #000; }
+
+/* ── Chronicle ───────────────────────────────────── */
+.chronicle-event {
+  padding: 0.75rem 1.25rem; margin-bottom: 0.5rem;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); display: flex; align-items: flex-start; gap: 0.75rem;
+}
+.chronicle-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 0.1rem; }
+.chronicle-info { flex: 1; }
+.chronicle-event-title { font-size: 0.85rem; color: var(--paper); font-weight: 600; margin-bottom: 0.15rem; }
+.chronicle-event-desc { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.15rem; }
+.chronicle-event-time { font-size: 0.65rem; color: var(--foretold); }
+.chronicle-tags { display: flex; gap: 0.4rem; margin-top: 0.3rem; flex-wrap: wrap; }
+.chronicle-tag {
+  font-size: 0.6rem; color: var(--signal-dim);
+  background: rgba(242,194,48,0.08); padding: 0.1rem 0.4rem; border-radius: 2px;
+}
+
+/* ── Compose ─────────────────────────────────────── */
+.compose-toggle {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-size: 0.8rem; color: var(--signal); background: none;
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: 0.4rem 1rem; cursor: pointer; font-family: inherit;
+  margin-bottom: 1rem; transition: border-color 0.2s;
+}
+.compose-toggle:hover { border-color: rgba(242,194,48,0.4); }
+.compose-panel {
+  display: none; padding: 1.25rem; margin-bottom: 1.25rem;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+}
+.compose-panel.open { display: block; }
+.compose-panel h3 {
+  font-size: 0.8rem; color: var(--signal); text-transform: uppercase;
+  letter-spacing: 0.06em; margin-bottom: 0.75rem;
+}
+.compose-row { margin-bottom: 0.75rem; }
+.compose-row label {
+  display: block; font-size: 0.75rem; color: var(--muted);
+  margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.compose-row select, .compose-row textarea, .compose-row input[type="text"] {
+  width: 100%; background: var(--void); color: var(--paper);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: 0.5rem 0.75rem; font-family: inherit; font-size: 0.85rem;
+  line-height: 1.5; resize: vertical;
+}
+.compose-row select:focus, .compose-row textarea:focus, .compose-row input:focus {
+  outline: none; border-color: rgba(242,194,48,0.5);
+}
+.compose-row textarea { min-height: 5rem; }
+.compose-actions { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.compose-btn {
+  font-family: inherit; font-size: 0.8rem; padding: 0.4rem 1.2rem;
+  border-radius: 4px; border: 1px solid var(--signal-dim);
+  background: rgba(242,194,48,0.1); color: var(--signal);
+  cursor: pointer; transition: background 0.2s;
+}
+.compose-btn:hover { background: rgba(242,194,48,0.2); }
+.compose-btn:disabled { opacity: 0.5; cursor: default; }
+.compose-btn-secondary { border-color: var(--border); background: transparent; color: var(--muted); }
+.compose-btn-secondary:hover { color: var(--paper); background: rgba(255,255,255,0.03); }
+.compose-msg { font-size: 0.75rem; margin-left: 0.5rem; }
+.compose-msg.ok { color: var(--live); }
+.compose-msg.err { color: #c44; }
+.compose-tab-bar { display: flex; gap: 0; margin-bottom: 0.75rem; }
+.compose-tab {
+  font-family: inherit; font-size: 0.75rem; padding: 0.35rem 1rem;
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  cursor: pointer; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.compose-tab:first-child { border-radius: 4px 0 0 4px; }
+.compose-tab:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+.compose-tab.active { background: rgba(242,194,48,0.1); color: var(--signal); border-color: var(--signal-dim); }
+.compose-tab-content { display: none; }
+.compose-tab-content.active { display: block; }
+
+/* ── Footer ──────────────────────────────────────── */
+footer {
+  margin-top: 3rem; padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  text-align: center; font-size: 0.75rem; color: var(--muted);
+}
+footer p { margin-bottom: 0.5rem; }
+.footer-rule { color: var(--signal-dim); font-style: italic; }
+
+/* ── Responsive ──────────────────────────────────── */
+@media (max-width: 600px) {
+  .container { padding: 0 0.75rem 3rem; }
+  .ward-grid { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+  .ivy-grid { grid-template-columns: 1fr; }
+  .profile-card { padding: 1.5rem 1rem; }
+  .pc-name { font-size: 1.4rem; }
+  .nav-links a { padding: 0.3rem 0.55rem; font-size: 0.68rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Sticky Nav ────────────────────────────────────── -->
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="#manor" class="nav-brand"><span>👑</span> {{DISPLAY_NAME}}</a>
+    <div class="nav-links">
+      <a href="#manor">Manor</a>
+      <a href="#wall-section">Wall</a>
+      <a href="#ivy-section">Ivy</a>
+      <a href="#chronicle-section">Chronicle</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+
+<!-- ── Profile Card ──────────────────────────────────── -->
+<section class="profile-card" id="manor">
+  <div class="pc-avatar">👑</div>
+  <h1 class="pc-name">{{DISPLAY_NAME}}</h1>
+  <div class="pc-handle">{{HANDLE}}</div>
+  <div class="pc-tagline">No overlords. Small Crowns. Free people. Open code.</div>
+  <div class="pc-stats">
+    <span id="stat-posts">—</span><span class="sep">·</span>
+    <span id="stat-videos">—</span><span class="sep">·</span>
+    <span class="pc-status">
+      <span class="dot {{STATUS_CLASS}}" id="status-dot"></span>
+      <span id="status-text">{{STATUS_TEXT}}</span>
+    </span>
+  </div>
+  <div class="pc-about">
+    Keeper of Macksie — a user-owned personal internet backbone. Identity,
+    encrypted storage, and mesh communication run on this node, under no
+    platform and no algorithm. If you can read this, the node is alive.
+  </div>
+  <div class="pc-links"><a href="https://macksie.com">macksie.com</a></div>
+</section>
+
+<!-- ── Ward Grid ─────────────────────────────────────── -->
+<section class="section" id="wards-section">
+  <div class="sec-title">Wards</div>
+  <div class="ward-grid">
+    <div class="ward-card" data-target="manor">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🏠</span>Manor</span>
+        <span class="ward-badge badge-live">Live</span>
+      </div>
+      <div class="ward-card-tag">Your digital home and front door.</div>
+    </div>
+    <div class="ward-card" data-target="wall-section">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🏛</span>Plaza</span>
+        <span class="ward-badge badge-live">Live</span>
+      </div>
+      <div class="ward-card-tag">The public square — posts and discussion.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">📣</span>Herald</span>
+        <span class="ward-badge badge-progress">Progress</span>
+      </div>
+      <div class="ward-card-tag">Publishing — blog, newsletter, announcements.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🖼</span>Portrait</span>
+        <span class="ward-badge badge-progress">Progress</span>
+      </div>
+      <div class="ward-card-tag">Photos, albums, and a gallery worth keeping.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🔒</span>Vault</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Encrypted personal storage.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🛡</span>Sanctuary</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Safety spaces — private, protected.</div>
+    </div>
+    <div class="ward-card" data-target="wall-section">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">📡</span>Beacon</span>
+        <span class="ward-badge badge-live">Live</span>
+      </div>
+      <div class="ward-card-tag">Mesh node discovery and signaling.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🎵</span>Harp</span>
+        <span class="ward-badge badge-progress">Progress</span>
+      </div>
+      <div class="ward-card-tag">Music, podcasts, and radio.</div>
+    </div>
+    <div class="ward-card" data-target="ivy-section">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🌿</span>Ivy</span>
+        <span class="ward-badge badge-live">Live</span>
+      </div>
+      <div class="ward-card-tag">Short moving pictures, video for all lengths.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">⚡</span>Treasury</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Noncustodial Lightning payments.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🤝</span>Patronage</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Support creators directly.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🛒</span>Faire</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Marketplace — buy and sell freely.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">⚒</span>Guild</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Groups, teams, and shared purpose.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">⚔</span>Melee</span>
+        <span class="ward-badge badge-progress">Progress</span>
+      </div>
+      <div class="ward-card-tag">Games — competitive and cooperative.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🚪</span>Sentinel</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Guard the doors — access control.</div>
+    </div>
+    <div class="ward-card" data-target="chronicle-section">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">📜</span>Chronicle</span>
+        <span class="ward-badge badge-live">Live</span>
+      </div>
+      <div class="ward-card-tag">Memory of every room — timeline.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">🔨</span>Forge</span>
+        <span class="ward-badge badge-progress">Progress</span>
+      </div>
+      <div class="ward-card-tag">Self-hosted git, one repo per identity.</div>
+    </div>
+    <div class="ward-card">
+      <div class="ward-card-head">
+        <span class="ward-card-name"><span class="ward-card-icon">⚖</span>Court</span>
+        <span class="ward-badge badge-foretold">Coming Soon</span>
+      </div>
+      <div class="ward-card-tag">Justice — dispute resolution.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── The Wall (Plaza feed) ──────────────────────────── -->
+<section class="section" id="wall-section">
+  <div class="sec-title">The Wall</div>
+
+  <button class="compose-toggle" id="compose-toggle" type="button">✏ New Post</button>
+  <div class="compose-panel" id="compose-panel">
+    <div class="compose-tab-bar">
+      <button class="compose-tab active" data-tab="post-tab" type="button">New Post</button>
+      <button class="compose-tab" data-tab="topic-tab" type="button">New Topic</button>
+    </div>
+    <div class="compose-tab-content active" id="post-tab">
+      <div class="compose-row">
+        <label for="post-topic-select">Topic</label>
+        <select id="post-topic-select"><option value="">Loading topics…</option></select>
+      </div>
+      <div class="compose-row">
+        <label for="post-body-input">Post</label>
+        <textarea id="post-body-input" placeholder="Write something…" rows="4"></textarea>
+      </div>
+      <div class="compose-actions">
+        <button class="compose-btn" id="submit-post-btn" type="button">Publish</button>
+        <span class="compose-msg" id="post-msg"></span>
+      </div>
+    </div>
+    <div class="compose-tab-content" id="topic-tab">
+      <div class="compose-row">
+        <label for="topic-name-input">Topic Name</label>
+        <input type="text" id="topic-name-input" placeholder="e.g. General">
+      </div>
+      <div class="compose-row">
+        <label for="topic-rules-input">Rules (optional)</label>
+        <input type="text" id="topic-rules-input" placeholder="e.g. Be respectful">
+      </div>
+      <div class="compose-actions">
+        <button class="compose-btn" id="submit-topic-btn" type="button">Create Topic</button>
+        <span class="compose-msg" id="topic-msg"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="wall-content"><div class="wall-empty">Loading…</div></div>
+</section>
+
+<!-- ── Recent Activity ────────────────────────────────── -->
+<section class="section" id="activity-section">
+  <div class="sec-title">Recent Activity</div>
+  <div id="activity-content"><div class="activity-empty">Loading…</div></div>
+</section>
+
+<!-- ── Ivy (video) ──────────────────────────────────────── -->
+<section class="section" id="ivy-section">
+  <div class="sec-title">Ivy — Video</div>
+  <div class="ivy-tabs" id="ivy-tabs">
+    <button class="ivy-tab active" data-format="all" type="button">All</button>
+    <button class="ivy-tab" data-format="short" type="button">Short</button>
+    <button class="ivy-tab" data-format="medium" type="button">Medium</button>
+    <button class="ivy-tab" data-format="long" type="button">Long</button>
+  </div>
+  <div id="ivy-content"><div class="ivy-empty">Loading…</div></div>
+  <div class="ivy-player" id="ivy-player">
+    <div class="ivy-player-header">
+      <span class="ivy-player-title" id="ivy-player-title"></span>
+      <button class="ivy-player-close" id="ivy-player-close" type="button">✕ Close</button>
+    </div>
+    <video id="ivy-video" controls preload="metadata"></video>
+  </div>
+</section>
+
+<!-- ── Chronicle ──────────────────────────────────────── -->
+<section class="section" id="chronicle-section">
+  <div class="sec-title">Chronicle</div>
+  <div id="chronicle-content"><div class="chronicle-empty">Loading…</div></div>
+</section>
+
+<footer>
+  <p>Served from {{DISPLAY_NAME}}'s personal Macksie node · {{HOSTNAME}}</p>
+  <p class="footer-rule">The Keeper does not depend on the internet.</p>
+</footer>
+
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  // ── Helpers ──────────────────────────────────────────────────
+  function fmtTime(unix) {
+    if (!unix) return "";
+    var d = new Date(unix * 1000);
+    return d.toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" })
+      + " · " + d.toLocaleTimeString(undefined, { hour:"2-digit", minute:"2-digit" });
+  }
+  function fmtRelative(unix) {
+    if (!unix) return "";
+    var now = Math.floor(Date.now() / 1000), diff = now - unix;
+    if (diff < 60) return "just now";
+    if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+    if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+    if (diff < 2592000) return Math.floor(diff / 86400) + "d ago";
+    return fmtTime(unix);
+  }
+  function escHtml(s) {
+    var d = document.createElement("div");
+    d.appendChild(document.createTextNode(s || ""));
+    return d.innerHTML;
+  }
+  function eventIcon(type) {
+    if (!type) return "•";
+    if (type.indexOf("game") === 0) return "⚔";
+    if (type.indexOf("social") === 0) return "🤝";
+    if (type.indexOf("media") === 0) return "🎵";
+    if (type.indexOf("forge") === 0) return "🔨";
+    if (type.indexOf("vault") === 0) return "🔒";
+    if (type.indexOf("melee") === 0) return "⚡";
+    return "◈";
+  }
+  function apiFetch(url) {
+    return fetch(url, { headers: { "Accept": "application/json" } })
+      .then(function(r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+
+  // ── Nav active state on scroll ───────────────────────────────
+  var navLinks = document.querySelectorAll(".nav-links a");
+  var sectionIds = ["manor", "wall-section", "ivy-section", "chronicle-section"];
+  function updateNav() {
+    var scrollY = window.scrollY + 80;
+    var active = sectionIds[0];
+    sectionIds.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el && el.offsetTop <= scrollY) active = id;
+    });
+    navLinks.forEach(function(a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + active);
+    });
+  }
+  window.addEventListener("scroll", updateNav, { passive: true });
+  updateNav();
+
+  // ── Ward card clicks ─────────────────────────────────────────
+  document.querySelectorAll(".ward-card").forEach(function(card) {
+    card.addEventListener("click", function() {
+      var target = card.getAttribute("data-target");
+      if (target) {
+        var el = document.getElementById(target);
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }
+    });
+  });
+
+  // ── The Wall ─────────────────────────────────────────────────
+  var wallEl = document.getElementById("wall-content");
+  var _wallTopics = []; // cached for activity feed
+
+  function loadWall() {
+    apiFetch("/api/plaza/topics")
+      .then(function(topics) {
+        _wallTopics = Array.isArray(topics) ? topics : [];
+        if (_wallTopics.length === 0) {
+          wallEl.innerHTML = '<div class="wall-empty">The Wall is quiet.</div>';
+          document.getElementById("stat-posts").textContent = "0 posts";
+          return;
+        }
+        var pending = _wallTopics.length, groups = [];
+        _wallTopics.forEach(function(topic, idx) {
+          apiFetch("/api/plaza/topics/" + encodeURIComponent(topic.topic_id) + "/posts")
+            .then(function(posts) { groups[idx] = { topic: topic, posts: Array.isArray(posts) ? posts : [] }; })
+            .catch(function() { groups[idx] = { topic: topic, posts: [] }; })
+            .finally(function() { pending--; if (pending === 0) renderWall(groups); });
+        });
+      })
+      .catch(function() {
+        wallEl.innerHTML = '<div class="wall-empty">The Wall is quiet.</div>';
+        document.getElementById("stat-posts").textContent = "0 posts";
+      });
+  }
+
+  function renderWall(groups) {
+    var html = "", hasPosts = false, totalPosts = 0;
+    groups.forEach(function(g) {
+      if (!g || !g.posts.length) return;
+      hasPosts = true;
+      totalPosts += g.posts.length;
+      html += '<div class="topic-group">';
+      html += '<div class="topic-header">' + escHtml(g.topic.name) + "</div>";
+      g.posts.forEach(function(post) {
+        html += '<div class="post-card" data-post-id="' + escHtml(post.post_id) + '">';
+        html += '<div class="post-meta"><span class="post-author">' + escHtml(post.author_identity) + '</span>';
+        html += "<span>" + fmtRelative(post.created_at_unix) + "</span></div>";
+        html += '<div class="post-body">' + escHtml(post.body) + "</div>";
+        html += '<div class="post-footer"><span>💬 comments</span></div>';
+        html += '<div class="comment-section" id="comments-' + escHtml(post.post_id) + '">';
+        html += '<div class="comments-loading">Click to load comments</div></div></div>';
+      });
+      html += "</div>";
+    });
+    if (!hasPosts) {
+      wallEl.innerHTML = '<div class="wall-empty">The Wall is quiet.</div>';
+    } else {
+      wallEl.innerHTML = html;
+    }
+    document.getElementById("stat-posts").textContent = totalPosts + " post" + (totalPosts !== 1 ? "s" : "");
+
+    wallEl.querySelectorAll(".post-card").forEach(function(card) {
+      var postId = card.getAttribute("data-post-id");
+      var section = document.getElementById("comments-" + postId);
+      var loaded = false;
+      card.addEventListener("click", function() {
+        if (section.classList.contains("open")) { section.classList.remove("open"); return; }
+        section.classList.add("open");
+        if (!loaded) {
+          loaded = true;
+          section.innerHTML = '<div class="comments-loading">Loading comments…</div>';
+          apiFetch("/api/plaza/posts/" + encodeURIComponent(postId) + "/comments")
+            .then(function(comments) {
+              if (!Array.isArray(comments) || !comments.length) {
+                section.innerHTML = '<div class="comments-loading">No comments yet.</div>'; return;
+              }
+              var ch = "";
+              comments.forEach(function(c) {
+                ch += '<div class="comment"><div class="comment-meta"><span class="comment-author">'
+                  + escHtml(c.author_identity) + "</span> · " + fmtRelative(c.created_at_unix)
+                  + '</div><div class="comment-body">' + escHtml(c.body) + "</div></div>";
+              });
+              section.innerHTML = ch;
+            })
+            .catch(function() { section.innerHTML = '<div class="comments-loading">Could not load comments.</div>'; });
+        }
+      });
+    });
+  }
+
+  // ── Ivy (video) ──────────────────────────────────────────────
+  var ivyContentEl = document.getElementById("ivy-content");
+  var ivyPlayerEl = document.getElementById("ivy-player");
+  var ivyPlayerTitle = document.getElementById("ivy-player-title");
+  var ivyVideoEl = document.getElementById("ivy-video");
+  var ivyVideos = [], ivyActiveFilter = "all";
+
+  function fmtDuration(seconds) {
+    if (!seconds && seconds !== 0) return "";
+    var m = Math.floor(seconds / 60), s = Math.floor(seconds % 60);
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function loadIvy() {
+    apiFetch("/api/ivy/videos")
+      .then(function(videos) {
+        ivyVideos = Array.isArray(videos) ? videos : [];
+        document.getElementById("stat-videos").textContent = ivyVideos.length + " video" + (ivyVideos.length !== 1 ? "s" : "");
+        if (ivyVideos.length === 0) { ivyContentEl.innerHTML = '<div class="ivy-empty">No videos yet.</div>'; return; }
+        renderIvy();
+      })
+      .catch(function() {
+        ivyVideos = [];
+        document.getElementById("stat-videos").textContent = "0 videos";
+        ivyContentEl.innerHTML = '<div class="ivy-empty">No videos yet.</div>';
+      });
+  }
+
+  function renderIvy() {
+    var filtered = ivyActiveFilter === "all" ? ivyVideos : ivyVideos.filter(function(v) { return v.format === ivyActiveFilter; });
+    if (filtered.length === 0) {
+      ivyContentEl.innerHTML = '<div class="ivy-empty">No ' + (ivyActiveFilter === "all" ? "" : ivyActiveFilter + " ") + 'videos.</div>';
+      return;
+    }
+    var html = '<div class="ivy-grid">';
+    filtered.forEach(function(v) {
+      html += '<div class="ivy-card" data-video-id="' + escHtml(v.video_id) + '" data-title="' + escHtml(v.title || "") + '">';
+      html += '<div class="ivy-card-title">' + escHtml(v.title || "Untitled") + '</div>';
+      html += '<div class="ivy-card-meta"><span>' + fmtDuration(v.duration_seconds) + '</span>';
+      html += '<span class="ivy-format-badge">' + escHtml(v.format || "unknown") + '</span></div>';
+      html += '<div class="ivy-card-meta"><span>' + fmtTime(v.created_at_unix) + '</span></div></div>';
+    });
+    html += '</div>';
+    ivyContentEl.innerHTML = html;
+    ivyContentEl.querySelectorAll(".ivy-card").forEach(function(card) {
+      card.addEventListener("click", function() {
+        var videoId = card.getAttribute("data-video-id"), title = card.getAttribute("data-title");
+        ivyPlayerTitle.textContent = title || "Untitled";
+        ivyVideoEl.src = "/api/ivy/videos/" + encodeURIComponent(videoId) + "/stream";
+        ivyPlayerEl.classList.add("open");
+        ivyVideoEl.play().catch(function() {});
+        ivyPlayerEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
+  }
+
+  document.querySelectorAll(".ivy-tab").forEach(function(tab) {
+    tab.addEventListener("click", function() {
+      document.querySelectorAll(".ivy-tab").forEach(function(t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      ivyActiveFilter = tab.getAttribute("data-format");
+      renderIvy();
+    });
+  });
+  document.getElementById("ivy-player-close").addEventListener("click", function() {
+    ivyVideoEl.pause(); ivyVideoEl.src = ""; ivyPlayerEl.classList.remove("open");
+  });
+
+  // ── Chronicle ────────────────────────────────────────────────
+  var chronEl = document.getElementById("chronicle-content");
+
+  function loadChronicle() {
+    apiFetch("/api/chronicle?visibility=public")
+      .then(function(events) {
+        if (!Array.isArray(events) || !events.length) {
+          chronEl.innerHTML = '<div class="chronicle-empty">No public chronicle entries.</div>'; return;
+        }
+        var html = "";
+        events.forEach(function(evt) {
+          html += '<div class="chronicle-event">';
+          html += '<div class="chronicle-icon">' + eventIcon(evt.event_type) + "</div>";
+          html += '<div class="chronicle-info"><div class="chronicle-event-title">' + escHtml(evt.title) + "</div>";
+          if (evt.description) html += '<div class="chronicle-event-desc">' + escHtml(evt.description) + "</div>";
+          html += '<div class="chronicle-event-time">' + fmtTime(evt.occurred_at_unix) + "</div>";
+          if (evt.tags && evt.tags.length) {
+            html += '<div class="chronicle-tags">';
+            evt.tags.forEach(function(tag) { html += '<span class="chronicle-tag">' + escHtml(tag) + "</span>"; });
+            html += "</div>";
+          }
+          html += "</div></div>";
+        });
+        chronEl.innerHTML = html;
+      })
+      .catch(function() { chronEl.innerHTML = '<div class="chronicle-empty">No public chronicle entries.</div>'; });
+  }
+
+  // ── Unified Activity Feed ────────────────────────────────────
+  var actEl = document.getElementById("activity-content");
+
+  function loadActivity() {
+    var pWall = apiFetch("/api/plaza/topics").then(function(topics) {
+      if (!Array.isArray(topics)) return [];
+      return Promise.all(topics.slice(0, 3).map(function(t) {
+        return apiFetch("/api/plaza/topics/" + encodeURIComponent(t.topic_id) + "/posts")
+          .catch(function() { return []; });
+      })).then(function(arrs) {
+        var items = [];
+        arrs.forEach(function(posts) {
+          if (Array.isArray(posts)) posts.forEach(function(p) {
+            items.push({ ward: "Plaza", icon: "🏛", ts: p.created_at_unix, text: p.body });
+          });
+        });
+        return items;
+      });
+    }).catch(function() { return []; });
+
+    var pIvy = apiFetch("/api/ivy/videos").then(function(videos) {
+      if (!Array.isArray(videos)) return [];
+      return videos.map(function(v) {
+        return { ward: "Ivy", icon: "🌿", ts: v.created_at_unix, text: v.title || "Untitled video" };
+      });
+    }).catch(function() { return []; });
+
+    var pChron = apiFetch("/api/chronicle?visibility=public").then(function(events) {
+      if (!Array.isArray(events)) return [];
+      return events.map(function(e) {
+        return { ward: "Chronicle", icon: eventIcon(e.event_type), ts: e.occurred_at_unix || e.created_at_unix, text: e.title };
+      });
+    }).catch(function() { return []; });
+
+    Promise.all([pWall, pIvy, pChron]).then(function(results) {
+      var all = results[0].concat(results[1]).concat(results[2]);
+      all.sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); });
+      var top10 = all.slice(0, 10);
+      if (!top10.length) { actEl.innerHTML = '<div class="activity-empty">No recent activity.</div>'; return; }
+      var html = "";
+      top10.forEach(function(item) {
+        html += '<div class="activity-item"><div class="activity-icon">' + item.icon + '</div>';
+        html += '<div class="activity-info"><div class="activity-ward">' + escHtml(item.ward) + '</div>';
+        html += '<div class="activity-preview">' + escHtml(item.text) + '</div>';
+        html += '<div class="activity-time">' + fmtRelative(item.ts) + '</div></div></div>';
+      });
+      actEl.innerHTML = html;
+    }).catch(function() { actEl.innerHTML = '<div class="activity-empty">Could not load activity.</div>'; });
+  }
+
+  // ── Compose panel (admin write) ──────────────────────────────
+  function getAdminToken() {
+    var t = sessionStorage.getItem("macksie_admin_token");
+    if (t) return t;
+    t = prompt("Enter admin token to post:");
+    if (t) { sessionStorage.setItem("macksie_admin_token", t); return t; }
+    return null;
+  }
+  function adminPost(url, payload) {
+    var token = getAdminToken();
+    if (!token) return Promise.reject(new Error("No token"));
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+      body: JSON.stringify(payload)
+    }).then(function(r) {
+      if (r.status === 403) { sessionStorage.removeItem("macksie_admin_token"); throw new Error("Invalid admin token (403). Token cleared — try again."); }
+      return r.json().then(function(data) { if (!r.ok) throw new Error(data.error || ("HTTP " + r.status)); return data; });
+    });
+  }
+  function showMsg(el, text, ok) {
+    el.textContent = text; el.className = "compose-msg " + (ok ? "ok" : "err");
+    if (ok) setTimeout(function() { el.textContent = ""; el.className = "compose-msg"; }, 4000);
+  }
+
+  var composeToggle = document.getElementById("compose-toggle");
+  var composePanel = document.getElementById("compose-panel");
+  composeToggle.addEventListener("click", function() {
+    composePanel.classList.toggle("open");
+    composeToggle.textContent = composePanel.classList.contains("open") ? "✕ Close" : "✏ New Post";
+  });
+
+  document.querySelectorAll(".compose-tab").forEach(function(tab) {
+    tab.addEventListener("click", function() {
+      document.querySelectorAll(".compose-tab").forEach(function(t) { t.classList.remove("active"); });
+      document.querySelectorAll(".compose-tab-content").forEach(function(c) { c.classList.remove("active"); });
+      tab.classList.add("active");
+      document.getElementById(tab.getAttribute("data-tab")).classList.add("active");
+    });
+  });
+
+  var topicSelect = document.getElementById("post-topic-select");
+  function refreshTopicSelect() {
+    apiFetch("/api/plaza/topics").then(function(topics) {
+      topicSelect.innerHTML = "";
+      if (!Array.isArray(topics) || !topics.length) {
+        topicSelect.innerHTML = '<option value="">No topics — create one first</option>'; return;
+      }
+      topics.forEach(function(t) {
+        var opt = document.createElement("option"); opt.value = t.topic_id; opt.textContent = t.name;
+        topicSelect.appendChild(opt);
+      });
+    }).catch(function() { topicSelect.innerHTML = '<option value="">Failed to load topics</option>'; });
+  }
+  refreshTopicSelect();
+
+  document.getElementById("submit-post-btn").addEventListener("click", function() {
+    var topicId = topicSelect.value, body = document.getElementById("post-body-input").value.trim();
+    var msgEl = document.getElementById("post-msg"), btn = document.getElementById("submit-post-btn");
+    if (!topicId) { showMsg(msgEl, "Select a topic first.", false); return; }
+    if (!body) { showMsg(msgEl, "Write something first.", false); return; }
+    btn.disabled = true; showMsg(msgEl, "Publishing…", true);
+    adminPost("/api/plaza/topics/" + encodeURIComponent(topicId) + "/posts", { body: body })
+      .then(function() {
+        showMsg(msgEl, "Published ✓", true);
+        document.getElementById("post-body-input").value = "";
+        setTimeout(function() { loadWall(); loadActivity(); }, 500);
+      })
+      .catch(function(e) { showMsg(msgEl, e.message, false); })
+      .finally(function() { btn.disabled = false; });
+  });
+
+  document.getElementById("submit-topic-btn").addEventListener("click", function() {
+    var name = document.getElementById("topic-name-input").value.trim();
+    var rules = document.getElementById("topic-rules-input").value.trim();
+    var msgEl = document.getElementById("topic-msg"), btn = document.getElementById("submit-topic-btn");
+    if (!name) { showMsg(msgEl, "Topic name is required.", false); return; }
+    btn.disabled = true; showMsg(msgEl, "Creating…", true);
+    var payload = { name: name }; if (rules) payload.rules = rules;
+    adminPost("/api/plaza/topics", payload)
+      .then(function() {
+        showMsg(msgEl, "Topic created ✓", true);
+        document.getElementById("topic-name-input").value = "";
+        document.getElementById("topic-rules-input").value = "";
+        refreshTopicSelect();
+        setTimeout(function() { loadWall(); loadActivity(); }, 500);
+      })
+      .catch(function(e) { showMsg(msgEl, e.message, false); })
+      .finally(function() { btn.disabled = false; });
+  });
+
+  // ── Init ─────────────────────────────────────────────────────
+  loadWall();
+  loadIvy();
+  loadChronicle();
+  loadActivity();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+[package]
+name = "macksie-iptv-ui"
+version = "0.1.0"
+edition = "2021"
+description = "Macksie native Linux IPTV desktop interface: GTK4/libadwaita three-column UI with libmpv playback over the macksie-iptv core."
+license = "MIT"
+
+[[bin]]
+name = "macksie-iptv-ui"
+path = "src/main.rs"
+
+[dependencies]
+macksie-iptv = { path = "../linux-iptv" }
+gtk4 = { version = "0.11", features = ["v4_8"] }
+libadwaita = "0.9"
+gdk-pixbuf = "0.22"
+glib = "0.22"
+libmpv2 = "7"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+sha2 = "0.10"
+
+[workspace]

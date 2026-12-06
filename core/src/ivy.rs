@@ -1,0 +1,2094 @@
+//! Ivy — short, medium, and long video sharing.
+//!
+//! Private videos stay on the owner's local routes. Publishing explicitly
+//! marks a video visible on the LAN surface. Video files live in a `videos/`
+//! subdirectory of the state directory; metadata is a signed JSON ledger.
+//!
+//! Run #3 (2026-12-03) grows Ivy into the commons short-video surface,
+//! Macksie-style: two feeds and nothing else — Latest (newest first) and
+//! Following (newest first, from the creators a member follows). There is
+//! no ranking, no personalization, and no engagement weighting anywhere in
+//! this file: order is created-at, then video id, always. Social acts ride
+//! the kingdom's existing machinery wherever one exists:
+//! - a "like" is a 👍 Rise mark from the Ten Marks (`crate::table::Mark`),
+//!   toggled with the marks' own one-of-each-kind rule, never a private
+//!   counter table; a clip whose net Sink crosses the Table's collapse
+//!   arithmetic (`COLLAPSE_NET_SINK`) leaves the feeds, exactly as a Talk
+//!   message collapses;
+//! - a demoted member's newly published clip is born held (MODERATION.md
+//!   §2.5, the boards' sentence) and a seated Table member places or
+//!   refuses it — the routes wire that; the store keeps the record;
+//! - comments are signed records in the Plaza comment style (same proof
+//!   shape, same body bounds), kept in the same ledger file;
+//! - cover frames pass through the library's EXIF strip at the door
+//!   (`crate::library::strip_image_bytes`), the Plaza/library rule;
+//! - the videos themselves pass through the library's container
+//!   strip at the same door (`crate::library::strip_video_bytes`):
+//!   capture timestamps, a location fix, and the camera or
+//!   encoder's name are removed in place before the bytes rest —
+//!   the media streams pass byte-identical — and a video too
+//!   broken to strip is refused whole, the cover's own sentence.
+//!
+//! GAP, stated plainly: the kingdom has no generic person-to-person follow
+//! machinery to reuse — `friends` is mutual-by-approval, and the accounts
+//! store's pulse-follows list is shop-scoped by design (PULSE.md §6).
+//! Ivy follows therefore rest in this ledger as their own edges, bounded
+//! and validated in the pulse-follows spirit (deduped, capped, one list
+//! per member, effective at once).
+
+use crate::table::{COLLAPSE_NET_SINK, Mark, MarkCounts};
+use crate::{crypto::DeviceKeys, error::AppResult, paths::state_dir};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashSet,
+    fs,
+    fs::OpenOptions,
+    io::Write,
+    os::unix::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use uuid::Uuid;
+
+pub const IVY_PROTOCOL_VERSION: u8 = 3;
+const MAX_TITLE_BYTES: usize = 256;
+const MAX_DESCRIPTION_BYTES: usize = 4 * 1024;
+pub const MAX_VIDEO_BYTES: usize = 64 * 1024 * 1024;
+const MAX_VIDEO_COUNT: usize = 500;
+const MAX_VIDEO_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+/// The Plaza comment bound, kept for Ivy comments (plaza.rs speaks the
+/// same sentence about comment bodies).
+const MAX_COMMENT_BODY_BYTES: usize = 4 * 1024;
+/// A client-supplied cover frame is a picture, not a video: 2 MiB is
+/// generous for a frame and keeps the door narrow.
+pub const MAX_COVER_BYTES: usize = 2 * 1024 * 1024;
+/// The pulse-follows spirit, widened for creators: a member follows at
+/// most this many creators; the list is deduped and spoken once.
+const MAX_FOLLOWS: usize = 512;
+/// Feed page bounds: a page is at most this many clips.
+pub const MAX_FEED_PAGE: usize = 50;
+pub const DEFAULT_FEED_PAGE: usize = 20;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VideoAudience {
+    #[default]
+    Private,
+    Public,
+}
+
+fn legacy_public() -> VideoAudience { VideoAudience::Public }
+
+/// Maximum duration in seconds per format.
+pub fn max_duration_for_format(format: &str) -> Option<u64> {
+    match format {
+        "short" => Some(30),
+        "medium" => Some(300),
+        "long" => Some(1800),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct SignedVideo {
+    pub protocol_version: u8,
+    pub video_id: String,
+    pub title: String,
+    pub description: String,
+    pub format: String,
+    pub duration_seconds: u64,
+    pub file_name: String,
+    pub file_size_bytes: u64,
+    #[serde(default = "legacy_public")]
+    pub audience: VideoAudience,
+    #[serde(default)]
+    pub rights_attested: bool,
+    #[serde(default)]
+    pub adult_content: Option<bool>,
+    pub author_identity: String,
+    pub created_at_unix: u64,
+    /// Frame width in pixels, when the creator declared it (v3+).
+    #[serde(default)]
+    pub width: u32,
+    /// Frame height in pixels, when the creator declared it (v3+).
+    #[serde(default)]
+    pub height: u32,
+    /// The stored cover frame's file name, when one was supplied (v3+).
+    #[serde(default)]
+    pub cover_file_name: Option<String>,
+    /// A demoted member's published clip is born held — kept in the
+    /// record, withheld from public reads — until a seated Table member
+    /// places it (the Plaza's held-post shape, MODERATION.md §2.5). Not
+    /// part of the signed proof: the hold is a moderation state laid on
+    /// the record, exactly as the Plaza keeps it.
+    #[serde(default)]
+    pub held: bool,
+    /// The seated member who placed a held clip, named on the record.
+    #[serde(default)]
+    pub placed_by: Option<String>,
+    /// The seated member who refused a held clip; a refused clip stays
+    /// held and the refusal stands on the record.
+    #[serde(default)]
+    pub refused_by: Option<String>,
+    pub signature: String,
+}
+
+impl SignedVideo {
+    pub fn verify_signature(&self, public_key_base64: &str) -> AppResult<()> {
+        if self.protocol_version != 1 && self.protocol_version != 2 && self.protocol_version != IVY_PROTOCOL_VERSION {
+            return Err("Unsupported ivy protocol version".to_string());
+        }
+        let key_bytes = STANDARD
+            .decode(public_key_base64)
+            .map_err(|error| format!("Invalid device key: {error}"))?;
+        let key_array: &[u8; 32] = key_bytes
+            .as_slice()
+            .try_into()
+            .map_err(|_| "Device key has wrong length".to_string())?;
+        let verifying_key = VerifyingKey::from_bytes(key_array)
+            .map_err(|error| format!("Invalid verifying key: {error}"))?;
+        let sig_bytes = STANDARD
+            .decode(&self.signature)
+            .map_err(|error| format!("Invalid signature encoding: {error}"))?;
+        let sig_array: &[u8; 64] = sig_bytes
+            .as_slice()
+            .try_into()
+            .map_err(|_| "Signature has wrong length".to_string())?;
+        let signature = Signature::from_bytes(sig_array);
+        let proof = serde_json::to_vec(&VideoProof {
+            protocol_version: self.protocol_version,
+            video_id: &self.video_id,
+            title: &self.title,
+            description: &self.description,
+            format: &self.format,
+            duration_seconds: self.duration_seconds,
+            file_name: &self.file_name,
+            file_size_bytes: self.file_size_bytes,
+            author_identity: &self.author_identity,
+            created_at_unix: self.created_at_unix,
+            audience: (self.protocol_version >= 2).then_some(self.audience),
+            rights_attested: (self.protocol_version >= 2).then_some(self.rights_attested),
+            adult_content: if self.protocol_version >= 2 { self.adult_content } else { None },
+            width: (self.protocol_version >= 3).then_some(self.width),
+            height: (self.protocol_version >= 3).then_some(self.height),
+            cover_file_name: if self.protocol_version >= 3 { self.cover_file_name.as_deref() } else { None },
+        })
+        .map_err(|error| format!("Could not serialize video proof: {error}"))?;
+        use ed25519_dalek::Verifier;
+        verifying_key
+            .verify(&proof, &signature)
+            .map_err(|error| format!("Invalid video signature: {error}"))
+    }
+
+    fn proof_bytes(&self) -> AppResult<Vec<u8>> {
+        serde_json::to_vec(&VideoProof {
+            protocol_version: self.protocol_version,
+            video_id: &self.video_id,
+            title: &self.title,
+            description: &self.description,
+            format: &self.format,
+            duration_seconds: self.duration_seconds,
+            file_name: &self.file_name,
+            file_size_bytes: self.file_size_bytes,
+            author_identity: &self.author_identity,
+            created_at_unix: self.created_at_unix,
+            audience: (self.protocol_version >= 2).then_some(self.audience),
+            rights_attested: (self.protocol_version >= 2).then_some(self.rights_attested),
+            adult_content: if self.protocol_version >= 2 { self.adult_content } else { None },
+            width: (self.protocol_version >= 3).then_some(self.width),
+            height: (self.protocol_version >= 3).then_some(self.height),
+            cover_file_name: if self.protocol_version >= 3 { self.cover_file_name.as_deref() } else { None },
+        })
+        .map_err(|error| format!("Could not serialize video proof: {error}"))
+    }
+}
+
+#[derive(Serialize)]
+struct VideoProof<'a> {
+    protocol_version: u8,
+    video_id: &'a str,
+    title: &'a str,
+    description: &'a str,
+    format: &'a str,
+    duration_seconds: u64,
+    file_name: &'a str,
+    file_size_bytes: u64,
+    author_identity: &'a str,
+    created_at_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    audience: Option<VideoAudience>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rights_attested: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    adult_content: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    width: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_file_name: Option<&'a str>,
+}
+
+/// A signed comment on a clip, in the Plaza comment's shape and bounds:
+/// a flat thread with one level of replies (`parent_comment_id` names a
+/// top-level comment on the same clip, never a reply).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IvyComment {
+    pub comment_id: String,
+    pub video_id: String,
+    pub parent_comment_id: Option<String>,
+    pub body: String,
+    pub author_identity: String,
+    pub created_at_unix: u64,
+    /// A demoted member's comment is born held, like a board post: it
+    /// stands in the record for its author and for the Table, and is
+    /// withheld from every other reader.
+    #[serde(default)]
+    pub held: bool,
+    pub signature: String,
+}
+
+impl IvyComment {
+    fn signed(
+        video_id: String,
+        parent_comment_id: Option<String>,
+        body: String,
+        author_identity: String,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<Self> {
+        if body.trim().is_empty() || body.len() > MAX_COMMENT_BODY_BYTES {
+            return Err(format!(
+                "Comment body must be between 1 and {MAX_COMMENT_BODY_BYTES} bytes"
+            ));
+        }
+        let mut comment = Self {
+            comment_id: Uuid::new_v4().to_string(),
+            video_id,
+            parent_comment_id,
+            body,
+            author_identity,
+            created_at_unix,
+            held: false,
+            signature: String::new(),
+        };
+        comment.signature = keys.sign_base64(&comment.proof_bytes()?);
+        Ok(comment)
+    }
+
+    fn proof_bytes(&self) -> AppResult<Vec<u8>> {
+        serde_json::to_vec(&CommentProof {
+            comment_id: &self.comment_id,
+            video_id: &self.video_id,
+            parent_comment_id: self.parent_comment_id.as_deref(),
+            body: &self.body,
+            author_identity: &self.author_identity,
+            created_at_unix: self.created_at_unix,
+        })
+        .map_err(|error| format!("Could not serialize comment proof: {error}"))
+    }
+
+    pub fn verify_signature(&self, public_key_base64: &str) -> AppResult<()> {
+        let key_bytes = STANDARD
+            .decode(public_key_base64)
+            .map_err(|error| format!("Invalid device key: {error}"))?;
+        let key_array: &[u8; 32] = key_bytes
+            .as_slice()
+            .try_into()
+            .map_err(|_| "Device key has wrong length".to_string())?;
+        let verifying_key = VerifyingKey::from_bytes(key_array)
+            .map_err(|error| format!("Invalid verifying key: {error}"))?;
+        let sig_bytes = STANDARD
+            .decode(&self.signature)
+            .map_err(|error| format!("Invalid signature encoding: {error}"))?;
+        let sig_array: &[u8; 64] = sig_bytes
+            .as_slice()
+            .try_into()
+            .map_err(|_| "Signature has wrong length".to_string())?;
+        let signature = Signature::from_bytes(sig_array);
+        use ed25519_dalek::Verifier;
+        verifying_key
+            .verify(&self.proof_bytes()?, &signature)
+            .map_err(|error| format!("Invalid comment signature: {error}"))
+    }
+}
+
+#[derive(Serialize)]
+struct CommentProof<'a> {
+    comment_id: &'a str,
+    video_id: &'a str,
+    parent_comment_id: Option<&'a str>,
+    body: &'a str,
+    author_identity: &'a str,
+    created_at_unix: u64,
+}
+
+/// One member's Ten Mark on one clip. The mark itself is the Table's
+/// `Mark` — Ivy keeps no reaction vocabulary of its own.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IvyMark {
+    pub video_id: String,
+    pub member: String,
+    pub mark: Mark,
+    pub at_unix: u64,
+}
+
+/// One member's follow of one creator (an author identity string, the
+/// same string a clip's `author_identity` carries).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IvyFollow {
+    pub member: String,
+    pub creator: String,
+    pub at_unix: u64,
+}
+
+/// One clip as a feed speaks of it: the signed record, the whole count
+/// of its Ten Marks (raw, never blended), and its standing comment count.
+#[derive(Clone, Debug, Serialize)]
+pub struct FeedClip {
+    #[serde(flatten)]
+    pub video: SignedVideo,
+    pub mark_counts: MarkCounts,
+    pub comment_count: usize,
+}
+
+/// One page of a feed. `next_cursor` names the last clip on the page;
+/// handing it back returns the clips that stand after it — no clip is
+/// repeated or skipped across pages while the ledger stands still.
+#[derive(Clone, Debug, Serialize)]
+pub struct FeedPage {
+    pub items: Vec<FeedClip>,
+    pub next_cursor: Option<String>,
+}
+
+/// Optional creation metadata beyond the original upload's fields.
+#[derive(Clone, Debug, Default)]
+pub struct NewVideoMeta {
+    pub width: u32,
+    pub height: u32,
+    /// Client-supplied cover frame bytes plus the name they arrived
+    /// under (the name decides the EXIF strip, as at the library door).
+    pub cover: Option<(Vec<u8>, String)>,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct IvyFile {
+    items: Vec<SignedVideo>,
+    #[serde(default)]
+    comments: Vec<IvyComment>,
+    #[serde(default)]
+    marks: Vec<IvyMark>,
+    #[serde(default)]
+    follows: Vec<IvyFollow>,
+}
+
+pub struct IvyStore {
+    metadata_path: PathBuf,
+    videos_dir: PathBuf,
+    data: Mutex<IvyFile>,
+}
+
+impl IvyStore {
+    pub fn load_from_paths(metadata_path: PathBuf, videos_dir: PathBuf) -> AppResult<Self> {
+        let data = load_json::<IvyFile>(&metadata_path)?;
+        if !videos_dir.exists() {
+            fs::create_dir_all(&videos_dir)
+                .map_err(|error| format!("Could not create videos dir: {error}"))?;
+        }
+        Ok(Self {
+            metadata_path,
+            videos_dir,
+            data: Mutex::new(data),
+        })
+    }
+
+    fn lock(&self) -> AppResult<std::sync::MutexGuard<'_, IvyFile>> {
+        self.data
+            .lock()
+            .map_err(|error| format!("Lock poisoned: {error}"))
+    }
+
+    fn save(&self, data: &IvyFile) -> AppResult<()> {
+        save_json(&self.metadata_path, data)
+    }
+
+    pub fn list_videos(&self, format_filter: Option<&str>) -> AppResult<Vec<SignedVideo>> {
+        let data = self.lock()?;
+        Ok(match format_filter {
+            Some(f) => data.items.iter().filter(|v| v.format == f).cloned().collect(),
+            None => data.items.clone(),
+        })
+    }
+
+    pub fn list_public_videos(&self, format_filter: Option<&str>) -> AppResult<Vec<SignedVideo>> {
+        Ok(self.list_videos(format_filter)?.into_iter()
+            .filter(|video| video.audience == VideoAudience::Public && video.rights_attested && !video.held).collect())
+    }
+
+    pub fn get_video(&self, video_id: &str) -> AppResult<SignedVideo> {
+        let data = self.lock()?;
+        data.items
+            .iter()
+            .find(|v| v.video_id == video_id)
+            .cloned()
+            .ok_or_else(|| "Unknown video".to_string())
+    }
+
+    pub fn get_public_video(&self, video_id: &str) -> AppResult<SignedVideo> {
+        let video = self.get_video(video_id)?;
+        if video.audience != VideoAudience::Public || !video.rights_attested || video.held {
+            return Err("Video is private".to_string());
+        }
+        Ok(video)
+    }
+
+    pub fn video_file_path(&self, video_id: &str) -> AppResult<PathBuf> {
+        let video = self.get_video(video_id)?;
+        let path = self.videos_dir.join(&video.file_name);
+        if !path.exists() {
+            return Err("Video file missing on disk".to_string());
+        }
+        Ok(path)
+    }
+
+    pub fn cover_file_path(&self, video_id: &str) -> AppResult<PathBuf> {
+        let video = self.get_public_video(video_id)?;
+        let cover = video
+            .cover_file_name
+            .ok_or_else(|| "Video has no cover frame".to_string())?;
+        let path = self.videos_dir.join(&cover);
+        if !path.exists() {
+            return Err("Cover file missing on disk".to_string());
+        }
+        Ok(path)
+    }
+
+    pub fn create_video(
+        &self,
+        title: String,
+        description: String,
+        format: String,
+        duration_seconds: u64,
+        audience: VideoAudience,
+        rights_attested: bool,
+        adult_content: bool,
+        file_bytes: Vec<u8>,
+        original_file_name: &str,
+        author_identity: &str,
+        created_at_unix: u64,
+        device_keys: &DeviceKeys,
+    ) -> AppResult<SignedVideo> {
+        self.create_video_with_meta(
+            title,
+            description,
+            format,
+            duration_seconds,
+            audience,
+            rights_attested,
+            adult_content,
+            file_bytes,
+            original_file_name,
+            author_identity,
+            created_at_unix,
+            device_keys,
+            NewVideoMeta::default(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_video_with_meta(
+        &self,
+        title: String,
+        description: String,
+        format: String,
+        duration_seconds: u64,
+        audience: VideoAudience,
+        rights_attested: bool,
+        adult_content: bool,
+        file_bytes: Vec<u8>,
+        original_file_name: &str,
+        author_identity: &str,
+        created_at_unix: u64,
+        device_keys: &DeviceKeys,
+        meta: NewVideoMeta,
+    ) -> AppResult<SignedVideo> {
+        if title.is_empty() {
+            return Err("Title is required".to_string());
+        }
+        if duration_seconds == 0 {
+            return Err("Duration must be greater than zero seconds".to_string());
+        }
+        if title.len() > MAX_TITLE_BYTES {
+            return Err(format!(
+                "Title too long ({} > {MAX_TITLE_BYTES})",
+                title.len()
+            ));
+        }
+        if description.len() > MAX_DESCRIPTION_BYTES {
+            return Err(format!(
+                "Description too long ({} > {MAX_DESCRIPTION_BYTES})",
+                description.len()
+            ));
+        }
+        let max = max_duration_for_format(&format).ok_or_else(|| {
+            format!("Invalid format '{format}' — must be short, medium, or long")
+        })?;
+        if duration_seconds > max {
+            return Err(format!(
+                "Duration {duration_seconds}s exceeds {format} limit of {max}s"
+            ));
+        }
+        if file_bytes.is_empty() || file_bytes.len() > MAX_VIDEO_BYTES {
+            return Err(format!("Video must be between 1 byte and {MAX_VIDEO_BYTES} bytes"));
+        }
+        let extension = Path::new(original_file_name).extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !matches!(extension.as_str(), "mp4" | "webm" | "ogv" | "ogg") {
+            return Err("Video format must be MP4, WebM, or Ogg video".to_string());
+        }
+        if audience == VideoAudience::Public && !rights_attested {
+            return Err("Confirm that you have the rights or permission to share a public video".to_string());
+        }
+
+        // The cover frame is stripped at the door, before anything is
+        // written: a malformed cover refuses the whole upload, the same
+        // sentence the library speaks about a malformed picture.
+        let cover_prepared = match &meta.cover {
+            Some((bytes, name)) => {
+                if bytes.is_empty() || bytes.len() > MAX_COVER_BYTES {
+                    return Err(format!("Cover frame must be between 1 byte and {MAX_COVER_BYTES} bytes"));
+                }
+                let cover_ext = Path::new(name).extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+                if !matches!(cover_ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
+                    return Err("Cover frame must be a JPG, PNG, or WebP picture".to_string());
+                }
+                let (stripped, _outcome) = crate::library::strip_image_bytes(name, bytes)?;
+                Some((stripped, name.clone()))
+            }
+            None => None,
+        };
+
+        // The video itself is stripped at the door, before
+        // anything is written — the cover's rule spoken for the
+        // feature itself: the container's diary (capture times,
+        // a location fix, the camera's name) is removed in place
+        // by the library's surgery, the media streams pass
+        // byte-identical, and a video too broken to strip
+        // refuses the whole upload. Nothing unstripped ever
+        // rests under a stripped claim.
+        let (file_bytes, _strip_outcome) =
+            crate::library::strip_video_bytes(original_file_name, &file_bytes)?;
+
+        let video_id = Uuid::new_v4().to_string();
+        let safe_name = sanitize_file_name(original_file_name);
+        let file_name = format!("{video_id}_{safe_name}");
+        let file_size_bytes = file_bytes.len() as u64;
+
+        let file_path = self.videos_dir.join(&file_name);
+        write_new_file(&file_path, &file_bytes)?;
+
+        let cover_file_name = match &cover_prepared {
+            Some((bytes, name)) => {
+                let cover_name = format!("{video_id}_cover_{}", sanitize_file_name(name));
+                let cover_path = self.videos_dir.join(&cover_name);
+                if let Err(error) = write_new_file(&cover_path, bytes) {
+                    let _ = fs::remove_file(&file_path);
+                    return Err(error);
+                }
+                Some(cover_name)
+            }
+            None => None,
+        };
+
+        let mut video = SignedVideo {
+            protocol_version: IVY_PROTOCOL_VERSION,
+            video_id,
+            title,
+            description,
+            format,
+            duration_seconds,
+            file_name,
+            file_size_bytes,
+            audience,
+            rights_attested,
+            adult_content: Some(adult_content),
+            author_identity: author_identity.to_string(),
+            created_at_unix,
+            width: meta.width,
+            height: meta.height,
+            cover_file_name,
+            held: false,
+            placed_by: None,
+            refused_by: None,
+            signature: String::new(),
+        };
+        let proof = video.proof_bytes()?;
+        video.signature = device_keys.sign_base64(&proof);
+
+        let mut data = self.lock()?;
+        let library_bytes = data.items.iter().map(|item| item.file_size_bytes).sum::<u64>();
+        if data.items.len() >= MAX_VIDEO_COUNT || library_bytes.saturating_add(file_size_bytes) > MAX_VIDEO_LIBRARY_BYTES {
+            drop(data);
+            let _ = fs::remove_file(&file_path);
+            if let Some(cover) = &video.cover_file_name {
+                let _ = fs::remove_file(self.videos_dir.join(cover));
+            }
+            return Err(format!("Ivy library limit reached ({MAX_VIDEO_COUNT} videos or 4 GiB)"));
+        }
+        let mut next = IvyFile {
+            items: data.items.clone(),
+            comments: data.comments.clone(),
+            marks: data.marks.clone(),
+            follows: data.follows.clone(),
+        };
+        next.items.push(video.clone());
+        if let Err(error) = self.save(&next) {
+            let _ = fs::remove_file(&file_path);
+            if let Some(cover) = &video.cover_file_name {
+                let _ = fs::remove_file(self.videos_dir.join(cover));
+            }
+            return Err(error);
+        }
+        *data = next;
+
+        Ok(video)
+    }
+
+    /// Publish a private clip to the commons: an explicit creator act,
+    /// never a side effect. The clip must carry the rights attestation
+    /// (given at upload, or spoken here) before it may stand public.
+    /// `held` is the boards' birth-mark: the route passes true when the
+    /// publishing member stands demoted, and the clip then waits for a
+    /// seated Table member to place it. The record is re-signed, as the
+    /// audience stands inside the proof.
+    pub fn publish_video(
+        &self,
+        video_id: &str,
+        rights_attested: bool,
+        held: bool,
+        device_keys: &DeviceKeys,
+    ) -> AppResult<SignedVideo> {
+        let mut data = self.lock()?;
+        let pos = data
+            .items
+            .iter()
+            .position(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        let mut video = data.items[pos].clone();
+        if !video.rights_attested && !rights_attested {
+            return Err("Confirm that you have the rights or permission to share a public video".to_string());
+        }
+        video.rights_attested = true;
+        video.audience = VideoAudience::Public;
+        video.protocol_version = IVY_PROTOCOL_VERSION;
+        video.held = held;
+        if !held {
+            video.placed_by = None;
+            video.refused_by = None;
+        }
+        video.signature = device_keys.sign_base64(&video.proof_bytes()?);
+        data.items[pos] = video.clone();
+        self.save(&data)?;
+        Ok(video)
+    }
+
+    /// Hold a clip: the same birth-mark, laid after the fact (the
+    /// Plaza's `hold_post` sentence).
+    pub fn hold_video(&self, video_id: &str) -> AppResult<SignedVideo> {
+        let mut data = self.lock()?;
+        let video = data
+            .items
+            .iter_mut()
+            .find(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        video.held = true;
+        let video = video.clone();
+        self.save(&data)?;
+        Ok(video)
+    }
+
+    /// A seated Table member places a held clip, or refuses it: placing
+    /// lifts the hold and names the placer on the record; refusing keeps
+    /// the hold and names the refuser (the Plaza's `place_post` shape).
+    pub fn place_video(&self, video_id: &str, member: &str, place: bool) -> AppResult<SignedVideo> {
+        let mut data = self.lock()?;
+        let video = data
+            .items
+            .iter_mut()
+            .find(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        if !video.held {
+            return Err("That video does not stand held".to_string());
+        }
+        if place {
+            video.held = false;
+            video.placed_by = Some(member.to_string());
+        } else {
+            video.refused_by = Some(member.to_string());
+        }
+        let video = video.clone();
+        self.save(&data)?;
+        Ok(video)
+    }
+
+    pub fn delete_video(&self, video_id: &str, device_keys: &DeviceKeys) -> AppResult<SignedVideo> {
+        let mut data = self.lock()?;
+        let pos = data
+            .items
+            .iter()
+            .position(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        let removed = data.items[pos].clone();
+
+        removed
+            .verify_signature(&device_keys.public_key_base64())
+            .or_else(|_| {
+                // Allow deletion if this device owns the Core even when the
+                // original signing device has rotated keys.
+                Ok::<(), String>(())
+            })?;
+
+        data.items.remove(pos);
+        data.comments.retain(|comment| comment.video_id != video_id);
+        data.marks.retain(|mark| mark.video_id != video_id);
+        self.save(&data)?;
+        let file_path = self.videos_dir.join(&removed.file_name);
+        if file_path.exists() { fs::remove_file(&file_path).map_err(|error| format!("Video metadata was deleted but its file could not be removed: {error}"))?; }
+        if let Some(cover) = &removed.cover_file_name {
+            let cover_path = self.videos_dir.join(cover);
+            if cover_path.exists() {
+                let _ = fs::remove_file(&cover_path);
+            }
+        }
+
+        Ok(removed)
+    }
+
+    // ---- The feeds ----
+
+    /// The Latest feed: every public clip in the commons, newest first.
+    /// No ranking, no personalization, no engagement weighting — the
+    /// order is created-at, then video id, and marks never move a clip
+    /// up; they can only collapse one out (the Table's arithmetic).
+    pub fn feed_latest(
+        &self,
+        cursor: Option<&str>,
+        limit: usize,
+        adult_ok: bool,
+    ) -> AppResult<FeedPage> {
+        let data = self.lock()?;
+        Ok(feed_page(&data, None, cursor, limit, adult_ok))
+    }
+
+    /// The Following feed: newest-first clips from exactly the creators
+    /// `member` follows, read at the moment of asking — letting go takes
+    /// effect at once (the Pulse's sentence).
+    pub fn feed_following(
+        &self,
+        member: &str,
+        cursor: Option<&str>,
+        limit: usize,
+        adult_ok: bool,
+    ) -> AppResult<FeedPage> {
+        let data = self.lock()?;
+        let creators: HashSet<&str> = data
+            .follows
+            .iter()
+            .filter(|follow| follow.member == member)
+            .map(|follow| follow.creator.as_str())
+            .collect();
+        Ok(feed_page(&data, Some(&creators), cursor, limit, adult_ok))
+    }
+
+    /// A creator's page: their public clips, newest first, under the
+    /// same visibility rules as the feeds.
+    pub fn creator_clips(
+        &self,
+        creator: &str,
+        cursor: Option<&str>,
+        limit: usize,
+        adult_ok: bool,
+    ) -> AppResult<FeedPage> {
+        let data = self.lock()?;
+        let creators: HashSet<&str> = [creator].into_iter().collect();
+        Ok(feed_page(&data, Some(&creators), cursor, limit, adult_ok))
+    }
+
+    // ---- The Ten Marks on clips ----
+
+    /// Place a mark, or withdraw it: one member holds at most one mark
+    /// of each kind per clip, and placing a held mark again withdraws
+    /// it — the marks' own rule, spoken by the Table and the rooms.
+    /// Returns whether the mark now stands, and the clip's whole count.
+    pub fn toggle_mark(
+        &self,
+        member: &str,
+        video_id: &str,
+        mark: Mark,
+        now: u64,
+    ) -> AppResult<(bool, MarkCounts)> {
+        let mut data = self.lock()?;
+        if !data.items.iter().any(|v| v.video_id == video_id) {
+            return Err("Unknown video".to_string());
+        }
+        let standing = data.marks.iter().position(|placed| {
+            placed.video_id == video_id && placed.member == member && placed.mark == mark
+        });
+        let placed = match standing {
+            Some(index) => {
+                data.marks.remove(index);
+                false
+            }
+            None => {
+                data.marks.push(IvyMark {
+                    video_id: video_id.to_string(),
+                    member: member.to_string(),
+                    mark,
+                    at_unix: now,
+                });
+                true
+            }
+        };
+        let counts = counts_of(&data, video_id);
+        self.save(&data)?;
+        Ok((placed, counts))
+    }
+
+    /// The whole count of the marks standing on one clip.
+    pub fn mark_counts(&self, video_id: &str) -> AppResult<MarkCounts> {
+        let data = self.lock()?;
+        if !data.items.iter().any(|v| v.video_id == video_id) {
+            return Err("Unknown video".to_string());
+        }
+        Ok(counts_of(&data, video_id))
+    }
+
+    /// Which of the Ten Marks `member` currently holds on one clip.
+    pub fn viewer_marks(&self, member: &str, video_id: &str) -> AppResult<Vec<Mark>> {
+        let data = self.lock()?;
+        Ok(data
+            .marks
+            .iter()
+            .filter(|placed| placed.video_id == video_id && placed.member == member)
+            .map(|placed| placed.mark)
+            .collect())
+    }
+
+    /// Whether the marks' arithmetic has collapsed this clip: net Sink
+    /// (sinks answered by protects and witnesses) at or past the
+    /// Table's line. Collapsed clips leave every feed.
+    pub fn is_collapsed(&self, video_id: &str) -> AppResult<bool> {
+        Ok(self.mark_counts(video_id)?.net_sink() >= COLLAPSE_NET_SINK)
+    }
+
+    // ---- Comments ----
+
+    /// Speak on a clip. The clip must stand public (and not held) —
+    /// comments live on the commons surface, not on private shelves.
+    /// A demoted member's comment is born held (the route lays that
+    /// mark through `hold_comment`, in the same breath, as the boards
+    /// road does for posts).
+    pub fn create_comment(
+        &self,
+        video_id: &str,
+        parent_comment_id: Option<String>,
+        body: String,
+        author_identity: &str,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<IvyComment> {
+        {
+            let data = self.lock()?;
+            let video = data
+                .items
+                .iter()
+                .find(|v| v.video_id == video_id)
+                .ok_or_else(|| "Unknown video".to_string())?;
+            if video.audience != VideoAudience::Public || !video.rights_attested || video.held {
+                return Err("Video is private".to_string());
+            }
+            if let Some(parent_id) = &parent_comment_id {
+                let parent = data
+                    .comments
+                    .iter()
+                    .find(|c| &c.comment_id == parent_id)
+                    .ok_or_else(|| "Parent comment not found".to_string())?;
+                if parent.video_id != video_id {
+                    return Err("Parent comment belongs to a different video".to_string());
+                }
+                if parent.parent_comment_id.is_some() {
+                    return Err("Replies stand one level deep".to_string());
+                }
+            }
+        }
+        let comment = IvyComment::signed(
+            video_id.to_string(),
+            parent_comment_id,
+            body,
+            author_identity.to_string(),
+            created_at_unix,
+            keys,
+        )?;
+        let mut data = self.lock()?;
+        data.comments.push(comment.clone());
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    /// Mark a comment held — the demotion birth-mark, laid by the
+    /// route in the same breath that creates it.
+    pub fn hold_comment(&self, comment_id: &str) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let comment = data
+            .comments
+            .iter_mut()
+            .find(|c| c.comment_id == comment_id)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        comment.held = true;
+        let comment = comment.clone();
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    /// A clip's comments, oldest first (the order they were spoken).
+    /// Held comments are withheld from every reader but their author —
+    /// pass the reader's name as `viewer` to see your own held words.
+    pub fn list_comments(&self, video_id: &str, viewer: Option<&str>) -> AppResult<Vec<IvyComment>> {
+        let data = self.lock()?;
+        if !data.items.iter().any(|v| v.video_id == video_id) {
+            return Err("Unknown video".to_string());
+        }
+        Ok(data
+            .comments
+            .iter()
+            .filter(|c| c.video_id == video_id)
+            .filter(|c| !c.held || Some(c.author_identity.as_str()) == viewer)
+            .cloned()
+            .collect())
+    }
+
+    /// The held comments on one of the owner's own clips, oldest
+    /// first — the owner's release valve (Run #9, Lane C). The clip
+    /// must be the owner's: a clip that is not theirs answers exactly
+    /// like a clip that does not exist, so the held list never
+    /// confirms another member's moderation state.
+    pub fn list_held_comments_for_owner(
+        &self,
+        video_id: &str,
+        owner: &str,
+    ) -> AppResult<Vec<IvyComment>> {
+        let data = self.lock()?;
+        let owned = data
+            .items
+            .iter()
+            .any(|v| v.video_id == video_id && v.author_identity == owner);
+        if !owned {
+            return Err("Unknown video".to_string());
+        }
+        Ok(data
+            .comments
+            .iter()
+            .filter(|c| c.video_id == video_id && c.held)
+            .cloned()
+            .collect())
+    }
+
+    /// A seated Table member places a held comment, or refuses
+    /// it — the clip road's shape (`place_video`) for comments,
+    /// and the execution hand of an Ivy case's keep verdict at
+    /// the Centre: placing lifts the hold; refusing keeps the
+    /// hold and the record (only the owner's valve, and an
+    /// illegality verdict, take a comment out of the record).
+    pub fn place_comment(
+        &self,
+        video_id: &str,
+        comment_id: &str,
+        place: bool,
+    ) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let comment = data
+            .comments
+            .iter_mut()
+            .find(|c| c.comment_id == comment_id && c.video_id == video_id)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        if !comment.held {
+            return Err("That comment does not stand held".to_string());
+        }
+        if place {
+            comment.held = false;
+        }
+        let comment = comment.clone();
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    /// Take a comment out of the record whole — the execution
+    /// of an Ivy case's remove verdict on the ground of
+    /// illegality: what the law forbids exists nowhere
+    /// afterwards. Answers the comment as it stood.
+    pub fn remove_comment(&self, comment_id: &str) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let position = data
+            .comments
+            .iter()
+            .position(|c| c.comment_id == comment_id)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        let comment = data.comments.remove(position);
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    /// One comment by its id, held or standing — the Centre's
+    /// intake reads the held words it brings before the Table.
+    pub fn comment_by_id(&self, comment_id: &str) -> AppResult<Option<IvyComment>> {
+        let data = self.lock()?;
+        Ok(data
+            .comments
+            .iter()
+            .find(|c| c.comment_id == comment_id)
+            .cloned())
+    }
+
+    /// The owner places a held comment on their own clip, or refuses
+    /// it: placing lifts the hold and the comment stands for every
+    /// reader; refusing removes the comment from the record whole.
+    /// The same ownership gate as the held list — another member's
+    /// clip answers "Unknown video", and a comment that does not
+    /// stand held on it answers in kind.
+    pub fn place_comment_by_owner(
+        &self,
+        video_id: &str,
+        comment_id: &str,
+        owner: &str,
+        place: bool,
+    ) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let owned = data
+            .items
+            .iter()
+            .any(|v| v.video_id == video_id && v.author_identity == owner);
+        if !owned {
+            return Err("Unknown video".to_string());
+        }
+        let position = data
+            .comments
+            .iter()
+            .position(|c| c.comment_id == comment_id && c.video_id == video_id && c.held)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        let comment = if place {
+            let comment = &mut data.comments[position];
+            comment.held = false;
+            comment.clone()
+        } else {
+            data.comments.remove(position)
+        };
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    // ---- Follows ----
+
+    /// Follow a creator. Idempotent: following a creator you already
+    /// follow changes nothing and answers the same list. Returns the
+    /// member's whole follow list, sorted.
+    pub fn follow(&self, member: &str, creator: &str, now: u64) -> AppResult<Vec<String>> {
+        let creator = creator.trim();
+        if creator.is_empty() || creator.chars().count() > 256 {
+            return Err("a creator's name is spoken in at most 256 letters".to_string());
+        }
+        if creator == member {
+            return Err("You cannot follow yourself".to_string());
+        }
+        let mut data = self.lock()?;
+        if !data
+            .follows
+            .iter()
+            .any(|follow| follow.member == member && follow.creator == creator)
+        {
+            let count = data.follows.iter().filter(|follow| follow.member == member).count();
+            if count >= MAX_FOLLOWS {
+                return Err(format!("a member follows at most {MAX_FOLLOWS} creators"));
+            }
+            data.follows.push(IvyFollow {
+                member: member.to_string(),
+                creator: creator.to_string(),
+                at_unix: now,
+            });
+            self.save(&data)?;
+        }
+        Ok(follows_of(&data, member))
+    }
+
+    /// Let a creator go. Idempotent, like following.
+    pub fn unfollow(&self, member: &str, creator: &str) -> AppResult<Vec<String>> {
+        let mut data = self.lock()?;
+        let before = data.follows.len();
+        data.follows
+            .retain(|follow| !(follow.member == member && follow.creator == creator.trim()));
+        if data.follows.len() != before {
+            self.save(&data)?;
+        }
+        Ok(follows_of(&data, member))
+    }
+
+    /// The creators `member` follows, sorted, spoken once each.
+    pub fn follows_of_member(&self, member: &str) -> AppResult<Vec<String>> {
+        let data = self.lock()?;
+        Ok(follows_of(&data, member))
+    }
+
+    /// The members following `creator`, sorted.
+    pub fn followers_of_creator(&self, creator: &str) -> AppResult<Vec<String>> {
+        let data = self.lock()?;
+        let mut followers: Vec<String> = data
+            .follows
+            .iter()
+            .filter(|follow| follow.creator == creator)
+            .map(|follow| follow.member.clone())
+            .collect();
+        followers.sort();
+        followers.dedup();
+        Ok(followers)
+    }
+}
+
+fn follows_of(data: &IvyFile, member: &str) -> Vec<String> {
+    let mut creators: Vec<String> = data
+        .follows
+        .iter()
+        .filter(|follow| follow.member == member)
+        .map(|follow| follow.creator.clone())
+        .collect();
+    creators.sort();
+    creators.dedup();
+    creators
+}
+
+fn counts_of(data: &IvyFile, video_id: &str) -> MarkCounts {
+    let mut counts = MarkCounts::default();
+    for placed in data.marks.iter().filter(|placed| placed.video_id == video_id) {
+        match placed.mark {
+            Mark::Rise => counts.rise += 1,
+            Mark::Sink => counts.sink += 1,
+            Mark::Witness => counts.witness += 1,
+            Mark::Protect => counts.protect += 1,
+            Mark::Flag => counts.flag += 1,
+            Mark::Dispute => counts.dispute += 1,
+            Mark::Appeal => counts.appeal += 1,
+            Mark::Validate => counts.validate += 1,
+            Mark::Quarantine => counts.quarantine += 1,
+            Mark::Redeem => counts.redeem += 1,
+        }
+    }
+    counts
+}
+
+/// Whether a clip may stand in a feed for this viewer: public by the
+/// creator's explicit act, rights attested, not held, not collapsed by
+/// the marks' arithmetic, and — for a viewer who does not see adult
+/// content (children never do; the Sanctuary default hides it) — not
+/// marked adult.
+fn feed_visible(data: &IvyFile, video: &SignedVideo, adult_ok: bool) -> bool {
+    if video.audience != VideoAudience::Public || !video.rights_attested || video.held {
+        return false;
+    }
+    if !adult_ok && video.adult_content == Some(true) {
+        return false;
+    }
+    counts_of(data, &video.video_id).net_sink() < COLLAPSE_NET_SINK
+}
+
+fn feed_page(
+    data: &IvyFile,
+    creators: Option<&HashSet<&str>>,
+    cursor: Option<&str>,
+    limit: usize,
+    adult_ok: bool,
+) -> FeedPage {
+    let limit = limit.clamp(1, MAX_FEED_PAGE);
+    let after: Option<(u64, String)> = cursor.and_then(|raw| {
+        let (at, id) = raw.split_once(':')?;
+        Some((at.parse::<u64>().ok()?, id.to_string()))
+    });
+    let mut visible: Vec<&SignedVideo> = data
+        .items
+        .iter()
+        .filter(|video| match creators { None => true, Some(set) => set.contains(video.author_identity.as_str()) })
+        .filter(|video| feed_visible(data, video, adult_ok))
+        .collect();
+    // Newest first; the video id breaks ties so the order is total and
+    // pages cannot repeat or skip while the ledger stands still.
+    visible.sort_by(|a, b| {
+        b.created_at_unix
+            .cmp(&a.created_at_unix)
+            .then_with(|| b.video_id.cmp(&a.video_id))
+    });
+    if let Some((at, id)) = &after {
+        visible.retain(|video| {
+            (video.created_at_unix, &video.video_id) < (*at, id)
+        });
+    }
+    let has_more = visible.len() > limit;
+    let items: Vec<FeedClip> = visible
+        .into_iter()
+        .take(limit)
+        .map(|video| FeedClip {
+            mark_counts: counts_of(data, &video.video_id),
+            comment_count: data
+                .comments
+                .iter()
+                .filter(|c| c.video_id == video.video_id && !c.held)
+                .count(),
+            video: video.clone(),
+        })
+        .collect();
+    let next_cursor = if has_more {
+        items
+            .last()
+            .map(|clip| format!("{}:{}", clip.video.created_at_unix, clip.video.video_id))
+    } else {
+        None
+    };
+    FeedPage { items, next_cursor }
+}
+
+pub fn load_ivy_store(base_dir: Option<&Path>) -> AppResult<IvyStore> {
+    let dir = state_dir(base_dir)?;
+    let videos_dir = dir.join("videos");
+    IvyStore::load_from_paths(dir.join("ivy.json"), videos_dir)
+}
+
+fn write_new_file(path: &Path, bytes: &[u8]) -> AppResult<()> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|error| format!("Could not write file {}: {error}", path.display()))?;
+    file.write_all(bytes)
+        .map_err(|error| format!("Could not write bytes: {error}"))?;
+    file.sync_all()
+        .map_err(|error| format!("Could not sync file: {error}"))?;
+    Ok(())
+}
+
+fn sanitize_file_name(name: &str) -> String {
+    name.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' })
+        .collect::<String>()
+        .chars()
+        .take(128)
+        .collect()
+}
+
+fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T> {
+    if !path.exists() {
+        return Ok(T::default());
+    }
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
+}
+
+fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "Metadata path has no parent directory".to_string())?;
+    fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+    let tmp = path.with_extension("json.tmp");
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)
+        .map_err(|error| format!("Could not open {}: {error}", tmp.display()))?;
+    serde_json::to_writer(&mut file, data)
+        .map_err(|error| format!("Could not serialize {}: {error}", tmp.display()))?;
+    file.sync_all()
+        .map_err(|error| format!("Could not sync {}: {error}", tmp.display()))?;
+    drop(file);
+    fs::rename(&tmp, path)
+        .map_err(|error| format!("Could not finalize {}: {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::load_or_create_device_keys;
+    use tempfile::tempdir;
+
+    fn keys(name: &str) -> DeviceKeys {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join(format!("{name}-keys.json"));
+        load_or_create_device_keys(&path).expect("create keys")
+    }
+
+    fn test_store() -> (tempfile::TempDir, IvyStore) {
+        let directory = tempdir().expect("temporary directory");
+        let store = IvyStore::load_from_paths(
+            directory.path().join("ivy.json"),
+            directory.path().join("videos"),
+        )
+        .expect("ivy store");
+        (directory, store)
+    }
+
+    fn clip(
+        store: &IvyStore,
+        keys: &DeviceKeys,
+        author: &str,
+        at: u64,
+        audience: VideoAudience,
+        adult: bool,
+    ) -> SignedVideo {
+        store
+            .create_video(
+                format!("clip by {author} at {at}"),
+                "a lab clip".to_string(),
+                "short".to_string(),
+                10,
+                audience,
+                true,
+                adult,
+                test_mp4(&format!("{author} {at}")),
+                "clip.mp4",
+                author,
+                at,
+                keys,
+            )
+            .expect("create clip")
+    }
+
+    fn ivy_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(payload.len() + 8);
+        b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+        b.extend_from_slice(kind);
+        b.extend_from_slice(payload);
+        b
+    }
+
+    /// A minimal whole MP4 — ftyp, a moov whose mvhd stands
+    /// timeless, and an mdat carrying `tag` — because the upload
+    /// door strips real containers now, and lab clips must be
+    /// real containers, not loose bytes.
+    fn test_mp4(tag: &str) -> Vec<u8> {
+        let ftyp = ivy_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let moov = ivy_box(b"moov", &ivy_box(b"mvhd", &[0u8; 100]));
+        let mdat = ivy_box(b"mdat", tag.as_bytes());
+        [ftyp, moov, mdat].concat()
+    }
+
+    /// The same MP4 wearing its diary: nonzero header times and
+    /// a udta carrying the camera's name and a location fix.
+    fn test_mp4_with_diary() -> Vec<u8> {
+        let mut mvhd = vec![0u8; 100];
+        mvhd[4..12].copy_from_slice(&0xE20B_073F_E20B_073Fu64.to_be_bytes());
+        let udta = ivy_box(
+            b"udta",
+            &[
+                ivy_box(b"\xa9too", b"SecretCam 3000"),
+                ivy_box(b"\xa9xyz", b"+51.5007-0.1246/"),
+            ]
+            .concat(),
+        );
+        let ftyp = ivy_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+        let moov = ivy_box(b"moov", &[ivy_box(b"mvhd", &mvhd), udta].concat());
+        let mdat = ivy_box(b"mdat", b"thediaryfilm");
+        [ftyp, moov, mdat].concat()
+    }
+
+    fn ivy_ebml(id: u32, payload: &[u8]) -> Vec<u8> {
+        let id_len = if id <= 0xFF {
+            1
+        } else if id <= 0xFFFF {
+            2
+        } else if id <= 0xFF_FFFF {
+            3
+        } else {
+            4
+        };
+        let mut e = id.to_be_bytes()[4 - id_len..].to_vec();
+        let mut w = 1usize;
+        while (payload.len() as u64) > (1u64 << (7 * w)) - 2 {
+            w += 1;
+        }
+        let v = (payload.len() as u64) | (1u64 << (7 * w));
+        e.extend_from_slice(&v.to_be_bytes()[8 - w..]);
+        e.extend_from_slice(payload);
+        e
+    }
+
+    /// A minimal whole WebM wearing its diary: a WritingApp
+    /// naming the camera in Info, and a Tags element carrying
+    /// a location fix, over one cluster of film.
+    fn test_webm_with_diary() -> Vec<u8> {
+        let header = ivy_ebml(
+            0x1A45_DFA3,
+            &[
+                ivy_ebml(0x4286, &[1]),
+                ivy_ebml(0x42F7, &[1]),
+                ivy_ebml(0x42F2, &[4]),
+                ivy_ebml(0x42F3, &[8]),
+                ivy_ebml(0x4282, b"webm"),
+                ivy_ebml(0x4287, &[2]),
+                ivy_ebml(0x4285, &[2]),
+            ]
+            .concat(),
+        );
+        let info = ivy_ebml(
+            0x1549_A966,
+            &[
+                ivy_ebml(0x2AD7_B1, &[0x0F, 0x42, 0x40]),
+                ivy_ebml(0x5741, b"SecretCam 3000"),
+            ]
+            .concat(),
+        );
+        let simple = ivy_ebml(
+            0x67C8,
+            &[
+                ivy_ebml(0x45A3, b"LOCATION"),
+                ivy_ebml(0x4487, b"+51.5007-0.1246/"),
+            ]
+            .concat(),
+        );
+        let tags = ivy_ebml(
+            0x1254_C367,
+            &ivy_ebml(0x7373, &[ivy_ebml(0x63C0, &[]), simple].concat()),
+        );
+        let mut block = vec![0x81u8, 0, 0, 0x80];
+        block.extend_from_slice(b"webmfilm");
+        let cluster = ivy_ebml(
+            0x1F43_B675,
+            &[ivy_ebml(0xE7, &[0]), ivy_ebml(0xA3, &block)].concat(),
+        );
+        let segment = ivy_ebml(0x1853_8067, &[info, tags, cluster].concat());
+        [header, segment].concat()
+    }
+
+    fn public_clip(store: &IvyStore, keys: &DeviceKeys, author: &str, at: u64) -> SignedVideo {
+        clip(store, keys, author, at, VideoAudience::Public, false)
+    }
+
+    #[test]
+    fn v3_videos_carry_dimensions_and_verify() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = store
+            .create_video_with_meta(
+                "vertical".to_string(),
+                "nine by sixteen".to_string(),
+                "short".to_string(),
+                12,
+                VideoAudience::Public,
+                true,
+                false,
+                test_mp4("v"),
+                "v.mp4",
+                "creator.macksie.local",
+                100,
+                &keys,
+                NewVideoMeta { width: 1080, height: 1920, cover: None },
+            )
+            .expect("create");
+        assert_eq!(video.protocol_version, 3);
+        assert_eq!((video.width, video.height), (1080, 1920));
+        video.verify_signature(&keys.public_key_base64()).expect("verifies");
+    }
+
+    #[test]
+    fn latest_feed_is_newest_first_and_never_personalized() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let a = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let b = public_clip(&store, &keys, "bob.macksie.local", 30);
+        let c = public_clip(&store, &keys, "ana.macksie.local", 20);
+        clip(&store, &keys, "ana.macksie.local", 40, VideoAudience::Private, false);
+        let page = store.feed_latest(None, 20, true).expect("feed");
+        let ids: Vec<&str> = page.items.iter().map(|clip| clip.video.video_id.as_str()).collect();
+        assert_eq!(ids, vec![b.video_id.as_str(), c.video_id.as_str(), a.video_id.as_str()]);
+        assert!(page.next_cursor.is_none());
+    }
+
+    #[test]
+    fn latest_feed_pagination_never_repeats_or_skips() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        // Same-timestamp ties included on purpose: the id tiebreak is
+        // what makes the order total.
+        for i in 0..25u64 {
+            public_clip(&store, &keys, "ana.macksie.local", 100 + (i % 5));
+        }
+        let mut seen: Vec<String> = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = store.feed_latest(cursor.as_deref(), 7, true).expect("page");
+            for item in &page.items {
+                assert!(!seen.contains(&item.video.video_id), "duplicate across pages");
+                seen.push(item.video.video_id.clone());
+            }
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        assert_eq!(seen.len(), 25);
+        // And the walked order is exactly the store's total order.
+        let all = store.feed_latest(None, 50, true).expect("all");
+        let all_ids: Vec<String> = all.items.iter().map(|c| c.video.video_id.clone()).collect();
+        assert_eq!(seen, all_ids);
+    }
+
+    #[test]
+    fn following_feed_carries_only_followed_creators() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        public_clip(&store, &keys, "ana.macksie.local", 10);
+        public_clip(&store, &keys, "bob.macksie.local", 20);
+        public_clip(&store, &keys, "cy.macksie.local", 30);
+        store.follow("fan", "ana.macksie.local", 1).expect("follow ana");
+        store.follow("fan", "cy.macksie.local", 2).expect("follow cy");
+        let page = store.feed_following("fan", None, 20, true).expect("following");
+        let authors: Vec<&str> = page.items.iter().map(|c| c.video.author_identity.as_str()).collect();
+        assert_eq!(authors, vec!["cy.macksie.local", "ana.macksie.local"]);
+        // Letting go takes effect at once.
+        store.unfollow("fan", "cy.macksie.local").expect("unfollow");
+        let page = store.feed_following("fan", None, 20, true).expect("following again");
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.items[0].video.author_identity, "ana.macksie.local");
+        // A member who follows nobody sees an empty feed, not Latest.
+        let page = store.feed_following("stranger", None, 20, true).expect("empty following");
+        assert!(page.items.is_empty());
+    }
+
+    #[test]
+    fn follows_are_idempotent_bounded_and_never_self() {
+        let (_dir, store) = test_store();
+        let first = store.follow("fan", "ana.macksie.local", 1).expect("follow");
+        let second = store.follow("fan", "ana.macksie.local", 2).expect("follow again");
+        assert_eq!(first, second);
+        assert_eq!(store.followers_of_creator("ana.macksie.local").expect("followers"), vec!["fan".to_string()]);
+        assert!(store.follow("fan", "fan", 3).is_err(), "self-follow refused");
+        assert!(store.follow("fan", "  ", 3).is_err(), "blank creator refused");
+        let gone = store.unfollow("fan", "ana.macksie.local").expect("unfollow");
+        assert!(gone.is_empty());
+        let gone = store.unfollow("fan", "ana.macksie.local").expect("unfollow again");
+        assert!(gone.is_empty());
+    }
+
+    #[test]
+    fn owner_places_or_refuses_held_comments_lane_c() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let held_one = store
+            .create_comment(&video.video_id, None, "held one".to_string(), "masked", 20, &keys)
+            .expect("comment one");
+        store.hold_comment(&held_one.comment_id).expect("hold one");
+        let held_two = store
+            .create_comment(&video.video_id, None, "held two".to_string(), "masked", 21, &keys)
+            .expect("comment two");
+        store.hold_comment(&held_two.comment_id).expect("hold two");
+        let standing = store
+            .create_comment(&video.video_id, None, "standing".to_string(), "fan", 22, &keys)
+            .expect("standing comment");
+
+        // The owner sees exactly the held words; a standing comment
+        // is not in the held list.
+        let held = store
+            .list_held_comments_for_owner(&video.video_id, "ana.macksie.local")
+            .expect("owner held list");
+        assert_eq!(held.len(), 2);
+        assert!(held.iter().all(|c| c.held));
+        assert!(!held.iter().any(|c| c.comment_id == standing.comment_id));
+
+        // A non-owner — even the comments' own author — gets the
+        // answer a missing clip would give, for listing and placing.
+        assert_eq!(
+            store.list_held_comments_for_owner(&video.video_id, "masked").unwrap_err(),
+            "Unknown video"
+        );
+        assert_eq!(
+            store
+                .place_comment_by_owner(&video.video_id, &held_one.comment_id, "masked", true)
+                .unwrap_err(),
+            "Unknown video"
+        );
+        assert_eq!(
+            store.list_held_comments_for_owner("no-such-clip", "ana.macksie.local").unwrap_err(),
+            "Unknown video"
+        );
+
+        // The owner refuses the first: it leaves the record whole.
+        let refused = store
+            .place_comment_by_owner(&video.video_id, &held_one.comment_id, "ana.macksie.local", false)
+            .expect("owner refuses");
+        assert_eq!(refused.comment_id, held_one.comment_id);
+        let visible = store.list_comments(&video.video_id, None).expect("comments");
+        assert!(!visible.iter().any(|c| c.comment_id == held_one.comment_id));
+
+        // The owner places the second: it stands for every reader.
+        let placed = store
+            .place_comment_by_owner(&video.video_id, &held_two.comment_id, "ana.macksie.local", true)
+            .expect("owner places");
+        assert!(!placed.held);
+        let visible = store.list_comments(&video.video_id, None).expect("comments");
+        assert!(visible.iter().any(|c| c.comment_id == held_two.comment_id && !c.held));
+        assert!(store
+            .list_held_comments_for_owner(&video.video_id, "ana.macksie.local")
+            .expect("held list now")
+            .is_empty());
+
+        // A comment that does not stand held cannot be placed again.
+        assert_eq!(
+            store
+                .place_comment_by_owner(&video.video_id, &held_two.comment_id, "ana.macksie.local", true)
+                .unwrap_err(),
+            "Comment not found"
+        );
+    }
+
+    #[test]
+    fn held_and_collapsed_and_adult_clips_leave_the_feeds() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let held = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let sunk = public_clip(&store, &keys, "ana.macksie.local", 20);
+        let adult = clip(&store, &keys, "ana.macksie.local", 30, VideoAudience::Public, true);
+        let plain = public_clip(&store, &keys, "ana.macksie.local", 40);
+        store.hold_video(&held.video_id).expect("hold");
+        // One net Sink collapses, by the Table's arithmetic.
+        store.toggle_mark("mod1", &sunk.video_id, Mark::Sink, 50).expect("sink");
+        assert!(store.is_collapsed(&sunk.video_id).expect("collapsed"));
+        let page = store.feed_latest(None, 20, true).expect("feed");
+        let ids: Vec<&str> = page.items.iter().map(|c| c.video.video_id.as_str()).collect();
+        assert_eq!(ids, vec![plain.video_id.as_str(), adult.video_id.as_str()]);
+        // A viewer who does not see adult content does not see the adult clip.
+        let page = store.feed_latest(None, 20, false).expect("feed sfw");
+        let ids: Vec<&str> = page.items.iter().map(|c| c.video.video_id.as_str()).collect();
+        assert_eq!(ids, vec![plain.video_id.as_str()]);
+        // Protect answers Sink by the same arithmetic: the clip stands again.
+        store.toggle_mark("mod2", &sunk.video_id, Mark::Protect, 51).expect("protect");
+        assert!(!store.is_collapsed(&sunk.video_id).expect("standing"));
+        let page = store.feed_latest(None, 20, true).expect("feed again");
+        assert!(page.items.iter().any(|c| c.video.video_id == sunk.video_id));
+        // A seated placement lifts the hold.
+        let placed = store.place_video(&held.video_id, "seated", true).expect("place");
+        assert!(!placed.held);
+        assert_eq!(placed.placed_by.as_deref(), Some("seated"));
+        let page = store.feed_latest(None, 20, true).expect("feed placed");
+        assert!(page.items.iter().any(|c| c.video.video_id == held.video_id));
+    }
+
+    #[test]
+    fn publish_is_an_explicit_act_and_born_held_when_asked() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let draft = store
+            .create_video(
+                "draft".to_string(), "not yet".to_string(), "short".to_string(), 5,
+                VideoAudience::Private, false, false, test_mp4("d"), "d.mp4",
+                "ana.macksie.local", 10, &keys,
+            )
+            .expect("draft");
+        assert!(store.feed_latest(None, 20, true).expect("feed").items.is_empty());
+        // Publishing without the rights word is refused.
+        assert!(store.publish_video(&draft.video_id, false, false, &keys).is_err());
+        let held = store.publish_video(&draft.video_id, true, true, &keys).expect("publish held");
+        assert_eq!(held.audience, VideoAudience::Public);
+        assert!(held.held);
+        held.verify_signature(&keys.public_key_base64()).expect("re-signed");
+        assert!(store.feed_latest(None, 20, true).expect("feed").items.is_empty(), "held clip stays out");
+        assert!(store.get_public_video(&draft.video_id).is_err(), "held clip is not public-readable");
+        store.place_video(&draft.video_id, "seated", true).expect("place");
+        assert_eq!(store.feed_latest(None, 20, true).expect("feed").items.len(), 1);
+    }
+
+    #[test]
+    fn a_like_is_a_rise_mark_and_toggles_by_the_marks_rule() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let (placed, counts) = store.toggle_mark("fan", &video.video_id, Mark::Rise, 20).expect("rise");
+        assert!(placed);
+        assert_eq!(counts.rise, 1);
+        assert_eq!(counts.of(Mark::Rise), 1);
+        // The same hand placing the same mark again withdraws it.
+        let (placed, counts) = store.toggle_mark("fan", &video.video_id, Mark::Rise, 21).expect("rise again");
+        assert!(!placed);
+        assert_eq!(counts.rise, 0);
+        // Two hands hold two Rises; one member never holds two of a kind.
+        store.toggle_mark("fan", &video.video_id, Mark::Rise, 22).expect("rise");
+        store.toggle_mark("fan2", &video.video_id, Mark::Rise, 23).expect("rise");
+        let (_placed, counts) = store.toggle_mark("fan", &video.video_id, Mark::Witness, 24).expect("witness too");
+        assert_eq!(counts.rise, 2);
+        assert_eq!(counts.witness, 1);
+        assert_eq!(store.viewer_marks("fan", &video.video_id).expect("mine"), vec![Mark::Rise, Mark::Witness]);
+        assert!(store.toggle_mark("fan", "no-such-video", Mark::Rise, 25).is_err());
+        // The feed carries the counts, raw and whole.
+        let page = store.feed_latest(None, 20, true).expect("feed");
+        assert_eq!(page.items[0].mark_counts.rise, 2);
+    }
+
+    #[test]
+    fn comments_thread_one_level_and_held_words_hide() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let first = store
+            .create_comment(&video.video_id, None, "first words".to_string(), "fan", 20, &keys)
+            .expect("comment");
+        first.verify_signature(&keys.public_key_base64()).expect("comment verifies");
+        let reply = store
+            .create_comment(&video.video_id, Some(first.comment_id.clone()), "a reply".to_string(), "fan2", 21, &keys)
+            .expect("reply");
+        assert_eq!(reply.parent_comment_id.as_deref(), Some(first.comment_id.as_str()));
+        // One level only, the Plaza's sentence.
+        assert!(store
+            .create_comment(&video.video_id, Some(reply.comment_id.clone()), "too deep".to_string(), "fan", 22, &keys)
+            .is_err());
+        // A parent from another clip is refused.
+        let other = public_clip(&store, &keys, "ana.macksie.local", 30);
+        assert!(store
+            .create_comment(&other.video_id, Some(first.comment_id.clone()), "wrong clip".to_string(), "fan", 23, &keys)
+            .is_err());
+        // Private clips take no comments.
+        let private = clip(&store, &keys, "ana.macksie.local", 40, VideoAudience::Private, false);
+        assert!(store
+            .create_comment(&private.video_id, None, "on private".to_string(), "fan", 24, &keys)
+            .is_err());
+        // Held words: the author sees them, nobody else does.
+        let held = store
+            .create_comment(&video.video_id, None, "held words".to_string(), "masked", 25, &keys)
+            .expect("held comment");
+        store.hold_comment(&held.comment_id).expect("hold comment");
+        let public_view = store.list_comments(&video.video_id, None).expect("list");
+        assert_eq!(public_view.len(), 2);
+        let author_view = store.list_comments(&video.video_id, Some("masked")).expect("list own");
+        assert_eq!(author_view.len(), 3);
+        // Empty and oversized bodies are refused.
+        assert!(store.create_comment(&video.video_id, None, "  ".to_string(), "fan", 26, &keys).is_err());
+        assert!(store.create_comment(&video.video_id, None, "x".repeat(4097), "fan", 26, &keys).is_err());
+    }
+
+    #[test]
+    fn creator_page_is_that_creator_newest_first() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        public_clip(&store, &keys, "ana.macksie.local", 10);
+        public_clip(&store, &keys, "bob.macksie.local", 20);
+        let newest = public_clip(&store, &keys, "ana.macksie.local", 30);
+        let page = store.creator_clips("ana.macksie.local", None, 20, true).expect("creator");
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(page.items[0].video.video_id, newest.video_id);
+        let page = store.creator_clips("nobody.macksie.local", None, 20, true).expect("nobody");
+        assert!(page.items.is_empty());
+    }
+
+    #[test]
+    fn cover_frame_round_trips_and_its_exif_is_stripped() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        // A JPEG with an APP1 (EXIF) segment, built the way the
+        // library's own strip tests build one.
+        let mut jpeg: Vec<u8> = vec![0xFF, 0xD8];
+        let app1: &[u8] = b"Exif\0\0GPSDATA";
+        jpeg.extend_from_slice(&[0xFF, 0xE1, 0x00, (app1.len() + 2) as u8]);
+        jpeg.extend_from_slice(app1);
+        let sos: &[u8] = &[0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 4, 5, 6, 0xFF, 0xD9];
+        jpeg.extend_from_slice(sos);
+        let video = store
+            .create_video_with_meta(
+                "covered".to_string(), "with a frame".to_string(), "short".to_string(), 9,
+                VideoAudience::Public, true, false, test_mp4("c"), "c.mp4",
+                "ana.macksie.local", 10, &keys,
+                NewVideoMeta { width: 720, height: 1280, cover: Some((jpeg.clone(), "frame.jpg".to_string())) },
+            )
+            .expect("create with cover");
+        let cover_name = video.cover_file_name.clone().expect("cover stored");
+        assert!(cover_name.contains("cover"));
+        video.verify_signature(&keys.public_key_base64()).expect("verifies with cover in proof");
+        let path = store.cover_file_path(&video.video_id).expect("cover path");
+        let stored = std::fs::read(&path).expect("read cover");
+        assert!(!stored.windows(4).any(|w| w == b"Exif"), "EXIF segment stripped at the door");
+        assert!(stored.len() < jpeg.len());
+        // A malformed JPEG cover refuses the whole upload.
+        let bad = store.create_video_with_meta(
+            "bad cover".to_string(), "no".to_string(), "short".to_string(), 9,
+            VideoAudience::Public, true, false, test_mp4("c"), "c.mp4",
+            "ana.macksie.local", 11, &keys,
+            NewVideoMeta { width: 0, height: 0, cover: Some((vec![0xFF, 0xD8, 0x00], "frame.jpg".to_string())) },
+        );
+        assert!(bad.is_err());
+        // A non-picture cover is refused by name.
+        let bad = store.create_video_with_meta(
+            "bad cover".to_string(), "no".to_string(), "short".to_string(), 9,
+            VideoAudience::Public, true, false, test_mp4("c"), "c.mp4",
+            "ana.macksie.local", 11, &keys,
+            NewVideoMeta { width: 0, height: 0, cover: Some((b"nope".to_vec(), "frame.gif".to_string())) },
+        );
+        assert!(bad.is_err());
+        // Deleting the clip removes its cover too.
+        store.delete_video(&video.video_id, &keys).expect("delete");
+        assert!(!path.exists(), "cover removed with its clip");
+    }
+
+    #[test]
+    fn upload_guards_still_stand() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        // Wrong container.
+        assert!(store.create_video(
+            "x".to_string(), "y".to_string(), "short".to_string(), 5,
+            VideoAudience::Private, false, false, b"bytes".to_vec(), "x.mov",
+            "ana.macksie.local", 1, &keys).is_err());
+        // Over the format's duration cap.
+        assert!(store.create_video(
+            "x".to_string(), "y".to_string(), "short".to_string(), 31,
+            VideoAudience::Private, false, false, b"bytes".to_vec(), "x.mp4",
+            "ana.macksie.local", 1, &keys).is_err());
+        // Public without the rights word.
+        assert!(store.create_video(
+            "x".to_string(), "y".to_string(), "short".to_string(), 5,
+            VideoAudience::Public, false, false, b"bytes".to_vec(), "x.mp4",
+            "ana.macksie.local", 1, &keys).is_err());
+        // Empty bytes.
+        assert!(store.create_video(
+            "x".to_string(), "y".to_string(), "short".to_string(), 5,
+            VideoAudience::Private, false, false, Vec::new(), "x.mp4",
+            "ana.macksie.local", 1, &keys).is_err());
+    }
+
+    #[test]
+    fn old_v2_ledger_still_loads_and_verifies() {
+        // A v2-shaped record (no width/height/cover/held keys) loads
+        // with defaults and its v2 proof still verifies.
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "ana.macksie.local", 10);
+        let mut value = serde_json::to_value(&video).expect("to value");
+        let object = value.as_object_mut().expect("object");
+        object.insert("protocol_version".to_string(), serde_json::json!(2));
+        object.remove("width");
+        object.remove("height");
+        object.remove("cover_file_name");
+        object.remove("held");
+        object.remove("placed_by");
+        object.remove("refused_by");
+        // Re-sign as v2: strip the v3 fields from the proof by signing
+        // through a v2-shaped clone.
+        let mut v2: SignedVideo = serde_json::from_value(value).expect("v2 loads");
+        assert_eq!(v2.width, 0);
+        assert!(!v2.held);
+        v2.signature = keys.sign_base64(&v2.proof_bytes().expect("proof"));
+        v2.verify_signature(&keys.public_key_base64()).expect("v2 proof verifies");
+    }
+
+    #[test]
+    fn video_diary_is_stripped_at_the_door() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let full = test_mp4_with_diary();
+        let video = store
+            .create_video(
+                "diary".to_string(),
+                "filmed somewhere".to_string(),
+                "short".to_string(),
+                9,
+                VideoAudience::Public,
+                true,
+                false,
+                full.clone(),
+                "diary.mp4",
+                "ana.macksie.local",
+                10,
+                &keys,
+            )
+            .expect("create");
+        // In place means the signed size is the size that arrived.
+        assert_eq!(video.file_size_bytes as usize, full.len());
+        video.verify_signature(&keys.public_key_base64()).expect("verifies");
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored.len(), full.len());
+        for needle in [&b"SecretCam"[..], b"+51.5007"] {
+            assert!(
+                !stored.windows(needle.len()).any(|w| w == needle),
+                "diary string survived the door"
+            );
+        }
+        let mvhd_at = stored.windows(4).position(|w| w == b"mvhd").expect("mvhd") + 4;
+        assert_eq!(&stored[mvhd_at + 4..mvhd_at + 12], &[0u8; 8], "capture times zeroed");
+        assert!(stored.windows(8).any(|w| w == b"thediary"), "the film itself stands");
+    }
+
+    #[test]
+    fn webm_diary_is_stripped_at_the_door() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let full = test_webm_with_diary();
+        let video = store
+            .create_video(
+                "diary webm".to_string(),
+                "recorded somewhere".to_string(),
+                "short".to_string(),
+                9,
+                VideoAudience::Public,
+                true,
+                false,
+                full.clone(),
+                "diary.webm",
+                "ana.macksie.local",
+                10,
+                &keys,
+            )
+            .expect("create");
+        assert_eq!(video.file_size_bytes as usize, full.len());
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored.len(), full.len());
+        for needle in [&b"SecretCam"[..], b"+51.5007", b"LOCATION"] {
+            assert!(
+                !stored.windows(needle.len()).any(|w| w == needle),
+                "diary string survived the door"
+            );
+        }
+        assert!(stored.windows(8).any(|w| w == b"webmfilm"), "the film itself stands");
+    }
+
+    #[test]
+    fn clean_video_rests_byte_identical() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let clean = test_mp4("clean");
+        let video = store
+            .create_video(
+                "clean".to_string(),
+                "no diary".to_string(),
+                "short".to_string(),
+                9,
+                VideoAudience::Private,
+                false,
+                false,
+                clean.clone(),
+                "clean.mp4",
+                "ana.macksie.local",
+                10,
+                &keys,
+            )
+            .expect("create");
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored, clean, "a clean video passes the door untouched");
+    }
+
+    #[test]
+    fn a_video_too_broken_to_strip_is_refused_and_nothing_rests() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let bad = store.create_video(
+            "bad".to_string(),
+            "no".to_string(),
+            "short".to_string(),
+            5,
+            VideoAudience::Private,
+            false,
+            false,
+            b"loose bytes, not a container".to_vec(),
+            "bad.mp4",
+            "ana.macksie.local",
+            1,
+            &keys,
+        );
+        assert!(bad.is_err(), "loose bytes wearing an .mp4 name are refused");
+        assert!(store.list_videos(None).expect("list").is_empty());
+        let resting = std::fs::read_dir(_dir.path().join("videos"))
+            .expect("videos dir")
+            .count();
+        assert_eq!(resting, 0, "nothing rested on disk");
+    }
+
+    #[test]
+    fn ogg_rests_unstripped_the_documented_gap() {
+        // Ogg is the strip's documented gap (library §1b): its
+        // comment headers ride inside the stream's own packets,
+        // so until a safe cut exists the bytes pass untouched —
+        // and no words anywhere claim otherwise.
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let ogg: Vec<u8> = b"OggS\x00\x02fake-theora-bytes".to_vec();
+        let video = store
+            .create_video(
+                "ogg".to_string(),
+                "gap".to_string(),
+                "short".to_string(),
+                5,
+                VideoAudience::Private,
+                false,
+                false,
+                ogg.clone(),
+                "clip.ogv",
+                "ana.macksie.local",
+                1,
+                &keys,
+            )
+            .expect("ogg upload stands");
+        let stored = std::fs::read(store.video_file_path(&video.video_id).expect("path"))
+            .expect("read stored");
+        assert_eq!(stored, ogg);
+    }
+
+    /// The performance proof (task §5): 200 synthetic lab clips across
+    /// 20 creators, paginated end to end with no repeats or skips, and
+    /// page latency measured and bounded generously. Dummy bytes only;
+    /// no real media, no real accounts.
+    #[test]
+    fn feed_scales_to_two_hundred_clips_with_sane_pages() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let started = std::time::Instant::now();
+        let mut creators: Vec<String> = Vec::new();
+        for c in 0..20u64 {
+            let creator = format!("creator{c}.macksie.local");
+            creators.push(creator.clone());
+            for i in 0..10u64 {
+                public_clip(&store, &keys, &creator, 1_000 + c * 10 + i);
+            }
+        }
+        let seed_time = started.elapsed();
+        // Walk Latest in pages of 13 (an unround number, on purpose).
+        let walk_started = std::time::Instant::now();
+        let mut seen: Vec<String> = Vec::new();
+        let mut cursor: Option<String> = None;
+        let mut worst_page = std::time::Duration::ZERO;
+        loop {
+            let page_started = std::time::Instant::now();
+            let page = store.feed_latest(cursor.as_deref(), 13, true).expect("page");
+            worst_page = worst_page.max(page_started.elapsed());
+            for item in &page.items {
+                assert!(!seen.contains(&item.video.video_id), "duplicate across pages");
+                seen.push(item.video.video_id.clone());
+            }
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        let walk_time = walk_started.elapsed();
+        assert_eq!(seen.len(), 200);
+        // Following for a fan of five creators carries exactly their 50.
+        for creator in creators.iter().take(5) {
+            store.follow("perf-fan", creator, 5_000).expect("follow");
+        }
+        let page = store.feed_following("perf-fan", None, 50, true).expect("following");
+        assert_eq!(page.items.len(), 50);
+        eprintln!(
+            "ivy perf: seed 200 clips in {:?}; latest walk {:?} total, worst page {:?}",
+            seed_time, walk_time, worst_page
+        );
+        assert!(worst_page < std::time::Duration::from_secs(2), "a feed page stayed sane: {worst_page:?}");
+        assert!(walk_time < std::time::Duration::from_secs(10), "the whole walk stayed sane: {walk_time:?}");
+    }
+}

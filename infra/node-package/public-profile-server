@@ -1,0 +1,674 @@
+#!/usr/bin/env python3
+"""Public profile server for a Macksie node.
+
+Serves a static HTML profile page with a live node-status indicator
+populated from the local Macksie Core health endpoint. Binds to
+localhost only — the Cloudflare Tunnel is the sole inbound path.
+
+Identity is configured via environment variables:
+  MACKSIE_HOSTNAME        Public hostname (e.g. maxwell.macksie.com)
+  MACKSIE_DISPLAY_NAME    Display name shown on the profile
+  MACKSIE_HANDLE          Social handle (e.g. @macksie1984)
+  MACKSIE_PROFILE_DIR     Path to profile HTML template directory
+  MACKSIE_STATE_DIR       Node state directory (for claimed marker)
+  MACKSIE_IDENTITY_FILE   Path to identity.json
+
+Routes:
+  GET /                              Profile HTML (node status injected)
+  GET /health                        Legacy service health check
+  GET /healthz                       Liveness probe (process running)
+  GET /readyz                        Readiness probe (can serve profile)
+  GET /.well-known/macksie-node      Safe public node metadata
+  GET /api/plaza/topics              Proxy → Keep Plaza topics
+  GET /api/plaza/topics/{id}/posts   Proxy → Keep Plaza posts
+  GET /api/plaza/posts/{id}/comments Proxy → Keep Plaza comments
+  GET /api/ivy/videos                Proxy → Keep Ivy video list
+  GET /api/ivy/videos/{id}           Proxy → Keep Ivy video detail
+  GET /api/ivy/videos/{id}/stream    Proxy → Keep Ivy video stream (binary)
+  GET /api/chronicle                 Public chronicle events (from disk)
+  POST /api/plaza/topics             Create topic (admin token required)
+  POST /api/plaza/topics/{id}/posts  Create post (admin token required)
+  POST /api/plaza/posts/{id}/comments Add comment (admin token required)
+
+Admin auth: POST routes require X-Admin-Token header.
+Token is read from MACKSIE_ADMIN_TOKEN env var or auto-generated on startup.
+
+Does NOT expose: bearer tokens, private keys, filesystem paths,
+LAN addresses, auth tokens, or internal diagnostics.
+"""
+
+import json
+import os
+import re
+import secrets
+import signal
+import sys
+import time
+import urllib.request
+import urllib.error
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+
+LISTEN_HOST = "127.0.0.1"
+LISTEN_PORT = int(os.environ.get("MACKSIE_PROFILE_PORT", "8080"))
+CORE_HEALTH_URL = os.environ.get("MACKSIE_CORE_HEALTH_URL",
+                                 "http://127.0.0.1:7331/health")
+CORE_BASE_URL = os.environ.get("MACKSIE_CORE_BASE_URL",
+                               "http://127.0.0.1:7331")
+PROFILE_DIR = os.environ.get("MACKSIE_PROFILE_DIR",
+                             "/usr/local/lib/macksie-node/public-profile")
+STATE_DIR = os.environ.get("MACKSIE_STATE_DIR",
+                           "/var/lib/macksie-node")
+IDENTITY_FILE = os.environ.get("MACKSIE_IDENTITY_FILE",
+                               "/var/lib/macksie-node/.config/macksie/identity.json")
+HOSTNAME = os.environ.get("MACKSIE_HOSTNAME", "localhost")
+DISPLAY_NAME = os.environ.get("MACKSIE_DISPLAY_NAME", "Macksie Node")
+HANDLE = os.environ.get("MACKSIE_HANDLE", "")
+BUILD_VERSION = "0.3.0"
+
+# ── Admin token for write operations ──────────────────────────────
+# Set MACKSIE_ADMIN_TOKEN env var, or one is generated on startup.
+ADMIN_TOKEN = os.environ.get("MACKSIE_ADMIN_TOKEN", "")
+
+STARTED_AT = int(time.time())
+NO_CACHE = "no-store, private, max-age=0, must-revalidate"
+
+# ── Plaza / Chronicle proxy config ────────────────────────────────
+CORE_STATE_DIR = Path(IDENTITY_FILE).parent
+AUTH_TOKEN_PATH = CORE_STATE_DIR / "auth-token"
+CHRONICLE_PATH = CORE_STATE_DIR / "chronicle.json"
+PROXY_TIMEOUT = 5  # seconds
+
+_cached_auth_token = None
+
+
+def load_auth_token():
+    """Read the Keep bearer token from disk. Cached; re-reads on 401."""
+    global _cached_auth_token
+    try:
+        _cached_auth_token = AUTH_TOKEN_PATH.read_text(encoding="utf-8").strip()
+    except Exception:
+        _cached_auth_token = None
+    return _cached_auth_token
+
+
+def get_auth_token():
+    """Return the cached bearer token, loading from disk if needed."""
+    if _cached_auth_token is None:
+        load_auth_token()
+    return _cached_auth_token
+
+
+def proxy_keep_request(path):
+    """GET a path from the local Keep with bearer auth. Returns (ok, data)."""
+    url = f"{CORE_BASE_URL}{path}"
+    token = get_auth_token()
+    try:
+        req = urllib.request.Request(url, method="GET")
+        req.add_header("Accept", "application/json")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=PROXY_TIMEOUT) as resp:
+            data = json.loads(resp.read().decode())
+            return True, data
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            # Token stale — re-read and retry once
+            load_auth_token()
+            token = get_auth_token()
+            if token:
+                try:
+                    req2 = urllib.request.Request(url, method="GET")
+                    req2.add_header("Accept", "application/json")
+                    req2.add_header("Authorization", f"Bearer {token}")
+                    with urllib.request.urlopen(req2, timeout=PROXY_TIMEOUT) as resp2:
+                        data = json.loads(resp2.read().decode())
+                        return True, data
+                except Exception:
+                    pass
+        return False, []
+    except Exception:
+        return False, []
+
+
+def proxy_keep_stream(path):
+    """GET a binary stream from the local Keep with bearer auth.
+
+    Returns (ok, content_type, data_bytes).
+    Does NOT parse JSON — passes raw bytes through.
+    """
+    url = f"{CORE_BASE_URL}{path}"
+    token = get_auth_token()
+    try:
+        req = urllib.request.Request(url, method="GET")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            content_type = resp.headers.get("Content-Type", "video/mp4")
+            data = resp.read()
+            return True, content_type, data
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            load_auth_token()
+            token = get_auth_token()
+            if token:
+                try:
+                    req2 = urllib.request.Request(url, method="GET")
+                    req2.add_header("Authorization", f"Bearer {token}")
+                    with urllib.request.urlopen(req2, timeout=30) as resp2:
+                        content_type = resp2.headers.get(
+                            "Content-Type", "video/mp4"
+                        )
+                        data = resp2.read()
+                        return True, content_type, data
+                except Exception:
+                    pass
+        return False, None, b""
+    except Exception:
+        return False, None, b""
+
+
+def proxy_keep_post(path, payload):
+    """POST a JSON payload to the local Keep with bearer auth.
+
+    Returns (ok, status_code, data).
+    """
+    url = f"{CORE_BASE_URL}{path}"
+    token = get_auth_token()
+    body = json.dumps(payload).encode("utf-8")
+    try:
+        req = urllib.request.Request(url, data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Accept", "application/json")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=PROXY_TIMEOUT) as resp:
+            resp_body = resp.read().decode()
+            try:
+                data = json.loads(resp_body)
+            except Exception:
+                data = {"raw": resp_body}
+            return True, resp.status, data
+    except urllib.error.HTTPError as e:
+        resp_body = e.read().decode() if e.fp else ""
+        try:
+            data = json.loads(resp_body)
+        except Exception:
+            data = {"error": resp_body or str(e)}
+        # On 401, re-read token and retry once
+        if e.code == 401:
+            load_auth_token()
+            token = get_auth_token()
+            if token:
+                try:
+                    req2 = urllib.request.Request(url, data=body, method="POST")
+                    req2.add_header("Content-Type", "application/json")
+                    req2.add_header("Accept", "application/json")
+                    req2.add_header("Authorization", f"Bearer {token}")
+                    with urllib.request.urlopen(req2, timeout=PROXY_TIMEOUT) as resp2:
+                        resp_body2 = resp2.read().decode()
+                        try:
+                            data2 = json.loads(resp_body2)
+                        except Exception:
+                            data2 = {"raw": resp_body2}
+                        return True, resp2.status, data2
+                except urllib.error.HTTPError as e2:
+                    resp_body2 = e2.read().decode() if e2.fp else ""
+                    try:
+                        data2 = json.loads(resp_body2)
+                    except Exception:
+                        data2 = {"error": resp_body2 or str(e2)}
+                    return False, e2.code, data2
+                except Exception as ex:
+                    return False, 502, {"error": f"Keep unreachable: {ex}"}
+        return False, e.code, data
+    except Exception as ex:
+        return False, 502, {"error": f"Keep unreachable: {ex}"}
+
+
+def read_chronicle_public():
+    """Read chronicle.json directly and return only public events."""
+    try:
+        if not CHRONICLE_PATH.exists():
+            return []
+        raw = json.loads(CHRONICLE_PATH.read_text(encoding="utf-8"))
+        events = raw.get("events", [])
+        return [
+            {
+                "event_id": e.get("event_id", ""),
+                "event_type": e.get("event_type", ""),
+                "title": e.get("title", ""),
+                "description": e.get("description"),
+                "tags": e.get("tags", []),
+                "participants": e.get("participants", []),
+                "occurred_at_unix": e.get("occurred_at_unix", 0),
+                "visibility": e.get("visibility", "private"),
+            }
+            for e in events
+            if e.get("visibility") == "public"
+        ]
+    except Exception:
+        return []
+
+
+# ── Route regex patterns ──────────────────────────────────────────
+_RE_PLAZA_TOPICS = re.compile(r"^/api/plaza/topics$")
+_RE_PLAZA_POSTS = re.compile(r"^/api/plaza/topics/([^/]+)/posts$")
+_RE_PLAZA_COMMENTS = re.compile(r"^/api/plaza/posts/([^/]+)/comments$")
+_RE_IVY_VIDEOS = re.compile(r"^/api/ivy/videos$")
+_RE_IVY_VIDEO_DETAIL = re.compile(r"^/api/ivy/videos/([^/]+)$")
+_RE_IVY_VIDEO_STREAM = re.compile(r"^/api/ivy/videos/([^/]+)/stream$")
+
+
+def is_node_claimed():
+    """Check whether this node has been claimed (identity initialized)."""
+    return Path(STATE_DIR, "claimed").exists()
+
+
+def load_identity():
+    """Load the public identity record. Returns (ok, identity_dict)."""
+    try:
+        path = Path(IDENTITY_FILE)
+        if not path.exists():
+            return False, {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if "identity" not in data:
+            return False, {}
+        return True, data
+    except Exception:
+        return False, {}
+
+
+def load_profile_template():
+    """Load the profile HTML template from disk."""
+    path = Path(PROFILE_DIR) / "profile.html"
+    return path.read_text(encoding="utf-8")
+
+
+def query_core_health():
+    """Query the local Core health endpoint. Returns (online, data)."""
+    try:
+        req = urllib.request.Request(CORE_HEALTH_URL, method="GET")
+        req.add_header("Accept", "application/json")
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode())
+            return True, data
+    except Exception:
+        return False, {}
+
+
+def inject_status(template, online, core_data):
+    """Replace status placeholders in the HTML template."""
+    if online:
+        status_class = "online"
+        status_text = "NODE ONLINE"
+    else:
+        status_class = "offline"
+        status_text = "NODE OFFLINE"
+
+    html = template.replace("{{STATUS_CLASS}}", status_class)
+    html = html.replace("{{STATUS_TEXT}}", status_text)
+    html = html.replace("{{HOSTNAME}}", HOSTNAME)
+    html = html.replace("{{DISPLAY_NAME}}", DISPLAY_NAME)
+    html = html.replace("{{HANDLE}}", HANDLE)
+    return html
+
+
+class ProfileHandler(BaseHTTPRequestHandler):
+    profile_template = None
+
+    def do_GET(self):
+        # Strip query string for route matching
+        path = self.path.split("?", 1)[0]
+
+        if path in ("/", "/index.html"):
+            self.serve_profile()
+        elif path == "/health":
+            self.serve_health()
+        elif path == "/healthz":
+            self.serve_healthz()
+        elif path == "/readyz":
+            self.serve_readyz()
+        elif path == "/.well-known/macksie-node":
+            self.serve_well_known()
+        elif _RE_PLAZA_TOPICS.match(path):
+            self.serve_plaza_topics()
+        elif (m := _RE_PLAZA_POSTS.match(path)):
+            self.serve_plaza_posts(m.group(1))
+        elif (m := _RE_PLAZA_COMMENTS.match(path)):
+            self.serve_plaza_comments(m.group(1))
+        elif _RE_IVY_VIDEOS.match(path):
+            self.serve_ivy_videos()
+        elif (m := _RE_IVY_VIDEO_STREAM.match(path)):
+            self.serve_ivy_video_stream(m.group(1))
+        elif (m := _RE_IVY_VIDEO_DETAIL.match(path)):
+            self.serve_ivy_video_detail(m.group(1))
+        elif path == "/api/chronicle":
+            self.serve_chronicle()
+        else:
+            self.send_error(404, "Not Found")
+
+    def do_POST(self):
+        """Handle POST requests — admin-authenticated Plaza writes."""
+        path = self.path.split("?", 1)[0]
+
+        # Check admin token on all POST requests
+        presented = self.headers.get("X-Admin-Token", "")
+        if not presented or presented != ADMIN_TOKEN:
+            self._send_json(403, {"error": "Forbidden: invalid or missing X-Admin-Token header"})
+            return
+
+        # Read request body
+        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            raw = self.rfile.read(content_length) if content_length else b"{}"
+            payload = json.loads(raw.decode("utf-8"))
+        except Exception:
+            self._send_json(400, {"error": "Invalid JSON body"})
+            return
+
+        if _RE_PLAZA_TOPICS.match(path):
+            self._post_plaza_topics(payload)
+        elif (m := _RE_PLAZA_POSTS.match(path)):
+            self._post_plaza_post(m.group(1), payload)
+        elif (m := _RE_PLAZA_COMMENTS.match(path)):
+            self._post_plaza_comment(m.group(1), payload)
+        else:
+            self.send_error(404, "Not Found")
+
+    def do_OPTIONS(self):
+        """CORS preflight for POST routes."""
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.end_headers()
+
+    def serve_profile(self):
+        online, core_data = query_core_health()
+        html = inject_status(self.profile_template, online, core_data)
+        body = html.encode("utf-8")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.send_header("Pragma", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_health(self):
+        online, core_data = query_core_health()
+        body = json.dumps({
+            "status": "ok" if online else "degraded",
+            "service": "macksie-public-profile",
+            "identity": DISPLAY_NAME,
+            "hostname": HOSTNAME,
+            "node_online": online,
+            "uptime_seconds": int(time.time()) - STARTED_AT,
+        }, indent=2).encode("utf-8")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_healthz(self):
+        """Liveness probe — confirms the HTTP process is running."""
+        body = json.dumps({
+            "status": "ok",
+            "service": "macksie-public-profile",
+            "uptime_seconds": int(time.time()) - STARTED_AT,
+        }, indent=2).encode("utf-8")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_readyz(self):
+        """Readiness probe — confirms the node can serve its profile.
+
+        Checks:
+        1. Node has been claimed (identity initialized).
+        2. Identity file is loadable.
+        3. Core health endpoint responds.
+        4. Profile template is loaded.
+
+        Returns 200 only when all checks pass; 503 otherwise.
+        Does NOT expose private keys, tokens, paths, or infrastructure.
+        """
+        checks = {}
+
+        claimed = is_node_claimed()
+        checks["node_claimed"] = claimed
+
+        identity_ok, identity_data = load_identity()
+        checks["identity_loadable"] = identity_ok
+
+        core_online, _ = query_core_health()
+        checks["core_reachable"] = core_online
+
+        checks["template_loaded"] = self.profile_template is not None
+
+        all_ready = all(checks.values())
+        status_code = 200 if all_ready else 503
+
+        body = json.dumps({
+            "status": "ready" if all_ready else "not_ready",
+            "checks": checks,
+        }, indent=2).encode("utf-8")
+
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.end_headers()
+        self.wfile.write(body)
+
+    # ── Plaza proxy routes ────────────────────────────────────────
+
+    def _send_json(self, status, data):
+        """Helper: send a JSON response with standard headers."""
+        body = json.dumps(data, indent=2).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_plaza_topics(self):
+        """Proxy GET /api/plaza/topics → Keep's Plaza topics list."""
+        ok, data = proxy_keep_request("/api/v1/plaza/topics")
+        self._send_json(200, data if ok else [])
+
+    def serve_plaza_posts(self, topic_id):
+        """Proxy GET /api/plaza/topics/{id}/posts → Keep's posts list."""
+        ok, data = proxy_keep_request(
+            f"/api/v1/plaza/topics/{topic_id}/posts"
+        )
+        self._send_json(200, data if ok else [])
+
+    def serve_plaza_comments(self, post_id):
+        """Proxy GET /api/plaza/posts/{id}/comments → Keep's comments."""
+        ok, data = proxy_keep_request(
+            f"/api/v1/plaza/posts/{post_id}/comments"
+        )
+        self._send_json(200, data if ok else [])
+
+    # ── Ivy proxy routes ──────────────────────────────────────────
+
+    def serve_ivy_videos(self):
+        """Proxy GET /api/ivy/videos → Keep's Ivy video list."""
+        ok, data = proxy_keep_request("/api/v1/ivy/public/videos")
+        self._send_json(200, data if ok else [])
+
+    def serve_ivy_video_detail(self, video_id):
+        """Proxy GET /api/ivy/videos/{id} → Keep's Ivy video detail."""
+        ok, data = proxy_keep_request(
+            f"/api/v1/ivy/public/videos/{video_id}"
+        )
+        if ok:
+            self._send_json(200, data)
+        else:
+            self._send_json(404, {"error": "Video not found"})
+
+    def serve_ivy_video_stream(self, video_id):
+        """Proxy GET /api/ivy/videos/{id}/stream → binary video data."""
+        ok, content_type, data = proxy_keep_stream(
+            f"/api/v1/ivy/public/videos/{video_id}/stream"
+        )
+        if ok and data:
+            self.send_response(200)
+            self.send_header("Content-Type", content_type or "video/mp4")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", NO_CACHE)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self._send_json(404, {"error": "Video stream not found"})
+
+    # ── Plaza write proxy routes ──────────────────────────────────
+
+    def _post_plaza_topics(self, payload):
+        """Proxy POST /api/plaza/topics → create a new topic."""
+        name = payload.get("name", "").strip()
+        if not name:
+            self._send_json(400, {"error": "name is required"})
+            return
+        body = {"name": name}
+        rules = payload.get("rules", "").strip()
+        if rules:
+            body["rules"] = rules
+        ok, status, data = proxy_keep_post("/api/v1/plaza/topics", body)
+        if ok:
+            self._send_json(status, data)
+        else:
+            self._send_json(status if status != 502 else 502, data)
+
+    def _post_plaza_post(self, topic_id, payload):
+        """Proxy POST /api/plaza/topics/{id}/posts → create a post."""
+        post_body = payload.get("body", "").strip()
+        if not post_body:
+            self._send_json(400, {"error": "body is required"})
+            return
+        ok, status, data = proxy_keep_post(
+            f"/api/v1/plaza/topics/{topic_id}/posts",
+            {"body": post_body},
+        )
+        if ok:
+            self._send_json(status, data)
+        else:
+            self._send_json(status if status != 502 else 502, data)
+
+    def _post_plaza_comment(self, post_id, payload):
+        """Proxy POST /api/plaza/posts/{id}/comments → add a comment."""
+        comment_body = payload.get("body", "").strip()
+        if not comment_body:
+            self._send_json(400, {"error": "body is required"})
+            return
+        ok, status, data = proxy_keep_post(
+            f"/api/v1/plaza/posts/{post_id}/comments",
+            {"body": comment_body},
+        )
+        if ok:
+            self._send_json(status, data)
+        else:
+            self._send_json(status if status != 502 else 502, data)
+
+    def serve_chronicle(self):
+        """Read chronicle.json directly and return public events."""
+        events = read_chronicle_public()
+        self._send_json(200, events)
+
+    def serve_well_known(self):
+        online, _ = query_core_health()
+
+        # Gather Plaza stats for the well-known response
+        topic_count = 0
+        recent_post_count = 0
+        ok, topics = proxy_keep_request("/api/v1/plaza/topics")
+        if ok and isinstance(topics, list):
+            topic_count = len(topics)
+            # Count posts from the first few topics (limit to avoid storms)
+            for t in topics[:10]:
+                tid = t.get("topic_id", "")
+                if tid:
+                    pok, posts = proxy_keep_request(
+                        f"/api/v1/plaza/topics/{tid}/posts"
+                    )
+                    if pok and isinstance(posts, list):
+                        recent_post_count += len(posts)
+
+        body = json.dumps({
+            "protocol": "macksie-node",
+            "identity": DISPLAY_NAME,
+            "handle": HANDLE,
+            "hostname": HOSTNAME,
+            "node_status": "online" if online else "offline",
+            "build": BUILD_VERSION,
+            "online_since_unix": STARTED_AT,
+            "cache_control": NO_CACHE,
+            "hostname_proof": "unimplemented",
+            "plaza": {
+                "topic_count": topic_count,
+                "recent_post_count": recent_post_count,
+            },
+        }, indent=2).encode("utf-8")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", NO_CACHE)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        sys.stdout.write(f"[public-profile] {format % args}\n")
+        sys.stdout.flush()
+
+
+def main():
+    global ADMIN_TOKEN
+    if not ADMIN_TOKEN:
+        ADMIN_TOKEN = secrets.token_urlsafe(32)
+        sys.stdout.write(
+            f"[public-profile] Generated admin token (set MACKSIE_ADMIN_TOKEN to reuse): "
+            f"{ADMIN_TOKEN}\n"
+        )
+        sys.stdout.flush()
+
+    ProfileHandler.profile_template = load_profile_template()
+    load_auth_token()
+
+    server = HTTPServer((LISTEN_HOST, LISTEN_PORT), ProfileHandler)
+
+    def shutdown(signum, frame):
+        sys.stdout.write("[public-profile] Shutting down.\n")
+        sys.stdout.flush()
+        server.shutdown()
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+
+    sys.stdout.write(
+        f"[public-profile] Serving {DISPLAY_NAME}'s profile on "
+        f"{LISTEN_HOST}:{LISTEN_PORT}\n"
+    )
+    sys.stdout.flush()
+
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

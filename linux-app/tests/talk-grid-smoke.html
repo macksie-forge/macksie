@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Wave 3 smoke — the 33-space grid and the Talk face</title>
+<style>
+  body { margin: 0; background: #050606; color: #f2ede3; font-family: monospace; }
+  #frame { width: 1600px; height: 900px; border: 0; display: block; }
+  #smoke-log { padding: 10px 14px; font-size: 15px; white-space: pre-wrap; }
+  #smoke-status { color: #f5b916; font-weight: bold; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="../dist/index.html"></iframe>
+<div id="smoke-log"><span id="smoke-status">W3-SMOKE-RUNNING</span>
+<span id="smoke-lines"></span></div>
+<script>
+"use strict";
+/* Wave 3 headless smoke: the desktop home and Modules page render
+ * the canonical 33 spaces from the one table (faces.js SPACES) —
+ * 33 cards, the centre wearing its own badge, doors as links and
+ * non-doors as buttons that stand their line in the detail panel —
+ * and the Talk face (space 1) renders its room: the one plain
+ * sentence at the top and an honest state (here, signed out in a
+ * plain browser tab, the face speaks the sign-in refusal whole
+ * rather than showing an empty room). */
+const lines = [];
+const statusEl = document.getElementById("smoke-status");
+const linesEl = document.getElementById("smoke-lines");
+function log(line) { lines.push(line); linesEl.textContent = lines.join("\n"); }
+function fail(why) { statusEl.textContent = `W3-SMOKE-FAIL: ${why}`; log(`FAIL: ${why}`); }
+function done() { statusEl.textContent = "W3-SMOKE-DONE"; log("DONE"); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, what, tries = 60) {
+  for (let i = 0; i < tries; i++) { const v = fn(); if (v) return v; await sleep(250); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+(async () => {
+  try {
+    const frame = document.getElementById("frame");
+    await until(() => frame.contentDocument && frame.contentDocument.querySelector(".space-grid"), "home space grid");
+    const doc = frame.contentDocument;
+    const cards = doc.querySelectorAll(".space-card");
+    if (cards.length !== 33) return fail(`home grid shows ${cards.length} space cards, not 33`);
+    log("home: 33 space cards stand");
+    const centre = doc.querySelector(".space-centre");
+    if (!centre || !/Heaven and Hell/.test(centre.textContent)) return fail("centre card does not carry Heaven and Hell");
+    if (!/YOU/.test(centre.textContent)) return fail("centre card is not badged as the member");
+    log("home: the centre is the member — Heaven and Hell");
+    const doors = doc.querySelectorAll("a.space-card");
+    const nondoor = doc.querySelectorAll("button.space-nondoor");
+    if (!doors.length || !nondoor.length) return fail(`doors ${doors.length} / non-doors ${nondoor.length}`);
+    log(`home: ${doors.length} doors (links), ${nondoor.length} honest non-doors (buttons)`);
+    const talkDoor = [...doors].find((a) => a.getAttribute("href") === "#/talk");
+    if (!talkDoor || !/Talk/.test(talkDoor.textContent)) return fail("space 1 is not a door to Talk");
+    log("home: space 1 opens Talk");
+    const knowBtn = doc.querySelector('[data-space-detail="4"]');
+    if (!knowBtn) return fail("space 4 has no detail button");
+    knowBtn.click();
+    await sleep(150);
+    const detail = doc.querySelector(".space-detail");
+    if (!detail || !/Know/.test(detail.textContent) || !/boards/i.test(detail.textContent)) return fail("space 4's detail line does not stand");
+    log("home: a non-door stands its name, line, and where it lives — no dead click");
+    frame.contentWindow.location.hash = "#/modules";
+    await until(() => /33 SPACES/.test(doc.body.textContent) && doc.querySelectorAll(".space-card").length === 33, "modules grid");
+    log("modules: the same 33 spaces, under the 33 SPACES badge");
+    const search = doc.getElementById("module-search");
+    search.value = "voice notes"; search.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    await sleep(150);
+    const shown = [...doc.querySelectorAll(".space-card")].filter((c) => !c.hidden);
+    if (shown.length !== 1 || !/Talk/.test(shown[0].textContent)) return fail(`search 'voice notes' shows ${shown.length} cards`);
+    log("modules: search finds Talk by what it does");
+    frame.contentWindow.location.hash = "#/talk";
+    await until(() => /SPACE 1/.test(doc.body.textContent) && /One person, spoken to directly/.test(doc.body.textContent), "talk face");
+    await until(() => /Sign in|being fetched|Conversations/.test(doc.body.textContent), "talk face honest state");
+    log("talk: the room stands — its plain sentence at the top, an honest state under it");
+    const back = [...doc.querySelectorAll("a")].find((a) => a.getAttribute("href") === "#/" );
+    if (!back) return fail("talk face has no way back home in view");
+    log("talk: a visible way out stands on the face");
+    done();
+  } catch (e) { fail(e.message); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,288 @@
+#!/usr/bin/env bash
+#
+# macksie-update — signed OTA updates with rollback for Macksie OS.
+#
+# Update channel model (see os/updates/README.md):
+#   The update channel is a directory/URL containing:
+#     manifest.json     {"version", "payload", "payload_sha256", "issued_at_unix", ...}
+#     manifest.sig      raw Ed25519 signature (64 bytes) over manifest.json
+#     <payload>         gzip tar archive, sha256 must match manifest
+#   The manifest is verified against /etc/macksie/release-key.pub (a PEM
+#   Ed25519 public key) BEFORE anything is downloaded. Updates that do not
+#   verify are refused; this is fail-closed.
+#
+# Slot model:
+#   A payload is extracted into /var/lib/macksie/slots/<version>/ and
+#   activated by pointing a systemd drop-in
+#   (macksie-core.service.d/slot.conf) at that slot's binary. The previous
+#   slot is kept on disk so --rollback returns to it. Identity and data live
+#   OUTSIDE the slots (/home/macksie/.config/macksie + /var/lib/macksie),
+#   so an update or rollback never touches user data.
+#
+# Honest state: this tool reports what it actually did. Rollback restores the
+# previous SOFTWARE version; it does not delete the current slot's files, and
+# it can never claim to erase data that was already replicated elsewhere.
+#
+# Usage:
+#   macksie-update check|stage|apply|rollback|status [--yes] [--force]
+#
+set -euo pipefail
+
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+SLOTS="$DATA_DIR/slots"
+STAGED="$DATA_DIR/updates/staged"
+UPDATE_CONF="${UPDATE_CONF:-/etc/macksie/update.conf}"
+RELEASE_KEY="${RELEASE_KEY:-/etc/macksie/release-key.pub}"
+CORE_URL="${CORE_URL:-http://127.0.0.1:7331}"
+
+VERB=""
+ASSUME_YES=0
+FORCE=0
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+warn() { echo "WARNING: $*" >&2; }
+log()  { echo "[macksie-update] $*"; }
+
+[ -f "$UPDATE_CONF" ] && . "$UPDATE_CONF"
+UPDATE_BASE_URL="${UPDATE_BASE_URL:-}"
+[ -n "$UPDATE_BASE_URL" ] || die "no update channel configured (set UPDATE_BASE_URL in $UPDATE_CONF)"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        check|stage|apply|rollback|status) VERB="$1" ;;
+        --yes) ASSUME_YES=1 ;;
+        --force) FORCE=1 ;;
+        *) die "unknown argument: $1" ;;
+    esac
+    shift
+done
+[ -n "$VERB" ] || die "usage: macksie-update check|stage|apply|rollback|status"
+
+current_version() {
+    if [ -f "$DATA_DIR/current-version" ]; then
+        cat "$DATA_DIR/current-version"
+    elif [ -f /etc/macksie/version ]; then
+        cat /etc/macksie/version
+    else
+        echo "unknown"
+    fi
+}
+
+fetch() {
+    local url="$1" out="$2"
+    case "$url" in
+        file://*) cp "${url#file://}" "$out" ;;
+        http://*|https://*) curl -fsSL --retry 3 "$url" -o "$out" ;;
+        *) die "unsupported URL scheme: $url" ;;
+    esac
+}
+
+# --- verify_manifest URL ---
+# Downloads manifest.json + manifest.sig and verifies the Ed25519 signature
+# over the manifest bytes with the embedded release key. Fail-closed: any
+# error (missing key, malformed sig, bad signature) aborts.
+verify_manifest() {
+    local base_url="$1"
+    local tmp
+    tmp="$(mktemp -d "$DATA_DIR/updates/verify.XXXXXX")"
+    trap 'rm -rf "$tmp"' RETURN
+
+    fetch "$base_url/manifest.json" "$tmp/manifest.json"
+    fetch "$base_url/manifest.sig" "$tmp/manifest.sig"
+    [ -s "$tmp/manifest.json" ] || die "empty manifest"
+    [ -s "$tmp/manifest.sig" ] || die "empty signature"
+
+    openssl pkeyutl -verify \
+        -pubin -inkey "$RELEASE_KEY" \
+        -rawin -in "$tmp/manifest.json" \
+        -sigfile "$tmp/manifest.sig" >/dev/null 2>&1 \
+        || die "manifest signature verification FAILED — refusing to update"
+
+    echo "$tmp/manifest.json"
+}
+
+manifest_field() {
+    jq -r "$1" "$2"
+}
+
+# --- check ---
+cmd_check() {
+    [ -f "$RELEASE_KEY" ] || die "no release key at $RELEASE_KEY"
+    log "checking $UPDATE_BASE_URL for updates (current: $(current_version))"
+    local manifest
+    manifest="$(verify_manifest "$UPDATE_BASE_URL")"
+    local newver payload sha
+    newver="$(manifest_field '.version' "$manifest")"
+    payload="$(manifest_field '.payload' "$manifest")"
+    sha="$(manifest_field '.payload_sha256' "$manifest")"
+
+    if [ "$newver" = "$(current_version)" ]; then
+        log "already on $newver (no update)"
+        exit 0
+    fi
+    if [ -d "$SLOTS/$newver" ]; then
+        log "version $newver is already staged/active"
+        exit 0
+    fi
+    printf '{"update_available":true,"version":"%s","payload":"%s","payload_sha256":"%s","current":"%s"}\n' \
+        "$newver" "$payload" "$sha" "$(current_version)"
+}
+
+# --- stage ---
+cmd_stage() {
+    [ -f "$RELEASE_KEY" ] || die "no release key at $RELEASE_KEY"
+    local manifest
+    manifest="$(verify_manifest "$UPDATE_BASE_URL")"
+    local newver payload sha size
+    newver="$(manifest_field '.version' "$manifest")"
+    payload="$(manifest_field '.payload' "$manifest")"
+    sha="$(manifest_field '.payload_sha256' "$manifest")"
+    size="$(manifest_field '.payload_size // 0' "$manifest")"
+
+    if [ "$newver" = "$(current_version)" ]; then
+        die "already on $newver"
+    fi
+    if [ "$ASSUME_YES" != "1" ]; then
+        echo "Staging Macksie OS update $newver (currently $(current_version))? [y/N]"
+        read -r answer || true
+        case "$answer" in y|Y) ;; *) die "aborted" ;; esac
+    fi
+
+    log "download + verify payload ($payload, $([ "$size" -gt 0 ] && echo "$size bytes" || echo "size unknown"))"
+    rm -rf "$STAGED"
+    mkdir -p "$STAGED/root"
+    fetch "$UPDATE_BASE_URL/$payload" "$STAGED/payload.tar.gz"
+
+    local actual
+    actual="$(sha256sum "$STAGED/payload.tar.gz" | cut -d' ' -f1)"
+    [ "$actual" = "$sha" ] || die "payload sha256 mismatch (got $actual, want $sha)"
+
+    tar xzf "$STAGED/payload.tar.gz" -C "$STAGED/root"
+    echo "$newver" > "$STAGED/version"
+    cp "$manifest" "$STAGED/manifest.json"
+    touch "$STAGED/apply"
+    log "staged version $newver (verified: signature + sha256 ok). Run 'macksie-update apply' to activate."
+}
+
+# --- apply ---
+cmd_apply() {
+    [ -d "$STAGED/root" ] || die "nothing staged (run 'macksie-update stage' first)"
+    local newver prevver
+    newver="$(cat "$STAGED/version")"
+    prevver="$(current_version)"
+
+    if [ -d "$SLOTS/$newver" ] && [ "$FORCE" != "1" ]; then
+        die "slot $newver already exists (use --force to overwrite)"
+    fi
+
+    log "activating slot $newver (previous: $prevver)"
+    mkdir -p "$SLOTS"
+    rm -rf "$SLOTS/$newver"
+    mv "$STAGED/root" "$SLOTS/$newver"
+    echo "$newver" > "$DATA_DIR/current-version"
+
+    # Point the hardened service at the slot binary when the payload ships one.
+    SLOT_CONF="/etc/systemd/system/macksie-core.service.d/slot.conf"
+    mkdir -p "$(dirname "$SLOT_CONF")"
+    if [ -x "$SLOTS/$newver/usr/local/bin/macksie-core" ]; then
+        printf '[Service]\nExecStart=%s\n' "$SLOTS/$newver/usr/local/bin/macksie-core" > "$SLOT_CONF"
+        log "slot binary registered in $SLOT_CONF"
+    else
+        rm -f "$SLOT_CONF"
+        log "payload carries no core binary — software-only update, service unit unchanged"
+    fi
+
+    # Optional post-install hook from the payload (runs as root, cwd = slot).
+    if [ -x "$SLOTS/$newver/post-install.sh" ]; then
+        log "running post-install hook"
+        (cd "$SLOTS/$newver" && ./post-install.sh) || warn "post-install hook failed"
+    fi
+
+    systemctl daemon-reload
+    systemctl restart macksie-core 2>/dev/null || warn "could not restart macksie-core"
+    log "update applied: $prevver -> $newver (core restarted)"
+
+    cat > "$DATA_DIR/last-update.json" <<EOF
+{
+  "from": "$prevver",
+  "to": "$newver",
+  "applied_at_unix": "$(date +%s)",
+  "rolled_back": false
+}
+EOF
+    rm -f "$STAGED/apply" "$STAGED/version" "$STAGED/manifest.json"
+    rmdir "$STAGED" 2>/dev/null || true
+}
+
+# --- rollback ---
+cmd_rollback() {
+    [ -f "$DATA_DIR/last-update.json" ] || die "no previous update to roll back to"
+    local from to
+    from="$(jq -r '.from' "$DATA_DIR/last-update.json")"
+    to="$(jq -r '.to' "$DATA_DIR/last-update.json")"
+
+    if [ "$ASSUME_YES" != "1" ]; then
+        echo "Roll back Macksie OS from $to to $from? Data is untouched; only the software slot switches. [y/N]"
+        read -r answer || true
+        case "$answer" in y|Y) ;; *) die "aborted" ;; esac
+    fi
+
+    log "rolling back $to -> $from"
+    echo "$from" > "$DATA_DIR/current-version"
+
+    SLOT_CONF="/etc/systemd/system/macksie-core.service.d/slot.conf"
+    if [ "$from" != "unknown" ] && [ -x "$SLOTS/$from/usr/local/bin/macksie-core" ]; then
+        mkdir -p "$(dirname "$SLOT_CONF")"
+        printf '[Service]\nExecStart=%s\n' "$SLOTS/$from/usr/local/bin/macksie-core" > "$SLOT_CONF"
+    else
+        rm -f "$SLOT_CONF"
+    fi
+
+    systemctl daemon-reload
+    systemctl restart macksie-core 2>/dev/null || warn "could not restart macksie-core"
+    log "rolled back to $from (core restarted)"
+
+    jq '.rolled_back = true' "$DATA_DIR/last-update.json" > "$DATA_DIR/last-update.json.tmp" \
+        && mv "$DATA_DIR/last-update.json.tmp" "$DATA_DIR/last-update.json"
+
+    # Honest note: the newer slot is retained on disk, not deleted.
+    log "slot $to is retained on disk (os/updates gc is manual); user data was not touched."
+}
+
+# --- status ---
+cmd_status() {
+    local osver curver slotbin stagedver
+    osver="$(cat /etc/macksie/version 2>/dev/null || echo unknown)"
+    curver="$(current_version)"
+    slotbin=""
+    SLOT_CONF="/etc/systemd/system/macksie-core.service.d/slot.conf"
+    if [ -f "$SLOT_CONF" ]; then
+        slotbin="$(sed -n 's/.*ExecStart=//p' "$SLOT_CONF" | head -1)"
+    fi
+    stagedver="none"
+    [ -f "$STAGED/version" ] && stagedver="$(cat "$STAGED/version")"
+
+    local core_state update_state sanctuary
+    core_state="$(systemctl is-active macksie-core 2>/dev/null || echo unknown)"
+    update_state="none"
+    [ -f "$DATA_DIR/last-update.json" ] && update_state="$(cat "$DATA_DIR/last-update.json")"
+    sanctuary="$(curl -fsS "$CORE_URL/api/v1/sanctuary/status" 2>/dev/null || echo '{}')"
+
+    echo "{"
+    echo "  \"os_version\": \"$osver\","
+    echo "  \"active_slot_version\": \"$curver\","
+    echo "  \"active_slot_binary\": \"$slotbin\","
+    echo "  \"staged_version\": \"$stagedver\","
+    echo "  \"core_service\": \"$core_state\","
+    echo "  \"last_update\": $update_state,"
+    echo "  \"sanctuary\": $sanctuary"
+    echo "}"
+}
+
+case "$VERB" in
+    check) cmd_check ;;
+    stage) cmd_stage ;;
+    apply) cmd_apply ;;
+    rollback) cmd_rollback ;;
+    status) cmd_status ;;
+esac

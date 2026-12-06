@@ -1,0 +1,696 @@
+.portrait-page {
+  --portrait-accent: var(--m-ward-accent, #FF8A93);
+}
+
+.portrait-banner {
+  position: relative;
+  min-height: 290px;
+  padding: 48px clamp(24px, 5vw, 78px) 34px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 28px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--m-line);
+  background:
+    radial-gradient(circle at 78% 12%, rgba(255, 138, 147, 0.24), transparent 36%),
+    linear-gradient(145deg, #0E1220, #0E1220 68%);
+}
+
+.portrait-banner-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.27;
+  background-image:
+    linear-gradient(rgba(183, 156, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(183, 156, 255, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(to bottom, #000, transparent);
+}
+
+.portrait-avatar,
+.portrait-intro,
+.portrait-actions {
+  position: relative;
+}
+
+.portrait-avatar {
+  width: 136px;
+  height: 136px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--m-gold);
+  border-radius: 6px;
+  color: #0E1220;
+  background: linear-gradient(135deg, var(--portrait-accent), var(--m-gold));
+  box-shadow: 0 0 0 7px rgba(14, 18, 32, 0.75), 0 0 34px rgba(255, 138, 147, 0.2);
+}
+
+.portrait-avatar > span {
+  font: 900 4.5rem/1 var(--m-serif);
+}
+
+.portrait-avatar button {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--m-gold);
+  color: var(--m-gold);
+  background: #0E1220;
+  opacity: 0.6;
+}
+
+.portrait-intro small,
+.portrait-intro > span {
+  color: var(--m-muted);
+  font-size: 0.52rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.portrait-intro h1 {
+  margin: 7px 0;
+  color: var(--m-cream);
+  font: 800 clamp(2.5rem, 5vw, 5.2rem)/0.9 var(--m-serif);
+  letter-spacing: -0.04em;
+}
+
+.portrait-intro p {
+  max-width: 610px;
+  margin: 12px 0;
+  color: #F7F5FF;
+  font: 0.82rem/1.5 var(--m-sans);
+}
+
+.portrait-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.portrait-actions button,
+.portrait-save,
+.portrait-empty button {
+  min-height: 38px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--m-gold);
+  color: #0E1220;
+  background: var(--m-gold);
+  font: 800 0.55rem/1 var(--m-mono);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.portrait-core-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--m-red);
+  font-size: 0.47rem;
+}
+
+.portrait-core-state i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.portrait-core-state.online {
+  color: var(--m-green);
+}
+
+.portrait-editor {
+  position: relative;
+  z-index: 2;
+  max-width: 760px;
+  margin: 18px auto 0;
+  padding: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  border: 1px solid var(--m-gold);
+  background: #0E1220;
+  box-shadow: 0 20px 70px #000;
+}
+
+.portrait-editor-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  color: var(--m-gold);
+  font: 800 0.72rem var(--m-sans);
+  text-transform: uppercase;
+}
+
+.portrait-editor-heading button {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--m-line);
+  color: var(--m-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.portrait-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--m-muted);
+  font-size: 0.5rem;
+  text-transform: uppercase;
+}
+
+.portrait-editor label:nth-of-type(3) {
+  grid-column: 1 / -1;
+}
+
+.portrait-editor input,
+.portrait-editor textarea,
+.portrait-editor select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--m-line);
+  border-radius: 2px;
+  color: var(--m-cream);
+  background: #0E1220;
+  font: 0.7rem/1.45 var(--m-sans);
+}
+
+.portrait-editor > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--m-amber);
+  font-size: 0.48rem;
+}
+
+.portrait-save {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.portrait-grid {
+  padding: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.portrait-panel {
+  min-width: 0;
+  min-height: 210px;
+  padding: 16px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: linear-gradient(145deg, rgba(14, 18, 32, 0.98), rgba(14, 18, 32, 0.98));
+}
+
+.portrait-panel > header {
+  min-height: 24px;
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(183, 156, 255, 0.11);
+  padding-bottom: 10px;
+}
+
+.portrait-panel > header span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--m-gold);
+  font: 800 0.65rem/1 var(--m-sans);
+  text-transform: uppercase;
+}
+
+.portrait-panel > header small {
+  margin-left: auto;
+  color: var(--m-muted);
+  font-size: 0.43rem;
+}
+
+.portrait-about {
+  grid-column: span 2;
+}
+
+.portrait-about > p {
+  min-height: 64px;
+  margin: 0 0 18px;
+  color: #FFC98A;
+  font: 0.78rem/1.65 var(--m-sans);
+}
+
+.portrait-about dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.portrait-about dl > div {
+  padding: 10px;
+  border: 1px solid rgba(183, 156, 255, 0.12);
+  background: #0E1220;
+}
+
+.portrait-about dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--m-muted);
+  font-size: 0.45rem;
+  text-transform: uppercase;
+}
+
+.portrait-about dd {
+  margin: 7px 0 0;
+  color: var(--m-cream);
+  font: 600 0.61rem var(--m-sans);
+}
+
+.portrait-saved {
+  margin-top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--m-green);
+  font-size: 0.45rem;
+}
+
+.portrait-gallery {
+  grid-row: span 2;
+}
+
+.portrait-private-albums {
+  grid-column: span 2;
+}
+
+.portrait-album-create,
+.portrait-album-share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.portrait-album-create input,
+.portrait-album-share input,
+.portrait-album-share select,
+.portrait-album-create button,
+.portrait-album-share button {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--m-line);
+  color: var(--m-cream);
+  background: #0E1220;
+  font: 0.52rem var(--m-mono);
+}
+
+.portrait-album-create > div {
+  grid-column: 1 / -1;
+  max-height: 110px;
+  padding: 8px;
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid rgba(183, 156, 255, 0.12);
+}
+
+.portrait-album-create label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--m-muted);
+  font: 0.5rem var(--m-sans);
+}
+
+.portrait-album-create button,
+.portrait-album-share button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-color: var(--m-gold);
+  color: #0E1220;
+  background: var(--m-gold);
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.portrait-album-create button:disabled,
+.portrait-album-share button:disabled { cursor: not-allowed; opacity: 0.4; }
+
+.portrait-album {
+  margin-top: 9px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(255, 138, 147, 0.24);
+  background: rgba(255, 138, 147, 0.035);
+}
+
+.portrait-album > div,
+.portrait-album-grants span { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.portrait-album strong { font: 700 0.58rem var(--m-sans); }
+.portrait-album span { color: var(--m-muted); font: 0.44rem var(--m-mono); }
+.portrait-album code { margin-left: auto; overflow: hidden; color: var(--portrait-accent); font-size: 0.44rem; text-overflow: ellipsis; }
+
+.portrait-album-share {
+  margin-top: 14px;
+  padding-top: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  border-top: 1px solid var(--m-line);
+}
+
+.portrait-album-share > strong { grid-column: 1 / -1; color: var(--m-gold); font: 700 0.52rem var(--m-mono); text-transform: uppercase; }
+
+.portrait-album-grants { margin-top: 10px; }
+.portrait-album-grants > div { padding: 9px 0; display: flex; align-items: center; gap: 10px; border-top: 1px solid rgba(183, 156, 255, 0.1); }
+.portrait-album-grants strong { font: 700 0.52rem var(--m-sans); }
+.portrait-album-grants small { color: var(--m-muted); font: 0.42rem var(--m-mono); }
+.portrait-album-grants button { margin-left: auto; padding: 7px; border: 1px solid var(--m-red); color: var(--m-red); background: transparent; font: 700 0.43rem var(--m-mono); text-transform: uppercase; cursor: pointer; }
+.portrait-album-notice { color: var(--m-green); font: 0.48rem/1.5 var(--m-sans); }
+.portrait-album-notice.error { color: var(--m-red); }
+
+.portrait-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.portrait-gallery-grid figure,
+.portrait-image-unavailable {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid rgba(183, 156, 255, 0.15);
+  background: #0E1220;
+}
+
+.portrait-gallery-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  display: block;
+  object-fit: cover;
+}
+
+.portrait-gallery-grid figcaption,
+.portrait-image-unavailable span {
+  padding: 7px;
+  display: block;
+  overflow: hidden;
+  color: var(--m-muted);
+  font-size: 0.43rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portrait-image-unavailable {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: var(--portrait-accent);
+}
+
+.portrait-upload {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+.portrait-upload > label,
+.portrait-upload select,
+.portrait-upload button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--m-line);
+  color: var(--m-cream);
+  background: #0E1220;
+  font: 0.5rem var(--m-mono);
+}
+
+.portrait-upload > label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--m-gold);
+  cursor: pointer;
+}
+
+.portrait-upload > label span {
+  overflow: hidden;
+  color: var(--m-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portrait-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.portrait-upload button {
+  border-color: var(--m-gold);
+  color: #0E1220;
+  background: var(--m-gold);
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.portrait-upload button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.portrait-upload > p {
+  margin: 0;
+  color: var(--m-green);
+  font: 0.46rem/1.45 var(--m-sans);
+}
+
+.portrait-upload > p.error {
+  color: var(--m-red);
+}
+
+.portrait-gallery-boundary {
+  margin-top: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--m-amber);
+  font-size: 0.43rem;
+  line-height: 1.5;
+}
+
+.portrait-empty {
+  min-height: 155px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px dashed rgba(183, 156, 255, 0.24);
+  color: var(--m-muted);
+  text-align: center;
+}
+
+.portrait-empty > svg {
+  color: var(--portrait-accent);
+  font-size: 1.45rem;
+}
+
+.portrait-empty strong {
+  color: var(--m-cream);
+  font: 700 0.65rem var(--m-sans);
+}
+
+.portrait-empty p {
+  max-width: 280px;
+  margin: 0;
+  font: 0.52rem/1.5 var(--m-sans);
+}
+
+.portrait-empty button {
+  margin-top: 8px;
+  border-color: var(--m-line);
+  color: var(--m-muted);
+  background: transparent;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.portrait-empty.compact {
+  min-height: 135px;
+}
+
+.portrait-badge {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 1px solid rgba(104, 212, 119, 0.25);
+  color: var(--m-green);
+  background: rgba(104, 212, 119, 0.04);
+}
+
+.portrait-badge > svg {
+  font-size: 1.7rem;
+}
+
+.portrait-badge > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.portrait-badge strong {
+  color: var(--m-cream);
+  font: 700 0.66rem var(--m-sans);
+}
+
+.portrait-badge span {
+  color: var(--m-muted);
+  font-size: 0.47rem;
+}
+
+.portrait-state-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portrait-state-list li {
+  padding: 9px 0;
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid rgba(183, 156, 255, 0.1);
+  color: var(--m-muted);
+  font-size: 0.5rem;
+}
+
+.portrait-state-list li:first-child {
+  border-top: 0;
+}
+
+.portrait-state-list b {
+  margin-left: auto;
+  max-width: 65%;
+  overflow: hidden;
+  color: var(--m-cream);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1050px) {
+  .portrait-banner {
+    grid-template-columns: auto 1fr;
+  }
+
+  .portrait-actions {
+    grid-column: 2;
+    align-items: flex-start;
+  }
+
+  .portrait-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .portrait-gallery {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 650px) {
+  .portrait-banner {
+    padding: 30px 16px 24px;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .portrait-avatar {
+    width: 104px;
+    height: 104px;
+  }
+
+  .portrait-avatar > span {
+    font-size: 3.4rem;
+  }
+
+  .portrait-actions {
+    align-items: center;
+  }
+
+  .portrait-editor {
+    margin: 10px;
+    grid-template-columns: 1fr;
+  }
+
+  .portrait-editor label,
+  .portrait-editor label:nth-of-type(3),
+  .portrait-editor > p,
+  .portrait-save {
+    grid-column: 1;
+  }
+
+  .portrait-save {
+    justify-self: stretch;
+  }
+
+  .portrait-grid {
+    padding: 10px;
+    grid-template-columns: 1fr;
+  }
+
+  .portrait-about {
+    grid-column: auto;
+  }
+
+  .portrait-private-albums { grid-column: auto; }
+  .portrait-album-create,
+  .portrait-album-share { grid-template-columns: 1fr; }
+  .portrait-album-create > div,
+  .portrait-album-share > strong { grid-column: 1; }
+  .portrait-album { align-items: flex-start; flex-direction: column; }
+  .portrait-album code { margin-left: 0; max-width: 100%; }
+
+  .portrait-about dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-page *,
+  .portrait-page *::before,
+  .portrait-page *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,363 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  ui-contracts:
+    name: UI build, lint, and Ward parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Test desktop Core client
+        working-directory: frontend
+        run: npm test
+      - name: Test public profile privacy contract
+        run: python3 infra/node-package/test-profile-ivy-privacy.py
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+      - name: Verify canonical Ward parity
+        run: node scripts/check-ward-parity.mjs
+      - name: Guard Ward data against drift
+        run: ./scripts/check-ward-data.sh
+
+  rust-core:
+    name: Core (fmt, clippy, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        working-directory: core
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        working-directory: core
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Deny unsafe in release code
+        working-directory: core
+        run: |
+          set -euo pipefail
+          # 'unsafe fn' and 'unsafe {' are banned in src/. The few
+          # legitimate unsafe blocks (peer-credential FFI, if any) must
+          # use the `#[allow(unsafe_code)]` attribute with a comment
+          # justifying the exception; grep for bare unsafe and fail if
+          # any remain.
+          hits=$(find src -name '*.rs' -print0 \
+            | xargs -0 grep -nE '^\s*unsafe\s*(fn|\{)' || true)
+          if [ -n "$hits" ]; then
+            echo "$hits" | grep -v '#\[allow(unsafe_code)\]' && {
+              echo "::error::bare unsafe block without allow(unsafe_code) attribute"
+              exit 1
+            } || true
+          fi
+
+      - name: Deny TODO/FIXME in release code
+        working-directory: core
+        run: |
+          set -euo pipefail
+          if find src -name '*.rs' -print0 | xargs -0 grep -nE '\b(TODO|FIXME)\b'; then
+            echo "::error::TODO/FIXME markers in release code"
+            exit 1
+          fi
+
+      - name: Test
+        working-directory: core
+        run: cargo test --all-targets
+
+      - name: Build (release)
+        working-directory: core
+        run: cargo build --release
+
+  inventory-drift:
+    name: Generated inventory matches committed baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Regenerate inventory
+        run: ./scripts/generate-inventory.sh /tmp/regenerated.md
+      - name: Diff against committed baseline
+        run: |
+          if ! diff -u docs/GENERATED_INVENTORY.md /tmp/regenerated.md; then
+            echo "::error::docs/GENERATED_INVENTORY.md is stale. Run ./scripts/generate-inventory.sh and commit the result."
+            exit 1
+          fi
+
+  prime-directive-smoke:
+    name: Prime-directive 3-node smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Core (release)
+        working-directory: core
+        run: cargo build --release
+      - name: Run 3-node prime-directive smoke
+        run: |
+          # The full sweep uses 10 nodes and is reserved for the
+          # nightly lane. The per-push smoke uses 3 nodes — enough to
+          # catch regressions in relationship, grant, revocation, and
+          # continuity without eating CI minutes.
+          NODES=3 ./scripts/prime-directive.sh 3
+
+  rust-ffi:
+    name: Core FFI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        working-directory: core-ffi
+        run: cargo test --all-targets
+
+  rust-client:
+    name: Linux CLI client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        working-directory: linux
+        run: cargo test --all-targets
+
+  linux-desktop:
+    name: Linux desktop (test, lint, deb, AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: linux-app
+      - name: Install and build desktop Ward screens
+        run: npm --prefix frontend ci && npm --prefix frontend run build:desktop
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Test
+        working-directory: linux-app
+        run: cargo test --all-targets
+      - name: Test offline and partial Core state
+        working-directory: linux-app
+        run: node --test tests/core-state.test.js
+      - name: Clippy
+        working-directory: linux-app
+        run: cargo clippy --all-targets -- -D warnings
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: linux-app
+          args: --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macksie-linux-desktop
+          path: |
+            linux-app/target/release/bundle/deb/*.deb
+            linux-app/target/release/bundle/appimage/*.AppImage
+
+  android:
+    name: Android native Core + assemble
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Rebuild embedded Core and UniFFI bindings
+        working-directory: core-ffi
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" ./build-android.sh
+      - name: Test and assemble debug
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macksie-debug.apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+  os-tooling:
+    name: Macksie OS tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: |
+          bash -n os/build.sh scripts/os-acceptance.sh \
+            os/usr/local/sbin/macksie-backup \
+            os/usr/local/sbin/macksie-ensure-state \
+            os/usr/local/sbin/macksie-firstboot
+      - name: Per-install credential and TLS smoke test
+        run: |
+          test_root="$(mktemp -d)"
+          STATE_DIR="$test_root/state" DATA_DIR="$test_root/data" \
+            os/usr/local/sbin/macksie-ensure-state
+          test "$(stat -c %a "$test_root/data/credentials/key-passphrase")" = 600
+          test "$(stat -c %a "$test_root/state/tls/key.pem")" = 600
+          openssl pkey -in "$test_root/state/tls/key.pem" -noout -check
+          openssl verify -CAfile "$test_root/state/tls/cert.pem" \
+            "$test_root/state/tls/cert.pem"
+
+  node-package:
+    name: Canonical Linux node package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Shell syntax check
+        run: |
+          bash -n infra/node-package/install-node.sh
+          bash -n infra/node-package/uninstall-node.sh
+          bash -n infra/node-package/verify-package.sh
+          bash -n infra/node-package/macksie-node
+          python3 -m py_compile infra/node-package/unclaimed-server
+
+      - name: Build Core (release)
+        working-directory: core
+        run: cargo build --release
+
+      - name: Alternate-root install
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+
+      - name: Verify alternate-root installation
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          ./infra/node-package/verify-package.sh --root "$test_root"
+
+      - name: Installer dry-run
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --dry-run
+
+      - name: Installer refuses existing install without --upgrade
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          # Second install without --upgrade should fail
+          ! sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+
+      - name: Upgrade preserves state files
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          # Create a state file
+          sudo touch "$test_root/var/lib/macksie-node/.config/macksie/test-state"
+          sudo chown macksie-node:macksie-node "$test_root/var/lib/macksie-node/.config/macksie/test-state"
+          # Upgrade
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --upgrade \
+            --no-start
+          # State file should still exist
+          test -f "$test_root/var/lib/macksie-node/.config/macksie/test-state"
+
+      - name: Normal uninstall preserves state
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          sudo ./infra/node-package/uninstall-node.sh \
+            --root "$test_root" \
+            --yes
+          # State directory should still exist
+          test -d "$test_root/var/lib/macksie-node"
+
+      - name: Purge mode requires typed confirmation
+        run: |
+          test_root="$(mktemp -d)"
+          sudo ./infra/node-package/install-node.sh \
+            --binary core/target/release/macksie-core \
+            --root "$test_root" \
+            --no-start
+          # Purge with wrong confirmation should fail
+          echo "WRONG" | ! sudo ./infra/node-package/uninstall-node.sh \
+            --root "$test_root" \
+            --purge
+
+      - name: Secret pattern scan
+        run: |
+          ! grep -rl 'BEGIN.*PRIVATE KEY' infra/node-package/ 2>/dev/null
+          ! grep -rl 'CLOUDFLARE' infra/node-package/ 2>/dev/null
+          ! grep -rl 'maxwell@macksie.com' infra/node-package/ 2>/dev/null
+          ! grep -rl 'scarlett@macksie.com' infra/node-package/ 2>/dev/null
+          ! grep -rl 'trinity@macksie.com' infra/node-package/ 2>/dev/null
+
+      - name: No identity generated in package
+        run: |
+          ! grep -rl 'identity.json' infra/node-package/install-node.sh 2>/dev/null | head -1 | grep -q .
+          ! grep -rl 'keys.json' infra/node-package/install-node.sh 2>/dev/null | head -1 | grep -q .

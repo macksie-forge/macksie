@@ -1,0 +1,56 @@
+.sanctuary-page { --sanctuary-accent: #68D477; color: var(--m-cream); }
+.sanctuary-heading { padding: 30px clamp(18px, 4vw, 54px); display: flex; align-items: end; gap: 20px; border-bottom: 1px solid var(--m-line); background: radial-gradient(circle at 78% 10%, rgba(104, 212, 119, .17), transparent 34%), #0E1220; }
+.sanctuary-heading > div > span, .sanctuary-feed > header > div > span { color: var(--sanctuary-accent); font: 600 .5rem var(--m-mono); letter-spacing: .12em; }
+.sanctuary-heading h1 { margin: 7px 0; font: 800 clamp(2.5rem, 5vw, 4.4rem)/.94 var(--m-serif); }
+.sanctuary-heading p { max-width: 62ch; margin: 8px 0 0; color: var(--m-muted); font-size: .7rem; line-height: 1.6; }
+.sanctuary-heading > button { min-height: 38px; margin-left: auto; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--m-line); color: var(--m-cream); background: #0E1220; font: 600 .54rem var(--m-mono); cursor: pointer; }
+.sanctuary-notice { padding: 11px 18px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid currentColor; color: #68D477; font-size: .61rem; }
+.sanctuary-notice.error { color: #F7F5FF; }
+.sanctuary-layout { padding: 18px; display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); align-items: start; gap: 16px; }
+.sanctuary-settings, .sanctuary-feed { min-width: 0; border: 1px solid var(--m-line); background: rgba(14, 18, 32, .92); }
+.sanctuary-settings { padding: 17px; display: grid; gap: 17px; }
+.sanctuary-settings > header { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--m-line); color: var(--sanctuary-accent); }
+.sanctuary-settings > header > div { display: grid; gap: 4px; }
+.sanctuary-settings > header strong { color: var(--m-cream); font: 700 .8rem var(--m-serif); }
+.sanctuary-settings > header small, .sanctuary-topic-list small, .sanctuary-field small { color: var(--m-muted); font-size: .56rem; line-height: 1.5; }
+.sanctuary-settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sanctuary-settings legend, .sanctuary-field { color: #F7F5FF; font: 600 .58rem var(--m-mono); letter-spacing: .035em; }
+.sanctuary-settings fieldset > p { margin: 6px 0 10px; color: var(--m-muted); font-size: .56rem; line-height: 1.55; }
+.sanctuary-topic-list { max-height: 260px; overflow: auto; border: 1px solid rgba(255,255,255,.08); }
+.sanctuary-topic-list label { padding: 9px; display: flex; align-items: flex-start; gap: 9px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
+.sanctuary-topic-list label:last-child { border-bottom: 0; }
+.sanctuary-topic-list input { margin: 3px 0 0; accent-color: #68D477; }
+.sanctuary-topic-list label span { min-width: 0; display: grid; gap: 4px; }
+.sanctuary-topic-list strong { color: var(--m-cream); font-size: .63rem; }
+.sanctuary-topic-list small { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sanctuary-empty-topics { padding: 12px; color: var(--m-muted); background: rgba(255,255,255,.025); font-size: .6rem; line-height: 1.6; }
+.sanctuary-field { display: grid; gap: 6px; }
+.sanctuary-field small { font-family: var(--m-sans); font-weight: 400; letter-spacing: normal; }
+.sanctuary-field textarea { width: 100%; min-height: 65px; resize: vertical; padding: 9px; border: 1px solid var(--m-line); color: var(--m-cream); background: #0E1220; font: .63rem/1.5 var(--m-sans); }
+.sanctuary-adult-toggle { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--m-line); color: var(--m-cream); cursor: pointer; }
+.sanctuary-adult-toggle input { margin-top: 3px; accent-color: var(--m-gold); }
+.sanctuary-adult-toggle span { display: grid; gap: 4px; }
+.sanctuary-adult-toggle strong { font-size: .61rem; }
+.sanctuary-adult-toggle small { color: var(--m-muted); font-size: .53rem; line-height: 1.5; }
+.sanctuary-save { min-height: 38px; border: 1px solid #68D477; color: #0E1220; background: #F7F5FF; font: 700 .57rem var(--m-mono); cursor: pointer; }
+.sanctuary-save:disabled { opacity: .55; cursor: wait; }
+.sanctuary-private-note { margin: -5px 0 0; display: flex; align-items: flex-start; gap: 7px; color: var(--m-muted); font-size: .54rem; line-height: 1.5; }
+.sanctuary-private-note svg { flex: 0 0 auto; color: var(--sanctuary-accent); }
+.sanctuary-feed > header { padding: 17px; display: flex; align-items: end; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--m-line); }
+.sanctuary-feed > header h2 { margin: 5px 0 0; font: 700 1.15rem var(--m-serif); }
+.sanctuary-feed > header > small { color: var(--m-muted); font: .52rem var(--m-mono); }
+.sanctuary-feed > article { padding: 16px 18px; border-bottom: 1px solid var(--m-line); }
+.sanctuary-feed > article > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sanctuary-feed > article > header > div { display: grid; gap: 4px; }
+.sanctuary-feed > article > header strong { color: #F7F5FF; font-size: .67rem; }
+.sanctuary-feed > article > header span, .sanctuary-feed time { color: var(--m-muted); font-size: .54rem; }
+.sanctuary-feed > article > p { margin: 14px 0; color: #F7F5FF; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .73rem; line-height: 1.75; }
+.sanctuary-feed > article > footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #7C84A3; font: .49rem var(--m-mono); }
+.sanctuary-feed > article > footer a, .sanctuary-empty a { display: inline-flex; align-items: center; gap: 6px; color: var(--sanctuary-accent); text-decoration: none; }
+.sanctuary-empty { min-height: 320px; padding: 30px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; color: var(--m-muted); }
+.sanctuary-empty > svg { margin-bottom: 12px; color: var(--sanctuary-accent); font-size: 1.4rem; }
+.sanctuary-empty strong { color: var(--m-cream); font: 700 1rem var(--m-serif); }
+.sanctuary-empty p { max-width: 45ch; font-size: .62rem; line-height: 1.65; }
+.sanctuary-boundary { margin: 0 18px 24px; padding: 12px 15px; border: 1px solid var(--m-line); color: var(--m-muted); font-size: .56rem; line-height: 1.65; }
+@media (max-width: 820px) { .sanctuary-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .sanctuary-heading { align-items: flex-start; flex-direction: column; } .sanctuary-heading > button { margin-left: 0; } .sanctuary-layout { padding: 11px; } .sanctuary-feed > header { align-items: flex-start; flex-direction: column; } }

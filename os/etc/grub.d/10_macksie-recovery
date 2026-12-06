@@ -1,0 +1,35 @@
+#!/bin/sh
+# Macksie OS — boot-time escape into system recovery.
+#
+# Adds a grub menu entry that boots straight into the Macksie recovery screen
+# (macksie-recovery.target -> the recovery menu on tty1). This is the explicit
+# boot-time escape hatch: a user who cannot reach the launcher's recovery
+# shortcut can always pick "Macksie OS — System Recovery" at the grub menu.
+#
+# grub-mkconfig sources this script in a subshell and captures stdout, so all
+# values are interpolated by the shell at generation time. Fully defensive:
+# any failure prints nothing and grub-mkconfig still succeeds.
+set -e
+
+kern="$(ls /boot/vmlinuz-*.x86_64 2>/dev/null | sort -V | tail -1 || true)"
+initrd="$(ls /boot/initramfs-*.img 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$kern" ] || exit 0
+[ -n "$initrd" ] || exit 0
+
+root_dev="$(findmnt -no SOURCE / 2>/dev/null || true)"
+[ -n "$root_dev" ] || exit 0
+root_uuid="$(blkid -s UUID -o value "$root_dev" 2>/dev/null || true)"
+[ -n "$root_uuid" ] || exit 0
+root_arg="root=UUID=$root_uuid"
+
+echo "menuentry 'Macksie OS — System Recovery' --class macksie --class gnu-linux \$menuentry_id_option 'macksie-recovery' {"
+echo "    load_video"
+echo "    set gfxpayload=text"
+echo "    insmod gzio"
+echo "    insmod part_gpt"
+echo "    insmod ext2"
+echo "    echo 'Loading Linux ...'"
+echo "    linux /boot/$kern $root_arg systemd.unit=macksie-recovery.target ro quiet loglevel=3"
+echo "    echo 'Loading initial ramdisk ...'"
+echo "    initrd /boot/$initrd"
+echo "}"
