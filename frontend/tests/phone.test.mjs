@@ -32,7 +32,7 @@ test("phone view: not-configured refusal is the off state; other refusals keep t
   assert.equal(troll.words, "Trolls do not get a phone number.");
 });
 
-test("phone roads: get, add, verify, remove follow the contract", async () => {
+test("phone roads: get, add, confirm, remove follow the contract", async () => {
   const calls = mockInvoke({ state: "none", last4: null });
   await fetchPhone();
   await addPhone(" 555 010 0142 ");
@@ -41,8 +41,8 @@ test("phone roads: get, add, verify, remove follow the contract", async () => {
   assert.deepEqual(calls.map((call) => [call.args.method || "GET", call.args.path]), [
     ["GET", PHONE_ROAD],
     ["POST", PHONE_ROAD],
-    ["POST", `${PHONE_ROAD}/verify`],
-    ["DELETE", PHONE_ROAD],
+    ["POST", `${PHONE_ROAD}/confirm`],
+    ["POST", `${PHONE_ROAD}/remove`],
   ]);
   assert.deepEqual(calls[1].args.body, { number: "555 010 0142" });
   assert.deepEqual(calls[2].args.body, { code: "123456" });
