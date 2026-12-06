@@ -124,7 +124,7 @@ object Modules {
         16 to ModuleSlot("MEETINGS", "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded."),
         10 to ModuleSlot("THE ROOMS", "Chatrooms — many voices in one room, talking as it happens."),
         13 to ModuleSlot("THE TABLE", "Where bad things are judged. Sit if you will judge."),
-        17 to ModuleSlot("THE FORGE", "The workshop window: worlds, timelines, moments — the makings, read in the open."),
+        17 to ModuleSlot("THE FORGE", "The code workshop: projects kept in Macksie's own git hosting — branches, the history of changes, and files, read in the open. Looking only; nothing here can be changed."),
         18 to ModuleSlot("THE WORKBENCH", "Your work home: your posts on the Work Board in every state, the record of work you have done, the Papers — your private papers and your signed agreements — and your houses, the named businesses you hold."),
         19 to ModuleSlot("THE LEDGER", "Your money face: what is owed to you, and what you owe, in piles and in lists. No money moves in the app — a paid mark says the money went in the world."),
         20 to ModuleSlot("THE STRINGS", "Harp's strings — the music house: sounding stones, played where they stand."),

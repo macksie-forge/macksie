@@ -1,5 +1,6 @@
 package com.macksie.app.planner
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,8 +8,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.macksie.app.MainActivity
 import com.macksie.app.MacksieApp
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +55,51 @@ object PlannerAlarmScheduler {
         if (Build.VERSION.SDK_INT < 31) return true
         val manager = context.getSystemService(AlarmManager::class.java)
         return runCatching { manager.canScheduleExactAlarms() }.getOrDefault(false)
+    }
+
+    private const val KEY_MISSED_COUNT = "missed-count"
+    private const val KEY_MISSED_WORDS = "missed-words"
+
+    /** Can this phone actually SHOW a reminder knock right now?
+     *  Two gates, either can close it: the member switched the
+     *  app's notifications off (any Android version), or — from
+     *  Android 13 — the POST_NOTIFICATIONS permission was never
+     *  granted. Before run 16 the planner never asked for that
+     *  permission, so on Android 13+ every knock was dropped by
+     *  the phone in silence. */
+    fun notificationsAllowed(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        return ReminderPermissionPolicy.standing(Build.VERSION.SDK_INT, granted) !=
+            ReminderPermissionPolicy.Standing.OFF
+    }
+
+    /** A knock that came due while it could not be shown. */
+    data class MissedKnocks(val count: Int, val lastWords: String)
+
+    fun missedKnocks(context: Context): MissedKnocks? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val count = prefs.getInt(KEY_MISSED_COUNT, 0)
+        if (count <= 0) return null
+        return MissedKnocks(count, prefs.getString(KEY_MISSED_WORDS, "") ?: "")
+    }
+
+    fun clearMissedKnocks(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(KEY_MISSED_COUNT).remove(KEY_MISSED_WORDS).apply()
+    }
+
+    private fun recordMissedKnock(context: Context, words: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val count = prefs.getInt(KEY_MISSED_COUNT, 0)
+        prefs.edit()
+            .putInt(KEY_MISSED_COUNT, count + 1)
+            .putString(KEY_MISSED_WORDS, words)
+            .apply()
     }
 
     /** Fetch every list's items through the app's repository and
@@ -148,8 +196,17 @@ object PlannerAlarmScheduler {
 
     /** The Reminders channel + the raise itself, shared with the
      *  wake ear. This path HAS the item's own words on-device, so
-     *  the notification carries them — they never left the phone. */
+     *  the notification carries them — they never left the phone.
+     *
+     *  Never silent (run 16): if this phone cannot show the knock
+     *  — notifications off, or the raise itself refused — the miss
+     *  is written down where the planner face reads it back in
+     *  plain words, instead of vanishing into a swallowed failure. */
     fun raiseReminder(context: Context, words: String, notificationKey: String) {
+        if (!notificationsAllowed(context)) {
+            recordMissedKnock(context, words)
+            return
+        }
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
@@ -173,8 +230,13 @@ object PlannerAlarmScheduler {
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()
-        runCatching {
+        try {
             manager.notify(NOTIFICATION_BASE + notificationKey.hashCode().mod(1000), notification)
+        } catch (denied: SecurityException) {
+            // The permission was there at the check and gone at
+            // the raise (revoked in between): the knock counts as
+            // missed, never as silently swallowed.
+            recordMissedKnock(context, words)
         }
     }
 }

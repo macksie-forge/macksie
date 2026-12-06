@@ -59,7 +59,7 @@ enum class PublicRoom(
     ),
     FORGE(
         17, "⚒", "THE FORGE",
-        "The workshop window: worlds, timelines, and moments — the makings, read in the open. The window only looks; nothing here can be changed.",
+        "The code workshop: projects kept in Macksie's own git hosting — branches, the history of changes, and files, read in the open. Looking only; nothing here can be changed.",
     ),
     HERALD(
         8, "◎", "THE HERALD",

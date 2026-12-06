@@ -43,15 +43,18 @@ import java.util.Locale
 
 /**
  * The Forge window (APP-OPEN-WORLD.md Slice 5): space 17's public
- * face — the workshop seen through its window, read-only, for
- * anyone holding any key or none. Worlds → timelines → moments →
- * the moment itself: its words, its change (the diff), its tree,
- * and any file in it read at that moment. The window only looks;
- * nothing here can be changed, and the copy never claims the
- * makings were made by anything but hands.
+ * face — Macksie's own git hosting, read-only, for anyone holding
+ * any key or none. In plain words (run 16 — the Forge is git
+ * hosting on every surface, so this face says so): a PROJECT is a
+ * repository, a BRANCH is one line of its history, a CHANGE is a
+ * commit — its message, its diff, its files, and any file read as
+ * it stood at that change. The window only looks; nothing here
+ * can be changed, and the copy never claims the makings were
+ * made by anything but hands.
  *
- * A world the window cannot read stands dim with its reason, the
- * porch's law in every room. An empty world says it is empty.
+ * A project the window cannot read stands dim with its reason,
+ * the porch's law in every room. An empty project says it is
+ * empty.
  */
 
 /** A reading: still on the road, in hand, or refused. */
@@ -158,7 +161,7 @@ private fun ForgeWorlds(
         is ForgeReading.InHand -> {
             if (state.value.isEmpty()) {
                 Text(
-                    "No worlds stand in the window yet.",
+                    "No projects stand here yet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
@@ -179,7 +182,7 @@ private fun ForgeWorlds(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 if (world.empty) {
-                                    "An empty world — nothing made here yet."
+                                    "An empty project — no files yet."
                                 } else {
                                     "at ${world.head?.let { shortSha(it) } ?: "—"}"
                                 },
@@ -194,7 +197,7 @@ private fun ForgeWorlds(
     }
 }
 
-/* --------------------------- World: timelines -------------------------- */
+/* ------------------------- Project: branches ------------------------- */
 
 private data class ForgeWorldFacts(
     val timelines: List<ForgeTimeline>,
@@ -236,7 +239,7 @@ private fun ForgeWorldView(
             val facts = state.value
             if (facts.empty || facts.timelines.isEmpty()) {
                 Text(
-                    "This world stands empty — nothing made here yet.",
+                    "This project is empty — no files yet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
@@ -267,8 +270,8 @@ private fun ForgeWorldView(
                     ) {
                         Text(
                             (if (timeline.name == chosen) "● " else "○ ") + timeline.name +
-                                (if (timeline.isDefault) " · the first road" else "") +
-                                (if (timeline.current) " · stands here" else ""),
+                                (if (timeline.isDefault) " · the default branch" else "") +
+                                (if (timeline.current) " · current" else ""),
                             style = MaterialTheme.typography.titleSmall,
                             color = if (timeline.name == chosen) GoldBright else GoldPale,
                         )
@@ -321,7 +324,7 @@ private fun ForgeWorldView(
                 item {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "MOMENTS",
+                        "CHANGES",
                         style = MaterialTheme.typography.titleSmall,
                         color = GoldBright,
                     )
@@ -335,7 +338,7 @@ private fun ForgeWorldView(
     }
 }
 
-/* ------------------------------- Moments ------------------------------- */
+/* ------------------------------- Changes ------------------------------- */
 
 @Composable
 private fun ForgeMoments(
@@ -358,7 +361,7 @@ private fun ForgeMoments(
                     hasMore = result.hasMore
                     failure = null
                 },
-                onFailure = { if (page == 0) failure = it.message ?: "Those moments could not be read." },
+                onFailure = { if (page == 0) failure = it.message ?: "Those changes could not be read." },
             )
         loading = false
     }
@@ -368,7 +371,7 @@ private fun ForgeMoments(
             Text(reason, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         } else if (moments.isEmpty() && !loading) {
             Text(
-                "No moments stand on this road yet.",
+                "No changes on this branch yet.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
@@ -382,7 +385,7 @@ private fun ForgeMoments(
                     .padding(vertical = 6.dp),
             ) {
                 Text(
-                    moment.subject.ifBlank { "(a moment without words)" },
+                    moment.subject.ifBlank { "(a change with no message)" },
                     style = MaterialTheme.typography.titleSmall,
                     color = GoldPale,
                 )
@@ -401,13 +404,13 @@ private fun ForgeMoments(
             if (loading) {
                 Text("On the road…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             } else if (hasMore) {
-                TextButton(onClick = { page++ }) { Text("MORE MOMENTS") }
+                TextButton(onClick = { page++ }) { Text("MORE CHANGES") }
             }
         }
     }
 }
 
-/* ------------------------------- A moment ------------------------------ */
+/* ------------------------------ A change ------------------------------- */
 
 @Composable
 private fun ForgeMomentView(
@@ -435,7 +438,7 @@ private fun ForgeMomentView(
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item {
                     Text(
-                        moment.subject.ifBlank { "(a moment without words)" },
+                        moment.subject.ifBlank { "(a change with no message)" },
                         style = MaterialTheme.typography.titleLarge,
                         color = GoldPale,
                     )
@@ -459,7 +462,7 @@ private fun ForgeMomentView(
                     }
                     Spacer(Modifier.height(12.dp))
                     Row {
-                        Button(onClick = onTree) { Text("THE TREE") }
+                        Button(onClick = onTree) { Text("THE FILES") }
                         Spacer(Modifier.size(12.dp))
                         Button(onClick = {
                             if (diff == null) {
@@ -501,7 +504,7 @@ private fun ForgeMomentView(
                         }
                         item {
                             Text(
-                                change.diff.ifBlank { "The moment changed nothing written." },
+                                change.diff.ifBlank { "This change altered no files." },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VioletPale,
                                 fontFamily = FontFamily.Monospace,
@@ -560,7 +563,7 @@ private fun ForgeTreeView(
                 if (tree.entries.isEmpty()) {
                     item {
                         Text(
-                            "Nothing stands here at that moment.",
+                            "Nothing stands here at that change.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = VioletPale,
                         )

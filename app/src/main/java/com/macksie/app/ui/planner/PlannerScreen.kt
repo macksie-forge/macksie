@@ -1,8 +1,14 @@
 package com.macksie.app.ui.planner
 
+import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +45,7 @@ import com.macksie.app.planner.PlannerItem
 import com.macksie.app.planner.PlannerItemEdit
 import com.macksie.app.planner.PlannerList
 import com.macksie.app.planner.PlannerWords
+import com.macksie.app.planner.ReminderPermissionPolicy
 import com.macksie.app.planner.ReminderPlanner
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -268,6 +276,41 @@ private fun PlannerListFace(
     var editing by remember(list.id) { mutableStateOf<PlannerItem?>(null) }
     var showCalendar by remember(list.id) { mutableStateOf(false) }
 
+    // Notifications are asked for in context (run 16), the Wake
+    // screen's pattern: at the moment a reminder is saved and this
+    // phone could not show its knock — never at first launch, and
+    // never skipped in silence. Before this, the planner never
+    // asked at all, so on Android 13+ every knock was dropped.
+    var permissionGranted by remember(list.id) {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var notificationsAllowed by remember(list.id) {
+        mutableStateOf(PlannerAlarmScheduler.notificationsAllowed(context))
+    }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissionGranted = granted
+        notificationsAllowed = PlannerAlarmScheduler.notificationsAllowed(context)
+        onNote(
+            if (notificationsAllowed) PlannerWords.NOTIFICATIONS_ON_NOTE
+            else PlannerWords.NOTIFICATIONS_OFF_NOTE,
+        )
+    }
+    fun askNotificationsIfNeeded(remindAt: Long?) {
+        if (ReminderPermissionPolicy.shouldAskOnSave(Build.VERSION.SDK_INT, permissionGranted, remindAt)) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    var missedSeen by remember(list.id) { mutableStateOf(0) }
+    @Suppress("UNUSED_EXPRESSION") missedSeen
+    val missedKnocks = PlannerAlarmScheduler.missedKnocks(context)
+
     Text(list.name, style = MaterialTheme.typography.titleLarge, color = GoldPale)
     Spacer(Modifier.height(6.dp))
     Text(
@@ -287,6 +330,34 @@ private fun PlannerListFace(
         PlannerWords.reminderStandingLine(PlannerAlarmScheduler.exactAlarmsAllowed(context)),
         style = MaterialTheme.typography.bodySmall, color = GoldBright,
     )
+    // The notification standing (run 16): if this phone cannot
+    // show a knock, the face says so in plain words and offers
+    // the allow button — and any knock that already came due
+    // while it was off is read back, not lost.
+    if (!notificationsAllowed) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            PlannerWords.NOTIFICATIONS_OFF_LINE,
+            style = MaterialTheme.typography.bodySmall, color = GoldBright,
+        )
+        if (Build.VERSION.SDK_INT >= 33 && !permissionGranted) {
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }) { Text(PlannerWords.NOTIFICATIONS_ALLOW) }
+        }
+    }
+    if (missedKnocks != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            PlannerWords.missedKnocksWords(missedKnocks.count, missedKnocks.lastWords),
+            style = MaterialTheme.typography.bodySmall, color = GoldBright,
+        )
+        TextButton(onClick = {
+            PlannerAlarmScheduler.clearMissedKnocks(context)
+            missedSeen++
+        }) { Text("OK") }
+    }
     note?.let {
         Spacer(Modifier.height(8.dp))
         Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright)
@@ -418,15 +489,22 @@ private fun PlannerListFace(
         onClick = {
             val text = words.trim()
             if (text.isEmpty()) return@Button
+            val remindAt = remindPicked ?: remind.at()
             scope.launch {
                 runCatching {
                     repo.addItem(
-                        list.id, text, duePicked ?: due.at(), remindPicked ?: remind.at(),
+                        list.id, text, duePicked ?: due.at(), remindAt,
                         if (habits) null else repeat.wire,
                         if (habits) habitWeekdays.sorted() else null,
                     )
                 }.fold(
-                    onSuccess = { words = ""; onNote("Added. ${it.words} stands.") },
+                    onSuccess = {
+                        words = ""
+                        onNote("Added. ${it.words} stands.")
+                        // A reminder was just saved: if its knock
+                        // could not be shown, ask right now (run 16).
+                        askNotificationsIfNeeded(remindAt)
+                    },
                     onFailure = { onNote(it.message ?: "The item could not be added.") },
                 )
                 onChanged()
@@ -707,6 +785,27 @@ private fun ItemEditPanel(
     }
     var weekdays by remember(item.id) { mutableStateOf(item.weekdays.toSet()) }
 
+    // The same in-context ask as the add road (run 16): saving an
+    // edit that carries a remind time asks, if the knock for it
+    // could not be shown on this phone.
+    var editPermissionGranted by remember(item.id) {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val editNotificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        editPermissionGranted = granted
+        onNote(
+            if (granted) PlannerWords.NOTIFICATIONS_ON_NOTE
+            else PlannerWords.NOTIFICATIONS_OFF_NOTE,
+        )
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Text("EDIT THIS ITEM", style = MaterialTheme.typography.titleMedium, color = GoldBright)
         Spacer(Modifier.height(6.dp))
@@ -810,7 +909,15 @@ private fun ItemEditPanel(
                 )
                 scope.launch {
                     runCatching { repo.editItem(item.id, edit) }.fold(
-                        onSuccess = { onNote("Saved. ${it.words} stands.") },
+                        onSuccess = {
+                            onNote("Saved. ${it.words} stands.")
+                            if (ReminderPermissionPolicy.shouldAskOnSave(
+                                    Build.VERSION.SDK_INT, editPermissionGranted, edit.remindAt,
+                                )
+                            ) {
+                                editNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
                         onFailure = { onNote(it.message ?: "The item could not be saved.") },
                     )
                     onChanged()

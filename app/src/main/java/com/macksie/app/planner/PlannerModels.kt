@@ -124,6 +124,26 @@ object PlannerWords {
     fun reminderStandingLine(exactAlarmsAllowed: Boolean): String =
         if (exactAlarmsAllowed) REMINDERS_ON_PHONE else REMINDERS_MAY_BE_LATE
 
+    /** The notification standing words (run 16): a reminder whose
+     *  knock cannot be shown is a reminder that silently fails, so
+     *  the planner says so in plain words, offers the allow button,
+     *  and reads back any knocks that came due while it was off. */
+    const val NOTIFICATIONS_OFF_LINE =
+        "Notifications are off for Macksie on this phone, so a reminder cannot knock when its time comes. " +
+            "Allow notifications and your reminders will reach you."
+    const val NOTIFICATIONS_ALLOW = "ALLOW NOTIFICATIONS"
+    const val NOTIFICATIONS_ON_NOTE = "Notifications are on. Your reminders will knock."
+    const val NOTIFICATIONS_OFF_NOTE =
+        "Notifications stayed off. The reminder is saved, but it cannot knock until notifications are allowed."
+
+    fun missedKnocksWords(count: Int, lastWords: String): String =
+        if (count == 1) {
+            "One reminder came due while notifications were off, so it could not knock: \"$lastWords\"."
+        } else {
+            "$count reminders came due while notifications were off, so they could not knock. " +
+                "The last one was: \"$lastWords\"."
+        }
+
     /** A picked day and time, read back in plain words:
      *  "Mon 30 Nov 2026, 20:00". */
     fun pickedWords(epochSeconds: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -137,6 +157,31 @@ object PlannerWords {
     }
 
     fun kindWords(kind: String): String = if (kind == "habits") "A habits list." else "A list."
+}
+
+/**
+ * The notification-permission decision, pure so the suites can
+ * pin it (run 16). Before Android 13 (API 33) an app showed its
+ * notifications unless the member switched them off in Settings —
+ * there is no permission to ask for. From Android 13 the app must
+ * hold POST_NOTIFICATIONS or every knock is silently dropped by
+ * the phone, so the planner asks at the one moment the member
+ * plainly expects a knock: when a reminder is saved.
+ */
+object ReminderPermissionPolicy {
+
+    enum class Standing { NOT_NEEDED, ALLOWED, OFF }
+
+    fun standing(sdkInt: Int, permissionGranted: Boolean): Standing = when {
+        sdkInt < 33 -> Standing.NOT_NEEDED
+        permissionGranted -> Standing.ALLOWED
+        else -> Standing.OFF
+    }
+
+    /** Ask when a reminder was just saved and the knock for it
+     *  could not be shown. Saving anything else never asks. */
+    fun shouldAskOnSave(sdkInt: Int, permissionGranted: Boolean, remindAt: Long?): Boolean =
+        remindAt != null && standing(sdkInt, permissionGranted) == Standing.OFF
 }
 
 /**
