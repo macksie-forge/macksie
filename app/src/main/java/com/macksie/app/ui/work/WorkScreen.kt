@@ -71,6 +71,7 @@ fun WorkScreen(
     startFace: WorkFace = WorkFace.BOARD,
     onBack: () -> Unit,
     housesRepository: HousesRepository? = null,
+    commentsRepository: com.macksie.app.comments.ThreadCommentsRepository? = null,
 ) {
     val scope = rememberCoroutineScope()
     var tab by remember {
@@ -203,6 +204,7 @@ fun WorkScreen(
                     post = post,
                     myName = myName,
                     lastClose = lastClose,
+                    commentsRepository = commentsRepository,
                     onBack = {
                         selected = null
                         lastClose = null
@@ -676,6 +678,7 @@ private fun PostDetail(
     post: WorkPost,
     myName: String,
     lastClose: CloseAnswer?,
+    commentsRepository: com.macksie.app.comments.ThreadCommentsRepository? = null,
     onBack: () -> Unit,
     onAuthor: () -> Unit,
     onTake: () -> Unit,
@@ -752,6 +755,14 @@ private fun PostDetail(
                 style = MaterialTheme.typography.bodyMedium,
                 color = GoldBright,
             )
+            if (commentsRepository != null) {
+                Spacer(Modifier.height(8.dp))
+                com.macksie.app.ui.comments.ThreadCommentsPanel(
+                    repository = commentsRepository,
+                    surface = com.macksie.app.comments.ThreadCommentRoads.WORK,
+                    first = post.id,
+                )
+            }
         }
 
         if (post.state == "open" && post.author != myName) {

@@ -93,6 +93,7 @@ fun HarpScreen(
     repository: HarpRepository,
     playerHost: PlayerHost,
     onBack: () -> Unit,
+    commentsRepository: com.macksie.app.comments.ThreadCommentsRepository? = null,
 ) {
     val scope = rememberCoroutineScope()
     var notice by remember { mutableStateOf<String?>(null) }
@@ -491,6 +492,14 @@ fun HarpScreen(
                 "Feed: ${repository.showFeedUrl(show.showId)}",
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (commentsRepository != null) {
+                Spacer(Modifier.height(6.dp))
+                com.macksie.app.ui.comments.ThreadCommentsPanel(
+                    repository = commentsRepository,
+                    surface = com.macksie.app.comments.ThreadCommentRoads.HARP,
+                    first = show.showId,
+                )
+            }
             HarpArtwork(repository, repository.createdShowArtworkUrl(show), show.title)
             if (episodesOpenFor != show.showId) {
                 OutlinedButton(onClick = {

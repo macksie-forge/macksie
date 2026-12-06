@@ -896,6 +896,7 @@ fun ButterflyHomeScreen() {
             repository = app.harpRepository,
             playerHost = app.playerHost,
             onBack = { atHarp = false },
+            commentsRepository = app.threadCommentsRepository,
         )
         return
     }
@@ -1139,6 +1140,7 @@ fun ButterflyHomeScreen() {
             startFace = workStart,
             onBack = { atWork = null },
             housesRepository = app.housesRepository,
+            commentsRepository = app.threadCommentsRepository,
         )
         return
     }
@@ -1736,6 +1738,7 @@ fun ButterflyHomeScreen() {
                         // panel never stands for a kid.
                         com.macksie.app.ui.library.PlazaWallPanel(
                             libraryRepository = app.libraryRepository,
+                            threadCommentsRepository = app.threadCommentsRepository,
                         )
                     }
                 }

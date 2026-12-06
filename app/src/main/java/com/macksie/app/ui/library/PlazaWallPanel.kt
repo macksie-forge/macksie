@@ -48,6 +48,7 @@ import kotlinx.coroutines.withContext
 fun PlazaWallPanel(
     libraryRepository: LibraryRepository,
     modifier: Modifier = Modifier,
+    threadCommentsRepository: com.macksie.app.comments.ThreadCommentsRepository? = null,
 ) {
     var wall by remember { mutableStateOf<PlazaWall?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -82,7 +83,7 @@ fun PlazaWallPanel(
                 color = VioletPale,
             )
             standing != null -> standing.items.forEach { entry ->
-                PlazaWallEntry(libraryRepository = libraryRepository, entry = entry)
+                PlazaWallEntry(libraryRepository = libraryRepository, entry = entry, threadCommentsRepository = threadCommentsRepository)
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -95,6 +96,7 @@ fun PlazaWallPanel(
 private fun PlazaWallEntry(
     libraryRepository: LibraryRepository,
     entry: PlazaEntry,
+    threadCommentsRepository: com.macksie.app.comments.ThreadCommentsRepository? = null,
 ) {
     var bitmap by remember(entry.id) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(entry.id) {
@@ -126,5 +128,13 @@ private fun PlazaWallEntry(
             color = VioletPale,
             modifier = Modifier.padding(top = 2.dp),
         )
+        if (threadCommentsRepository != null) {
+            Spacer(Modifier.height(6.dp))
+            com.macksie.app.ui.comments.ThreadCommentsPanel(
+                repository = threadCommentsRepository,
+                surface = com.macksie.app.comments.ThreadCommentRoads.LIBRARY,
+                first = entry.id,
+            )
+        }
     }
 }
