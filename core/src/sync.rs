@@ -14,6 +14,7 @@ use crate::{
     pairing::{PairingManager, TrustedDevice},
     contacts::{ContactsSlice, ContactsStore},
     planner::{PlannerSlice, PlannerStore},
+    saves::{SavesSlice, SavesStore},
     server::AppState,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -63,6 +64,11 @@ pub struct SyncPullResponse {
     /// Defaulted (empty) so pre-contacts peers still parse.
     #[serde(default)]
     pub contacts: ContactsSlice,
+    /// The saves slice (run #15): the mapped owner's game-save
+    /// bundles changed since the puller's watermark.
+    /// Defaulted (empty) so pre-saves peers still parse.
+    #[serde(default)]
+    pub saves: SavesSlice,
 }
 
 impl SyncPullRequest {
@@ -180,6 +186,7 @@ pub fn handle_pull(
     kin: &KinStore,
     planner: &PlannerStore,
     contacts: &ContactsStore,
+    saves: &SavesStore,
 ) -> AppResult<SyncPullResponse> {
     let public_key = cache
         .public_key_for(&request.device_id)
@@ -203,6 +210,10 @@ pub fn handle_pull(
         Some(owner) => contacts.slice_for_owner(&owner, request.since_unix)?,
         None => ContactsSlice::default(),
     };
+    let saves_slice = match crate::saves::saves_owner_for_identity(&request.identity) {
+        Some(owner) => saves.slice_for_owner(&owner, request.since_unix)?,
+        None => SavesSlice::default(),
+    };
 
     Ok(SyncPullResponse {
         messages: messages.list_since(request.since_unix)?,
@@ -210,6 +221,7 @@ pub fn handle_pull(
         revocations,
         planner: planner_slice,
         contacts: contacts_slice,
+        saves: saves_slice,
     })
 }
 
@@ -296,6 +308,9 @@ async fn pull_from_sibling(
     state
         .contacts
         .merge_slice(payload.contacts, &state.identity.identity)?;
+    state
+        .saves
+        .merge_slice(payload.saves, &state.identity.identity)?;
 
     Ok(now)
 }
@@ -364,7 +379,7 @@ mod tests {
         let request =
             SyncPullRequest::sign("maxwell.macksie.com", "phone", 0, &keys).expect("sign request");
 
-        let error = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts)
+        let error = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts, &saves_store())
             .expect_err("unregistered sibling must be rejected");
 
         assert!(error.contains("Unknown sibling device"));
@@ -420,7 +435,7 @@ mod tests {
         )
         .expect("planner store");
         let contacts = contacts_store();
-        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts)
+        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts, &saves_store())
             .expect("handle known sibling");
 
         assert_eq!(response.messages.len(), 1);
@@ -493,7 +508,7 @@ mod tests {
         )
         .expect("planner store");
         let contacts = contacts_store();
-        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts)
+        let response = handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts, &saves_store())
             .expect("handle known sibling");
 
         assert_eq!(response.revocations.len(), 1);
@@ -566,6 +581,17 @@ mod tests {
             .expect("contacts store")
     }
 
+    fn saves_store() -> SavesStore {
+        let store = SavesStore::load_from_path(
+            tempdir().expect("tempdir").path().join("saves.json"),
+            "test-device",
+        )
+        .expect("saves store");
+        // Keep the lab store away from any real Cemu install.
+        store.set_cemu_data_dir_override(None);
+        store
+    }
+
     /// Pull `planner`'s slice for `identity` at `since` through
     /// the real handle_pull, with fresh dummy stores for the
     /// other sync slices.
@@ -594,7 +620,7 @@ mod tests {
         let request = SyncPullRequest::sign(identity, "phone", since, &phone_keys)
             .expect("sign request");
         let contacts = contacts_store();
-        handle_pull(&request, &cache, &messages, &pairing, &kin, planner, &contacts)
+        handle_pull(&request, &cache, &messages, &pairing, &kin, planner, &contacts, &saves_store())
             .expect("handle pull")
             .planner
     }
@@ -787,7 +813,7 @@ mod tests {
             tls_certificate_sha256: None, last_seen_unix: 1,
         }]);
         let request = SyncPullRequest::sign(identity, "phone", since, &phone_keys).expect("sign request");
-        handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, contacts).expect("handle pull").contacts
+        handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, contacts, &saves_store()).expect("handle pull").contacts
     }
     fn cinput(name: &str) -> crate::contacts::ContactInput {
         crate::contacts::ContactInput { name: name.to_string(), phones: vec!["555-0100".to_string()], emails: vec![], address: None, note: None }
@@ -857,5 +883,64 @@ mod tests {
         assert!(parsed.planner.items.is_empty());
         assert!(parsed.planner.tombstones.is_empty());
     }
-}
 
+    // ---- Run #15 Lane A: saves node-to-node sync proof ----
+    fn pull_saves_slice(saves: &SavesStore, identity: &str, since: u64) -> SavesSlice {
+        let messages = MessageStore::load_from_path(
+            tempdir().expect("tempdir").path().join("messages.json"),
+        ).expect("message store");
+        let pairing = PairingManager::load_from_path(
+            tempdir().expect("tempdir").path().join("trusted.json"), identity,
+        ).expect("pairing manager");
+        let kin = KinStore::load_from_path(tempdir().expect("tempdir").path().join("kin.json")).expect("kin store");
+        let planner = planner_store();
+        let contacts = contacts_store();
+        let cache = SiblingCache::new("desktop".to_string());
+        let phone_keys = test_keys();
+        cache.replace(vec![SiblingDevice {
+            identity: identity.to_string(), device_id: "phone".to_string(),
+            address: "http://192.168.1.20:7332".to_string(), public_key: phone_keys.public_key_base64(),
+            tls_certificate_sha256: None, last_seen_unix: 1,
+        }]);
+        let request = SyncPullRequest::sign(identity, "phone", since, &phone_keys).expect("sign request");
+        handle_pull(&request, &cache, &messages, &pairing, &kin, &planner, &contacts, saves).expect("handle pull").saves
+    }
+
+    #[test]
+    fn saves_sync_bundle_travels_end_to_end_and_other_member_never_does() {
+        use crate::saves::{SaveBundle, SaveFile, SavesSlice};
+        use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
+        use sha2::{Digest, Sha256};
+        let bytes = b"grand-prix-gold";
+        let hash: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+        let file = SaveFile { path: "save.dat".to_string(), sha256: hash, data_b64: B64.encode(bytes) };
+        let a = saves_store(); let b = saves_store();
+        a.merge_slice(SavesSlice { bundles: vec![SaveBundle {
+            game_id: "mario-kart-8-wiiu".to_string(), owner: "labmember".to_string(),
+            stamp: 1000, origin_device: "device-a".to_string(), files: vec![file],
+        }] }, "labmember.test").expect("seed a");
+        // Another member's save standing on A is never served to labmember.
+        let other = SaveBundle {
+            game_id: "mario-kart-8-wiiu".to_string(), owner: "othermember".to_string(),
+            stamp: 1000, origin_device: "device-a".to_string(),
+            files: vec![SaveFile { path: "x.dat".to_string(), sha256: Sha256::digest(b"x").iter().map(|b| format!("{b:02x}")).collect(), data_b64: B64.encode(b"x") }],
+        };
+        a.merge_slice(SavesSlice { bundles: vec![other] }, "othermember.test").expect("seed other");
+        let slice = pull_saves_slice(&a, "labmember.test", 0);
+        assert_eq!(slice.bundles.len(), 1);
+        assert_eq!(slice.bundles[0].owner, "labmember");
+        b.merge_slice(slice, "labmember.test").expect("merge into b");
+        let b_slice = b.slice_for_owner("labmember", 0).expect("b slice");
+        assert_eq!(b_slice.bundles.len(), 1);
+        assert_eq!(B64.decode(b_slice.bundles[0].files[0].data_b64.as_bytes()).expect("decode"), bytes);
+        assert!(b.slice_for_owner("othermember", 0).expect("b other").bundles.is_empty());
+        // An incremental pull after the stamp serves nothing new.
+        assert!(pull_saves_slice(&a, "labmember.test", 1000).bundles.is_empty());
+    }
+
+    #[test]
+    fn old_format_sync_response_without_saves_field_still_parses() {
+        let parsed: SyncPullResponse = serde_json::from_str(r#"{"messages":[],"trusted_devices":[],"revocations":[]}"#).expect("old-format must parse");
+        assert!(parsed.saves.bundles.is_empty());
+    }
+}

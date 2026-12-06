@@ -20,7 +20,7 @@ release.
 - `deploy/` — forgejo (git.macksie.com), git-gateway, homepage; `scripts/`
   deploy-*.sh; live sites at `web/maxwell-profile`, `web/scarlett-profile`,
   `web/macksie-home`.
-- Remote host `macksie-server` (192.0.2.17, Ubuntu; ssh alias `macksie-server`)
+- Remote host `macksie-server` (192.168.1.10, Ubuntu; ssh alias `macksie-server`)
   runs nginx-proxy-manager (80/443/81), Forgejo, Tailscale. Test VMs:
   `macksie-scarlett-test`, `macksie-trinity-test` (libvirt on megadesk, currently
   off).

@@ -19,6 +19,7 @@ import IvyPage from "./pages/IvyPage";
 import ForgePage from "./pages/ForgePage";
 import PatronagePage from "./pages/PatronagePage";
 import TreasuryPage from "./pages/TreasuryPage";
+import SavesPage from "./pages/SavesPage";
 import WardPage from "./pages/WardPage";
 import VaultPage from "./pages/VaultPage";
 import { WARDS } from "./data/wards";
@@ -29,8 +30,8 @@ const SIGNUP_ENDPOINT = "https://maxwell.macksie.com/api/signup";
 function CrestMark({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="5" y="5" width="54" height="54" rx="18" fill="#171D30" stroke="#B79CFF" strokeWidth="2.5" />
-      <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="#B79CFF" strokeWidth="5" strokeLinecap="round" />
+      <rect x="5" y="5" width="54" height="54" rx="18" fill="#FFFFFF" stroke="#0F6657" strokeWidth="2.5" />
+      <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="#0F6657" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -197,6 +198,8 @@ export default function App() {
   if (path === "/forge") return <ForgePage />;
   if (path === "/patronage") return <PatronagePage />;
   if (path === "/treasury") return <TreasuryPage />;
+  if (path === "/saves") return <SavesPage />;
+  if (path === "/game-saves") return <SavesPage />;
   if (path === "/portrait") return <PortraitPage />;
   if (path === "/sanctuary") return <SanctuaryPage />;
   if (path === "/sentinel") return <SentinelPage />;

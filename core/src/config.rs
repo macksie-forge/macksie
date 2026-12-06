@@ -220,6 +220,16 @@ pub struct CoreConfig {
     #[serde(default)]
     pub bank_address: Option<String>,
 
+    /// PHONE NUMBERS (Run #14): the name of the phone provider
+    /// Core sends verification texts through. Ships UNSET: no
+    /// provider is named, nothing is sent, and the phone roads
+    /// answer honestly that phone numbers are not switched on
+    /// yet. Only "lab" is wired today (the deterministic lab
+    /// provider, for lab builds and tests); a real provider is
+    /// the founder's choice and his account, never a bot's.
+    #[serde(default)]
+    pub phone_provider: Option<String>,
+
     /// How often the Bank's watcher reads the chain, in seconds
     /// (the sheet's one-minute heartbeat).
     #[serde(default = "default_bank_poll_seconds")]
@@ -293,7 +303,7 @@ pub struct CoreConfig {
 
     /// MEETINGS (MEETINGS-AND-WORK.md §1.2): the LiveKit hearth
     /// URL handed to clients — where a member's phone reaches
-    /// the house's LiveKit (e.g. "ws://192.0.2.16:7880").
+    /// the house's LiveKit (e.g. "ws://192.0.2.10:7880").
     /// Unset means meetings stand unlit on this house and every
     /// meetings road answers in one plain sentence.
     #[serde(default)]
@@ -448,6 +458,7 @@ impl Default for CoreConfig {
             turn_tls_port: default_turn_tls_port(),
             turn_secret_file: None,
             bank_address: None,
+            phone_provider: None,
             bank_poll_seconds: default_bank_poll_seconds(),
             bank_primary_base: None,
             bank_fallback_base: None,

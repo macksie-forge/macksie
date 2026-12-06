@@ -30,7 +30,7 @@ web/maxwell-profile/site/assets/wards-data.js
 **Step 1 — read it and count the Wards yourself:**
 
 ```bash
-cd /home/maxwell/macksie
+cd /home/member/macksie
 cat web/maxwell-profile/site/assets/wards-data.js
 ```
 
@@ -43,7 +43,7 @@ Do **not** edit this file. It is correct. It is the reference.
 
 ## Files you may edit
 
-Only Markdown files inside `docs/`, plus `/home/maxwell/AGENTS.md`.
+Only Markdown files inside `docs/`, plus `/home/member/AGENTS.md`.
 
 ## Files you must NOT edit
 
@@ -62,8 +62,8 @@ those, you will destroy their work.
 ## Step 2 — Find the stale references
 
 ```bash
-cd /home/maxwell/macksie
-grep -rn "18 Ward\|18 wards\|eighteen Ward\|eighteen wards" docs/ /home/maxwell/AGENTS.md
+cd /home/member/macksie
+grep -rn "18 Ward\|18 wards\|eighteen Ward\|eighteen wards" docs/ /home/member/AGENTS.md
 ```
 
 Also check for wrong counts stated other ways:
@@ -100,7 +100,7 @@ Re-run the searches from Step 2. Anything still matching should be either
 fixed or deliberately left (like the placeholder-count case above).
 
 ```bash
-cd /home/maxwell/macksie && git diff
+cd /home/member/macksie && git diff
 ```
 
 Read your own diff line by line. Every changed line should be a number or a
@@ -109,8 +109,8 @@ Ward name. If you see a changed line that is neither, undo it.
 ## Step 5 — Commit
 
 ```bash
-cd /home/maxwell/macksie
-git add docs/ /home/maxwell/AGENTS.md
+cd /home/member/macksie
+git add docs/ /home/member/AGENTS.md
 git commit -m "docs: reconcile Ward count against wards-data.js"
 ```
 

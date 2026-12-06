@@ -538,7 +538,7 @@ mod tests {
         let manifest = NodeManifest {
             display_name: "Maxwell".to_string(),
             node_name: "megadesk".to_string(),
-            address: Some("192.0.2.11:7332".to_string()),
+            address: Some("100.69.126.85:7332".to_string()),
             capabilities: vec![
                 WardCapability {
                     ward: "plaza".to_string(),

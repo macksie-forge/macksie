@@ -134,12 +134,21 @@
 <header>
   <div>
     <h1>MACKSIE<span class="yellow">.</span></h1>
-    <p>Your personal internet operating system.</p>
+    <p>Your own place on the internet.</p>
   </div>
   <div class="badge" id="status">CONNECTING</div>
 </header>
 
 <main class="grid">
+  <section class="card wide" id="signin-note" style="display:none">
+    <h2>SIGN IN NEEDED</h2>
+    <p class="muted">
+      This page is this computer's private Macksie page. It opens only from
+      the Macksie app on this machine, signed in as this machine's member.
+      Open the Macksie app to use it — nothing here is broken.
+    </p>
+  </section>
+
   <section class="card">
     <h2>IDENTITY</h2>
     <dl>
@@ -255,8 +264,9 @@
     <h2>COM E2EE KEYS <span class="yellow" id="comkey-count">0</span></h2>
     <p class="muted">
       X25519 exchange keys published by identities for end-to-end encrypted messaging.
+      Keys are published by the Macksie app when a member signs in; the keys
+      standing on this Core are listed here.
     </p>
-    <button id="publish-key-button">PUBLISH MY KEY</button>
     <div id="comkeys" class="empty">No keys published yet.</div>
   </section>
 
@@ -266,9 +276,10 @@
       <strong id="kin-album-title">Loading private album…</strong>
     </p>
     <p class="muted">
-      Pair an Android device, then use its “GRANT ALBUM” button under Trusted
-      Devices. Kin persists the signed, device-scoped grant; the phone still
-      has to sign its read request.
+      Album grants are made from the phone app: pair an Android device, then
+      grant it this album there. Kin persists the signed, device-scoped
+      grant; the phone still has to sign its read request. Grants standing
+      on this Core are listed here.
     </p>
     <div id="kin-grants" class="empty">No private album grants yet.</div>
   </section>
@@ -307,7 +318,9 @@
     }
 
     if (!response.ok) {
-      throw new Error(data?.error || `Request failed: ${response.status}`);
+      const failure = new Error(data?.error || `Request failed: ${response.status}`);
+      failure.status = response.status;
+      throw failure;
     }
 
     return data;
@@ -341,26 +354,7 @@
       details.className = "muted";
       details.textContent = `${device.device_type} · ${device.device_id}`;
 
-      const grant = document.createElement("button");
-      grant.textContent = "GRANT ALBUM";
-      grant.style.marginTop = "0.6rem";
-      grant.addEventListener("click", async () => {
-        grant.disabled = true;
-        try {
-          await api("/api/v1/kin/test-album/grant", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ device_id: device.device_id })
-          });
-          await renderKin();
-        } catch (error) {
-          alert(`Kin grant failed: ${error.message}`);
-        } finally {
-          grant.disabled = false;
-        }
-      });
-
-      item.append(name, details, grant);
+      item.append(name, details);
       container.append(item);
     }
   }
@@ -479,6 +473,11 @@
       ]);
 
       setText("status", "CORE ONLINE");
+      byId("status").classList.remove("error");
+      byId("signin-note").style.display = "none";
+      for (const id of ["pair-button", "upload-button", "iptv-button"]) {
+        byId(id).disabled = false;
+      }
       setText("identity", identity.identity);
       setText("display-name", identity.display_name);
       setText("node-name", identity.node_name);
@@ -501,9 +500,24 @@
       renderComKeys();
       await renderKin();
     } catch (error) {
-      byId("status").textContent = "CORE ERROR";
-      byId("status").classList.add("error");
+      if (error.status === 401) {
+        // Not an error: this page is private, and a plain browser
+        // carries no sign-in. Say so in plain words (run 16).
+        showSignedOut();
+      } else {
+        byId("status").textContent = "CORE ERROR";
+        byId("status").classList.add("error");
+      }
       console.error(error);
+    }
+  }
+
+  function showSignedOut() {
+    byId("status").textContent = "SIGN-IN NEEDED";
+    byId("status").classList.remove("error");
+    byId("signin-note").style.display = "block";
+    for (const id of ["pair-button", "upload-button", "iptv-button"]) {
+      byId(id).disabled = true;
     }
   }
 
@@ -748,17 +762,6 @@
     if (file) uploadFile(file);
     event.target.value = "";
   });
-  byId("publish-key-button").addEventListener("click", async () => {
-    try {
-      await api("/api/v1/com/key", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identity: "", exchange_public_key_base64: "", device_id: "", device_name: "" }),
-      });
-      refresh();
-    } catch (e) { alert(`Publish key failed: ${e.message}`); }
-  });
-
   refresh();
   setInterval(refresh, 10000);
 </script>

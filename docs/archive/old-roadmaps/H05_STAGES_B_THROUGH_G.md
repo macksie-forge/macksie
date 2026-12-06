@@ -788,7 +788,7 @@ Specifically:
    longer has access to them.
 4. Update `macksie-core.service`:
    ```
-   ExecStart=/home/maxwell/.local/bin/macksie-core \
+   ExecStart=/home/member/.local/bin/macksie-core \
      --identity-node-socket /run/macksie-node/macksie-node.sock
    ```
 5. Start both services:

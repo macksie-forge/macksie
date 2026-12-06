@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn drops_private_and_non_http_like_engine() {
-        let body = "#EXTM3U\n#EXTINF:-1,Local\nhttp://192.0.2.17/stream\n#EXTINF:-1,File\nfile:///tmp/x.ts\n#EXTINF:-1,Ok\nhttp://example.com/ok.ts\n";
+        let body = "#EXTM3U\n#EXTINF:-1,Local\nhttp://192.168.1.10/stream\n#EXTINF:-1,File\nfile:///tmp/x.ts\n#EXTINF:-1,Ok\nhttp://example.com/ok.ts\n";
         let rows = parse_m3u(body, BASE);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].name, "Ok");
@@ -244,10 +244,10 @@ mod tests {
 
     #[test]
     fn desktop_variant_keeps_lan_hosts() {
-        let body = "#EXTM3U\n#EXTINF:-1,Lan\nhttp://192.0.2.17/stream\n";
-        let rows = parse_m3u_desktop(body, "http://192.0.2.17/list.m3u");
+        let body = "#EXTM3U\n#EXTINF:-1,Lan\nhttp://192.168.1.10/stream\n";
+        let rows = parse_m3u_desktop(body, "http://192.168.1.10/list.m3u");
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].stream_url, "http://192.0.2.17/stream");
+        assert_eq!(rows[0].stream_url, "http://192.168.1.10/stream");
     }
 
     #[test]

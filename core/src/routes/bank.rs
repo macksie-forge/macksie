@@ -18,14 +18,17 @@ use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode, header},
-    routing::get,
+    routing::{get, post},
 };
+use serde::Deserialize;
 use std::sync::Arc;
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/bank", get(bank_view))
         .route("/api/v1/bank/accrual", get(bank_accrual))
+        .route("/api/v1/bank/info", get(bank_info))
+        .route("/api/v1/bank/address", post(set_bank_address))
         .with_state(state)
 }
 
@@ -81,4 +84,56 @@ async fn bank_accrual(
         "ok": true,
         "rows": state.bank.accrual_rows(),
     })))
+}
+
+/// The Bank info read (Run #14): the founder's one public
+/// Bitcoin receive address and its `bitcoin:` URI, or two nulls
+/// while no address is set. The address is public information —
+/// it is printed for the whole world — so this read carries no
+/// session at all, like the other public reads. Receive-only:
+/// there is no road here that sends anything, and no key
+/// material exists in Core to send with.
+async fn bank_info(State(state): State<Arc<AppState>>) -> ApiResult<serde_json::Value> {
+    let info = crate::bank::bank_info_json(state.bank.address().as_deref());
+    let mut value = serde_json::json!({ "ok": true });
+    if let Some(object) = info.as_object() {
+        for (key, item) in object {
+            value[key] = item.clone();
+        }
+    }
+    Ok(Json(value))
+}
+
+#[derive(Debug, Deserialize)]
+struct SetBankAddressRequest {
+    /// The new receive address; an empty string clears the
+    /// address back to "coming" (no address, nulls everywhere).
+    address: String,
+}
+
+/// Set the Bank's address (Run #14) — node owner only: the
+/// session must belong to a founding member, the same guard the
+/// accrual ledger's read uses. Setting replaces; an empty
+/// string clears. A shape the validator refuses is answered in
+/// plain words, and nothing is stored.
+async fn set_bank_address(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<SetBankAddressRequest>,
+) -> ApiResult<serde_json::Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    if !state.accounts.is_founding(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the owner of this computer can set the Bitcoin address.",
+        ));
+    }
+    let trimmed = request.address.trim();
+    let new_address = if trimmed.is_empty() { None } else { Some(trimmed) };
+    state
+        .bank
+        .set_address_live(new_address)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    bank_info(State(state)).await
 }

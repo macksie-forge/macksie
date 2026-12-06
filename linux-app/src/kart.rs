@@ -193,7 +193,7 @@ fn validate_connect_address(address: &str) -> Result<String, String> {
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
     {
         return Err(
-            "That address does not read as a host address. It should look like 192.0.2.16 or 192.0.2.16:2760."
+            "That address does not read as a host address. It should look like 192.0.2.10 or 192.0.2.10:2760."
                 .to_string(),
         );
     }
@@ -213,12 +213,12 @@ mod tests {
     #[test]
     fn connect_address_defaults_to_the_kingdom_port() {
         assert_eq!(
-            validate_connect_address("192.0.2.16").unwrap(),
-            "192.0.2.16:2760"
+            validate_connect_address("192.0.2.10").unwrap(),
+            "192.0.2.10:2760"
         );
         assert_eq!(
-            validate_connect_address("192.0.2.15:2760").unwrap(),
-            "192.0.2.15:2760"
+            validate_connect_address("100.64.0.10:2760").unwrap(),
+            "100.64.0.10:2760"
         );
         assert!(validate_connect_address("not an address!").is_err());
         assert!(validate_connect_address("host:99999").is_err());

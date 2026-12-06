@@ -1,5 +1,5 @@
 .portrait-page {
-  --portrait-accent: var(--m-ward-accent, #FF8A93);
+  --portrait-accent: var(--m-ward-accent, #B3261E);
 }
 
 .portrait-banner {
@@ -13,8 +13,7 @@
   overflow: hidden;
   border-bottom: 1px solid var(--m-line);
   background:
-    radial-gradient(circle at 78% 12%, rgba(255, 138, 147, 0.24), transparent 36%),
-    linear-gradient(145deg, #0E1220, #0E1220 68%);
+    transparent;
 }
 
 .portrait-banner-grid {
@@ -22,8 +21,7 @@
   inset: 0;
   opacity: 0.27;
   background-image:
-    linear-gradient(rgba(183, 156, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(183, 156, 255, 0.08) 1px, transparent 1px);
+    none;
   background-size: 32px 32px;
   mask-image: linear-gradient(to bottom, #000, transparent);
 }
@@ -41,9 +39,9 @@
   place-items: center;
   border: 2px solid var(--m-gold);
   border-radius: 6px;
-  color: #0E1220;
-  background: linear-gradient(135deg, var(--portrait-accent), var(--m-gold));
-  box-shadow: 0 0 0 7px rgba(14, 18, 32, 0.75), 0 0 34px rgba(255, 138, 147, 0.2);
+  color: #FAFAF7;
+  background: var(--m-gold);
+  box-shadow: 0 0 0 7px rgba(14, 18, 32, 0.75), 0 0 34px rgba(179, 38, 30, 0.2);
 }
 
 .portrait-avatar > span {
@@ -60,7 +58,7 @@
   place-items: center;
   border: 1px solid var(--m-gold);
   color: var(--m-gold);
-  background: #0E1220;
+  background: #FAFAF7;
   opacity: 0.6;
 }
 
@@ -82,7 +80,7 @@
 .portrait-intro p {
   max-width: 610px;
   margin: 12px 0;
-  color: #F7F5FF;
+  color: #1D2521;
   font: 0.82rem/1.5 var(--m-sans);
 }
 
@@ -103,7 +101,7 @@
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--m-gold);
-  color: #0E1220;
+  color: #FAFAF7;
   background: var(--m-gold);
   font: 800 0.55rem/1 var(--m-mono);
   text-transform: uppercase;
@@ -139,7 +137,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   border: 1px solid var(--m-gold);
-  background: #0E1220;
+  background: #FAFAF7;
   box-shadow: 0 20px 70px #000;
 }
 
@@ -185,7 +183,7 @@
   border: 1px solid var(--m-line);
   border-radius: 2px;
   color: var(--m-cream);
-  background: #0E1220;
+  background: #FAFAF7;
   font: 0.7rem/1.45 var(--m-sans);
 }
 
@@ -217,7 +215,7 @@
   padding: 16px;
   border: 1px solid var(--m-line);
   border-radius: var(--m-radius);
-  background: linear-gradient(145deg, rgba(14, 18, 32, 0.98), rgba(14, 18, 32, 0.98));
+  background: transparent;
 }
 
 .portrait-panel > header {
@@ -226,7 +224,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-bottom: 1px solid rgba(183, 156, 255, 0.11);
+  border-bottom: 1px solid rgba(15, 102, 87, 0.11);
   padding-bottom: 10px;
 }
 
@@ -252,7 +250,7 @@
 .portrait-about > p {
   min-height: 64px;
   margin: 0 0 18px;
-  color: #FFC98A;
+  color: #9A7B24;
   font: 0.78rem/1.65 var(--m-sans);
 }
 
@@ -265,8 +263,8 @@
 
 .portrait-about dl > div {
   padding: 10px;
-  border: 1px solid rgba(183, 156, 255, 0.12);
-  background: #0E1220;
+  border: 1px solid rgba(15, 102, 87, 0.12);
+  background: #FAFAF7;
 }
 
 .portrait-about dt {
@@ -317,7 +315,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #0E1220;
+  background: #FAFAF7;
   font: 0.52rem var(--m-mono);
 }
 
@@ -329,7 +327,7 @@
   overflow-y: auto;
   flex-direction: column;
   gap: 7px;
-  border: 1px solid rgba(183, 156, 255, 0.12);
+  border: 1px solid rgba(15, 102, 87, 0.12);
 }
 
 .portrait-album-create label {
@@ -347,7 +345,7 @@
   justify-content: center;
   gap: 6px;
   border-color: var(--m-gold);
-  color: #0E1220;
+  color: #FAFAF7;
   background: var(--m-gold);
   font-weight: 800;
   text-transform: uppercase;
@@ -363,8 +361,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  border: 1px solid rgba(255, 138, 147, 0.24);
-  background: rgba(255, 138, 147, 0.035);
+  border: 1px solid rgba(179, 38, 30, 0.24);
+  background: rgba(179, 38, 30, 0.035);
 }
 
 .portrait-album > div,
@@ -383,7 +381,7 @@
 .portrait-album-share > strong { grid-column: 1 / -1; color: var(--m-gold); font: 700 0.52rem var(--m-mono); text-transform: uppercase; }
 
 .portrait-album-grants { margin-top: 10px; }
-.portrait-album-grants > div { padding: 9px 0; display: flex; align-items: center; gap: 10px; border-top: 1px solid rgba(183, 156, 255, 0.1); }
+.portrait-album-grants > div { padding: 9px 0; display: flex; align-items: center; gap: 10px; border-top: 1px solid rgba(15, 102, 87, 0.1); }
 .portrait-album-grants strong { font: 700 0.52rem var(--m-sans); }
 .portrait-album-grants small { color: var(--m-muted); font: 0.42rem var(--m-mono); }
 .portrait-album-grants button { margin-left: auto; padding: 7px; border: 1px solid var(--m-red); color: var(--m-red); background: transparent; font: 700 0.43rem var(--m-mono); text-transform: uppercase; cursor: pointer; }
@@ -400,8 +398,8 @@
 .portrait-image-unavailable {
   min-width: 0;
   margin: 0;
-  border: 1px solid rgba(183, 156, 255, 0.15);
-  background: #0E1220;
+  border: 1px solid rgba(15, 102, 87, 0.15);
+  background: #FAFAF7;
 }
 
 .portrait-gallery-grid img {
@@ -445,7 +443,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #0E1220;
+  background: #FAFAF7;
   font: 0.5rem var(--m-mono);
 }
 
@@ -474,7 +472,7 @@
 
 .portrait-upload button {
   border-color: var(--m-gold);
-  color: #0E1220;
+  color: #FAFAF7;
   background: var(--m-gold);
   font-weight: 800;
   text-transform: uppercase;
@@ -514,7 +512,7 @@
   justify-content: center;
   flex-direction: column;
   gap: 8px;
-  border: 1px dashed rgba(183, 156, 255, 0.24);
+  border: 1px dashed rgba(15, 102, 87, 0.24);
   color: var(--m-muted);
   text-align: center;
 }
@@ -553,9 +551,9 @@
   display: flex;
   align-items: center;
   gap: 13px;
-  border: 1px solid rgba(104, 212, 119, 0.25);
+  border: 1px solid rgba(30, 123, 52, 0.25);
   color: var(--m-green);
-  background: rgba(104, 212, 119, 0.04);
+  background: rgba(30, 123, 52, 0.04);
 }
 
 .portrait-badge > svg {
@@ -588,7 +586,7 @@
   padding: 9px 0;
   display: flex;
   gap: 12px;
-  border-top: 1px solid rgba(183, 156, 255, 0.1);
+  border-top: 1px solid rgba(15, 102, 87, 0.1);
   color: var(--m-muted);
   font-size: 0.5rem;
 }
@@ -694,3 +692,7 @@
     transition: none !important;
   }
 }
+
+/* The Phone section (run 14) — label above, hint below, per spec. */
+.phone-label { display: block; font-size: 13px; font-weight: 600; color: var(--m-ink); margin: 10px 0 4px; }
+.phone-hint { display: block; font-size: 13px; color: var(--m-muted); margin-top: 4px; }

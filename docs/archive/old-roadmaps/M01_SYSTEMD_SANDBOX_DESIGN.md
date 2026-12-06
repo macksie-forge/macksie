@@ -177,7 +177,7 @@ The Keep talks to:
 - `127.0.0.1` / `::1` (local API, self)
 - Any LAN IP on port 7332 (LAN API)
 - Any IP on ports 47331/47332 (mesh UDP)
-- The Directory's IP (configurable, currently `macksie-server` at `192.0.2.17`)
+- The Directory's IP (configurable, currently `macksie-server` at `192.168.1.10`)
 - Any peer Core's IP resolved via the Directory or mesh
 
 The set of legitimate peer IPs is dynamic and unknowable in advance. An `IPAddressAllow` list would either be so broad as to be useless (`0.0.0.0/0`) or would break federation with new peers. `PrivateNetwork=true` is right out — it would kill all networking.

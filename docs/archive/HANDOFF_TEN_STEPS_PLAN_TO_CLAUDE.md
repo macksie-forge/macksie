@@ -29,7 +29,7 @@ on a normal network-enabled host before claiming newer totals.
 **The next normal-host run should execute `scripts/prime-directive.sh` and
 retain the Beacon v3 evidence, then continue the cross-surface matrix in
 Steps 3–10.** Docs that must be read before touching code: the Key Docs
-table in `/home/maxwell/AGENTS.md`, `docs/MACKSIE_CONTEXT.md`,
+table in `/home/member/AGENTS.md`, `docs/MACKSIE_CONTEXT.md`,
 `docs/KIN_CONTINUITY_LEDGER_V1.md`.
 
 ---
@@ -160,7 +160,7 @@ indistinguishable from any other Core node.
 ## Step 6 — Directory, Federation & Public Infra (P9) · **LOCAL LOGIC VALIDATED**
 
 `directory/` Rust rendezvous service exists but isn't wired end-to-end.
-Remote `macksie-server` (192.0.2.17) already runs nginx-proxy-manager,
+Remote `macksie-server` (192.168.1.10) already runs nginx-proxy-manager,
 Forgejo, Tailscale; test VMs `macksie-scarlett-test` / `macksie-dick-test`
 (libvirt) exist but are off.
 

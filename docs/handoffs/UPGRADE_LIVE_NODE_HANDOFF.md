@@ -19,7 +19,7 @@ The live Macksie node on MegaDesk was upgraded from an earlier bare-metal packag
 ### Phase 1: Upgrade (Qwen)
 
 1. **Preflight** — confirmed branch, clean git tree, node UNCLAIMED, no identity/keys
-2. **Backup** — timestamped backup at `/home/maxwell/macksie-backup-20260802-220137`
+2. **Backup** — timestamped backup at `/home/member/macksie-backup-20260802-220137`
 3. **Build** — release binary, 506 tests pass
 4. **Dry run** — installer showed all canonical paths, upgrade mode
 5. **Live upgrade** — canonical installer with `--upgrade`, systemd reloaded
@@ -111,7 +111,7 @@ MemoryDenyWriteExecute=true  ← proven
 
 ## Backup
 
-**Location:** `/home/maxwell/macksie-backup-20260802-220137`
+**Location:** `/home/member/macksie-backup-20260802-220137`
 
 | File | SHA256 |
 |------|--------|
@@ -123,10 +123,10 @@ MemoryDenyWriteExecute=true  ← proven
 ### Rollback Command
 
 ```bash
-sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-core.service /etc/systemd/system/
-sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-node-unclaimed.service /etc/systemd/system/
-sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-core /usr/local/bin/
-sudo cp /home/maxwell/macksie-backup-20260802-220137/macksie-node /usr/local/bin/
+sudo cp /home/member/macksie-backup-20260802-220137/macksie-core.service /etc/systemd/system/
+sudo cp /home/member/macksie-backup-20260802-220137/macksie-node-unclaimed.service /etc/systemd/system/
+sudo cp /home/member/macksie-backup-20260802-220137/macksie-core /usr/local/bin/
+sudo cp /home/member/macksie-backup-20260802-220137/macksie-node /usr/local/bin/
 sudo systemctl daemon-reload
 sudo systemctl restart macksie-core.service
 ```
@@ -177,5 +177,5 @@ Read `AGENTS.md` in the repo root for full project context. Quick version: Macks
 
 ## Source Worktrees (Do Not Modify)
 
-- `/home/maxwell/macksie-mimo` — Mimo's worktree
-- `/home/maxwell/macksie-gemini` — Gemini/Ling's worktree
+- `/home/member/macksie-mimo` — Mimo's worktree
+- `/home/member/macksie-gemini` — Gemini/Ling's worktree

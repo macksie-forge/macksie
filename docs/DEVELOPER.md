@@ -118,7 +118,7 @@ virsh -c qemu:///system reboot macksie-scarlett-test
 VM assets live in `~/macksie-vms/`. Helper scripts are in `~/macksie-tools/`
 (`mhealth`, `mnode`, `mserver`, `mgit`, `mfindrepo`). Note `mserver` uses the
 `macksie` host alias, which no longer resolves — use `macksie-server`
-(`192.0.2.17`) instead.
+(`192.168.1.10`) instead.
 
 ## Route modules
 

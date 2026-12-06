@@ -96,8 +96,8 @@ const NOTE = [
   "mode=night",
   "night=night-20261129-133013",
   "track=Butterfly Circuit or Troll Hollow (pick in the lobby)",
-  "host=192.0.2.16",
-  "tailnet=192.0.2.15",
+  "host=192.0.2.10",
+  "tailnet=100.64.0.10",
   "port=2760",
   "password=fixtureword",
   "started=2026-11-29T13:30:16-06:00",
@@ -110,8 +110,8 @@ test("Kart page host facts: the session note parses into what a joiner needs", (
   assert.equal(facts.hosting, true);
   assert.equal(facts.mode, "night");
   assert.equal(facts.night, "night-20261129-133013");
-  assert.equal(facts.address, "192.0.2.16:2760");
-  assert.equal(facts.tailnetAddress, "192.0.2.15:2760");
+  assert.equal(facts.address, "192.0.2.10:2760");
+  assert.equal(facts.tailnetAddress, "100.64.0.10:2760");
   assert.equal(facts.password, "fixtureword");
   assert.match(facts.track, /Butterfly Circuit/);
   // No note standing: the page must say nobody is hosting.
@@ -120,10 +120,10 @@ test("Kart page host facts: the session note parses into what a joiner needs", (
 });
 
 test("Kart join shaping: address + session word, the kingdom port by default, plain refusals", () => {
-  assert.deepEqual(play.kartJoinRequest("192.0.2.16", "fixtureword"), { ok: true, connectNow: "192.0.2.16:2760", serverPassword: "fixtureword" });
-  assert.deepEqual(play.kartJoinRequest("192.0.2.15:2760", "fixtureword"), { ok: true, connectNow: "192.0.2.15:2760", serverPassword: "fixtureword" });
+  assert.deepEqual(play.kartJoinRequest("192.0.2.10", "fixtureword"), { ok: true, connectNow: "192.0.2.10:2760", serverPassword: "fixtureword" });
+  assert.deepEqual(play.kartJoinRequest("100.64.0.10:2760", "fixtureword"), { ok: true, connectNow: "100.64.0.10:2760", serverPassword: "fixtureword" });
   assert.equal(play.kartJoinRequest("", "x").ok, false);
-  assert.equal(play.kartJoinRequest("192.0.2.16", " ").ok, false);
+  assert.equal(play.kartJoinRequest("192.0.2.10", " ").ok, false);
   assert.match(play.kartJoinRequest("not an address!", "x").reason, /does not read as a host address/);
   assert.equal(play.kartJoinRequest("host:99999", "x").ok, false);
 });

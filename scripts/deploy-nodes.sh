@@ -3,8 +3,8 @@
 main() {
     ROOT="${MACKSIE_ROOT:-$HOME/macksie}"
     SERVER="${MACKSIE_SERVER:-macksie-server}"
-    REMOTE="/home/maxwell/docker/macksie-nodes"
-    NODE_HOST="${MACKSIE_NODE_HOST:-192.0.2.17}"
+    REMOTE="/home/member/docker/macksie-nodes"
+    NODE_HOST="${MACKSIE_NODE_HOST:-192.168.1.10}"
 
     echo "========== DEPLOY PERSISTENT MACKSIE NODES =========="
 

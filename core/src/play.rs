@@ -2572,7 +2572,7 @@ mod tests {
     <name>switch</name>
     <fullname>Nintendo Switch</fullname>
     <extension>.nsp .xci</extension>
-    <command>/home/maxwell/.local/bin/eden -f -g %ROM%</command>
+    <command>/home/member/.local/bin/eden -f -g %ROM%</command>
   </system>
   <system>
     <name>gb</name>
@@ -2704,10 +2704,10 @@ mod tests {
         // act — the flatpak run.
         let switch = parse_systems(
             "<systemList><system><name>switch</name><extension>.nsp</extension>\
-             <command>/home/maxwell/.local/bin/eden -f -g %ROM%</command></system></systemList>",
+             <command>/home/member/.local/bin/eden -f -g %ROM%</command></system></systemList>",
         );
         if let Some(home) = home_dir() {
-            if home == Path::new("/home/maxwell") {
+            if home == Path::new("/home/member") {
                 match launch_plan(
                     &switch[0],
                     &rules,

@@ -40,7 +40,7 @@ FEDORA_ISO_NAME="${FEDORA_ISO_NAME:-Fedora-Server-netinst-x86_64-44-1.7.iso}"
 FEDORA_ISO_SHA256="${FEDORA_ISO_SHA256:-ae20c06bea746913cadea7d80463e13f4bf55bee4df2918111c921c674b70283}"
 FEDORA_BASE_URL="${FEDORA_BASE_URL:-https://dl.fedoraproject.org/pub/fedora/linux/releases/$FEDORA_RELEASE/Server/x86_64/iso}"
 
-ISO_CACHE="${ISO_CACHE:-/home/maxwell/vms/iso}"
+ISO_CACHE="${ISO_CACHE:-/home/member/vms/iso}"
 OUT="${OUT:-$OS/images}"
 VM_NAME="macksie-os"
 VERSION=""

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Concept-art watcher — polls /mnt/STORAGE/Macksie/Concepts/ every 5 min,
 # logs new files and their dominant palettes to
-# /home/maxwell/macksie/art/concept-palette-log.jsonl.
+# /home/member/macksie/art/concept-palette-log.jsonl.
 #
 # Does NOT auto-edit docs/MACKSIE_SHARED_PALETTE.md. Proposes only.
 # The palette document is curated by hand.
 #
-# Run: nohup bash /home/maxwell/macksie/scripts/concept-art-watcher.sh \
+# Run: nohup bash /home/member/macksie/scripts/concept-art-watcher.sh \
 #            >> /tmp/concept-art-watcher.log 2>&1 &
 
 set -euo pipefail
 
 WATCH_DIR="/mnt/STORAGE/Macksie/Concepts"
-REPO="/home/maxwell/macksie"
+REPO="/home/member/macksie"
 LOG="$REPO/art/concept-palette-log.jsonl"
 SEEN_FILE="/tmp/concept-art-watcher-seen.txt"
 POLL_SECONDS=300

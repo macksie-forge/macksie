@@ -658,7 +658,7 @@ active ledger. This means:
 ```
 Export complete.
   Identity:     maxwell.macksie.com
-  Archive:      /home/maxwell/export.macksie
+  Archive:      /home/member/export.macksie
   Size:         47.3 MiB
   Objects:      42 private vault, 3 public vault, 87 kin events,
                 156 continuity events, 5 checkpoints, 2 tombstones,
@@ -675,7 +675,7 @@ Export complete.
 ```
 Export completed with warnings.
   Identity:     maxwell.macksie.com
-  Archive:      /home/maxwell/export.macksie
+  Archive:      /home/member/export.macksie
   Size:         46.1 MiB
   Objects:      40 of 42 private vault objects exported
                 3 public vault, 87 kin events, 156 continuity events

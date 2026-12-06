@@ -3,7 +3,7 @@
 main() {
     ROOT="${MACKSIE_ROOT:-$HOME/macksie}/web/scarlett-profile"
     SERVER="${MACKSIE_SERVER:-macksie-server}"
-    REMOTE="/home/maxwell/docker/scarlett-profile"
+    REMOTE="/home/member/docker/scarlett-profile"
 
     echo "========== DEPLOY SCARLETT PROFILE =========="
 

@@ -29,10 +29,10 @@ brief so the rest of the swarm and Project 10 always know the live state.
   macksie-home) + React prototype. `wards-data.js` is the canonical Ward list.
 - `dame/` + `tools/dame/` — AI coordinator (Python) + Dame CLI (Rust).
 - Infra: megadesk (Fedora 44) runs `macksie-core.service` on 7331/7332.
-  Remote `macksie-server` (192.0.2.17, Ubuntu) runs Forgejo, nginx-proxy-
+  Remote `macksie-server` (192.168.1.10, Ubuntu) runs Forgejo, nginx-proxy-
   manager, live profile sites, Tailscale. Two test VMs
   (`macksie-scarlett-test`, `macksie-dick-test`) are currently shut off.
-- Git: local `~/macksie` is ahead of `origin` (`maxwell@192.0.2.17:
+- Git: local `~/macksie` is ahead of `origin` (`maxwell@192.168.1.10:
   git/macksie.git`) by 1 commit, with uncommitted Kin federation work.
 - Known gaps: no CI, no auth on local API, no TLS, plaintext keys, config dir
   755, scarlett.macksie.com not public, Forgejo has no outbound mail, no

@@ -16,7 +16,7 @@
 //!
 //! Usage:
 //!   mock-bridge-client                              # localhost:7331
-//!   mock-bridge-client http://192.0.2.17:7332     # LAN Keep
+//!   mock-bridge-client http://192.168.1.10:7332     # LAN Keep
 //!
 //! The binary loads device keys from ~/.config/macksie/ (the default
 //! state directory) and signs the Bridge session request with the

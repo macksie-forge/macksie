@@ -51,7 +51,7 @@ async fn spawn_fixture() -> String {
                 let base = format!("http://127.0.0.1:{port}");
                 let response: Vec<u8> = match path.as_str() {
                     "/redir-private" => format!(
-                        "HTTP/1.1 302 Found\r\nLocation: http://192.0.2.18/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        "HTTP/1.1 302 Found\r\nLocation: http://192.168.1.239/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                     )
                     .into_bytes(),
                     "/redir-auth" => format!(

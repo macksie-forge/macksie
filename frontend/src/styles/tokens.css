@@ -5,49 +5,49 @@
    ============================================================ */
 
 :root {
-  color-scheme: dark;
-  --m-violet: #B79CFF;
-  --m-glow: 0 18px 50px rgba(0,0,0,.28);
+  color-scheme: light;
+  --m-violet: #9A7B24;   /* brass — tiny butterfly/Xu marks only */
+  --m-glow: 0 1px 2px rgba(20,30,25,.05);
 
   /* --- canvas --- */
-  --m-black:         #0E1220;   /* base canvas, everywhere */
-  --m-ink:           #171D30;   /* deepest ink (text on light) */
-  --m-panel:         #171D30;   /* raised cards, rail, topbar */
-  --m-panel-raised:  #1F2740;   /* double-raised panels */
+  --m-black:         #FAFAF7;   /* base canvas, everywhere (run 14 light) */
+  --m-ink:           #1D2521;   /* the ink — primary text */
+  --m-panel:         #FFFFFF;   /* raised cards, rail, topbar */
+  --m-panel-raised:  #FFFFFF;   /* double-raised panels */
 
   /* --- the iris accent (legacy token names retained for compatibility) --- */
-  --m-gold:          #B79CFF;   /* borders, active states, primary actions */
-  --m-gold-bright:   #E4D9FF;   /* hover, focus ring, pressed */
-  --m-gold-dim:      rgba(183, 156, 255, 0.19);  /* hairline borders */
-  --m-gold-mid:      rgba(183, 156, 255, 0.52);  /* stronger borders */
+  --m-gold:          #0F6657;   /* THE ACCENT — deep teal: borders, active states, primary actions */
+  --m-gold-bright:   #0B5546;   /* hover, pressed — the accent, darker */
+  --m-gold-dim:      #D8DED9;  /* hairline borders */
+  --m-gold-mid:      #C6CFC8;  /* stronger borders (also the input border) */
 
   /* --- aliases kept for CSS var compatibility --- */
   --m-line:          var(--m-gold-dim);
   --m-line-strong:   var(--m-gold-mid);
 
   /* --- text --- */
-  --m-parchment:     #F7F5FF;   /* primary body text */
-  --m-cream:         #F7F5FF;   /* alias — same value, keep both names */
-  --m-paper-ink:     #17102B;   /* text rendered on parchment surfaces */
-  --m-muted:         #B9BED6;   /* secondary labels, timestamps, metadata */
+  --m-parchment:     #1D2521;   /* primary body text */
+  --m-cream:         #1D2521;   /* alias — same value, keep both names */
+  --m-paper-ink:     #FFFFFF;   /* text rendered on accent surfaces */
+  --m-muted:         #5C6862;   /* secondary labels, timestamps, metadata */
 
   /* --- state colors — always paired with text, never color-only --- */
-  --m-green:         #68d477;   /* verified / healthy / online */
-  --m-amber:         #FFC98A;   /* pending / degraded / queued */
-  --m-red:           #FF8A93;   /* failed / revoked / error */
-  --m-wax:           #F2A7C3;   /* deep danger / wax seal */
+  --m-green:         #1E7B34;   /* verified / healthy / online */
+  --m-amber:         #9A7B24;   /* pending / degraded / queued — brass */
+  --m-red:           #B3261E;   /* failed / revoked / error */
+  --m-wax:           #B3261E;   /* deep danger / wax seal */
 
   /* --- typography --- */
   /* Display face */
-  --m-serif: Georgia, "Times New Roman", serif;
+  --m-serif: system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Mono: protocol data, addresses, timestamps, status labels, control labels */
   --m-mono:  ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* Sans: conversational content, body copy */
-  --m-sans:  Inter, ui-sans-serif, system-ui, sans-serif;
+  --m-sans:  system-ui, -apple-system, "Segoe UI", ui-sans-serif, sans-serif;
 
   /* --- geometry --- */
-  --m-radius:        18px;       /* panels, cards (Garden scale 16-20px) */
-  --m-radius-lg:     20px;       /* only for large focal panels */
+  --m-radius:        10px;       /* panels, cards (run 14) */
+  --m-radius-lg:     10px;       /* only for large focal panels */
 
   /* --- shell dimensions --- */
   --m-rail-width:    204px;
@@ -55,30 +55,30 @@
   --m-dock-height:   66px;
 
   /* --- Ward accents: all converged to the one iris (DESIGN.md, no rainbow-per-room) --- */
-  --m-accent-manor:     #B79CFF;  /* violet */
-  --m-accent-plaza:     #B79CFF;  /* green */
-  --m-accent-herald:    #B79CFF;  /* ochre */
-  --m-accent-portrait:  #B79CFF;  /* rose */
-  --m-accent-court:     #B79CFF;  /* steel/lilac */
-  --m-accent-vault:     #B79CFF;  /* blue */
-  --m-accent-sanctuary: #B79CFF;  /* teal */
-  --m-accent-beacon:    #B79CFF;  /* cyan */
-  --m-accent-harp:      #B79CFF;  /* amber-brown */
-  --m-accent-ivy:       #B79CFF;  /* forest */
-  --m-accent-treasury:  #B79CFF;  /* gold */
-  --m-accent-patronage: #B79CFF;  /* mauve */
-  --m-accent-faire:     #B79CFF;  /* terracotta */
-  --m-accent-guild:     #B79CFF;  /* teal */
-  --m-accent-melee:     #B79CFF;  /* bronze */
-  --m-accent-sentinel:  #B79CFF;  /* grey-blue */
-  --m-accent-chronicle: #B79CFF;  /* sage */
-  --m-accent-forge:     #B79CFF;  /* iron */
+  --m-accent-manor:     #0F6657;  /* violet */
+  --m-accent-plaza:     #0F6657;  /* green */
+  --m-accent-herald:    #0F6657;  /* ochre */
+  --m-accent-portrait:  #0F6657;  /* rose */
+  --m-accent-court:     #0F6657;  /* steel/lilac */
+  --m-accent-vault:     #0F6657;  /* blue */
+  --m-accent-sanctuary: #0F6657;  /* teal */
+  --m-accent-beacon:    #0F6657;  /* cyan */
+  --m-accent-harp:      #0F6657;  /* amber-brown */
+  --m-accent-ivy:       #0F6657;  /* forest */
+  --m-accent-treasury:  #0F6657;  /* gold */
+  --m-accent-patronage: #0F6657;  /* mauve */
+  --m-accent-faire:     #0F6657;  /* terracotta */
+  --m-accent-guild:     #0F6657;  /* teal */
+  --m-accent-melee:     #0F6657;  /* bronze */
+  --m-accent-sentinel:  #0F6657;  /* grey-blue */
+  --m-accent-chronicle: #0F6657;  /* sage */
+  --m-accent-forge:     #0F6657;  /* iron */
 
   /* --- the wing gradient (DESIGN.md) --- */
-  --m-wing:          linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A);
+  --m-wing:          #9A7B24;   /* run 14: no gradients — the butterfly mark is flat brass */
 
   /* --- focus ring --- */
-  --m-focus: 0 0 0 2px var(--m-black), 0 0 0 4px #B79CFF;
+  --m-focus: 0 0 0 3px rgba(15, 102, 87, 0.22);
 }
 
 /* ============================================================
@@ -101,8 +101,8 @@ body {
   background: var(--m-black);
   color: var(--m-parchment);
   font-family: var(--m-sans);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -125,8 +125,8 @@ a {
 }
 
 ::selection {
-  color: var(--m-black);
-  background: var(--m-gold-bright);
+  color: #FFFFFF;
+  background: var(--m-gold);
 }
 
 /* ============================================================
@@ -170,3 +170,58 @@ a {
 /* Panel backgrounds */
 .m-panel         { background: var(--m-panel); }
 .m-panel-raised  { background: var(--m-panel-raised); }
+
+/* ============================================================
+   Run 14 — the professional component rules (the founder named
+   the text boxes): white fields, one clear border, the label
+   above in plain words, the hint below, the accent ring on
+   focus, red on error. Every surface inherits these.
+   ============================================================ */
+
+input,
+textarea,
+select {
+  background: #FFFFFF;
+  border: 1px solid #C6CFC8;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 15px;
+  color: var(--m-ink);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8A958D;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--m-gold);
+  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"],
+.input-error {
+  border-color: var(--m-red);
+}
+
+.field-error {
+  color: var(--m-red);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-ink);
+}
+
+button {
+  border-radius: 6px;
+  font-weight: 600;
+}

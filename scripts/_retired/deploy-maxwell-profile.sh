@@ -3,7 +3,7 @@
 main() {
     ROOT="${MACKSIE_ROOT:-$HOME/macksie}/web/maxwell-profile"
     SERVER="${MACKSIE_SERVER:-macksie-server}"
-    REMOTE="/home/maxwell/docker/maxwell-profile"
+    REMOTE="/home/member/docker/maxwell-profile"
 
     echo "========== DEPLOY MAXWELL PROFILE =========="
 
