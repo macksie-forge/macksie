@@ -148,6 +148,12 @@ pub(crate) struct AppState {
     /// beside the Talk stores — the court sits next to the
     /// conversation it judges.
     pub(crate) table: crate::table::TableStore,
+    /// The Dark Side store: what the Table cast out of the
+    /// open rooms at the Centre, standing behind the shipped
+    /// gates, marked red (see `crate::darkside`). Loaded here,
+    /// beside the Table's own store - the room stands next to
+    /// the court that fills it.
+    pub(crate) darkside: crate::darkside::DarkSideStore,
     /// The Talk wake publisher (see `crate::wake`): knocks on the
     /// configured ntfy when a Talk message lands. Built from
     /// `CoreConfig::wake_base_url` at bind; disabled when unset.
@@ -462,6 +468,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load mail keys store: {error}"))?;
     let table = crate::table::load_table_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Round Table store: {error}"))?;
+    let darkside = crate::darkside::load_darkside_store(state_dir.as_deref())
+        .map_err(|error| format!("Could not load Dark Side store: {error}"))?;
     let calls = crate::calls::load_call_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load Talk call store: {error}"))?;
     let play = Arc::new(crate::play::PlayStore::load(
@@ -724,6 +732,7 @@ pub async fn bind(
         calls,
         turn,
         table,
+        darkside,
         mail,
         play,
         bank,
@@ -1115,6 +1124,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::calls::router(state.clone()))
         .merge(routes::mail::router(state.clone()))
         .merge(routes::table::router(state.clone()))
+        .merge(routes::centre::router(state.clone()))
         .merge(routes::ivy::router(state.clone()))
         .merge(routes::lantern::router(state.clone()))
         .merge(routes::forge::router(state.clone()))
@@ -1494,6 +1504,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/table/carry"
             | "/api/v1/table/hunt/record"
             | "/api/v1/table/hunt/checklist"
+            | "/api/v1/centre/dark"
+            | "/api/v1/centre/dark/flag"
+            | "/api/v1/centre/ledger"
             | "/api/v1/boards/place"
             | "/api/v1/shops"
             | "/api/v1/shops/order"
@@ -2298,6 +2311,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-table-test-{suffix}.json")),
             )
             .expect("test table store"),
+            darkside: crate::darkside::DarkSideStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-darkside-test-{suffix}.json")),
+            )
+            .expect("test darkside store"),
             mail: crate::mail::MailStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-mail-test-{suffix}.json")),
             ),

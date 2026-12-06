@@ -620,6 +620,31 @@ impl MessageStore {
         self.save(&file)
     }
 
+    /// Purge a message's words — the Talk half of an
+    /// illegality removal's execution at the Centre: the
+    /// record keeps its place, its author, and its removed
+    /// mark, and gives up the words and any attachment whole,
+    /// so what the law forbids exists nowhere afterwards.
+    /// (An ordinary removal only withholds; see
+    /// `mark_removed`. This is the stronger sentence, spoken
+    /// only on a decided removal whose ground is illegality.)
+    pub fn purge_words(&self, id: u64) -> AppResult<()> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Messages lock failed".to_string())?;
+        let message = file
+            .items
+            .iter_mut()
+            .find(|message| message.id == id)
+            .ok_or_else(|| "No message by that number".to_string())?;
+        message.body = String::new();
+        message.attachment = None;
+        message.removed = true;
+        message.quarantined = false;
+        self.save(&file)
+    }
+
     /// The newest message id in the store (0 when the pair has
     /// never spoken) — the cursor a caught-up reader holds.
     pub fn latest_id(&self) -> AppResult<u64> {

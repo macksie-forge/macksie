@@ -41,6 +41,7 @@ pub mod nav;
 pub mod melee;
 pub mod mail;
 pub mod calls;
+pub mod centre;
 pub mod messages;
 pub mod mesh;
 pub mod mrcp;

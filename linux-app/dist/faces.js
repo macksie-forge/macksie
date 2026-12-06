@@ -3279,3 +3279,111 @@ if (typeof module !== "undefined" && module.exports) {
     contactImportedView, contactsImportChunks, contactsFilterByName, contactsCountWords,
   });
 }
+
+/* The Centre — Heaven and Hell (space 33), run #10 lane B:
+ * where the Table's verdicts land. The Core roads are
+ * /api/v1/centre/dark (the Dark Side room, behind the shipped
+ * gates), /api/v1/centre/dark/flag (harassment is moderated
+ * even there), and /api/v1/centre/ledger (the public ledger).
+ * These are the shaping functions the desktop face reads:
+ * plain words first, one sentence at the top, every control
+ * labelled — the house rule for every public page. */
+
+const CENTRE_INTRO = "The Centre — Heaven and Hell: where the Table's verdicts land. Weighed-and-cleared words stand in the open again; lawful but flagged words are cast to the Dark Side, behind the gate, marked red; what the law forbids is removed, never relocated.";
+const CENTRE_DARK_WORDS = "The Dark Side stands behind the gate. It is dark until you lift the veil on adult content in your Sanctuary preferences — and it is never open to a child.";
+const CENTRE_NO_ROOM_WORDS = "No room by that name.";
+
+/** One cast thing as the room shows it: its words, who spoke
+ *  them, the case that cast them, and the red mark it wears. */
+function darkItemView(item) {
+  const source = item || {};
+  return {
+    id: Number(source.id) || 0,
+    kind: String(source.kind || ""),
+    author: String(source.author || ""),
+    body: String(source.body || ""),
+    markedRed: source.marked_red === true,
+    markWords: source.marked_red === true ? "Marked red" : "",
+    caseId: Number(source.case_id) || 0,
+  };
+}
+
+/** The Dark Side room as the Core answered it. A lit answer
+ *  names what stands inside; a dark answer names nothing;
+ *  an answer that is not a room at all (a child's 404 rides
+ *  home as an error in the shell) shapes as standing "none"
+ *  with the missing room's own words. */
+function darkSideView(answer) {
+  if (!answer || typeof answer !== "object" || typeof answer.standing !== "string") {
+    return { standing: "none", line: CENTRE_NO_ROOM_WORDS, items: [] };
+  }
+  if (answer.standing === "lit") {
+    return {
+      standing: "lit",
+      line: String(answer.line || ""),
+      items: (Array.isArray(answer.items) ? answer.items : []).map(darkItemView),
+    };
+  }
+  return { standing: "dark", line: String(answer.line || CENTRE_DARK_WORDS), items: [] };
+}
+
+/** A case's standing in the Centre's three words, plus the
+ *  good side's stamp. */
+function caseVerdictWords(tableCase) {
+  const source = tableCase || {};
+  if (source.status === "cast") return "Cast to the Dark Side — lawful, but behind the gate, marked red.";
+  if (source.status === "kept" || source.weighed_and_cleared === true) return "Weighed and cleared — the words stand.";
+  if (source.status === "restored") return "Restored on appeal — weighed and cleared.";
+  if (source.status === "removed") return "Removed by the Table's verdict.";
+  return "Before the Table — not yet weighed.";
+}
+
+/** One line of the public ledger in plain words: who, what,
+ *  when is the reader's clock — the line carries the seq,
+ *  the case, the verdict and the hand that spoke it. */
+function centreLedgerLine(entry) {
+  const source = entry || {};
+  const casePart = source.case_id ? `Case ${source.case_id}` : "the words";
+  if (source.kind === "verdict") {
+    if (source.verdict === "cast") return `${source.seq} · ${casePart} — CAST to the Dark Side · spoken by ${source.actor}`;
+    if (source.verdict === "keep") return `${source.seq} · ${casePart} — KEPT · weighed and cleared · spoken by ${source.actor}`;
+    if (source.verdict === "remove") return `${source.seq} · ${casePart} — REMOVED${source.ground ? ` · ground: ${source.ground}` : ""} · spoken by ${source.actor}`;
+    return `${source.seq} · ${casePart} — decided · spoken by ${source.actor}`;
+  }
+  if (source.kind === "case_opened") return `${source.seq} · ${casePart} opened · brought by ${source.actor}`;
+  return `${source.seq} · ${casePart} — ${source.kind || "written"} · by ${source.actor}`;
+}
+
+/** The ledger as a member reads it: every line, in order. */
+function centreLedgerView(answer) {
+  const lines = answer && Array.isArray(answer.ledger) ? answer.ledger : [];
+  return { lines: lines.map(centreLedgerLine), count: lines.length };
+}
+
+/** The cast verdict, spoken on the Table's own vote road:
+ *  no ground rides with it — casting is for what is lawful. */
+function centreCastRequest(caseId, reason) {
+  return { case_id: Number(caseId) || 0, verdict: "cast", reason: String(reason || "") };
+}
+
+/** The flag on a thing standing in the Dark Side: even
+ *  there, harassment is moderated, and the flag opens a
+ *  case at the Table. */
+function centreDarkFlagRequest(itemId) {
+  return { item_id: Number(itemId) || 0 };
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    CENTRE_INTRO, CENTRE_DARK_WORDS, CENTRE_NO_ROOM_WORDS,
+    darkItemView, darkSideView, caseVerdictWords, centreLedgerLine,
+    centreLedgerView, centreCastRequest, centreDarkFlagRequest,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    CENTRE_INTRO, CENTRE_DARK_WORDS, CENTRE_NO_ROOM_WORDS,
+    darkItemView, darkSideView, caseVerdictWords, centreLedgerLine,
+    centreLedgerView, centreCastRequest, centreDarkFlagRequest,
+  });
+}

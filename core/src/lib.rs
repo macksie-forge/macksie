@@ -22,6 +22,7 @@ pub mod crypto;
 pub mod device;
 pub mod device_join;
 pub mod directory;
+pub mod darkside;
 pub mod door;
 pub mod error;
 pub mod event_delivery;

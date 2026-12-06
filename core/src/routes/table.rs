@@ -42,6 +42,23 @@
 //! kept by duty-holders alone through
 //! `/api/v1/table/hunt/checklist`.
 //!
+//! THE CENTRE (space 33, Heaven and Hell): this court's
+//! verdicts land in three places. Keep CLEARS — the case is
+//! stamped weighed-and-cleared, and held Ivy content a keep
+//! decides is placed. Cast sends lawful-but-flagged words to
+//! the Dark Side (`crate::darkside`): out of Talk's listings,
+//! standing behind the shipped gates, marked red — the
+//! execution is `execute_centre` below, in the same request
+//! as the deciding vote. Remove on the ground of illegality
+//! DESTROYS: the words are purged from their home store and
+//! from the case's own snapshot, and out of the Dark Side if
+//! they ever stood there — illegal content is never
+//! relocated. The Hunt's removals keep the Hunt's own canon
+//! instead: the sealed evidence is preserved (see
+//! HUNT_REPORT_NOTE in `crate::table`), the author is banned,
+//! and any copy of the words standing in the Dark Side is
+//! purged whole.
+//!
 //! THE STATE ANSWER'S CLOCKS AND ACCOUNTING: the state answer
 //! names the Hunt's duty roster, and every case in it carries
 //! the clock that runs on it — the Hunt's 24-hour review on a
@@ -324,6 +341,9 @@ async fn table_state(
         "keeps": ledger.iter().filter(|entry| {
             entry.kind == LedgerKind::Verdict && entry.verdict == Some(Verdict::Keep)
         }).count(),
+        "casts": ledger.iter().filter(|entry| {
+            entry.kind == LedgerKind::Verdict && entry.verdict == Some(Verdict::Cast)
+        }).count(),
         "by_ground": Value::Object(by_ground),
         "collapses": count_kind(LedgerKind::Collapsed),
         "uncollapses": count_kind(LedgerKind::Uncollapsed),
@@ -539,10 +559,11 @@ async fn cast_vote(
     let verdict = match request.verdict.trim().to_lowercase().as_str() {
         "keep" => Verdict::Keep,
         "remove" => Verdict::Remove,
+        "cast" => Verdict::Cast,
         _ => {
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
-                "A verdict is spoken as 'keep' or 'remove'",
+                "A verdict is spoken as 'keep', 'remove', or 'cast'",
             ))
         }
     };
@@ -593,6 +614,12 @@ async fn cast_vote(
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     match outcome.decided {
+        Some(Verdict::Remove) if outcome.case.ivy.is_some() => {
+            // An Ivy case's remove verdict executes on the Ivy
+            // store, never on Talk (the case's message_id is 0;
+            // no Talk message stands under it) — the Centre's
+            // execution below refuses or destroys the content.
+        }
         Some(verdict) if outcome.case.business.is_some() => {
             // A directory comment's verdict executes on the
             // directory store (BUSINESS-DIRECTORY.md §5) — never
@@ -710,7 +737,157 @@ async fn cast_vote(
         }
         _ => {}
     }
+    if let Some(decided) = outcome.decided {
+        execute_centre(&state, &outcome.case, decided, &member, now)?;
+    }
     Ok(Json(outcome.case))
+}
+
+/// The Centre's executions (space 33): where a decided
+/// verdict lands, beyond the Talk/account effects the match
+/// above already carried out. Runs in the deciding vote's
+/// own request, like every execution in this module.
+///
+/// - CAST: Talk words leave the listings (marked removed)
+///   and stand in the Dark Side room; held Ivy content stays
+///   held in the Ivy store — withheld from every feed — and
+///   stands in the room by its title or its words.
+/// - KEEP on an Ivy case CLEARS the held content: it is
+///   placed, and stands for every reader again.
+/// - REMOVE on an Ivy case refuses the content (it stays
+///   held, the refuser named) — or, on the ground of
+///   illegality, destroys it whole.
+/// - REMOVE on the ground of illegality (an ordinary case)
+///   purges the words from Talk, from the case's snapshot,
+///   and from the Dark Side: they exist nowhere afterwards.
+/// - Any REMOVE of words standing in the Dark Side takes
+///   them out of the room; a Hunt removal purges the room's
+///   copy whole, evidence law or no — the room is a reading
+///   room, not the sealed record.
+fn execute_centre(
+    state: &AppState,
+    case: &Case,
+    verdict: Verdict,
+    member: &str,
+    now: u64,
+) -> Result<(), ApiError> {
+    let store_error = |error: String| api_error(StatusCode::INTERNAL_SERVER_ERROR, error);
+    match verdict {
+        Verdict::Cast => {
+            if let Some(ivy) = &case.ivy {
+                let (kind, source) = ivy_dark_address(ivy);
+                state
+                    .darkside
+                    .cast(kind, &source, &case.from, &case.body, case.id, now)
+                    .map_err(store_error)?;
+            } else {
+                state
+                    .talk_messages
+                    .mark_removed(case.message_id)
+                    .map_err(store_error)?;
+                state
+                    .darkside
+                    .cast(
+                        crate::darkside::DarkKind::Talk,
+                        &case.message_id.to_string(),
+                        &case.from,
+                        &case.body,
+                        case.id,
+                        now,
+                    )
+                    .map_err(store_error)?;
+            }
+        }
+        Verdict::Keep => {
+            if let Some(ivy) = &case.ivy {
+                // Cleared: place the held content. Tolerant of
+                // a content that no longer stands held — the
+                // owner's valve or a seated hand may have
+                // spoken first; the clearing still stands.
+                if let Some(comment_id) = &ivy.comment_id {
+                    let _ = state.ivy.place_comment(&ivy.video_id, comment_id, true);
+                } else {
+                    let _ = state.ivy.place_video(&ivy.video_id, member, true);
+                }
+            }
+        }
+        Verdict::Remove => {
+            let illegal = case.decided_ground == Some(Ground::Illegality);
+            if let Some(ivy) = &case.ivy {
+                let (kind, source) = ivy_dark_address(ivy);
+                if illegal {
+                    state.darkside.purge_for_case(case.id).map_err(store_error)?;
+                    state
+                        .darkside
+                        .purge_for_source(kind, &source)
+                        .map_err(store_error)?;
+                    if let Some(comment_id) = &ivy.comment_id {
+                        state.ivy.remove_comment(comment_id).map_err(store_error)?;
+                    } else {
+                        state
+                            .ivy
+                            .delete_video(&ivy.video_id, &state.device_keys)
+                            .map_err(store_error)?;
+                    }
+                    state.table.scrub_words(case.id).map_err(store_error)?;
+                } else {
+                    if let Some(comment_id) = &ivy.comment_id {
+                        let _ = state.ivy.place_comment(&ivy.video_id, comment_id, false);
+                    } else {
+                        let _ = state.ivy.place_video(&ivy.video_id, member, false);
+                    }
+                    state
+                        .darkside
+                        .mark_removed_for_source(kind, &source)
+                        .map_err(store_error)?;
+                }
+            } else if case.kind == CaseKind::Hunt {
+                // The Hunt's own record keeps its sealed
+                // preservation; the Dark Side is a reading
+                // room, and condemned words do not stand in it.
+                state
+                    .darkside
+                    .purge_for_source(
+                        crate::darkside::DarkKind::Talk,
+                        &case.message_id.to_string(),
+                    )
+                    .map_err(store_error)?;
+            } else if illegal {
+                state
+                    .talk_messages
+                    .purge_words(case.message_id)
+                    .map_err(store_error)?;
+                state.darkside.purge_for_case(case.id).map_err(store_error)?;
+                state
+                    .darkside
+                    .purge_for_source(
+                        crate::darkside::DarkKind::Talk,
+                        &case.message_id.to_string(),
+                    )
+                    .map_err(store_error)?;
+                state.table.scrub_words(case.id).map_err(store_error)?;
+            } else {
+                state
+                    .darkside
+                    .mark_removed_for_source(
+                        crate::darkside::DarkKind::Talk,
+                        &case.message_id.to_string(),
+                    )
+                    .map_err(store_error)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Where an Ivy case's content stands in the Dark Side: its
+/// kind there, and the source name it is filed under (the
+/// clip's video id, or the comment's own id).
+fn ivy_dark_address(ivy: &crate::table::IvyRef) -> (crate::darkside::DarkKind, String) {
+    match &ivy.comment_id {
+        Some(comment_id) => (crate::darkside::DarkKind::IvyComment, comment_id.clone()),
+        None => (crate::darkside::DarkKind::IvyClip, ivy.video_id.clone()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -905,10 +1082,53 @@ async fn mark_message(
             };
             outcome
         }
-        _ => state
-            .table
-            .apply_mark(&member, message.id, mark, now)
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        _ => {
+            // The Centre's intake from the marks: when the
+            // collapse arithmetic crosses its line and no case
+            // stands on the words, a case opens — the marks
+            // move visibility by themselves, and now a panel
+            // may weigh what the arithmetic folded. The bringer
+            // is the member whose mark crossed the line, as on
+            // the collapse's own ledger line.
+            let was_collapsed = state
+                .table
+                .collapsed_ids()
+                .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+                .contains(&message.id);
+            let outcome = state
+                .table
+                .apply_mark(&member, message.id, mark, now)
+                .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+            if outcome.collapsed && !was_collapsed {
+                let open = state
+                    .table
+                    .cases()
+                    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+                    .into_iter()
+                    .any(|case| {
+                        case.message_id == message.id
+                            && case.status == crate::table::CaseStatus::Open
+                    });
+                if !open {
+                    match state.table.flag(
+                        message.id,
+                        &message.from,
+                        &message.body,
+                        &member,
+                        now,
+                    ) {
+                        Ok(case) => case_json = json!(case),
+                        // A case opened in the same breath by
+                        // another hand is the same intake.
+                        Err(error) if error.contains("already before the Table") => {}
+                        Err(error) => {
+                            return Err(api_error(StatusCode::BAD_REQUEST, error))
+                        }
+                    }
+                }
+            }
+            outcome
+        }
     };
     Ok(Json(json!({
         "message_id": message.id,

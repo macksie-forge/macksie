@@ -97,6 +97,24 @@
 //! exemption and no un-quarantine key — restoration is a
 //! panel's word or nobody's.
 //!
+//! THE CENTRE (space 33, Heaven and Hell) — where this court
+//! sits, and the three ways a weighing ends. A keep verdict
+//! CLEARS: the words stand, and the case is stamped
+//! weighed-and-cleared — the good side of the Centre. A panel
+//! may instead CAST lawful-but-flagged words to the Dark Side
+//! ([`Verdict::Cast`], `crate::darkside`): the words leave the
+//! open rooms and stand behind the shipped gates, marked red.
+//! Casting names no ground and is never the Hunt's road — the
+//! Hunt's ground is illegality, and what is illegal is
+//! REMOVED, never relocated: a remove verdict on the ground
+//! of illegality destroys the words whole (the routes carry
+//! that out; see `routes::table`). Every verdict of every
+//! kind lands in the one public ledger below. Held content
+//! flows in as cases too: an Ivy clip or comment born held
+//! (a demoted member's words) opens an Ivy case here, and its
+//! verdict places, casts, refuses, or — on illegality —
+//! destroys it, by the same panel rules.
+//!
 //! REASONS AND GROUNDS (MODERATION.md §3) — no verdict is
 //! spoken bare. Every vote and every appeal vote carries its
 //! written reason, spoken with the verdict and kept on the
@@ -242,13 +260,17 @@ impl Ground {
     }
 }
 
-/// A judgment on a case: the words stay, or the words are
-/// removed.
+/// A judgment on a case: the words stay, the words are
+/// removed, or — the Centre's third word — the words are cast
+/// to the Dark Side: lawful, but flagged, and so kept only
+/// behind the gates (see `crate::darkside`). A cast names no
+/// ground, and the Hunt never casts.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Verdict {
     Keep,
     Remove,
+    Cast,
 }
 
 /// A judgment on an appeal: the removal stands (uphold), or
@@ -270,6 +292,9 @@ pub enum CaseStatus {
     Kept,
     Removed,
     Restored,
+    /// The words were cast to the Dark Side: gone from the
+    /// open rooms, standing behind the gates, marked red.
+    Cast,
 }
 
 /// The two kinds of case the Table holds. An ordinary case is
@@ -325,6 +350,19 @@ pub enum CaseKind {
     /// which is what the verdict's execution branch reads.
     #[serde(rename = "business_comment")]
     BusinessComment,
+    /// An Ivy case: the Table judging held Ivy content — a
+    /// clip or a comment born held under a member's demotion
+    /// (MODERATION.md §2.5) — flowing in from the held queue
+    /// instead of waiting on a single seated hand. The case
+    /// carries `message_id: 0` (no Talk words stand judged),
+    /// `from` = the content's author, `flagged_by` = the held
+    /// queue itself (the Table's own sender name), `body` =
+    /// the held words (a clip's title, for a clip), and `ivy`
+    /// = the reference that finds the content again at the
+    /// verdict. Keep places it (cleared), Cast sends it to the
+    /// Dark Side, Remove refuses it — and on the ground of
+    /// illegality, destroys it.
+    Ivy,
 }
 
 impl CaseKind {
@@ -367,6 +405,19 @@ pub struct BusinessRef {
     pub biz_id: String,
     pub post_id: String,
     pub comment_no: u64,
+}
+
+/// The Ivy content an Ivy case judges: which clip it
+/// stands on, and which comment — absent for a case judging
+/// the clip itself. Carried on the case (serde-defaulted, so
+/// every case written before Ivy cases loads unchanged) so
+/// the verdict's execution can find the content in the Ivy
+/// store without guessing.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct IvyRef {
+    pub video_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment_id: Option<String>,
 }
 
 /// Why the Hunt rides: the three lanes of §16.5. Suspected
@@ -742,6 +793,19 @@ pub struct Case {
     /// every case written before directory cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub business: Option<BusinessRef>,
+    /// The Ivy content this case judges, when it is an Ivy
+    /// case — a held clip, or a held comment on a clip.
+    /// Absent on every other case, and on every case written
+    /// before Ivy cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ivy: Option<IvyRef>,
+    /// The Centre's stamp on the good side: these words were
+    /// weighed by a panel and cleared — set the moment a keep
+    /// verdict decides the case, and when an appeal restores
+    /// removed words. Absent (false) on every case written
+    /// before the Centre stood up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub weighed_and_cleared: bool,
 }
 
 /// What a line of the ledger records. The grammar is the
@@ -765,6 +829,10 @@ pub enum LedgerKind {
     AppealOpened,
     AppealVerdict,
     Carried,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// One line of the public ledger. `seq` is its own sequence
@@ -1114,6 +1182,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: None,
             business: None,
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1234,6 +1304,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: Some(photo),
             business: None,
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1304,6 +1376,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: Some(photo),
             business: None,
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1388,6 +1462,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: None,
             business: Some(business),
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1508,6 +1584,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: None,
             business: Some(business),
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1682,6 +1760,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: None,
             business: None,
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -1694,6 +1774,109 @@ impl TableStore {
     /// words, spoken for themselves, opening the restoration
     /// case that judges the demotion itself. Remove lifts the
     /// mask; Keep leaves it.
+    /// Bring held Ivy content before the Table (the Centre's
+    /// intake from the held queue): a clip or comment born
+    /// held under its author's demotion opens a case here, so
+    /// a panel — not one seated hand — weighs it. The bringer
+    /// is the queue itself, spoken in the Table's own sender
+    /// name; the author is `from`, as on every case. One open
+    /// Ivy case per piece of content: bringing the same held
+    /// words twice answers the case already standing.
+    pub fn flag_ivy(
+        &self,
+        ivy: IvyRef,
+        from: &str,
+        body: &str,
+        now: u64,
+    ) -> AppResult<Case> {
+        require_name(from, "Author")?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        if let Some(case) = file.cases.iter().find(|case| {
+            case.kind == CaseKind::Ivy
+                && case.ivy.as_ref() == Some(&ivy)
+                && case.status == CaseStatus::Open
+        }) {
+            return Ok(case.clone());
+        }
+        let id = if file.next_case_id == 0 {
+            1
+        } else {
+            file.next_case_id
+        };
+        let case = Case {
+            id,
+            message_id: 0,
+            from: from.to_string(),
+            body: body.to_string(),
+            flagged_by: crate::messages::TABLE_SENDER.to_string(),
+            status: CaseStatus::Open,
+            votes: Vec::new(),
+            opened_at_unix: now,
+            decided_at_unix: None,
+            kind: CaseKind::Ivy,
+            category: None,
+            content_hash: None,
+            quarantined: false,
+            cited: Vec::new(),
+            panel: None,
+            appeal: None,
+            decided_ground: None,
+            statements: Vec::new(),
+            quarantined_at_unix: None,
+            place_id: None,
+            trustee: false,
+            carried_by: None,
+            carried_at_unix: None,
+            photo: None,
+            business: None,
+            ivy: Some(ivy),
+            weighed_and_cleared: false,
+        };
+        file.cases.push(case.clone());
+        file.next_case_id = id + 1;
+        append_ledger(
+            &mut file,
+            LedgerKind::CaseOpened,
+            id,
+            crate::messages::TABLE_SENDER,
+            None,
+            now,
+        );
+        self.save(&file)?;
+        Ok(case)
+    }
+
+    /// Scrub a decided case's snapshot — the record half of
+    /// an illegality removal's execution (the routes purge
+    /// the words' home store in the same breath): the case
+    /// keeps its number, its panel, its verdict and its hash,
+    /// and gives up the words themselves, so what the law
+    /// forbids exists nowhere afterwards. The hash is sealed
+    /// onto the case first when it does not already stand
+    /// there, so the ledger's fact of the thing survives the
+    /// thing.
+    pub fn scrub_words(&self, case_id: u64) -> AppResult<Case> {
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let case = file
+            .cases
+            .iter_mut()
+            .find(|case| case.id == case_id)
+            .ok_or_else(|| "No case by that number".to_string())?;
+        if !case.body.is_empty() && case.content_hash.is_none() {
+            case.content_hash = Some(content_hash(&case.body));
+        }
+        case.body = String::new();
+        let case = case.clone();
+        self.save(&file)?;
+        Ok(case)
+    }
+
     pub fn knock(&self, member: &str, words: &str, now: u64) -> AppResult<Case> {
         self.flag_conduct(
             CaseKind::Restoration,
@@ -1864,6 +2047,8 @@ impl TableStore {
             carried_at_unix: None,
             photo: None,
             business: None,
+            ivy: None,
+            weighed_and_cleared: false,
         };
         file.cases.push(case.clone());
         file.next_case_id = id + 1;
@@ -2191,11 +2376,20 @@ impl TableStore {
                         return Err("Words that stay need no ground".to_string());
                     }
                     (Verdict::Keep, None) => {}
+                    (Verdict::Cast, _) => {
+                        return Err("The Hunt never casts — its ground is illegality, and what is illegal is removed, never relocated".to_string());
+                    }
                 },
                 kind if kind.is_conduct() => {
                     if ground.is_some() {
                         return Err(
                             "A conduct case stands on its citations, not a ground".to_string()
+                        );
+                    }
+                    if verdict == Verdict::Cast {
+                        return Err(
+                            "A conduct case judges a member, not words — there is nothing to cast"
+                                .to_string(),
                         );
                     }
                 }
@@ -2206,7 +2400,27 @@ impl TableStore {
                                 .to_string(),
                         );
                     }
+                    if verdict == Verdict::Cast {
+                        return Err(
+                            "A photo case takes no cast — the question is only whether the photo shows an object"
+                                .to_string(),
+                        );
+                    }
                 }
+                CaseKind::BusinessComment => match (verdict, ground) {
+                    (Verdict::Remove, None) => {
+                        return Err(
+                            "A removal names its ground — one of the five in the law".to_string()
+                        );
+                    }
+                    (Verdict::Keep, Some(_)) => {
+                        return Err("Words that stay need no ground".to_string());
+                    }
+                    (Verdict::Cast, _) => {
+                        return Err("A directory comment is weighed where it stands — the Dark Side holds no directory words".to_string());
+                    }
+                    _ => {}
+                },
                 _ => match (verdict, ground) {
                     (Verdict::Remove, None) => {
                         return Err(
@@ -2215,6 +2429,9 @@ impl TableStore {
                     }
                     (Verdict::Keep, Some(_)) => {
                         return Err("Words that stay need no ground".to_string());
+                    }
+                    (Verdict::Cast, Some(_)) => {
+                        return Err("Words cast to the Dark Side name no ground — casting is for what is lawful but flagged".to_string());
                     }
                     _ => {}
                 },
@@ -2226,6 +2443,7 @@ impl TableStore {
             (CaseKind::Hunt, Verdict::Remove) => Some(Ground::Illegality),
             (_, Verdict::Remove) => ground,
             (_, Verdict::Keep) => None,
+            (_, Verdict::Cast) => None,
         };
 
         // The lot: cast at the first vote, if it has not been
@@ -2281,6 +2499,8 @@ impl TableStore {
             Some(Verdict::Remove)
         } else if count(Verdict::Keep) >= threshold {
             Some(Verdict::Keep)
+        } else if count(Verdict::Cast) >= threshold {
+            Some(Verdict::Cast)
         } else {
             None
         };
@@ -2289,7 +2509,13 @@ impl TableStore {
             case.status = match verdict {
                 Verdict::Keep => CaseStatus::Kept,
                 Verdict::Remove => CaseStatus::Removed,
+                Verdict::Cast => CaseStatus::Cast,
             };
+            // The Centre's stamp on the good side: a keep
+            // verdict is a clearing, and the record says so.
+            if verdict == Verdict::Keep {
+                case.weighed_and_cleared = true;
+            }
             case.decided_at_unix = Some(now);
             // The decided ground: on a removal, the ground the
             // remove votes most spoke — a tie goes to the
@@ -2615,6 +2841,7 @@ impl TableStore {
             appeal.decided_at_unix = Some(now);
             if verdict == AppealVerdict::Restore {
                 case.status = CaseStatus::Restored;
+                case.weighed_and_cleared = true;
             }
         }
         // The appeal line's extras: the deciding reason and
@@ -5175,4 +5402,110 @@ mod tests {
         assert_eq!(HUNT_REPORT_PROCEDURE, "counsel_pending");
         assert!(HUNT_REPORT_NOTE.contains("quarantine at once"));
     }
+    // ---- The Centre (run #10, lane B) ----
+
+    #[test]
+    fn a_panel_may_cast_lawful_but_flagged_words_to_the_dark_side() {
+        let (_dir, store) = store();
+        store.set_seat("ana", true).expect("seat ana");
+        store.set_seat("bob", true).expect("seat bob");
+        let case = store
+            .flag(7, "cyd", "lawful but far too much", "ana", 100)
+            .expect("flag");
+        // Two seated, the author aside: both voices are the
+        // panel, and both must speak to cast.
+        let first = store
+            .vote(case.id, "ana", Verdict::Cast, None, "lawful, but not for the open rooms", 110)
+            .expect("first cast vote");
+        assert_eq!(first.decided, None);
+        let second = store
+            .vote(case.id, "bob", Verdict::Cast, None, "agreed — behind the gate", 120)
+            .expect("second cast vote");
+        assert_eq!(second.decided, Some(Verdict::Cast));
+        assert_eq!(second.case.status, CaseStatus::Cast);
+        assert!(!second.case.weighed_and_cleared);
+        // The verdict stands in the public ledger.
+        let ledger = store.ledger().expect("ledger");
+        let line = ledger
+            .iter()
+            .find(|entry| entry.kind == LedgerKind::Verdict && entry.case_id == case.id)
+            .expect("the verdict line");
+        assert_eq!(line.verdict, Some(Verdict::Cast));
+    }
+
+    #[test]
+    fn a_keep_verdict_stamps_the_case_weighed_and_cleared() {
+        let (_dir, store) = store();
+        store.set_seat("ana", true).expect("seat ana");
+        store.set_seat("bob", true).expect("seat bob");
+        let case = store.flag(7, "cyd", "plain words", "ana", 100).expect("flag");
+        store
+            .vote(case.id, "ana", Verdict::Keep, None, "nothing wrong here", 110)
+            .expect("keep one");
+        let decided = store
+            .vote(case.id, "bob", Verdict::Keep, None, "agreed", 120)
+            .expect("keep two");
+        assert_eq!(decided.decided, Some(Verdict::Keep));
+        assert_eq!(decided.case.status, CaseStatus::Kept);
+        assert!(decided.case.weighed_and_cleared, "the Centre's stamp stands");
+    }
+
+    #[test]
+    fn cast_names_no_ground_and_the_hunt_never_casts() {
+        let (_dir, store) = store();
+        store.set_seat("ana", true).expect("seat ana");
+        let case = store.flag(7, "cyd", "words", "ana", 100).expect("flag");
+        let error = store
+            .vote(
+                case.id,
+                "ana",
+                Verdict::Cast,
+                Some(Ground::GateViolation),
+                "with a ground",
+                110,
+            )
+            .map(|outcome| outcome.decided)
+            .expect_err("a cast with a ground is refused");
+        assert!(error.contains("name no ground"), "{error}");
+        // A Hunt case refuses a cast outright.
+        let hunt = store
+            .hunt_flag(9, "cyd", "sealed words", "ana", HuntCategory::ClearlyIllegal, false, 200)
+            .expect("hunt flag");
+        let error = store
+            .vote(hunt.case.id, "ana", Verdict::Cast, None, "cast it away", 210)
+            .map(|outcome| outcome.decided)
+            .expect_err("the Hunt never casts");
+        assert!(error.contains("never casts"), "{error}");
+    }
+
+    #[test]
+    fn held_ivy_content_opens_one_case_and_no_more() {
+        let (_dir, store) = store();
+        let ivy = IvyRef {
+            video_id: "clip-1".to_string(),
+            comment_id: None,
+        };
+        let case = store.flag_ivy(ivy.clone(), "cyd", "a held clip's title", 100).expect("intake");
+        assert_eq!(case.kind, CaseKind::Ivy);
+        assert_eq!(case.flagged_by, crate::messages::TABLE_SENDER);
+        let again = store.flag_ivy(ivy, "cyd", "a held clip's title", 200).expect("intake again");
+        assert_eq!(again.id, case.id, "the same held words open no second case");
+        assert_eq!(store.cases().expect("cases").len(), 1);
+    }
+
+    #[test]
+    fn scrub_words_keeps_the_hash_and_gives_up_the_words() {
+        let (_dir, store) = store();
+        let case = store
+            .flag(7, "cyd", "words the law forbids", "ana", 100)
+            .expect("flag");
+        let scrubbed = store.scrub_words(case.id).expect("scrub");
+        assert!(scrubbed.body.is_empty());
+        assert_eq!(
+            scrubbed.content_hash.as_deref(),
+            Some(content_hash("words the law forbids").as_str()),
+            "the fact of the thing survives the thing"
+        );
+    }
 }
+
