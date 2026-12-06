@@ -123,14 +123,14 @@ test("phone: any other refusal keeps the road's own words", () => {
 
 test("phone: add / verify / remove requests follow the road contract", () => {
   assert.deepEqual(Faces.phoneAddRequest(" +1 555 010 0142 "), {
-    method: "POST", path: "/api/v1/phone", body: { number: "+1 555 010 0142" },
+    method: "POST", path: "/api/v1/accounts/phone", body: { number: "+1 555 010 0142" },
   });
   assert.deepEqual(Faces.phoneVerifyRequest(" 123456 "), {
-    method: "POST", path: "/api/v1/phone/verify", body: { code: "123456" },
+    method: "POST", path: "/api/v1/accounts/phone/confirm", body: { code: "123456" },
   });
   assert.deepEqual(Faces.phoneRemoveRequest(), {
-    method: "DELETE", path: "/api/v1/phone", body: null,
+    method: "POST", path: "/api/v1/accounts/phone/remove", body: {},
   });
-  assert.equal(Faces.BANK_ROAD, "/api/v1/bank/bitcoin");
-  assert.equal(Faces.PHONE_ROAD, "/api/v1/phone");
+  assert.equal(Faces.BANK_ROAD, "/api/v1/bank/info");
+  assert.equal(Faces.PHONE_ROAD, "/api/v1/accounts/phone");
 });

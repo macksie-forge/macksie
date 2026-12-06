@@ -176,7 +176,9 @@ function libraryMusicView(answer) {
     // Run 14 lane D: content payloads may carry the Bank's address
     // as tip_btc_address; the tip line under the shelf reads it.
     tipBtcAddress:
-      answer && typeof answer.tip_btc_address === "string" && answer.tip_btc_address !== ""
+      answer && answer.tip && typeof answer.tip.bitcoin_address === "string" && answer.tip.bitcoin_address !== ""
+        ? answer.tip.bitcoin_address
+        : answer && typeof answer.tip_btc_address === "string" && answer.tip_btc_address !== ""
         ? answer.tip_btc_address
         : null,
   };
@@ -3872,8 +3874,8 @@ if (typeof module !== "undefined" && module.exports) {
  *  example the troll refusal) are shown as the road wrote them.
  * ------------------------------------------------------------------ */
 
-const BANK_ROAD = "/api/v1/bank/bitcoin";
-const PHONE_ROAD = "/api/v1/phone";
+const BANK_ROAD = "/api/v1/bank/info";
+const PHONE_ROAD = "/api/v1/accounts/phone";
 
 const BANK_INTRO =
   "The Bank is Macksie's public Bitcoin address. Tips for the free books, music and films here go to this one address, and anyone can check it is the same address everywhere it stands.";
@@ -3986,11 +3988,11 @@ function phoneAddRequest(number) {
 }
 
 function phoneVerifyRequest(code) {
-  return { method: "POST", path: `${PHONE_ROAD}/verify`, body: { code: String(code || "").trim() } };
+  return { method: "POST", path: `${PHONE_ROAD}/confirm`, body: { code: String(code || "").trim() } };
 }
 
 function phoneRemoveRequest() {
-  return { method: "DELETE", path: PHONE_ROAD, body: null };
+  return { method: "POST", path: `${PHONE_ROAD}/remove`, body: {} };
 }
 
 if (typeof window !== "undefined" && window.MacksieFaces) {

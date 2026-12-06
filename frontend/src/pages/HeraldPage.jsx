@@ -43,8 +43,9 @@ export default function HeraldPage() {
   const refresh = useCallback(async () => {
     try {
       const next = await coreRequest("/api/v1/herald/publications");
-      setPublications(next);
-      setSelectedId((current) => next.some((item) => item.publication_id === current) ? current : next[0]?.publication_id || null);
+      const list = Array.isArray(next) ? next : next.publications || [];
+      setPublications(list);
+      setSelectedId((current) => list.some((item) => item.publication_id === current) ? current : list[0]?.publication_id || null);
     } catch (error) {
       setPublications(null);
       setNotice({ kind: "error", text: error.message });

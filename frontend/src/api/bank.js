@@ -2,7 +2,7 @@ import { coreRequest } from "./coreClient.js";
 
 /* The Bank (space 19, The Ledger — its public face) reads Core's
  * bank road:
- *   GET /api/v1/bank/bitcoin -> { address: string|null, uri: string|null }
+ *   GET /api/v1/bank/info -> { address: string|null, uri: string|null }
  * `uri` is the BIP-21 form ("bitcoin:<address>"); when the road
  * leaves it null the face builds it from the address. While the
  * address is null the Bank says so in plain words — the founder's
@@ -12,7 +12,7 @@ import { coreRequest } from "./coreClient.js";
  * tip line points at the Bank. The desktop shell's faces.js carries
  * the same words and the same shaping — one Bank, two surfaces. */
 
-export const BANK_ROAD = "/api/v1/bank/bitcoin";
+export const BANK_ROAD = "/api/v1/bank/info";
 
 export const BANK_INTRO =
   "The Bank is Macksie's public Bitcoin address. Tips for the free books, music and films here go to this one address, and anyone can check it is the same address everywhere it stands.";

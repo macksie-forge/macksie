@@ -1,11 +1,11 @@
 import { coreRequest } from "./coreClient.js";
 
 /* The member's own phone number, wired to Core's phone roads:
- *   GET    /api/v1/phone         -> { state: "none"|"pending"|"verified",
+ *   GET    /api/v1/accounts/phone -> { state: "none"|"pending"|"verified",
  *                                     last4: string|null }
- *   POST   /api/v1/phone         { number } -> the new state
- *   POST   /api/v1/phone/verify  { code }   -> the new state
- *   DELETE /api/v1/phone         -> the new state
+ *   POST   /api/v1/accounts/phone { number } -> the new state
+ *   POST   /api/v1/accounts/phone/confirm { code } -> the new state
+ *   POST   /api/v1/accounts/phone/remove        -> the new state
  * When no live messaging provider is configured the road refuses;
  * the face shows that as an honest "not switched on yet" state and
  * never pretends a code was sent. Any other refusal keeps the
@@ -13,7 +13,7 @@ import { coreRequest } from "./coreClient.js";
  * shell's faces.js carries the same words — one section, two
  * surfaces. */
 
-export const PHONE_ROAD = "/api/v1/phone";
+export const PHONE_ROAD = "/api/v1/accounts/phone";
 
 export const PHONE_OFF_WORDS =
   "Phone numbers are not switched on yet. Macksie cannot send text messages until a messaging service is connected, so no code can be sent and no number can be proved yet. Nothing is saved when you try.";
@@ -72,9 +72,9 @@ export function addPhone(number) {
 }
 
 export function verifyPhone(code) {
-  return phoneCall("POST", `${PHONE_ROAD}/verify`, { code: String(code || "").trim() });
+  return phoneCall("POST", `${PHONE_ROAD}/confirm`, { code: String(code || "").trim() });
 }
 
 export function removePhone() {
-  return phoneCall("DELETE", PHONE_ROAD, null);
+  return phoneCall("POST", `${PHONE_ROAD}/remove`, {});
 }
