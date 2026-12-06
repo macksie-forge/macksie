@@ -148,7 +148,7 @@ private fun ForgeWorlds(
         reading = ForgeReading.OnTheRoad
         reading = runCatching { repository.forgeWorlds() }.fold(
             onSuccess = { ForgeReading.InHand(it) },
-            onFailure = { ForgeReading.Refused(it.message ?: "The worlds could not be read.") },
+            onFailure = { ForgeReading.Refused(it.message ?: "Your projects could not be loaded. Check your connection and tap Try again.") },
         )
     }
     when (val state = reading) {
@@ -225,7 +225,7 @@ private fun ForgeWorldView(
             )
         }.fold(
             onSuccess = { ForgeReading.InHand(it) },
-            onFailure = { ForgeReading.Refused(it.message ?: "That world could not be read.") },
+            onFailure = { ForgeReading.Refused(it.message ?: "That project could not be loaded. Check your connection and tap Try again.") },
         )
     }
     when (val state = reading) {
@@ -423,7 +423,7 @@ private fun ForgeMomentView(
         reading = ForgeReading.OnTheRoad
         reading = runCatching { repository.forgeMoment(slug, sha) }.fold(
             onSuccess = { ForgeReading.InHand(it) },
-            onFailure = { ForgeReading.Refused(it.message ?: "That moment could not be read.") },
+            onFailure = { ForgeReading.Refused(it.message ?: "That change could not be loaded. Check your connection and tap Try again.") },
         )
     }
     when (val state = reading) {
@@ -476,7 +476,7 @@ private fun ForgeMomentView(
                             diff = runCatching { repository.forgeDiff(slug, sha) }.fold(
                                 onSuccess = { ForgeReading.InHand(it) },
                                 onFailure = {
-                                    ForgeReading.Refused(it.message ?: "That change could not be read.")
+                                    ForgeReading.Refused(it.message ?: "That change could not be loaded. Check your connection and tap Try again.")
                                 },
                             )
                         }
@@ -539,7 +539,7 @@ private fun ForgeTreeView(
         reading = ForgeReading.OnTheRoad
         reading = runCatching { repository.forgeTree(slug, sha, path) }.fold(
             onSuccess = { ForgeReading.InHand(it) },
-            onFailure = { ForgeReading.Refused(it.message ?: "That tree could not be read.") },
+            onFailure = { ForgeReading.Refused(it.message ?: "That file list could not be loaded. Check your connection and tap Try again.") },
         )
     }
     when (val state = reading) {

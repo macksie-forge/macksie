@@ -396,7 +396,7 @@ private fun Catalog(
         reading = runCatching { loadCatalog(repository, source, keeping) }.fold(
             onSuccess = { CatalogReading.InHand(it) },
             onFailure = {
-                CatalogReading.Refused(it.message ?: "Your source could not be read.")
+                CatalogReading.Refused(it.message ?: "Your channel list could not be loaded. Check the address and your connection, then try again.")
             },
         )
     }

@@ -37,7 +37,7 @@ class NotificationsWireTest {
     @Test fun wordsArePlain() {
         assertEquals("NOTIFICATIONS", NotificationsWords.TITLE)
         assertEquals("Your notifications. Only you can see them.", NotificationsWords.INTRO)
-        assertEquals("Nothing stands here yet.", NotificationsWords.EMPTY)
+        assertEquals("You have no notifications yet. New ones will appear here.", NotificationsWords.EMPTY)
     }
 
     @Test fun fakeReadsMarksAndDismisses() = runBlocking {
@@ -142,7 +142,7 @@ class NotificationsWireTest {
         ))
         assertEquals("n-4", n.id)
         assertEquals(NotificationPayload.EMPTY, n.payloadFields())
-        assertEquals("YOUR VIDEO", NotificationsWords.kindLabel(n.kind))
+        assertEquals("COMMENT", NotificationsWords.kindLabel(n.kind))
     }
 
     // --- Run 8: per-kind plain labels. ---
@@ -151,9 +151,9 @@ class NotificationsWireTest {
         assertEquals("REMINDER", NotificationsWords.kindLabel("reminder"))
         assertEquals("MESSAGE", NotificationsWords.kindLabel("talk"))
         assertEquals("ROOM", NotificationsWords.kindLabel("room"))
-        assertEquals("YOUR VIDEO", NotificationsWords.kindLabel("comment"))
-        assertEquals("YOUR VIDEO", NotificationsWords.kindLabel("mark"))
-        assertEquals("YOUR VIDEO", NotificationsWords.kindLabel("like"))
+        assertEquals("COMMENT", NotificationsWords.kindLabel("comment"))
+        assertEquals("MARK", NotificationsWords.kindLabel("mark"))
+        assertEquals("LIKE", NotificationsWords.kindLabel("like"))
         assertEquals("FOLLOWER", NotificationsWords.kindLabel("follow"))
         assertEquals("FRIENDS", NotificationsWords.kindLabel("friend_request"))
         assertEquals("FRIENDS", NotificationsWords.kindLabel("friend_accepted"))

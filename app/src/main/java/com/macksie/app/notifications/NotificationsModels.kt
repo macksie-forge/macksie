@@ -79,7 +79,7 @@ fun MacksieNotification.payloadFields(): NotificationPayload =
 object NotificationsWords {
     const val TITLE = "NOTIFICATIONS"
     const val INTRO = "Your notifications. Only you can see them."
-    const val EMPTY = "Nothing stands here yet."
+    const val EMPTY = "You have no notifications yet. New ones will appear here."
 
     // The short label in words that stands on each inbox row,
     // one per kind (run 8). Kinds the app does not know get the
@@ -87,7 +87,9 @@ object NotificationsWords {
     const val LABEL_REMINDER = "REMINDER"
     const val LABEL_MESSAGE = "MESSAGE"
     const val LABEL_ROOM = "ROOM"
-    const val LABEL_VIDEO = "YOUR VIDEO"
+    const val LABEL_COMMENT = "COMMENT"
+    const val LABEL_MARK = "MARK"
+    const val LABEL_LIKE = "LIKE"
     const val LABEL_FOLLOWER = "FOLLOWER"
     const val LABEL_FRIENDS = "FRIENDS"
     const val LABEL_NOTICE = "NOTICE"
@@ -96,7 +98,9 @@ object NotificationsWords {
         "reminder" -> LABEL_REMINDER
         "talk" -> LABEL_MESSAGE
         "room" -> LABEL_ROOM
-        "comment", "mark", "like" -> LABEL_VIDEO
+        "comment" -> LABEL_COMMENT
+        "mark" -> LABEL_MARK
+        "like" -> LABEL_LIKE
         "follow" -> LABEL_FOLLOWER
         "friend_request", "friend_accepted" -> LABEL_FRIENDS
         else -> LABEL_NOTICE

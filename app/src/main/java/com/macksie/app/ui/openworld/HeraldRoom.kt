@@ -641,7 +641,7 @@ private fun SoapboxSection(
                             when {
                                 column.status == "public" -> "Standing in the column."
                                 column.status == "rejected" ->
-                                    "Refused by ${column.rejectedBy ?: "the Table"}."
+                                    "Not accepted by ${column.rejectedBy ?: "the Table"} — the Table is the group of members who review posts here."
                                 column.wasPublic -> "Held — the Round Table is looking."
                                 else -> "Held — waiting for the Table to place it."
                             },

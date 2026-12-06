@@ -225,7 +225,7 @@ private fun LibraryRoom(repository: EntranceRepository) {
         reading = Reading.OnTheRoad
         reading = runCatching { repository.library() }.fold(
             onSuccess = { Reading.InHand(it) },
-            onFailure = { Reading.Refused(it.message ?: "The shelf could not be read.") },
+            onFailure = { Reading.Refused(it.message ?: "This list could not be loaded. Check your connection and tap Try again.") },
         )
     }
     val context = LocalContext.current
@@ -312,7 +312,7 @@ private fun CharterRoom() {
                 String(bytes, Charsets.UTF_8)
             }.fold(
                 onSuccess = { Reading.InHand(it) },
-                onFailure = { Reading.Refused(it.message ?: "The stone could not be read.") },
+                onFailure = { Reading.Refused(it.message ?: "This page could not be loaded. Check your connection and tap Try again.") },
             )
         }
     }
@@ -360,7 +360,7 @@ private fun BankRoom(repository: EntranceRepository, splitRepository: SplitRepos
         reading = Reading.OnTheRoad
         reading = runCatching { repository.bank() }.fold(
             onSuccess = { Reading.InHand(it) },
-            onFailure = { Reading.Refused(it.message ?: "The stone could not be watched.") },
+            onFailure = { Reading.Refused(it.message ?: "This video could not be loaded. Check your connection and tap Try again.") },
         )
     }
     LaunchedEffect(splitAttempt) {
@@ -371,7 +371,7 @@ private fun BankRoom(repository: EntranceRepository, splitRepository: SplitRepos
             )).split()
         }.fold(
             onSuccess = { Reading.InHand(it) },
-            onFailure = { Reading.Refused(it.message ?: "The Split could not be read.") },
+            onFailure = { Reading.Refused(it.message ?: "This page could not be loaded. Check your connection and tap Try again.") },
         )
     }
     when (val state = reading) {
@@ -656,7 +656,7 @@ private fun BoardsRoom(
         reading = Reading.OnTheRoad
         reading = runCatching { repository.boards() }.fold(
             onSuccess = { Reading.InHand(it) },
-            onFailure = { Reading.Refused(it.message ?: "The shelf could not be read.") },
+            onFailure = { Reading.Refused(it.message ?: "This list could not be loaded. Check your connection and tap Try again.") },
         )
     }
     val boardId = openBoardId
@@ -734,7 +734,7 @@ private fun BoardPostsView(
         reading = Reading.OnTheRoad
         reading = runCatching { repository.boardPosts(boardId) }.fold(
             onSuccess = { Reading.InHand(it) },
-            onFailure = { Reading.Refused(it.message ?: "That board could not be read.") },
+            onFailure = { Reading.Refused(it.message ?: "That board could not be loaded. Check your connection and tap Try again.") },
         )
     }
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -778,7 +778,7 @@ private fun PostsRoom(
         reading = Reading.OnTheRoad
         reading = runCatching { load() }.fold(
             onSuccess = { Reading.InHand(it) },
-            onFailure = { Reading.Refused(it.message ?: "The wall could not be read.") },
+            onFailure = { Reading.Refused(it.message ?: "The wall could not be loaded. Check your connection and tap Try again.") },
         )
     }
     when (val state = reading) {
