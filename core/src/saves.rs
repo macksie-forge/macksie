@@ -1530,4 +1530,140 @@ mod tests {
             "a refused change leaves the file exactly as it stood"
         );
     }
+    /// Coordinator lab proof, run #15: a save written into one
+    /// node's Cemu folder travels the sync wire (a JSON
+    /// round-trip of the slice, exactly what the pull carries)
+    /// and lands byte-identical in a second node's Cemu folder;
+    /// a two-sided conflict converges on the newest save with
+    /// the loser kept as a restorable backup. Only the save
+    /// folder ever lands on the other node — no account or
+    /// console files appear in its mlc01.
+    #[test]
+    fn lab_proof_save_travels_between_two_nodes_and_conflict_keeps_backup() {
+        use std::collections::BTreeMap;
+
+        fn set_mtime(path: &Path, epoch: u64) {
+            let ok = std::process::Command::new("touch")
+                .arg("-d")
+                .arg(format!("@{epoch}"))
+                .arg(path)
+                .status()
+                .expect("touch runs")
+                .success();
+            assert!(ok, "touch sets the mtime");
+        }
+
+        fn write_save(folder: &Path, files: &[(&str, &[u8])], mtime: u64) {
+            for (name, bytes) in files {
+                let path = folder.join(name);
+                std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
+                std::fs::write(&path, bytes).expect("write save file");
+                set_mtime(&path, mtime);
+            }
+        }
+
+        fn read_save(folder: &Path) -> BTreeMap<String, Vec<u8>> {
+            let mut out = BTreeMap::new();
+            let mut stack = vec![folder.to_path_buf()];
+            while let Some(dir) = stack.pop() {
+                for entry in std::fs::read_dir(&dir).expect("read dir") {
+                    let entry = entry.expect("entry");
+                    let path = entry.path();
+                    if path.is_dir() {
+                        stack.push(path);
+                    } else {
+                        let rel = path
+                            .strip_prefix(folder)
+                            .expect("relative")
+                            .to_string_lossy()
+                            .replace('\\', "/");
+                        out.insert(rel, std::fs::read(&path).expect("read file"));
+                    }
+                }
+            }
+            out
+        }
+
+        let dir_a = tempdir().expect("tempdir a");
+        let dir_b = tempdir().expect("tempdir b");
+        let a = store(dir_a.path(), "node-a");
+        let b = store(dir_b.path(), "node-b");
+        let cemu_a = fake_cemu(dir_a.path());
+        let cemu_b = fake_cemu(dir_b.path());
+        a.set_cemu_data_dir_override(Some(cemu_a.clone()));
+        b.set_cemu_data_dir_override(Some(cemu_b.clone()));
+        let folder_a = disk_folder(&cemu_a);
+        let folder_b = disk_folder(&cemu_b);
+        let identity = "lab.macksie.local";
+
+        // Leg 1: progress made on node A arrives on node B,
+        // byte-identical, through the wire shape.
+        let v1: &[(&str, &[u8])] = &[
+            ("user/80000001/userdata.dat", b"progress-v1"),
+            ("user/common/common.dat", b"common-v1"),
+        ];
+        write_save(&folder_a, v1, 1_700_000_000);
+        assert!(a.reconcile_import("lab").expect("import a"));
+        let slice = a.slice_for_owner("lab", 0).expect("slice a");
+        let wire = serde_json::to_string(&slice).expect("slice to wire");
+        let received: SavesSlice = serde_json::from_str(&wire).expect("slice from wire");
+        b.merge_slice(received, identity).expect("merge into b");
+        assert!(b.export_to_disk("lab").expect("export b") || true);
+        let on_b = read_save(&folder_b);
+        assert_eq!(on_b.len(), 2, "only the save files land on node b");
+        for (name, bytes) in v1 {
+            assert_eq!(
+                sha256_hex(&on_b[*name]),
+                sha256_hex(bytes),
+                "byte-identical after travel: {name}"
+            );
+        }
+        // Nothing but the save folder stands in node B's mlc01:
+        // no otp.bin, no seeprom.bin, no account files.
+        assert!(!cemu_b.join("mlc01/act").exists());
+        assert!(!cemu_b.join("otp.bin").exists());
+        assert!(!cemu_b.join("seeprom.bin").exists());
+
+        // Leg 2: both nodes play apart. Node A's newer progress
+        // (future mtime, so its stamp is strictly the newest)
+        // wins on both machines; node B's overwritten save is
+        // kept as a backup and restores whole.
+        let now = now_unix();
+        let v2a: &[(&str, &[u8])] = &[("user/80000001/userdata.dat", b"progress-A2")];
+        let v2b: &[(&str, &[u8])] = &[("user/80000001/userdata.dat", b"progress-B2")];
+        write_save(&folder_a, v2a, now + 7200);
+        write_save(&folder_b, v2b, 1_700_000_100);
+        assert!(a.reconcile_import("lab").expect("import a2"));
+        assert!(b.reconcile_import("lab").expect("import b2"));
+
+        let slice_b = b.slice_for_owner("lab", 0).expect("slice b");
+        a.merge_slice(slice_b, identity).expect("merge b into a");
+        let slice_a = a.slice_for_owner("lab", 0).expect("slice a2");
+        b.merge_slice(slice_a, identity).expect("merge a into b");
+        let _ = a.export_to_disk("lab").expect("export a2");
+        let _ = b.export_to_disk("lab").expect("export b2");
+
+        assert_eq!(
+            read_save(&folder_a)["user/80000001/userdata.dat"],
+            b"progress-A2",
+            "node a keeps the newest"
+        );
+        assert_eq!(
+            read_save(&folder_b)["user/80000001/userdata.dat"],
+            b"progress-A2",
+            "node b converges on the newest"
+        );
+
+        let backups = b.list_backups("lab", GAME).expect("backups b");
+        let loser: Vec<&SaveBackupInfo> =
+            backups.iter().filter(|info| info.origin_device == "node-b").collect();
+        assert_eq!(loser.len(), 1, "node b's overwritten save is kept exactly once");
+        let status = b.restore_backup("lab", GAME, &loser[0].id).expect("restore");
+        assert!(status.has_save);
+        assert_eq!(
+            read_save(&folder_b)["user/80000001/userdata.dat"],
+            b"progress-B2",
+            "the backup restores node b's own progress whole"
+        );
+    }
 }
