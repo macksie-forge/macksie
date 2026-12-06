@@ -258,8 +258,8 @@ class FakeMailRepository : MailRepository {
     private var nextSentUid = 101L
 
     override suspend fun inbox(folder: String): MailInbox = when (folder) {
-        "Sent" -> MailInbox(mailSet = true, address = "knight@macksie.com", letters = sentSummaries.toList(), folder = "Sent")
-        else -> MailInbox(mailSet = true, address = "knight@macksie.com", letters = summaries, folder = "INBOX")
+        "Sent" -> MailInbox(mailSet = true, address = "maxwell@macksie.com", letters = sentSummaries.toList(), folder = "Sent")
+        else -> MailInbox(mailSet = true, address = "maxwell@macksie.com", letters = summaries, folder = "INBOX")
     }
 
     override suspend fun letter(uid: Long, folder: String): MailLetter {
@@ -279,7 +279,7 @@ class FakeMailRepository : MailRepository {
             ?: throw NoSuchElementException("No letter stands under that number.")
         return MailLetter(
             from = summary.from,
-            to = "knight@macksie.com",
+            to = "maxwell@macksie.com",
             subject = summary.subject,
             dateUnix = summary.dateUnix,
             text = "Good morrow.\n\nThese are the standing-in words of a letter not yet written. When the mail is tied to your name, the real ones will be read here.",
@@ -292,7 +292,7 @@ class FakeMailRepository : MailRepository {
         val uid = nextSentUid++
         sentSummaries.add(
             0,
-            MailSummary(uid, "knight@macksie.com", subject, 1_795_867_200, true, false),
+            MailSummary(uid, "maxwell@macksie.com", subject, 1_795_867_200, true, false),
         )
         sentBodies[uid] = body
     }

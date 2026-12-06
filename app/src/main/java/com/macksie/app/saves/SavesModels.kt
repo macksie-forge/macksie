@@ -70,7 +70,8 @@ object SavesWords {
     const val TITLE = "Game saves"
     const val INTRO =
         "Games wired for save sync keep your progress the same on all your own computers and your phone. " +
-            "Play on any of them; the newest progress wins, and the progress it replaces is kept for you below."
+            "Play on any of them; the newest progress wins, and the progress it replaces is kept for you below." +
+            "Save sync runs under your personal account, maxwell: your saves start syncing after you activate maxwell on this device. Knight is a public account and does not carry your saves."
     const val SYNC_NOW = "Sync now"
     const val BACKUPS_HEADING = "Older saves kept for you"
     const val RESTORE_BUTTON = "Put this save back"

@@ -119,6 +119,9 @@ class SavesWireTest {
     fun specWordsStand() {
         assertEquals("Game saves", SavesWords.TITLE)
         assertTrue(SavesWords.INTRO.contains("the newest progress wins"))
+        assertTrue(SavesWords.INTRO.contains("personal account, maxwell"))
+        assertTrue(SavesWords.INTRO.contains("activate maxwell"))
+        assertTrue(SavesWords.INTRO.contains("Knight is a public account"))
         assertEquals("Older saves kept for you", SavesWords.BACKUPS_HEADING)
         assertTrue(SavesWords.RESTORE_CONFIRM.contains("kept as a backup first"))
         assertEquals("That save is now your current progress.", SavesWords.RESTORED)
