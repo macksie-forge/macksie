@@ -1,4 +1,7 @@
 package com.macksie.app.ui.planner
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.app.DatePickerDialog
@@ -169,7 +172,7 @@ fun PlannerScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Button(onClick = {
+        MacksieButton(onClick = {
             if (open != null) { open = null; reload() } else onBack()
         }) { Text(if (open != null) "← MY LISTS" else "← THE CENTRE") }
         Spacer(Modifier.height(16.dp))
@@ -192,7 +195,7 @@ fun PlannerScreen(onBack: () -> Unit) {
             } else {
                 standing.forEach { list ->
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Button(
+                        MacksieButton(
                             onClick = {
                                 scope.launch {
                                     runCatching { repo.detail(list.id) }.fold(
@@ -222,19 +225,19 @@ fun PlannerScreen(onBack: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Row {
-                Button(onClick = { newKind = "list" }) {
+                MacksieButton(onClick = { newKind = "list" }) {
                     Text(if (newKind == "list") "▸ A LIST" else "A LIST")
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { newKind = "habits" }) {
+                MacksieButton(onClick = { newKind = "habits" }) {
                     Text(if (newKind == "habits") "▸ A HABITS LIST" else "A HABITS LIST")
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Button(
+            MacksieButton(
                 onClick = {
                     val name = newName.trim()
-                    if (name.isEmpty()) return@Button
+                    if (name.isEmpty()) return@MacksieButton
                     scope.launch {
                         runCatching { repo.createList(name, newKind) }.fold(
                             onSuccess = { newName = ""; note = "Made. ${it.name} stands." },
@@ -342,7 +345,7 @@ private fun PlannerListFace(
         )
         if (Build.VERSION.SDK_INT >= 33 && !permissionGranted) {
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }) { Text(PlannerWords.NOTIFICATIONS_ALLOW) }
         }
@@ -353,7 +356,7 @@ private fun PlannerListFace(
             PlannerWords.missedKnocksWords(missedKnocks.count, missedKnocks.lastWords),
             style = MaterialTheme.typography.bodySmall, color = GoldBright,
         )
-        TextButton(onClick = {
+        MacksieTextButton(onClick = {
             PlannerAlarmScheduler.clearMissedKnocks(context)
             missedSeen++
         }) { Text("OK") }
@@ -376,11 +379,11 @@ private fun PlannerListFace(
     }
 
     Row {
-        Button(onClick = { showCalendar = false }) {
+        MacksieButton(onClick = { showCalendar = false }) {
             Text(if (!showCalendar) "▸ LIST" else "LIST")
         }
         Spacer(Modifier.width(8.dp))
-        Button(onClick = { showCalendar = true }) {
+        MacksieButton(onClick = { showCalendar = true }) {
             Text(if (showCalendar) "▸ CALENDAR" else "CALENDAR")
         }
     }
@@ -427,14 +430,14 @@ private fun PlannerListFace(
         Text("Due day", style = MaterialTheme.typography.bodySmall, color = GoldPale)
         Row {
             DueChoice.entries.forEach { choice ->
-                OutlinedButton(onClick = { due = choice; duePicked = null }) {
+                MacksieSecondaryButton(onClick = { due = choice; duePicked = null }) {
                     Text(if (due == choice) "▸ ${choice.label}" else choice.label)
                 }
                 Spacer(Modifier.width(6.dp))
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = {
+        MacksieSecondaryButton(onClick = {
             pickDayAndTime(context, 20, 0) { duePicked = it }
         }) { Text("PICK A DAY AND TIME") }
         duePicked?.let {
@@ -445,7 +448,7 @@ private fun PlannerListFace(
         Text("Repeat", style = MaterialTheme.typography.bodySmall, color = GoldPale)
         Row {
             RepeatChoice.entries.forEach { choice ->
-                OutlinedButton(onClick = { repeat = choice }) {
+                MacksieSecondaryButton(onClick = { repeat = choice }) {
                     Text(if (repeat == choice) "▸ ${choice.label}" else choice.label)
                 }
                 Spacer(Modifier.width(6.dp))
@@ -469,14 +472,14 @@ private fun PlannerListFace(
     Text("Remind me", style = MaterialTheme.typography.bodySmall, color = GoldPale)
     Row {
         RemindChoice.entries.forEach { choice ->
-            OutlinedButton(onClick = { remind = choice; remindPicked = null }) {
+            MacksieSecondaryButton(onClick = { remind = choice; remindPicked = null }) {
                 Text(if (remind == choice) "▸ ${choice.label}" else choice.label)
             }
             Spacer(Modifier.width(6.dp))
         }
     }
     Spacer(Modifier.height(8.dp))
-    OutlinedButton(onClick = {
+    MacksieSecondaryButton(onClick = {
         val nowTime = LocalTime.now()
         pickDayAndTime(context, nowTime.hour, nowTime.minute) { remindPicked = it }
     }) { Text("PICK A DAY AND TIME") }
@@ -485,10 +488,10 @@ private fun PlannerListFace(
         Text("Remind: ${PlannerWords.pickedWords(it)}.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
     }
     Spacer(Modifier.height(8.dp))
-    Button(
+    MacksieButton(
         onClick = {
             val text = words.trim()
-            if (text.isEmpty()) return@Button
+            if (text.isEmpty()) return@MacksieButton
             val remindAt = remindPicked ?: remind.at()
             scope.launch {
                 runCatching {
@@ -524,9 +527,9 @@ private fun PlannerListFace(
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
-    Button(onClick = {
+    MacksieButton(onClick = {
         val name = renameText.trim()
-        if (name.isEmpty()) return@Button
+        if (name.isEmpty()) return@MacksieButton
         scope.launch {
             runCatching { repo.renameList(list.id, name) }.fold(
                 onSuccess = { onNote("Renamed. ${it.name} stands.") },
@@ -538,12 +541,12 @@ private fun PlannerListFace(
     var removeAsk by remember(list.id) { mutableStateOf(false) }
     Spacer(Modifier.height(12.dp))
     if (!removeAsk) {
-        OutlinedButton(onClick = { removeAsk = true }) { Text("REMOVE THIS LIST") }
+        MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("REMOVE THIS LIST") }
     } else {
         Text("Remove this list and all its items? This cannot be undone.", style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         Spacer(Modifier.height(8.dp))
         Row {
-            Button(onClick = {
+            MacksieButton(onClick = {
                 scope.launch {
                     runCatching { repo.removeList(list.id) }.fold(
                         onSuccess = { onGone() },
@@ -552,7 +555,7 @@ private fun PlannerListFace(
                 }
             }) { Text("YES, REMOVE IT") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+            MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
         }
     }
 }
@@ -586,7 +589,7 @@ private fun PlainItemRow(
         Spacer(Modifier.height(6.dp))
         Row {
             if (!item.done) {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { repo.markDone(item.id) }.fold(
                             onSuccess = { answer ->
@@ -606,7 +609,7 @@ private fun PlainItemRow(
                     }
                 }) { Text("DONE") }
             } else {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { repo.markUndone(item.id) }.fold(
                             onSuccess = { onNote("Not done. ${item.words} stands open again.") },
@@ -617,17 +620,17 @@ private fun PlainItemRow(
                 }) { Text("UNDO") }
             }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onEdit) { Text("EDIT") }
+            MacksieSecondaryButton(onClick = onEdit) { Text("EDIT") }
             Spacer(Modifier.width(8.dp))
             if (!removeAsk) {
-                OutlinedButton(onClick = { removeAsk = true }) { Text("REMOVE") }
+                MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("REMOVE") }
             }
         }
         if (removeAsk) {
             Spacer(Modifier.height(6.dp))
             Text("Remove this item? This cannot be undone.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
             Row {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { repo.removeItem(item.id) }.fold(
                             onSuccess = { onNote("Removed. ${item.words} is gone.") },
@@ -637,7 +640,7 @@ private fun PlainItemRow(
                     }
                 }) { Text("YES, REMOVE IT") }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+                MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
             }
         }
     }
@@ -678,7 +681,7 @@ private fun HabitRow(
         Spacer(Modifier.height(6.dp))
         Row {
             if (!doneToday) {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { repo.markDone(item.id) }.fold(
                             onSuccess = { onNote("Done today. ${item.words} is lit for today.") },
@@ -690,7 +693,7 @@ private fun HabitRow(
             } else {
                 Text("Done today.", style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { repo.markUndone(item.id) }.fold(
                             onSuccess = { onNote("Not done today. ${item.words} stands open again.") },
@@ -701,17 +704,17 @@ private fun HabitRow(
                 }) { Text("UNDO") }
             }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onEdit) { Text("EDIT") }
+            MacksieSecondaryButton(onClick = onEdit) { Text("EDIT") }
             Spacer(Modifier.width(8.dp))
             if (!removeAsk) {
-                OutlinedButton(onClick = { removeAsk = true }) { Text("REMOVE") }
+                MacksieSecondaryButton(onClick = { removeAsk = true }) { Text("REMOVE") }
             }
         }
         if (removeAsk) {
             Spacer(Modifier.height(6.dp))
             Text("Remove this habit? This cannot be undone.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
             Row {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { repo.removeItem(item.id) }.fold(
                             onSuccess = { onNote("Removed. ${item.words} is gone.") },
@@ -721,7 +724,7 @@ private fun HabitRow(
                     }
                 }) { Text("YES, REMOVE IT") }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
+                MacksieSecondaryButton(onClick = { removeAsk = false }) { Text("NO, KEEP IT") }
             }
         }
     }
@@ -738,7 +741,7 @@ private val WEEKDAY_LABELS: List<Pair<String, Int>> = listOf(
 private fun WeekdayChips(selected: Set<Int>, onToggle: (Int) -> Unit) {
     Row {
         WEEKDAY_LABELS.forEach { (label, day) ->
-            OutlinedButton(onClick = { onToggle(day) }) {
+            MacksieSecondaryButton(onClick = { onToggle(day) }) {
                 Text(if (day in selected) "▸ $label" else label)
             }
             Spacer(Modifier.width(4.dp))
@@ -821,7 +824,7 @@ private fun ItemEditPanel(
             Text("Due day", style = MaterialTheme.typography.bodySmall, color = GoldPale)
             Row {
                 DueChoice.entries.forEach { choice ->
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         due = choice
                         if (choice == DueChoice.NONE) { duePicked = null; dueCleared = true }
                         else dueCleared = false
@@ -830,7 +833,7 @@ private fun ItemEditPanel(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 pickDayAndTime(context, 20, 0) { duePicked = it; dueCleared = false }
             }) { Text("PICK A DAY AND TIME") }
             duePicked?.let {
@@ -841,7 +844,7 @@ private fun ItemEditPanel(
             Text("Repeat", style = MaterialTheme.typography.bodySmall, color = GoldPale)
             Row {
                 RepeatChoice.entries.forEach { choice ->
-                    OutlinedButton(onClick = { repeat = choice }) {
+                    MacksieSecondaryButton(onClick = { repeat = choice }) {
                         Text(if (repeat == choice) "▸ ${choice.label}" else choice.label)
                     }
                     Spacer(Modifier.width(6.dp))
@@ -864,7 +867,7 @@ private fun ItemEditPanel(
         Text("Remind me", style = MaterialTheme.typography.bodySmall, color = GoldPale)
         Row {
             RemindChoice.entries.forEach { choice ->
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     remind = choice
                     if (choice == RemindChoice.NONE) { remindPicked = null; remindCleared = true }
                     else remindCleared = false
@@ -873,7 +876,7 @@ private fun ItemEditPanel(
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = {
+        MacksieSecondaryButton(onClick = {
             val nowTime = LocalTime.now()
             pickDayAndTime(context, nowTime.hour, nowTime.minute) {
                 remindPicked = it; remindCleared = false
@@ -885,9 +888,9 @@ private fun ItemEditPanel(
         }
         Spacer(Modifier.height(8.dp))
         Row {
-            Button(onClick = {
+            MacksieButton(onClick = {
                 val text = words.trim()
-                if (text.isEmpty()) return@Button
+                if (text.isEmpty()) return@MacksieButton
                 val edit = PlannerItemEdit(
                     words = text,
                     dueAt = when {
@@ -925,7 +928,7 @@ private fun ItemEditPanel(
                 }
             }) { Text("SAVE") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onClose) { Text("NEVER MIND") }
+            MacksieSecondaryButton(onClick = onClose) { Text("NEVER MIND") }
         }
     }
 }
@@ -949,11 +952,11 @@ private fun PlannerCalendarFace(
     val monthLabel = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.US))
 
     Row {
-        OutlinedButton(onClick = { month = month.minusMonths(1) }) { Text("← EARLIER") }
+        MacksieSecondaryButton(onClick = { month = month.minusMonths(1) }) { Text("← EARLIER") }
         Spacer(Modifier.width(8.dp))
         Text(monthLabel, style = MaterialTheme.typography.titleMedium, color = GoldPale)
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(onClick = { month = month.plusMonths(1) }) { Text("LATER →") }
+        MacksieSecondaryButton(onClick = { month = month.plusMonths(1) }) { Text("LATER →") }
     }
     Spacer(Modifier.height(6.dp))
     Text(
@@ -970,9 +973,9 @@ private fun PlannerCalendarFace(
                     if (cell.isHabitPatternDay) append(" ◦")
                 }
                 if (selectedDay == cell.date) {
-                    Button(onClick = { selectedDay = cell.date }) { Text(label) }
+                    MacksieButton(onClick = { selectedDay = cell.date }) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { selectedDay = cell.date }) { Text(label) }
+                    MacksieSecondaryButton(onClick = { selectedDay = cell.date }) { Text(label) }
                 }
                 Spacer(Modifier.width(4.dp))
             }
@@ -992,7 +995,7 @@ private fun PlannerCalendarFace(
         } else {
             agenda.forEach { item ->
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    MacksieButton(
                         onClick = { onEdit(item) },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(item.words) }

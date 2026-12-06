@@ -1,4 +1,6 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,7 @@ private fun ShowcaseWall(
             )
             Text(state.reason, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { attempt++ }) { Text("↻ Try again") }
+            MacksieButton(onClick = { attempt++ }) { Text("↻ Try again") }
         }
         is WallReading.InHand -> PostList(
             posts = state.posts,
@@ -168,7 +170,7 @@ fun IvyRoom(
     Column(modifier = Modifier.fillMaxSize()) {
         // The feed: the Ivy's moving pictures as a vertical river —
         // Following first, then Latest, newest first, no algorithm.
-        Button(
+        MacksieButton(
             onClick = { atFeed = true },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("▶ THE IVY FEED — clips from your people") }
@@ -186,7 +188,7 @@ fun IvyRoom(
         // stood: the name dimmed, the resting line, and a TAKE
         // that opens the Wall at the channels kit.
         if (channelsInstalled) {
-            Button(
+            MacksieButton(
                 onClick = { atChannels = true },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("❧ CHANNELS — your own television") }
@@ -210,9 +212,9 @@ fun IvyRoom(
             for (choice in classes) {
                 val label = choice ?: "ALL"
                 if (stoneClass == choice) {
-                    Button(onClick = { stoneClass = choice }) { Text(label) }
+                    MacksieButton(onClick = { stoneClass = choice }) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { stoneClass = choice }) { Text(label) }
+                    MacksieSecondaryButton(onClick = { stoneClass = choice }) { Text(label) }
                 }
             }
         }
@@ -231,7 +233,7 @@ fun IvyRoom(
                 )
                 Text(state.reason, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { attempt++ }) { Text("↻ Try again") }
+                MacksieButton(onClick = { attempt++ }) { Text("↻ Try again") }
             }
             is WallReading.InHand -> PostList(
                 posts = state.posts.filter {

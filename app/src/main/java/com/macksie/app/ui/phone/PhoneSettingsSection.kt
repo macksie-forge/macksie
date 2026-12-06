@@ -1,4 +1,5 @@
 package com.macksie.app.ui.phone
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -130,7 +131,7 @@ fun PhoneSettingsSection(repository: PhoneRepository, modifier: Modifier = Modif
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = {
+                MacksieButton(onClick = {
                     if (number.isBlank()) {
                         numberError = PhoneWords.EMPTY_NUMBER
                     } else {
@@ -148,7 +149,7 @@ fun PhoneSettingsSection(repository: PhoneRepository, modifier: Modifier = Modif
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         if (code.isBlank()) {
                             codeError = PhoneWords.EMPTY_CODE
                         } else {

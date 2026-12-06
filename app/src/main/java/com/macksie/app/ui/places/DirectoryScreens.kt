@@ -1,4 +1,7 @@
 package com.macksie.app.ui.places
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -136,7 +139,7 @@ fun DirectoryListScreen(
             Spacer(Modifier.height(12.dp))
             Text(closed!!, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onBack) { Text("BACK TO THE PLACE") }
+            MacksieButton(onClick = onBack) { Text("BACK TO THE PLACE") }
         }
         return
     }
@@ -176,7 +179,7 @@ fun DirectoryListScreen(
         )
         Spacer(Modifier.height(8.dp))
         Row {
-            Button(
+            MacksieButton(
                 onClick = {
                     searching = searchDraft.trim().ifBlank { null }
                     loadFirst()
@@ -184,7 +187,7 @@ fun DirectoryListScreen(
             ) { Text("SEARCH") }
             if (searching != null) {
                 Spacer(Modifier.padding(4.dp))
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = {
                         searching = null
                         searchDraft = ""
@@ -196,18 +199,18 @@ fun DirectoryListScreen(
         Spacer(Modifier.height(8.dp))
         Row {
             if (discussed) {
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = {
                         discussed = false
                         loadFirst()
                     },
                 ) { Text("NAME ORDER") }
                 Spacer(Modifier.padding(4.dp))
-                Button(onClick = {}) { Text("NEWEST DISCUSSION") }
+                MacksieButton(onClick = {}) { Text("NEWEST DISCUSSION") }
             } else {
-                Button(onClick = {}) { Text("NAME ORDER") }
+                MacksieButton(onClick = {}) { Text("NAME ORDER") }
                 Spacer(Modifier.padding(4.dp))
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = {
                         discussed = true
                         loadFirst()
@@ -275,13 +278,13 @@ fun DirectoryListScreen(
             }
             if (standing != null && businesses.size < standing.count) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { loadMore() }) {
+                MacksieSecondaryButton(onClick = { loadMore() }) {
                     Text("SHOW MORE BUSINESSES")
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onBack) { Text("BACK TO THE PLACE") }
+        MacksieButton(onClick = onBack) { Text("BACK TO THE PLACE") }
     }
 }
 
@@ -359,7 +362,7 @@ fun BusinessScreen(
             Spacer(Modifier.height(12.dp))
             Text(closed!!, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onBack) { Text("BACK TO THE BUSINESSES") }
+            MacksieButton(onClick = onBack) { Text("BACK TO THE BUSINESSES") }
         }
         return
     }
@@ -478,7 +481,7 @@ fun BusinessScreen(
                         }
                         if (comment.collapsed && comment.body != null && comment.postId !in expanded) {
                             Spacer(Modifier.height(4.dp))
-                            TextButton(onClick = { expanded = expanded + comment.postId }) {
+                            MacksieTextButton(onClick = { expanded = expanded + comment.postId }) {
                                 Text("READ THE WORDS")
                             }
                         }
@@ -507,9 +510,9 @@ fun BusinessScreen(
                         }
                         if (comment.state != "removed" && comment.state != "quarantined") {
                             Spacer(Modifier.height(4.dp))
-                            TextButton(
+                            MacksieTextButton(
                                 onClick = {
-                                    if (busy) return@TextButton
+                                    if (busy) return@MacksieTextButton
                                     busy = true
                                     scope.launch {
                                         runCatching {
@@ -530,7 +533,7 @@ fun BusinessScreen(
             }
             if (standingThread.comments.size < standingThread.count) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { loadMoreThread() }) {
+                MacksieSecondaryButton(onClick = { loadMoreThread() }) {
                     Text("SHOW MORE COMMENTS")
                 }
             }
@@ -556,10 +559,10 @@ fun BusinessScreen(
             )
         }
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 val text = draft.trim()
-                if (text.isEmpty() || busy) return@Button
+                if (text.isEmpty() || busy) return@MacksieButton
                 busy = true
                 scope.launch {
                     runCatching { directoryRepository.postComment(bizId, text, correction) }
@@ -578,6 +581,6 @@ fun BusinessScreen(
             },
         ) { Text("POST") }
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onBack) { Text("BACK TO THE BUSINESSES") }
+        MacksieButton(onClick = onBack) { Text("BACK TO THE BUSINESSES") }
     }
 }

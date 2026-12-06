@@ -1,4 +1,6 @@
 package com.macksie.app.ui.player
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.view.ViewGroup
 import androidx.compose.foundation.background
@@ -96,14 +98,14 @@ fun PlayerDock(host: PlayerHost, modifier: Modifier = Modifier) {
                     }
                 }
                 if (now.kind != PlayerHost.Kind.AUDIO) {
-                    OutlinedButton(onClick = { open = !open }) {
+                    MacksieSecondaryButton(onClick = { open = !open }) {
                         Text(if (open) "Hide" else "Watch")
                     }
                 }
-                Button(onClick = { host.toggle() }) {
+                MacksieButton(onClick = { host.toggle() }) {
                     Text(if (state.playing) "❚❚ Pause" else "▶ Play")
                 }
-                OutlinedButton(onClick = { host.stop() }) {
+                MacksieSecondaryButton(onClick = { host.stop() }) {
                     Text("■ Stop")
                 }
             }

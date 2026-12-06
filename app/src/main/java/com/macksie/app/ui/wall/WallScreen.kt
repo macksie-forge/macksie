@@ -1,4 +1,6 @@
 package com.macksie.app.ui.wall
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,7 +86,7 @@ fun WallScreen(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+        MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
 
         val stopped = refusal
         if (stopped != null) {
@@ -216,9 +218,9 @@ private fun KitCard(
         Text(kit.label.uninstall, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(12.dp))
         if (installed) {
-            Button(onClick = onRemove) { Text("REMOVE") }
+            MacksieButton(onClick = onRemove) { Text("REMOVE") }
         } else {
-            Button(onClick = onTake) { Text("TAKE") }
+            MacksieButton(onClick = onTake) { Text("TAKE") }
         }
     }
 }
@@ -243,5 +245,5 @@ fun WallShelfDoor(
     Spacer(Modifier.height(4.dp))
     Text(shelfLine, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
     Spacer(Modifier.height(8.dp))
-    Button(onClick = onTake) { Text("TAKE") }
+    MacksieButton(onClick = onTake) { Text("TAKE") }
 }

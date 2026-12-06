@@ -1,4 +1,6 @@
 package com.macksie.app.ui.comments
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,7 +65,7 @@ fun ThreadCommentsPanel(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = {
+        MacksieSecondaryButton(onClick = {
             open = !open
             if (open && comments == null) load()
         }) { Text(if (open) "HIDE COMMENTS" else "COMMENTS") }
@@ -88,7 +90,7 @@ fun ThreadCommentsPanel(
                 Spacer(Modifier.height(6.dp))
                 ThreadCommentRow(comment)
                 Row {
-                    Button(
+                    MacksieButton(
                         enabled = !busy,
                         onClick = {
                             busy = true
@@ -105,7 +107,7 @@ fun ThreadCommentsPanel(
                         },
                     ) { Text(ThreadCommentRoads.RELEASE_WORDS.uppercase()) }
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(
+                    MacksieSecondaryButton(
                         enabled = !busy,
                         onClick = {
                             busy = true
@@ -138,12 +140,12 @@ fun ThreadCommentsPanel(
             Text(spoken, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(6.dp))
-        Button(
+        MacksieButton(
             enabled = !busy,
             onClick = {
                 if (draft.isBlank()) {
                     note = ThreadCommentRoads.EMPTY_REFUSAL
-                    return@Button
+                    return@MacksieButton
                 }
                 busy = true
                 scope.launch {

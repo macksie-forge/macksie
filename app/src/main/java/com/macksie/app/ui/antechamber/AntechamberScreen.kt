@@ -1,4 +1,5 @@
 package com.macksie.app.ui.antechamber
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -234,7 +235,7 @@ private fun SeedStep(
             color = VioletPale,
         )
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = { onAnswer(answer) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),

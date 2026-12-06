@@ -1,4 +1,7 @@
 package com.macksie.app.ui.meetings
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.app.Activity
@@ -168,7 +171,7 @@ private fun MeetingsDoors(
         }
     }
     Spacer(Modifier.height(6.dp))
-    Button(onClick = onCreate) { Text("NEW ROOM") }
+    MacksieButton(onClick = onCreate) { Text("NEW ROOM") }
 }
 
 /** One door, as a line: the room's name, its host, and the door
@@ -255,10 +258,10 @@ private fun MeetingCreate(
         style = MaterialTheme.typography.bodySmall, color = VioletPale,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { choosePlacement("hearth") }) {
+        MacksieButton(onClick = { choosePlacement("hearth") }) {
             Text(if (placement == "hearth") "[In this house]" else "In this house")
         }
-        OutlinedButton(onClick = { choosePlacement("relay") }) {
+        MacksieSecondaryButton(onClick = { choosePlacement("relay") }) {
             Text(if (placement == "relay") "[On the kingdom's relay]" else "On the kingdom's relay")
         }
     }
@@ -275,30 +278,30 @@ private fun MeetingCreate(
         color = VioletPale,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { sealed = true; sealedTouched = true }) {
+        MacksieButton(onClick = { sealed = true; sealedTouched = true }) {
             Text(if (sealed) "[YES]" else "YES")
         }
-        OutlinedButton(onClick = { sealed = false; sealedTouched = true }) {
+        MacksieSecondaryButton(onClick = { sealed = false; sealedTouched = true }) {
             Text(if (!sealed) "[NO]" else "NO")
         }
     }
     Spacer(Modifier.height(10.dp))
     Text("Does the room stand after the meeting ends?", color = VioletPale)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { persistent = true }) { Text(if (persistent) "[YES]" else "YES") }
-        OutlinedButton(onClick = { persistent = false }) { Text(if (!persistent) "[NO]" else "NO") }
+        MacksieButton(onClick = { persistent = true }) { Text(if (persistent) "[YES]" else "YES") }
+        MacksieSecondaryButton(onClick = { persistent = false }) { Text(if (!persistent) "[NO]" else "NO") }
     }
     Spacer(Modifier.height(10.dp))
     Text("Is there an hour on the door?", color = VioletPale)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { scheduled = true }) { Text(if (scheduled) "[YES]" else "YES") }
-        OutlinedButton(onClick = { scheduled = false; scheduledAt = null }) {
+        MacksieButton(onClick = { scheduled = true }) { Text(if (scheduled) "[YES]" else "YES") }
+        MacksieSecondaryButton(onClick = { scheduled = false; scheduledAt = null }) {
             Text(if (!scheduled) "[NO]" else "NO")
         }
     }
     if (scheduled) {
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { pickHour(context) { scheduledAt = it } }) {
+        MacksieSecondaryButton(onClick = { pickHour(context) { scheduledAt = it } }) {
             Text(
                 scheduledAt?.let { "Hour: ${MeetingWords.hourWords(it)}" }
                     ?: "PICK THE DAY AND HOUR",
@@ -311,7 +314,7 @@ private fun MeetingCreate(
     }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
+        MacksieButton(
             enabled = name.isNotBlank() && (!scheduled || scheduledAt != null),
             onClick = {
                 scope.launch {
@@ -332,7 +335,7 @@ private fun MeetingCreate(
                 }
             },
         ) { Text("MAKE THE ROOM") }
-        OutlinedButton(onClick = onBack) { Text("BACK") }
+        MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
     }
 }
 
@@ -412,7 +415,7 @@ private fun MeetingRoomScreen(
             current?.door?.name ?: "A ROOM",
             style = MaterialTheme.typography.titleMedium, color = GoldPale,
         )
-        OutlinedButton(onClick = onBack) { Text("BACK") }
+        MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
     }
     if (current == null) {
         Spacer(Modifier.height(8.dp))
@@ -440,7 +443,7 @@ private fun MeetingRoomScreen(
         // open — and can be brought home the same way. The
         // Core's refusal, when it refuses, is shown verbatim.
         Spacer(Modifier.height(6.dp))
-        OutlinedButton(onClick = {
+        MacksieSecondaryButton(onClick = {
             val to = if (current.door.placement == "relay") "hearth" else "relay"
             scope.launch {
                 runCatching { repository.move(roomId, to) }.fold(
@@ -501,7 +504,7 @@ private fun MeetingRoomScreen(
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        Button(onClick = {
+        MacksieButton(onClick = {
             val body = draft
             if (body.isNotBlank()) {
                 draft = ""
@@ -515,7 +518,7 @@ private fun MeetingRoomScreen(
         }) { Text("Send") }
     }
     Spacer(Modifier.height(10.dp))
-    Button(onClick = ::reachForTheDoor) { Text("ENTER") }
+    MacksieButton(onClick = ::reachForTheDoor) { Text("ENTER") }
     if (missingPermissionsNote(context)) {
         Text(
             "Without leave for the microphone and camera, you enter on the floor — you can hear and see, and write in the thread.",
@@ -677,7 +680,7 @@ private fun MeetingLiveScreen(
         acts.chunked(2).forEach { rowActs ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowActs.forEach { (action, label) ->
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { repository.host(door.id, action, member) }.fold(
                                 onSuccess = {
@@ -696,7 +699,7 @@ private fun MeetingLiveScreen(
 
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = {
+        MacksieButton(onClick = {
             val up = !myHandUp
             myHandUp = up
             scope.launch {
@@ -704,19 +707,19 @@ private fun MeetingLiveScreen(
                     .onFailure { note = it.message; myHandUp = !up }
             }
         }) { Text(if (myHandUp) "LOWER HAND" else "RAISE HAND") }
-        OutlinedButton(onClick = ::leave) { Text("LEAVE") }
+        MacksieSecondaryButton(onClick = ::leave) { Text("LEAVE") }
     }
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (join.stage) {
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch { engine.setCameraEnabled(!cameraOn) }
             }) { Text(if (cameraOn) "CAMERA OFF" else "CAMERA ON") }
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch { engine.setMicrophoneEnabled(!micOn) }
             }) { Text(if (micOn) "MIC OFF" else "MIC ON") }
         } else if (join.voice) {
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch { engine.setMicrophoneEnabled(!micOn) }
             }) { Text(if (micOn) "MIC OFF" else "MIC ON") }
         }
@@ -724,11 +727,11 @@ private fun MeetingLiveScreen(
     if (join.stage) {
         Spacer(Modifier.height(6.dp))
         if (sharing) {
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch { engine.setScreenShareEnabled(false) }
             }) { Text("STOP SHARING") }
         } else {
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
                     as MediaProjectionManager
                 shareConsent.launch(manager.createScreenCaptureIntent())
@@ -878,7 +881,7 @@ private fun LivesDoors(
     }
     if (isFamily != true) {
         Spacer(Modifier.height(6.dp))
-        Button(onClick = onStart) { Text("START A LIVE") }
+        MacksieButton(onClick = onStart) { Text("START A LIVE") }
     }
 }
 
@@ -943,9 +946,9 @@ private fun LiveStart(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("public", "members", "invited").forEach { kind ->
             if (door == kind) {
-                Button(onClick = { door = kind }) { Text("[${LiveWords.doorWords(kind)}]") }
+                MacksieButton(onClick = { door = kind }) { Text("[${LiveWords.doorWords(kind)}]") }
             } else {
-                OutlinedButton(onClick = { door = kind }) { Text(LiveWords.doorWords(kind)) }
+                MacksieSecondaryButton(onClick = { door = kind }) { Text(LiveWords.doorWords(kind)) }
             }
         }
     }
@@ -969,7 +972,7 @@ private fun LiveStart(
     }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
+        MacksieButton(
             enabled = title.isNotBlank() &&
                 (door != "invited" || members.isNotBlank()),
             onClick = {
@@ -988,7 +991,7 @@ private fun LiveStart(
                 }
             },
         ) { Text("GO LIVE") }
-        OutlinedButton(onClick = onBack) { Text("BACK") }
+        MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
     }
 }
 
@@ -1083,7 +1086,7 @@ private fun LiveRoomScreen(
             current?.door?.title ?: "A LIVE",
             style = MaterialTheme.typography.titleMedium, color = GoldPale,
         )
-        OutlinedButton(onClick = onBack) { Text("BACK") }
+        MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
     }
     if (current == null) {
         Spacer(Modifier.height(8.dp))
@@ -1118,7 +1121,7 @@ private fun LiveRoomScreen(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             door.stage.filter { it != myName }.forEach { member ->
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { repository.hostLive(liveId, "drop", member) }.fold(
                             onSuccess = { refresh() },
@@ -1127,7 +1130,7 @@ private fun LiveRoomScreen(
                     }
                 }) { Text("DROP $member") }
             }
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch {
                     runCatching { repository.hostLive(liveId, "end") }.fold(
                         onSuccess = { refresh() },
@@ -1181,7 +1184,7 @@ private fun LiveRoomScreen(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = {
+            MacksieButton(onClick = {
                 val body = draft
                 if (body.isNotBlank()) {
                     draft = ""
@@ -1214,7 +1217,7 @@ private fun LiveRoomScreen(
                 val label = mark.uppercase() +
                     (counts[mark]?.let { " · $it" } ?: "")
                 if (myMark == mark) {
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         scope.launch {
                             runCatching { repository.markLive(liveId, mark) }.fold(
                                 onSuccess = { answer ->
@@ -1226,7 +1229,7 @@ private fun LiveRoomScreen(
                         }
                     }) { Text("[$label]") }
                 } else {
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { repository.markLive(liveId, mark) }.fold(
                                 onSuccess = { answer ->
@@ -1246,9 +1249,9 @@ private fun LiveRoomScreen(
     Spacer(Modifier.height(10.dp))
     if (door.onAir) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { enter("watch", door) }) { Text("WATCH") }
+            MacksieButton(onClick = { enter("watch", door) }) { Text("WATCH") }
             if (myName in door.stage) {
-                Button(onClick = { enter("stage", door) }) { Text("JOIN THE STAGE") }
+                MacksieButton(onClick = { enter("stage", door) }) { Text("JOIN THE STAGE") }
             }
         }
     } else {
@@ -1400,11 +1403,11 @@ private fun LiveSessionScreen(
             )
             if (isHost && !face.isLocal && doorNow.onAir) {
                 if (face.name in doorNow.stage) {
-                    OutlinedButton(onClick = { hostAct("drop", face.name) }) {
+                    MacksieSecondaryButton(onClick = { hostAct("drop", face.name) }) {
                         Text("DROP")
                     }
                 } else {
-                    OutlinedButton(onClick = { hostAct("pull_up", face.name) }) {
+                    MacksieSecondaryButton(onClick = { hostAct("pull_up", face.name) }) {
                         Text("PULL UP")
                     }
                 }
@@ -1415,19 +1418,19 @@ private fun LiveSessionScreen(
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (role == "stage") {
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch { engine.setCameraEnabled(!cameraOn) }
             }) { Text(if (cameraOn) "CAMERA OFF" else "CAMERA ON") }
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch { engine.setMicrophoneEnabled(!micOn) }
             }) { Text(if (micOn) "MIC OFF" else "MIC ON") }
         }
-        OutlinedButton(onClick = {
+        MacksieSecondaryButton(onClick = {
             engine.disconnect()
             onLeave()
         }) { Text("LEAVE") }
         if (isHost && doorNow.onAir) {
-            OutlinedButton(onClick = { hostAct("end", null) }) { Text("END THE LIVE") }
+            MacksieSecondaryButton(onClick = { hostAct("end", null) }) { Text("END THE LIVE") }
         }
     }
 }
@@ -1465,7 +1468,7 @@ fun HouseRoomFace(
             )
         } else {
             Row(modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBack) { Text("‹ THE HOUSE", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("‹ THE HOUSE", color = VioletPale) }
             }
             MeetingRoomScreen(
                 repository = repository,

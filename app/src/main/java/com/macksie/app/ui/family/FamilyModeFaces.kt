@@ -1,4 +1,5 @@
 package com.macksie.app.ui.family
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -79,7 +80,7 @@ fun FamilyTableFace() {
         )
         Spacer(Modifier.height(12.dp))
         if (!open) {
-            Button(
+            MacksieButton(
                 onClick = { open = true },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("THIS FEELS BAD") }
@@ -131,7 +132,7 @@ fun FamilyTableFace() {
             )
             Spacer(Modifier.height(12.dp))
             Row {
-                Button(
+                MacksieButton(
                     enabled = about.isNotBlank(),
                     onClick = {
                         val sentKind = kind
@@ -154,7 +155,7 @@ fun FamilyTableFace() {
                     },
                 ) { Text("SEND") }
                 Spacer(Modifier.width(12.dp))
-                Button(onClick = { open = false }) { Text("NOT NOW") }
+                MacksieButton(onClick = { open = false }) { Text("NOT NOW") }
             }
         }
         note?.let {
@@ -219,9 +220,9 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(accountName, style = MaterialTheme.typography.titleMedium, color = GoldBright)
         Spacer(Modifier.height(10.dp))
-        Button(onClick = onLists) { Text("MY LISTS") }
+        MacksieButton(onClick = onLists) { Text("MY LISTS") }
         Spacer(Modifier.height(6.dp))
-        Button(onClick = onNotifications) {
+        MacksieButton(onClick = onNotifications) {
             Text(com.macksie.app.notifications.NotificationsWords.doorLabel(notificationsUnread))
         }
         Spacer(Modifier.height(4.dp))
@@ -279,7 +280,7 @@ fun FamilyCentreFace(accountName: String, giftsSentence: String?,
         // road, the same YES.
         if (graduationStanding) {
             Spacer(Modifier.height(10.dp))
-            Button(
+            MacksieButton(
                 onClick = {
                     scope.launch {
                         runCatching { familyRepository.acceptGraduation() }.fold(
@@ -367,9 +368,9 @@ fun FamilyShelfFace(
         )
         Spacer(Modifier.height(12.dp))
         Row {
-            Button(onClick = onOpenLibrary) { Text("THE LIBRARY") }
+            MacksieButton(onClick = onOpenLibrary) { Text("THE LIBRARY") }
             Spacer(Modifier.width(12.dp))
-            Button(onClick = onOpenPhotos) { Text("MY PICTURES") }
+            MacksieButton(onClick = onOpenPhotos) { Text("MY PICTURES") }
         }
     }
 }
@@ -464,7 +465,7 @@ fun ParentDashboardSection(childName: String) {
         if (dash.contacts.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             dash.contacts.forEach { contact ->
-                Button(
+                MacksieButton(
                     enabled = !endBusy,
                     onClick = {
                         endBusy = true
@@ -517,7 +518,7 @@ fun ParentDashboardSection(childName: String) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Row {
-                    Button(
+                    MacksieButton(
                         onClick = {
                             scope.launch {
                                 runCatching { repository.approveFriend(ask.id) }.fold(
@@ -529,7 +530,7 @@ fun ParentDashboardSection(childName: String) {
                         },
                     ) { Text("APPROVE") }
                     Spacer(Modifier.width(12.dp))
-                    Button(
+                    MacksieButton(
                         onClick = {
                             scope.launch {
                                 runCatching { repository.endFriend(ask.id) }.fold(
@@ -591,7 +592,7 @@ fun ParentDashboardSection(childName: String) {
                     color = GoldPale,
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                MacksieButton(
                     onClick = {
                         scope.launch {
                             runCatching {
@@ -625,11 +626,11 @@ fun ParentDashboardSection(childName: String) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = (pinSpace.toIntOrNull() ?: -1).let { PinSpaces.canPin(it) } &&
                 PinSpaces.isPackageNameLike(pinPackage.trim()),
             onClick = {
-                val space = pinSpace.toIntOrNull() ?: return@Button
+                val space = pinSpace.toIntOrNull() ?: return@MacksieButton
                 val pkg = pinPackage.trim()
                 scope.launch {
                     runCatching {

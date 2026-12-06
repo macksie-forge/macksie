@@ -1,4 +1,6 @@
 package com.macksie.app.ui.launcher
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.app.Activity
 import android.appwidget.AppWidgetProviderInfo
@@ -128,7 +130,7 @@ fun WidgetsPanel(manager: WidgetHostManager, onBack: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ BACK") }
+            MacksieTextButton(onClick = onBack) { Text("‹ BACK") }
             Spacer(Modifier.width(4.dp))
             Text("Widgets", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         }
@@ -178,7 +180,7 @@ fun WidgetsPanel(manager: WidgetHostManager, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { picking = true }) { Text("ADD A WIDGET") }
+            MacksieButton(onClick = { picking = true }) { Text("ADD A WIDGET") }
         }
     }
 }
@@ -215,7 +217,7 @@ private fun PlacedWidgetView(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onRemove) { Text("✕ REMOVE") }
+            MacksieTextButton(onClick = onRemove) { Text("✕ REMOVE") }
         }
     }
 }
@@ -230,7 +232,7 @@ private fun WidgetProviderPicker(
     val context = LocalContext.current
     val providers = remember { manager.providers() }
     Column(modifier = Modifier.fillMaxSize()) {
-        TextButton(onClick = onBack) { Text("‹ BACK") }
+        MacksieTextButton(onClick = onBack) { Text("‹ BACK") }
         if (providers.isEmpty()) {
             Text(
                 "The phone offers no widgets.",

@@ -1,4 +1,6 @@
 package com.macksie.app.ui.game
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.Context
@@ -227,7 +229,7 @@ fun GameScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieSecondaryButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
             Text(
                 "  ❖ THE FIELD",
                 color = GoldPale,
@@ -263,7 +265,7 @@ fun GameScreen(
                             color = Starlight,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = {
+                        MacksieButton(onClick = {
                             scope.launch {
                                 locationController.setSharing(true)
                                 refreshMine()
@@ -282,9 +284,9 @@ fun GameScreen(
                         FieldFace.BLOOM to "THE BLOOM",
                     )) {
                         if (which == face) {
-                            Button(onClick = { face = which }) { Text(label) }
+                            MacksieButton(onClick = { face = which }) { Text(label) }
                         } else {
-                            OutlinedButton(onClick = { face = which }) { Text(label) }
+                            MacksieSecondaryButton(onClick = { face = which }) { Text(label) }
                         }
                     }
                 }
@@ -463,7 +465,7 @@ private fun StonesFace(
                     Spacer(Modifier.height(6.dp))
                     Text("— planted by ${opened.planter}", color = VioletPale)
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = onGiftClose) { Text("CARRY IT WITH ME") }
+                    MacksieButton(onClick = onGiftClose) { Text("CARRY IT WITH ME") }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -504,7 +506,7 @@ private fun StonesFace(
                         )
                         if (stone.distanceM <= 33.0) {
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { onOpen(stone) }) { Text("OPEN THE GIFT") }
+                            MacksieButton(onClick = { onOpen(stone) }) { Text("OPEN THE GIFT") }
                         }
                     }
                 }
@@ -544,9 +546,9 @@ private fun StonesFace(
                     "treasure" to "● TREASURE",
                 )) {
                     if (kind == value) {
-                        Button(onClick = { kind = value }) { Text(label) }
+                        MacksieButton(onClick = { kind = value }) { Text(label) }
                     } else {
-                        OutlinedButton(onClick = { kind = value }) { Text(label) }
+                        MacksieSecondaryButton(onClick = { kind = value }) { Text(label) }
                     }
                 }
             }
@@ -557,7 +559,7 @@ private fun StonesFace(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 minLines = 2,
             )
-            Button(
+            MacksieButton(
                 onClick = { kind?.let { chosen -> onPlant(chosen, words); words = ""; kind = null } },
                 enabled = kind != null && words.isNotBlank(),
                 modifier = Modifier.padding(top = 10.dp),
@@ -632,7 +634,7 @@ private fun MeetFace(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = onDone) { Text("BACK TO THE FIELD") }
+                MacksieButton(onClick = onDone) { Text("BACK TO THE FIELD") }
             }
             rv.standing == "none" -> {
                 Text(
@@ -650,7 +652,7 @@ private fun MeetFace(
                     )
                 } else {
                     for (partner in mine.partners) {
-                        Button(
+                        MacksieButton(
                             onClick = { onAsk(partner) },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         ) {
@@ -666,7 +668,7 @@ private fun MeetFace(
                     color = Starlight,
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onLeave) { Text("TAKE THE ASK BACK") }
+                MacksieSecondaryButton(onClick = onLeave) { Text("TAKE THE ASK BACK") }
             }
             rv.standing == "asked_in" -> {
                 Text(
@@ -676,8 +678,8 @@ private fun MeetFace(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { onAnswer(true) }) { Text("YES — MEET") }
-                    OutlinedButton(onClick = { onAnswer(false) }) { Text("NO") }
+                    MacksieButton(onClick = { onAnswer(true) }) { Text("YES — MEET") }
+                    MacksieSecondaryButton(onClick = { onAnswer(false) }) { Text("NO") }
                 }
             }
             rv.standing == "together" -> {
@@ -714,7 +716,7 @@ private fun MeetFace(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(14.dp))
-                    OutlinedButton(onClick = onLeave) { Text("STEP OUT") }
+                    MacksieSecondaryButton(onClick = onLeave) { Text("STEP OUT") }
                 }
             }
             else -> Text("The fog is unclear. Step back and try again.", color = VioletPale)

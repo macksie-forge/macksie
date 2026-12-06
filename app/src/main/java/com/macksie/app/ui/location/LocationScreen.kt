@@ -1,4 +1,6 @@
 package com.macksie.app.ui.location
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.Intent
@@ -196,7 +198,7 @@ fun LocationScreen(onBack: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) {
+            MacksieTextButton(onClick = onBack) {
                 Text("‹ THE BUTTERFLY", color = VioletPale)
             }
         }
@@ -309,7 +311,7 @@ fun LocationScreen(onBack: () -> Unit) {
                     color = Starlight,
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = {
                         val intent = Intent(
                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -519,7 +521,7 @@ private fun PersonMap(
             )
         }
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        MacksieSecondaryButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("‹ MY PEOPLE")
         }
     }

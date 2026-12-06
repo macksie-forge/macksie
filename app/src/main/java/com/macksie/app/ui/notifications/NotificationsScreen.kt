@@ -1,4 +1,6 @@
 package com.macksie.app.ui.notifications
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,7 +83,7 @@ fun NotificationsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Button(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
         Spacer(Modifier.height(16.dp))
         Text(NotificationsWords.TITLE, style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(6.dp))
@@ -116,7 +118,7 @@ fun NotificationsScreen(
                         color = GoldBright,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Button(
+                    MacksieButton(
                         onClick = {
                             // The honest targets, and only those:
                             // a talk row with a named counterpart
@@ -159,7 +161,7 @@ fun NotificationsScreen(
                     Spacer(Modifier.height(4.dp))
                     Row {
                         Spacer(Modifier.width(8.dp))
-                        OutlinedButton(onClick = {
+                        MacksieSecondaryButton(onClick = {
                             scope.launch {
                                 runCatching { repo.dismiss(item.id) }.fold(
                                     onSuccess = { note = "Dismissed."; reload() },

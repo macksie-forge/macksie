@@ -1,4 +1,7 @@
 package com.macksie.app.ui.places
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -148,7 +151,7 @@ fun CommonsScreen(
             Spacer(Modifier.height(12.dp))
             Text(closed!!, style = MaterialTheme.typography.bodyLarge, color = VioletPale)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onBack) { Text("BACK") }
+            MacksieButton(onClick = onBack) { Text("BACK") }
         }
         return
     }
@@ -215,9 +218,9 @@ fun CommonsScreen(
                                 if (boardChapter?.you?.stewardship == true && standing != null) {
                                     Spacer(Modifier.height(4.dp))
                                     val pinnedNow = post.postId in boardChapter.pins
-                                    TextButton(
+                                    MacksieTextButton(
                                         onClick = {
-                                            if (busy) return@TextButton
+                                            if (busy) return@MacksieTextButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -250,10 +253,10 @@ fun CommonsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    MacksieButton(
                         onClick = {
                             val text = draft.trim()
-                            if (text.isEmpty() || busy) return@Button
+                            if (text.isEmpty() || busy) return@MacksieButton
                             busy = true
                             scope.launch {
                                 runCatching { placesRepository.postToBoard(standing.place.id, text) }
@@ -269,7 +272,7 @@ fun CommonsScreen(
                     ) { Text("POST") }
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
+                MacksieButton(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
             }
             return
         }
@@ -352,10 +355,10 @@ fun CommonsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    MacksieButton(
                         onClick = {
                             val name = petitionName.trim()
-                            if (busy) return@Button
+                            if (busy) return@MacksieButton
                             busy = true
                             scope.launch {
                                 runCatching { placesRepository.propose(name, standing.place.id) }
@@ -413,9 +416,9 @@ fun CommonsScreen(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Row {
-                                    Button(
+                                    MacksieButton(
                                         onClick = {
-                                            if (busy) return@Button
+                                            if (busy) return@MacksieButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -436,9 +439,9 @@ fun CommonsScreen(
                                         },
                                     ) { Text("PLACE IT") }
                                     Spacer(Modifier.padding(4.dp))
-                                    OutlinedButton(
+                                    MacksieSecondaryButton(
                                         onClick = {
-                                            if (busy) return@OutlinedButton
+                                            if (busy) return@MacksieSecondaryButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -463,7 +466,7 @@ fun CommonsScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
+                MacksieButton(onClick = { face = CommonsFace.WALK; note = null }) { Text("BACK TO THE PLACE") }
             }
             return
         }
@@ -535,7 +538,7 @@ fun CommonsScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { face = CommonsFace.WALK }) { Text("BACK TO THE PLACE") }
+                MacksieButton(onClick = { face = CommonsFace.WALK }) { Text("BACK TO THE PLACE") }
             }
             return
         }
@@ -570,7 +573,7 @@ fun CommonsScreen(
             Spacer(Modifier.height(12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 PlacesWords.pathStones(standingTree.ancestors, standingTree.place).forEach { stone ->
-                    TextButton(onClick = { if (stone.id != standingTree.place.id) standAt(stone.id) }) {
+                    MacksieTextButton(onClick = { if (stone.id != standingTree.place.id) standAt(stone.id) }) {
                         Text(stone.name)
                     }
                     Text(" › ", color = VioletPale)
@@ -605,14 +608,14 @@ fun CommonsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row {
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         face = CommonsFace.BOARD
                         note = null
                         board = null
                         loadBoard(standingRoom.place.id)
                     }) { Text("THE BOARD") }
                     Spacer(Modifier.padding(4.dp))
-                    OutlinedButton(onClick = { face = CommonsFace.MINE }) { Text("MY PLACES") }
+                    MacksieSecondaryButton(onClick = { face = CommonsFace.MINE }) { Text("MY PLACES") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -621,7 +624,7 @@ fun CommonsScreen(
                     color = VioletPale,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     face = CommonsFace.PETITIONS
                     note = null
                     loadPetitions()
@@ -634,7 +637,7 @@ fun CommonsScreen(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = onOpenHearthstone) { Text("THE HEARTHSTONE") }
+                    MacksieButton(onClick = onOpenHearthstone) { Text("THE HEARTHSTONE") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -643,7 +646,7 @@ fun CommonsScreen(
                     color = VioletPale,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     face = CommonsFace.BUSINESSES
                     note = null
                 }) { Text("BUSINESSES") }
@@ -694,9 +697,9 @@ fun CommonsScreen(
                         Spacer(Modifier.height(8.dp))
                         Row {
                             if (chapter.you.inPool) {
-                                OutlinedButton(
+                                MacksieSecondaryButton(
                                     onClick = {
-                                        if (busy) return@OutlinedButton
+                                        if (busy) return@MacksieSecondaryButton
                                         busy = true
                                         scope.launch {
                                             runCatching {
@@ -709,9 +712,9 @@ fun CommonsScreen(
                                     },
                                 ) { Text("STAND DOWN") }
                             } else {
-                                Button(
+                                MacksieButton(
                                     onClick = {
-                                        if (busy) return@Button
+                                        if (busy) return@MacksieButton
                                         busy = true
                                         scope.launch {
                                             runCatching {
@@ -727,9 +730,9 @@ fun CommonsScreen(
                             if (chapter.memberCount >= 9) {
                                 Spacer(Modifier.padding(4.dp))
                                 if (chapter.you.stewardship) {
-                                    OutlinedButton(
+                                    MacksieSecondaryButton(
                                         onClick = {
-                                            if (busy) return@OutlinedButton
+                                            if (busy) return@MacksieSecondaryButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -742,9 +745,9 @@ fun CommonsScreen(
                                         },
                                     ) { Text("STEP DOWN AS STEWARD") }
                                 } else {
-                                    OutlinedButton(
+                                    MacksieSecondaryButton(
                                         onClick = {
-                                            if (busy) return@OutlinedButton
+                                            if (busy) return@MacksieSecondaryButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -768,9 +771,9 @@ fun CommonsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            Button(
+                            MacksieButton(
                                 onClick = {
-                                    if (busy) return@Button
+                                    if (busy) return@MacksieButton
                                     busy = true
                                     scope.launch {
                                         runCatching {
@@ -796,10 +799,10 @@ fun CommonsScreen(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Row {
-                                    Button(
+                                    MacksieButton(
                                         onClick = {
                                             val target = dutyName.trim()
-                                            if (target.isEmpty() || busy) return@Button
+                                            if (target.isEmpty() || busy) return@MacksieButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -816,10 +819,10 @@ fun CommonsScreen(
                                         },
                                     ) { Text("SEAT DUTY") }
                                     Spacer(Modifier.padding(4.dp))
-                                    OutlinedButton(
+                                    MacksieSecondaryButton(
                                         onClick = {
                                             val target = dutyName.trim()
-                                            if (target.isEmpty() || busy) return@OutlinedButton
+                                            if (target.isEmpty() || busy) return@MacksieSecondaryButton
                                             busy = true
                                             scope.launch {
                                                 runCatching {
@@ -873,9 +876,9 @@ fun CommonsScreen(
                     )
                 } else if (PlacesWords.isDeclarable(standingRoom.place.level)) {
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    MacksieButton(
                         onClick = {
-                            if (busy) return@Button
+                            if (busy) return@MacksieButton
                             busy = true
                             scope.launch {
                                 runCatching { placesRepository.declareHome(standingRoom.place.id) }
@@ -937,6 +940,6 @@ fun CommonsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onBack) { Text("BACK") }
+        MacksieButton(onClick = onBack) { Text("BACK") }
     }
 }

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.play
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.graphics.Bitmap
 import android.net.Uri
@@ -187,7 +188,7 @@ fun PlayScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
+            MacksieTextButton(
                 onClick = {
                     when (view) {
                         is PlayView.Shelves -> onBack()

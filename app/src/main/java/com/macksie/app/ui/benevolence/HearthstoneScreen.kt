@@ -1,4 +1,7 @@
 package com.macksie.app.ui.benevolence
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -227,7 +230,7 @@ fun HearthstoneScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -260,9 +263,9 @@ fun HearthstoneScreen(
                 HearthTab.HEARTHS to "HEARTHS",
             ).forEach { (face, label) ->
                 if (tab == face) {
-                    Button(onClick = { tab = face }) { Text(label) }
+                    MacksieButton(onClick = { tab = face }) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { tab = face }) { Text(label) }
+                    MacksieSecondaryButton(onClick = { tab = face }) { Text(label) }
                 }
             }
         }
@@ -576,7 +579,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
     }
     items(places, key = { "place-" + it.place }) { place ->
         Column(modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { onPlace(place.place) }) {
+            MacksieSecondaryButton(onClick = { onPlace(place.place) }) {
                 Text("${place.place}: ${place.open} cards wait for an answer, ${place.cards} cards in all.")
             }
             // The Near Board's suggestion (§4.5): the Road
@@ -602,17 +605,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeFace(
         }
     }
     item {
-        Button(onClick = onBoard) { Text("THE BOARD") }
+        MacksieButton(onClick = onBoard) { Text("THE BOARD") }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onPost) { Text("POST A CARD") }
+        MacksieButton(onClick = onPost) { Text("POST A CARD") }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onHand) { Text("MY HAND") }
+        MacksieButton(onClick = onHand) { Text("MY HAND") }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onBook) { Text("THE BOOK") }
+        MacksieButton(onClick = onBook) { Text("THE BOOK") }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onPatterns) { Text("PATTERNS") }
+        MacksieButton(onClick = onPatterns) { Text("PATTERNS") }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onHearths) { Text("HEARTHS") }
+        MacksieButton(onClick = onHearths) { Text("HEARTHS") }
         Spacer(Modifier.height(16.dp))
         Text(
             BenevolenceWords.EMERGENCY_WORDS,
@@ -675,7 +678,7 @@ private fun GiftCard(
                     color = GoldBright,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { onRestGift(gift) }) { Text("REST THIS GIFT") }
+                MacksieButton(onClick = { onRestGift(gift) }) { Text("REST THIS GIFT") }
             } else {
                 Text(
                     BenevolenceWords.GIFT_RESTED_WORDS,
@@ -687,18 +690,18 @@ private fun GiftCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("errand", "task", "day").forEach { option ->
                             if (band == option) {
-                                Button(onClick = { band = option }) {
+                                MacksieButton(onClick = { band = option }) {
                                     Text(BenevolenceWords.bandWords(option))
                                 }
                             } else {
-                                OutlinedButton(onClick = { band = option }) {
+                                MacksieSecondaryButton(onClick = { band = option }) {
                                     Text(BenevolenceWords.bandWords(option))
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { onLightGift(gift, band) }) { Text("TURN OUTWARD") }
+                    MacksieButton(onClick = { onLightGift(gift, band) }) { Text("TURN OUTWARD") }
                 }
             }
         }
@@ -736,9 +739,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardFace(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 places.forEach { place ->
                     if (place.place == board.place) {
-                        Button(onClick = { onPlace(place.place) }) { Text(place.place) }
+                        MacksieButton(onClick = { onPlace(place.place) }) { Text(place.place) }
                     } else {
-                        OutlinedButton(onClick = { onPlace(place.place) }) { Text(place.place) }
+                        MacksieSecondaryButton(onClick = { onPlace(place.place) }) { Text(place.place) }
                     }
                 }
             }
@@ -986,12 +989,12 @@ private fun HearthRow(
             }
             if (hearth.state == "unproven" && hearth.steward != myName) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onWitness) { Text("WITNESS THE VISIT") }
+                MacksieButton(onClick = onWitness) { Text("WITNESS THE VISIT") }
             }
             if (hearth.state != "fallen" && hearth.steward != myName) {
                 Spacer(Modifier.height(8.dp))
                 if (!showFall) {
-                    OutlinedButton(onClick = { showFall = true }) { Text("FALL THIS HEARTH") }
+                    MacksieSecondaryButton(onClick = { showFall = true }) { Text("FALL THIS HEARTH") }
                 } else {
                     Text(
                         "Only a seated member of the Round Table can mark a hearth fallen, and a hearth falls for a stated reason.",
@@ -1007,7 +1010,7 @@ private fun HearthRow(
                         minLines = 2,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    MacksieButton(
                         onClick = { onFall(reason.trim()) },
                         enabled = reason.isNotBlank(),
                     ) { Text("MARK THIS HEARTH FALLEN") }
@@ -1048,9 +1051,9 @@ private fun RaiseHearthForm(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 places.forEach { standing ->
                     if (place == standing.place && newPlace.isBlank()) {
-                        Button(onClick = { place = standing.place }) { Text(standing.place) }
+                        MacksieButton(onClick = { place = standing.place }) { Text(standing.place) }
                     } else {
-                        OutlinedButton(onClick = { place = standing.place; newPlace = "" }) {
+                        MacksieSecondaryButton(onClick = { place = standing.place; newPlace = "" }) {
                             Text(standing.place)
                         }
                     }
@@ -1090,7 +1093,7 @@ private fun RaiseHearthForm(
             minLines = 3,
         )
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 val chosenPlace = newPlace.trim().ifBlank { place.ifBlank { null } }
                 onRaise(chosenPlace, name.trim(), neighborhood.trim(), about.trim())
@@ -1190,19 +1193,19 @@ private fun CardRow(
             Spacer(Modifier.height(8.dp))
             when {
                 card.author != myName && (card.state == "open" || card.state == "answered") ->
-                    Button(onClick = onAnswer) { Text("ANSWER THIS CARD") }
+                    MacksieButton(onClick = onAnswer) { Text("ANSWER THIS CARD") }
                 card.author == myName && card.state == "answered" ->
-                    Button(onClick = onAccept) { Text("ACCEPT THE ANSWER") }
+                    MacksieButton(onClick = onAccept) { Text("ACCEPT THE ANSWER") }
             }
             if (card.author == myName &&
                 (card.state == "open" || card.state == "answered" || card.state == "accepted")
             ) {
-                OutlinedButton(onClick = onWithdraw) { Text("WITHDRAW MY CARD") }
+                MacksieSecondaryButton(onClick = onWithdraw) { Text("WITHDRAW MY CARD") }
             }
             val partner = BenevolenceWords.talkPartner(acceptedAct?.talkThreadId, myName)
             if (card.state == "accepted" && partner != null) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { onOpenTalk(partner) }) { Text("OPEN THE TALK") }
+                MacksieButton(onClick = { onOpenTalk(partner) }) { Text("OPEN THE TALK") }
             }
         }
     }
@@ -1248,9 +1251,9 @@ private fun PostCardForm(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("offer", "ask").forEach { option ->
                 if (kind == option) {
-                    Button(onClick = { kind = option }) { Text(BenevolenceWords.kindWords(option)) }
+                    MacksieButton(onClick = { kind = option }) { Text(BenevolenceWords.kindWords(option)) }
                 } else {
-                    OutlinedButton(onClick = { kind = option }) {
+                    MacksieSecondaryButton(onClick = { kind = option }) {
                         Text(BenevolenceWords.kindWords(option))
                     }
                 }
@@ -1262,9 +1265,9 @@ private fun PostCardForm(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowFamilies.forEach { (name, _) ->
                     if (family == name) {
-                        Button(onClick = { family = name }) { Text(name) }
+                        MacksieButton(onClick = { family = name }) { Text(name) }
                     } else {
-                        OutlinedButton(onClick = { family = name }) { Text(name) }
+                        MacksieSecondaryButton(onClick = { family = name }) { Text(name) }
                     }
                 }
             }
@@ -1280,9 +1283,9 @@ private fun PostCardForm(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("time", "talent", "treasure").forEach { option ->
                 if (gift == option) {
-                    Button(onClick = { gift = option }) { Text(BenevolenceWords.giftWords(option)) }
+                    MacksieButton(onClick = { gift = option }) { Text(BenevolenceWords.giftWords(option)) }
                 } else {
-                    OutlinedButton(onClick = { gift = option }) {
+                    MacksieSecondaryButton(onClick = { gift = option }) {
                         Text(BenevolenceWords.giftWords(option))
                     }
                 }
@@ -1293,9 +1296,9 @@ private fun PostCardForm(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("errand", "task", "day").forEach { option ->
                 if (band == option) {
-                    Button(onClick = { band = option }) { Text(BenevolenceWords.bandWords(option)) }
+                    MacksieButton(onClick = { band = option }) { Text(BenevolenceWords.bandWords(option)) }
                 } else {
-                    OutlinedButton(onClick = { band = option }) {
+                    MacksieSecondaryButton(onClick = { band = option }) {
                         Text(BenevolenceWords.bandWords(option))
                     }
                 }
@@ -1317,15 +1320,15 @@ private fun PostCardForm(
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (hearthId == null) {
-                    Button(onClick = { hearthId = null }) { Text("FOR MYSELF") }
+                    MacksieButton(onClick = { hearthId = null }) { Text("FOR MYSELF") }
                 } else {
-                    OutlinedButton(onClick = { hearthId = null }) { Text("FOR MYSELF") }
+                    MacksieSecondaryButton(onClick = { hearthId = null }) { Text("FOR MYSELF") }
                 }
                 myHearths.forEach { hearth ->
                     if (hearthId == hearth.id) {
-                        Button(onClick = { hearthId = hearth.id }) { Text(hearth.name) }
+                        MacksieButton(onClick = { hearthId = hearth.id }) { Text(hearth.name) }
                     } else {
-                        OutlinedButton(onClick = { hearthId = hearth.id }) { Text(hearth.name) }
+                        MacksieSecondaryButton(onClick = { hearthId = hearth.id }) { Text(hearth.name) }
                     }
                 }
             }
@@ -1350,9 +1353,9 @@ private fun PostCardForm(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 places.forEach { standing ->
                     if (place == standing.place && newPlace.isBlank()) {
-                        Button(onClick = { place = standing.place }) { Text(standing.place) }
+                        MacksieButton(onClick = { place = standing.place }) { Text(standing.place) }
                     } else {
-                        OutlinedButton(onClick = { place = standing.place; newPlace = "" }) {
+                        MacksieSecondaryButton(onClick = { place = standing.place; newPlace = "" }) {
                             Text(standing.place)
                         }
                     }
@@ -1406,7 +1409,7 @@ private fun PostCardForm(
             minLines = 3,
         )
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 val chosenPlace = chosenHearth?.place
                     ?: newPlace.trim().ifBlank { place.ifBlank { null } }
@@ -1539,7 +1542,7 @@ private fun ActRow(
             val partner = BenevolenceWords.talkPartner(act.talkThreadId, myName)
             if (partner != null) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { onOpenTalk(partner) }) { Text("OPEN THE TALK") }
+                MacksieButton(onClick = { onOpenTalk(partner) }) { Text("OPEN THE TALK") }
             }
             val iAmParty = myName == act.helper || myName == act.receiver
             if (act.state != "closed" && iAmParty) {
@@ -1567,7 +1570,7 @@ private fun ActRow(
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(
+                MacksieButton(
                     onClick = { onClose(act, witness.trim().ifBlank { null }) },
                 ) {
                     Text(
@@ -1828,7 +1831,7 @@ private fun BookActRow(
             if (onMarkPattern != null) {
                 Spacer(Modifier.height(8.dp))
                 if (!showNote) {
-                    OutlinedButton(onClick = { showNote = true }) { Text("MARK AS A PATTERN") }
+                    MacksieSecondaryButton(onClick = { showNote = true }) { Text("MARK AS A PATTERN") }
                 } else {
                     Text(
                         BenevolenceWords.PATTERN_NOTE_WORDS,
@@ -1844,7 +1847,7 @@ private fun BookActRow(
                         minLines = 3,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    MacksieButton(
                         onClick = {
                             onMarkPattern(act, patternNote.trim()) { marked ->
                                 if (marked) {
@@ -1886,7 +1889,7 @@ private fun OtherBookForm(onReadOther: (String) -> Unit) {
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = { onReadOther(name.trim()) },
             enabled = name.isNotBlank(),
         ) { Text("READ THEIR BOOK") }

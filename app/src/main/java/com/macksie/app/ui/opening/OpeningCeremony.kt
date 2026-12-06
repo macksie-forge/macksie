@@ -1,4 +1,6 @@
 package com.macksie.app.ui.opening
+import com.macksie.app.ui.butterfly.GridInk
+import com.macksie.app.ui.butterfly.rememberGridInk
 
 import android.graphics.Paint
 import android.provider.Settings
@@ -99,9 +101,10 @@ fun OpeningCeremony(
         finish()
     }
 
+    val ink = rememberGridInk()
     val numberPaint = remember {
         Paint().apply {
-            color = Starlight.toArgb()
+            color = ink.starlight.toArgb()
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
             setShadowLayer(6f, 0f, 0f, android.graphics.Color.argb(170, 2, 0, 8))
@@ -109,7 +112,7 @@ fun OpeningCeremony(
     }
     val centrePaint = remember {
         Paint().apply {
-            color = GoldPale.toArgb()
+            color = ink.goldPale.toArgb()
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
             setShadowLayer(6f, 0f, 0f, android.graphics.Color.argb(170, 2, 0, 8))
@@ -122,15 +125,16 @@ fun OpeningCeremony(
         },
     ) {
         if (loggedIn) {
-            drawPeek(elapsed)
+            drawPeek(elapsed, ink = ink,)
         } else {
-            drawCeremony(elapsed, numberPaint, centrePaint)
+            drawCeremony(elapsed, numberPaint, centrePaint, ink = ink,)
         }
     }
 }
 
 /** The logged-in greeting: Dù peeks, blinks, and fades — the grid beneath was already home. */
-private fun DrawScope.drawPeek(t: Long) {
+private fun DrawScope.drawPeek(t: Long,
+    ink: GridInk) {
     val fade = when {
         t < 500L -> 1f
         t >= BLINK_MS -> 0f
@@ -143,11 +147,12 @@ private fun DrawScope.drawPeek(t: Long) {
         flap = sin(t * 2f * PI.toFloat() / 900f) * 0.3f,
         eyeOpen = blinkAt(t, 250L, 500L),
         alpha = fade,
-    )
+    glow = ink.violetGlow, bright = ink.goldBright, pale = ink.goldPale, eyeInk = ink.inkOnGold,)
 }
 
 /** The full threshold: flight, assembly, the settle at 22, one blink. */
-private fun DrawScope.drawCeremony(t: Long, numberPaint: Paint, centrePaint: Paint) {
+private fun DrawScope.drawCeremony(t: Long, numberPaint: Paint, centrePaint: Paint,
+    ink: GridInk) {
     val radius = ButterflyLayout.hexRadius(size)
     val home = ButterflyLayout.cellCentre(22, size)
         ?: Offset(size.width / 2, size.height / 2)
@@ -167,9 +172,9 @@ private fun DrawScope.drawCeremony(t: Long, numberPaint: Paint, centrePaint: Pai
             lineAlpha = cellAlpha * 0.85f,
             numberPaint = numberPaint,
             number = if (numAlpha > 0f && number != 22) number else null,
-            numberColor = GoldPale.copy(alpha = numAlpha),
+            numberColor = ink.goldPale.copy(alpha = numAlpha),
             ghostAlpha = if (number == 22) cellAlpha * 0.6f else 0f,
-        )
+        ink = ink,)
     }
 
     // The centre sigil, arriving as the wings complete.
@@ -180,7 +185,7 @@ private fun DrawScope.drawCeremony(t: Long, numberPaint: Paint, centrePaint: Pai
             radius = ButterflyLayout.centreRadius(size),
             alpha = centreAlpha,
             centrePaint = centrePaint,
-        )
+        ink = ink,)
     }
 
     // Her dust trail: where she was a breath ago, fading.
@@ -191,7 +196,7 @@ private fun DrawScope.drawCeremony(t: Long, numberPaint: Paint, centrePaint: Pai
             val p = flightPos(tk / FLIGHT_END.toFloat())
             val a = 0.26f * (1f - k / 10f)
             drawCircle(
-                color = (if (k % 2 == 0) GoldPale else VioletPale).copy(alpha = a),
+                color = (if (k % 2 == 0) ink.goldPale else ink.violetPale).copy(alpha = a),
                 radius = radius * 0.075f * (1f - k / 16f),
                 center = p,
             )
@@ -230,7 +235,7 @@ private fun DrawScope.drawCeremony(t: Long, numberPaint: Paint, centrePaint: Pai
         wingspan = wingspan,
         flap = sin(flapPhase * 2f * PI.toFloat()) * flapAmp,
         eyeOpen = blinkAt(t, 2380L, 2680L),
-    )
+    glow = ink.violetGlow, bright = ink.goldBright, pale = ink.goldPale, eyeInk = ink.inkOnGold,)
 }
 
 /** Canonical (column, row) of a wing space, for the assembly timing:

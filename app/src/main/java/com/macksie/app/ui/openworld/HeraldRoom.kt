@@ -1,4 +1,6 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.content.Intent
 import android.graphics.Bitmap
@@ -94,7 +96,7 @@ fun HeraldRoom(
                 "soapbox" to "THE SOAPBOX",
                 "podcast" to "◎ THE PODCAST ROOM",
             )) {
-                TextButton(onClick = { section = key }) {
+                MacksieTextButton(onClick = { section = key }) {
                     Text(
                         label,
                         color = if (section == key) GoldBright else VioletPale,
@@ -278,7 +280,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                             color = VioletPale,
                         )
                     }
-                    TextButton(onClick = {
+                    MacksieTextButton(onClick = {
                         scope.launch {
                             runCatching { heraldRepository.unshelve(feed.url) }
                                 .onSuccess {
@@ -312,7 +314,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
             )
             Spacer(Modifier.height(8.dp))
             Row {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { heraldRepository.shelve(nameField, urlField) }.fold(
                             onSuccess = {
@@ -329,7 +331,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                     }
                 }) { Text("⤒ SHELVE IT") }
                 Spacer(Modifier.size(12.dp))
-                TextButton(onClick = {
+                MacksieTextButton(onClick = {
                     scope.launch {
                         runCatching { heraldRepository.resetShelf() }.fold(
                             onSuccess = {
@@ -523,7 +525,7 @@ private fun SoapboxSection(
                             val markWords = "$sign $word" +
                                 if (count > 0) " " + "●".repeat(count.coerceAtMost(33)) else ""
                             if (hasKey) {
-                                TextButton(onClick = {
+                                MacksieTextButton(onClick = {
                                     scope.launch {
                                         runCatching {
                                             trollRepository!!.markColumn(piece.id, kind)
@@ -568,7 +570,7 @@ private fun SoapboxSection(
                     if (hasKey) {
                         Row {
                             for (reason in listOf("spam", "harassment", "illegal", "other")) {
-                                TextButton(onClick = {
+                                MacksieTextButton(onClick = {
                                     scope.launch {
                                         runCatching {
                                             trollRepository!!.reportColumn(piece.id, reason)
@@ -698,7 +700,7 @@ private fun SoapboxSection(
                 minLines = 5,
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = {
+            MacksieButton(onClick = {
                 scope.launch {
                     runCatching {
                         if (hasKey) {

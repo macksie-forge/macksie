@@ -1,4 +1,6 @@
 package com.macksie.app.ui.meet
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -175,7 +177,7 @@ fun MeetThreadScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("A THREAD", style = MaterialTheme.typography.titleLarge, color = GoldPale)
-            OutlinedButton(onClick = onBack) { Text("BACK") }
+            MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
         }
         val current = full
         if (current == null) {
@@ -261,7 +263,7 @@ fun MeetThreadScreen(
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = {
+                MacksieButton(onClick = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
                         draft = ""
@@ -285,8 +287,8 @@ fun MeetThreadScreen(
             if (recording) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Speaking… ${recordSeconds}s", color = GoldPale)
-                    Button(onClick = ::stopAndSend) { Text("Stop & send") }
-                    OutlinedButton(onClick = {
+                    MacksieButton(onClick = ::stopAndSend) { Text("Stop & send") }
+                    MacksieSecondaryButton(onClick = {
                         recording = false
                         recorder.stop()
                         recordFile?.delete()
@@ -294,7 +296,7 @@ fun MeetThreadScreen(
                     }) { Text("Discard") }
                 }
             } else {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     val granted = ContextCompat.checkSelfPermission(
                         context, Manifest.permission.RECORD_AUDIO,
                     ) == PackageManager.PERMISSION_GRANTED
@@ -311,7 +313,7 @@ fun MeetThreadScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (view.videoMine) {
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { meetRepository.video(threadId, false) }.fold(
                                 onSuccess = { refresh() },
@@ -320,7 +322,7 @@ fun MeetThreadScreen(
                         }
                     }) { Text("MY YES: YES — TAKE IT BACK") }
                 } else {
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         scope.launch {
                             runCatching { meetRepository.video(threadId, true) }.fold(
                                 onSuccess = { refresh() },
@@ -345,17 +347,17 @@ fun MeetThreadScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!state.outgoing) {
-                                Button(onClick = { callVm.accept() }) { Text("ANSWER") }
-                                OutlinedButton(onClick = { callVm.decline() }) { Text("NO") }
+                                MacksieButton(onClick = { callVm.accept() }) { Text("ANSWER") }
+                                MacksieSecondaryButton(onClick = { callVm.decline() }) { Text("NO") }
                             }
-                            OutlinedButton(onClick = { callVm.hangup() }) { Text("END") }
+                            MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("END") }
                         }
                     }
                     is CallUiState.InCall -> {
                         Text("On a call (${state.connection}). Calls are never recorded.", color = GoldPale)
-                        OutlinedButton(onClick = { callVm.hangup() }) { Text("END THE CALL") }
+                        MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("END THE CALL") }
                     }
-                    else -> Button(onClick = {
+                    else -> MacksieButton(onClick = {
                         val name = ladder.partnerName
                         if (name == null) {
                             note = "Calls ride the member road, and Meet keeps your partner's name masked until the names rung. Your video yeses are kept."
@@ -374,7 +376,7 @@ fun MeetThreadScreen(
             if (confirmingReveal) {
                 Text("Show your name? A shown name cannot be unshown to this person.", color = VioletPale)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         confirmingReveal = false
                         scope.launch {
                             runCatching { meetRepository.reveal(threadId) }.fold(
@@ -383,10 +385,10 @@ fun MeetThreadScreen(
                             )
                         }
                     }) { Text("YES — SHOW MY NAME") }
-                    OutlinedButton(onClick = { confirmingReveal = false }) { Text("NO") }
+                    MacksieSecondaryButton(onClick = { confirmingReveal = false }) { Text("NO") }
                 }
             } else {
-                Button(onClick = { confirmingReveal = true }) { Text("SHOW MY NAME") }
+                MacksieButton(onClick = { confirmingReveal = true }) { Text("SHOW MY NAME") }
             }
         }
         if (view.namesMine) {
@@ -395,7 +397,7 @@ fun MeetThreadScreen(
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (confirmingEnd) {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     confirmingEnd = false
                     scope.launch {
                         runCatching { meetRepository.endThread(threadId) }.fold(
@@ -404,11 +406,11 @@ fun MeetThreadScreen(
                         )
                     }
                 }) { Text("YES — END THE THREAD") }
-                OutlinedButton(onClick = { confirmingEnd = false }) { Text("NO") }
+                MacksieSecondaryButton(onClick = { confirmingEnd = false }) { Text("NO") }
             } else if (!view.sealed) {
-                OutlinedButton(onClick = { confirmingEnd = true }) { Text("END THREAD") }
+                MacksieSecondaryButton(onClick = { confirmingEnd = true }) { Text("END THREAD") }
             }
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch {
                     runCatching { meetRepository.reportThread(threadId, "other") }.fold(
                         onSuccess = { note = "Laid before the Table." },

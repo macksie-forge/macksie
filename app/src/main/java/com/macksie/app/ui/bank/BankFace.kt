@@ -1,4 +1,5 @@
 package com.macksie.app.ui.bank
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
@@ -85,7 +86,7 @@ fun BankFace(repository: BankRepository, modifier: Modifier = Modifier) {
             BankReading.Failed -> Column {
                 Text(BankWords.LOAD_FAILED, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { attempt++ }) { Text(BankWords.TRY_AGAIN) }
+                MacksieButton(onClick = { attempt++ }) { Text(BankWords.TRY_AGAIN) }
             }
             is BankReading.Ready -> BankAddressBlock(state.value)
         }
@@ -115,7 +116,7 @@ fun BankAddressBlock(bank: BankAddress) {
     Spacer(Modifier.height(4.dp))
     Text(address, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
     Spacer(Modifier.height(8.dp))
-    Button(onClick = {
+    MacksieButton(onClick = {
         clipboard.setText(AnnotatedString(address))
         copied = true
     }) { Text(BankWords.COPY) }

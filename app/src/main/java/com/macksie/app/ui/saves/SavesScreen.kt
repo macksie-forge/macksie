@@ -1,4 +1,7 @@
 package com.macksie.app.ui.saves
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +83,7 @@ fun SavesFace(repository: SavesRepository, onBack: () -> Unit, modifier: Modifie
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        TextButton(onClick = onBack) { Text("‹ Back") }
+        MacksieTextButton(onClick = onBack) { Text("‹ Back") }
         Text(SavesWords.TITLE, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
         Spacer(Modifier.height(4.dp))
         Text(SavesWords.INTRO, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
@@ -93,7 +96,7 @@ fun SavesFace(repository: SavesRepository, onBack: () -> Unit, modifier: Modifie
             failed -> Column {
                 Text(SavesWords.LOAD_FAILED, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { attempt++ }) { Text(SavesWords.TRY_AGAIN) }
+                MacksieButton(onClick = { attempt++ }) { Text(SavesWords.TRY_AGAIN) }
             }
             games == null -> Text("Reading your game saves…", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             else -> {
@@ -136,7 +139,7 @@ fun SavesFace(repository: SavesRepository, onBack: () -> Unit, modifier: Modifie
             title = { Text(SavesWords.RESTORE_BUTTON) },
             text = { Text(SavesWords.RESTORE_CONFIRM) },
             confirmButton = {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     pendingRestore = null
                     scope.launch {
                         runCatching { repository.restore(gameId, backupId) }
@@ -145,7 +148,7 @@ fun SavesFace(repository: SavesRepository, onBack: () -> Unit, modifier: Modifie
                 }) { Text(SavesWords.RESTORE_BUTTON) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) { Text("Cancel") }
+                MacksieTextButton(onClick = { pendingRestore = null }) { Text("Cancel") }
             },
         )
     }
@@ -165,7 +168,7 @@ private fun GameCard(game: SaveGame, status: SaveStatus?, onSyncNow: () -> Unit)
             Text(SavesWords.noSaveWords(game.name), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onSyncNow) { Text(SavesWords.SYNC_NOW) }
+        MacksieButton(onClick = onSyncNow) { Text(SavesWords.SYNC_NOW) }
     }
 }
 
@@ -181,7 +184,7 @@ private fun BackupsSection(backups: List<SaveBackup>, onRestore: (String) -> Uni
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text(SavesWords.backupWords(backup), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             Spacer(Modifier.height(4.dp))
-            OutlinedButton(onClick = { onRestore(backup.id) }) { Text(SavesWords.RESTORE_BUTTON) }
+            MacksieSecondaryButton(onClick = { onRestore(backup.id) }) { Text(SavesWords.RESTORE_BUTTON) }
         }
     }
 }
@@ -200,7 +203,7 @@ private fun MultiplayerSection(status: MultiplayerStatus, pretendoDone: Boolean,
         Text(SavesWords.multiplayerWords(status), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         if (status.setupState == "needs_pretendo_selected") {
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onSelectPretendo) { Text(SavesWords.SELECT_PRETENDO) }
+            MacksieButton(onClick = onSelectPretendo) { Text(SavesWords.SELECT_PRETENDO) }
         }
     }
 }

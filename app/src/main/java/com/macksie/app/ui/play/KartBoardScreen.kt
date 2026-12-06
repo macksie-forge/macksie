@@ -1,4 +1,5 @@
 package com.macksie.app.ui.play
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,7 +60,7 @@ fun KartBoardScreen(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+        MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
 
         val stopped = refusal
         if (stopped != null) {

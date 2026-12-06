@@ -1,4 +1,7 @@
 package com.macksie.app.ui.shop
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -155,7 +158,7 @@ fun ShopsScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
         Text("⤒ THE SHOPS", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
@@ -174,10 +177,10 @@ fun ShopsScreen(
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { face = ShopsFace.SHOPS }) { Text("THE SHOPS") }
-            Button(onClick = { face = ShopsFace.PULSE }) { Text("THE PULSE") }
+            MacksieButton(onClick = { face = ShopsFace.SHOPS }) { Text("THE SHOPS") }
+            MacksieButton(onClick = { face = ShopsFace.PULSE }) { Text("THE PULSE") }
             if (isMember || trollKeyName != null) {
-                Button(onClick = { face = ShopsFace.MINE }) { Text("MY SHOP") }
+                MacksieButton(onClick = { face = ShopsFace.MINE }) { Text("MY SHOP") }
             }
         }
         note?.let { spoken ->
@@ -352,9 +355,9 @@ private fun ShopCard(
         if (isMember) {
             Spacer(Modifier.height(10.dp))
             if (following) {
-                OutlinedButton(onClick = onToggleFollow) { Text("LET GO") }
+                MacksieSecondaryButton(onClick = onToggleFollow) { Text("LET GO") }
             } else {
-                Button(onClick = onToggleFollow) { Text("FOLLOW") }
+                MacksieButton(onClick = onToggleFollow) { Text("FOLLOW") }
             }
         }
         view.listings.forEach { listing ->
@@ -374,7 +377,7 @@ private fun ShopCard(
             )
             if (isMember && !view.troll && view.open) {
                 Spacer(Modifier.height(6.dp))
-                Button(onClick = { ordering = listing; orderWords = "" }) { Text("ORDER") }
+                MacksieButton(onClick = { ordering = listing; orderWords = "" }) { Text("ORDER") }
             }
             if (isMember && view.troll) {
                 Text(
@@ -395,14 +398,14 @@ private fun ShopCard(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                MacksieButton(
                     enabled = orderWords.isNotBlank(),
                     onClick = {
                         onOrder(view, wanted, orderWords.trim())
                         ordering = null
                     },
                 ) { Text("ASK") }
-                OutlinedButton(onClick = { ordering = null }) { Text("NOT NOW") }
+                MacksieSecondaryButton(onClick = { ordering = null }) { Text("NOT NOW") }
             }
         }
     }
@@ -564,7 +567,7 @@ private fun KeeperPanel(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (open) {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     onSaveKeeping(ShopKeeping(sign, false, listings))
                 }) { Text("SHUT THE DOOR") }
                 Text(
@@ -574,7 +577,7 @@ private fun KeeperPanel(
                     modifier = Modifier.padding(top = 10.dp),
                 )
             } else {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     onSaveKeeping(ShopKeeping(sign, true, listings))
                 }) { Text("OPEN THE DOOR") }
                 Text(
@@ -641,7 +644,7 @@ private fun KeeperPanel(
             )
         }
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = newTitle.isNotBlank() && listings.size < 33,
             onClick = {
                 val made = ShopListing(
@@ -660,7 +663,7 @@ private fun KeeperPanel(
             },
         ) { Text("STAND IT ON THE SHELF") }
         Spacer(Modifier.height(12.dp))
-        Button(
+        MacksieButton(
             onClick = { onSaveKeeping(ShopKeeping(sign.trim(), open, listings)) },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("SAVE MY SHOP") }
@@ -712,7 +715,7 @@ private fun ListingEditor(
             )
         }
         Spacer(Modifier.height(6.dp))
-        OutlinedButton(onClick = onRemove) { Text("TAKE IT OFF THE SHELF") }
+        MacksieSecondaryButton(onClick = onRemove) { Text("TAKE IT OFF THE SHELF") }
     }
 }
 
@@ -743,9 +746,9 @@ private fun KindButtons(kind: String, onKind: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("thing" to "THING", "making" to "MAKING", "print" to "PRINT").forEach { (value, label) ->
             if (kind == value) {
-                Button(onClick = { onKind(value) }) { Text(label) }
+                MacksieButton(onClick = { onKind(value) }) { Text(label) }
             } else {
-                OutlinedButton(onClick = { onKind(value) }) { Text(label) }
+                MacksieSecondaryButton(onClick = { onKind(value) }) { Text(label) }
             }
         }
     }
@@ -786,7 +789,7 @@ private fun AnnouncePanel(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
-        Button(
+        MacksieButton(
             enabled = title.isNotBlank() && (keeping?.open == true),
             onClick = {
                 onAnnounce(title.trim(), words.trim(), null)
@@ -871,7 +874,7 @@ private fun TrollKeeperPanel(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (open) {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     onSaveKeeping(ShopKeeping(sign, false, listings))
                 }) { Text("SHUT THE DOOR") }
                 Text(
@@ -881,7 +884,7 @@ private fun TrollKeeperPanel(
                     modifier = Modifier.padding(top = 10.dp),
                 )
             } else {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     onSaveKeeping(ShopKeeping(sign, true, listings))
                 }) { Text("OPEN THE DOOR") }
                 Text(
@@ -938,7 +941,7 @@ private fun TrollKeeperPanel(
         Spacer(Modifier.height(6.dp))
         KindButtons(kind = newKind, onKind = { newKind = it })
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = newTitle.isNotBlank() && listings.size < 33,
             onClick = {
                 val made = ShopListing(
@@ -955,7 +958,7 @@ private fun TrollKeeperPanel(
             },
         ) { Text("STAND IT ON THE SHELF") }
         Spacer(Modifier.height(12.dp))
-        Button(
+        MacksieButton(
             onClick = { onSaveKeeping(ShopKeeping(sign.trim(), open, listings)) },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("SAVE MY SHOP") }
@@ -1004,7 +1007,7 @@ private fun TrollListingEditor(
             color = GoldPale,
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedButton(onClick = onRemove) { Text("TAKE IT OFF THE SHELF") }
+        MacksieSecondaryButton(onClick = onRemove) { Text("TAKE IT OFF THE SHELF") }
     }
 }
 
@@ -1043,7 +1046,7 @@ private fun TrollAnnouncePanel(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
-        Button(
+        MacksieButton(
             enabled = title.isNotBlank(),
             onClick = {
                 onAnnounce(title.trim(), words.trim(), null)
@@ -1074,12 +1077,12 @@ private fun OrderInCard(order: ShopOrder, onAnswer: (ShopOrder, String) -> Unit)
         Spacer(Modifier.height(6.dp))
         when (order.state) {
             "asked" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onAnswer(order, "agreed") }) { Text("AGREE") }
-                OutlinedButton(onClick = { onAnswer(order, "declined") }) { Text("DECLINE") }
+                MacksieButton(onClick = { onAnswer(order, "agreed") }) { Text("AGREE") }
+                MacksieSecondaryButton(onClick = { onAnswer(order, "declined") }) { Text("DECLINE") }
             }
             "agreed" -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onAnswer(order, "done") }) { Text("DONE") }
+                    MacksieButton(onClick = { onAnswer(order, "done") }) { Text("DONE") }
                 }
                 Text(
                     "Agreed. Payment is between you and the buyer, directly — the kingdom never touches the money.",

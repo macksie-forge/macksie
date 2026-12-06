@@ -1,4 +1,6 @@
 package com.macksie.app.ui.launcher
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.content.ComponentName
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -105,7 +107,7 @@ fun AppDrawerScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
-                TextButton(onClick = { atWidgets = false }) { Text("‹ BACK") }
+                MacksieTextButton(onClick = { atWidgets = false }) { Text("‹ BACK") }
                 Text(
                     "The widget ground is not ready on this phone.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -125,7 +127,7 @@ fun AppDrawerScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
             Spacer(Modifier.width(4.dp))
             Text("▩", style = MaterialTheme.typography.headlineMedium, color = GoldBright)
         }
@@ -149,7 +151,7 @@ fun AppDrawerScreen(
         EssentialsRow(onAnyLaunch = onBack)
         Spacer(Modifier.height(8.dp))
         // The widget ground (Slice D): real widgets, hosted here.
-        TextButton(onClick = { atWidgets = true }) { Text("WIDGETS") }
+        MacksieTextButton(onClick = { atWidgets = true }) { Text("WIDGETS") }
         Spacer(Modifier.height(8.dp))
 
         // Seek first: the field is the visitor's own typing.
@@ -365,7 +367,7 @@ private fun HomeRoleRow() {
         Spacer(Modifier.height(4.dp))
         // "Stop being the home app", in plain words: the same
         // system home-settings the "My old home" escape opens.
-        TextButton(
+        MacksieTextButton(
             onClick = {
                 runCatching {
                     context.startActivity(LauncherApps.homeSettingsIntent(context))
@@ -378,7 +380,7 @@ private fun HomeRoleRow() {
             color = GoldBright,
         )
     } else {
-        Button(
+        MacksieButton(
             onClick = {
                 runCatching {
                     ask.launch(LauncherApps.homeRoleRequestIntent(context))
@@ -445,7 +447,7 @@ private fun AppActionsSheet(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
             Spacer(Modifier.width(4.dp))
             Text(app.label, style = MaterialTheme.typography.titleLarge, color = GoldPale)
         }
@@ -533,7 +535,7 @@ private fun AppActionsSheet(
         }
         if (onPinApp != null) {
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { choosingSpace = true }) { Text("PIN TO A SPACE") }
+            MacksieButton(onClick = { choosingSpace = true }) { Text("PIN TO A SPACE") }
         }
     }
 }

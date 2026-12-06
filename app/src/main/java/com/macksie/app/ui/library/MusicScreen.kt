@@ -1,4 +1,7 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -120,7 +123,7 @@ fun MusicScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
         Text("♪ MUSIC", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
@@ -133,14 +136,14 @@ fun MusicScreen(
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face == MusicFace.TREE) {
-                Button(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
+                MacksieButton(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
             } else {
-                OutlinedButton(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
+                MacksieSecondaryButton(onClick = { face = MusicFace.TREE }) { Text("THE TREE") }
             }
             if (face == MusicFace.ADD) {
-                Button(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+                MacksieButton(onClick = { face = MusicFace.ADD }) { Text("ADD") }
             } else {
-                OutlinedButton(onClick = { face = MusicFace.ADD }) { Text("ADD") }
+                MacksieSecondaryButton(onClick = { face = MusicFace.ADD }) { Text("ADD") }
             }
         }
         note?.let { spoken ->
@@ -163,7 +166,7 @@ fun MusicScreen(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (folder.isNotBlank()) {
-                            OutlinedButton(onClick = {
+                            MacksieSecondaryButton(onClick = {
                                 loadFolder(folder.substringBeforeLast('/', ""))
                             }) { Text("‹ UP") }
                         }
@@ -198,15 +201,15 @@ fun MusicScreen(
                             } else if (LibraryWords.musicPlayable(picked)) {
                                 Spacer(Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
+                                    MacksieButton(
                                         enabled = !busy,
                                         onClick = { play(picked) },
                                     ) { Text(if (busy) "FETCHING…" else "PLAY") }
-                                    OutlinedButton(onClick = { chosen = null }) { Text("CLOSE") }
+                                    MacksieSecondaryButton(onClick = { chosen = null }) { Text("CLOSE") }
                                 }
                             } else {
                                 Spacer(Modifier.height(10.dp))
-                                OutlinedButton(onClick = { chosen = null }) { Text("CLOSE") }
+                                MacksieSecondaryButton(onClick = { chosen = null }) { Text("CLOSE") }
                             }
                         }
                         Spacer(Modifier.height(12.dp))

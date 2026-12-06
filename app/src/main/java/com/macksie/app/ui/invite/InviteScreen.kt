@@ -1,4 +1,7 @@
 package com.macksie.app.ui.invite
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,7 +131,7 @@ fun InviteScreen(onBack: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) {
+            MacksieTextButton(onClick = onBack) {
                 Text("‹ THE BUTTERFLY", color = VioletPale)
             }
         }
@@ -156,7 +159,7 @@ fun InviteScreen(onBack: () -> Unit) {
                     color = VioletPale,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { vm.load() }) { Text("COUNT AGAIN") }
+                MacksieSecondaryButton(onClick = { vm.load() }) { Text("COUNT AGAIN") }
             }
             else -> Text(
                 "Your invites are being counted…",
@@ -196,7 +199,7 @@ private fun InviteForm(vm: InviteViewModel) {
             )
         }
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = { vm.invite(name) },
             enabled = name.isNotBlank() && !vm.busy,
             modifier = Modifier.fillMaxWidth(),
@@ -230,7 +233,7 @@ private fun GivenPanel(given: AuthRepository.InviteResult.Given, onDone: () -> U
             )
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(
+        MacksieSecondaryButton(
             onClick = {
                 clipboard.setText(AnnotatedString(given.code))
                 copied = true
@@ -244,6 +247,6 @@ private fun GivenPanel(given: AuthRepository.InviteResult.Given, onDone: () -> U
             color = VioletPale,
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("DONE") }
+        MacksieButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("DONE") }
     }
 }

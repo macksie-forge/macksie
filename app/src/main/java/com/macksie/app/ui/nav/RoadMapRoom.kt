@@ -1,4 +1,6 @@
 package com.macksie.app.ui.nav
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.Context
@@ -446,7 +448,7 @@ fun RoadMapRoom(
                                 }
                                 Row(modifier = Modifier.padding(top = 8.dp)) {
                                     for (option in listOf("car", "bike", "foot")) {
-                                        OutlinedButton(
+                                        MacksieSecondaryButton(
                                             onClick = {
                                                 if (profile != option) {
                                                     profile = option
@@ -463,11 +465,11 @@ fun RoadMapRoom(
                                     }
                                 }
                                 Row {
-                                    Button(
+                                    MacksieButton(
                                         onClick = { startDrive() },
                                         modifier = Modifier.padding(end = 8.dp),
                                     ) { Text("START") }
-                                    OutlinedButton(onClick = {
+                                    MacksieSecondaryButton(onClick = {
                                         route = null
                                         destHit = null
                                         setPhase(RoadPhaseMirror.MAP)
@@ -525,7 +527,7 @@ fun RoadMapRoom(
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                 }
-                                OutlinedButton(onClick = { endDrive() }) { Text("END") }
+                                MacksieSecondaryButton(onClick = { endDrive() }) { Text("END") }
                             }
                         }
                     }
@@ -544,7 +546,7 @@ fun RoadMapRoom(
                                 color = Starlight,
                             )
                             Spacer(Modifier.height(10.dp))
-                            Button(onClick = {
+                            MacksieButton(onClick = {
                                 GuidanceHost.stop()
                                 route = null
                                 destHit = null

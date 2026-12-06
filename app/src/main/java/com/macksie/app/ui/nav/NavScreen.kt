@@ -1,4 +1,7 @@
 package com.macksie.app.ui.nav
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.Context
@@ -186,7 +189,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
             .padding(16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = GoldBright) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = GoldBright) }
             Column {
                 Text(
                     "THE ROAD",
@@ -202,7 +205,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
             }
             Spacer(Modifier.weight(1f))
             if (phase != RoadPhaseMirror.SHELF) {
-                TextButton(onClick = {
+                MacksieTextButton(onClick = {
                     phase = RoadPhaseMirror.SHELF
                     activePack = null
                     router?.close()
@@ -228,7 +231,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                     )
                 },
                 confirmButton = {
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         trafficOn = true
                         trafficAsked = true
                         prefs.edit().putBoolean("traffic.asked", true)
@@ -237,7 +240,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                     }) { Text("SHARE SPEEDS") }
                 },
                 dismissButton = {
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         trafficOn = false
                         trafficAsked = true
                         prefs.edit().putBoolean("traffic.asked", true)
@@ -327,10 +330,10 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                         color = GoldBright,
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
-                                    isIn -> Button(onClick = { openPack(pack.id) }) {
+                                    isIn -> MacksieButton(onClick = { openPack(pack.id) }) {
                                         Text("TAKE THE ROAD")
                                     }
-                                    else -> Button(onClick = {
+                                    else -> MacksieButton(onClick = {
                                         scope.launch {
                                             val part = File(
                                                 context.cacheDir,
@@ -372,7 +375,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Spacer(Modifier.height(8.dp))
-                                    Button(onClick = { openPack(id) }) { Text("TAKE THE ROAD") }
+                                    MacksieButton(onClick = { openPack(id) }) { Text("TAKE THE ROAD") }
                                 }
                             }
                         }
@@ -415,7 +418,7 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                     modifier = Modifier.padding(top = 6.dp),
                                 )
                             }
-                            Button(
+                            MacksieButton(
                                 onClick = {
                                     val region = askRegion.trim()
                                     val noteText = askNote.trim()

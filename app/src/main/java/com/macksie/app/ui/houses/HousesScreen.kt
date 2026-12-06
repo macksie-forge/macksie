@@ -1,4 +1,7 @@
 package com.macksie.app.ui.houses
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -172,7 +175,7 @@ fun HousesScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -267,7 +270,7 @@ fun HousesScreen(
 
         // -- one house's door --------------------------------
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = { selected = null }) { Text("‹ MY HOUSES", color = VioletPale) }
+            MacksieTextButton(onClick = { selected = null }) { Text("‹ MY HOUSES", color = VioletPale) }
         }
         Text(
             house.name,
@@ -283,7 +286,7 @@ fun HousesScreen(
         Spacer(Modifier.height(12.dp))
         val standingDoor = roomDoor
         if (standingDoor == null) {
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 act({ roomDoor = housesRepository.houseRoom(house.id) })
             }) { Text("OPEN THE HOUSE'S ROOM") }
         } else {
@@ -294,7 +297,7 @@ fun HousesScreen(
                 color = VioletPale,
             )
             Spacer(Modifier.height(4.dp))
-            Button(onClick = { inRoom = true }) { Text("ENTER THE ROOM") }
+            MacksieButton(onClick = { inRoom = true }) { Text("ENTER THE ROOM") }
         }
         note?.let { spoken ->
             Spacer(Modifier.height(10.dp))
@@ -302,10 +305,10 @@ fun HousesScreen(
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { tab = HouseTab.PEOPLE }) { Text("THE PEOPLE") }
-            Button(onClick = { tab = HouseTab.BOARD }) { Text("THE BOARD") }
-            Button(onClick = { tab = HouseTab.PAPERS }) { Text("THE PAPERS") }
-            Button(onClick = { tab = HouseTab.LEDGER }) { Text("THE LEDGER") }
+            MacksieButton(onClick = { tab = HouseTab.PEOPLE }) { Text("THE PEOPLE") }
+            MacksieButton(onClick = { tab = HouseTab.BOARD }) { Text("THE BOARD") }
+            MacksieButton(onClick = { tab = HouseTab.PAPERS }) { Text("THE PAPERS") }
+            MacksieButton(onClick = { tab = HouseTab.LEDGER }) { Text("THE LEDGER") }
         }
         Spacer(Modifier.height(16.dp))
         LazyColumn(
@@ -373,7 +376,7 @@ private fun MakeHouseForm(onMake: (String) -> Unit) {
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = { onMake(name.trim()) },
             enabled = name.isNotBlank(),
         ) { Text("FOUND THIS HOUSE") }
@@ -427,7 +430,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.peopleItems(
                     color = GoldPale,
                 )
                 if (HousesWords.isOwner(house, myName)) {
-                    OutlinedButton(onClick = { onRemoveHand(hand) }) {
+                    MacksieSecondaryButton(onClick = { onRemoveHand(hand) }) {
                         Text("LET THIS HAND GO")
                     }
                 }
@@ -460,7 +463,7 @@ private fun AddHandForm(onAddHand: (String) -> Unit) {
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 onAddHand(member.trim())
                 member = ""

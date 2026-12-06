@@ -1,4 +1,6 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -87,7 +89,7 @@ fun ForgeRoom(repository: EntranceRepository) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (stack.size > 1) {
-            TextButton(onClick = pop) { Text("‹ BACK") }
+            MacksieTextButton(onClick = pop) { Text("‹ BACK") }
             Spacer(Modifier.height(4.dp))
         }
         when (step) {
@@ -134,7 +136,7 @@ private fun ForgeDimNote(reason: String, onRetry: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text(reason, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onRetry) { Text("↻ Try again") }
+        MacksieButton(onClick = onRetry) { Text("↻ Try again") }
     }
 }
 
@@ -404,7 +406,7 @@ private fun ForgeMoments(
             if (loading) {
                 Text("On the road…", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             } else if (hasMore) {
-                TextButton(onClick = { page++ }) { Text("MORE CHANGES") }
+                MacksieTextButton(onClick = { page++ }) { Text("MORE CHANGES") }
             }
         }
     }
@@ -462,9 +464,9 @@ private fun ForgeMomentView(
                     }
                     Spacer(Modifier.height(12.dp))
                     Row {
-                        Button(onClick = onTree) { Text("THE FILES") }
+                        MacksieButton(onClick = onTree) { Text("THE FILES") }
                         Spacer(Modifier.size(12.dp))
-                        Button(onClick = {
+                        MacksieButton(onClick = {
                             if (diff == null) {
                                 diff = ForgeReading.OnTheRoad
                             }

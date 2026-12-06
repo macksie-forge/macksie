@@ -1,4 +1,5 @@
 package com.macksie.app.ui.butterfly
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,7 +73,7 @@ fun VoiceNoteBubble(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Button(onClick = {
+        MacksieButton(onClick = {
             when {
                 playing -> playerHost.toggle()
                 mine && localPath != null -> playerHost.toggle()

@@ -82,7 +82,9 @@ import com.macksie.app.R
 val TextTertiary = Color(0xFF8A958D)   // placeholder / quiet text (reads on both grounds)
 val AccentDeep = Color(0xFF0A4A3F)     // deep accent marks
 val Success = Color(0xFF1E7B34)        // verified / healthy / online
-val BrassMark = Color(0xFF9A7B24)      // brass: tiny butterfly/Xu marks only
+val BrassMark = Color(0xFF9A7B24)
+/** The same fixed brass under its long-standing name (art code). */
+val Brass: Color = BrassMark      // brass: tiny butterfly/Xu marks only
 val DisabledFill = Color(0xFFE9EDEA)   // disabled control fill (pro.css)
 val DisabledText = Color(0xFF7A857E)   // disabled control text (pro.css)
 val DisabledFieldFill = Color(0xFFF1F4F2)
@@ -153,7 +155,6 @@ val Parchment: Color
     @Composable get() = TextPrimary
 val ParchmentDim: Color
     @Composable get() = TextSecondary
-val Brass = BrassMark                // tiny marks only (antennae, sockets)
 
 val VoidBlack: Color
     @Composable get() = Ink

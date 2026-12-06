@@ -1,4 +1,5 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -250,7 +251,7 @@ fun OpenGridScreen(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = onOpenDoor) { Text("THE DOOR") }
+                        MacksieButton(onClick = onOpenDoor) { Text("THE DOOR") }
                     }
 
                     cell == 22 -> TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -272,7 +273,7 @@ fun OpenGridScreen(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = { replayingDu = true }) { Text("✿ DÙ") }
+                        MacksieButton(onClick = { replayingDu = true }) { Text("✿ DÙ") }
                     }
 
                     PublicRoom.at(cell) != null -> {
@@ -300,7 +301,7 @@ fun OpenGridScreen(
                                 color = VioletPale,
                             )
                             Spacer(Modifier.height(16.dp))
-                            Button(onClick = { atRoom = publicRoom }) { Text("${publicRoom.sigil} ${publicRoom.roomName}") }
+                            MacksieButton(onClick = { atRoom = publicRoom }) { Text("${publicRoom.sigil} ${publicRoom.roomName}") }
                         }
                     }
 
@@ -327,7 +328,7 @@ fun OpenGridScreen(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = { atApps = true }) { Text("▩ ALL APPS") }
+                        MacksieButton(onClick = { atApps = true }) { Text("▩ ALL APPS") }
                     }
 
                     cell in OpenFaces.memberDoorSpaces -> {
@@ -353,13 +354,13 @@ fun OpenGridScreen(
                             )
                             Spacer(Modifier.height(16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = onOpenDoor) { Text("THE DOOR") }
-                                Button(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("∩ THE BRIDGE") }
+                                MacksieButton(onClick = onOpenDoor) { Text("THE DOOR") }
+                                MacksieButton(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("∩ THE BRIDGE") }
                                 if (cell == 29 && keyState == KeyState.TROLL) {
-                                    Button(onClick = { atMeet = true }) { Text("♡ MEET") }
+                                    MacksieButton(onClick = { atMeet = true }) { Text("♡ MEET") }
                                 }
                                 if (cell == 31 && keyState == KeyState.TROLL) {
-                                    Button(onClick = { atShops = true }) { Text("⤒ THE SHOPS") }
+                                    MacksieButton(onClick = { atShops = true }) { Text("⤒ THE SHOPS") }
                                 }
                             }
                         }

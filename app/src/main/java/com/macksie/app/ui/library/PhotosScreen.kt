@@ -1,4 +1,7 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -115,7 +118,7 @@ fun PhotosScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
         Text("◫ PHOTOS", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
@@ -129,19 +132,19 @@ fun PhotosScreen(
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face == PhotosFace.WALL) {
-                Button(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
+                MacksieButton(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
             } else {
-                OutlinedButton(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
+                MacksieSecondaryButton(onClick = { face = PhotosFace.WALL; openAlbum = null }) { Text("THE WALL") }
             }
             if (face == PhotosFace.ALBUMS) {
-                Button(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
+                MacksieButton(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
             } else {
-                OutlinedButton(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
+                MacksieSecondaryButton(onClick = { face = PhotosFace.ALBUMS }) { Text("ALBUMS") }
             }
             if (face == PhotosFace.ADD) {
-                Button(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+                MacksieButton(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
             } else {
-                OutlinedButton(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
+                MacksieSecondaryButton(onClick = { face = PhotosFace.ADD }) { Text("ADD") }
             }
         }
         note?.let { spoken ->
@@ -196,7 +199,7 @@ fun PhotosScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { loadWall() }) { Text("SEEK") }
+                        MacksieButton(onClick = { loadWall() }) { Text("SEEK") }
                         Text(
                             "$total in the house",
                             style = MaterialTheme.typography.bodyMedium,
@@ -231,7 +234,7 @@ fun PhotosScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            Button(
+                            MacksieButton(
                                 enabled = newName.isNotBlank(),
                                 onClick = {
                                     val name = newName.trim()
@@ -266,8 +269,8 @@ fun PhotosScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { face = PhotosFace.WALL; loadAlbum(album) }) { Text("OPEN") }
-                                OutlinedButton(onClick = {
+                                MacksieButton(onClick = { face = PhotosFace.WALL; loadAlbum(album) }) { Text("OPEN") }
+                                MacksieSecondaryButton(onClick = {
                                     scope.launch {
                                         runCatching { libraryRepository.albumDrop(album.id) }.fold(
                                             onSuccess = { albums = it; note = "The album ${album.name} is let go. Its pictures stay in the house." },
@@ -443,7 +446,7 @@ private fun PhotoDetail(
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onClose) { Text("‹ THE WALL", color = VioletPale) }
+                MacksieTextButton(onClick = onClose) { Text("‹ THE WALL", color = VioletPale) }
             }
         }
         item {
@@ -485,7 +488,7 @@ private fun PhotoDetail(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = {
+                MacksieButton(onClick = {
                     onLabels(labelText.split(",").map { it.trim() }.filter { it.isNotBlank() })
                 }) { Text("SET THE LABELS") }
             }
@@ -496,7 +499,7 @@ private fun PhotoDetail(
             }
             items(albums, key = { it.id }) { album ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onAlbumAdd(album) }) { Text(album.name.uppercase()) }
+                    MacksieSecondaryButton(onClick = { onAlbumAdd(album) }) { Text(album.name.uppercase()) }
                     if (entry.path in album.paths) {
                         Text(
                             "it stands here",
@@ -557,7 +560,7 @@ private fun PlazaPublishAct(
                     color = GoldBright,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(
+                MacksieButton(
                     enabled = !busy,
                     onClick = {
                         busy = true
@@ -582,7 +585,7 @@ private fun PlazaPublishAct(
                 )
             }
             else -> {
-                Button(
+                MacksieButton(
                     enabled = !busy && loaded,
                     onClick = {
                         busy = true

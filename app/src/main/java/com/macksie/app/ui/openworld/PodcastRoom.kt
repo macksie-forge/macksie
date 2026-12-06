@@ -1,4 +1,6 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.content.Intent
 import android.net.Uri
@@ -145,7 +147,7 @@ fun PodcastRoom(
             )
             Spacer(Modifier.height(8.dp))
             Row {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     val address = urlField.trim()
                     if (address.isEmpty()) {
                         message = "✕ Write the feed address first — the address box is empty."
@@ -163,10 +165,10 @@ fun PodcastRoom(
                     }
                 }) { Text("⤒ SHELVE") }
                 Spacer(Modifier.size(12.dp))
-                TextButton(onClick = {
+                MacksieTextButton(onClick = {
                     exportOpml.launch("macksie-podcast-shelf.opml")
                 }) { Text("⤓ OPML") }
-                TextButton(onClick = {
+                MacksieTextButton(onClick = {
                     importOpml.launch(arrayOf("*/*"))
                 }) { Text("⤒ OPML") }
             }
@@ -240,7 +242,7 @@ private fun PodcastFeedSection(
                     color = VioletPale,
                 )
             }
-            TextButton(onClick = onUnshelve) { Text("✕ REMOVE") }
+            MacksieTextButton(onClick = onUnshelve) { Text("✕ REMOVE") }
         }
         Spacer(Modifier.height(4.dp))
         val read = parsed
@@ -252,7 +254,7 @@ private fun PodcastFeedSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = VioletPale,
                 )
-                TextButton(onClick = { attempt++ }) { Text("↻ Try again") }
+                MacksieTextButton(onClick = { attempt++ }) { Text("↻ Try again") }
             }
             read == null -> Text(
                 "◎ ◔",

@@ -1,4 +1,6 @@
 package com.macksie.app
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -187,14 +189,14 @@ private fun OpenWorldRoot(app: MacksieApp) {
     if (doorOpen) {
         Box(modifier = Modifier.fillMaxSize()) {
             ActivationScreen()
-            TextButton(
+            MacksieTextButton(
                 onClick = { doorOpen = false },
                 modifier = Modifier.padding(8.dp),
             ) { Text("\u2190") }
             // LOG IN ONCE (item (g)): beside the activation/login
             // door stands the join road — this device asks, a
             // device already inside says YES to its code.
-            androidx.compose.material3.Button(
+            MacksieButton(
                 onClick = { joinOpen = true },
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomCenter)

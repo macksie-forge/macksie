@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import com.macksie.app.ui.theme.Brass
+import com.macksie.app.ui.theme.InkOnGold
+import com.macksie.app.ui.theme.VioletGlow
+import com.macksie.app.ui.theme.VioletPale
 import com.macksie.app.ui.theme.WingGradient
 import com.macksie.app.ui.theme.WingSky
 import com.macksie.app.ui.theme.WingRose
@@ -279,9 +282,10 @@ fun ButterflyGrid(
 ) {
     // The numbers stand in monospace now — the spec-sheet
     // register of the modern system (DESIGN.md).
+    val ink = rememberGridInk()
     val numberPaint = remember {
         Paint().apply {
-            color = Starlight.toArgb()
+            color = ink.starlight.toArgb()
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
             typeface = android.graphics.Typeface.MONOSPACE
@@ -289,7 +293,7 @@ fun ButterflyGrid(
     }
     val centrePaint = remember {
         Paint().apply {
-            color = GoldPale.toArgb()
+            color = ink.goldPale.toArgb()
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
             typeface = android.graphics.Typeface.MONOSPACE
@@ -315,10 +319,10 @@ fun ButterflyGrid(
         // The canvas: flat ink. (The retired field drew a violet
         // nebula, 120 stars, and gold tracery threads; the modern
         // grid stands on the same flat canvas as every other face.)
-        drawRect(color = VoidBlack)
+        drawRect(color = ink.voidBlack)
 
         // The body axis: two minimal antenna strokes.
-        drawBodyAxis(centre, centreRadius, radius, numberPaint)
+        drawBodyAxis(centre, centreRadius, radius, numberPaint, ink = ink,)
 
         // The wings: flat hexagons on the ink.
         for (number in 1..32) {
@@ -341,10 +345,10 @@ fun ButterflyGrid(
                 numberPaint = numberPaint,
                 number = if (isPlain || number in veiled) null else number,
                 numberColor = when {
-                    isSelected -> GoldPale
-                    isDim -> Starlight.copy(alpha = 0.38f)
-                    isQuiet -> Starlight.copy(alpha = 0.55f)
-                    else -> Starlight.copy(alpha = 0.92f)
+                    isSelected -> ink.goldPale
+                    isDim -> ink.starlight.copy(alpha = 0.38f)
+                    isQuiet -> ink.starlight.copy(alpha = 0.55f)
+                    else -> ink.starlight.copy(alpha = 0.92f)
                 },
                 underGlow = when {
                     isSelected -> 1f
@@ -363,12 +367,12 @@ fun ButterflyGrid(
                 } else {
                     0f
                 },
-            )
+            ink = ink,)
             if (isSelected && !isPlain) {
                 // A clean ring standing off the chosen hex.
                 drawPath(
                     path = hexPath(c, radius * 1.16f),
-                    color = GoldBright.copy(alpha = 0.35f),
+                    color = ink.goldBright.copy(alpha = 0.35f),
                     style = Stroke(width = 2f),
                 )
             }
@@ -381,7 +385,7 @@ fun ButterflyGrid(
             alpha = if (dimCentre) 0.5f else 1f,
             centrePaint = centrePaint,
             selected = selected == ButterflyLayout.CENTRE,
-        )
+        ink = ink,)
     }
 }
 
@@ -397,7 +401,7 @@ private fun DrawScope.drawBodyAxis(
     centreRadius: Float,
     hexRadius: Float,
     numberPaint: Paint,
-) {
+    ink: GridInk) {
     val cx = centre.x
     val antennaLen = size.height * 0.30f
     val tipY = centre.y - antennaLen
@@ -417,7 +421,7 @@ private fun DrawScope.drawBodyAxis(
             style = Stroke(width = 2f, cap = StrokeCap.Round),
         )
         drawCircle(
-            color = GoldPale,
+            color = ink.goldPale,
             radius = hexRadius * 0.07f,
             center = Offset(cx + side * flare, tipY),
         )
@@ -438,6 +442,43 @@ private fun DrawScope.drawBodyAxis(
  * Shared with the opening ceremony, which assembles these very
  * cells; what the ceremony builds is what stands here.
  */
+
+/**
+ * The grid's drawing palette (run #17): the draw code runs outside
+ * composition, so the theme-aware colours are read once in the
+ * composable and carried in as plain values.
+ */
+internal class GridInk(
+    val starlight: Color,
+    val goldPale: Color,
+    val goldBright: Color,
+    val voidBlack: Color,
+    val glassPanel: Color,
+    val glassVioletTop: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val wingBrush: Brush,
+    val violetPale: Color,
+    val violetGlow: Color,
+    val inkOnGold: Color,
+)
+
+@Composable
+internal fun rememberGridInk(): GridInk = GridInk(
+    starlight = Starlight,
+    goldPale = GoldPale,
+    goldBright = GoldBright,
+    voidBlack = VoidBlack,
+    glassPanel = GlassPanel,
+    glassVioletTop = GlassVioletTop,
+    accent = Accent,
+    onAccent = OnAccent,
+    wingBrush = WingGradient,
+    violetPale = VioletPale,
+    violetGlow = VioletGlow,
+    inkOnGold = InkOnGold,
+)
+
 internal fun DrawScope.drawLatticeCell(
     centre: Offset,
     radius: Float,
@@ -447,29 +488,29 @@ internal fun DrawScope.drawLatticeCell(
     numberColor: Color,
     underGlow: Float = 0f,
     ghostAlpha: Float = 0f,
-) {
+    ink: GridInk) {
     if (lineAlpha <= 0f) return
     val hex = hexPath(centre, radius)
 
     // The body: flat surface, so the cell reads as a place.
-    drawPath(path = hex, color = GlassPanel.copy(alpha = lineAlpha))
+    drawPath(path = hex, color = ink.glassPanel.copy(alpha = lineAlpha))
     if (underGlow > 0f) {
-        drawPath(path = hex, color = GoldBright.copy(alpha = 0.13f * underGlow * lineAlpha))
+        drawPath(path = hex, color = ink.goldBright.copy(alpha = 0.13f * underGlow * lineAlpha))
     }
 
     // The rim: one hairline — neutral at rest, accent when lit.
     drawPath(
         path = hex,
         color = if (underGlow > 0f) {
-            GoldBright.copy(alpha = 0.9f * lineAlpha)
+            ink.goldBright.copy(alpha = 0.9f * lineAlpha)
         } else {
-            Starlight.copy(alpha = 0.20f * lineAlpha)
+            ink.starlight.copy(alpha = 0.20f * lineAlpha)
         },
         style = Stroke(width = 1.5f),
     )
 
     if (ghostAlpha > 0f) {
-        drawIconButterfly(centre, radius * 1.18f, ghostAlpha)
+        drawIconButterfly(centre, radius * 1.18f, ghostAlpha, ink = ink,)
     }
     if (number != null && numberPaint != null) {
         numberPaint.color = numberColor.toArgb()
@@ -499,23 +540,23 @@ internal fun DrawScope.drawCentreSigil(
     alpha: Float,
     centrePaint: Paint,
     selected: Boolean = false,
-) {
+    ink: GridInk) {
     if (alpha <= 0f) return
     // The flat disc.
     drawCircle(
-        color = GlassVioletTop.copy(alpha = 0.98f * alpha),
+        color = ink.glassVioletTop.copy(alpha = 0.98f * alpha),
         radius = radius,
         center = centre,
     )
     // The inscribed hexagon: the cells' own geometry, echoed.
     drawPath(
         path = hexPath(centre, radius * 0.60f),
-        color = GoldPale.copy(alpha = 0.88f * alpha),
+        color = ink.goldPale.copy(alpha = 0.88f * alpha),
         style = Stroke(width = 1.5f),
     )
     // The rings: the wing-gradient ring, one quiet graphite ring beyond.
     drawCircle(
-        brush = WingGradient,
+        brush = ink.wingBrush,
         radius = radius,
         center = centre,
         alpha = 0.95f * alpha,
@@ -529,7 +570,7 @@ internal fun DrawScope.drawCentreSigil(
     )
     // The solid accent core, and the number small beneath it.
     drawCircle(
-        color = GoldBright.copy(alpha = alpha),
+        color = ink.goldBright.copy(alpha = alpha),
         radius = radius * 0.07f,
         center = centre,
     )
@@ -665,7 +706,7 @@ internal fun DrawScope.drawIconButterfly(
     centre: Offset,
     wingspan: Float,
     alpha: Float,
-) {
+    ink: GridInk) {
     if (alpha <= 0f) return
     val k = wingspan / 72f
     fun px(x: Float) = centre.x + (x - 54f) * k
@@ -675,7 +716,7 @@ internal fun DrawScope.drawIconButterfly(
     // convergence): sky -> iris -> rose, the theme's own stops.
     val wingBrush = Brush.linearGradient(
         0f to WingSky.copy(alpha = alpha),
-        0.55f to Accent.copy(alpha = alpha),
+        0.55f to ink.accent.copy(alpha = alpha),
         1f to WingRose.copy(alpha = alpha),
         start = Offset(px(22f), py(22f)),
         end = Offset(px(86f), py(86f)),
@@ -726,12 +767,12 @@ internal fun DrawScope.drawIconButterfly(
         style = Stroke(width = 2.2f * k, cap = StrokeCap.Round),
     )
     drawCircle(
-        color = GoldBright.copy(alpha = alpha),
+        color = ink.goldBright.copy(alpha = alpha),
         radius = 2.1f * k,
         center = Offset(px(37f), py(26f)),
     )
     drawCircle(
-        color = GoldBright.copy(alpha = alpha),
+        color = ink.goldBright.copy(alpha = alpha),
         radius = 2.1f * k,
         center = Offset(px(71f), py(26f)),
     )
@@ -745,8 +786,8 @@ internal fun DrawScope.drawIconButterfly(
         cubicTo(px(50.5f), py(48f), px(51.5f), py(42f), px(54f), py(42f))
         close()
     }
-    drawPath(path = body, color = GoldPale.copy(alpha = alpha))
-    val ink = OnAccent.copy(alpha = alpha)
+    drawPath(path = body, color = ink.goldPale.copy(alpha = alpha))
+    val ink = ink.onAccent.copy(alpha = alpha)
     drawCircle(color = ink, radius = 1.7f * k, center = Offset(px(54f), py(46.5f)))
     drawCircle(color = ink, radius = 1.25f * k, center = Offset(px(50f), py(48.5f)))
     drawCircle(color = ink, radius = 1.25f * k, center = Offset(px(58f), py(48.5f)))

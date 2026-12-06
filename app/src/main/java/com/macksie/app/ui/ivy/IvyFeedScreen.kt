@@ -1,4 +1,7 @@
 package com.macksie.app.ui.ivy
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -153,18 +156,18 @@ fun IvyFeedScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ THE IVY") }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE IVY") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { creating = true }) { Text("＋ Add a clip") }
+            MacksieTextButton(onClick = { creating = true }) { Text("＋ Add a clip") }
         }
         // The feed switcher: Following first, then Latest — the only
         // two feeds there are, in the order both faces speak them.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (choice in IvyFeedKind.entries) {
                 if (kind == choice) {
-                    Button(onClick = { kind = choice }) { Text(choice.label) }
+                    MacksieButton(onClick = { kind = choice }) { Text(choice.label) }
                 } else {
-                    OutlinedButton(onClick = { kind = choice }) { Text(choice.label) }
+                    MacksieSecondaryButton(onClick = { kind = choice }) { Text(choice.label) }
                 }
             }
         }
@@ -197,7 +200,7 @@ fun IvyFeedScreen(
                 )
                 Text(error!!, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { attempt++ }) { Text("↻ Try again") }
+                MacksieButton(onClick = { attempt++ }) { Text("↻ Try again") }
             }
             items.isEmpty() -> Text(
                 if (kind == IvyFeedKind.FOLLOWING) {
@@ -361,13 +364,13 @@ private fun IvyPager(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val risen = clip.videoId in feedState.risen
-                Button(onClick = { onRise(clip) }) {
+                MacksieButton(onClick = { onRise(clip) }) {
                     Text(if (risen) "👍 Risen · ${clip.markCounts.rise}" else "👍 Rise · ${clip.markCounts.rise}")
                 }
-                OutlinedButton(onClick = { onComments(clip) }) {
+                MacksieSecondaryButton(onClick = { onComments(clip) }) {
                     Text("💬 ${clip.commentCount}")
                 }
-                OutlinedButton(onClick = { onCreator(clip.authorIdentity) }) {
+                MacksieSecondaryButton(onClick = { onCreator(clip.authorIdentity) }) {
                     Text("Creator")
                 }
             }
@@ -454,7 +457,7 @@ private fun IvyCommentsPanel(
                     color = GoldPale,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onClose) { Text("Close") }
+                MacksieTextButton(onClick = onClose) { Text("Close") }
             }
             when {
                 error != null -> Text(error!!, color = VioletPale)
@@ -508,7 +511,7 @@ private fun IvyCommentsPanel(
                         )
                         Text(heldComment.body, style = MaterialTheme.typography.bodyMedium)
                         Row {
-                            Button(onClick = {
+                            MacksieButton(onClick = {
                                 scope.launch {
                                     runCatching {
                                         repository.placeHeldComment(clip.videoId, heldComment.commentId, true)
@@ -522,7 +525,7 @@ private fun IvyCommentsPanel(
                                     )
                                 }
                             }) { Text("RELEASE") }
-                            OutlinedButton(onClick = {
+                            MacksieSecondaryButton(onClick = {
                                 scope.launch {
                                     runCatching {
                                         repository.placeHeldComment(clip.videoId, heldComment.commentId, false)
@@ -542,9 +545,9 @@ private fun IvyCommentsPanel(
             if (note != null) {
                 Text(note!!, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
-            Button(
+            MacksieButton(
                 onClick = {
-                    if (draft.isBlank() || posting) return@Button
+                    if (draft.isBlank() || posting) return@MacksieButton
                     posting = true
                     scope.launch {
                         runCatching { repository.postComment(clip.videoId, draft) }.fold(
@@ -591,7 +594,7 @@ private fun IvyCreatorPanel(
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TextButton(onClick = onBack) { Text("‹ Back to the feed") }
+        MacksieTextButton(onClick = onBack) { Text("‹ Back to the feed") }
         Text(creator, style = MaterialTheme.typography.headlineSmall, color = GoldBright)
         val following = IvyFollows.isFollowing(follows, creator)
         Text(
@@ -607,9 +610,9 @@ private fun IvyCreatorPanel(
         if (ownName != null && creator == ownName) {
             Text("This is your own page.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         } else {
-            Button(
+            MacksieButton(
                 onClick = {
-                    if (busy) return@Button
+                    if (busy) return@MacksieButton
                     busy = true
                     scope.launch {
                         runCatching {
@@ -792,7 +795,7 @@ private fun IvyCreatePanel(
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TextButton(onClick = onCancel) { Text("‹ Back to the feed") }
+        MacksieTextButton(onClick = onCancel) { Text("‹ Back to the feed") }
         Text("Add a clip", style = MaterialTheme.typography.headlineSmall, color = GoldBright)
         Text(
             "Pick a video from this device, or film a new one — the phone's camera app does the filming, and the clip lands here on the same road in.",
@@ -801,10 +804,10 @@ private fun IvyCreatePanel(
         )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { videoPicker.launch("video/*") }) {
+            MacksieButton(onClick = { videoPicker.launch("video/*") }) {
                 Text(videoName ?: "Pick a video")
             }
-            OutlinedButton(onClick = { launchCamera() }) {
+            MacksieSecondaryButton(onClick = { launchCamera() }) {
                 Text("Film a clip")
             }
         }
@@ -816,7 +819,7 @@ private fun IvyCreatePanel(
             )
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { coverPicker.launch("image/*") }) {
+        MacksieSecondaryButton(onClick = { coverPicker.launch("image/*") }) {
             Text(coverFile?.name ?: "Pick a cover frame (optional)")
         }
         Spacer(Modifier.height(8.dp))
@@ -829,14 +832,14 @@ private fun IvyCreatePanel(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (audience == "private") {
-                Button(onClick = { audience = "private" }) { Text("Private") }
+                MacksieButton(onClick = { audience = "private" }) { Text("Private") }
             } else {
-                OutlinedButton(onClick = { audience = "private" }) { Text("Private") }
+                MacksieSecondaryButton(onClick = { audience = "private" }) { Text("Private") }
             }
             if (audience == "public") {
-                Button(onClick = { audience = "public" }) { Text("Public") }
+                MacksieButton(onClick = { audience = "public" }) { Text("Public") }
             } else {
-                OutlinedButton(onClick = { audience = "public" }) { Text("Public") }
+                MacksieSecondaryButton(onClick = { audience = "public" }) { Text("Public") }
             }
         }
         if (audience == "public") {
@@ -852,19 +855,19 @@ private fun IvyCreatePanel(
             Text(note!!, style = MaterialTheme.typography.bodySmall, color = VioletPale)
         }
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 val file = videoFile
                 if (file == null || busy) {
                     note = "Pick a video first."
-                    return@Button
+                    return@MacksieButton
                 }
                 val problem = IvyUpload.problem(
                     caption, file.name, file.length(), durationSec, audience, attested,
                 )
                 if (problem != null) {
                     note = problem
-                    return@Button
+                    return@MacksieButton
                 }
                 busy = true
                 note = "Uploading…"

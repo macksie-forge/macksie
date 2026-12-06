@@ -1,4 +1,7 @@
 package com.macksie.app.ui.wake
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -126,7 +129,7 @@ fun WakeScreen(onBack: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) {
+            MacksieTextButton(onClick = onBack) {
                 Text("‹ THE BUTTERFLY", color = VioletPale)
             }
         }
@@ -182,7 +185,7 @@ fun WakeScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = { vm.setEnabled(false) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("CLOSE THE EAR") }
@@ -200,7 +203,7 @@ fun WakeScreen(onBack: () -> Unit) {
                     color = Starlight,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
+                MacksieButton(
                     onClick = { openTheEar() },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("OPEN THE EAR") }

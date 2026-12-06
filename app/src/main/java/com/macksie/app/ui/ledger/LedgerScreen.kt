@@ -1,4 +1,7 @@
 package com.macksie.app.ui.ledger
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -127,7 +130,7 @@ fun LedgerScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -160,8 +163,8 @@ fun LedgerScreen(
         Spacer(Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { tab = LedgerTab.FACE }) { Text("THE FACE") }
-            Button(onClick = { tab = LedgerTab.RAISE }) { Text("RAISE AN INVOICE") }
+            MacksieButton(onClick = { tab = LedgerTab.FACE }) { Text("THE FACE") }
+            MacksieButton(onClick = { tab = LedgerTab.RAISE }) { Text("RAISE AN INVOICE") }
         }
         note?.let { spoken ->
             Spacer(Modifier.height(10.dp))
@@ -396,13 +399,13 @@ fun InvoiceRow(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { onPaid(invoice, receipt.trim()) }) {
+                MacksieButton(onClick = { onPaid(invoice, receipt.trim()) }) {
                     Text("MARK PAID — THE MONEY WENT")
                 }
             }
             if (invoice.paid && invoice.issuer == myName) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { onUnpaid(invoice) }) {
+                MacksieSecondaryButton(onClick = { onUnpaid(invoice) }) {
                     Text("MARK UNPAID AGAIN")
                 }
             }
@@ -466,15 +469,15 @@ private fun RaiseInvoiceForm(
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (houseId == null) {
-                    Button(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
                 } else {
-                    OutlinedButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieSecondaryButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
                 }
                 houses.forEach { house ->
                     if (houseId == house.id) {
-                        Button(onClick = { houseId = house.id }) { Text(house.name) }
+                        MacksieButton(onClick = { houseId = house.id }) { Text(house.name) }
                     } else {
-                        OutlinedButton(onClick = { houseId = house.id }) { Text(house.name) }
+                        MacksieSecondaryButton(onClick = { houseId = house.id }) { Text(house.name) }
                     }
                 }
             }
@@ -489,22 +492,22 @@ private fun RaiseInvoiceForm(
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (postId == null) {
-                    Button(onClick = { postId = null }) { Text("NO POST") }
+                    MacksieButton(onClick = { postId = null }) { Text("NO POST") }
                 } else {
-                    OutlinedButton(onClick = { postId = null }) { Text("NO POST") }
+                    MacksieSecondaryButton(onClick = { postId = null }) { Text("NO POST") }
                 }
             }
             myPosts.forEach { post ->
                 Spacer(Modifier.height(4.dp))
                 if (postId == post.id) {
-                    Button(onClick = { postId = post.id }) { Text(post.title) }
+                    MacksieButton(onClick = { postId = post.id }) { Text(post.title) }
                 } else {
-                    OutlinedButton(onClick = { postId = post.id }) { Text(post.title) }
+                    MacksieSecondaryButton(onClick = { postId = post.id }) { Text(post.title) }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = { onRaise(payer.trim(), memo.trim(), amount.trim(), houseId, postId) },
             enabled = payer.isNotBlank() && memo.isNotBlank(),
         ) { Text("RAISE THIS INVOICE") }

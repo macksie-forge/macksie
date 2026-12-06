@@ -1,4 +1,6 @@
 package com.macksie.app.ui.fair
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,7 +100,7 @@ fun LazyListScope.computeFace(
                     Spacer(Modifier.height(8.dp))
                     Text("This is your offer.", color = GoldPale)
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = onRemoveCompute) { Text("TAKE IT DOWN") }
+                    MacksieButton(onClick = onRemoveCompute) { Text("TAKE IT DOWN") }
                 } else {
                     Spacer(Modifier.height(12.dp))
                     SendJobForm(offer = offer, audioChoices = audioChoices, onSendJob = onSendJob)
@@ -171,12 +173,12 @@ private fun MyComputeOfferForm(
         Spacer(Modifier.height(8.dp))
         val startHour = start.toLongOrNull()
         val endHour = end.toLongOrNull()
-        Button(
+        MacksieButton(
             enabled = price.isNotBlank() &&
                 startHour != null && startHour in 0..23 &&
                 endHour != null && endHour in 0..23,
             onClick = {
-                onPublishCompute(price, startHour ?: return@Button, endHour ?: return@Button)
+                onPublishCompute(price, startHour ?: return@MacksieButton, endHour ?: return@MacksieButton)
             },
         ) { Text(if (mine == null) "PUT MY OFFER UP" else "PUT MY NEW OFFER UP") }
     }
@@ -212,11 +214,11 @@ private fun SendJobForm(
         } else {
             audioChoices.forEach { audio ->
                 if (picked == audio) {
-                    Button(onClick = { picked = audio }) {
+                    MacksieButton(onClick = { picked = audio }) {
                         Text("${audio.name} · ${audio.source}")
                     }
                 } else {
-                    OutlinedButton(onClick = { picked = audio }) {
+                    MacksieSecondaryButton(onClick = { picked = audio }) {
                         Text("${audio.name} · ${audio.source}")
                     }
                 }
@@ -231,7 +233,7 @@ private fun SendJobForm(
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = picked != null,
             onClick = { picked?.let { onSendJob(offer.member, it) } },
         ) { Text("SEND THE JOB") }
@@ -314,8 +316,8 @@ fun LazyListScope.computeJobsFace(
             if (job.state == "proposed" && !iBuy) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onAccept(job.id) }) { Text("ACCEPT") }
-                    OutlinedButton(onClick = { onDecline(job.id) }) { Text("DECLINE") }
+                    MacksieButton(onClick = { onAccept(job.id) }) { Text("ACCEPT") }
+                    MacksieSecondaryButton(onClick = { onDecline(job.id) }) { Text("DECLINE") }
                 }
             }
             if (iBuy && (job.state == "done" || job.state == "confirmed" ||
@@ -348,7 +350,7 @@ private fun ResultReader(
     Column {
         val read = shown
         if (read?.resultText == null) {
-            Button(onClick = { onReadResult(job.id) { shown = it } }) {
+            MacksieButton(onClick = { onReadResult(job.id) { shown = it } }) {
                 Text("READ THE WORDS")
             }
         } else {
@@ -398,7 +400,7 @@ private fun ConfirmJobForm(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = amount.isNotBlank() && hash.isNotBlank(),
             onClick = { onConfirm(job.id, amount, hash) },
         ) { Text("CONFIRM") }
@@ -431,7 +433,7 @@ private fun DisputeJobForm(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = reason.isNotBlank(),
             onClick = { onDispute(job.id, reason) },
         ) { Text("OPEN THE DISPUTE") }

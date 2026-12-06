@@ -1,4 +1,5 @@
 package com.macksie.app.ui.devices
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,7 +81,7 @@ fun DevicesScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Button(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
         Spacer(Modifier.height(16.dp))
         Text("MY DEVICES", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         note?.let {
@@ -135,7 +136,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(12.dp))
-            Button(
+            MacksieButton(
                 onClick = {
                     foundCode = codeText.trim()
                     reload()
@@ -218,7 +219,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                         val asking = revokeAsk?.deviceId == device.deviceId
                         if (!asking) {
-                            Button(onClick = { revokeAsk = device }) { Text("REVOKE") }
+                            MacksieButton(onClick = { revokeAsk = device }) { Text("REVOKE") }
                         } else {
                             Text(
                                 "This device will be signed out and cannot speak for you until it joins again.",
@@ -227,7 +228,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(8.dp))
                             Row {
-                                Button(
+                                MacksieButton(
                                     onClick = {
                                         revokeAsk = null
                                         scope.launch {
@@ -240,7 +241,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                                     },
                                 ) { Text("YES") }
                                 Spacer(Modifier.width(12.dp))
-                                Button(onClick = { revokeAsk = null }) { Text("NO") }
+                                MacksieButton(onClick = { revokeAsk = null }) { Text("NO") }
                             }
                         }
                     }
@@ -267,9 +268,9 @@ private fun PendingJoinRow(join: PendingJoin, onYes: () -> Unit, onNo: () -> Uni
         )
         Spacer(Modifier.height(10.dp))
         Row {
-            Button(onClick = onYes) { Text("YES") }
+            MacksieButton(onClick = onYes) { Text("YES") }
             Spacer(Modifier.width(12.dp))
-            Button(onClick = onNo) { Text("NO") }
+            MacksieButton(onClick = onNo) { Text("NO") }
         }
     }
 }

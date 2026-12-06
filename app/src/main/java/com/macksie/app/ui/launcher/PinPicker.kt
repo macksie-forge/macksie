@@ -1,4 +1,5 @@
 package com.macksie.app.ui.launcher
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.content.ComponentName
 import androidx.compose.foundation.Image
@@ -61,7 +62,7 @@ fun PinAppPicker(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ BACK") }
+            MacksieTextButton(onClick = onBack) { Text("‹ BACK") }
             Spacer(Modifier.width(4.dp))
             Text("Pin an app here", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         }
@@ -174,7 +175,7 @@ fun PinSpacePicker(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ BACK") }
+            MacksieTextButton(onClick = onBack) { Text("‹ BACK") }
             Spacer(Modifier.width(4.dp))
             Text(
                 "Pin $appLabel to a space",

@@ -1,4 +1,7 @@
 package com.macksie.app.ui.fair
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -140,7 +143,7 @@ fun FairScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -172,9 +175,9 @@ fun FairScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowTabs.forEach { (face, label) ->
                     if (tab == face) {
-                        Button(onClick = { tab = face }) { Text(label) }
+                        MacksieButton(onClick = { tab = face }) { Text(label) }
                     } else {
-                        OutlinedButton(onClick = { tab = face }) { Text(label) }
+                        MacksieSecondaryButton(onClick = { tab = face }) { Text(label) }
                     }
                 }
             }
@@ -461,16 +464,16 @@ private fun ProposeForm(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = gib.toDoubleOrNull() != null &&
                 months.toLongOrNull() != null &&
                 trickle.toDoubleOrNull() != null,
             onClick = {
                 onPropose(
                     offer.member,
-                    gib.toDoubleOrNull() ?: return@Button,
-                    months.toLongOrNull() ?: return@Button,
-                    trickle.toDoubleOrNull() ?: return@Button,
+                    gib.toDoubleOrNull() ?: return@MacksieButton,
+                    months.toLongOrNull() ?: return@MacksieButton,
+                    trickle.toDoubleOrNull() ?: return@MacksieButton,
                 )
             },
         ) { Text("PROPOSE A CONTRACT") }
@@ -519,7 +522,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myOfferFace(
                 )
                 Text(FairWords.holdingWords(mine.holding), color = VioletPale)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = onRemove) { Text("TAKE IT DOWN") }
+                MacksieButton(onClick = onRemove) { Text("TAKE IT DOWN") }
             }
         }
     }
@@ -572,17 +575,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myOfferFace(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Button(
+            MacksieButton(
                 enabled = gib.toDoubleOrNull() != null &&
                     price.isNotBlank() &&
                     trickle.toDoubleOrNull() != null &&
                     months.toLongOrNull() != null,
                 onClick = {
                     onPublish(
-                        gib.toDoubleOrNull() ?: return@Button,
+                        gib.toDoubleOrNull() ?: return@MacksieButton,
                         price,
-                        trickle.toDoubleOrNull() ?: return@Button,
-                        months.toLongOrNull() ?: return@Button,
+                        trickle.toDoubleOrNull() ?: return@MacksieButton,
+                        months.toLongOrNull() ?: return@MacksieButton,
                     )
                 },
             ) { Text(if (mine == null) "PUT MY OFFER UP" else "PUT MY NEW OFFER UP") }
@@ -680,8 +683,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contractsFace(
             if (contract.state == "proposed" && iHold) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onAccept(contract.id) }) { Text("ACCEPT") }
-                    OutlinedButton(onClick = { onDecline(contract.id) }) { Text("DECLINE") }
+                    MacksieButton(onClick = { onAccept(contract.id) }) { Text("ACCEPT") }
+                    MacksieSecondaryButton(onClick = { onDecline(contract.id) }) { Text("DECLINE") }
                 }
             }
             if ((contract.state == "active" || contract.state == "settling") && !iHold) {
@@ -697,7 +700,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contractsFace(
                     color = VioletPale,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { onClose(contract.id) }) {
+                MacksieSecondaryButton(onClick = { onClose(contract.id) }) {
                     Text(
                         when (contract.state) {
                             "proposed" -> "END THIS WAIT"
@@ -746,7 +749,7 @@ private fun SettleForm(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = amount.isNotBlank() && hash.isNotBlank(),
             onClick = { onSettle(contract.id, amount, hash) },
         ) { Text("RECORD THE MONTH") }

@@ -1,4 +1,7 @@
 package com.macksie.app.ui.beacon
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,7 +82,7 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) {
+            MacksieTextButton(onClick = onBack) {
                 Text("‹ THE BUTTERFLY", color = VioletPale)
             }
         }
@@ -109,7 +112,7 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
                     color = Starlight,
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = { vm.setSending(false) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("QUIET MY BEACON") }
@@ -126,7 +129,7 @@ fun BeaconScreen(accountName: String, onBack: () -> Unit) {
                     color = Starlight,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
+                MacksieButton(
                     onClick = { vm.setSending(true) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("LIGHT MY BEACON") }

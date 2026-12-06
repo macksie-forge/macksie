@@ -1,4 +1,6 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.content.Intent
 import android.net.Uri
@@ -98,7 +100,7 @@ fun PublicRoomScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
             Spacer(Modifier.size(4.dp))
             Column {
                 Text(
@@ -203,7 +205,7 @@ private fun RefusedPanel(reason: String, onRetry: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text(reason, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onRetry) { Text("↻ Try again") }
+        MacksieButton(onClick = onRetry) { Text("↻ Try again") }
     }
 }
 
@@ -524,7 +526,7 @@ private fun BankSplitSection(reading: Reading<SplitView>, onRetry: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text(state.reason, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onRetry) { Text("↻ Try again") }
+            MacksieButton(onClick = onRetry) { Text("↻ Try again") }
         }
         is Reading.InHand -> SplitPanel(state.value)
     }
@@ -747,7 +749,7 @@ private fun BoardPostsView(
         )
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        TextButton(onClick = onBackToShelf) { Text("‹ BACK") }
+        MacksieTextButton(onClick = onBackToShelf) { Text("‹ BACK") }
         Spacer(Modifier.height(8.dp))
         when (val state = reading) {
             Reading.OnTheRoad -> OnTheRoadNote()
@@ -883,7 +885,7 @@ fun PostRow(
                 // the stone sounds in the house player, through
                 // the dock — never bounced out to another app.
                 val mediaAddress = repository.absolute(post.mediaUrl)
-                Button(onClick = {
+                MacksieButton(onClick = {
                     playerHost.play(
                         address = mediaAddress,
                         title = post.text.ifBlank { post.name },
@@ -938,7 +940,7 @@ private fun MarkRow(post: PublicPost, trollRepository: TrollRepository) {
             Triple("candle", "🕯", "Candle"),
             Triple("skull", "💀", "Skull"),
         )) {
-            TextButton(onClick = {
+            MacksieTextButton(onClick = {
                 scope.launch {
                     runCatching { trollRepository.mark(post.id, kind) }
                         .fold(
@@ -954,7 +956,7 @@ private fun MarkRow(post: PublicPost, trollRepository: TrollRepository) {
                 )
             }
         }
-        TextButton(onClick = { showReasons = !showReasons }) { Text("⚑ Report") }
+        MacksieTextButton(onClick = { showReasons = !showReasons }) { Text("⚑ Report") }
     }
     if (showReasons && !reported) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -964,7 +966,7 @@ private fun MarkRow(post: PublicPost, trollRepository: TrollRepository) {
                 Triple("illegal", "⚖", "Illegal"),
                 Triple("other", "⋯", "Other"),
             )) {
-                TextButton(onClick = {
+                MacksieTextButton(onClick = {
                     scope.launch {
                         runCatching { trollRepository.report(post.id, reason) }
                             .fold(

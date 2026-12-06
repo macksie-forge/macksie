@@ -1,4 +1,5 @@
 package com.macksie.app.ui.devices
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -106,7 +107,7 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Button(onClick = onBack) { Text("← BACK") }
+        MacksieButton(onClick = onBack) { Text("← BACK") }
         Spacer(Modifier.height(16.dp))
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Text("JOIN WITH A CODE", style = MaterialTheme.typography.titleLarge, color = GoldPale)
@@ -117,7 +118,7 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
                     Text(outcome!!, style = MaterialTheme.typography.bodyLarge, color = GoldBright)
                     if (!outcome!!.startsWith("YES")) {
                         Spacer(Modifier.height(16.dp))
-                        Button(
+                        MacksieButton(
                             onClick = { start = null; ask() },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("TRY AGAIN") }
@@ -135,7 +136,7 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
                         Text(it, color = MaterialTheme.colorScheme.error)
                     }
                     Spacer(Modifier.height(16.dp))
-                    Button(
+                    MacksieButton(
                         onClick = { ask() },
                         enabled = !asking,
                         modifier = Modifier.fillMaxWidth(),

@@ -1,4 +1,7 @@
 package com.macksie.app.ui.work
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -160,7 +163,7 @@ fun WorkScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
 
         val refusal = familyRefusal
@@ -237,9 +240,9 @@ fun WorkScreen(
             }
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { tab = WorkTab.BOARD }) { Text("THE BOARD") }
-                    Button(onClick = { tab = WorkTab.POST }) { Text("POST WORK") }
-                    Button(onClick = { tab = WorkTab.MINE }) { Text("MY WORK") }
+                    MacksieButton(onClick = { tab = WorkTab.BOARD }) { Text("THE BOARD") }
+                    MacksieButton(onClick = { tab = WorkTab.POST }) { Text("POST WORK") }
+                    MacksieButton(onClick = { tab = WorkTab.MINE }) { Text("MY WORK") }
                 }
                 note?.let { spoken ->
                     Spacer(Modifier.height(10.dp))
@@ -306,15 +309,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.boardFace(
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (kindFilter == null) {
-                Button(onClick = { onFilter(null) }) { Text("ALL WORK") }
+                MacksieButton(onClick = { onFilter(null) }) { Text("ALL WORK") }
             } else {
-                OutlinedButton(onClick = { onFilter(null) }) { Text("ALL WORK") }
+                MacksieSecondaryButton(onClick = { onFilter(null) }) { Text("ALL WORK") }
             }
             listOf("need", "skill", "shift").forEach { kind ->
                 if (kindFilter == kind) {
-                    Button(onClick = { onFilter(kind) }) { Text(WorkWords.kindWords(kind)) }
+                    MacksieButton(onClick = { onFilter(kind) }) { Text(WorkWords.kindWords(kind)) }
                 } else {
-                    OutlinedButton(onClick = { onFilter(kind) }) { Text(WorkWords.kindWords(kind)) }
+                    MacksieSecondaryButton(onClick = { onFilter(kind) }) { Text(WorkWords.kindWords(kind)) }
                 }
             }
         }
@@ -368,9 +371,9 @@ private fun PostWorkForm(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("need", "skill", "shift").forEach { option ->
                 if (kind == option) {
-                    Button(onClick = { kind = option }) { Text(WorkWords.kindWords(option)) }
+                    MacksieButton(onClick = { kind = option }) { Text(WorkWords.kindWords(option)) }
                 } else {
-                    OutlinedButton(onClick = { kind = option }) { Text(WorkWords.kindWords(option)) }
+                    MacksieSecondaryButton(onClick = { kind = option }) { Text(WorkWords.kindWords(option)) }
                 }
             }
         }
@@ -437,21 +440,21 @@ private fun PostWorkForm(
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (houseId == null) {
-                    Button(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
                 } else {
-                    OutlinedButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
+                    MacksieSecondaryButton(onClick = { houseId = null }) { Text("MY OWN NAME") }
                 }
                 houses.forEach { house ->
                     if (houseId == house.id) {
-                        Button(onClick = { houseId = house.id }) { Text(house.name) }
+                        MacksieButton(onClick = { houseId = house.id }) { Text(house.name) }
                     } else {
-                        OutlinedButton(onClick = { houseId = house.id }) { Text(house.name) }
+                        MacksieSecondaryButton(onClick = { houseId = house.id }) { Text(house.name) }
                     }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 onPost(kind, title.trim(), body.trim(), price.trim(), where.trim(), whenText.trim(), houseId)
             },
@@ -574,7 +577,7 @@ private fun PostRow(post: WorkPost, onOpen: () -> Unit, onAuthor: () -> Unit) {
             )
         }
         Row(modifier = Modifier.padding(horizontal = 12.dp)) {
-            TextButton(onClick = onAuthor) {
+            MacksieTextButton(onClick = onAuthor) {
                 Text("Posted by ${post.author} — see their acts", color = GoldBright)
             }
         }
@@ -640,7 +643,7 @@ private fun ActRow(record: WorkRecord) {
 private fun RecordsView(member: String, records: List<WorkRecord>, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
         }
         Text(
             "THE ACTS OF ${member.uppercase()}",
@@ -689,7 +692,7 @@ private fun PostDetail(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
+                MacksieTextButton(onClick = onBack) { Text("‹ BACK", color = VioletPale) }
             }
             Text(
                 WorkWords.kindWords(post.kind),
@@ -703,7 +706,7 @@ private fun PostDetail(
                 color = GoldPale,
             )
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = onAuthor) {
+            MacksieTextButton(onClick = onAuthor) {
                 Text("Posted by ${post.author} — see their acts", color = GoldBright)
             }
             if (post.body.isNotBlank()) {
@@ -767,12 +770,12 @@ private fun PostDetail(
 
         if (post.state == "open" && post.author != myName) {
             item {
-                Button(onClick = onTake) { Text("TAKE THIS WORK") }
+                MacksieButton(onClick = onTake) { Text("TAKE THIS WORK") }
             }
         }
         if (post.author == myName && (post.state == "open" || post.state == "taken")) {
             item {
-                OutlinedButton(onClick = onWithdraw) { Text("WITHDRAW THIS POST") }
+                MacksieSecondaryButton(onClick = onWithdraw) { Text("WITHDRAW THIS POST") }
             }
         }
 
@@ -802,7 +805,7 @@ private fun PostDetail(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { onClose(receipt.trim()) }) {
+                    MacksieButton(onClick = { onClose(receipt.trim()) }) {
                         Text(
                             if (post.closePendingBy != null && post.closePendingBy != myName) {
                                 "CLOSE IT TOO"

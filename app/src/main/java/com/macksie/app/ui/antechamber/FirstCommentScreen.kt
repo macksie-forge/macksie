@@ -1,4 +1,5 @@
 package com.macksie.app.ui.antechamber
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -76,13 +77,13 @@ fun FirstCommentScreen(onDone: () -> Unit) {
             Text(it, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(16.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 val text = draft.trim()
-                if (busy) return@Button
+                if (busy) return@MacksieButton
                 if (text.isEmpty()) {
                     note = "Write your first comment first — the box is empty."
-                    return@Button
+                    return@MacksieButton
                 }
                 busy = true
                 note = null

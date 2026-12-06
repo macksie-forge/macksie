@@ -1,4 +1,7 @@
 package com.macksie.app.ui.iptv
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -106,7 +109,7 @@ fun ChannelsRoom(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY") }
             Column {
                 Text("❧", style = MaterialTheme.typography.headlineMedium, color = GoldBright)
                 Text("THE CHANNELS", style = MaterialTheme.typography.titleMedium, color = GoldPale)
@@ -264,9 +267,9 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
                 "paste" to "PASTE A PLAYLIST",
             )) {
                 if (mode == key) {
-                    Button(onClick = { mode = key }) { Text(label) }
+                    MacksieButton(onClick = { mode = key }) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { mode = key }) { Text(label) }
+                    MacksieSecondaryButton(onClick = { mode = key }) { Text(label) }
                 }
             }
         }
@@ -289,7 +292,7 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
+                MacksieButton(
                     onClick = {
                         onBring(
                             IptvSource.Xtream(
@@ -310,7 +313,7 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
+                MacksieButton(
                     onClick = { onBring(IptvSource.M3u(url = address.trim()), "") },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("BRING IT IN") }
@@ -323,12 +326,12 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
                     minLines = 5,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = { filePicker.launch(arrayOf("text/*", "application/*")) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("OR OPEN A PLAYLIST FILE") }
                 Spacer(Modifier.height(8.dp))
-                Button(
+                MacksieButton(
                     onClick = { onBring(IptvSource.M3uText, pasted) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("BRING IT IN") }
@@ -439,8 +442,8 @@ private fun Catalog(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { managing = !managing }) { Text("SOURCE") }
-            OutlinedButton(onClick = { attempt++ }) { Text("↻ READ AGAIN") }
+            MacksieSecondaryButton(onClick = { managing = !managing }) { Text("SOURCE") }
+            MacksieSecondaryButton(onClick = { attempt++ }) { Text("↻ READ AGAIN") }
         }
         if (managing) {
             SourceManagement(
@@ -507,9 +510,9 @@ private fun Catalog(
                         Shelf.KEPT to "● KEPT",
                     )) {
                         if (shelf == key) {
-                            Button(onClick = { shelf = key; group = null }) { Text(label) }
+                            MacksieButton(onClick = { shelf = key; group = null }) { Text(label) }
                         } else {
-                            OutlinedButton(onClick = { shelf = key; group = null }) {
+                            MacksieSecondaryButton(onClick = { shelf = key; group = null }) {
                                 Text(label)
                             }
                         }
@@ -534,7 +537,7 @@ private fun Catalog(
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = { attempt++ }) { Text("↻ TRY AGAIN") }
+                        MacksieButton(onClick = { attempt++ }) { Text("↻ TRY AGAIN") }
                     }
                     is CatalogReading.InHand -> {
                         val data = state.data
@@ -589,9 +592,9 @@ private fun Catalog(
                                 ) {
                                     for ((id, name) in groups) {
                                         if (group == id) {
-                                            Button(onClick = { group = id }) { Text(name) }
+                                            MacksieButton(onClick = { group = id }) { Text(name) }
                                         } else {
-                                            OutlinedButton(onClick = { group = id }) {
+                                            MacksieSecondaryButton(onClick = { group = id }) {
                                                 Text(name)
                                             }
                                         }
@@ -728,17 +731,17 @@ private fun ChannelRow(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onPlay) {
+            MacksieButton(onClick = onPlay) {
                 Text(if (channel.key.startsWith("series/")) "OPEN" else "▶ PLAY")
             }
-            OutlinedButton(onClick = onToggleFavorite) {
+            MacksieSecondaryButton(onClick = onToggleFavorite) {
                 Text(if (favorite) "★ KEPT" else "☆ STAR")
             }
             if (onGuide != null) {
-                OutlinedButton(onClick = onGuide) { Text("GUIDE") }
+                MacksieSecondaryButton(onClick = onGuide) { Text("GUIDE") }
             }
             if (!channel.key.startsWith("series/")) {
-                OutlinedButton(onClick = onRecord) { Text("● KEEP") }
+                MacksieSecondaryButton(onClick = onRecord) { Text("● KEEP") }
             }
         }
     }
@@ -788,7 +791,7 @@ private fun SourceManagement(
         if (trollKeyHeld && trollRepository != null && source != IptvSource.M3uText) {
             Spacer(Modifier.height(8.dp))
             if (trollKept == true) {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { trollRepository.setIptv(null) }.fold(
                             onSuccess = { trollKept = false; speak("Your mask's record no longer keeps this source.") },
@@ -797,7 +800,7 @@ private fun SourceManagement(
                     }
                 }) { Text("⚿ FORGET IT FROM MY MASK") }
             } else {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { trollRepository.setIptv(source) }.fold(
                             onSuccess = { trollKept = true; speak("Kept in your mask's own record.") },
@@ -809,8 +812,8 @@ private fun SourceManagement(
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onForgetSource) { Text("CHANGE SOURCE") }
-            OutlinedButton(onClick = onForgetAll) { Text("FORGET EVERYTHING") }
+            MacksieSecondaryButton(onClick = onForgetSource) { Text("CHANGE SOURCE") }
+            MacksieSecondaryButton(onClick = onForgetAll) { Text("FORGET EVERYTHING") }
         }
     }
 }
@@ -849,8 +852,8 @@ private fun GuidePanel(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text("← Channels") }
-            Button(onClick = { onPlay(channel) }) { Text("▶ WATCH LIVE") }
+            MacksieTextButton(onClick = onBack) { Text("← Channels") }
+            MacksieButton(onClick = { onPlay(channel) }) { Text("▶ WATCH LIVE") }
         }
         Text(
             channel.name,
@@ -863,7 +866,7 @@ private fun GuidePanel(
             refused != null -> Column {
                 Text(refused!!, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { attempt++ }) { Text("↻ TRY AGAIN") }
+                MacksieButton(onClick = { attempt++ }) { Text("↻ TRY AGAIN") }
             }
             rows == null -> Text(
                 "Reading the guide…",
@@ -902,7 +905,7 @@ private fun GuidePanel(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (listing.archive && listing.startSec < nowSec && xtream != null) {
-                                    OutlinedButton(onClick = {
+                                    MacksieSecondaryButton(onClick = {
                                         onPlayAddress(
                                             IptvParse.timeshiftUrl(
                                                 xtream, streamId, listing, startText,
@@ -913,7 +916,7 @@ private fun GuidePanel(
                                     }) { Text("↺ FROM THE START") }
                                 }
                                 if (listing.endSec > nowSec) {
-                                    OutlinedButton(onClick = {
+                                    MacksieSecondaryButton(onClick = {
                                         if (listing.startSec <= nowSec) {
                                             onRecordNow(
                                                 listing.title.ifBlank { channel.name },
@@ -987,7 +990,7 @@ private fun SeriesPanel(
         )
     }
     Column(modifier = Modifier.fillMaxSize()) {
-        TextButton(onClick = onBack) { Text("← Channels") }
+        MacksieTextButton(onClick = onBack) { Text("← Channels") }
         Text(
             series.name,
             style = MaterialTheme.typography.titleMedium,
@@ -999,7 +1002,7 @@ private fun SeriesPanel(
             refused != null -> Column {
                 Text(refused!!, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { attempt++ }) { Text("↻ TRY AGAIN") }
+                MacksieButton(onClick = { attempt++ }) { Text("↻ TRY AGAIN") }
             }
             rows == null -> Text(
                 "Opening the series…",
@@ -1039,10 +1042,10 @@ private fun SeriesPanel(
                             color = GoldPale,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onPlayEpisode(episodeChannel) }) {
+                            MacksieButton(onClick = { onPlayEpisode(episodeChannel) }) {
                                 Text("▶ PLAY")
                             }
-                            OutlinedButton(onClick = { onRecordEpisode(episodeChannel) }) {
+                            MacksieSecondaryButton(onClick = { onRecordEpisode(episodeChannel) }) {
                                 Text("● KEEP")
                             }
                         }
@@ -1106,7 +1109,7 @@ private fun KeptShelf(
                         color = VioletPale,
                         modifier = Modifier.weight(1f),
                     )
-                    OutlinedButton(onClick = { onStopRecording(id); tick++ }) {
+                    MacksieSecondaryButton(onClick = { onStopRecording(id); tick++ }) {
                         Text("■ STOP")
                     }
                 }
@@ -1138,7 +1141,7 @@ private fun KeptShelf(
                         style = MaterialTheme.typography.bodySmall,
                         color = VioletPale,
                     )
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         RecordAlarm.disarm(context, schedule.id)
                         recordingsStore.removeSchedule(schedule.id)
                         tick++
@@ -1200,7 +1203,7 @@ private fun KeptShelf(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (recording.bytes > 0) {
-                        Button(onClick = {
+                        MacksieButton(onClick = {
                             val file = recordingsStore.recordingFile(recording.id)
                             playerHost.play(
                                 address = file.toURI().toString(),
@@ -1212,7 +1215,7 @@ private fun KeptShelf(
                         }) { Text("▶ PLAY") }
                     }
                     if (recording.bytes > 0 && recording.liftedPath == null && libraryRepository != null) {
-                        OutlinedButton(
+                        MacksieSecondaryButton(
                             enabled = lifting == null,
                             onClick = {
                                 lifting = recording.id
@@ -1245,7 +1248,7 @@ private fun KeptShelf(
                             },
                         ) { Text(if (lifting == recording.id) "LIFTING…" else "LIFT TO THE HOUSE") }
                     }
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         recordingsStore.removeRecording(recording.id)
                         tick++
                         speak("Let go: ${recording.title}.")

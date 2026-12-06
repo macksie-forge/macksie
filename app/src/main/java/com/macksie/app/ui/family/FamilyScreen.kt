@@ -1,4 +1,5 @@
 package com.macksie.app.ui.family
+import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +85,7 @@ fun FamilyScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Button(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
         Spacer(Modifier.height(16.dp))
         Text("MY FAMILY", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         note?.let {
@@ -110,7 +111,7 @@ fun FamilyScreen(onBack: () -> Unit) {
                     color = VioletPale,
                 )
                 Spacer(Modifier.height(12.dp))
-                Button(
+                MacksieButton(
                     onClick = {
                         scope.launch {
                             apply(
@@ -151,20 +152,20 @@ fun FamilyScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row {
-            Button(onClick = { attested = true }) { Text("YES") }
+            MacksieButton(onClick = { attested = true }) { Text("YES") }
             Spacer(Modifier.width(12.dp))
-            Button(onClick = { attested = false }) { Text("NO") }
+            MacksieButton(onClick = { attested = false }) { Text("NO") }
         }
         if (attested == true) {
             Spacer(Modifier.height(6.dp))
             Text("You said YES.", style = MaterialTheme.typography.bodySmall, color = GoldBright)
         }
         Spacer(Modifier.height(10.dp))
-        Button(
+        MacksieButton(
             enabled = attested == true && childName.isNotBlank() &&
                 (birthYearText.toIntOrNull() ?: 0) > 1900,
             onClick = {
-                val year = birthYearText.toIntOrNull() ?: return@Button
+                val year = birthYearText.toIntOrNull() ?: return@MacksieButton
                 scope.launch {
                     runCatching { repository.bringIn(childName.trim(), year, true) }.fold(
                         onSuccess = { result ->
@@ -200,7 +201,7 @@ fun FamilyScreen(onBack: () -> Unit) {
                     color = GoldBright,
                 )
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = { broughtIn = null }) { Text("DONE") }
+                MacksieButton(onClick = { broughtIn = null }) { Text("DONE") }
             }
         }
 
@@ -228,12 +229,12 @@ fun FamilyScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row {
-            Button(onClick = { linkAttested = true }) { Text("YES") }
+            MacksieButton(onClick = { linkAttested = true }) { Text("YES") }
             Spacer(Modifier.width(12.dp))
-            Button(onClick = { linkAttested = false }) { Text("NO") }
+            MacksieButton(onClick = { linkAttested = false }) { Text("NO") }
         }
         Spacer(Modifier.height(10.dp))
-        Button(
+        MacksieButton(
             enabled = linkName.isNotBlank() && linkAttested == true,
             onClick = {
                 scope.launch {
@@ -281,13 +282,13 @@ fun FamilyScreen(onBack: () -> Unit) {
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Button(
+                    MacksieButton(
                         onClick = { dashChild = if (dashChild == child.name) null else child.name },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("THE DASHBOARD") }
                     Spacer(Modifier.height(10.dp))
                     Row {
-                        Button(
+                        MacksieButton(
                             onClick = {
                                 scope.launch {
                                     apply(
@@ -299,7 +300,7 @@ fun FamilyScreen(onBack: () -> Unit) {
                         ) { Text("UNLINK ME") }
                         Spacer(Modifier.width(12.dp))
                         if (!child.graduationStanding) {
-                            Button(onClick = { graduateAsk = child.name }) { Text("GRADUATE") }
+                            MacksieButton(onClick = { graduateAsk = child.name }) { Text("GRADUATE") }
                         }
                     }
                     if (graduateAsk == child.name) {
@@ -312,7 +313,7 @@ fun FamilyScreen(onBack: () -> Unit) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Row {
-                            Button(
+                            MacksieButton(
                                 onClick = {
                                     graduateAsk = null
                                     scope.launch {
@@ -324,7 +325,7 @@ fun FamilyScreen(onBack: () -> Unit) {
                                 },
                             ) { Text("YES") }
                             Spacer(Modifier.width(12.dp))
-                            Button(onClick = { graduateAsk = null }) { Text("NO") }
+                            MacksieButton(onClick = { graduateAsk = null }) { Text("NO") }
                         }
                     }
                 }

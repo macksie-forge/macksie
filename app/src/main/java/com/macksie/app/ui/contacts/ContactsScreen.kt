@@ -1,4 +1,6 @@
 package com.macksie.app.ui.contacts
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -145,7 +147,7 @@ fun ContactsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Button(onClick = onBack) { Text("← THE CENTRE") }
+        MacksieButton(onClick = onBack) { Text("← THE CENTRE") }
         Spacer(Modifier.height(16.dp))
         Text(ContactsWords.TITLE, style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(6.dp))
@@ -176,7 +178,7 @@ fun ContactsScreen(onBack: () -> Unit) {
                 Text(ContactsWords.NO_MATCH_WORDS, style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             } else {
                 shown.forEach { contact ->
-                    Button(
+                    MacksieButton(
                         onClick = {
                             editingId = contact.id
                             formName = contact.name
@@ -237,7 +239,7 @@ fun ContactsScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Row {
-            Button(onClick = {
+            MacksieButton(onClick = {
                 val input = ContactInput(
                     name = formName.trim(),
                     phones = ContactLines.linesToEntries(formPhones),
@@ -247,7 +249,7 @@ fun ContactsScreen(onBack: () -> Unit) {
                 )
                 if (input.name.isEmpty()) {
                     note = "A contact needs a name."
-                    return@Button
+                    return@MacksieButton
                 }
                 val editing = editingId
                 scope.launch {
@@ -265,13 +267,13 @@ fun ContactsScreen(onBack: () -> Unit) {
             }) { Text(if (editingId != null) "Save the change" else "Add the contact") }
             if (editingId != null) {
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = { clearForm() }) { Text("Stop changing") }
+                MacksieSecondaryButton(onClick = { clearForm() }) { Text("Stop changing") }
             }
         }
         if (editingId != null) {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = {
-                val id = editingId ?: return@OutlinedButton
+            MacksieSecondaryButton(onClick = {
+                val id = editingId ?: return@MacksieSecondaryButton
                 scope.launch {
                     runCatching { repo.remove(id) }.fold(
                         onSuccess = {
@@ -292,14 +294,14 @@ fun ContactsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         val pending = pendingImport
         if (pending == null) {
-            Button(onClick = { startImport() }, enabled = !importing) {
+            MacksieButton(onClick = { startImport() }, enabled = !importing) {
                 Text(ContactsWords.IMPORT_BUTTON)
             }
         } else {
             Text(pending.confirmWords, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
             Spacer(Modifier.height(8.dp))
             Row {
-                Button(
+                MacksieButton(
                     onClick = {
                         importing = true
                         scope.launch {
@@ -326,7 +328,7 @@ fun ContactsScreen(onBack: () -> Unit) {
                     enabled = !importing,
                 ) { Text("Import them") }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = { pendingImport = null }, enabled = !importing) {
+                MacksieSecondaryButton(onClick = { pendingImport = null }, enabled = !importing) {
                     Text("Do not import")
                 }
             }

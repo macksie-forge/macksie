@@ -1,4 +1,6 @@
 package com.macksie.app.ui.meet
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -149,7 +151,7 @@ fun MeetScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("♡ MEET", style = MaterialTheme.typography.titleLarge, color = GoldPale)
-            OutlinedButton(onClick = onBack) { Text("BACK") }
+            MacksieSecondaryButton(onClick = onBack) { Text("BACK") }
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -184,7 +186,7 @@ fun MeetScreen(
                     style = MaterialTheme.typography.bodyMedium, color = Starlight,
                 )
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { meetRepository.enter() }.fold(
                             onSuccess = { refreshRoom() },
@@ -302,7 +304,7 @@ private fun BondPanel(
         if (confirmingEnd) {
             Text("End the bond? It ends at once, quietly.", color = VioletPale)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     confirmingEnd = false
                     scope.launch {
                         runCatching { bondRepository.end() }.fold(
@@ -311,10 +313,10 @@ private fun BondPanel(
                         )
                     }
                 }) { Text("YES — END IT") }
-                OutlinedButton(onClick = { confirmingEnd = false }) { Text("NO") }
+                MacksieSecondaryButton(onClick = { confirmingEnd = false }) { Text("NO") }
             }
         } else {
-            OutlinedButton(onClick = { confirmingEnd = true }) { Text("END THE BOND") }
+            MacksieSecondaryButton(onClick = { confirmingEnd = true }) { Text("END THE BOND") }
         }
         // The Proposal, from this door (the ceremony itself
         // renders in Talk; this is the same act, §3a of the brief).
@@ -332,7 +334,7 @@ private fun BondPanel(
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Starlight)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
+                    MacksieButton(onClick = {
                         scope.launch {
                             runCatching { bondRepository.proposeAnswer(true) }.fold(
                                 onSuccess = { act { bondRepository.standing() } },
@@ -340,7 +342,7 @@ private fun BondPanel(
                             )
                         }
                     }) { Text("YES") }
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { bondRepository.proposeAnswer(false) }.fold(
                                 onSuccess = { act { bondRepository.standing() } },
@@ -381,10 +383,10 @@ private fun BondPanel(
                         minLines = 3,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
+                    MacksieButton(
                         enabled = stone != null,
                         onClick = {
-                            val chosen = stone ?: return@Button
+                            val chosen = stone ?: return@MacksieButton
                             scope.launch {
                                 runCatching { bondRepository.propose(chosen, letter.ifBlank { null }) }.fold(
                                     onSuccess = {
@@ -408,8 +410,8 @@ private fun BondPanel(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { act { bondRepository.answer(true) } }) { Text("YES") }
-                OutlinedButton(onClick = { act { bondRepository.answer(false) } }) { Text("NO") }
+                MacksieButton(onClick = { act { bondRepository.answer(true) } }) { Text("YES") }
+                MacksieSecondaryButton(onClick = { act { bondRepository.answer(false) } }) { Text("NO") }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -434,7 +436,7 @@ private fun BondPanel(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Button(
+            MacksieButton(
                 enabled = askName.isNotBlank(),
                 onClick = { act { bondRepository.ask(askName) } },
             ) { Text("ASK") }
@@ -463,7 +465,7 @@ private fun SignPicker(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 rowSigns.forEach { sign ->
                     val isChosen = sign in chosen
-                    Button(
+                    MacksieButton(
                         onClick = { onToggle(sign) },
                         enabled = isChosen || chosen.size < max,
                     ) { Text(if (isChosen) "[$sign]" else sign) }
@@ -512,7 +514,7 @@ private fun ProfileMaker(
     Spacer(Modifier.height(6.dp))
     Text("One face, blurred until the ladder clears it:", color = VioletPale)
     Spacer(Modifier.height(6.dp))
-    Button(onClick = { picker.launch("image/*") }) { Text("BRING A PHOTO") }
+    MacksieButton(onClick = { picker.launch("image/*") }) { Text("BRING A PHOTO") }
     photoName?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = GoldBright) }
     Spacer(Modifier.height(10.dp))
     Text("Choose exactly three signs to speak for you:", color = VioletPale)
@@ -527,15 +529,15 @@ private fun ProfileMaker(
     Spacer(Modifier.height(6.dp))
     Text("Which shelf do you stand on?", color = VioletPale)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { mode = "courting" }) {
+        MacksieButton(onClick = { mode = "courting" }) {
             Text(if (mode == "courting") "[♡ COURTING]" else "♡ COURTING")
         }
-        Button(onClick = { mode = "kindred" }) {
+        MacksieButton(onClick = { mode = "kindred" }) {
             Text(if (mode == "kindred") "[❧ KINDRED]" else "❧ KINDRED")
         }
     }
     Spacer(Modifier.height(10.dp))
-    Button(
+    MacksieButton(
         enabled = chosen.size == 3 && (photoId != null || existingMode != null),
         onClick = {
             scope.launch {
@@ -591,7 +593,7 @@ private fun CardRow(
             Text("❂ " + it.words(), style = MaterialTheme.typography.bodySmall, color = GoldPale)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
+            MacksieButton(onClick = {
                 scope.launch {
                     runCatching { meetRepository.like(card.profileId) }.fold(
                         onSuccess = { json ->
@@ -605,7 +607,7 @@ private fun CardRow(
                     )
                 }
             }) { Text("♡") }
-            OutlinedButton(onClick = {
+            MacksieSecondaryButton(onClick = {
                 scope.launch {
                     runCatching { meetRepository.reportCard(card.profileId, "other") }.fold(
                         onSuccess = { onNote("Laid before the Table.") },

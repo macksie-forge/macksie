@@ -1,4 +1,6 @@
 package com.macksie.app.ui.troll
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,13 +126,13 @@ private fun GateAndWall(
     ) {
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { mode = GateMode.CLAIM }) {
+                MacksieTextButton(onClick = { mode = GateMode.CLAIM }) {
                     Text("⚿ CLAIM", color = if (mode == GateMode.CLAIM) GoldBright else VioletPale)
                 }
-                TextButton(onClick = { mode = GateMode.ENTER }) {
+                MacksieTextButton(onClick = { mode = GateMode.ENTER }) {
                     Text("⚿ ENTER", color = if (mode == GateMode.ENTER) GoldBright else VioletPale)
                 }
-                TextButton(onClick = { mode = GateMode.RECOVER }) {
+                MacksieTextButton(onClick = { mode = GateMode.RECOVER }) {
                     Text("↺ RECOVER", color = if (mode == GateMode.RECOVER) GoldBright else VioletPale)
                 }
             }
@@ -173,7 +175,7 @@ private fun ClaimForm(repository: TrollRepository, onClaimed: () -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onClaimed) { Text("⚿ ENTER") }
+        MacksieButton(onClick = onClaimed) { Text("⚿ ENTER") }
         return
     }
     OutlinedTextField(
@@ -211,7 +213,7 @@ private fun ClaimForm(repository: TrollRepository, onClaimed: () -> Unit) {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
     }
     Spacer(Modifier.height(12.dp))
-    Button(
+    MacksieButton(
         enabled = !busy && consent && name.isNotBlank() && email.isNotBlank() && password.length >= 10,
         onClick = {
             busy = true; error = null
@@ -251,7 +253,7 @@ private fun EnterForm(repository: TrollRepository) {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
     }
     Spacer(Modifier.height(12.dp))
-    Button(
+    MacksieButton(
         enabled = !busy && email.isNotBlank() && password.isNotBlank(),
         onClick = {
             busy = true; error = null
@@ -290,7 +292,7 @@ private fun RecoverForm(repository: TrollRepository) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(12.dp))
-        Button(
+        MacksieButton(
             enabled = !busy && email.isNotBlank(),
             onClick = {
                 busy = true; error = null
@@ -331,7 +333,7 @@ private fun RecoverForm(repository: TrollRepository) {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
     }
     Spacer(Modifier.height(12.dp))
-    Button(
+    MacksieButton(
         enabled = !busy && token.isNotBlank() && password.length >= 10,
         onClick = {
             busy = true; error = null
@@ -644,9 +646,9 @@ private fun Composer(
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { picker.launch("*/*") }) { Text("♫ ❧ OFFERING") }
+            MacksieTextButton(onClick = { picker.launch("*/*") }) { Text("♫ ❧ OFFERING") }
             picked?.let { media ->
-                TextButton(onClick = { picked = null }) {
+                MacksieTextButton(onClick = { picked = null }) {
                     Text("${if (media.kind == "audio") "♫" else "❧"} ${media.bytes.size / 1024} KiB ✕")
                 }
             }
@@ -660,11 +662,11 @@ private fun Composer(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
             ) {
-                TextButton(onClick = { boardId = null }) {
+                MacksieTextButton(onClick = { boardId = null }) {
                     Text("∩ alone", color = if (boardId == null) GoldBright else VioletPale)
                 }
                 boards.forEach { board ->
-                    TextButton(onClick = { boardId = board.id }) {
+                    MacksieTextButton(onClick = { boardId = board.id }) {
                         Text("▦ ${board.title}", color = if (boardId == board.id) GoldBright else VioletPale)
                     }
                 }
@@ -679,7 +681,7 @@ private fun Composer(
             Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(12.dp))
-        Button(
+        MacksieButton(
             enabled = !busy && postsLeft > 0 && text.length <= TEXT_MAX &&
                 (text.isNotBlank() || picked != null),
             onClick = {
@@ -775,7 +777,7 @@ private fun BoardsPanel(
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(
+                MacksieButton(
                     enabled = !busy && title.trim().length >= 3 && about.length <= 300,
                     onClick = {
                         busy = true; error = null
@@ -900,7 +902,7 @@ private fun MailPanel(
                 color = VioletPale,
             )
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = { open = null }) { Text("← THE BOX") }
+            MacksieTextButton(onClick = { open = null }) { Text("← THE BOX") }
             return@TabletPanel
         }
         val mailbox = box
@@ -975,7 +977,7 @@ private fun MailPanel(
             Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(12.dp))
-        Button(
+        MacksieButton(
             enabled = !busy && to.isNotBlank() && body.isNotBlank() &&
                 subject.length <= SUBJECT_MAX &&
                 body.toByteArray(Charsets.UTF_8).size <= LETTER_MAX_BYTES,
@@ -1036,7 +1038,7 @@ private fun LetterRow(letter: TrollLetter, onOpen: () -> Unit) {
                 color = VioletPale,
             )
         }
-        TextButton(onClick = onOpen) { Text("READ") }
+        MacksieTextButton(onClick = onOpen) { Text("READ") }
     }
 }
 
@@ -1112,7 +1114,7 @@ private fun KnockPanel(
                                 )
                             }
                             Spacer(Modifier.height(12.dp))
-                            Button(
+                            MacksieButton(
                                 enabled = !carried,
                                 onClick = {
                                     ClaimHand.place(shown.token)
@@ -1153,7 +1155,7 @@ private fun KnockPanel(
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                             }
                             Spacer(Modifier.height(12.dp))
-                            Button(
+                            MacksieButton(
                                 enabled = !busy,
                                 onClick = {
                                     busy = true; error = null
@@ -1213,7 +1215,7 @@ private fun KnockPanel(
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(
+                MacksieButton(
                     enabled = !busy && answer.isNotBlank() && answer.length <= ANSWER_MAX,
                     onClick = {
                         busy = true; error = null
@@ -1288,7 +1290,7 @@ private fun KeyCare(trollRepository: TrollRepository) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
+            MacksieButton(
                 enabled = !busy && current.isNotBlank() && fresh.length >= 10,
                 onClick = {
                     busy = true; error = null; note = null
@@ -1302,7 +1304,7 @@ private fun KeyCare(trollRepository: TrollRepository) {
                     }
                 },
             ) { Text("⚿ CHANGE THE WORD") }
-            TextButton(onClick = { trollRepository.logout() }) { Text("PUT THE KEY DOWN") }
+            MacksieTextButton(onClick = { trollRepository.logout() }) { Text("PUT THE KEY DOWN") }
         }
         Spacer(Modifier.height(4.dp))
         Text(

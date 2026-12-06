@@ -1,4 +1,6 @@
 package com.macksie.app.ui.butterfly
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -66,10 +68,10 @@ fun CallControls(counterpart: String, callVm: CallViewModel) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { ensurePermissions(false) { callVm.startCall(counterpart, "voice") } }) {
+            MacksieSecondaryButton(onClick = { ensurePermissions(false) { callVm.startCall(counterpart, "voice") } }) {
                 Text("Voice call")
             }
-            OutlinedButton(onClick = { ensurePermissions(true) { callVm.startCall(counterpart, "video") } }) {
+            MacksieSecondaryButton(onClick = { ensurePermissions(true) { callVm.startCall(counterpart, "video") } }) {
                 Text("Video call")
             }
         }
@@ -88,12 +90,12 @@ fun CallControls(counterpart: String, callVm: CallViewModel) {
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!s.outgoing) {
-                                Button(onClick = {
+                                MacksieButton(onClick = {
                                     ensurePermissions(s.call.kind == "video") { callVm.accept() }
                                 }) { Text("Answer") }
-                                OutlinedButton(onClick = { callVm.decline() }) { Text("Decline") }
+                                MacksieSecondaryButton(onClick = { callVm.decline() }) { Text("Decline") }
                             } else {
-                                OutlinedButton(onClick = { callVm.hangup() }) { Text("Cancel") }
+                                MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("Cancel") }
                             }
                         }
                     }
@@ -109,7 +111,7 @@ fun CallControls(counterpart: String, callVm: CallViewModel) {
                             CallVideoViews(callVm)
                         }
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { callVm.hangup() }) { Text("Hang up") }
+                        MacksieSecondaryButton(onClick = { callVm.hangup() }) { Text("Hang up") }
                     }
                 }
             }
@@ -118,7 +120,7 @@ fun CallControls(counterpart: String, callVm: CallViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(s.text)
-                    OutlinedButton(onClick = { callVm.dismissNote() }) { Text("OK") }
+                    MacksieSecondaryButton(onClick = { callVm.dismissNote() }) { Text("OK") }
                 }
             }
 

@@ -33,28 +33,17 @@ fun DrawScope.drawDu(
     flap: Float,
     eyeOpen: Float,
     alpha: Float = 1f,
-) {
+    glow: Color,
+    bright: Color,
+    pale: Color,
+    eyeInk: Color) {
     val s = wingspan
     val cx = center.x
     val cy = center.y
     val wingBrush = Brush.linearGradient(
-        colors = listOf(DuTeal, DuSky, VioletGlow),
+        colors = listOf(DuTeal, DuSky, glow),
         start = Offset(cx - s * 0.55f, cy - s * 0.5f),
         end = Offset(cx + s * 0.55f, cy + s * 0.5f),
-    )
-
-    // Her halo: she is a light in the field before she is a shape.
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                VioletGlow.copy(alpha = 0.30f * alpha),
-                VioletGlow.copy(alpha = 0f),
-            ),
-            center = center,
-            radius = s * 0.62f,
-        ),
-        radius = s * 0.62f,
-        center = center,
     )
 
     val foreFlap = -14f - flap * 20f   // forewings sweep up on the beat
@@ -106,30 +95,30 @@ fun DrawScope.drawDu(
     }
     drawPath(
         path = antenna,
-        color = GoldBright.copy(alpha = alpha),
+        color = bright.copy(alpha = alpha),
         style = Stroke(width = s * 0.035f, cap = StrokeCap.Round),
     )
     drawCircle(
-        color = GoldPale.copy(alpha = alpha),
+        color = pale.copy(alpha = alpha),
         radius = s * 0.038f,
         center = Offset(cx - s * 0.24f, cy - s * 0.54f),
     )
     drawCircle(
-        color = GoldPale.copy(alpha = alpha),
+        color = pale.copy(alpha = alpha),
         radius = s * 0.038f,
         center = Offset(cx + s * 0.24f, cy - s * 0.54f),
     )
 
     // Body and head, pale gold.
     drawLine(
-        color = GoldPale.copy(alpha = alpha),
+        color = pale.copy(alpha = alpha),
         start = Offset(cx, cy - s * 0.28f),
         end = Offset(cx, cy + s * 0.36f),
         strokeWidth = s * 0.11f,
         cap = StrokeCap.Round,
     )
     drawCircle(
-        color = GoldPale.copy(alpha = alpha),
+        color = pale.copy(alpha = alpha),
         radius = s * 0.095f,
         center = Offset(cx, cy - s * 0.32f),
     )
@@ -137,7 +126,7 @@ fun DrawScope.drawDu(
     // The three eyes: one high, two below — shut to slits as
     // eyeOpen falls, which is the whole of her blink.
     val open = eyeOpen.coerceIn(0.08f, 1f)
-    val eye = InkOnGold.copy(alpha = alpha)
+    val eye = eyeInk.copy(alpha = alpha)
     drawOval(
         color = eye,
         topLeft = Offset(cx - s * 0.030f, cy - s * 0.345f - s * 0.030f * open),

@@ -1,4 +1,7 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -139,7 +142,7 @@ fun FilesScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
+            MacksieTextButton(onClick = onBack) { Text("‹ THE BUTTERFLY", color = VioletPale) }
         }
         Text("▦ FILES", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         Spacer(Modifier.height(8.dp))
@@ -152,14 +155,14 @@ fun FilesScreen(
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (face == FilesFace.TREE) {
-                Button(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
+                MacksieButton(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
             } else {
-                OutlinedButton(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
+                MacksieSecondaryButton(onClick = { face = FilesFace.TREE }) { Text("THE TREE") }
             }
             if (face == FilesFace.ADD) {
-                Button(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+                MacksieButton(onClick = { face = FilesFace.ADD }) { Text("ADD") }
             } else {
-                OutlinedButton(onClick = { face = FilesFace.ADD }) { Text("ADD") }
+                MacksieSecondaryButton(onClick = { face = FilesFace.ADD }) { Text("ADD") }
             }
         }
         note?.let { spoken ->
@@ -182,7 +185,7 @@ fun FilesScreen(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (folder.isNotBlank()) {
-                            OutlinedButton(onClick = {
+                            MacksieSecondaryButton(onClick = {
                                 loadFolder(folder.substringBeforeLast('/', ""))
                             }) { Text("‹ UP") }
                         }
@@ -208,11 +211,11 @@ fun FilesScreen(
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
+                                MacksieButton(
                                     enabled = !busy,
                                     onClick = { saver.launch(picked.name) },
                                 ) { Text(if (busy) "CARRYING…" else "DOWNLOAD") }
-                                OutlinedButton(onClick = { chosen = null }) { Text("CLOSE") }
+                                MacksieSecondaryButton(onClick = { chosen = null }) { Text("CLOSE") }
                             }
                             Spacer(Modifier.height(14.dp))
                             Text(
@@ -251,7 +254,7 @@ fun FilesScreen(
                                     singleLine = true,
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                Button(
+                                MacksieButton(
                                     enabled = !busy && versionNote.isNotBlank(),
                                     onClick = {
                                         busy = true
@@ -307,7 +310,7 @@ fun FilesScreen(
                                         )
                                         Spacer(Modifier.height(4.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(
+                                            MacksieButton(
                                                 enabled = !busy,
                                                 onClick = {
                                                     busy = true
@@ -328,17 +331,17 @@ fun FilesScreen(
                                                     }
                                                 },
                                             ) { Text("YES, RESTORE THESE WORDS") }
-                                            OutlinedButton(onClick = { pendingRestore = null }) {
+                                            MacksieSecondaryButton(onClick = { pendingRestore = null }) {
                                                 Text("NOT YET")
                                             }
                                         }
                                     } else {
                                         Spacer(Modifier.height(4.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = { pendingRestore = version }) {
+                                            MacksieSecondaryButton(onClick = { pendingRestore = version }) {
                                                 Text("RESTORE")
                                             }
-                                            OutlinedButton(
+                                            MacksieSecondaryButton(
                                                 onClick = {
                                                     busy = true
                                                     scope.launch {

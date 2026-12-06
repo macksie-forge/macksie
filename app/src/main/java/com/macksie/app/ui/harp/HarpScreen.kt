@@ -1,4 +1,7 @@
 package com.macksie.app.ui.harp
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -222,7 +225,7 @@ fun HarpScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("← BACK") }
+            MacksieTextButton(onClick = onBack) { Text("← BACK") }
             Text("HARP", style = MaterialTheme.typography.titleMedium, color = GoldPale)
         }
         Text(
@@ -245,7 +248,7 @@ fun HarpScreen(
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 scope.launch {
                     runCatching { repository.searchPodcasts(term) }
@@ -258,7 +261,7 @@ fun HarpScreen(
         feeds.forEach { feed ->
             Spacer(Modifier.height(8.dp))
             HarpArtwork(repository, feed.image, feed.title)
-            OutlinedButton(
+            MacksieSecondaryButton(
                 onClick = {
                     selected = feed
                     scope.launch {
@@ -278,7 +281,7 @@ fun HarpScreen(
             HarpArtwork(repository, feed.image, feed.title)
             Text(feed.title, style = MaterialTheme.typography.titleMedium)
             if (savedShows.any { it.feedId == feed.id }) {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { repository.unsaveShow(feed.id) }
                             .onSuccess { refreshLibrary() }
@@ -286,7 +289,7 @@ fun HarpScreen(
                     }
                 }) { Text("SAVED — REMOVE FROM YOUR LIBRARY") }
             } else {
-                Button(onClick = {
+                MacksieButton(onClick = {
                     scope.launch {
                         runCatching { repository.saveShow(feed) }
                             .onSuccess { refreshLibrary(); notice = "Show saved to your Harp library." }
@@ -299,8 +302,8 @@ fun HarpScreen(
                 HarpArtwork(repository, HarpLogic.episodeArtwork(episode, feed.image), episode.title)
                 Text(episode.title, style = MaterialTheme.typography.bodyLarge)
                 Row {
-                    Button(onClick = { playPodcast(feed, episode) }) { Text("PLAY") }
-                    OutlinedButton(onClick = {
+                    MacksieButton(onClick = { playPodcast(feed, episode) }) { Text("PLAY") }
+                    MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { repository.startDownload(feed.id, episode) }
                                 .onSuccess {
@@ -326,14 +329,14 @@ fun HarpScreen(
             Text("NOW PLAYING", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             Text(playingTitle!!, style = MaterialTheme.typography.bodyLarge)
             Row {
-                OutlinedButton(onClick = { playerHost.toggle() }) {
+                MacksieSecondaryButton(onClick = { playerHost.toggle() }) {
                     Text(if (playerState.playing) "PAUSE" else "RESUME")
                 }
-                OutlinedButton(onClick = { savePlace() }) { Text("MARK MY PLACE") }
+                MacksieSecondaryButton(onClick = { savePlace() }) { Text("MARK MY PLACE") }
             }
             Row {
                 listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { option ->
-                    TextButton(onClick = {
+                    MacksieTextButton(onClick = {
                         speed = option
                         playerHost.player.setPlaybackSpeed(option)
                         savePlace()
@@ -351,7 +354,7 @@ fun HarpScreen(
                 HarpArtwork(repository, show.image, show.title)
                 Text(show.title, style = MaterialTheme.typography.bodyLarge)
                 Row {
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         val asFeed = HarpFeed(
                             id = show.feedId,
                             title = show.title,
@@ -368,7 +371,7 @@ fun HarpScreen(
                                 .onFailure { notice = it.message }
                         }
                     }) { Text("EPISODES") }
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         scope.launch {
                             runCatching { repository.unsaveShow(show.feedId) }
                                 .onSuccess { refreshLibrary() }
@@ -388,7 +391,7 @@ fun HarpScreen(
                 Text(download.title, style = MaterialTheme.typography.bodyLarge)
                 Text(HarpLogic.downloadLine(download), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedButton(onClick = { refreshLibrary() }) { Text("REFRESH DOWNLOADS") }
+            MacksieSecondaryButton(onClick = { refreshLibrary() }) { Text("REFRESH DOWNLOADS") }
         }
 
         // -- Your own podcasts ---------------------------------------------------------
@@ -439,7 +442,7 @@ fun HarpScreen(
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             enabled = !creating,
             onClick = {
                 val title = HarpLogic.cleanedShowTitle(showTitle)
@@ -502,7 +505,7 @@ fun HarpScreen(
             }
             HarpArtwork(repository, repository.createdShowArtworkUrl(show), show.title)
             if (episodesOpenFor != show.showId) {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     episodesOpenFor = show.showId
                     scope.launch {
                         runCatching { repository.createdEpisodes(show.showId) }
@@ -525,7 +528,7 @@ fun HarpScreen(
                         Text(episode.description, style = MaterialTheme.typography.bodySmall)
                     }
                     Row {
-                        Button(onClick = {
+                        MacksieButton(onClick = {
                             playingKey = HarpLogic.createdEpisodeKey(show.showId, episode.episodeId)
                             playingTitle = episode.title
                             playerHost.play(
@@ -536,7 +539,7 @@ fun HarpScreen(
                                 live = false,
                             )
                         }) { Text("PLAY") }
-                        OutlinedButton(onClick = {
+                        MacksieSecondaryButton(onClick = {
                             scope.launch {
                                 runCatching { repository.startCreatedDownload(show, episode) }
                                     .onSuccess {
@@ -556,7 +559,7 @@ fun HarpScreen(
                 }
             }
             if (episodeShowId != show.showId) {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     episodeShowId = show.showId
                     pickedAudio = null
                 }) { Text("ADD AN EPISODE") }
@@ -588,18 +591,18 @@ fun HarpScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row {
-                    OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
+                    MacksieSecondaryButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
                         Text("PICK AN AUDIO FILE")
                     }
-                    OutlinedButton(onClick = {
+                    MacksieSecondaryButton(onClick = {
                         episodeShowId = null
                         pickedAudio = null
                     }) { Text("NOT NOW") }
                 }
-                Button(
+                MacksieButton(
                     enabled = picked != null && !creating,
                     onClick = {
-                        val audio = picked ?: return@Button
+                        val audio = picked ?: return@MacksieButton
                         val title = HarpLogic.cleanedEpisodeTitle(episodeTitle)
                         val description = HarpLogic.cleanedEpisodeDescription(episodeDescription)
                         val contentType = HarpLogic.episodeContentType(audio.mimeType, audio.name)
@@ -665,8 +668,8 @@ fun HarpScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             Row {
-                Button(onClick = { playTrack(track) }) { Text("PLAY") }
-                OutlinedButton(onClick = {
+                MacksieButton(onClick = { playTrack(track) }) { Text("PLAY") }
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { repository.appendToQueue(track.trackId) }
                             .onSuccess { notice = "Added to your listening queue." }
@@ -676,7 +679,7 @@ fun HarpScreen(
             }
             Row {
                 val target = playlists.firstOrNull { it.playlistId == chosenPlaylistId }
-                OutlinedButton(
+                MacksieSecondaryButton(
                     onClick = {
                         if (target == null) {
                             notice = "Choose a playlist below first, then add this track to it."
@@ -689,13 +692,13 @@ fun HarpScreen(
                         }
                     },
                 ) { Text("ADD TO PLAYLIST") }
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     editingTrackId = track.trackId
                     editTrackTitle = track.title
                 }) { Text("EDIT TRACK") }
             }
             Row {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { repository.deleteTrack(track.trackId) }
                             .onSuccess {
@@ -718,7 +721,7 @@ fun HarpScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    Button(
+                    MacksieButton(
                         enabled = HarpLogic.cleanedTrackTitle(editTrackTitle) != null,
                         onClick = {
                             val title = HarpLogic.cleanedTrackTitle(editTrackTitle)
@@ -742,7 +745,7 @@ fun HarpScreen(
                             }
                         },
                     ) { Text("SAVE NEW TITLE") }
-                    OutlinedButton(onClick = { editingTrackId = null }) { Text("KEEP IT AS IT WAS") }
+                    MacksieSecondaryButton(onClick = { editingTrackId = null }) { Text("KEEP IT AS IT WAS") }
                 }
             }
         }
@@ -758,7 +761,7 @@ fun HarpScreen(
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Button(
+        MacksieButton(
             onClick = {
                 scope.launch {
                     runCatching { repository.createPlaylist(newPlaylistName) }
@@ -772,15 +775,15 @@ fun HarpScreen(
             Spacer(Modifier.height(12.dp))
             Row {
                 Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = { chosenPlaylistId = playlist.playlistId }) {
+                MacksieTextButton(onClick = { chosenPlaylistId = playlist.playlistId }) {
                     Text(if (chosenPlaylistId == playlist.playlistId) "CHOSEN FOR ADDING" else "CHOOSE")
                 }
             }
             playlist.tracks.forEachIndexed { index, track ->
                 Row {
                     Text("${index + 1}. ${track.title}", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { playTrack(track) }) { Text("PLAY") }
-                    TextButton(onClick = {
+                    MacksieTextButton(onClick = { playTrack(track) }) { Text("PLAY") }
+                    MacksieTextButton(onClick = {
                         val wanted = HarpLogic.moved(playlist.trackIds, index, -1)
                         scope.launch {
                             runCatching { repository.reorderPlaylist(playlist.playlistId, wanted) }
@@ -788,7 +791,7 @@ fun HarpScreen(
                                 .onFailure { notice = it.message }
                         }
                     }) { Text("UP") }
-                    TextButton(onClick = {
+                    MacksieTextButton(onClick = {
                         val wanted = HarpLogic.moved(playlist.trackIds, index, 1)
                         scope.launch {
                             runCatching { repository.reorderPlaylist(playlist.playlistId, wanted) }
@@ -796,7 +799,7 @@ fun HarpScreen(
                                 .onFailure { notice = it.message }
                         }
                     }) { Text("DOWN") }
-                    TextButton(onClick = {
+                    MacksieTextButton(onClick = {
                         scope.launch {
                             runCatching { repository.removeFromPlaylist(playlist.playlistId, track.trackId) }
                                 .onSuccess { refreshLibrary() }
@@ -806,12 +809,12 @@ fun HarpScreen(
                 }
             }
             if (playlist.tracks.isNotEmpty()) {
-                OutlinedButton(onClick = { playTrack(playlist.tracks.first()) }) {
+                MacksieSecondaryButton(onClick = { playTrack(playlist.tracks.first()) }) {
                     Text("PLAY FROM THIS PLAYLIST")
                 }
             }
             Row {
-                OutlinedButton(onClick = {
+                MacksieSecondaryButton(onClick = {
                     scope.launch {
                         runCatching { repository.deletePlaylist(playlist.playlistId) }
                             .onSuccess { refreshLibrary() }

@@ -1,4 +1,7 @@
 package com.macksie.app.ui.table
+import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.MacksieTextButton
+import com.macksie.app.ui.theme.MacksieSecondaryButton
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -227,7 +230,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) {
+            MacksieTextButton(onClick = onBack) {
                 Text("‹ THE BUTTERFLY", color = VioletPale)
             }
         }
@@ -259,7 +262,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         if (table.seated) {
-            OutlinedButton(
+            MacksieSecondaryButton(
                 onClick = { vm.setSeat(false) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Leave the table") }
@@ -270,7 +273,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
                 color = VioletPale,
             )
         } else {
-            Button(
+            MacksieButton(
                 onClick = { vm.setSeat(true) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Take your seat") }
@@ -334,7 +337,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
                             Text("“${case.body}”", style = MaterialTheme.typography.bodyMedium, color = Starlight)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Button(onClick = { vm.appeal(case.id) }) { Text("Appeal — ask a fresh panel") }
+                        MacksieButton(onClick = { vm.appeal(case.id) }) { Text("Appeal — ask a fresh panel") }
                     }
                 }
             }
@@ -397,7 +400,7 @@ fun RoundTableScreen(onBack: () -> Unit) {
                         Spacer(Modifier.height(2.dp))
                         Text("Spoken by ${item.author} · cast by Case ${item.caseId}", style = MaterialTheme.typography.bodySmall, color = VioletPale)
                         Spacer(Modifier.height(4.dp))
-                        OutlinedButton(onClick = { vm.flagDark(item.id) }) { Text("Flag — harassment is moderated even here") }
+                        MacksieSecondaryButton(onClick = { vm.flagDark(item.id) }) { Text("Flag — harassment is moderated even here") }
                     }
                 }
             }
@@ -441,6 +444,12 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
         }
     }
 
+        val cGlassTop = GlassVioletTop
+        val cGoldBright = GoldBright
+        val cGoldPale = GoldPale
+        val cGlassBottom = GlassVioletBottom
+        val cInkOnGold = InkOnGold
+        val cVioletPale = VioletPale
     Canvas(modifier = modifier) {
         val minDim = minOf(size.width, size.height)
         val center = Offset(size.width / 2, size.height / 2)
@@ -451,13 +460,13 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
         // The disc: flat surface (modern system, 2026-11-30 —
         // the retired disc was glass violet lit from its heart).
         drawCircle(
-            color = GlassVioletTop,
+            color = cGlassTop,
             radius = tableRadius,
             center = center,
         )
         // The rim: one accent ring, a fainter graphite ring beyond it.
         drawCircle(
-            color = GoldBright,
+            color = cGoldBright,
             radius = tableRadius,
             center = center,
             style = Stroke(width = 3f),
@@ -471,12 +480,12 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
         // The centre mark: a small ring around a point of gold —
         // the place where no one sits.
         drawCircle(
-            color = GoldPale.copy(alpha = 0.75f),
+            color = cGoldPale.copy(alpha = 0.75f),
             radius = tableRadius * 0.17f,
             center = center,
             style = Stroke(width = 1.6f),
         )
-        drawCircle(color = GoldBright, radius = tableRadius * 0.05f, center = center)
+        drawCircle(color = cGoldBright, radius = tableRadius * 0.05f, center = center)
 
         roster.forEachIndexed { index, name ->
             val angle = -Math.PI.toFloat() / 2 + index * (2 * Math.PI.toFloat() / roster.size)
@@ -485,20 +494,20 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
             val sitting = name in snapshot.seats
             if (sitting) {
                 drawCircle(
-                    color = GoldBright.copy(alpha = 0.22f * glow),
+                    color = cGoldBright.copy(alpha = 0.22f * glow),
                     radius = seatRadius * 1.55f,
                     center = seat,
                 )
-                drawCircle(color = GoldBright, radius = seatRadius, center = seat)
+                drawCircle(color = cGoldBright, radius = seatRadius, center = seat)
                 drawCircle(
-                    color = GoldPale,
+                    color = cGoldPale,
                     radius = seatRadius,
                     center = seat,
                     style = Stroke(width = 2f),
                 )
             } else {
                 drawCircle(
-                    color = GlassVioletBottom.copy(alpha = 0.9f),
+                    color = cGlassBottom.copy(alpha = 0.9f),
                     radius = seatRadius,
                     center = seat,
                 )
@@ -509,7 +518,7 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
                     style = Stroke(width = 1.4f),
                 )
             }
-            initialPaint.color = (if (sitting) InkOnGold else VioletPale).toArgb()
+            initialPaint.color = (if (sitting) cInkOnGold else cVioletPale).toArgb()
             initialPaint.textSize = seatRadius * 0.95f
             drawContext.canvas.nativeCanvas.drawText(
                 name.first().uppercase(),
@@ -517,7 +526,7 @@ private fun TheTable(snapshot: TableSnapshot, modifier: Modifier = Modifier) {
                 seat.y - (initialPaint.descent() + initialPaint.ascent()) / 2,
                 initialPaint,
             )
-            namePaint.color = (if (sitting) GoldPale else VioletPale).toArgb()
+            namePaint.color = (if (sitting) cGoldPale else cVioletPale).toArgb()
             namePaint.textSize = minDim * 0.042f
             val nameOffset = seatRadius + namePaint.textSize * 0.95f
             val namePos = Offset(seat.x + unit.x * nameOffset, seat.y + unit.y * nameOffset)
@@ -589,7 +598,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             // carry the case up; the Core refuses any other
             // hand in its own sentence.
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = { vm.carry(case.id) }) {
+            MacksieSecondaryButton(onClick = { vm.carry(case.id) }) {
                 Text("CARRY THIS CASE TO THE FOUNDING TABLE")
             }
         }
@@ -715,13 +724,13 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(value = statementText, onValueChange = { statementText = it }, label = { Text("Your statement") }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = { if (statementText.isNotBlank()) vm.statement(case.id, statementText) }) { Text("Speak my statement") }
+            MacksieSecondaryButton(onClick = { if (statementText.isNotBlank()) vm.statement(case.id, statementText) }) { Text("Speak my statement") }
         }
         // Hunt sealed record
         val canReadHunt = case.isHunt && (me in snapshot.duty || me in case.panel)
         if (canReadHunt) {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { vm.huntRecord(case.id) }) { Text("Read the sealed record") }
+            MacksieSecondaryButton(onClick = { vm.huntRecord(case.id) }) { Text("Read the sealed record") }
             if (huntRecord != null) {
                 HuntRecordExpansion(record = huntRecord, isDuty = me in snapshot.duty, vm = vm)
             }
@@ -735,7 +744,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 GROUND_OPTIONS.forEach { opt ->
-                    OutlinedButton(onClick = { chosenGround = groundKey(opt); groundWarning = false }) {
+                    MacksieSecondaryButton(onClick = { chosenGround = groundKey(opt); groundWarning = false }) {
                         Text(if (chosenGround == groundKey(opt)) "● $opt" else opt)
                     }
                 }
@@ -743,10 +752,10 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             Spacer(Modifier.height(8.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.vote(case.id, "keep", reasonText, null) }, enabled = reason == null) {
+            MacksieButton(onClick = { vm.vote(case.id, "keep", reasonText, null) }, enabled = reason == null) {
                 Text(if (case.isPhoto) "YES — OBJECT ONLY" else "Keep")
             }
-            Button(onClick = {
+            MacksieButton(onClick = {
                 if (case.isPhoto) {
                     // A photo NO holds the photo back, and the
                     // written reason becomes the soft words on
@@ -762,7 +771,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
         }
         if (case.canCast) {
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(
+            MacksieSecondaryButton(
                 onClick = { vm.vote(case.id, "cast", reasonText, null) },
                 enabled = reason == null,
                 modifier = Modifier.fillMaxWidth(),
@@ -800,9 +809,9 @@ private fun HuntRecordExpansion(record: HuntRecord, isDuty: Boolean, vm: RoundTa
         if (isDuty) {
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { vm.huntChecklist(record.caseId, "preservation") }) { Text("Preservation") }
-                OutlinedButton(onClick = { vm.huntChecklist(record.caseId, "freeze") }) { Text("Freeze") }
-                OutlinedButton(onClick = { vm.huntChecklist(record.caseId, "verify") }) { Text("Verify") }
+                MacksieSecondaryButton(onClick = { vm.huntChecklist(record.caseId, "preservation") }) { Text("Preservation") }
+                MacksieSecondaryButton(onClick = { vm.huntChecklist(record.caseId, "freeze") }) { Text("Freeze") }
+                MacksieSecondaryButton(onClick = { vm.huntChecklist(record.caseId, "verify") }) { Text("Verify") }
             }
         }
         ev.accessLog.forEach { a ->
@@ -837,8 +846,8 @@ private fun AppealRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableVi
         OutlinedTextField(value = reasonText, onValueChange = { reasonText = it }, label = { Text("Your reason, written") }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.appealVote(case.id, "restore", reasonText) }) { Text("Restore") }
-            Button(onClick = { vm.appealVote(case.id, "uphold", reasonText) }) { Text("Uphold") }
+            MacksieButton(onClick = { vm.appealVote(case.id, "restore", reasonText) }) { Text("Restore") }
+            MacksieButton(onClick = { vm.appealVote(case.id, "uphold", reasonText) }) { Text("Uphold") }
         }
     }
 }

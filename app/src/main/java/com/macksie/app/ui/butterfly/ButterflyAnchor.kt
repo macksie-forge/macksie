@@ -103,6 +103,7 @@ object ButterflyAnchorSpec {
 
 @Composable
 fun ButterflyAnchor(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val wingBrush = WingGradient
     Canvas(
         modifier = modifier
             .size(ButterflyAnchorSpec.SIZE_DP.dp)
@@ -123,10 +124,10 @@ fun ButterflyAnchor(onClick: () -> Unit, modifier: Modifier = Modifier) {
         }
         val upper = listOf(Offset(47f, 42f), Offset(33f, 16f), Offset(10f, 10f), Offset(6f, 26f), Offset(20f, 40f), Offset(47f, 50f))
         val lower = listOf(Offset(47f, 56f), Offset(29f, 54f), Offset(12f, 60f), Offset(14f, 72f), Offset(36f, 72f), Offset(47f, 68f))
-        drawPath(wing(false, upper), brush = WingGradient)
-        drawPath(wing(false, lower), brush = WingGradient)
-        drawPath(wing(true, upper), brush = WingGradient)
-        drawPath(wing(true, lower), brush = WingGradient)
+        drawPath(wing(false, upper), brush = wingBrush)
+        drawPath(wing(false, lower), brush = wingBrush)
+        drawPath(wing(true, upper), brush = wingBrush)
+        drawPath(wing(true, lower), brush = wingBrush)
 
         // Xu's face, in the canonical symbol's viewBox-100 units,
         // scaled to the anchor (ButterflyAnchorSpec pins every
