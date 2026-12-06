@@ -66,6 +66,37 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// appeal, but may not speak until the Table has reviewed
 /// its case. The sentence is the Table's own, spoken whole
 /// and the same on every speaking road in the kingdom.
+/// Best-effort social notification (Run #8, Lane B; the reply
+/// road Run #8 could not wire, wired by Run #10 Lane C): a failed
+/// push never fails the action that caused it, and a member is
+/// never notified of their own act. Summaries and payloads carry
+/// ids and names only — never content bodies.
+fn notify_once(
+    state: &AppState,
+    owner: &str,
+    actor: &str,
+    kind: &str,
+    summary: String,
+    payload: Value,
+    dedupe_key: &str,
+    now: u64,
+) {
+    if owner.trim().eq_ignore_ascii_case(actor.trim()) {
+        return;
+    }
+    if let Err(error) = state.notifications.push_once(
+        owner,
+        kind.to_string(),
+        actor.to_string(),
+        summary,
+        payload,
+        now,
+        dedupe_key,
+    ) {
+        eprintln!("boards: could not push {kind} notification: {error}");
+    }
+}
+
 fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
     if state.accounts.is_frozen(member) {
         return Err(api_error(
@@ -167,6 +198,7 @@ async fn read_board(
         .map(|post| {
             json!({
                 "post_id": post.post_id,
+                "parent_post_id": post.parent_post_id,
                 "author": post.author_identity,
                 "body": post.body,
                 "created_at_unix": post.created_at_unix,
@@ -187,6 +219,11 @@ async fn read_board(
 #[derive(Deserialize)]
 struct BoardPostRequest {
     body: String,
+    /// The reply road (Run #10, Lane C): the post this post
+    /// answers. Absent — every client written before replies —
+    /// is a top-level post, exactly as before.
+    #[serde(default)]
+    parent_post_id: Option<String>,
 }
 
 /// Speak on a founded board. The session names the author —
@@ -218,10 +255,17 @@ async fn post_to_board(
             "No board stands under that name.",
         ));
     }
-    let post = state
-        .plaza
-        .create_post(topic_id, &member, request.body, now, &state.device_keys)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let parent_post_id = request.parent_post_id.clone();
+    let post = match &parent_post_id {
+        Some(parent_id) => state
+            .plaza
+            .create_post_reply(topic_id, parent_id.clone(), &member, request.body, now, &state.device_keys)
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+        None => state
+            .plaza
+            .create_post(topic_id, &member, request.body, now, &state.device_keys)
+            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
+    };
     let post = if state.accounts.demotion(&member).is_some() {
         state
             .plaza
@@ -230,8 +274,34 @@ async fn post_to_board(
     } else {
         post
     };
+    // A standing reply notifies the parent post's author, exactly
+    // once (Run #8's push_once road, dedupe keyed to this reply).
+    // A held reply stands for no reader yet, so it notifies no
+    // one — the held rule every speaking road in the kingdom
+    // keeps. The summary names the actor only, never the words.
+    if !post.held {
+        if let Some(parent_id) = &parent_post_id {
+            if let Ok(Some(parent)) = state.plaza.post_by_id(parent_id) {
+                notify_once(
+                    &state,
+                    &parent.author_identity,
+                    &member,
+                    "reply",
+                    format!("{member} replied to your post"),
+                    json!({
+                        "topic_id": post.topic_id,
+                        "post_id": post.post_id,
+                        "parent_post_id": parent_id,
+                    }),
+                    &format!("reply:{}", post.post_id),
+                    now,
+                );
+            }
+        }
+    }
     Ok(Json(json!({
         "post_id": post.post_id,
+        "parent_post_id": post.parent_post_id,
         "author": post.author_identity,
         "body": post.body,
         "created_at_unix": post.created_at_unix,

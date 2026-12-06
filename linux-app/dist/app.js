@@ -6847,7 +6847,7 @@ function bbLoading(state, what) {
 }
 
 /* ---------------- Know — space 4 ---------------- */
-let knowState = { list: null, board: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftBody: "" };
+let knowState = { list: null, board: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftBody: "", replyTo: null, firstStep: null, firstDraft: "" };
 function renderKnowFace() {
   let body = "";
   if (knowState.board) {
@@ -6855,14 +6855,21 @@ function renderKnowFace() {
     body = `
       <h2 class="section-title">${escapeHtml(b.topicName || b.board.name || "A board")}</h2>
       ${b.topicRules ? `<p class="hint">${escapeHtml(b.topicRules)}</p>` : ""}
-      <div class="item-list">${b.posts.map((p) => `
-        <div class="item">
+      <div class="item-list">${b.posts.map((p) => {
+        const parent = p.parentPostId ? b.posts.find((q) => q.postId === p.parentPostId) : null;
+        return `
+        <div class="item" ${p.parentPostId ? `style="margin-left:28px"` : ""}>
           <div class="item-title"><span>${escapeHtml(p.author)}</span>${p.held ? `<span class="badge warn">Held</span>` : ""}</div>
+          ${parent ? `<div class="item-meta">A reply to ${escapeHtml(parent.author)}.</div>` : ""}
           <p style="white-space:pre-wrap">${escapeHtml(p.body)}</p>
           ${p.heldWords ? `<div class="item-meta">${escapeHtml(p.heldWords)}</div>` : ""}
           <div class="item-meta">${escapeHtml(FacesLib.mailDateWords(p.createdAtUnix))}</div>
-        </div>`).join("") || `<p class="hint">No posts stand on this board yet.</p>`}</div>
+          ${!p.parentPostId ? `<div class="item-actions"><button class="btn" data-know-reply="${escapeHtml(p.postId)}">Reply</button></div>` : ""}
+        </div>`;
+      }).join("") || `<p class="hint">No posts stand on this board yet.</p>`}</div>
       <h2 class="section-title">Speak on this board</h2>
+      ${knowState.replyTo ? `<p class="hint">Replying to ${escapeHtml((b.posts.find((q) => q.postId === knowState.replyTo) || {}).author || "a post")}.</p>
+      <div class="item-actions"><button class="btn" id="know-reply-cancel">Not a reply</button></div>` : ""}
       <label class="field"><span>Your post</span><textarea id="know-body" rows="4">${escapeHtml(knowState.draftBody)}</textarea></label>
       <div class="item-actions" style="margin-top:10px">
         <button class="btn" id="know-post">Post it</button>
@@ -6871,6 +6878,15 @@ function renderKnowFace() {
   } else if (!knowState.list) {
     body = bbLoading(knowState, "The boards");
   } else {
+    if (knowState.firstStep && knowState.firstStep.required && knowState.firstStep.ready) {
+      body += `
+      <div class="item">
+        <div class="item-title"><span>Your first words</span></div>
+        <p class="hint">${escapeHtml(FacesLib.FIRST_COMMENT_WORDS)}</p>
+        <label class="field"><span>Your first comment</span><textarea id="know-first-body" rows="3">${escapeHtml(knowState.firstDraft)}</textarea></label>
+        <div class="item-actions" style="margin-top:10px"><button class="btn" id="know-first-post">Post your first comment</button></div>
+      </div>`;
+    }
     body = knowState.list.boards.length === 0
       ? `<div class="empty">No boards stand yet — a board is founded when a seed is planted and answered.</div>`
       : `<div class="item-list">${knowState.list.boards.map((b) => `
@@ -6886,6 +6902,7 @@ async function loadKnowFace() {
   knowState.loading = true;
   try {
     knowState.list = await dp0Faces().boardsList();
+    try { knowState.firstStep = await dp0Faces().joiningFirstComment(); } catch (error) { knowState.firstStep = null; }
     knowState.failed = false; knowState.error = null;
   } catch (error) { knowState.failed = true; knowState.error = playCleanError(error); }
   knowState.loading = false;
@@ -6899,14 +6916,30 @@ function bindKnowFace() {
       bbRepaint("know", renderKnowFace, bindKnowFace);
     });
   });
-  document.getElementById("know-back")?.addEventListener("click", () => { knowState.board = null; bbRepaint("know", renderKnowFace, bindKnowFace); loadKnowFace(); });
+  document.getElementById("know-back")?.addEventListener("click", () => { knowState.board = null; knowState.replyTo = null; bbRepaint("know", renderKnowFace, bindKnowFace); loadKnowFace(); });
+  document.querySelectorAll("[data-know-reply]").forEach((item) => {
+    item.addEventListener("click", () => { knowState.replyTo = item.getAttribute("data-know-reply"); bbRepaint("know", renderKnowFace, bindKnowFace); });
+  });
+  document.getElementById("know-reply-cancel")?.addEventListener("click", () => { knowState.replyTo = null; bbRepaint("know", renderKnowFace, bindKnowFace); });
+  document.getElementById("know-first-body")?.addEventListener("input", (e) => { knowState.firstDraft = e.target.value; });
+  document.getElementById("know-first-post")?.addEventListener("click", async () => {
+    const text = (document.getElementById("know-first-body")?.value ?? knowState.firstDraft).trim();
+    if (!text) return;
+    knowState.firstDraft = text;
+    try {
+      await dp0Faces().joiningPostFirstComment(text);
+      knowState.firstDraft = ""; knowState.firstStep = null; knowState.note = "Your first comment stands. Your joining is done."; knowState.noteTone = "ok"; knowState.error = null;
+    } catch (error) { knowState.note = playCleanError(error); knowState.noteTone = "err"; }
+    bbRepaint("know", renderKnowFace, bindKnowFace);
+  });
   document.getElementById("know-body")?.addEventListener("input", (e) => { knowState.draftBody = e.target.value; });
   document.getElementById("know-post")?.addEventListener("click", async () => {
     const bodyText = (document.getElementById("know-body")?.value ?? knowState.draftBody).trim();
     if (!bodyText || !knowState.board) return;
     knowState.draftBody = bodyText;
     try {
-      await dp0Faces().boardPost(knowState.board.board.topicId, bodyText);
+      await dp0Faces().boardPost(knowState.board.board.topicId, bodyText, knowState.replyTo);
+      knowState.replyTo = null;
       knowState.draftBody = ""; knowState.note = "Posted. Your words stand on the board."; knowState.noteTone = "ok"; knowState.error = null;
       knowState.board = await dp0Faces().boardRead(knowState.board.board.topicId);
     } catch (error) { knowState.note = playCleanError(error); knowState.noteTone = "err"; }

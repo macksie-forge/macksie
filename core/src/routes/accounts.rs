@@ -241,6 +241,15 @@ async fn complete(
             now,
         )
         .map_err(fail)?;
+    // The first-comment step of joining (Run #10, Lane C): a
+    // completed activation through this door — and only that —
+    // lays the new member's step in the joining store. Signing
+    // in never comes near this: existing members gain no record
+    // and are never asked. Best-effort beside the session: a
+    // failed mark never fails the activation itself.
+    if let Err(error) = state.joining.mark_new_join(&session.account_name, now) {
+        eprintln!("joining: could not mark new join: {error}");
+    }
     Ok(Json(session.into()))
 }
 
