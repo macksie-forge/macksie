@@ -252,6 +252,12 @@ pub(crate) struct AppState {
     /// road reads another member's lists.
     pub(crate) planner: crate::planner::PlannerStore,
     pub(crate) contacts: crate::contacts::ContactsStore,
+    /// The member's game saves (see `crate::saves`): the wired
+    /// games' save snapshots and backups, resting in
+    /// `saves.json` and `game-saves/` beside the other door
+    /// stores. Private by nature — no road reads another
+    /// member's saves.
+    pub(crate) saves: crate::saves::SavesStore,
     /// The Benevolence room's store (see `crate::benevolence`):
     /// the place board's cards and acts, resting in
     /// `benevolence.json` beside the other door stores, and the
@@ -525,6 +531,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load planner store: {error}"))?;
     let contacts = crate::contacts::load_contacts_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load contacts store: {error}"))?;
+    let saves = crate::saves::load_saves_store(state_dir.as_deref(), &device.device_id.to_string())
+        .map_err(|error| format!("Could not load saves store: {error}"))?;
     let benevolence = crate::benevolence::load_benevolence_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load benevolence store: {error}"))?;
     let places = crate::places::load_places_store(state_dir.as_deref())
@@ -772,6 +780,7 @@ pub async fn bind(
         kid_reports,
         planner,
         contacts,
+        saves,
         benevolence,
         places,
         place_petitions,
@@ -1123,6 +1132,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::family::router(state.clone()))
         .merge(routes::planner::router(state.clone()))
         .merge(routes::contacts::router(state.clone()))
+        .merge(routes::saves::router(state.clone()))
         .merge(routes::notifications::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
         .merge(routes::places::router(state.clone()))
@@ -1425,6 +1435,14 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/planner/lists"
             | "/api/v1/contacts"
             | "/api/v1/contacts/import"
+            | "/api/v1/saves/games"
+            | "/api/v1/saves/status"
+            | "/api/v1/saves/backups"
+            | "/api/v1/saves/restore"
+            | "/api/v1/saves/sync-now"
+            | "/api/v1/saves/multiplayer"
+            | "/api/v1/saves/multiplayer/select-pretendo"
+            | "/api/v1/saves/local-setup"
             | "/api/v1/notifications"
             | "/api/v1/forge/repos"
             | "/api/v1/wall"
@@ -2296,6 +2314,15 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-contacts-test-{suffix}.json")),
             )
             .expect("test contacts store"),
+            saves: {
+                let store = crate::saves::SavesStore::load_from_path(
+                    std::env::temp_dir().join(format!("macksie-saves-test-{suffix}.json")),
+                    "test-device",
+                )
+                .expect("test saves store");
+                store.set_cemu_data_dir_override(None);
+                store
+            },
             benevolence: crate::benevolence::BenevolenceStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-benevolence-test-{suffix}.json")),
                 std::env::temp_dir()
