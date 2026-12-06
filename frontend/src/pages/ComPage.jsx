@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  FiCheck, FiKey, FiLock, FiPaperclip, FiPlus, FiRefreshCw, FiSearch, FiSend,
+  FiCheck, FiKey, FiLock, FiPaperclip, FiPlus, FiRefreshCw, FiSend,
   FiShield, FiUsers, FiVideo,
 } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
@@ -129,7 +129,7 @@ export default function ComPage() {
       <div className="com-workspace">
         <aside className="com-conversations">
           <header><div><small>COM · SHARED COMMUNICATION</small><h1>Messages</h1></div><button type="button" aria-label="New conversation" onClick={() => setSelected("")}><FiPlus /></button></header>
-          <label className="com-search"><FiSearch /><input type="search" placeholder="Find a person" disabled aria-label="Conversation search is in development" /></label>
+          <p className="com-search-note">Conversation search is not ready yet — every conversation stands in the list below.</p>
           <div className="com-key-state">
             <FiKey /><span><strong>Device exchange key</strong><small>{Array.isArray(state.keys) && state.keys.some((key) => key.identity === state.identity?.identity) ? "Published" : "Not published"}</small></span>
             <button type="button" onClick={publishKey}>{Array.isArray(state.keys) && state.keys.some((key) => key.identity === state.identity?.identity) ? <FiRefreshCw /> : "Publish"}</button>

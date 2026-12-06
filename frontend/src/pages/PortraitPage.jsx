@@ -107,7 +107,7 @@ function PrivateAlbumsPanel({ gallery, relationships, ownerIdentity }) {
   return (
     <PortraitPanel icon={FiLock} title="Private albums" meta={gallery.albums == null ? "State unknown" : `${gallery.albums.length} local`} className="portrait-private-albums">
       <form className="portrait-album-create" onSubmit={create}>
-        <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={256} placeholder="Album title" aria-label="Private album title" />
+        <label>Album title<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={256} placeholder="Album title" /></label>
         <div>{privateImages.length ? privateImages.map((file) => <label key={file.file_id}><input type="checkbox" checked={selectedFiles.includes(file.file_id)} onChange={(event) => setSelectedFiles((current) => event.target.checked ? [...current, file.file_id] : current.filter((id) => id !== file.file_id))} />{file.file_name}</label>) : <small>Store a private image in the Gallery first.</small>}</div>
         <button type="submit" disabled={!title.trim() || selectedFiles.length === 0}><FiPlus />Create private album</button>
       </form>
@@ -116,9 +116,9 @@ function PrivateAlbumsPanel({ gallery, relationships, ownerIdentity }) {
 
       <form className="portrait-album-share" onSubmit={grant}>
         <strong>Grant exact read access</strong>
-        <select required value={share.albumId} onChange={(event) => setShare((current) => ({ ...current, albumId: event.target.value }))}><option value="">Choose album</option>{gallery.albums?.map((album) => <option value={album.album_id} key={album.album_id}>{album.title}</option>)}</select>
-        <select required value={share.audience} onChange={(event) => setShare((current) => ({ ...current, audience: event.target.value }))}><option value="">Choose active Kin relationship</option>{active.map((relationship) => { const identity = otherParty(relationship); return <option value={identity} key={relationship.relationship_id}>{identity}</option>; })}</select>
-        <input value={share.device} onChange={(event) => setShare((current) => ({ ...current, device: event.target.value }))} placeholder="Device ID (optional)" aria-label="Audience device ID" />
+        <label>Album to share<select required value={share.albumId} onChange={(event) => setShare((current) => ({ ...current, albumId: event.target.value }))}><option value="">Choose album</option>{gallery.albums?.map((album) => <option value={album.album_id} key={album.album_id}>{album.title}</option>)}</select></label>
+        <label>Share with<select required value={share.audience} onChange={(event) => setShare((current) => ({ ...current, audience: event.target.value }))}><option value="">Choose active Kin relationship</option>{active.map((relationship) => { const identity = otherParty(relationship); return <option value={identity} key={relationship.relationship_id}>{identity}</option>; })}</select></label>
+        <label>Device ID (optional)<input value={share.device} onChange={(event) => setShare((current) => ({ ...current, device: event.target.value }))} placeholder="Device ID (optional)" /></label>
         <button type="submit" disabled={!share.albumId || !share.audience}><FiShield />Issue signed grant</button>
       </form>
 

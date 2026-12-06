@@ -189,7 +189,8 @@ export default function IvyFeed() {
   }
 
   async function postComment() {
-    if (!draft.trim() || !commentsFor) return;
+    if (!commentsFor) return;
+    if (!draft.trim()) { setError("Write a comment first — the comment box is empty."); return; }
     try {
       const comment = await coreRequest(
         `/api/v1/ivy/videos/${encodeURIComponent(commentsFor.video_id)}/comments`,
@@ -321,7 +322,9 @@ export default function IvyFeed() {
                   {comment.held ? `${comment.body} (held for the Table)` : comment.body}
                 </p>
               ))}
+          <label htmlFor="ivy-feed-comment">Add a comment</label>
           <textarea
+            id="ivy-feed-comment"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={2}

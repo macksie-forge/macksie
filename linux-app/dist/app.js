@@ -2090,7 +2090,7 @@ function renderPlazaTopic() {
     ${list}
     <div class="card plaza-form-card">
       <h3>Write a post</h3>
-      <div class="form-row"><textarea id="plaza-post-body" rows="3" placeholder="What is on your mind?"></textarea></div>
+      <div class="form-row"><label for="plaza-post-body">Post</label><textarea id="plaza-post-body" rows="3" placeholder="What is on your mind?"></textarea></div>
       <button class="btn primary" id="plaza-create-post">Post</button>
       <div class="form-note" id="plaza-post-note"></div>
     </div>
@@ -2128,7 +2128,7 @@ function renderPlazaPost() {
       ${comments.length === 0 ? `<div class="empty">No replies yet.</div>` : tree("", 0)}
       <div class="card plaza-form-card">
         <h3 id="plaza-reply-title">Write a reply</h3>
-        <div class="form-row"><textarea id="plaza-comment-body" rows="3" placeholder="Your reply…"></textarea></div>
+        <div class="form-row"><label for="plaza-comment-body">Reply</label><textarea id="plaza-comment-body" rows="3" placeholder="Your reply…"></textarea></div>
         <input id="plaza-comment-parent" type="hidden" value="" />
         <button class="btn primary" id="plaza-create-comment">Reply</button>
         <div class="form-note" id="plaza-comment-note"></div>
@@ -2433,7 +2433,8 @@ async function ivyPostComment() {
   const draft = document.getElementById("ivy-comment-draft");
   const note = document.getElementById("ivy-comment-note");
   const body = draft?.value.trim();
-  if (!body || !ivyState.commentsFor) return;
+  if (!body) { if (note) { note.className = "form-note err"; note.textContent = "Write a comment first — the comment box is empty."; } return; }
+  if (!ivyState.commentsFor) return;
   try {
     const raw = await ivyApi(
       "POST",
@@ -3464,6 +3465,7 @@ function renderVault() {
     <div class="card" style="margin-bottom:16px">
       <h3>Upload a file</h3>
       <div class="form-row">
+        <label for="vault-file">Choose a file</label>
         <input id="vault-file" type="file" />
       </div>
       <div class="form-row">
@@ -3776,7 +3778,7 @@ async function bindPage(page) {
 // One helper for all three Plaza create flows: validate the field, post to
 // the Keep, report back through the in-page note, then refresh the view.
 async function plazaSubmit(noteEl, fieldValue, path, body, okMsg, refresh) {
-  if (!fieldValue) { noteEl.className = "form-note err"; noteEl.textContent = "Required."; return; }
+  if (!fieldValue) { noteEl.className = "form-note err"; noteEl.textContent = "That box is empty — write something first, then try again."; return; }
   noteEl.className = "form-note"; noteEl.textContent = "Submitting…";
   try {
     await apiPost(path, body);
@@ -4400,7 +4402,7 @@ function renderLibraryPhotosSection() {
     ${frames}
     <div class="card" style="margin-top:12px">
       <h3>Add a photo</h3>
-      <div class="form-row"><input id="lib-photo-file" type="file" accept="image/*" /></div>
+      <div class="form-row"><label for="lib-photo-file">Choose a photo</label><input id="lib-photo-file" type="file" accept="image/*" /></div>
       <button class="btn primary" id="lib-photo-upload">Upload photo</button>
       <div class="form-note ${escapeHtml(libState.noteTone)}" id="lib-note">${escapeHtml(libState.note)}</div>
     </div>
@@ -4433,7 +4435,7 @@ function renderLibraryFilesSection() {
     ${rows}
     <div class="card" style="margin-top:12px">
       <h3>Add a file${libState.folder ? ` to ${escapeHtml(libState.folder)}` : ""}</h3>
-      <div class="form-row"><input id="lib-file-file" type="file" /></div>
+      <div class="form-row"><label for="lib-file-file">Choose a file</label><input id="lib-file-file" type="file" /></div>
       <button class="btn primary" id="lib-file-upload">Upload file</button>
       <div class="form-note" id="lib-file-note"></div>
     </div>
@@ -4476,7 +4478,7 @@ function renderLibraryMusicSection() {
     ${rows}
     <div class="card" style="margin-top:12px">
       <h3>Add a song${libState.musicFolder ? ` to ${escapeHtml(libState.musicFolder)}` : ""}</h3>
-      <div class="form-row"><input id="lib-music-file" type="file" accept="audio/*" /></div>
+      <div class="form-row"><label for="lib-music-file">Choose a song file</label><input id="lib-music-file" type="file" accept="audio/*" /></div>
       <button class="btn primary" id="lib-music-upload">Upload song</button>
       <div class="form-note" id="lib-music-note"></div>
     </div>
@@ -4612,7 +4614,7 @@ function renderPlayUploadCard() {
               <div class="item-title"><span>${escapeHtml(item.filename)}</span><span class="badge warn">IN THE TRAY</span></div>
               <div class="item-meta">${escapeHtml(item.reason)}</div>
               <div class="item-actions">
-                <input type="text" data-tray-system="${escapeHtml(item.id)}" placeholder="Shelf name, e.g. gb" autocomplete="off" />
+                <label>Shelf <input type="text" data-tray-system="${escapeHtml(item.id)}" placeholder="Shelf name, e.g. gb" autocomplete="off" /></label>
                 <button class="btn small" data-tray-shelve="${escapeHtml(item.id)}">Shelve it</button>
                 <button class="btn small danger" data-tray-back="${escapeHtml(item.id)}">Take it back</button>
               </div>
@@ -4620,7 +4622,7 @@ function renderPlayUploadCard() {
   return `<section class="card" style="margin-top:16px" aria-label="Add a game">
     <h3>Add a game you own</h3>
     <p class="hint">Pick a game file and this desk uploads it to your Core, which shelves it under its system — or holds it in the tray below with the reason, in plain words.</p>
-    <div class="form-row"><input id="play-upload-file" type="file" /></div>
+    <div class="form-row"><label for="play-upload-file">Choose a game file</label><input id="play-upload-file" type="file" /></div>
     <div class="form-row"><label for="play-upload-system">Shelf (optional — the Core can usually tell from the file's ending)</label>
     <input id="play-upload-system" type="text" placeholder="e.g. gb" autocomplete="off" /></div>
     <button class="btn primary" id="play-upload-go">Upload game</button>
@@ -5084,7 +5086,7 @@ function bindMailFace() {
   document.getElementById("mail-send")?.addEventListener("click", async () => {
     keepDraft();
     const to = mailState.draftTo.trim();
-    if (!to || !mailState.draftBody.trim()) return;
+    if (!to || !mailState.draftBody.trim()) { mailState.note = !to ? "Write who the letter is for first — the To box is empty." : "Write the letter first — the letter box is empty."; mailState.noteTone = "err"; repaint(); return; }
     try {
       const sent = await dp0Faces().mailSend(to, mailState.draftSubject.trim(), mailState.draftBody);
       if (!sent.sent) throw new Error("The letter could not be sent.");
@@ -5402,7 +5404,7 @@ function bindPlannerFace() {
 
   document.getElementById("pl-list-create")?.addEventListener("click", async () => {
     const name = plannerState.newListName.trim();
-    if (!name) return;
+    if (!name) { plannerState.note = "Write the new list's name first — the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
     await plannerMutate(async (faces) => {
       const made = await faces.plannerCreateList(name, plannerState.newListKind);
       plannerState.newListName = "";
@@ -5413,7 +5415,8 @@ function bindPlannerFace() {
   });
   document.getElementById("pl-rename-save")?.addEventListener("click", async () => {
     const name = (plannerState.renameDraft != null ? plannerState.renameDraft : "").trim();
-    if (!name || !plannerState.selectedListId) return;
+    if (!name) { plannerState.note = "Write the list's new name first — the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    if (!plannerState.selectedListId) return;
     await plannerMutate(async (faces) => {
       await faces.plannerRenameList(plannerState.selectedListId, name, plannerToday());
       plannerState.renameDraft = null;
@@ -5448,7 +5451,7 @@ function bindPlannerFace() {
   document.getElementById("pl-item-save")?.addEventListener("click", async () => {
     keepForm();
     const words = plannerState.formWords.trim();
-    if (!words) return;
+    if (!words) { plannerState.note = "Write the item's words first — the Words box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
     const dueAt = FacesLib.plannerUnixFromInput(plannerState.formDue);
     const remindAt = FacesLib.plannerUnixFromInput(plannerState.formRemind);
     if (plannerState.editingItemId) {
@@ -6924,7 +6927,7 @@ function bindKnowFace() {
   document.getElementById("know-first-body")?.addEventListener("input", (e) => { knowState.firstDraft = e.target.value; });
   document.getElementById("know-first-post")?.addEventListener("click", async () => {
     const text = (document.getElementById("know-first-body")?.value ?? knowState.firstDraft).trim();
-    if (!text) return;
+    if (!text) { knowState.note = "Write your first comment first — the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
     knowState.firstDraft = text;
     try {
       await dp0Faces().joiningPostFirstComment(text);
@@ -6935,7 +6938,8 @@ function bindKnowFace() {
   document.getElementById("know-body")?.addEventListener("input", (e) => { knowState.draftBody = e.target.value; });
   document.getElementById("know-post")?.addEventListener("click", async () => {
     const bodyText = (document.getElementById("know-body")?.value ?? knowState.draftBody).trim();
-    if (!bodyText || !knowState.board) return;
+    if (!bodyText) { knowState.note = "Write your post first — the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
+    if (!knowState.board) return;
     knowState.draftBody = bodyText;
     try {
       await dp0Faces().boardPost(knowState.board.board.topicId, bodyText, knowState.replyTo);
@@ -6978,7 +6982,7 @@ function bindInviteFace() {
   document.getElementById("invite-name")?.addEventListener("input", (e) => { inviteState.draftInvitee = e.target.value; });
   document.getElementById("invite-give")?.addEventListener("click", async () => {
     const name = (document.getElementById("invite-name")?.value ?? inviteState.draftInvitee).trim();
-    if (!name) return;
+    if (!name) { inviteState.note = "Write the name they will stand under first — the box is empty."; inviteState.noteTone = "err"; bbRepaint("invite", renderInviteFace, bindInviteFace); return; }
     inviteState.draftInvitee = name;
     try {
       inviteState.issued = await dp0Faces().inviteIssue(name);
@@ -7092,7 +7096,7 @@ function bindRoomsFace() {
   });
   document.getElementById("room-post")?.addEventListener("click", async () => {
     const text = (document.getElementById("room-body")?.value ?? roomsState.draftBody).trim();
-    if (!text) return;
+    if (!text) { roomsState.note = "Write a line first — the box is empty."; roomsState.noteTone = "err"; bbRepaint("rooms", renderRoomsFace, bindRoomsFace); return; }
     roomsState.draftBody = text;
     try {
       await dp0Faces().roomPost(roomsState.room.topicId, text);
@@ -7351,7 +7355,8 @@ function bindMeetingsFace() {
   document.getElementById("meet-body")?.addEventListener("input", (e) => { meetingsState.draftBody = e.target.value; });
   document.getElementById("meet-post")?.addEventListener("click", async () => {
     const text = (document.getElementById("meet-body")?.value ?? meetingsState.draftBody).trim();
-    if (!text || !meetingsState.detail) return;
+    if (!text) { meetingsState.note = "Write something to the meeting first — the box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
+    if (!meetingsState.detail) return;
     meetingsState.draftBody = text;
     try { meetingsState.detail = await dp0Faces().meetingPost(meetingsState.detail.id, text); meetingsState.draftBody = ""; meetingsState.error = null; }
     catch (error) { meetingsState.note = playCleanError(error); meetingsState.noteTone = "err"; }
@@ -7361,7 +7366,7 @@ function bindMeetingsFace() {
   document.getElementById("meet-members")?.addEventListener("input", (e) => { meetingsState.draftMembers = e.target.value; });
   document.getElementById("meet-create")?.addEventListener("click", async () => {
     const name = (document.getElementById("meet-name")?.value ?? meetingsState.draftName).trim();
-    if (!name) return;
+    if (!name) { meetingsState.note = "Give the meeting a name first — the name box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
     meetingsState.draftName = name;
     const members = (document.getElementById("meet-members")?.value ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
     try {
@@ -7442,7 +7447,7 @@ function bindWorkbenchFace() {
   ["work-kind", "work-title", "work-body", "work-price", "work-where", "work-when"].forEach((id) => document.getElementById(id)?.addEventListener("input", keep));
   document.getElementById("work-post")?.addEventListener("click", async () => {
     keep();
-    if (!workState.draftTitle.trim()) return;
+    if (!workState.draftTitle.trim()) { workState.note = "Give the work a title first — the Title box is empty."; workState.noteTone = "err"; bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); return; }
     try {
       await dp0Faces().workCreate(workState.draftKind.trim(), workState.draftTitle.trim(), workState.draftBody, workState.draftPrice, workState.draftWhere, workState.draftWhen);
       workState.draftTitle = ""; workState.draftBody = ""; workState.draftPrice = ""; workState.draftWhere = ""; workState.draftWhen = "";
