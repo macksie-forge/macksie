@@ -1,6 +1,6 @@
 import { coreRequest, optionalCoreRequest } from "./coreClient.js";
 
-/* The Forge roads on this Core: repos and the dedicated git
+/* The Forge roads on this computer: repos and the dedicated git
  * tokens that clone and push them. Everything here stays on
  * the member's own Core — no repo function sends a member to
  * an outside host. */
@@ -54,7 +54,7 @@ export function revokeGitToken(id) {
   });
 }
 
-/* The clone address for a repo, on this Core: the repo's own
+/* The clone address for a repo, on this computer: the repo's own
  * clone_path under the Core base the app already talks to. */
 export function forgeCloneUrl(coreBase, repo) {
   return `${coreBase}${repo.clone_path}`;

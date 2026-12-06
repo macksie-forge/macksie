@@ -1,6 +1,6 @@
 import { coreRequest } from "./coreClient.js";
 
-/* The Vault sharing roads on this Core: the owner shares one
+/* The Vault sharing roads on this computer: the owner shares one
  * private Vault item with one named member, sees who an item
  * is shared with, takes a share back, and every member can
  * list and open what was shared with them. Everything stays

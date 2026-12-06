@@ -128,7 +128,7 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
     if state.accounts.is_frozen(member) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
-            "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+            "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.",
         ));
     }
     Ok(())
@@ -549,7 +549,7 @@ async fn mark_line(
                 &author,
                 &member,
                 "mark",
-                format!("{member} marked your line"),
+                format!("{member} gave your message a mark"),
                 json!({ "topic_id": topic_id, "message_id": request.message_id, "mark": mark.as_str() }),
                 &format!("room-mark:{topic_id}:{}:{member}:{}", request.message_id, mark.as_str()),
                 now,

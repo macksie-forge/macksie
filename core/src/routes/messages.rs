@@ -90,7 +90,7 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
     if state.accounts.is_frozen(member) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
-            "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+            "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.",
         ));
     }
     Ok(())
@@ -145,7 +145,7 @@ async fn send_message(
     if !known {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
-            format!("No account named '{to}' — messages go to members, not to names in the wind"),
+            format!("There is no member with the name '{to}'. Check the name and try again — you can only send messages to Macksie members."),
         ));
     }
     // Vanishing (EXPANSION.md §1): a fuse must be one of the

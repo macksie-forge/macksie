@@ -6296,7 +6296,7 @@ function bindTalkFace() {
       talkState.attachment = null;
       talkState.vanish = null;
       talkState.selected = to;
-      talkState.note = "Sent. Your words are on the road.";
+      talkState.note = "Sent. Your message is on its way.";
       talkState.noteTone = "ok";
       talkState.error = null;
       talkState.thread = null;

@@ -159,7 +159,7 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// account may read, and may appeal — the roads back stay open
 /// (seat, appeal, appeal vote, statement, the Hunt's roads,
 /// and this state reading are never frozen shut).
-const FROZEN_WORDS: &str = "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+const FROZEN_WORDS: &str = "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
 
 /// Refuse a speaking act by a frozen account: the Hunt's
 /// freeze stands on the member until its case's review lifts

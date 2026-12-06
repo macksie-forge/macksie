@@ -16,7 +16,7 @@ export default function ModulesPage() {
 
   return (
     <MacksieShell activeWard="modules" className="modules-page" identity={data.identity} nodeName={data.identity?.node_name || data.device?.device_name} online={online} peerCount={Array.isArray(data.mesh) ? data.mesh.length : 0} onRefresh={refresh} title="Your Apps">
-      <header className="modules-heading"><div><span>One identity · shared resources · explicit authority</span><h1>Your Macksie apps</h1><p>Eighteen built-in apps and workspaces inside one owner-controlled home.</p></div><div className={`modules-core ${online ? "online" : "offline"}`}><i />{online ? "Local Core available" : "Local Core unavailable"}</div></header>
+      <header className="modules-heading"><div><span>All your Macksie apps, in one place</span><h1>Your Macksie apps</h1><p>Eighteen apps built into Macksie. They all live in your own home, under your control.</p></div><div className={`modules-core ${online ? "online" : "offline"}`}><i />{online ? "Local Core available" : "Local Core unavailable"}</div></header>
       <section className="modules-launcher" aria-label="Macksie app launcher">
         {WARDS.map((module) => <a href={moduleHref(module)} key={module.slug} className={`module-launch-card state-${module.status}`}><WardIcon ward={module.slug} /><strong>{module.name}</strong><p>{module.tagline}</p><small>{module.status === "live" ? <FiCheckCircle /> : <FiClock />}{STATUS_LABEL[module.status]}</small></a>)}
       </section>

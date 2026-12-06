@@ -68,7 +68,7 @@ export default function SanctuaryPage() {
       setMutedAuthorsText(lines(saved.preferences.muted_authors));
       setMutedPhrasesText(lines(saved.preferences.muted_phrases));
       setIncludedLanguagesText(lines(saved.preferences.included_languages || []));
-      setNotice({ kind: "ok", text: "Your Sanctuary view is saved privately on this Core." });
+      setNotice({ kind: "ok", text: "Your Sanctuary view is saved privately on this computer." });
     } catch (error) {
       setNotice({ kind: "error", text: error.message });
     } finally {

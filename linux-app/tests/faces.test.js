@@ -497,12 +497,12 @@ test("mail reply helpers: the address comes out of the sender line and the prefi
 
 test("mail sentences: the Core's own words, pinned whole", () => {
   assert.equal(Faces.MAIL_UNSET_WORDS, "Mail is not set for this member.");
-  assert.equal(Faces.MAIL_CONTACT_WORDS, "There is no road between you two in the family version.");
+  assert.equal(Faces.MAIL_CONTACT_WORDS, "You two are not connected in the family version, so you cannot send mail to each other.");
   assert.equal(
     Faces.MAIL_FROZEN_WORDS,
-    "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.",
+    "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.",
   );
-  assert.equal(Faces.MAIL_SENT_WORDS, "Sent. The letter is on the road.");
+  assert.equal(Faces.MAIL_SENT_WORDS, "Sent. Your letter is on its way.");
 });
 
 /* ---------------- the 33 spaces (Wave 3 desktop grid) ---------------- */
@@ -637,7 +637,7 @@ test("talk roads: createFaces speaks the live Core roads in their exact shapes",
   const up = await faces.talkUploadVoice("QUJD", "audio/mp4");
   assert.deepEqual(up, { id: "media-9", mime: "audio/mp4", sizeBytes: 12 });
   assert.deepEqual(calls[3], ["POST", "/api/v1/talk/media", { bodyBase64: "QUJD", headers: { "Content-Type": "audio/mp4" } }]);
-  await assert.rejects(() => faces.talkUploadVoice("QUJD", "audio/webm"), /m4a \(audio\/mp4\) or ogg/);
+  await assert.rejects(() => faces.talkUploadVoice("QUJD", "audio/webm"), /m4a or ogg sound file/);
 });
 
 /* ---- Batch B (Wave 3B) — fixtures shaped from the actual Core
@@ -831,7 +831,7 @@ test("fair: storage and compute boards, and the member's own contracts and jobs"
   const mine = await faces.fairMine();
   assert.equal(mine.contracts[0].state, "standing");
   assert.equal(mine.jobs[0].privacy, "personal");
-  assert.match(Faces.FAIR_SEALED_WORDS, /refuses sealed jobs/);
+  assert.match(Faces.FAIR_SEALED_WORDS, /only lists jobs that both sides can see in full/);
 });
 
 test("wall: the shelf carries trust words, installed state, and hang as data", async () => {
@@ -845,7 +845,7 @@ test("wall: the shelf carries trust words, installed state, and hang as data", a
   assert.deepEqual(hung.kits[0].hang, { space: 10 });
   const taken = await faces.wallInstall("kit-hands");
   assert.deepEqual(taken.installed, ["kit-hands"]);
-  assert.equal(Faces.WALL_FAMILY_WORDS, "A family member cannot use the Wall. The family version keeps every kit.");
+  assert.equal(Faces.WALL_FAMILY_WORDS, "A family member cannot use the Wall in the family version.");
 });
 
 /* ---- Modules Plan Wave 1: the arrangement ---- */
@@ -1221,7 +1221,7 @@ test("wave 3: the standing words say which truth this desk lives under, and whic
   assert.equal(Faces.arrangeTruthWords({ key: "lab-desk", copy: null }), Faces.ARRANGEMENT_TRUTH_SHARED_WORDS);
   assert.equal(Faces.arrangeTruthWords({ key: "lab-desk", copy: { version: 1, spaces: {}, devices: {} } }), Faces.ARRANGEMENT_TRUTH_COPY_WORDS);
   assert.equal(Faces.ARRANGEMENT_DEVICE_MAKE_WORDS, "Give this desk its own copy");
-  assert.equal(Faces.ARRANGEMENT_DEVICE_DROP_WORDS, "Drop this desk's copy — follow my butterfly again");
+  assert.equal(Faces.ARRANGEMENT_DEVICE_DROP_WORDS, "Remove this desk's own copy — use my shared butterfly again");
 });
 
 test("wave 3: effective-layout resolution draws the desk's truth through the same resolveSpaces", () => {

@@ -47,7 +47,7 @@ pub const NO_SUCH_FRIENDSHIP: &str = "No such friend request.";
 /// tries to reach a kid outside the kid's whole world, or a kid
 /// tries to reach outside their own world (§3: no channel).
 pub const CONTACT_WORDS: &str =
-    "There is no road between you two in the family version.";
+    "You two are not connected in the family version, so this is not available.";
 
 /// The two sides' approvals: one bool per side, and the name of
 /// the linked parent whose hand set it. Any ONE linked parent's

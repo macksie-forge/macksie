@@ -50,7 +50,7 @@ pub struct Notification {
 }
 
 pub fn no_such_notification() -> String {
-    "No such notification.".to_string()
+    "That notification is no longer there. It may have been removed already.".to_string()
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -140,7 +140,7 @@ impl NotificationStore {
             read: false,
             dedupe_key,
         };
-        let mut items = self.items.lock().map_err(|_| "Notification lock failed".to_string())?;
+        let mut items = self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?;
         if let Some(key) = &notification.dedupe_key {
             if let Some(existing) = items.iter().find(|n| &n.owner == &notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())) {
                 return Ok(existing.clone());
@@ -163,7 +163,7 @@ impl NotificationStore {
     }
 
     pub fn list(&self) -> AppResult<Vec<Notification>> {
-        Ok(self.items.lock().map_err(|_| "Notification lock failed".to_string())?.clone())
+        Ok(self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?.clone())
     }
 
     /// Caller's own notifications, newest first.
@@ -195,7 +195,7 @@ impl NotificationStore {
         self.mark_read_scoped(id, "", true, &normalize_owner(node_identity))
     }
     fn mark_read_scoped(&self, id: &str, owner: &str, local: bool, node: &str) -> AppResult<Notification> {
-        let mut items = self.items.lock().map_err(|_| "Notification lock failed".to_string())?;
+        let mut items = self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?;
         // Unscoped legacy path: owner=="" && !local means any (only used where caller already authorized as node).
         let notification = items.iter_mut().find(|n| n.id == id && ( (!local && owner.is_empty()) || Self::visible_to(&n.owner.clone(), owner, local, node) ))
             .ok_or_else(no_such_notification)?;
@@ -215,7 +215,7 @@ impl NotificationStore {
         self.dismiss_scoped(id, "", true, &normalize_owner(node_identity))
     }
     fn dismiss_scoped(&self, id: &str, owner: &str, local: bool, node: &str) -> AppResult<Notification> {
-        let mut items = self.items.lock().map_err(|_| "Notification lock failed".to_string())?;
+        let mut items = self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?;
         let pos = items.iter().position(|n| n.id == id && Self::visible_to(&n.owner, owner, local, node))
             .ok_or_else(no_such_notification)?;
         let removed = items.remove(pos);
@@ -284,7 +284,7 @@ mod tests {
         let (_d, s) = store();
         let n = push(&s, "knight", "mine", 100);
         let err = s.mark_read_for_owner(&n.id, "dame").unwrap_err();
-        assert_eq!(err, "No such notification.");
+        assert_eq!(err, "That notification is no longer there. It may have been removed already.");
         let err2 = s.mark_read_for_owner("no-such-id", "dame").unwrap_err();
         assert_eq!(err, err2);
         assert!(s.dismiss_for_owner(&n.id, "dame").is_err());

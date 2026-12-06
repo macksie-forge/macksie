@@ -63,7 +63,7 @@ export default function SentinelPage() {
         body: JSON.stringify({ disposition, note }),
       });
       setDecisionNotes((current) => ({ ...current, [reportId]: "" }));
-      setNotice({ kind: "ok", text: "Signed review decision saved on this Core." });
+      setNotice({ kind: "ok", text: "Signed review decision saved on this computer." });
       await refresh();
     } catch (error) { setNotice({ kind: "error", text: error.message }); }
     finally { setBusy(false); }
@@ -95,7 +95,7 @@ export default function SentinelPage() {
           <small className="sentinel-proof">Core receipt signature · {report.signature.slice(0, 14)}…</small>
         </article>; }) : <div className="sentinel-empty"><FiShield /><strong>{items ? "The queue is clear." : "Sentinel is unavailable."}</strong><p>{items ? "Reports received by this Core will appear here." : "Reconnect to this Core to review private reports."}</p></div>}
       </main>
-      <footer className="sentinel-boundary">Scope: this queue and its signed decisions stay on this Core. It does not enforce a ban, publish reports, notify a reporter on another node, connect to Court appeals, or provide 24/7 human moderation. A local review note is not a legal or platform-wide finding.</footer>
+      <footer className="sentinel-boundary">Scope: this queue and its signed decisions stay on this computer. It does not enforce a ban, publish reports, notify a reporter on another node, connect to Court appeals, or provide 24/7 human moderation. A local review note is not a legal or platform-wide finding.</footer>
     </MacksieShell>
   );
 }

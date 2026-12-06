@@ -197,7 +197,7 @@ export default function HeraldPage() {
               <label>Format<select value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value })}><option value="article">Article</option><option value="newsletter">Newsletter issue</option><option value="book">Book</option></select></label>
               <label>Title<input required maxLength={256} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Give it a name" /></label>
               <label>Short description<textarea rows={2} maxLength={8192} value={draft.summary} onChange={(event) => setDraft({ ...draft, summary: event.target.value })} placeholder="What will the reader find here?" /></label>
-              <label>Your words<textarea className="herald-body" required maxLength={524288} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} placeholder="Write in plain text or Markdown. Content is stored locally on this Core." /></label>
+              <label>Your words<textarea className="herald-body" required maxLength={524288} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} placeholder="Write in plain text or Markdown. Content is stored locally on this computer." /></label>
               <footer><span><FiEdit3 />Private until you publish</span><button type="submit" disabled={busy}>{busy ? "Signing…" : "Save signed draft"}</button></footer>
             </form>
           ) : active ? (

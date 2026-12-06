@@ -83,7 +83,7 @@ async fn member_notifications_are_owner_scoped_over_http() {
     let (s1, b1) = call(&client, base, "POST", "/api/v1/notifications/n-knight-1/read", Some(&dame), None).await;
     let (s2, b2) = call(&client, base, "POST", "/api/v1/notifications/no-such/read", Some(&dame), None).await;
     assert_eq!(s1, 404); assert_eq!(s2, 404); assert_eq!(b1, b2);
-    assert!(b1["error"].as_str().expect("error").contains("No such notification"), "{b1}");
+    assert!(b1["error"].as_str().expect("error").contains("That notification is no longer there"), "{b1}");
     let (s1, _) = call(&client, base, "POST", "/api/v1/notifications/n-knight-1/dismiss", Some(&dame), None).await;
     assert_eq!(s1, 404);
     // Owner read + dismiss work.

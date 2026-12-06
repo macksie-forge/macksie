@@ -73,7 +73,7 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// The freeze sentence, the same words as on the Table's
 /// roads: a frozen account may read, and may appeal — but
 /// may not speak, and flagging is speaking.
-const FROZEN_WORDS: &str = "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+const FROZEN_WORDS: &str = "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
 
 fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
     if state.accounts.is_frozen(member) {

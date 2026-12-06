@@ -309,7 +309,7 @@ async fn ivy_mark_and_like_notify_the_owner_only_on_placement() {
     assert_eq!(marked["placed"], true);
     let marks = notifications_of_kind(&client, base, &node, "mark").await;
     assert_eq!(marks.len(), 1, "{marks:?}");
-    assert_eq!(marks[0]["summary"], "fan1 marked your video");
+    assert_eq!(marks[0]["summary"], "fan1 gave your video a mark");
     assert_eq!(marks[0]["payload"]["video_id"], video_id);
     assert_eq!(marks[0]["payload"]["mark"], "witness");
 
@@ -713,7 +713,7 @@ async fn room_mark_notifies_the_line_author_only_on_placement() {
     assert_eq!(marked["placed"], true);
     let marks = notifications_of_kind(&client, base, &host, "mark").await;
     assert_eq!(marks.len(), 1, "{marks:?}");
-    assert_eq!(marks[0]["summary"], "roomguest marked your line");
+    assert_eq!(marks[0]["summary"], "roomguest gave your message a mark");
     assert!(!marks[0]["summary"].as_str().expect("summary").contains("secret words"));
     assert_eq!(marks[0]["payload"]["topic_id"], topic);
     assert_eq!(marks[0]["payload"]["message_id"], message_id);

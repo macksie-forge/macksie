@@ -582,10 +582,10 @@ function kinProposeRequest(person, label) {
  */
 
 const MAIL_UNSET_WORDS = "Mail is not set for this member.";
-const MAIL_CONTACT_WORDS = "There is no road between you two in the family version.";
+const MAIL_CONTACT_WORDS = "You two are not connected in the family version, so you cannot send mail to each other.";
 const MAIL_FROZEN_WORDS =
-  "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
-const MAIL_SENT_WORDS = "Sent. The letter is on the road.";
+  "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
+const MAIL_SENT_WORDS = "Sent. Your letter is on its way.";
 const MAIL_INTRO =
   "Your letters, read and written through your home. Reading a letter marks it read.";
 
@@ -737,16 +737,16 @@ function mailDateWords(unix) {
  */
 
 const FROZEN_WORDS =
-  "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+  "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
 const ROOMS_FAMILY_WORDS = "A family member cannot use Rooms. The family version has no chatrooms.";
-const WALL_FAMILY_WORDS = "A family member cannot use the Wall. The family version keeps every kit.";
+const WALL_FAMILY_WORDS = "A family member cannot use the Wall in the family version.";
 const COMMONS_FAMILY_WORDS =
   "A family member's words stay inside the family. The family version has no business directory.";
 const ROOMS_INTRO =
-  "Many voices in one room, talking as it happens. A room keeps only its last stretch of talk — pin a line to the board to keep it.";
+  "A chat room where many members talk together, as it happens. Only the newest messages are kept — pin a message to the board if you want to keep it.";
 const MEETINGS_JOIN_WORDS =
   "Joining the call itself happens in the phone app or a LiveKit room — this desk shows the meeting, its people and its words, and does not pretend to join.";
-const FAIR_SEALED_WORDS = "The Fair refuses sealed jobs — every job here stands open to its parties.";
+const FAIR_SEALED_WORDS = "The Fair only lists jobs that both sides can see in full. A job with hidden parts cannot be listed here.";
 
 /* ---- Know (4) ---- */
 function boardSummaryView(board) {
@@ -803,7 +803,7 @@ function boardPostRequest(body, parentPostId) {
  * `required` is the Core's word: false for every member who
  * joined before the step existed — they are never asked. */
 const FIRST_COMMENT_WORDS =
-  "Your door is open and your first board stands. Leave a first comment on its first post — a hello to the commons — and your joining is done.";
+  "Your account is open and your first board is ready. Leave a comment on its first post — say hello — and your joining is finished.";
 function firstCommentView(answer) {
   if (!answer) return null;
   return {
@@ -1853,7 +1853,7 @@ function talkMediaPath(mediaId) {
   return `/api/v1/talk/media?id=${encodeURIComponent(String(mediaId || ""))}`;
 }
 
-const TALK_VOICE_MIME_WORDS = "A voice note is spoken as m4a (audio/mp4) or ogg (audio/ogg).";
+const TALK_VOICE_MIME_WORDS = "A voice note must be an m4a or ogg sound file.";
 
 /** The shapes a voice note may be spoken in — the Core's own
  *  two (core/src/messages.rs voice_note_mime_supported). A
@@ -2334,7 +2334,7 @@ const ARRANGEMENT_TRUTH_SHARED_WORDS =
 const ARRANGEMENT_TRUTH_COPY_WORDS =
   "You are arranging this desk's own copy. Your butterfly on your other devices does not change.";
 const ARRANGEMENT_DEVICE_MAKE_WORDS = "Give this desk its own copy";
-const ARRANGEMENT_DEVICE_DROP_WORDS = "Drop this desk's copy — follow my butterfly again";
+const ARRANGEMENT_DEVICE_DROP_WORDS = "Remove this desk's own copy — use my shared butterfly again";
 
 /** Shape a device-road answer into the desk view the shell
  *  holds: {key, shared, copy, effective}. `copy` is null
@@ -2735,9 +2735,9 @@ if (typeof module !== "undefined" && module.exports) {
 
 const PLANNER_INTRO = "Your lists and habits. Only you can see them.";
 const PLANNER_EMPTY_WORDS = "No lists yet. Make your first list below.";
-const PLANNER_NO_ITEMS_WORDS = "Nothing stands in this list yet.";
+const PLANNER_NO_ITEMS_WORDS = "This list is empty. Add your first item below.";
 const NOTIFICATIONS_INTRO = "Your notifications. Only you can see them.";
-const NOTIFICATIONS_EMPTY_WORDS = "No notifications. All is quiet.";
+const NOTIFICATIONS_EMPTY_WORDS = "You have no notifications.";
 const PLANNER_REPEAT_CHOICES = ["none", "daily", "weekly"];
 const PLANNER_WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const PLANNER_WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -3024,9 +3024,9 @@ const NOTIFICATION_KIND_LABELS = {
   reminder: "REMINDER",
   talk: "MESSAGE",
   room: "ROOM",
-  comment: "YOUR VIDEO",
-  mark: "YOUR VIDEO",
-  like: "YOUR VIDEO",
+  comment: "COMMENT",
+  mark: "MARK",
+  like: "LIKE",
   follow: "FOLLOWER",
   friend_request: "FRIENDS",
   friend_accepted: "FRIENDS",

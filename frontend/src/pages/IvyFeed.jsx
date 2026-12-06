@@ -261,7 +261,7 @@ export default function IvyFeed() {
         <span>Newest first. No ranking, no recommendations.</span>
       </div>
       {error && <div className="ivy-notice error">{error}</div>}
-      {!loaded ? <p>On the road…</p>
+      {!loaded ? <p>Loading…</p>
         : items.length === 0 ? (
           <p>{kind === "following"
             ? "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
@@ -313,7 +313,7 @@ export default function IvyFeed() {
             <strong>Comments — {commentsFor.title}</strong>
             <button type="button" onClick={() => setCommentsFor(null)}>Close</button>
           </div>
-          {comments === null ? <p>On the road…</p>
+          {comments === null ? <p>Loading…</p>
             : comments.length === 0 ? <p>No words yet. Speak the first one.</p>
               : comments.map((comment) => (
                 <p key={comment.comment_id}>

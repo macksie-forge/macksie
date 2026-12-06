@@ -293,7 +293,7 @@ export default function DashboardPage() {
           </Card>
 
           <Card title="Vault" count={files?.length} wide>
-            <p>Files stored on this Core, reachable from your paired devices.</p>
+            <p>Files stored on this computer, reachable from your paired devices.</p>
             <p>
               <a className="dash-file-link" href="/vault-sharing">
                 Share a private file with a member, or open what was shared with you
@@ -385,7 +385,7 @@ export default function DashboardPage() {
           </Card>
 
           <Card title="Governance" count={ballots?.length} wide>
-            <p>Ballots, proposals, and moderation actions on this Core.</p>
+            <p>Votes, proposals, and moderation actions on this computer.</p>
             {errors.ballots ? (
               <div className="dash-error">{errors.ballots}</div>
             ) : !ballots ? (

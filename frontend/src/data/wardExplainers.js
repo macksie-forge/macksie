@@ -5,7 +5,7 @@ export const WARD_EXPLAINERS = {
   herald: {
     whatItWillBe: "Herald is Macksie's publishing app: articles, newsletters, books, and RSS, attached to the author who made them. Private drafts and published work have separate visibility.",
     whyItExists: "Your writing and readers should stay connected to you when you change devices or services. Publishing is a distinct job from private messaging.",
-    whatYouCanDoNow: "Create and revise signed local drafts, publish or unpublish them on this Core, and export JSON or RSS. LAN readers can see published records. Public hosting, newsletter delivery, paid books, and cross-node discovery are not connected yet.",
+    whatYouCanDoNow: "Create and revise signed local drafts, publish or unpublish them on this computer, and export JSON or RSS. LAN readers can see published records. Public hosting, newsletter delivery, paid books, and cross-node discovery are not connected yet.",
   },
   portrait: {
     whatItWillBe: "Portrait keeps private and shared photos, albums, biographies, and memorials. A public profile is the front door to your identity, not the whole Portrait Ward.",
@@ -25,7 +25,7 @@ export const WARD_EXPLAINERS = {
   sanctuary: {
     whatItWillBe: "Sanctuary is an optional kindness-focused feed. It changes what you see without deleting or hiding the original post for everyone.",
     whyItExists: "People should be able to choose a calmer view without surrendering control of the wider conversation to one platform.",
-    whatYouCanDoNow: "Choose Plaza topics, mute authors or literal phrases, and view the remaining signed posts newest first. Preferences stay on this Core; filters only change your view. Automatic tone classification, cross-device preference sync, and the full reports/moderation workflow are not connected yet.",
+    whatYouCanDoNow: "Choose Plaza topics, mute authors or literal phrases, and view the remaining signed posts newest first. Preferences stay on this computer; filters only change your view. Automatic tone classification, cross-device preference sync, and the full reports/moderation workflow are not connected yet.",
   },
   beacon: {
     whatItWillBe: "Beacon helps nearby and trusted devices discover one another and pass messages when the usual connection is unavailable.",

@@ -41,7 +41,7 @@ function HeldComments({ video }) {
         },
       );
       setHeld((current) => (current || []).filter((c) => c.comment_id !== comment.comment_id));
-      setNote(placeIt ? "Released — the comment stands on your video." : "Refused — the comment is gone.");
+      setNote(placeIt ? "Done — your comment is now on your video." : "That did not work — the comment was not added.");
     } catch (error) {
       setNote(error.message);
     } finally {
@@ -146,7 +146,7 @@ export default function IvyPage() {
       });
       setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private");
       event.target.reset();
-      setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this Core." : "Video published to the public LAN feed." });
+      setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Video published to the public LAN feed." });
       await refresh();
     } catch (error) { setNotice({ kind: "error", text: error.message }); }
     finally { setBusy(false); }
@@ -187,10 +187,10 @@ export default function IvyPage() {
         <label className="ivy-file-picker">Choose video<input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)} required/><small>{selectedFile ? `${selectedFile.name} · ${formatSize(selectedFile.size)}` : "Nothing selected"}</small></label>
         <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Short · up to 30 sec</option><option value="medium">Medium · up to 5 min</option><option value="long">Long · up to 30 min</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
         <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={4096}/></label>
-        <label>Who can see this?<select value={audience} onChange={event => setAudience(event.target.value)}><option value="private">Only me · private on this Core</option><option value="public">Public to people on my LAN</option></select></label>
+        <label>Who can see this?<select value={audience} onChange={event => setAudience(event.target.value)}><option value="private">Only me · private on this computer</option><option value="public">Public to people on my LAN</option></select></label>
         {audience === "public" && <label className="ivy-check"><input type="checkbox" checked={rightsAttested} onChange={event => setRightsAttested(event.target.checked)} required/><span>I have the rights or permission to share this video publicly.</span></label>}
         <label className="ivy-check"><input type="checkbox" checked={adultContent} onChange={event => setAdultContent(event.target.checked)}/><span>Label this video as adult content. Labels are self-selected and do not verify age, consent, or rights.</span></label>
-        <footer><span>{audience === "private" ? "Private videos stay off public lists and LAN routes." : "Public videos appear on this Core's LAN feed."}</span><button disabled={busy || !selectedFile}><FiPlus/>{busy ? "Saving…" : "Save video"}</button></footer>
+        <footer><span>{audience === "private" ? "Private videos stay off public lists and LAN routes." : "Public videos appear on this computer's LAN feed."}</span><button disabled={busy || !selectedFile}><FiPlus/>{busy ? "Saving…" : "Save video"}</button></footer>
       </form>
     </section>
     {playing && streamUrl && <section className="ivy-player"><header><div><small>NOW PLAYING</small><h2>{playing.title}</h2></div><button onClick={() => { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }}>Close</button></header><video controls autoPlay playsInline src={streamUrl} onError={() => setNotice({ kind: "error", text: "This browser could not decode the video. Try an MP4 or WebM export." })}/><p>{playing.description}</p></section>}
@@ -198,6 +198,6 @@ export default function IvyPage() {
       <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show adult-labeled and unlabeled videos</span></label>
       {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <div className="ivy-empty"><FiFilm/><strong>{videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."}</strong><p>{videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."}</p></div>}
     </section>
-    <footer className="ivy-boundary">Video files are stored on this Core, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode, caption, or moderate video yet. Public means reachable on this node's LAN, not internet publishing.</footer>
+    <footer className="ivy-boundary">Video files are stored on this computer, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode, caption, or moderate video yet. Public means reachable on this node's LAN, not internet publishing.</footer>
   </MacksieShell>;
 }

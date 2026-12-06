@@ -2026,7 +2026,7 @@ fn write_meta<T: Serialize>(path: &Path, meta: &T) -> Result<(), String> {
 
 fn read_meta<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let text = std::fs::read_to_string(path)
-        .map_err(|_| "Nothing stands under that name.".to_string())?;
+        .map_err(|_| "No game with that name was found. Check the name and try again.".to_string())?;
     serde_json::from_str(&text).map_err(|error| format!("The record cannot be read: {error}"))
 }
 

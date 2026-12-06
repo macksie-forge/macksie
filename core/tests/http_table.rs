@@ -142,7 +142,7 @@ async fn call(
     (status, parsed)
 }
 
-const FROZEN: &str = "Your account stands frozen under a Hunt case. You may read, and you may appeal — but you may not speak until the Table has reviewed it.";
+const FROZEN: &str = "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
 
 async fn seat(client: &reqwest::Client, base: &str, token: &str) {
     let (status, answer) = call(
