@@ -109,6 +109,15 @@ pub(crate) struct AppState {
     pub(crate) pic_albums: PrivateAlbumStore,
     pub(crate) pic_profile: PortraitProfileStore,
     pub(crate) notifications: NotificationStore,
+    /// The shared comment substrate for the surfaces Ivy, the
+    /// Plaza and the Directory do not already cover (Run #10,
+    /// Lane C; see `crate::comments`).
+    pub(crate) comments: crate::comments::CommentsStore,
+    /// The first-comment step of joining (Run #10, Lane C; see
+    /// `crate::joining`). Records exist only for members whose
+    /// activation completed through the accounts door in this
+    /// run's code — no record, no step, ever.
+    pub(crate) joining: crate::joining::JoiningStore,
     pub(crate) calendar_store: CalendarStore,
     pub(crate) blocks: BlockStore,
     pub(crate) charters: CharterStore,
@@ -413,6 +422,8 @@ pub async fn bind(
     pic_albums: PrivateAlbumStore,
     pic_profile: PortraitProfileStore,
     notifications: NotificationStore,
+    comments: crate::comments::CommentsStore,
+    joining: crate::joining::JoiningStore,
     calendar_store: CalendarStore,
     blocks: BlockStore,
     charters: CharterStore,
@@ -708,6 +719,8 @@ pub async fn bind(
         pic_albums,
         pic_profile,
         notifications,
+        comments,
+        joining,
         calendar_store,
         blocks,
         charters,
@@ -1110,6 +1123,8 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::plaza::router(state.clone()))
         .merge(routes::seeds::router(state.clone()))
         .merge(routes::boards::router(state.clone()))
+        .merge(routes::comments::router(state.clone()))
+        .merge(routes::joining::router(state.clone()))
         .merge(routes::play::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
         .merge(routes::calls::router(state.clone()))
@@ -1476,6 +1491,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/mail/read"
             | "/api/v1/mail/send"
             | "/api/v1/boards"
+            | "/api/v1/joining/first-comment"
             | "/api/v1/play/systems"
             | "/api/v1/play/table"
             | "/api/v1/play/launch"
@@ -1574,6 +1590,16 @@ fn is_auth_exempt(path: &str) -> bool {
             && ["/comments", "/comments/held", "/mark", "/like", "/publish", "/place"]
                 .iter()
                 .any(|suffix| path.ends_with(suffix)))
+        // Comments-everywhere member roads (Run #10, Lane C):
+        // the member session is resolved in the handlers, as on
+        // Ivy's clip roads; the surfaces' own read roads stay on
+        // the node's token, so the exemption names the comment
+        // suffixes exactly. Work and Forge comment roads ride
+        // their surfaces' existing prefix exemptions below.
+        || ((path.starts_with("/api/v1/herald/publications/")
+            || path.starts_with("/api/v1/harp/shows/")
+            || path.starts_with("/api/v1/library/plaza/"))
+            && path.contains("/comments"))
         || path.starts_with("/api/v1/seeds/")
         || path.starts_with("/api/v1/boards/")
         || path.starts_with("/api/v1/play/systems/")
@@ -2101,6 +2127,14 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-notifications-test-{suffix}.json")),
             )
             .expect("test notification store"),
+            comments: crate::comments::CommentsStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-thread-comments-test-{suffix}.json")),
+            )
+            .expect("test comments store"),
+            joining: crate::joining::JoiningStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-joining-test-{suffix}.json")),
+            )
+            .expect("test joining store"),
             blocks: BlockStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-blocks-test-{suffix}.json")),
             )

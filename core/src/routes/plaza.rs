@@ -75,6 +75,11 @@ struct CreatePostRequest {
     language: Option<String>,
     #[serde(default)]
     adult_content: bool,
+    /// The reply road (Run #10, Lane C): the post this post
+    /// answers, on the same store road the boards speak. A reply
+    /// carries no language/adult labels in v3's first shape.
+    #[serde(default)]
+    parent_post_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -143,19 +148,33 @@ async fn create_plaza_post(
 ) -> ApiResult<SignedPost> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     require_unfrozen(&state)?;
-    state
-        .plaza
-        .create_post_labeled(
-            topic_id,
-            &state.identity.identity,
-            request.body,
-            request.language,
-            request.adult_content,
-            now,
-            &state.device_keys,
-        )
-        .map(Json)
-        .map_err(plaza_error)
+    match request.parent_post_id {
+        Some(parent_id) => state
+            .plaza
+            .create_post_reply(
+                topic_id,
+                parent_id,
+                &state.identity.identity,
+                request.body,
+                now,
+                &state.device_keys,
+            )
+            .map(Json)
+            .map_err(plaza_error),
+        None => state
+            .plaza
+            .create_post_labeled(
+                topic_id,
+                &state.identity.identity,
+                request.body,
+                request.language,
+                request.adult_content,
+                now,
+                &state.device_keys,
+            )
+            .map(Json)
+            .map_err(plaza_error),
+    }
 }
 
 async fn list_plaza_comments(

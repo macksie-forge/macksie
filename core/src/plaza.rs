@@ -24,6 +24,10 @@ use uuid::Uuid;
 
 pub const PLAZA_PROTOCOL_VERSION: u8 = 1;
 pub const PLAZA_POST_PROTOCOL_VERSION: u8 = 2;
+/// Post protocol v3 (Run #10, Lane C): a post may name the post it
+/// replies to. Only a reply carries v3; every older post keeps its
+/// own version and its own proof, byte for byte.
+pub const PLAZA_POST_REPLY_PROTOCOL_VERSION: u8 = 3;
 const MAX_TOPIC_NAME_BYTES: usize = 128;
 const MAX_TOPIC_RULES_BYTES: usize = 8 * 1024;
 const MAX_POST_BODY_BYTES: usize = 16 * 1024;
@@ -103,6 +107,15 @@ pub struct SignedPost {
     pub protocol_version: u8,
     pub post_id: String,
     pub topic_id: String,
+    /// The post this post replies to (Run #10, Lane C): the boards
+    /// reply road. `None` — and absent from the record — for every
+    /// top-level post, including every post written before replies
+    /// existed, so old board posts load and render exactly as
+    /// before. Part of the signed proof on v3 posts only, in the
+    /// same conditional shape v2 gave the language and adult
+    /// labels, so a v1/v2 post's proof never changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_post_id: Option<String>,
     pub author_identity: String,
     pub body: String,
     /// Author-selected BCP-47 language label; absent means unlabelled.
@@ -141,6 +154,8 @@ struct PostProof<'a> {
     protocol_version: u8,
     post_id: &'a str,
     topic_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent_post_id: Option<&'a str>,
     author_identity: &'a str,
     body: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,6 +204,7 @@ impl SignedPost {
             protocol_version: if language.is_some() || adult_content { PLAZA_POST_PROTOCOL_VERSION } else { PLAZA_PROTOCOL_VERSION },
             post_id: Uuid::new_v4().to_string(),
             topic_id,
+            parent_post_id: None,
             author_identity,
             body,
             language,
@@ -199,6 +215,28 @@ impl SignedPost {
             placed_by: None,
             refused_by: None,
         };
+        post.signature = keys.sign_base64(&post.proof_bytes()?);
+        Ok(post)
+    }
+
+    /// A signed reply to another post in the same topic (Run #10,
+    /// Lane C). The reply is a post in its own right — it stands
+    /// in the topic's list, carries the demotion hold exactly like
+    /// a top-level post, and names its parent in its signed proof
+    /// (protocol v3). Replies stand one level deep, as comments do
+    /// everywhere in the kingdom: the store refuses a reply whose
+    /// parent is itself a reply.
+    pub fn signed_reply(
+        topic_id: String,
+        parent_post_id: String,
+        author_identity: String,
+        body: String,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<Self> {
+        let mut post = Self::signed(topic_id, author_identity, body, created_at_unix, keys)?;
+        post.parent_post_id = Some(parent_post_id);
+        post.protocol_version = PLAZA_POST_REPLY_PROTOCOL_VERSION;
         post.signature = keys.sign_base64(&post.proof_bytes()?);
         Ok(post)
     }
@@ -217,6 +255,7 @@ impl SignedPost {
             protocol_version: self.protocol_version,
             post_id: &self.post_id,
             topic_id: &self.topic_id,
+            parent_post_id: if self.protocol_version >= PLAZA_POST_REPLY_PROTOCOL_VERSION { self.parent_post_id.as_deref() } else { None },
             author_identity: &self.author_identity,
             body: &self.body,
             language: if self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION { self.language.as_deref() } else { None },
@@ -534,6 +573,70 @@ impl PlazaStore {
             body,
             language,
             adult_content,
+            created_at_unix,
+            keys,
+        )?;
+        let mut posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
+        posts.push(post.clone());
+        save_json(
+            &self.posts_path,
+            &PostFile {
+                items: posts.clone(),
+            },
+        )?;
+        Ok(post)
+    }
+
+    /// Speak a reply on a topic (Run #10, Lane C): the parent
+    /// must stand in the same topic, must not itself be a reply
+    /// (replies stand one level deep), and must not stand held —
+    /// a held parent's thread is not public yet, so it takes no
+    /// replies until it is placed.
+    pub fn create_post_reply(
+        &self,
+        topic_id: String,
+        parent_post_id: String,
+        author_identity: &str,
+        body: String,
+        created_at_unix: u64,
+        keys: &DeviceKeys,
+    ) -> AppResult<SignedPost> {
+        {
+            let topics = self
+                .topics
+                .lock()
+                .map_err(|_| "Topics lock failed".to_string())?;
+            if !topics.iter().any(|t| t.topic_id == topic_id) {
+                return Err("Topic not found".to_string());
+            }
+        }
+        {
+            let posts = self
+                .posts
+                .lock()
+                .map_err(|_| "Posts lock failed".to_string())?;
+            let parent = posts
+                .iter()
+                .find(|p| p.post_id == parent_post_id)
+                .ok_or_else(|| "Parent post not found".to_string())?;
+            if parent.topic_id != topic_id {
+                return Err("Parent post belongs to a different topic".to_string());
+            }
+            if parent.parent_post_id.is_some() {
+                return Err("Replies stand one level deep".to_string());
+            }
+            if parent.held {
+                return Err("Parent post stands held".to_string());
+            }
+        }
+        let post = SignedPost::signed_reply(
+            topic_id,
+            parent_post_id,
+            author_identity.to_string(),
+            body,
             created_at_unix,
             keys,
         )?;

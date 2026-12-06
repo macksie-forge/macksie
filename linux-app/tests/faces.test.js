@@ -657,7 +657,9 @@ function fakeBatchB() {
         { post_id: "p2", author: "knight", body: "Held words.", created_at_unix: 1795000200, held: true, placed_by: null, refused_by: null },
       ],
     };
-    if (path === "/api/v1/boards/t-1" && method === "POST") return { post_id: "p3", author: "knight", body: body.body, created_at_unix: 1795000300, held: false, placed_by: null, refused_by: null };
+    if (path === "/api/v1/boards/t-1" && method === "POST") return { post_id: "p3", author: "knight", body: body.body, parent_post_id: body.parent_post_id || null, created_at_unix: 1795000300, held: false, placed_by: null, refused_by: null };
+    if (path === "/api/v1/joining/first-comment" && method === "GET") return { member: "knight", required: true, done: false, ready: true, topic_id: "t-1", post_id: "p1", first_comment_id: null };
+    if (path === "/api/v1/joining/first-comment" && method === "POST") return { member: "knight", required: false, done: true, comment: { comment_id: "c1", post_id: "p1", author: "knight", body: body.body, created_at_unix: 1795000400 }, completed_at_unix: 1795000400 };
     if (path === "/api/v1/accounts/me") return { account_name: "knight", invites_used: 1, invites_left: 2, is_family: false };
     if (path === "/api/v1/accounts/invite") return { inviter: "knight", invitee: body.invitee, code: "CODE-ONCE", code_expires_at_ms: 1795600000000 };
     if (path === "/api/v1/rooms") return { member: "knight", rooms: [{ topic_id: "t-1", name: "The Long Road", host: "ana", door: "public", invited: [], allow_trolls: false, slow_seconds: 30, open: true, kept_stretch: 50, presence: [{ member: "ana", worn_name: "ana", joined_at: 1795000000 }] }] };
@@ -717,6 +719,33 @@ test("know: board list, a board read with held posts marked, and the post road",
   assert.equal(posted.postId, "p3");
   assert.deepEqual(calls[2], ["POST", "/api/v1/boards/t-1", { body: "New words." }]);
   assert.deepEqual(Faces.boardPostRequest(" x "), { body: " x " });
+});
+
+test("know replies: a reply names its parent in the view, the request, and the answer", async () => {
+  const { faces, calls } = fakeBatchB();
+  const read = await faces.boardRead("t-1");
+  assert.equal(read.posts[0].parentPostId, null, "posts written before replies parse parentless");
+  const posted = await faces.boardPost("t-1", "An hour on Saturday, then.", "p1");
+  assert.equal(posted.parentPostId, "p1");
+  assert.deepEqual(calls[1], ["POST", "/api/v1/boards/t-1", { body: "An hour on Saturday, then.", parent_post_id: "p1" }]);
+  assert.deepEqual(Faces.boardPostRequest("words", "p1"), { body: "words", parent_post_id: "p1" });
+  assert.deepEqual(Faces.boardPostRequest("words"), { body: "words" }, "a top-level request is unchanged");
+  const reply = Faces.boardPostView({ post_id: "p9", parent_post_id: "p1", author: "ana", body: "Yes.", created_at_unix: 1, held: false, placed_by: null, refused_by: null });
+  assert.equal(reply.parentPostId, "p1");
+});
+
+test("joining: the first-comment step reads the Core's word and posts through its road", async () => {
+  const { faces, calls } = fakeBatchB();
+  const step = await faces.joiningFirstComment();
+  assert.deepEqual([step.required, step.done, step.ready], [true, false, true]);
+  assert.equal(step.postId, "p1");
+  const done = await faces.joiningPostFirstComment("Hello — I am new here.");
+  assert.equal(done.done, true);
+  assert.equal(done.commentId, "c1");
+  assert.deepEqual(calls[1], ["POST", "/api/v1/joining/first-comment", { body: "Hello — I am new here." }]);
+  const old = Faces.firstCommentView({ member: "max", required: false, done: true, ready: false, topic_id: null, post_id: null, first_comment_id: null });
+  assert.equal(old.required, false, "a member who joined before the step is never asked");
+  assert.equal(old.topicId, null);
 });
 
 test("invite: the standing reads the Core's own counts; a founder's null stays unnumbered", async () => {

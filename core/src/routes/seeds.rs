@@ -164,12 +164,29 @@ async fn entry_state(
             _ => (0, 0),
         },
     };
+    // The first-comment step (Run #10, Lane C) rides beside the
+    // entry state, so the joining faces read the whole sequence
+    // from the one door they already read: after the third answer
+    // the door opens, and for a member whose activation laid the
+    // step, `first_comment.required` stands until their first
+    // comment posts. A member with no joining record — everyone
+    // who joined before this run — reads `required: false` and
+    // is never gated by it.
+    let first_comment = match state.joining.record_for(&member) {
+        Ok(Some(record)) => json!({
+            "required": record.first_comment_id.is_none(),
+            "done": record.first_comment_id.is_some(),
+            "first_comment_id": record.first_comment_id,
+        }),
+        _ => json!({ "required": false, "done": true, "first_comment_id": null }),
+    };
     Ok(Json(json!({
         "member": member,
         "state": entry,
         "answered": answered,
         "total": total,
         "placement": placement,
+        "first_comment": first_comment,
     })))
 }
 

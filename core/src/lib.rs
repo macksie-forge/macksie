@@ -1,4 +1,6 @@
 pub mod accounts;
+pub mod comments;
+pub mod joining;
 pub mod arrangement;
 pub mod groupings;
 pub mod auth;
@@ -241,6 +243,8 @@ async fn start_inner(
     let pic_albums = pic::load_private_album_store(base_dir_ref)?;
     let pic_profile = pic::load_portrait_profile_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
+    let comments = comments::load_comments_store(base_dir_ref)?;
+    let joining = joining::load_joining_store(base_dir_ref)?;
     let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
     let charters = governance::load_charter_store(base_dir_ref)?;
@@ -334,6 +338,8 @@ async fn start_inner(
         pic_albums,
         pic_profile,
         notifications,
+        comments,
+        joining,
         calendar_store,
         blocks,
         charters,
