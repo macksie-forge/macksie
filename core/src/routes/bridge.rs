@@ -840,7 +840,7 @@ async fn sanctuary_policy(
 }
 
 // ---------------------------------------------------------------------------
-// Treasury (stub — Lightning not yet connected)
+// Treasury (not connected — refuses honestly until Lightning lands)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -857,37 +857,14 @@ async fn treasury_request(
 ) -> ApiResult<BridgeEnvelope<TreasuryReceipt>> {
     let _session = require_session(&state, envelope.session_id.as_deref(), "treasury.request")?;
 
-    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let mut receipt = TreasuryReceipt {
-        payment_id: uuid::Uuid::new_v4().to_string(),
-        recipient_identity: envelope.payload.recipient_identity.clone(),
-        amount_sats: envelope.payload.amount_sats,
-        status: "pending".into(),
-        issued_at_unix: now,
-        keep_signature: String::new(),
-    };
-
-    let proof = serde_json::json!({
-        "payment_id": receipt.payment_id,
-        "recipient_identity": receipt.recipient_identity,
-        "amount_sats": receipt.amount_sats,
-        "status": receipt.status,
-        "issued_at_unix": receipt.issued_at_unix,
-    });
-    let proof_bytes =
-        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    receipt.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-
-    let response = BridgeEnvelope {
-        bridge_version: BRIDGE_VERSION,
-        message_type: "bridge/treasury/receipt".into(),
-        session_id: envelope.session_id,
-        game: envelope.game,
-        issued_at_unix: now,
-        payload: receipt,
-    };
-
-    Ok(Json(response))
+    // Honest refusal (run 16): Lightning is not connected, so no
+    // payment can be made or settled on this road. Until it is,
+    // the road says so plainly instead of signing a "pending"
+    // receipt for a payment that does not exist and never settles.
+    Err(api_error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "Payments are not switched on yet. No payment was made, and nothing is pending.",
+    ))
 }
 
 // ---------------------------------------------------------------------------
