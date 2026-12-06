@@ -170,7 +170,16 @@ function musicTrackView(item) {
 
 function libraryMusicView(answer) {
   const items = ((answer && answer.items) || []).map(musicTrackView);
-  return { items, total: Number(answer && answer.total) || items.length };
+  return {
+    items,
+    total: Number(answer && answer.total) || items.length,
+    // Run 14 lane D: content payloads may carry the Bank's address
+    // as tip_btc_address; the tip line under the shelf reads it.
+    tipBtcAddress:
+      answer && typeof answer.tip_btc_address === "string" && answer.tip_btc_address !== ""
+        ? answer.tip_btc_address
+        : null,
+  };
 }
 
 /* ---------------- the Plaza wall (space 12) ----------------
@@ -1253,6 +1262,43 @@ function createFaces(deps) {
   const rawRequest = deps.rawRequest; // (method, path, {bodyBase64, headers}) -> Promise<any>
 
   return {
+    /* Bank + Phone (run 14 lane D) — the roads are named at the
+     * head of the Bank/Phone section at the foot of this file. */
+    async bank() {
+      return bankView(await authedRequest("GET", BANK_ROAD, null));
+    },
+    async phone() {
+      try {
+        return phoneView(await authedRequest("GET", PHONE_ROAD, null), null);
+      } catch (error) {
+        return phoneView(null, error);
+      }
+    },
+    async phoneAdd(number) {
+      const request = phoneAddRequest(number);
+      try {
+        return phoneView(await authedRequest(request.method, request.path, request.body), null);
+      } catch (error) {
+        return phoneView(null, error);
+      }
+    },
+    async phoneVerify(code) {
+      const request = phoneVerifyRequest(code);
+      try {
+        return phoneView(await authedRequest(request.method, request.path, request.body), null);
+      } catch (error) {
+        return phoneView(null, error);
+      }
+    },
+    async phoneRemove() {
+      const request = phoneRemoveRequest();
+      try {
+        return phoneView(await authedRequest(request.method, request.path, request.body), null);
+      } catch (error) {
+        return phoneView(null, error);
+      }
+    },
+
     /* Library */
     async librarySummary() {
       return librarySummaryView(await authedRequest("GET", "/api/v1/library", null));
@@ -3795,5 +3841,175 @@ if (typeof module !== "undefined" && module.exports) {
     CENTRE_REASON_LABEL, CENTRE_GROUND_LABEL, CENTRE_GROUND_WORDS, CENTRE_GROUNDS,
     centreGroundPlain, centreGroundKey, centreCaseCanCast, centreJudgeBlock,
     centreCaseView, centreTableView, centreVoteRequest, centreSeatRequest,
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ *  Run 14 lane D — the Bank face and the Phone section.
+ *
+ *  The Bank (space 19, The Ledger — its public face) reads Core's
+ *  bank road:
+ *    GET /api/v1/bank/bitcoin -> { address: string|null, uri: string|null }
+ *  `uri` is the BIP-21 form ("bitcoin:<address>"); when the road
+ *  leaves it null the face builds it from the address. While the
+ *  address is null the Bank says so in plain words — the founder's
+ *  address appears here once he sets up his wallet; nobody invents
+ *  one. Tip lines on the free-content faces read the same value
+ *  (content payloads may carry it as `tip_btc_address`); while it
+ *  is null a tip line points at the Bank instead of printing an
+ *  address that does not exist.
+ *
+ *  The Phone section (the member's own settings) reads Core's
+ *  phone roads:
+ *    GET    /api/v1/phone         -> { state: "none"|"pending"|"verified",
+ *                                      last4: string|null }
+ *    POST   /api/v1/phone         { number } -> the new state
+ *    POST   /api/v1/phone/verify  { code }   -> the new state
+ *    DELETE /api/v1/phone         -> the new state
+ *  When no live messaging provider is configured the road refuses;
+ *  the face shows that as an honest "not switched on yet" state and
+ *  never pretends a code was sent. A refusal's own words (for
+ *  example the troll refusal) are shown as the road wrote them.
+ * ------------------------------------------------------------------ */
+
+const BANK_ROAD = "/api/v1/bank/bitcoin";
+const PHONE_ROAD = "/api/v1/phone";
+
+const BANK_INTRO =
+  "The Bank is Macksie's public Bitcoin address. Tips for the free books, music and films here go to this one address, and anyone can check it is the same address everywhere it stands.";
+const BANK_EMPTY_WORDS =
+  "No Bitcoin address stands here yet. It appears once the founder sets up his wallet and puts his address in — until then, tips cannot be taken, and nothing here pretends they can.";
+const BANK_SET_WORDS =
+  "Send Bitcoin tips to this address. The code picture below is the same address, for a phone camera.";
+const BANK_COPY_WORDS = "Copy the address";
+const BANK_COPIED_WORDS = "Copied. The address is on your clipboard.";
+
+const TIP_BANK_HREF = "#/ward/treasury";
+const TIP_EMPTY_WORDS =
+  "Tips go through the Bank — its Bitcoin address stands there once the wallet is set up.";
+
+/** The Bank road's answer, shaped for the face. */
+function bankView(answer) {
+  const address =
+    answer && typeof answer.address === "string" && answer.address.trim() !== ""
+      ? answer.address.trim()
+      : null;
+  if (!address) {
+    return {
+      state: "empty",
+      address: null,
+      uri: null,
+      intro: BANK_INTRO,
+      words: BANK_EMPTY_WORDS,
+    };
+  }
+  const uri =
+    typeof answer.uri === "string" && answer.uri.trim() !== ""
+      ? answer.uri.trim()
+      : `bitcoin:${address}`;
+  return {
+    state: "set",
+    address,
+    uri,
+    intro: BANK_INTRO,
+    words: BANK_SET_WORDS,
+  };
+}
+
+/** A tip line for a free-content face. `tipBtcAddress` is the value
+ *  a content payload carried as `tip_btc_address`, or the Bank
+ *  road's address — the same value either way. */
+function tipLineView(tipBtcAddress) {
+  const address =
+    typeof tipBtcAddress === "string" && tipBtcAddress.trim() !== ""
+      ? tipBtcAddress.trim()
+      : null;
+  if (address) {
+    return {
+      state: "set",
+      address,
+      text: `If this was worth something to you, tips in Bitcoin go to ${address} — the Bank's address.`,
+      href: null,
+    };
+  }
+  return {
+    state: "empty",
+    address: null,
+    text: TIP_EMPTY_WORDS,
+    href: TIP_BANK_HREF,
+  };
+}
+
+const PHONE_OFF_WORDS =
+  "Phone numbers are not switched on yet. Macksie cannot send text messages until a messaging service is connected, so no code can be sent and no number can be proved yet. Nothing is saved when you try.";
+const PHONE_NONE_WORDS =
+  "No phone number is on your account. Add one below and Macksie will text a code to it; typing the code back proves the number is yours.";
+const PHONE_HEADING = "Your phone number";
+
+/** The phone road's answer (or its refusal), shaped for the face.
+ *  `answer` is the road's JSON; `error` is a refusal's message.
+ *  A refusal that says the road is not configured reads as the
+ *  honest off state; any other refusal keeps the road's own words
+ *  (the troll refusal among them). */
+function phoneView(answer, error) {
+  if (error) {
+    const text = String(error && error.message ? error.message : error);
+    if (/not (switched on|configured|set up)|no provider|provider.*not/i.test(text)) {
+      return { state: "off", last4: null, words: PHONE_OFF_WORDS, refusal: null };
+    }
+    return { state: "refused", last4: null, words: text, refusal: text };
+  }
+  const state = answer && typeof answer.state === "string" ? answer.state : "none";
+  const last4 =
+    answer && typeof answer.last4 === "string" && answer.last4 !== "" ? answer.last4 : null;
+  if (state === "pending") {
+    return {
+      state,
+      last4,
+      words: `A text with a code went to the number ending ${last4 || "····"}. Type the code below to prove the number is yours.`,
+      refusal: null,
+    };
+  }
+  if (state === "verified") {
+    return {
+      state,
+      last4,
+      words: `Your number ending ${last4 || "····"} is on your account, and proved yours.`,
+      refusal: null,
+    };
+  }
+  return { state: "none", last4: null, words: PHONE_NONE_WORDS, refusal: null };
+}
+
+function phoneAddRequest(number) {
+  return { method: "POST", path: PHONE_ROAD, body: { number: String(number || "").trim() } };
+}
+
+function phoneVerifyRequest(code) {
+  return { method: "POST", path: `${PHONE_ROAD}/verify`, body: { code: String(code || "").trim() } };
+}
+
+function phoneRemoveRequest() {
+  return { method: "DELETE", path: PHONE_ROAD, body: null };
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    BANK_ROAD, PHONE_ROAD,
+    BANK_INTRO, BANK_EMPTY_WORDS, BANK_SET_WORDS, BANK_COPY_WORDS, BANK_COPIED_WORDS,
+    TIP_BANK_HREF, TIP_EMPTY_WORDS,
+    PHONE_OFF_WORDS, PHONE_NONE_WORDS, PHONE_HEADING,
+    bankView, tipLineView, phoneView,
+    phoneAddRequest, phoneVerifyRequest, phoneRemoveRequest,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    BANK_ROAD, PHONE_ROAD,
+    BANK_INTRO, BANK_EMPTY_WORDS, BANK_SET_WORDS, BANK_COPY_WORDS, BANK_COPIED_WORDS,
+    TIP_BANK_HREF, TIP_EMPTY_WORDS,
+    PHONE_OFF_WORDS, PHONE_NONE_WORDS, PHONE_HEADING,
+    bankView, tipLineView, phoneView,
+    phoneAddRequest, phoneVerifyRequest, phoneRemoveRequest,
   });
 }

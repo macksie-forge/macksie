@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FiAlertTriangle, FiHeadphones, FiPlay, FiSearch } from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
+import { fetchBank, tipLineView } from "../api/bank";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import ThreadComments from "../components/ThreadComments";
@@ -35,8 +36,10 @@ export default function HarpPage() {
   const playingKeyRef = useRef("");
   const speedRef = useRef(1);
   const [busy, setBusy] = useState(false);
+  const [bank, setBank] = useState(null);
   const [notice, setNotice] = useState("");
 
+  useEffect(() => { let live = true; fetchBank().then((view) => { if (live) setBank(view); }).catch(() => {}); return () => { live = false; }; }, []);
   useEffect(() => {
     document.title = "Harp — Macksie";
     Promise.all([coreRequest("/api/v1/files"), coreRequest("/api/v1/harp/tracks"), coreRequest("/api/v1/harp/queue")])
@@ -220,6 +223,7 @@ export default function HarpPage() {
       {!!myShows.length && <div className="harp-owned-tracks">{myShows.map(show => <article key={show.show_id}><span><strong>{show.title}</strong><small>Feed: /api/v1/harp/shows/{show.show_id}/feed.xml</small></span><ThreadComments surface="harp" first={show.show_id} /></article>)}</div>}
       {!!myShows.length && <form className="harp-add-track" onSubmit={addShowEpisode}><select value={episodeForm.show_id} onChange={event => setEpisodeForm(current => ({ ...current, show_id: event.target.value }))} aria-label="Choose your show"><option value="">Choose your show</option>{myShows.map(show => <option key={show.show_id} value={show.show_id}>{show.title}</option>)}</select><select value={episodeForm.audio_file_id} onChange={event => setEpisodeForm(current => ({ ...current, audio_file_id: event.target.value }))} aria-label="Choose episode audio"><option value="">Choose an audio file in Vault</option>{library.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select><input value={episodeForm.title} onChange={event => setEpisodeForm(current => ({ ...current, title: event.target.value }))} maxLength={256} placeholder="Episode title" aria-label="Episode title" required/><label>Duration (seconds)<input type="number" min="0" max="86400" value={episodeForm.duration_seconds} onChange={event => setEpisodeForm(current => ({ ...current, duration_seconds: event.target.value }))}/></label><button disabled={!episodeForm.show_id || !episodeForm.audio_file_id || busy}>Add episode</button></form>}
     </section>
-    <footer className="harp-boundary">Podcast discovery is provided by Podcast Index. Shows and audio belong to their publishers; availability and browser playback depend on each publisher's feed and server. Tips and paid listening are not connected yet.</footer>
+    {bank && <p className="harp-tip">{bank.state === "set" ? tipLineView(bank.address).text : <a href="/treasury">{tipLineView(null).text}</a>}</p>}
+    <footer className="harp-boundary">Podcast discovery is provided by Podcast Index. Shows and audio belong to their publishers; availability and browser playback depend on each publisher's feed and server. Paid listening is not connected yet; tips go through the Bank, above.</footer>
   </MacksieShell>;
 }

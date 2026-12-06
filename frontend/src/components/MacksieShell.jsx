@@ -36,11 +36,11 @@ export function CrestMark({ size = 32, className = "" }) {
       xmlns="http://www.w3.org/2000/svg"
     >
       {/* Macksie portal: a doorway shaped like a lowercase m */}
-      <rect x="5" y="5" width="54" height="54" rx="18" fill="#171D30" stroke="#B79CFF" strokeWidth="2.5" />
+      <rect x="5" y="5" width="54" height="54" rx="18" fill="#FFFFFF" stroke="#0F6657" strokeWidth="2.5" />
       <path
         d="M18 46 V27 C18 14 32 14 32 27 V46 M32 46 V31 C32 19 46 19 46 31 V46"
         fill="none"
-        stroke="#B79CFF"
+        stroke="#0F6657"
         strokeWidth="5"
         strokeLinecap="round"
       />
