@@ -538,17 +538,37 @@ async fn publish_ivy_video(
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
     let held = state.accounts.demotion(&member).is_some();
-    state
+    let video = state
         .ivy
         .publish_video(&video_id, request.rights_attested, held, &state.device_keys)
-        .map(Json)
         .map_err(|error| {
             if error == "Unknown video" {
                 api_error(StatusCode::NOT_FOUND, error)
             } else {
                 api_error(StatusCode::BAD_REQUEST, error)
             }
-        })
+        })?;
+    // The Centre's intake: a clip born held flows into the
+    // Table as an Ivy case, so a panel weighs it — the held
+    // queue no longer waits on one seated hand alone. The
+    // seated place road and the owner's roads still stand;
+    // the case's execution is tolerant of a clip another hand
+    // already placed. A failed intake never unpublishes the
+    // clip: it stands held, as it did before the Centre.
+    if video.held {
+        if let Err(error) = state.table.flag_ivy(
+            crate::table::IvyRef {
+                video_id: video.video_id.clone(),
+                comment_id: None,
+            },
+            &member,
+            &video.title,
+            now,
+        ) {
+            eprintln!("ivy: the Centre's intake of a held clip failed: {error}");
+        }
+    }
+    Ok(Json(video))
 }
 
 #[derive(Deserialize)]
@@ -628,6 +648,21 @@ async fn create_ivy_comment(
     } else {
         comment
     };
+    // The Centre's intake, as for a held clip: a comment born
+    // held opens an Ivy case at the Table in the same breath.
+    if comment.held {
+        if let Err(error) = state.table.flag_ivy(
+            crate::table::IvyRef {
+                video_id: video_id.clone(),
+                comment_id: Some(comment.comment_id.clone()),
+            },
+            &member,
+            &comment.body,
+            now,
+        ) {
+            eprintln!("ivy: the Centre's intake of a held comment failed: {error}");
+        }
+    }
     // A standing comment notifies the clip's owner (best-effort).
     // A held comment stands for no reader yet, so it notifies no
     // one. The summary names the actor only — never the words.

@@ -994,6 +994,62 @@ impl IvyStore {
             .collect())
     }
 
+    /// A seated Table member places a held comment, or refuses
+    /// it — the clip road's shape (`place_video`) for comments,
+    /// and the execution hand of an Ivy case's keep verdict at
+    /// the Centre: placing lifts the hold; refusing keeps the
+    /// hold and the record (only the owner's valve, and an
+    /// illegality verdict, take a comment out of the record).
+    pub fn place_comment(
+        &self,
+        video_id: &str,
+        comment_id: &str,
+        place: bool,
+    ) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let comment = data
+            .comments
+            .iter_mut()
+            .find(|c| c.comment_id == comment_id && c.video_id == video_id)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        if !comment.held {
+            return Err("That comment does not stand held".to_string());
+        }
+        if place {
+            comment.held = false;
+        }
+        let comment = comment.clone();
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    /// Take a comment out of the record whole — the execution
+    /// of an Ivy case's remove verdict on the ground of
+    /// illegality: what the law forbids exists nowhere
+    /// afterwards. Answers the comment as it stood.
+    pub fn remove_comment(&self, comment_id: &str) -> AppResult<IvyComment> {
+        let mut data = self.lock()?;
+        let position = data
+            .comments
+            .iter()
+            .position(|c| c.comment_id == comment_id)
+            .ok_or_else(|| "Comment not found".to_string())?;
+        let comment = data.comments.remove(position);
+        self.save(&data)?;
+        Ok(comment)
+    }
+
+    /// One comment by its id, held or standing — the Centre's
+    /// intake reads the held words it brings before the Table.
+    pub fn comment_by_id(&self, comment_id: &str) -> AppResult<Option<IvyComment>> {
+        let data = self.lock()?;
+        Ok(data
+            .comments
+            .iter()
+            .find(|c| c.comment_id == comment_id)
+            .cloned())
+    }
+
     /// The owner places a held comment on their own clip, or refuses
     /// it: placing lifts the hold and the comment stands for every
     /// reader; refusing removes the comment from the record whole.
