@@ -6,35 +6,35 @@
      * values are the Garden's now. */
 
     /* The midnight stack — deep blue ground, soft surfaces, hairlines. */
-    --macksie-bg:           #0E1220;
-    --macksie-bg-soft:      #171D30;
-    --macksie-surface:      #171D30;
-    --macksie-surface-2:    #1F2740;
-    --macksie-surface-3:    #1F2740;
+    --macksie-bg:           #FAFAF7;
+    --macksie-bg-soft:      #FFFFFF;
+    --macksie-surface:      #FFFFFF;
+    --macksie-surface-2:    #FFFFFF;
+    --macksie-surface-3:    #FFFFFF;
 
     /* The signature accent — iris, the wing gradient's working stop. */
-    --macksie-gold:         #B79CFF;
-    --macksie-gold-bright:  #E4D9FF;
-    --macksie-gold-deep:    #8FD0FF;
-    --macksie-gold-dim:     rgba(183, 156, 255, 0.18);
-    --macksie-wing:         linear-gradient(120deg, #8FD0FF, #B79CFF 45%, #F2A7C3 80%, #FFC98A);
+    --macksie-gold:         #0F6657;
+    --macksie-gold-bright:  #0B5546;
+    --macksie-gold-deep:    #0F6657;
+    --macksie-gold-dim:     #D8DED9;
+    --macksie-wing:         #9A7B24;   /* run 14: no gradients - flat brass */
 
     /* Primary text — soft white, never warm parchment. */
-    --macksie-parchment:    #F7F5FF;
-    --macksie-parchment-dim:#B9BED6;
+    --macksie-parchment:    #1D2521;
+    --macksie-parchment-dim:#5C6862;
 
     /* Body text on dark backgrounds. */
-    --macksie-ink:          #F7F5FF;
-    --macksie-ink-dim:      #B9BED6;
-    --macksie-ink-faint:    #7C84A3;
+    --macksie-ink:          #1D2521;
+    --macksie-ink-dim:      #5C6862;
+    --macksie-ink-faint:    #5C6862;
 
     /* The structure — blue-grey hairlines. */
-    --macksie-stroke:       #2E3852;
-    --macksie-stroke-soft:  #2E3852;
+    --macksie-stroke:       #D8DED9;
+    --macksie-stroke-soft:  #D8DED9;
 
     /* Semantic. */
-    --macksie-ok:           #68d477;
-    --macksie-err:          #FF8A93;
+    --macksie-ok:           #1E7B34;
+    --macksie-err:          #B3261E;
 
     /* Type — Georgia display, sans body, mono for numbers/codes only. */
     --macksie-serif: Georgia, 'Times New Roman', serif;

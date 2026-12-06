@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   FiAward, FiCamera, FiCheck, FiEdit3, FiEye, FiHeart, FiImage, FiLock,
-  FiMapPin, FiMusic, FiPlus, FiShield, FiUsers, FiX,
+  FiMapPin, FiMusic, FiPhone, FiPlus, FiShield, FiUsers, FiX,
 } from "react-icons/fi";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import { usePortraitProfile } from "../hooks/usePortraitProfile";
 import { getMyBackupStatus, backupWords } from "../api/backup";
+import { addPhone, fetchPhone, removePhone, verifyPhone } from "../api/phone";
 import { PIC_ALBUM_READ_CAPABILITY, usePortraitGallery } from "../hooks/usePortraitGallery";
 import "../styles/PortraitPage.css";
 
@@ -162,6 +163,38 @@ function BackupPanel() {
   );
 }
 
+function PhonePanel() {
+  const [view, setView] = useState(null);
+  const [number, setNumber] = useState("");
+  const [code, setCode] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => { let live = true; fetchPhone().then((v) => { if (live) setView(v); }); return () => { live = false; }; }, []);
+
+  return (
+    <PortraitPanel icon={FiPhone} title="Your phone number" meta={view ? view.state === "verified" ? "Proved" : view.state === "pending" ? "Code sent" : view.state === "off" ? "Not switched on" : "Not added" : "Loading"}>
+      {!view ? <p>Loading…</p> : <>
+        <p>{view.words}</p>
+        {(view.state === "none" || view.state === "verified") && <>
+          <label className="phone-label" htmlFor="portrait-phone-number">Phone number</label>
+          <input id="portrait-phone-number" type="tel" autoComplete="tel" value={number} onChange={(event) => setNumber(event.target.value)} placeholder="For example 555 010 0142" />
+          <small className="phone-hint">Macksie texts a code to this number. The code proves the number is yours; nothing is saved as proved until the code comes back.</small>
+          <button type="button" onClick={async () => { if (!number.trim()) { setNote("Type your phone number first."); return; } setNote(""); setView(await addPhone(number)); }}>{view.state === "verified" ? "Change my number" : "Add my number"}</button>
+        </>}
+        {view.state === "pending" && <>
+          <label className="phone-label" htmlFor="portrait-phone-code">Code from the text</label>
+          <input id="portrait-phone-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="The code in the text message" />
+          <small className="phone-hint">Type the code exactly as it arrived. Codes go stale — if it does not work, add the number again to get a fresh one.</small>
+          <button type="button" onClick={async () => { if (!code.trim()) { setNote("Type the code from the text first."); return; } setNote(""); setView(await verifyPhone(code)); }}>Prove this number is mine</button>
+        </>}
+        {(view.state === "verified" || view.state === "pending") && <button type="button" onClick={async () => { setNote(""); setView(await removePhone()); }}>Remove my number</button>}
+        {view.state === "off" && <small className="phone-hint">The boxes stay shut until phone numbers are switched on — there is nowhere for a code to come from yet.</small>}
+        {note && <small role="alert" className="phone-hint">{note}</small>}
+      </>}
+    </PortraitPanel>
+  );
+}
+
 export default function PortraitPage() {
   const { data, errors, refresh } = useManorState();
   const { profile, save, savedAt, error: profileError, loading: profileLoading } = usePortraitProfile(data.identity);
@@ -201,6 +234,8 @@ export default function PortraitPage() {
         <GalleryPanel gallery={gallery} />
 
         <BackupPanel />
+
+        <PhonePanel />
 
         <PrivateAlbumsPanel gallery={gallery} relationships={relationships} ownerIdentity={data.identity?.identity} />
 

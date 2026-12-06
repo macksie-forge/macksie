@@ -1173,7 +1173,7 @@ button.kin-pick.selected {
   padding: 10px 6px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: linear-gradient(160deg, #FFFFFF, #FAFAF7);
+  background: transparent;
   color: #5C6862;
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -1318,7 +1318,7 @@ button.kin-pick.selected {
   gap: 9px;
   padding: 22px 14px 14px;
   color: var(--text);
-  background: linear-gradient(160deg, #FFFFFF, #FAFAF7 72%);
+  background: transparent;
   border: 1px solid var(--line);
   border-radius: 18px;
   overflow: hidden;
@@ -1333,7 +1333,7 @@ button.kin-pick.selected {
   height: 64px;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(ellipse at 50% 130%, rgba(15, 102, 87, 0.16), transparent 68%);
+  background: transparent;
   transition: opacity 200ms cubic-bezier(.22,.61,.21,1);
 }
 
@@ -1396,7 +1396,7 @@ button.kin-pick.selected {
   padding: 30px;
   margin-bottom: 12px;
   border: 1px solid #D8DED9;
-  background: radial-gradient(circle at 18% 50%, rgba(15, 102, 87, 0.08), transparent 32%), var(--surface);
+  background: var(--surface);
 }
 
 .ward-sigil {
@@ -1608,8 +1608,6 @@ button.kin-pick.selected {
   margin: -24px -24px 24px -24px;
   padding: 40px 32px 32px 32px;
   background:
-    radial-gradient(ellipse at top left, var(--gold-dim) 0%, transparent 60%),
-    radial-gradient(ellipse at bottom right, rgba(15, 102, 87, 0.12) 0%, transparent 70%),
     var(--bg);
   border-bottom: 1px solid var(--gold-dim);
   overflow: hidden;
@@ -2287,7 +2285,7 @@ button.kin-pick.selected {
   gap: 9px;
   padding: 18px 10px 14px;
   color: var(--text);
-  background: linear-gradient(160deg, var(--surface2), var(--surface) 72%);
+  background: transparent;
   border: 1px solid var(--line);
   border-radius: 18px;
   font: 13px var(--font-sans);
@@ -2388,7 +2386,7 @@ button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); backg
 .pinned-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
 .pinned-row-label { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--dim); }
 .pinned-chip { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); color: inherit; background: var(--surface); cursor: pointer; text-decoration: none; }
-.space-centre { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(120deg, #0F6657, #0F6657 45%, #B3261E 80%, #9A7B24) border-box; }
+.space-centre { border: 1px solid transparent; background: var(--gold, #0F6657); }
 .space-detail { margin-top: 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--gold-dim); border-radius: 12px; }
 .space-detail p { margin: 4px 0; }
 

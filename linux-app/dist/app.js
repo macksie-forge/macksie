@@ -6921,7 +6921,7 @@ refreshAll();
 setInterval(refreshAll, 10000);
 
 if (location.hostname === "localhost" || location.protocol === "file:") {
-  console.log('%c🧠 The brain is the node.', 'color: #B79CFF; font-size: 16px;');
+  console.log('%c🧠 The brain is the node.', 'color: #0F6657; font-size: 16px;');
 }
 
 /* ------------------------------------------------------------------ *

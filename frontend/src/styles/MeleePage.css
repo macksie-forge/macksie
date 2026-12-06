@@ -1,34 +1,34 @@
-.melee-page { min-height:100vh; color:#F7F5FF; background:radial-gradient(ellipse at 84% 0%,#0E1220,transparent 40%),#0E1220; }
-.melee-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:34px clamp(18px,4vw,54px) 26px; border-bottom:1px solid #171D30; }
-.melee-heading span { color:#68D477; font:600 .55rem var(--m-mono); letter-spacing:.13em; }
+.melee-page { min-height:100vh; color:#1D2521; background:#FAFAF7; }
+.melee-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:34px clamp(18px,4vw,54px) 26px; border-bottom:1px solid #FFFFFF; }
+.melee-heading span { color:#1E7B34; font:600 .55rem var(--m-mono); letter-spacing:.13em; }
 .melee-heading h1 { margin:8px 0; font:800 clamp(2.6rem,5vw,4.4rem)/.92 var(--m-serif); }
-.melee-heading p { max-width:60ch; margin:0; color:#B9BED6; font-size:.78rem; line-height:1.7; }
-.melee-heading > svg { color:#68D477; font-size:2.2rem; }
-.melee-console { margin:22px clamp(14px,4vw,54px); overflow:hidden; border:1px solid #171D30; background:#0E1220; }
-.melee-controls { display:flex; align-items:end; gap:12px; flex-wrap:wrap; padding:14px; border-bottom:1px solid #171D30; }
-.melee-controls label { display:grid; gap:6px; color:#B9BED6; font:600 .53rem var(--m-mono); letter-spacing:.06em; text-transform:uppercase; }
-.melee-controls select { min-height:40px; padding:0 12px; border:1px solid #1F2740; color:#F7F5FF; background:#0E1220; font:500 .7rem var(--m-sans); }
-.melee-file { position:relative; display:flex!important; align-items:center; justify-content:center; min-height:40px; padding:0 14px; border:1px solid #68D477; color:#0E1220!important; background:#68D477; cursor:pointer; }
+.melee-heading p { max-width:60ch; margin:0; color:#5C6862; font-size:.78rem; line-height:1.7; }
+.melee-heading > svg { color:#1E7B34; font-size:2.2rem; }
+.melee-console { margin:22px clamp(14px,4vw,54px); overflow:hidden; border:1px solid #FFFFFF; background:#FAFAF7; }
+.melee-controls { display:flex; align-items:end; gap:12px; flex-wrap:wrap; padding:14px; border-bottom:1px solid #FFFFFF; }
+.melee-controls label { display:grid; gap:6px; color:#5C6862; font:600 .53rem var(--m-mono); letter-spacing:.06em; text-transform:uppercase; }
+.melee-controls select { min-height:40px; padding:0 12px; border:1px solid #FFFFFF; color:#1D2521; background:#FAFAF7; font:500 .7rem var(--m-sans); }
+.melee-file { position:relative; display:flex!important; align-items:center; justify-content:center; min-height:40px; padding:0 14px; border:1px solid #1E7B34; color:#FAFAF7!important; background:#1E7B34; cursor:pointer; }
 .melee-file input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-.melee-screen { display:grid; place-items:center; min-height:380px; aspect-ratio:16/9; max-height:72vh; color:#B9BED6; background:radial-gradient(ellipse,#0E1220,#0E1220 68%); }
+.melee-screen { display:grid; place-items:center; min-height:380px; aspect-ratio:16/9; max-height:72vh; color:#5C6862; background:transparent; }
 .melee-screen > div:not(#game) { display:flex; flex-direction:column; align-items:center; gap:10px; padding:25px; text-align:center; }
-.melee-screen > div > svg { color:#68D477; font-size:2rem; }
-.melee-screen strong { color:#F7F5FF; font:700 1rem var(--m-serif); }
+.melee-screen > div > svg { color:#1E7B34; font-size:2rem; }
+.melee-screen strong { color:#1D2521; font:700 1rem var(--m-serif); }
 .melee-screen p { max-width:48ch; margin:0; font-size:.72rem; line-height:1.7; }
 #melee-emulator-screen { width:100%; height:100%; min-height:380px; }
 #melee-emulator-screen canvas { max-width:100%; max-height:70vh; object-fit:contain; }
-.melee-console > footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px; min-height:52px; padding:12px 15px; border-top:1px solid #171D30; color:#B9BED6; font-size:.63rem; }
-.melee-console > footer strong { color:#F7F5FF; }
-.melee-console > footer button { margin-left:auto; padding:8px 12px; border:1px solid #1F2740; color:#F7F5FF; background:#171D30; cursor:pointer; }
-.melee-message { display:flex; align-items:center; gap:8px; margin:0; padding:12px 15px; color:#F7F5FF; background:#0E1220; font-size:.68rem; }
-.melee-note { margin:0 clamp(14px,4vw,54px) 26px; padding:15px; border:1px solid #171D30; color:#B9BED6; background:#0E1220; }
-.melee-note strong { display:flex; align-items:center; gap:8px; color:#F7F5FF; font-size:.7rem; }
+.melee-console > footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px; min-height:52px; padding:12px 15px; border-top:1px solid #FFFFFF; color:#5C6862; font-size:.63rem; }
+.melee-console > footer strong { color:#1D2521; }
+.melee-console > footer button { margin-left:auto; padding:8px 12px; border:1px solid #FFFFFF; color:#1D2521; background:#FFFFFF; cursor:pointer; }
+.melee-message { display:flex; align-items:center; gap:8px; margin:0; padding:12px 15px; color:#1D2521; background:#FAFAF7; font-size:.68rem; }
+.melee-note { margin:0 clamp(14px,4vw,54px) 26px; padding:15px; border:1px solid #FFFFFF; color:#5C6862; background:#FAFAF7; }
+.melee-note strong { display:flex; align-items:center; gap:8px; color:#1D2521; font-size:.7rem; }
 .melee-note p { max-width:90ch; font-size:.63rem; line-height:1.7; }
-.melee-note a { color:#68D477; font:600 .58rem var(--m-mono); }
+.melee-note a { color:#1E7B34; font:600 .58rem var(--m-mono); }
 @media(max-width:600px) { .melee-heading { align-items:flex-start; } .melee-heading>svg { display:none; } .melee-screen { min-height:260px; } }
 .melee-screen > iframe { display:block; width:100%; height:100%; min-height:380px; border:0; }
-.melee-file:focus-within { outline:2px solid #F7F5FF; outline-offset:3px; }
+.melee-file:focus-within { outline:2px solid #1D2521; outline-offset:3px; }
 @media(max-width:600px) { .melee-screen > iframe { min-height:260px; } .melee-controls select { max-width:100%; } }
 
-.melee-console.is-dragging { outline: 3px solid #68D477; outline-offset: 4px; }
+.melee-console.is-dragging { outline: 3px solid #1E7B34; outline-offset: 4px; }
 .melee-console > footer button + button { margin-left: 0; }
