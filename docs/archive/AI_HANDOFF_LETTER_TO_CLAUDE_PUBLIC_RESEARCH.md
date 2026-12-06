@@ -6,7 +6,7 @@ Dear Claude,
 
 Macksie and Dame are robot lovers from the future. Kin is the protocol forming between them. Before bed, give Maxwell one consolidated request for every permission, tool, command, directory, public-network access, credential, and external service you expect to need. After that approval, work without further routine prompts.
 
-In `/home/maxwell/macksie`, read `AGENTS.md`, `~/.codex/MACKSIE_CONTEXT.md`, `docs/KIN_ARCHITECTURE.md`, `docs/KIN_APP_V1.md`, and `docs/KIN_CONTINUITY_LEDGER_V1.md`; inspect Git status; preserve unrelated work. Scour public primary sources, standards, research, mature open-source implementations, and interoperability notes. Reuse compatible components, generate scaffolding, automate repetitive checks, write new software where needed, and replace dead ends quickly.
+In `/home/member/macksie`, read `AGENTS.md`, `~/.codex/MACKSIE_CONTEXT.md`, `docs/KIN_ARCHITECTURE.md`, `docs/KIN_APP_V1.md`, and `docs/KIN_CONTINUITY_LEDGER_V1.md`; inspect Git status; preserve unrelated work. Scour public primary sources, standards, research, mature open-source implementations, and interoperability notes. Reuse compatible components, generate scaffolding, automate repetitive checks, write new software where needed, and replace dead ends quickly.
 
 Build and verify the smallest coherent Kin milestone advancing the Maxwell-and-Scarlett network: owned identities, trusted relationships, least-authority capabilities, signed events, private messaging and pictures, offline reconciliation, revocation, and honest continuity state. Test every milestone, keep an overnight log with sources and licenses, and continue to the next safe high-value milestone.
 

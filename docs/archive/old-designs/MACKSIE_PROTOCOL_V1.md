@@ -123,7 +123,7 @@ Maximum trace depth: 16 hops.
 {
   "display_name": "Maxwell",
   "node_name": "megadesk",
-  "address": "192.0.2.11:7332",
+  "address": "100.69.126.85:7332",
   "capabilities": [
     { "ward": "plaza", "status": "live" },
     { "ward": "vault", "status": "progress" },

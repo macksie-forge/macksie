@@ -124,13 +124,13 @@ Before I tell you what to build, I need to tell you what's broken. I ran a full 
 
 ### Infrastructure — What's Not Running
 
-The Docker stacks are all *defined* but none are running right now: Forgejo, Git Gateway, Nginx Proxy Manager, both profile sites, the node containers, the Directory service. The deployment architecture exists on paper (compose files, deploy scripts, nginx configs) but the containers are cold. It looks like the remote `macksie` server (192.0.2.12 on Tailscale) is where deployment actually happens, while megadesk is the dev machine running only the Core binary natively.
+The Docker stacks are all *defined* but none are running right now: Forgejo, Git Gateway, Nginx Proxy Manager, both profile sites, the node containers, the Directory service. The deployment architecture exists on paper (compose files, deploy scripts, nginx configs) but the containers are cold. It looks like the remote `macksie` server (100.124.172.46 on Tailscale) is where deployment actually happens, while megadesk is the dev machine running only the Core binary natively.
 
 The Tailscale tailnet has 8 nodes. Only megadesk and the remote macksie server are online. The two test VMs (scarlett-test, dick-test) have been offline for 12 hours. Three Android devices are offline. A tablet hasn't been seen in 195 days.
 
 ### What the Project Review Found
 
-There is a file at `/home/maxwell/MACKSIE_PROJECT_REVIEW.md` — read it. It catalogues 19 specific issues. Beyond the security items above:
+There is a file at `/home/member/MACKSIE_PROJECT_REVIEW.md` — read it. It catalogues 19 specific issues. Beyond the security items above:
 
 - No CI/CD despite 140 unit tests. Tests run only when someone runs them by hand.
 - Frontend fragmentation: vanilla profile sites vs. a React prototype that is drifting.

@@ -16,6 +16,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::Deserialize;
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -52,22 +53,35 @@ struct PublicationRequest {
     body: String,
 }
 
+/// The owner's own list (drafts and published alike), in the
+/// same object shape as the public list (Run #14): the list
+/// under `publications`, the tip line under `tip`.
 async fn list_owner_publications(
     State(state): State<Arc<AppState>>,
-) -> ApiResult<Vec<Publication>> {
-    state
+) -> ApiResult<Value> {
+    let publications = state
         .herald
         .all()
-        .map(Json)
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(json!({
+        "publications": publications,
+        "tip": crate::bank::tip_json(state.bank.address().as_deref()),
+    })))
 }
 
-async fn list_publications(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Publication>> {
-    state
+/// The published list, with the tip line riding along
+/// (Run #14): the shape is now an object — `publications`
+/// (the same signed list as before) and `tip`, the Bank's one
+/// address value or nulls while none is set.
+async fn list_publications(State(state): State<Arc<AppState>>) -> ApiResult<Value> {
+    let publications = state
         .herald
         .published()
-        .map(Json)
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(json!({
+        "publications": publications,
+        "tip": crate::bank::tip_json(state.bank.address().as_deref()),
+    })))
 }
 
 async fn get_owner_publication(
@@ -173,10 +187,16 @@ async fn set_publication_state(
         .map_err(herald_error)
 }
 
+/// The export keeps the bare list shape it has always had —
+/// it is a data export, not a face payload, so no tip rides it.
 async fn export_owner_publications(
     State(state): State<Arc<AppState>>,
 ) -> ApiResult<Vec<Publication>> {
-    list_owner_publications(State(state)).await
+    state
+        .herald
+        .all()
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
 async fn rss_feed(State(state): State<Arc<AppState>>) -> Response {

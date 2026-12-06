@@ -7,15 +7,15 @@
 #
 # Usage: scripts/federation-nodes.sh
 # Env:   MACKSIE_SERVER (ssh alias, default macksie-server)
-#        MACKSIE_DIRECTORY_URL (default http://192.0.2.17:7400)
+#        MACKSIE_DIRECTORY_URL (default http://192.168.1.10:7400)
 set -euo pipefail
 
 server="${MACKSIE_SERVER:-macksie-server}"
-directory_url="${MACKSIE_DIRECTORY_URL:-http://192.0.2.17:7400}"
+directory_url="${MACKSIE_DIRECTORY_URL:-http://192.168.1.10:7400}"
 
 declare -A NODE_IP=(
-    [macksie-scarlett-test]="192.0.2.13"
-    [macksie-trinity-test]="192.0.2.14"
+    [macksie-scarlett-test]="100.70.187.40"
+    [macksie-trinity-test]="100.101.147.94"
 )
 
 provision_node() {
@@ -33,16 +33,16 @@ provision_node() {
         set -eu
         sudo install -m 0755 /tmp/macksie-core /usr/local/bin/macksie-core
         rm -f /tmp/macksie-core
-        sudo rm -rf /home/maxwell/.config
-        install -d -m 0700 /home/maxwell/.config/macksie
-        cat > /home/maxwell/.config/macksie/identity.json <<EOF
+        sudo rm -rf /home/member/.config
+        install -d -m 0700 /home/member/.config/macksie
+        cat > /home/member/.config/macksie/identity.json <<EOF
 {
   \"identity\": \"$identity\",
   \"node_name\": \"$node\",
   \"display_name\": \"$display_name\"
 }
 EOF
-        cat > /home/maxwell/.config/macksie/core.json <<EOF
+        cat > /home/member/.config/macksie/core.json <<EOF
 {
   \"listen_address\": \"0.0.0.0\",
   \"listen_port\": 7331,

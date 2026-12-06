@@ -172,6 +172,11 @@ pub(crate) struct AppState {
     /// the accrual ledger, and the latched triggers. Loaded here,
     /// beside the other door stores.
     pub(crate) bank: crate::bank::BankStore,
+    /// The phone provider (Run #14; see `crate::phone`): the
+    /// lab provider in lab builds and tests, the unconfigured
+    /// slot everywhere else — a shipped Core names no provider
+    /// and sends nothing.
+    pub(crate) phone_provider: std::sync::Arc<dyn crate::phone::PhoneProvider>,
     /// The Split's books (see `crate::split`): the Charter text,
     /// the split-accrual ledger, and the Commons ledger — the
     /// division machinery that computes and shows, and pays
@@ -247,6 +252,12 @@ pub(crate) struct AppState {
     /// road reads another member's lists.
     pub(crate) planner: crate::planner::PlannerStore,
     pub(crate) contacts: crate::contacts::ContactsStore,
+    /// The member's game saves (see `crate::saves`): the wired
+    /// games' save snapshots and backups, resting in
+    /// `saves.json` and `game-saves/` beside the other door
+    /// stores. Private by nature — no road reads another
+    /// member's saves.
+    pub(crate) saves: crate::saves::SavesStore,
     /// The Benevolence room's store (see `crate::benevolence`):
     /// the place board's cards and acts, resting in
     /// `benevolence.json` beside the other door stores, and the
@@ -491,6 +502,7 @@ pub async fn bind(
         .map_err(|error| format!("Could not load split store: {error}"))?;
     let bank = crate::bank::load_bank_store(state_dir.as_deref(), &config)
         .map_err(|error| format!("Could not load Bank store: {error}"))?;
+    let phone_provider = crate::phone::provider_from_config(&config, state_dir.as_deref());
     let location = crate::location::load_location_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load location store: {error}"))?;
     let game = crate::game::load_game_store(state_dir.as_deref())
@@ -519,6 +531,8 @@ pub async fn bind(
         .map_err(|error| format!("Could not load planner store: {error}"))?;
     let contacts = crate::contacts::load_contacts_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load contacts store: {error}"))?;
+    let saves = crate::saves::load_saves_store(state_dir.as_deref(), &device.device_id.to_string())
+        .map_err(|error| format!("Could not load saves store: {error}"))?;
     let benevolence = crate::benevolence::load_benevolence_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load benevolence store: {error}"))?;
     let places = crate::places::load_places_store(state_dir.as_deref())
@@ -749,6 +763,7 @@ pub async fn bind(
         mail,
         play,
         bank,
+        phone_provider,
         split,
         location,
         game,
@@ -765,6 +780,7 @@ pub async fn bind(
         kid_reports,
         planner,
         contacts,
+        saves,
         benevolence,
         places,
         place_petitions,
@@ -1100,6 +1116,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::accounts::router(state.clone()))
         .merge(routes::bond::router(state.clone()))
         .merge(routes::bank::router(state.clone()))
+        .merge(routes::phone::router(state.clone()))
         .merge(routes::split::router(state.clone()))
         .merge(routes::location::router(state.clone()))
         .merge(routes::game::router(state.clone()))
@@ -1115,6 +1132,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::family::router(state.clone()))
         .merge(routes::planner::router(state.clone()))
         .merge(routes::contacts::router(state.clone()))
+        .merge(routes::saves::router(state.clone()))
         .merge(routes::notifications::router(state.clone()))
         .merge(routes::benevolence::router(state.clone()))
         .merge(routes::places::router(state.clone()))
@@ -1417,6 +1435,14 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/planner/lists"
             | "/api/v1/contacts"
             | "/api/v1/contacts/import"
+            | "/api/v1/saves/games"
+            | "/api/v1/saves/status"
+            | "/api/v1/saves/backups"
+            | "/api/v1/saves/restore"
+            | "/api/v1/saves/sync-now"
+            | "/api/v1/saves/multiplayer"
+            | "/api/v1/saves/multiplayer/select-pretendo"
+            | "/api/v1/saves/local-setup"
             | "/api/v1/notifications"
             | "/api/v1/forge/repos"
             | "/api/v1/wall"
@@ -1558,6 +1584,11 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/versions"
             | "/api/v1/bank"
             | "/api/v1/bank/accrual"
+            | "/api/v1/bank/info"
+            | "/api/v1/bank/address"
+            | "/api/v1/accounts/phone"
+            | "/api/v1/accounts/phone/confirm"
+            | "/api/v1/accounts/phone/remove"
             | "/api/v1/split"
             | "/api/v1/split/table"
             | "/api/v1/split/ledger"
@@ -2198,6 +2229,11 @@ mod tests {
                 &crate::config::CoreConfig::default(),
             )
             .expect("test bank store"),
+            phone_provider: std::sync::Arc::new(crate::phone::LabPhoneProvider::new(
+                std::env::temp_dir().join(format!(
+                    "macksie-phone-lab-outbox-test-{suffix}.jsonl"
+                )),
+            )),
             split: crate::split::load_split_store(Some(
                 std::env::temp_dir()
                     .join(format!("macksie-split-test-{suffix}"))
@@ -2278,6 +2314,15 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-contacts-test-{suffix}.json")),
             )
             .expect("test contacts store"),
+            saves: {
+                let store = crate::saves::SavesStore::load_from_path(
+                    std::env::temp_dir().join(format!("macksie-saves-test-{suffix}.json")),
+                    "test-device",
+                )
+                .expect("test saves store");
+                store.set_cemu_data_dir_override(None);
+                store
+            },
             benevolence: crate::benevolence::BenevolenceStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-benevolence-test-{suffix}.json")),
                 std::env::temp_dir()
@@ -3285,7 +3330,7 @@ mod tests {
         for host in [
             "macksie.example",
             "macksie.example:7331",
-            "192.0.2.17:7331",
+            "192.168.1.10:7331",
             "0.0.0.0:7331",
             "localhost.example:7331",
             "",
@@ -5273,6 +5318,416 @@ mod tests {
         let shares_after: serde_json::Value =
             shares_after.json().await.expect("shares after JSON");
         assert_eq!(shares_after["shares"].as_array().map(Vec::len), Some(0));
+
+        handle.abort();
+    }
+
+    /// Run #14, Lane B — the Bank roads, end to end over HTTP:
+    /// the public info read starts at nulls, a non-owner set is
+    /// refused, the owner's set lands and reads back with its
+    /// `bitcoin:` URI, junk is refused in plain words, an empty
+    /// set clears back to nulls, and the tip object rides the
+    /// Forge, Ivy, Harp, and Herald payloads from the same one
+    /// value.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn run14_bank_info_set_clear_and_tips() {
+        let state = test_state();
+        let (address, handle) = spawn_node(state.clone()).await;
+        let http = reqwest::Client::new();
+
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        let activate = |name: &str| -> String {
+            state.accounts.seed_account(name, now).expect("seed account");
+            let code = state.accounts.issue_code(name, now).expect("issue code");
+            let ticket = state
+                .accounts
+                .begin_activation(name, &code, now)
+                .expect("begin activation");
+            state
+                .accounts
+                .complete_activation(
+                    &ticket,
+                    "a long and winding passphrase",
+                    &format!("{name}@example.com"),
+                    DEVICE_SPKI,
+                    None,
+                    now,
+                )
+                .expect("complete activation")
+                .access_token
+        };
+        let owner = activate("bankowner");
+        state
+            .accounts
+            .mark_founding("bankowner", now)
+            .expect("mark founding");
+        let member = activate("bankmember");
+
+        // Unset: the public read answers nulls, no fake address.
+        let info = http
+            .get(format!("{address}/api/v1/bank/info"))
+            .send()
+            .await
+            .expect("info read");
+        assert_eq!(info.status(), StatusCode::OK);
+        let info: serde_json::Value = info.json().await.expect("info JSON");
+        assert_eq!(info["address"], serde_json::Value::Null);
+        assert_eq!(info["uri"], serde_json::Value::Null);
+
+        // A non-owner set attempt is refused.
+        let refused = http
+            .post(format!("{address}/api/v1/bank/address"))
+            .bearer_auth(member.clone())
+            .json(&serde_json::json!({"address": "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}))
+            .send()
+            .await
+            .expect("non-owner set");
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+
+        // Junk is refused in plain words.
+        let junk = http
+            .post(format!("{address}/api/v1/bank/address"))
+            .bearer_auth(owner.clone())
+            .json(&serde_json::json!({"address": "not a bitcoin address"}))
+            .send()
+            .await
+            .expect("junk set");
+        assert_eq!(junk.status(), StatusCode::BAD_REQUEST);
+        let junk: serde_json::Value = junk.json().await.expect("junk JSON");
+        let junk_words = format!("{junk}");
+        assert!(
+            junk_words.contains("does not look like a Bitcoin address"),
+            "junk refusal should be plain words, got: {junk_words}"
+        );
+
+        // The owner's set lands — a clearly-marked TEST address
+        // (the well-known all-zeros-hash SegWit example).
+        const TEST_ADDRESS: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+        let set = http
+            .post(format!("{address}/api/v1/bank/address"))
+            .bearer_auth(owner.clone())
+            .json(&serde_json::json!({"address": TEST_ADDRESS}))
+            .send()
+            .await
+            .expect("owner set");
+        assert_eq!(set.status(), StatusCode::OK);
+        let set: serde_json::Value = set.json().await.expect("set JSON");
+        assert_eq!(set["address"], TEST_ADDRESS);
+        assert_eq!(set["uri"], format!("bitcoin:{TEST_ADDRESS}"));
+
+        // The public read now returns it, with the URI.
+        let info = http
+            .get(format!("{address}/api/v1/bank/info"))
+            .send()
+            .await
+            .expect("info read after set");
+        let info: serde_json::Value = info.json().await.expect("info JSON after set");
+        assert_eq!(info["address"], TEST_ADDRESS);
+        assert_eq!(info["uri"], format!("bitcoin:{TEST_ADDRESS}"));
+
+        // The tip object rides the module payloads, same value.
+        let forge = http
+            .get(format!("{address}/api/v1/forge/repos"))
+            .bearer_auth(member.clone())
+            .send()
+            .await
+            .expect("forge list");
+        let forge: serde_json::Value = forge.json().await.expect("forge JSON");
+        assert_eq!(forge["tip"]["bitcoin_address"], TEST_ADDRESS);
+        assert_eq!(forge["tip"]["bitcoin_uri"], format!("bitcoin:{TEST_ADDRESS}"));
+
+        let ivy = http
+            .get(format!("{address}/api/v1/ivy/feed/latest"))
+            .bearer_auth(member.clone())
+            .send()
+            .await
+            .expect("ivy feed");
+        let ivy: serde_json::Value = ivy.json().await.expect("ivy JSON");
+        assert_eq!(ivy["tip"]["bitcoin_address"], TEST_ADDRESS);
+
+        // The queue road sits behind the dashboard bearer (it
+        // is the node's own face, not a member-session road).
+        let node_token = state.auth.token().as_str().to_string();
+        let harp = http
+            .get(format!("{address}/api/v1/harp/queue"))
+            .bearer_auth(node_token)
+            .send()
+            .await
+            .expect("harp queue");
+        let harp: serde_json::Value = harp.json().await.expect("harp JSON");
+        assert_eq!(harp["tip"]["bitcoin_address"], TEST_ADDRESS, "harp payload: {harp}");
+
+        let herald = http
+            .get(format!("{address}/api/v1/herald/publications"))
+            .bearer_auth(state.auth.token().as_str().to_string())
+            .send()
+            .await
+            .expect("herald list");
+        let herald: serde_json::Value = herald.json().await.expect("herald JSON");
+        assert_eq!(herald["tip"]["bitcoin_address"], TEST_ADDRESS);
+        assert!(herald["publications"].is_array());
+
+        // Clearing (empty string) returns everything to nulls.
+        let cleared = http
+            .post(format!("{address}/api/v1/bank/address"))
+            .bearer_auth(owner.clone())
+            .json(&serde_json::json!({"address": ""}))
+            .send()
+            .await
+            .expect("clear");
+        assert_eq!(cleared.status(), StatusCode::OK);
+        let info = http
+            .get(format!("{address}/api/v1/bank/info"))
+            .send()
+            .await
+            .expect("info read after clear");
+        let info: serde_json::Value = info.json().await.expect("info JSON after clear");
+        assert_eq!(info["address"], serde_json::Value::Null);
+        assert_eq!(info["uri"], serde_json::Value::Null);
+        let forge = http
+            .get(format!("{address}/api/v1/forge/repos"))
+            .bearer_auth(member.clone())
+            .send()
+            .await
+            .expect("forge list after clear");
+        let forge: serde_json::Value = forge.json().await.expect("forge JSON after clear");
+        assert_eq!(forge["tip"]["bitcoin_address"], serde_json::Value::Null);
+        assert_eq!(forge["tip"]["bitcoin_uri"], serde_json::Value::Null);
+
+        handle.abort();
+    }
+
+    /// Run #14, Lane B — the phone flow, end to end over HTTP
+    /// against the LAB provider (test_state carries one): add
+    /// starts pending, the deterministic lab code verifies,
+    /// wrong codes are refused in plain words and capped, the
+    /// troll gate refuses a demoted account, remove returns to
+    /// none — and the full number never appears in another
+    /// member's payloads or in Talk's list.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn run14_phone_flow_lab_end_to_end() {
+        let state = test_state();
+        let (address, handle) = spawn_node(state.clone()).await;
+        let http = reqwest::Client::new();
+
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        let activate = |name: &str| -> String {
+            state.accounts.seed_account(name, now).expect("seed account");
+            let code = state.accounts.issue_code(name, now).expect("issue code");
+            let ticket = state
+                .accounts
+                .begin_activation(name, &code, now)
+                .expect("begin activation");
+            state
+                .accounts
+                .complete_activation(
+                    &ticket,
+                    "a long and winding passphrase",
+                    &format!("{name}@example.com"),
+                    DEVICE_SPKI,
+                    None,
+                    now,
+                )
+                .expect("complete activation")
+                .access_token
+        };
+        let alice = activate("phonealice");
+        let bob = activate("phonebob");
+        const NUMBER: &str = "+1 555 123 4567";
+        const NUMBER_CLEAN: &str = "+15551234567";
+
+        // No number yet.
+        let before = http
+            .get(format!("{address}/api/v1/accounts/phone"))
+            .bearer_auth(alice.clone())
+            .send()
+            .await
+            .expect("phone before");
+        let before: serde_json::Value = before.json().await.expect("phone before JSON");
+        assert_eq!(before["state"], "none");
+        assert_eq!(before["number"], serde_json::Value::Null);
+        assert_eq!(before["provider_on"], true);
+
+        // A malformed number is refused in plain words.
+        let bad = http
+            .post(format!("{address}/api/v1/accounts/phone"))
+            .bearer_auth(alice.clone())
+            .json(&serde_json::json!({"number": "123"}))
+            .send()
+            .await
+            .expect("bad number");
+        assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+
+        // Add: pending, last4 only beyond the owner's own read.
+        let added = http
+            .post(format!("{address}/api/v1/accounts/phone"))
+            .bearer_auth(alice.clone())
+            .json(&serde_json::json!({"number": NUMBER}))
+            .send()
+            .await
+            .expect("add number");
+        assert_eq!(added.status(), StatusCode::OK);
+        let added: serde_json::Value = added.json().await.expect("add JSON");
+        assert_eq!(added["state"], "pending");
+        assert_eq!(added["last4"], "4567");
+        assert_eq!(added["number"], NUMBER_CLEAN);
+
+        // The lab code is deterministic: the same function the
+        // provider used is the one the test answers with.
+        let lab_code = crate::phone::LabPhoneProvider::code_for(NUMBER_CLEAN);
+        let wrong_code = if lab_code == "000000" { "111111" } else { "000000" };
+
+        // A wrong code is refused in plain words.
+        let wrong = http
+            .post(format!("{address}/api/v1/accounts/phone/confirm"))
+            .bearer_auth(alice.clone())
+            .json(&serde_json::json!({"code": wrong_code}))
+            .send()
+            .await
+            .expect("wrong code");
+        assert_eq!(wrong.status(), StatusCode::BAD_REQUEST);
+        let wrong: serde_json::Value = wrong.json().await.expect("wrong JSON");
+        assert!(format!("{wrong}").contains("does not match"));
+
+        // The right code verifies.
+        let confirmed = http
+            .post(format!("{address}/api/v1/accounts/phone/confirm"))
+            .bearer_auth(alice.clone())
+            .json(&serde_json::json!({"code": lab_code}))
+            .send()
+            .await
+            .expect("confirm");
+        assert_eq!(confirmed.status(), StatusCode::OK);
+        let confirmed: serde_json::Value = confirmed.json().await.expect("confirm JSON");
+        assert_eq!(confirmed["state"], "verified");
+        assert_eq!(confirmed["number"], NUMBER_CLEAN);
+
+        // Talk's list carries Alice's standing — state + last4,
+        // never the full number.
+        let talk = http
+            .get(format!("{address}/api/v1/talk"))
+            .bearer_auth(alice.clone())
+            .send()
+            .await
+            .expect("talk list");
+        let talk_text = talk.text().await.expect("talk text");
+        assert!(talk_text.contains("\"state\":\"verified\""), "talk phone: {talk_text}");
+        assert!(talk_text.contains("\"last4\":\"4567\""), "talk phone: {talk_text}");
+        assert!(
+            !talk_text.contains("5551234567"),
+            "the full number must never ride Talk's payload: {talk_text}"
+        );
+
+        // Bob's payloads never carry Alice's number: not his
+        // Talk list, not his family view, not his own phone read.
+        for (url, token) in [
+            (format!("{address}/api/v1/talk"), bob.clone()),
+            (format!("{address}/api/v1/accounts/family"), bob.clone()),
+            (format!("{address}/api/v1/accounts/phone"), bob.clone()),
+        ] {
+            let response = http
+                .get(&url)
+                .bearer_auth(token)
+                .send()
+                .await
+                .expect("bob read");
+            let text = response.text().await.expect("bob text");
+            assert!(
+                !text.contains("5551234567"),
+                "the full number leaked into {url}: {text}"
+            );
+        }
+
+        // The troll gate: a demoted account (the house's troll
+        // state for an account) is refused at the add road.
+        state
+            .accounts
+            .set_demotion("phonebob", 41, 40, now)
+            .expect("demote bob");
+        let troll = http
+            .post(format!("{address}/api/v1/accounts/phone"))
+            .bearer_auth(bob.clone())
+            .json(&serde_json::json!({"number": "+1 555 999 0000"}))
+            .send()
+            .await
+            .expect("troll add");
+        assert_eq!(troll.status(), StatusCode::FORBIDDEN);
+        let troll: serde_json::Value = troll.json().await.expect("troll JSON");
+        assert!(format!("{troll}").contains("Trolls cannot add a phone number"));
+
+        // Remove: back to none.
+        let removed = http
+            .post(format!("{address}/api/v1/accounts/phone/remove"))
+            .bearer_auth(alice.clone())
+            .json(&serde_json::json!({}))
+            .send()
+            .await
+            .expect("remove");
+        assert_eq!(removed.status(), StatusCode::OK);
+        let removed: serde_json::Value = removed.json().await.expect("remove JSON");
+        assert_eq!(removed["state"], "none");
+        assert_eq!(removed["number"], serde_json::Value::Null);
+
+        handle.abort();
+    }
+
+    /// Run #14, Lane B — the shipped default is honest: with
+    /// the unconfigured provider in the seat, the add road
+    /// refuses in plain words and stores nothing.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn run14_phone_unconfigured_provider_refuses_honestly() {
+        let mut state = test_state();
+        // Swap the lab provider for the shipped default slot.
+        Arc::get_mut(&mut state)
+            .expect("fresh state")
+            .phone_provider = std::sync::Arc::new(crate::phone::UnconfiguredPhoneProvider);
+        let (address, handle) = spawn_node(state.clone()).await;
+        let http = reqwest::Client::new();
+
+        const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+        let now = crate::accounts::now_seconds();
+        state.accounts.seed_account("phonecarol", now).expect("seed");
+        let code = state.accounts.issue_code("phonecarol", now).expect("code");
+        let ticket = state
+            .accounts
+            .begin_activation("phonecarol", &code, now)
+            .expect("begin");
+        let carol = state
+            .accounts
+            .complete_activation(
+                &ticket,
+                "a long and winding passphrase",
+                "phonecarol@example.com",
+                DEVICE_SPKI,
+                None,
+                now,
+            )
+            .expect("complete")
+            .access_token;
+
+        let refused = http
+            .post(format!("{address}/api/v1/accounts/phone"))
+            .bearer_auth(carol.clone())
+            .json(&serde_json::json!({"number": "+1 555 123 4567"}))
+            .send()
+            .await
+            .expect("unconfigured add");
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let refused: serde_json::Value = refused.json().await.expect("refusal JSON");
+        assert!(format!("{refused}").contains("not switched on yet"));
+
+        // Nothing was stored: the standing is still none.
+        let after = http
+            .get(format!("{address}/api/v1/accounts/phone"))
+            .bearer_auth(carol.clone())
+            .send()
+            .await
+            .expect("phone after");
+        let after: serde_json::Value = after.json().await.expect("after JSON");
+        assert_eq!(after["state"], "none");
+        assert_eq!(after["provider_on"], false);
 
         handle.abort();
     }

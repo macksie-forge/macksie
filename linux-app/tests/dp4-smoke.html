@@ -47,7 +47,7 @@ const FIXTURE = {
       { id: "pcgames/Kingdom Clash.sh", system: "pcgames", title: "Kingdom Clash", state: "ready", has_media: false },
     ]},
   },
-  kartNote: "game=Kingdom Kart\nmode=night\nnight=night-fixture\nhost=192.0.2.16\ntailnet=192.0.2.15\nport=2760\npassword=" + FIXTURE_WORD + "\nstarted=2026-11-30T04:00:00-06:00\n",
+  kartNote: "game=Kingdom Kart\nmode=night\nnight=night-fixture\nhost=192.0.2.10\ntailnet=100.64.0.10\nport=2760\npassword=" + FIXTURE_WORD + "\nstarted=2026-11-30T04:00:00-06:00\n",
   board: {
     version: 1,
     tracks: { butterfly_circuit: { display: "Butterfly Circuit", races: [
@@ -63,7 +63,7 @@ const FIXTURE = {
       winner: "maxwell" } ],
     processed: ["fixturehash"],
   },
-  arenaNote: "game=Kingdom Clash\nmode=session\nhost=192.0.2.16\ntailnet=192.0.2.15\nport=26000\nmap=butterfly_court (The Butterfly Court)\nstarted=2026-11-30T04:00:00-06:00\n",
+  arenaNote: "game=Kingdom Clash\nmode=session\nhost=192.0.2.10\ntailnet=100.64.0.10\nport=26000\nmap=butterfly_court (The Butterfly Court)\nstarted=2026-11-30T04:00:00-06:00\n",
   arenaBoard: {
     matches: [ { gametype: "dm", map: "butterfly_court", runtime: 376, players: [
       { name: "Hollow", team: "-1", playtime: 370, frags: 1, kills: 1, deaths: 1 },
@@ -121,7 +121,7 @@ async function main() {
   await sleep(400);
   const facts = doc.getElementById("arena-facts").textContent.replace(/\s+/g, " ");
   log(`Clash page facts: ${facts.slice(0, 130)}`);
-  if (!facts.includes("192.0.2.16:26000")) return fail("Clash session facts missing the host address");
+  if (!facts.includes("192.0.2.10:26000")) return fail("Clash session facts missing the host address");
   if (!facts.includes("Butterfly Court")) return fail("Clash session facts missing the map");
   if (facts.toLowerCase().includes("session word") && facts.includes("Session word")) return fail("Clash facts invented a session word");
   const arenaBoard = doc.getElementById("arena-board").textContent.replace(/\s+/g, " ");
@@ -150,8 +150,8 @@ async function main() {
   const serving = doc.getElementById("night-kart").textContent.replace(/\s+/g, " ")
     + " " + doc.getElementById("night-arena").textContent.replace(/\s+/g, " ");
   log(`Game Night serving: ${serving.slice(0, 170)}`);
-  if (!serving.includes("192.0.2.16:2760") || !serving.includes(FIXTURE_WORD)) return fail("Game Night: Kart serving facts missing");
-  if (!serving.includes("192.0.2.16:26000")) return fail("Game Night: Clash serving facts missing");
+  if (!serving.includes("192.0.2.10:2760") || !serving.includes(FIXTURE_WORD)) return fail("Game Night: Kart serving facts missing");
+  if (!serving.includes("192.0.2.10:26000")) return fail("Game Night: Clash serving facts missing");
   if (!doc.getElementById("kart-board").textContent.includes("maxwell")) return fail("Game Night: Kart board missing");
   if (!doc.getElementById("arena-board").textContent.includes("Cressida")) return fail("Game Night: Clash board missing");
   if (!doc.getElementById("night-refresh") || !doc.getElementById("night-end")) return fail("Game Night acts missing");

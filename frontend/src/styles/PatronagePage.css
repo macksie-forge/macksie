@@ -1,12 +1,12 @@
-.patronage-page { max-width: 1000px; margin: auto; padding: clamp(18px, 4vw, 48px); color: var(--m-text, #F7F5FF); }
+.patronage-page { max-width: 1000px; margin: auto; padding: clamp(18px, 4vw, 48px); color: var(--m-text, #1D2521); }
 .patronage-page header, .patronage-page section { margin-bottom: 28px; }
-.patronage-page header > span, .patronage-page small { color: #68D477; font-size: .7rem; }
+.patronage-page header > span, .patronage-page small { color: #1E7B34; font-size: .7rem; }
 .patronage-page h1 { font-size: clamp(2rem, 5vw, 4rem); margin: 10px 0; }
 .patronage-page p { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.patronage-page article { border: 1px solid #1F2740; padding: 24px; margin: 18px 0; background: #0E1220; }
+.patronage-page article { border: 1px solid #FFFFFF; padding: 24px; margin: 18px 0; background: #FAFAF7; }
 .patronage-page form, .patronage-page label { display: grid; gap: 8px; }
 .patronage-page form { gap: 15px; margin: 16px 0; }
-.patronage-page input, .patronage-page textarea { color: inherit; background: #0E1220; border: 1px solid #1F2740; padding: 12px; font: inherit; min-width: 0; }
+.patronage-page input, .patronage-page textarea { color: inherit; background: #FAFAF7; border: 1px solid #FFFFFF; padding: 12px; font: inherit; min-width: 0; }
 .patronage-page textarea { min-height: 100px; resize: vertical; }
-.patronage-page button { padding: 10px 15px; margin: 4px; color: #0E1220; background: #68D477; border: 0; cursor: pointer; }
+.patronage-page button { padding: 10px 15px; margin: 4px; color: #FAFAF7; background: #1E7B34; border: 0; cursor: pointer; }
 .patronage-page button:disabled { opacity: .5; cursor: wait; }

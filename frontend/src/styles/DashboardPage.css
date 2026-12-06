@@ -2,7 +2,6 @@
   min-height: 100vh;
   color: var(--paper);
   background:
-    radial-gradient(circle at 85% 12%, rgba(183, 156, 255, 0.06), transparent 40%),
     var(--ink);
   font-family: var(--m-sans);
 }
@@ -41,7 +40,7 @@
   color: var(--ink);
   background: var(--yellow);
   font-weight: 1000;
-  box-shadow: 5px 5px 0 rgba(183, 156, 255, 0.14);
+  box-shadow: 5px 5px 0 rgba(15, 102, 87, 0.14);
 }
 
 .dash-brand > span:last-child {
@@ -56,7 +55,7 @@
 
 .dash-brand small {
   margin-top: 3px;
-  color: #7C84A3;
+  color: #5C6862;
   font: 600 0.48rem/1 monospace;
   letter-spacing: 0.15em;
 }
@@ -88,8 +87,8 @@
 }
 
 .dash-status.error {
-  color: #F7F5FF;
-  border-color: #F7F5FF;
+  color: #1D2521;
+  border-color: #1D2521;
 }
 
 .dash-main {
@@ -151,7 +150,7 @@
 }
 
 .dash-kv dt {
-  color: #7C84A3;
+  color: #5C6862;
   font-weight: 600;
 }
 
@@ -162,14 +161,14 @@
 }
 
 .dash-empty {
-  color: #7C84A3;
+  color: #5C6862;
   font-style: italic;
   font-size: 0.85rem;
 }
 
 .dash-item {
   padding: 12px 0;
-  border-top: 1px solid rgba(183, 156, 255, 0.1);
+  border-top: 1px solid rgba(15, 102, 87, 0.1);
 }
 
 .dash-item:first-child {
@@ -184,13 +183,13 @@
 
 .dash-item-meta {
   margin-top: 4px;
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.74rem;
 }
 
 .dash-card p {
   margin: 0 0 14px;
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.84rem;
   line-height: 1.6;
 }
@@ -248,18 +247,18 @@
 
 .dash-pairing-expiry {
   margin-top: 8px;
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.78rem;
   text-align: center;
 }
 
 .dash-card .dash-error {
-  color: #F7F5FF;
+  color: #1D2521;
   font-size: 0.82rem;
 }
 
 .dash-loader {
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.84rem;
 }
 
@@ -289,7 +288,7 @@
 }
 
 .dash-file-name {
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.82rem;
 }
 
@@ -303,7 +302,7 @@
 }
 
 .dash-upload-status {
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.8rem;
 }
 
@@ -315,7 +314,7 @@
   align-items: center;
   justify-content: center;
   border-top: 1px solid var(--line);
-  color: #7C84A3;
+  color: #5C6862;
   font-size: 0.72rem;
 }
 

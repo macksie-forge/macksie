@@ -130,31 +130,74 @@ impl BankConfig {
     }
 }
 
-/// The founder-side shape check for `bank set-address`: a native
-/// SegWit address is `bc1` + the witness-version character + bech32
-/// data — 42 characters for a single-key hash, 62 for a script
-/// hash. This refuses typos and pasted seed-shaped things; it is
-/// not a checksum proof (the founder's wallet app is the authority,
+/// The founder-side shape check for the Bank's one address
+/// value (Run #14: the same value the tip lines carry). Accepts
+/// the standard shapes a wallet hands back: native SegWit
+/// (`bc1q…`, 42 or 62 bech32 characters), Taproot (`bc1p…`, 62),
+/// and legacy (`1…` / `3…`, 26-35 base58 characters). This
+/// refuses typos and pasted seed-shaped things; it is not a
+/// checksum proof (the founder's wallet app is the authority,
 /// and a wrong-but-well-shaped address would simply watch an
-/// empty pocket, loudly, at zero balance).
+/// empty pocket, loudly, at zero balance). The error words are
+/// plain on purpose: they are shown to the founder as-is.
 pub fn validate_bank_address(address: &str) -> AppResult<()> {
     const BECH32: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    const BASE58: &str = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
     let address = address.trim();
-    let Some(data) = address.strip_prefix("bc1") else {
-        return Err(
-            "bank_address must be a native SegWit address (it starts bc1q…)".to_string(),
-        );
+    let plain_refusal = || {
+        "That does not look like a Bitcoin address. Copy the receive address from your wallet app and try again.".to_string()
     };
-    if !matches!(address.len(), 42 | 62)
-        || data.is_empty()
-        || !data.chars().all(|c| BECH32.contains(c))
-    {
-        return Err(
-            "bank_address is not shaped like a bc1q… address (42 or 62 bech32 characters)"
-                .to_string(),
-        );
+    if let Some(data) = address.strip_prefix("bc1") {
+        let version_ok = data.starts_with('q') || data.starts_with('p');
+        if version_ok
+            && matches!(address.len(), 42 | 62)
+            && data.chars().all(|c| BECH32.contains(c))
+        {
+            return Ok(());
+        }
+        return Err(plain_refusal());
     }
-    Ok(())
+    if (address.starts_with('1') || address.starts_with('3'))
+        && (26..=35).contains(&address.len())
+        && address.chars().all(|c| BASE58.contains(c))
+    {
+        return Ok(());
+    }
+    Err(plain_refusal())
+}
+
+/// The `bitcoin:` URI for an address — the shape wallets and QR
+/// codes speak. Built only from an address that passed
+/// [`validate_bank_address`] on its way in.
+pub fn bitcoin_uri(address: &str) -> String {
+    format!("bitcoin:{address}")
+}
+
+/// The Bank info shape (Run #14): the one public receive
+/// address and its URI, or two nulls while no address is set.
+/// This is the contract the Bank page and the tip lines read.
+pub fn bank_info_json(address: Option<&str>) -> serde_json::Value {
+    match address {
+        Some(address) => serde_json::json!({
+            "address": address,
+            "uri": bitcoin_uri(address),
+        }),
+        None => serde_json::json!({ "address": null, "uri": null }),
+    }
+}
+
+/// The tip object the free-content modules carry (Run #14):
+/// the same single address value as [`bank_info_json`], under
+/// the tip lines' own key names. Nulls while no address is set —
+/// no fake address anywhere, ever.
+pub fn tip_json(address: Option<&str>) -> serde_json::Value {
+    match address {
+        Some(address) => serde_json::json!({
+            "bitcoin_address": address,
+            "bitcoin_uri": bitcoin_uri(address),
+        }),
+        None => serde_json::json!({ "bitcoin_address": null, "bitcoin_uri": null }),
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -443,6 +486,14 @@ struct BankData {
 pub struct BankStore {
     dir: PathBuf,
     config: BankConfig,
+    /// The standing address, live (Run #14): seeded from the
+    /// config at load, replaced in place by
+    /// [`BankStore::set_address_live`] when the node owner sets
+    /// or clears the address through the road, so the Bank info
+    /// read and every tip line light up (or go dark) at once
+    /// without a restart. The config file is rewritten in the
+    /// same act, so a restart lands on the same value.
+    live_address: Mutex<Option<String>>,
     data: Mutex<BankData>,
 }
 
@@ -474,9 +525,11 @@ pub fn load_bank_store(base_dir: Option<&Path>, config: &CoreConfig) -> AppResul
     let latches = load_ledger_file::<BankLatches>(&dir, LATCHES_FILE).unwrap_or_default();
     let last_price = cache.as_ref().and_then(|cache| cache.usd);
 
+    let live_address = bank_config.address.clone();
     Ok(BankStore {
         dir,
         config: bank_config,
+        live_address: Mutex::new(live_address),
         data: Mutex::new(BankData {
             cache,
             last_price,
@@ -515,15 +568,55 @@ fn load_ledger_file<T: serde::de::DeserializeOwned>(dir: &Path, name: &str) -> O
 
 impl BankStore {
     pub fn configured(&self) -> bool {
-        self.config.configured()
+        self.live_address.lock().expect("bank store lock").is_some()
     }
 
     pub fn poll_seconds(&self) -> u64 {
         self.config.poll_seconds
     }
 
-    pub fn address(&self) -> Option<&str> {
-        self.config.address.as_deref()
+    pub fn address(&self) -> Option<String> {
+        self.live_address.lock().expect("bank store lock").clone()
+    }
+
+    /// Set (or, with `None`, clear) the Bank's one address value
+    /// from the owner road (Run #14): validate the shape, flip
+    /// the `bank_address` field in `core.json` through the JSON
+    /// document itself (the founder CLI's idiom, so the two can
+    /// never disagree about where the value lives), then swap
+    /// the live value the reads and tip lines serve.
+    pub fn set_address_live(&self, address: Option<&str>) -> AppResult<()> {
+        let cleaned = match address {
+            Some(address) => {
+                validate_bank_address(address)?;
+                Some(address.trim().to_string())
+            }
+            None => None,
+        };
+        let config_path = self.dir.join("core.json");
+        let mut config: serde_json::Value = if config_path.exists() {
+            let text = fs::read_to_string(&config_path)
+                .map_err(|error| format!("Could not read core.json: {error}"))?;
+            serde_json::from_str(&text)
+                .map_err(|error| format!("Invalid core.json: {error}"))?
+        } else {
+            serde_json::json!({})
+        };
+        match &cleaned {
+            Some(address) => {
+                config["bank_address"] = serde_json::Value::String(address.clone());
+            }
+            None => {
+                if let Some(object) = config.as_object_mut() {
+                    object.remove("bank_address");
+                }
+            }
+        }
+        let text = serde_json::to_string_pretty(&config)
+            .map_err(|error| format!("Could not serialize core.json: {error}"))?;
+        crate::paths::write_private_file(&config_path, format!("{text}\n"))?;
+        *self.live_address.lock().expect("bank store lock") = cleaned;
+        Ok(())
     }
 
     /// One poll of the chain, at the caller's clock. The whole of
@@ -533,7 +626,7 @@ impl BankStore {
     /// outcomes, not errors — this function only errs on nothing,
     /// because an eye that can fail its caller is a wall.
     pub async fn poll_once(&self, http: &reqwest::Client, now: u64) -> PollReport {
-        let Some(address) = self.config.address.clone() else {
+        let Some(address) = self.address() else {
             return PollReport {
                 outcome: PollOutcome::Unconfigured,
                 newly_latched: Vec::new(),
@@ -681,7 +774,7 @@ impl BankStore {
     /// website's unlit stone; a configured-but-never-read one
     /// carries no figure fields at all — no zero, no estimate.
     pub fn view(&self, now: u64) -> serde_json::Value {
-        let Some(address) = &self.config.address else {
+        let Some(address) = &self.address() else {
             return serde_json::json!({ "ok": true, "configured": false });
         };
         let data = self.data.lock().expect("bank store lock");
@@ -897,7 +990,7 @@ pub fn bank_status(base_dir: Option<&Path>) -> AppResult<BankStatus> {
     let rows = store.accrual_rows();
     Ok(BankStatus {
         configured: store.configured(),
-        address: store.address().map(str::to_string),
+        address: store.address(),
         cache: store.cache(),
         accrual_rows: rows.len(),
         accrual_tail: rows.into_iter().rev().take(7).collect(),
@@ -1399,8 +1492,47 @@ mod tests {
         assert!(validate_bank_address(&script_hash).is_ok());
         assert!(validate_bank_address("hello").is_err());
         assert!(validate_bank_address("bc1qbxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh").is_err(), "'b' is not bech32");
-        assert!(validate_bank_address("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa").is_err(), "a legacy address is not the Bank's shape");
+        // Run #14: the one address value also feeds the tip
+        // lines, and the founder's wallet may hand back any
+        // standard shape — Taproot and legacy stand beside
+        // SegWit now.
+        let taproot = format!("bc1p{}", "q".repeat(58));
+        assert_eq!(taproot.len(), 62);
+        assert!(validate_bank_address(&taproot).is_ok());
+        assert!(validate_bank_address("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa").is_ok(), "a legacy address is a standard shape");
+        assert!(validate_bank_address("3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy").is_ok(), "a script-hash legacy address is a standard shape");
+        assert!(validate_bank_address("1A1zP1").is_err(), "too short to be a legacy address");
+        assert!(validate_bank_address("bc1q").is_err(), "too short to be a SegWit address");
         assert!(validate_bank_address("").is_err());
+    }
+
+    #[test]
+    fn set_address_live_swaps_the_standing_value_and_persists_it() {
+        let dir = tempdir().expect("tempdir");
+        let config = crate::config::CoreConfig::default();
+        let store = load_bank_store(Some(dir.path()), &config).expect("bank store");
+        assert_eq!(store.address(), None);
+        assert_eq!(bank_info_json(store.address().as_deref())["address"], serde_json::Value::Null);
+        store.set_address_live(Some(ADDR)).expect("set live");
+        assert_eq!(store.address().as_deref(), Some(ADDR));
+        let info = bank_info_json(store.address().as_deref());
+        assert_eq!(info["address"], ADDR);
+        assert_eq!(info["uri"], format!("bitcoin:{ADDR}"));
+        let tip = tip_json(store.address().as_deref());
+        assert_eq!(tip["bitcoin_address"], ADDR);
+        // Junk never lands.
+        assert!(store.set_address_live(Some("junk")).is_err());
+        assert_eq!(store.address().as_deref(), Some(ADDR));
+        // The value persisted to core.json: a fresh store sees it.
+        let config = crate::config::load_core_config(Some(dir.path())).expect("load config");
+        assert_eq!(config.bank_address.as_deref(), Some(ADDR));
+        let store = load_bank_store(Some(dir.path()), &config).expect("bank store again");
+        assert_eq!(store.address().as_deref(), Some(ADDR));
+        // Clearing returns to nulls, in the store and on disk.
+        store.set_address_live(None).expect("clear live");
+        assert_eq!(store.address(), None);
+        let config = crate::config::load_core_config(Some(dir.path())).expect("load config");
+        assert_eq!(config.bank_address, None);
     }
 
     #[test]

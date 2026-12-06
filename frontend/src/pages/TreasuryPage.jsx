@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiCopy, FiLock, FiPlus, FiZap } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
+import { fetchBank } from "../api/bank";
+import { svgPath } from "../api/qr";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/TreasuryPage.css";
@@ -39,6 +41,20 @@ export default function TreasuryPage() {
   const [composing, setComposing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [bank, setBank] = useState(undefined);
+
+  useEffect(() => {
+    let live = true;
+    fetchBank().then((view) => { if (live) setBank(view); }).catch(() => { if (live) setBank(null); });
+    return () => { live = false; };
+  }, []);
+
+  const bankQr = bank && bank.state === "set" ? svgPath(bank.uri) : null;
+
+  async function copyAddress() {
+    try { await navigator.clipboard.writeText(bank.address); setNotice({ kind: "ok", text: "Copied. The address is on your clipboard." }); }
+    catch { setNotice({ kind: "error", text: "Clipboard access is unavailable. Select and copy the address manually." }); }
+  }
 
   const refresh = useCallback(async () => {
     try { setBlocks(await coreRequest("/api/v1/treasury/blocks")); }
@@ -76,6 +92,17 @@ export default function TreasuryPage() {
     <header className="treasury-heading"><div><span>VALUE TERMS · CREATOR CONTROL</span><h1>Treasury</h1><p>Write signed creator terms and collaborator splits for work across Macksie.</p></div><FiZap aria-hidden="true"/></header>
     <section className="treasury-honesty"><FiLock/><p><strong>This Treasury slice records terms only.</strong> It does not connect to a wallet, request or verify payments, unlock content, or hold funds. Each manifest is signed by this Core’s device key; identity-to-key certification remains a separate step.</p></section>
     {notice && <div className={`treasury-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
+    <section className="treasury-bank" aria-label="The Bank — Bitcoin tips">
+      <header className="treasury-section-heading"><div><span>THE BANK</span><h2>Bitcoin tips</h2></div></header>
+      {bank === undefined ? <p>Loading…</p> : bank === null ? <p>The Bank could not be read from this Core. Reconnect and try again.</p> : <>
+        <p>{bank.intro}</p>
+        {bank.state === "empty" ? <p>{bank.words}</p> : <>
+          <p>{bank.words}</p>
+          <div className="bank-address-row"><code className="bank-address">{bank.address}</code><button type="button" onClick={copyAddress}><FiCopy/>Copy the address</button></div>
+          {bankQr && <svg className="bank-qr" viewBox={`0 0 ${bankQr.size + 8} ${bankQr.size + 8}`} role="img" aria-label={`QR code for the Bitcoin address ${bank.address}`}><rect width={bankQr.size + 8} height={bankQr.size + 8} fill="#FFFFFF"/><g transform="translate(4 4)"><path d={bankQr.path} fill="#1D2521"/></g></svg>}
+        </>}
+      </>}
+    </section>
     <header className="treasury-section-heading"><div><span>YOUR CREATOR MANIFESTS</span><h2>Value blocks</h2></div><div><button className="treasury-export" disabled={!blocks?.length} onClick={() => downloadBlocks(blocks)}>Export JSON</button><button onClick={() => { setDraft(EMPTY); setComposing(value => !value); }}><FiPlus/>{composing ? "Cancel" : "New terms"}</button></div></header>
     {composing && <form className="treasury-editor" onSubmit={save}>
       <label>Content ID<input required maxLength={256} value={draft.content_id} onChange={event => setDraft({ ...draft, content_id: event.target.value })} placeholder="vault/<file-id>, harp:track:…, plaza:post:…"/><small>A stable identifier for the work these terms describe.</small></label>

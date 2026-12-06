@@ -2,7 +2,7 @@
 
 **Prepared by:** Qwen (coordinating AI) on 2026-08-01
 **For:** ChatGPT, to review the codebase and produce a finish-line engineering plan
-**Repo root:** `/home/maxwell/macksie`
+**Repo root:** `/home/member/macksie`
 **Creator:** Maxwell McPherson (maxwell@macksie.com, maxwell.macksie.com)
 
 ---
@@ -51,7 +51,7 @@ Treat her codebase as a separate product that may one day integrate.
 - **Ports:**
   - `127.0.0.1:7331` — local API (bearer-token auth)
   - `0.0.0.0:7332` — LAN listener (TLS, Ed25519-signed federation/pairing)
-  - `192.0.2.11:7332` — public via Tailscale
+  - `100.69.126.85:7332` — public via Tailscale
 - **Config:** `~/.config/macksie/core.json`
 - **State dir:** `~/.config/macksie/` (0700, all JSON files 0600)
   - `identity.json`, `keys.json`, `device.json`, `core.json`
@@ -501,7 +501,7 @@ layouts, and overall aesthetic.
     `megadesk-restic/`, ~40GB used, 830GB free
   - `sdc1` `/mnt/STORAGE` — 2.7TB HDD ext4. Media, games, music, docs,
     Macksie concept art, screen recordings. ~1.1TB used, 1.5TB free
-- **Network:** Tailscale (192.0.2.11), LAN, KDE Connect, Avahi/mDNS
+- **Network:** Tailscale (100.69.126.85), LAN, KDE Connect, Avahi/mDNS
   (`megadesk.local`)
 - **VMs** (libvirt/QEMU system-level):
   - `macksie-scarlett-test` — Debian 12, 1.5GB RAM (Scarlett's node)
@@ -542,7 +542,7 @@ publish them someday. Key docs:
 ### Full filesystem map
 
 ```
-/home/maxwell/
+/home/member/
 ├── AGENTS.md                          AI persistent memory
 ├── MACKSIE_BRIEFING_FOR_CLAUDE.md     Older Claude briefing
 ├── MACKSIE_PROJECT_REVIEW.md          Project review notes

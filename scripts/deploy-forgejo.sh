@@ -2,7 +2,7 @@
 set -euo pipefail
 
 server="${MACKSIE_SERVER:-macksie-server}"
-remote_dir="/home/maxwell/docker/macksie-forgejo"
+remote_dir="/home/member/docker/macksie-forgejo"
 source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/deploy/forgejo"
 
 ssh "$server" "

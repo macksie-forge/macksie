@@ -267,7 +267,7 @@ test("syncthing view: unreachable says so with no borrowed numbers; reachable ca
     my_id: "DEV-1",
     version: "v2.1.7",
     folders: [{ id: "pics", label: "Pictures", state: "idle", need_files: 0, need_bytes: 0, global_bytes: 10, local_bytes: 10, errors: 0, pull_errors: 0 }],
-    connections: [{ device_id: "DEV-2", connected: true, address: "192.0.2.18:22000", type: "tcp-client" }],
+    connections: [{ device_id: "DEV-2", connected: true, address: "192.168.1.239:22000", type: "tcp-client" }],
     errors: [],
   });
   assert.equal(up.folders[0].label, "Pictures");
@@ -275,8 +275,8 @@ test("syncthing view: unreachable says so with no borrowed numbers; reachable ca
 });
 
 test("mesh peers: the Core's list passes through with nothing added", () => {
-  const peers = Faces.meshPeersView([{ device_id: "peer-1", address: "http://192.0.2.17:7331", last_seen_unix: 42 }]);
-  assert.deepEqual(peers, [{ deviceId: "peer-1", address: "http://192.0.2.17:7331", lastSeen: 42 }]);
+  const peers = Faces.meshPeersView([{ device_id: "peer-1", address: "http://192.168.1.10:7331", last_seen_unix: 42 }]);
+  assert.deepEqual(peers, [{ deviceId: "peer-1", address: "http://192.168.1.10:7331", lastSeen: 42 }]);
   assert.deepEqual(Faces.meshPeersView(null), []);
 });
 

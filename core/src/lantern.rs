@@ -551,7 +551,7 @@ mod tests {
             "http://127.0.0.1:7331/api/v1/health",
             "http://localhost:7331/",
             "http://knight.macksie.local/",
-            "http://192.0.2.18/",
+            "http://192.168.1.239/",
             "http://10.0.0.5/",
             "http://[::1]/",
         ] {
@@ -585,7 +585,7 @@ mod tests {
     fn the_lab_loopback_allowance_opens_loopback_only() {
         assert!(check_proxy_target(&url("http://127.0.0.1:49152/public"), true).is_ok());
         // The allowance never widens to the private LAN.
-        assert!(check_proxy_target(&url("http://192.0.2.18/"), true).is_err());
+        assert!(check_proxy_target(&url("http://192.168.1.239/"), true).is_err());
         assert!(check_proxy_target(&url("http://localhost:49152/"), true).is_err());
     }
 
@@ -607,7 +607,7 @@ mod tests {
             "10.255.255.1",
             "172.16.0.9",
             "172.31.255.254",
-            "192.0.2.18",
+            "192.168.1.239",
             "169.254.1.1",
             "224.0.0.1",
             "239.1.2.3",

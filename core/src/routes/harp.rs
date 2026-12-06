@@ -885,6 +885,10 @@ struct QueueView {
     track_ids: Vec<String>,
     tracks: Vec<SignedTrack>,
     unresolved_track_ids: Vec<String>,
+    /// The tip line (Run #14): the Bank's one address value,
+    /// or nulls while none is set. `resolve_queue` fills nulls;
+    /// the queue road replaces them with the standing value.
+    tip: serde_json::Value,
 }
 
 /// Every signed track this Core holds. Read-only and unsigned: reaching the
@@ -941,11 +945,9 @@ async fn get_queue(State(state): State<Arc<AppState>>) -> ApiResult<QueueView> {
         .list_tracks()
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
 
-    Ok(Json(resolve_queue(
-        queue.owner_identity,
-        queue.track_ids,
-        catalog,
-    )))
+    let mut view = resolve_queue(queue.owner_identity, queue.track_ids, catalog);
+    view.tip = crate::bank::tip_json(state.bank.address().as_deref());
+    Ok(Json(view))
 }
 
 /// Appends a track to this identity's queue. A track id that does not exist
@@ -1003,6 +1005,7 @@ fn resolve_queue(
         track_ids,
         tracks,
         unresolved_track_ids,
+        tip: crate::bank::tip_json(None),
     }
 }
 

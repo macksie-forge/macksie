@@ -424,10 +424,13 @@ async fn delete_ivy_video(
 
 // ---- The feeds ----
 
-fn feed_json(page: crate::ivy::FeedPage) -> Value {
+fn feed_json(page: crate::ivy::FeedPage, tip: Value) -> Value {
     json!({
         "items": page.items,
         "next_cursor": page.next_cursor,
+        // The tip line (Run #14): the Bank's one address value,
+        // or nulls while none is set.
+        "tip": tip,
     })
 }
 
@@ -446,7 +449,7 @@ async fn feed_latest(
     state
         .ivy
         .feed_latest(query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), see_adult)
-        .map(|page| Json(feed_json(page)))
+        .map(|page| Json(feed_json(page, crate::bank::tip_json(state.bank.address().as_deref()))))
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
@@ -457,7 +460,7 @@ async fn feed_latest_lan(
     state
         .ivy
         .feed_latest(query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), false)
-        .map(|page| Json(feed_json(page)))
+        .map(|page| Json(feed_json(page, crate::bank::tip_json(state.bank.address().as_deref()))))
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
@@ -472,7 +475,7 @@ async fn feed_following(
     state
         .ivy
         .feed_following(&member, query.cursor.as_deref(), query.limit.unwrap_or(DEFAULT_FEED_PAGE), see_adult)
-        .map(|page| Json(feed_json(page)))
+        .map(|page| Json(feed_json(page, crate::bank::tip_json(state.bank.address().as_deref()))))
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 

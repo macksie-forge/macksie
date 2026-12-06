@@ -331,6 +331,36 @@ async fn bridge_treasury_rejects_missing_session() {
 }
 
 #[tokio::test]
+async fn bridge_treasury_rejects_fake_session_id() {
+    // Run 16: the treasury road mints no receipt for anyone
+    // without a real session — and with one it refuses honestly
+    // (503, payments not switched on) rather than signing a
+    // "pending" receipt for a payment that can never settle.
+    let core = common::TestCore::spawn().await;
+
+    let envelope = json!({
+        "bridge_version": BRIDGE_VERSION,
+        "session_id": "00000000-0000-0000-0000-000000000000",
+        "game": "kingdom",
+        "payload": {
+            "recipient_identity": "someone@macksie.com",
+            "amount_sats": 1000,
+            "requested_at_unix": 0,
+            "signature": "dummy"
+        }
+    });
+
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/v1/bridge/treasury/request", core.url))
+        .json(&envelope)
+        .send()
+        .await
+        .expect("POST /api/v1/bridge/treasury/request");
+
+    assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn bridge_sentinel_rejects_missing_session() {
     let core = common::TestCore::spawn().await;
 

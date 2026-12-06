@@ -64,7 +64,7 @@ the next brief so nobody goes looking.
   deleted. The kart docs now live at
   `kingdom-kart/docs/PRIOR_VISION_SUPERTUXKART.md`. Repointed.
 - "Help build this →" would have been a GitHub URL. **There is no GitHub
-  repository.** The only remote is `ssh://maxwell@192.0.2.17/.../macksie.git`
+  repository.** The only remote is `ssh://maxwell@192.168.1.10/.../macksie.git`
   — the self-hosted git on macksie-server. A GitHub link would have 404'd
   for every visitor, which is precisely the failure the honest-state rule
   exists to prevent. `CONTRIBUTE_URL` is `null` and the door says the

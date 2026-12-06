@@ -190,6 +190,7 @@ async fn post_sync_pull(
         &state.kin,
         &state.planner,
         &state.contacts,
+        &state.saves,
     )
     .map(Json)
     .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))

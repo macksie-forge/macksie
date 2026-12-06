@@ -268,7 +268,7 @@ async fn the_proxy_refuses_each_refusal_case_in_plain_words() {
         // Macksie / own-node addresses.
         ("https://macksie.com/plaza".to_string(), "never opened through"),
         (format!("{}/public", fixture.base), "own addresses"),
-        ("http://192.0.2.18/".to_string(), "own addresses"),
+        ("http://192.168.1.239/".to_string(), "own addresses"),
         // .onion: Tor mode only, and this road is not Tor.
         ("http://abcdef.onion/page".to_string(), ".onion"),
         // Non-http schemes.

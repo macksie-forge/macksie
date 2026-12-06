@@ -306,7 +306,7 @@ def replicate_to_server(target: str) -> str:
     """Copy the Dame codebase to a remote server. The Replicators spread.
 
     Args:
-        target: SSH target like 'maxwell@192.0.2.170' or 'dick-node'
+        target: SSH target like 'maxwell@192.168.1.100' or 'dick-node'
 
     Returns status message.
     """

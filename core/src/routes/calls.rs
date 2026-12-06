@@ -158,7 +158,13 @@ async fn list_calls(
         .calls
         .list_for(&member, params.since.unwrap_or(0), now)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    Ok(Json(json!({ "member": member, "calls": calls })))
+    Ok(Json(json!({
+        "member": member,
+        "calls": calls,
+        // The member's own phone standing (Run #14): state and
+        // last four only — never the full number.
+        "phone": crate::phone::talk_phone_json(&state.accounts, &member, state.phone_provider.switched_on()),
+    })))
 }
 
 #[derive(Deserialize)]

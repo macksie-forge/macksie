@@ -288,7 +288,7 @@ export RESTIC_PASSWORD_FILE=~/.macksie-secrets/backup.key
 export RESTIC_REPOSITORY=/mnt/macksie-storage/megadesk-restic
 ~/bin/restic init          # repository 082b371e20
 
-~/bin/restic backup /home/maxwell \
+~/bin/restic backup /home/member \
   --exclude-file=~/.macksie-secrets/megadesk-backup-excludes \
   --exclude-caches --host megadesk --tag home
 # log: /tmp/megadesk-home-backup.log

@@ -134,7 +134,7 @@ when the internet goes dark.
 ### Running on megadesk
 - Core: PID running on 127.0.0.1:7331 (local) + 0.0.0.0:7332 (LAN)
 - systemd service: macksie-core.service
-- Tailscale: 192.0.2.11
+- Tailscale: 100.69.126.85
 - VMs: macksie-scarlett-test, macksie-dick-test (Debian 12)
 
 ## What's Missing — The Completion List

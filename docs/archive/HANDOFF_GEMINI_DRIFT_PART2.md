@@ -76,7 +76,7 @@ does.
 ## Method reminders
 
 ```bash
-cd /home/maxwell/macksie
+cd /home/member/macksie
 grep -rhoE '"/api/v1/[a-z0-9/{}_-]+"' core/src/routes/*.rs | sort -u
 grep -rn "<the exact thing you are checking>" core/src/ directory/src/
 ```
