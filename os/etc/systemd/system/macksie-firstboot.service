@@ -1,0 +1,26 @@
+# Macksie First-Boot Provisioning Wizard
+#
+# Runs once, after Core is up, on the very first boot. Creates or imports the
+# owner identity, backs up the generated keys, and announces the node. The
+# wizard is guarded by a marker file — remove /var/lib/macksie/firstboot-done
+# and restart to re-provision (that is also what the recovery screen's
+# "provision again" action does).
+[Unit]
+Description=Macksie First Boot Provisioning Wizard
+Documentation=https://macksie.com
+After=network-online.target macksie-core.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/macksie/firstboot-pending
+ConditionPathExists=!/var/lib/macksie/firstboot-done
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=HOME=/home/macksie
+LoadCredential=macksie-key-passphrase:/var/lib/macksie/credentials/key-passphrase
+ExecStart=/usr/local/sbin/macksie-firstboot
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

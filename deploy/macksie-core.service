@@ -1,0 +1,43 @@
+# OBSOLETE — This desktop user-level service is superseded by the canonical
+# bare-metal node package at infra/node-package/macksie-core.service.
+# Retained for reference only. Do not install on new systems.
+#
+# Classification: OBSOLETE
+# Replacement: infra/node-package/macksie-core.service
+# User: calling user (%) vs canonical macksie-node
+# State: ~/.config/macksie vs canonical /var/lib/macksie-node
+# ExecStart: %h/.local/bin/macksie-core vs canonical /usr/local/bin/macksie-core
+[Unit]
+Description=Macksie Core Personal Network Service — OBSOLETE (use infra/node-package/)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/macksie-core
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=20
+
+# Keep private state owner-only even if a future module forgets to set an
+# explicit file mode. Backtraces are intentionally disabled in production so
+# internal paths and state cannot spill into the journal.
+UMask=0077
+
+# User-service-compatible least-privilege boundary. Core needs networking and
+# its own state directory; it does not need privilege escalation, host temp
+# files, writable system paths, or kernel administration.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=%h/.config/macksie
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

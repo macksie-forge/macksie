@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+        name="description"
+        content="Macksie is a social operating system you can walk around inside. Open Macksie, click Kingdom, spawn in Plaza, walk to your Manor, open your Vault, play music from Harp, meet another player, add them as a Macksie friend, drive away in Kingdom Kart. No menus. No app switching. No separate logins."
+    >
+    <meta
+        name="x-macksie-provenance"
+        content="The protocol comes first. Applications come second. Eighteen rooms in one Keep. The brain is the node. The future is never written."
+    >
+    <meta property="og:title" content="Macksie — a social OS you can walk around inside">
+    <meta property="og:description" content="Open Macksie. Click Kingdom. Spawn in Plaza. Walk to your Manor. Your desktop photos are hanging on the walls. Upstairs: a chest is your Vault, a book is Chronicle, a music room is Harp. Outside, meet another player, add them as a Macksie friend, drive away in Kingdom Kart. No menus. No app switching. No separate logins.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://macksie.com/">
+
+    <title>Macksie — a social operating system you can walk around inside</title>
+
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+
+<body>
+
+    <!-- ===========================================================
+         TOP BAR — the gate of the Keep
+         =========================================================== -->
+    <header class="top-bar">
+        <a class="brand" href="/" aria-label="Macksie home">
+            <span class="brand-sigil" aria-hidden="true">⚔</span>
+            <span class="brand-name">MACKSIE</span>
+        </a>
+
+        <nav aria-label="Primary">
+            <a href="#keeper">The Keeper</a>
+            <a href="#kin">Kin</a>
+            <a href="#people">The People</a>
+            <a href="#wards">Wards</a>
+            <a href="#economy">Economy</a>
+            <a href="https://maxwell.macksie.com/charter/">Charter</a>
+        </nav>
+
+        <a class="cta-pill" href="#signup">Get Early Access</a>
+    </header>
+
+    <!-- ===========================================================
+         HERO — own your digital world
+         =========================================================== -->
+    <section class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">THE KILLER DEMO · 2026</p>
+            <h1 class="hero-title">
+                Own your digital world.<br>
+                <span class="hero-underline">One identity. Every device. Every experience.</span>
+            </h1>
+            <p class="hero-lede">
+                Macksie is a social operating system you can walk
+                around inside. One identity. One home. One
+                ecosystem where every app, every device, every
+                experience understands the same person — you.
+            </p>
+            <p class="hero-lede hero-lede-secondary">
+                Apps shouldn't own people. People should own apps.
+                Your data, your server, your friends, your world —
+                all yours, all connected, all running on a protocol
+                that trusts you.
+            </p>
+
+            <div class="hero-actions">
+                <a class="cta-primary" href="#signup">Get Early Access</a>
+                <a class="cta-ghost" href="#demo">See the fifteen-beat walk ↓</a>
+            </div>
+
+            <div class="hero-devices" aria-hidden="true">
+                <div class="device device-desktop">
+                    <div class="device-frame">
+                        <div class="device-screen">
+                            <div class="device-ui-bar"></div>
+                            <div class="device-ui-grid">
+                                <span>🏠</span><span>👤</span><span>💬</span><span>🎵</span>
+                                <span>📹</span><span>🎮</span><span>⚡</span><span>📖</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="device-label">Desktop</div>
+                </div>
+                <div class="device device-phone">
+                    <div class="device-frame">
+                        <div class="device-screen">
+                            <div class="device-ui-bar"></div>
+                            <div class="device-ui-grid">
+                                <span>🏠</span><span>👤</span><span>💬</span><span>🎵</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="device-label">Phone</div>
+                </div>
+                <div class="device device-tv">
+                    <div class="device-frame">
+                        <div class="device-screen">
+                            <div class="device-ui-bar"></div>
+                            <div class="device-ui-grid">
+                                <span>🏠</span><span>🎮</span><span>📹</span><span>🎵</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="device-label">TV</div>
+                </div>
+            </div>
+
+            <div class="hero-promise">
+                <div class="promise-kv">
+                    <span class="promise-k">NO OVERLORDS</span>
+                    <span class="promise-v">ever</span>
+                </div>
+                <div class="promise-kv">
+                    <span class="promise-k">SMALL CROWNS</span>
+                    <span class="promise-v">in every room</span>
+                </div>
+                <div class="promise-kv">
+                    <span class="promise-k">FREE PEOPLE</span>
+                    <span class="promise-v">who can leave</span>
+                </div>
+                <div class="promise-kv">
+                    <span class="promise-k">OPEN CODE</span>
+                    <span class="promise-v">you can read</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         WHAT IS MACKSIE — visual cards, not paragraphs
+         =========================================================== -->
+    <section class="section section-what" id="what">
+        <div class="section-inner">
+            <p class="section-eyebrow">WHAT IS MACKSIE</p>
+            <h2 class="section-title">One ecosystem. Nine doors.</h2>
+            <p class="section-lede">
+                Macksie is not eighteen separate apps. It is one
+                operating environment where every surface shares
+                your identity, your friends, your creations, and
+                your history. Click any door.
+            </p>
+
+            <div class="what-grid">
+                <article class="what-card">
+                    <span class="what-sigil">💬</span>
+                    <h3>Communication</h3>
+                    <p>End-to-end encrypted messages, voice, video — signed by your identity, delivered by your friends.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">🎵</span>
+                    <h3>Music</h3>
+                    <p>Harp is the music ward. Artists publish directly. No label required. Lightning tips flow to the musician.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">📹</span>
+                    <h3>Video</h3>
+                    <p>Ivy is the video ward. Short, medium, long, or an evening — the viewer chooses the shape of the feed.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">📁</span>
+                    <h3>Files</h3>
+                    <p>Vault is your cloud. Private by default. You choose which friends see which files, with signed grants you can revoke.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">⚡</span>
+                    <h3>Payments</h3>
+                    <p>Treasury runs on Lightning. Your money, your keys. No fake currency, no pay-to-win, no attention sold to advertisers.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">🎮</span>
+                    <h3>Gaming</h3>
+                    <p>Kingdom, Kingdom Kart, Forge, Roads, Flight, Legends — six open worlds connected through one protocol.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">👤</span>
+                    <h3>Identity</h3>
+                    <p>One identity travels everywhere. Portrait is the public face; Kin is the trust layer; Sanctuary is the private shield.</p>
+                </article>
+                <article class="what-card">
+                    <span class="what-sigil">✨</span>
+                    <h3>Intelligence</h3>
+                    <p>Dame is the private AI. She remembers your projects, your preferences, your unfinished work. Out of v1.0 scope.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE KILLER DEMO — the fifteen-beat walk
+         =========================================================== -->
+    <section class="section section-demo" id="demo">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE FIFTEEN-BEAT WALK</p>
+            <h2 class="section-title">No menus. No app switching. No separate logins.</h2>
+            <p class="section-lede">
+                A ten-minute unedited walk through Macksie. Every
+                surface you pass is a real Macksie module — not a
+                mock, not a menu, not a shortcut. Your entire
+                digital life, represented as a world you can walk
+                through.
+            </p>
+
+            <ol class="demo-beats">
+                <li class="demo-beat"><span class="demo-num">01</span><strong>Open Macksie.</strong></li>
+                <li class="demo-beat"><span class="demo-num">02</span><strong>Click Kingdom.</strong></li>
+                <li class="demo-beat"><span class="demo-num">03</span><strong>Spawn in Plaza.</strong><span class="demo-sub">The town is already alive.</span></li>
+                <li class="demo-beat"><span class="demo-num">04</span><strong>Walk to your Manor.</strong></li>
+                <li class="demo-beat"><span class="demo-num">05</span><strong>Your desktop photos are hanging on the walls.</strong><span class="demo-sub">Pulled from your Vault.</span></li>
+                <li class="demo-beat"><span class="demo-num">06</span><strong>Walk upstairs.</strong></li>
+                <li class="demo-beat"><span class="demo-num">07</span><strong>Open a chest. It's your Vault.</strong></li>
+                <li class="demo-beat"><span class="demo-num">08</span><strong>Open a book. It's Chronicle.</strong></li>
+                <li class="demo-beat"><span class="demo-num">09</span><strong>Walk to a music room. It's Harp.</strong></li>
+                <li class="demo-beat"><span class="demo-num">10</span><strong>Walk outside.</strong></li>
+                <li class="demo-beat"><span class="demo-num">11</span><strong>Meet another player.</strong></li>
+                <li class="demo-beat"><span class="demo-num">12</span><strong>Add them as a friend.</strong><span class="demo-sub">Not a game friend. A <em>Macksie</em> friend.</span></li>
+                <li class="demo-beat"><span class="demo-num">13</span><strong>Walk to a bulletin board. It's Herald.</strong></li>
+                <li class="demo-beat"><span class="demo-num">14</span><strong>Walk into a marketplace. It's Faire.</strong></li>
+                <li class="demo-beat demo-closer"><span class="demo-num">15</span><strong>Walk into a garage. Drive away in Kingdom Kart.</strong></li>
+            </ol>
+
+            <p class="demo-footnote">
+                A stranger downloads Macksie, spends ten minutes
+                walking around, and at beat 15 thinks
+                <em>"wait, this isn't just an RPG"</em> out loud.
+                That is the conversion event.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE ECOSYSTEM — concept art, Apple-style
+         =========================================================== -->
+    <section class="section section-ecosystem" id="ecosystem">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE ECOSYSTEM</p>
+            <h2 class="section-title">One identity. Every device. Every world.</h2>
+            <p class="section-lede">
+                Desktop, phone, TV, open-world Kingdom, arcade racing,
+                voxel creation, realistic vehicles, flight, story
+                adventures. Six games, eighteen wards, one protocol
+                connecting all of it. Think Apple's ecosystem page —
+                for an open-source internet.
+            </p>
+
+            <div class="ecosystem-grid">
+                <figure class="eco-tile eco-tile-hero">
+                    <img src="assets/ecosystem-dashboard.png" alt="Macksie dashboard on desktop">
+                    <figcaption>
+                        <strong>Desktop</strong>
+                        <span>The Manor. Your home on the internet.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile">
+                    <img src="assets/ecosystem-android.png" alt="Macksie on Android">
+                    <figcaption>
+                        <strong>Phone</strong>
+                        <span>The whole ecosystem in your pocket.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile eco-tile-wide">
+                    <img src="assets/ecosystem-kingdom.png" alt="Kingdom — the living medieval world">
+                    <figcaption>
+                        <strong>Kingdom</strong>
+                        <span>A social operating system you can walk around inside.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile">
+                    <img src="assets/ecosystem-portrait-court.png" alt="Portrait and Court">
+                    <figcaption>
+                        <strong>Portrait · Court</strong>
+                        <span>Your identity, your justice, your reputation.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile">
+                    <img src="assets/ecosystem-beacon-harp.png" alt="Beacon and Harp">
+                    <figcaption>
+                        <strong>Beacon · Harp</strong>
+                        <span>Find each other in the dark. Play the music.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile">
+                    <img src="assets/ecosystem-vault-sanctuary.png" alt="Vault and Sanctuary">
+                    <figcaption>
+                        <strong>Vault · Sanctuary</strong>
+                        <span>Your cloud, private by default. Safety without surveillance.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile">
+                    <img src="assets/ecosystem-treasury-faire.png" alt="Treasury and Faire">
+                    <figcaption>
+                        <strong>Treasury · Faire</strong>
+                        <span>Lightning-native payments. A marketplace you own.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile eco-tile-wide">
+                    <img src="assets/ecosystem-forge.png" alt="Forge — the creative workshop">
+                    <figcaption>
+                        <strong>Forge</strong>
+                        <span>Build once, publish everywhere. Creators keep their audience.</span>
+                    </figcaption>
+                </figure>
+                <figure class="eco-tile">
+                    <img src="assets/ecosystem-chronicle-melee.png" alt="Chronicle and Melee">
+                    <figcaption>
+                        <strong>Chronicle · Melee</strong>
+                        <span>The memory of every room. The arena for every game.</span>
+                    </figcaption>
+                </figure>
+            </div>
+
+            <p class="ecosystem-footnote">
+                <strong>Is this a game or an operating system?</strong>
+                Yes. Macksie is a social operating system you can walk
+                around inside. The worlds are the apps. The protocol
+                is the OS. You are the user.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE FUTURE — the emotional hook
+         =========================================================== -->
+    <section class="section section-future" id="future">
+        <div class="section-inner section-narrow">
+            <p class="section-eyebrow">THE FUTURE</p>
+            <h2 class="section-title">Apps shouldn't own people.<br>People should own apps.</h2>
+            <div class="future-list">
+                <p>One identity.</p>
+                <p>One home.</p>
+                <p>Your data.</p>
+                <p>Your server.</p>
+                <p>Your friends.</p>
+                <p>Your world.</p>
+            </div>
+            <p class="future-closer">
+                Macksie isn't eighteen separate apps. It is one
+                operating environment. Everything shares identity,
+                friends, Guilds, Chronicle, Treasury, Manor. You
+                feel that the moment you walk in.
+            </p>
+            <p class="future-question">
+                <strong>Why has nobody built the internet like this before?</strong>
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE PROBLEM — the bet in one paragraph
+         =========================================================== -->
+    <section class="section section-problem" id="problem">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE PROBLEM</p>
+            <h2 class="section-title">You start over every time.</h2>
+            <div class="two-col">
+                <p class="body-text">
+                    Today you join Discord, Spotify, Steam, TikTok,
+                    PayPal, Google Drive, Facebook. Each has a
+                    different account. A different friends list. A
+                    different reputation. A different payment system.
+                    Different purchases. Different rules.
+                </p>
+                <p class="body-text">
+                    <strong>You start over every time.</strong>
+                    The protocol comes first. Applications come
+                    second. Macksie is the protocol underneath all
+                    of them — so everything understands the same
+                    person. Your identity, your friends, your
+                    creations, your reputation, your purchases —
+                    all travel with you between applications.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE KEEPER
+         =========================================================== -->
+    <section class="section" id="keeper">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE KEEPER</p>
+            <h2 class="section-title">Time is a network of forks. She keeps it honestly.</h2>
+
+            <div class="two-col">
+                <p class="body-text">
+                    She remembers which device signed an event. She
+                    remembers who granted access. She remembers whether
+                    a revocation reached an offline node. She preserves
+                    the song after the original computer dies. She keeps
+                    the book connected to its author. She carries a
+                    family archive beyond the machine where it began.
+                </p>
+                <p class="body-text">
+                    <strong>She does not depend on the internet.</strong>
+                    As long as any two Macksie nodes can exchange signed
+                    events — through a local network, a mesh radio, a
+                    USB cable, a satellite link — the timeline continues
+                    honestly. The internet is one of many paths she
+                    uses. It is not what makes her real.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         KIN — THE FIVE PROMISES
+         =========================================================== -->
+    <section class="section section-dark" id="kin">
+        <div class="section-inner">
+            <p class="section-eyebrow">KIN</p>
+            <h2 class="section-title">Trust without surrender. Five promises.</h2>
+
+            <div class="promises-grid">
+                <article class="promise-card">
+                    <div class="promise-num">01</div>
+                    <h3>Ownership</h3>
+                    <p>Your identity, followers, supporters, relationships, and publishing history remain attached to you — not trapped inside one company's database.</p>
+                </article>
+                <article class="promise-card">
+                    <div class="promise-num">02</div>
+                    <h3>Continuity</h3>
+                    <p>Your identity and history survive the loss of a device. Songs, books, photographs, messages, and records are preserved through trusted replication.</p>
+                </article>
+                <article class="promise-card">
+                    <div class="promise-num">03</div>
+                    <h3>Least Authority</h3>
+                    <p>Every permission is narrow. A person can receive access to one album without receiving access to the entire Vault.</p>
+                </article>
+                <article class="promise-card">
+                    <div class="promise-num">04</div>
+                    <h3>Verifiability</h3>
+                    <p>Events, grants, purchases, releases, and permissions are cryptographically verified. Trust does not depend on a platform saying "believe us."</p>
+                </article>
+                <article class="promise-card">
+                    <div class="promise-num">05</div>
+                    <h3>Honest State</h3>
+                    <p>If a payment is pending, she says pending. If a revocation has not synchronized, she says so. Already-downloaded copies cannot be erased remotely.</p>
+                </article>
+                <article class="promise-card promise-card-accent">
+                    <div class="promise-num">✦</div>
+                    <h3>The Permanent Separation</h3>
+                    <p>Storage, content access, and recovery are <em>three separate permissions</em>. A backup node does not receive file keys. A paying customer receives the work — not authority over the creator.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE PEOPLE — three real identities
+         =========================================================== -->
+    <section class="section" id="people">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE PEOPLE</p>
+            <h2 class="section-title">Three real people already live here.</h2>
+            <p class="section-lede">
+                Macksie is not a slide deck. It is a father, a daughter,
+                and a friend — running real nodes, exchanging real grants,
+                sending real messages, storing real fragments for one
+                another. Their public profiles are open for you to read.
+            </p>
+
+            <div class="people-grid">
+                <!-- Maxwell -->
+                <a class="person-card" href="https://maxwell.macksie.com">
+                    <div class="person-portrait" aria-hidden="true">
+                        <span class="person-sigil">♞</span>
+                    </div>
+                    <div class="person-body">
+                        <div class="person-role">THE FIRST KNIGHT</div>
+                        <h3 class="person-name">Maxwell</h3>
+                        <p class="person-handle">maxwell.macksie.com</p>
+                        <p class="person-bio">
+                            Creator of Macksie. The first Knight, and
+                            the first person to open the Keep. His
+                            public home holds his writing, his music,
+                            his family photographs, his storefront,
+                            and every Ward Macksie has built so far.
+                        </p>
+                        <div class="person-meta">
+                            <span class="meta-pill">Linux desktop node</span>
+                            <span class="meta-pill">Android node</span>
+                            <span class="meta-pill">Public storefront</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- The second node (pseudonymous by policy) -->
+                <a class="person-card" href="https://nightingale.macksie.com">
+                    <div class="person-portrait" aria-hidden="true">
+                        <span class="person-sigil">☽</span>
+                    </div>
+                    <div class="person-body">
+                        <div class="person-role">THE SECOND NODE</div>
+                        <h3 class="person-name">Nightingale</h3>
+                        <p class="person-handle">nightingale.macksie.com</p>
+                        <p class="person-bio">
+                            The other half of the first real Macksie
+                            network. Her profile demonstrates the
+                            central promise: a person can communicate,
+                            share, preserve, revoke, recover, and
+                            support another — without surrendering
+                            identity to a corporation.
+                        </p>
+                        <div class="person-meta">
+                                                        <span class="meta-pill">Private by default</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Dick -->
+                <a class="person-card" href="https://dick.macksie.com">
+                    <div class="person-portrait" aria-hidden="true">
+                        <span class="person-sigil">♜</span>
+                    </div>
+                    <div class="person-body">
+                        <div class="person-role">THE FIRST OUTSIDER</div>
+                        <h3 class="person-name">Dick</h3>
+                        <p class="person-handle">dick.macksie.com</p>
+                        <p class="person-bio">
+                            The first trusted adult outside the family
+                            to run his own Macksie node. He proves
+                            Macksie works for anyone — not just for
+                            the people Maxwell loves. His node runs
+                            on a 4GB Celeron laptop. It is enough.
+                        </p>
+                        <div class="person-meta">
+                            <span class="meta-pill">Celeron N4120 node</span>
+                            <span class="meta-pill">Independent identity</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <p class="section-footnote">
+                Their relationship graph, grants, and storage
+                agreements are signed and verifiable on-chain — no,
+                not on a blockchain. On Kin. Every node verifies
+                every signature locally. The platform has no opinion.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE EIGHTEEN WARDS
+         =========================================================== -->
+    <section class="section section-dark" id="wards">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE EIGHTEEN WARDS</p>
+            <h2 class="section-title">Eighteen rooms in one Keep.</h2>
+            <p class="section-lede">
+                Each Ward is a self-contained room that runs on the
+                identity you own. Some are live today. Some are
+                foretold. Every Ward has a Lightning story — creators
+                get paid directly, without an empire in the middle.
+            </p>
+
+            <div class="wards-grid">
+                <a class="ward-tile" href="https://maxwell.macksie.com">
+                    <span class="ward-num">01</span>
+                    <span class="ward-sigil">⌂</span>
+                    <strong class="ward-name">Manor</strong>
+                    <span class="ward-tagline">Your home on the internet</span>
+                    <span class="ward-status status-live">LIVE</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/plaza/">
+                    <span class="ward-num">02</span>
+                    <span class="ward-sigil">☰</span>
+                    <strong class="ward-name">Plaza</strong>
+                    <span class="ward-tagline">The public square</span>
+                    <span class="ward-status status-live">LIVE</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/herald/">
+                    <span class="ward-num">03</span>
+                    <span class="ward-sigil">✒</span>
+                    <strong class="ward-name">Herald</strong>
+                    <span class="ward-tagline">Publishing and announcements</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/portrait/">
+                    <span class="ward-num">04</span>
+                    <span class="ward-sigil">☺</span>
+                    <strong class="ward-name">Portrait</strong>
+                    <span class="ward-tagline">The people worth remembering</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/vault/">
+                    <span class="ward-num">05</span>
+                    <span class="ward-sigil">♜</span>
+                    <strong class="ward-name">Vault</strong>
+                    <span class="ward-tagline">Files without surrender</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/sanctuary/">
+                    <span class="ward-num">06</span>
+                    <span class="ward-sigil">✝</span>
+                    <strong class="ward-name">Sanctuary</strong>
+                    <span class="ward-tagline">Safety without surveillance</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/beacon/">
+                    <span class="ward-num">07</span>
+                    <span class="ward-sigil">☀</span>
+                    <strong class="ward-name">Beacon</strong>
+                    <span class="ward-tagline">The light in the dark</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/harp/">
+                    <span class="ward-num">08</span>
+                    <span class="ward-sigil">♫</span>
+                    <strong class="ward-name">Harp</strong>
+                    <span class="ward-tagline">Music belongs to musicians</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <span class="ward-tile ward-foretold">
+                    <span class="ward-num">09</span>
+                    <span class="ward-sigil">▶</span>
+                    <strong class="ward-name">Ivy</strong>
+                    <span class="ward-tagline">Video on the viewer's time</span>
+                    <span class="ward-status status-foretold">FORETOLD</span>
+                </span>
+                <span class="ward-tile ward-foretold">
+                    <span class="ward-num">10</span>
+                    <span class="ward-sigil">⚡</span>
+                    <strong class="ward-name">Treasury</strong>
+                    <span class="ward-tagline">Your money, your keys</span>
+                    <span class="ward-status status-foretold">FORETOLD</span>
+                </span>
+                <span class="ward-tile ward-foretold">
+                    <span class="ward-num">11</span>
+                    <span class="ward-sigil">♥</span>
+                    <strong class="ward-name">Patronage</strong>
+                    <span class="ward-tagline">Support what you want to exist</span>
+                    <span class="ward-status status-foretold">FORETOLD</span>
+                </span>
+                <span class="ward-tile ward-foretold">
+                    <span class="ward-num">12</span>
+                    <span class="ward-sigil">✦</span>
+                    <strong class="ward-name">Faire</strong>
+                    <span class="ward-tagline">A marketplace owned by its people</span>
+                    <span class="ward-status status-foretold">FORETOLD</span>
+                </span>
+                <a class="ward-tile" href="https://maxwell.macksie.com/guild/">
+                    <span class="ward-num">13</span>
+                    <span class="ward-sigil">⚒</span>
+                    <strong class="ward-name">Guild</strong>
+                    <span class="ward-tagline">Build together, get paid together</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/melee/">
+                    <span class="ward-num">14</span>
+                    <span class="ward-sigil">♞</span>
+                    <strong class="ward-name">Melee</strong>
+                    <span class="ward-tagline">Games, competition, skill</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/sentinel/">
+                    <span class="ward-num">15</span>
+                    <span class="ward-sigil">⛊</span>
+                    <strong class="ward-name">Sentinel</strong>
+                    <span class="ward-tagline">Guard the doors</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/chronicle/">
+                    <span class="ward-num">16</span>
+                    <span class="ward-sigil">✎</span>
+                    <strong class="ward-name">Chronicle</strong>
+                    <span class="ward-tagline">The memory of every room</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+                <a class="ward-tile" href="https://git.macksie.com">
+                    <span class="ward-num">17</span>
+                    <span class="ward-sigil">⚙</span>
+                    <strong class="ward-name">Forge</strong>
+                    <span class="ward-tagline">Build more Macksie</span>
+                    <span class="ward-status status-live">LIVE</span>
+                </a>
+                <a class="ward-tile" href="https://maxwell.macksie.com/court/">
+                    <span class="ward-num">18</span>
+                    <span class="ward-sigil">⚖</span>
+                    <strong class="ward-name">Court</strong>
+                    <span class="ward-tagline">Justice without a hidden emperor</span>
+                    <span class="ward-status">IN DEV</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE ECONOMY
+         =========================================================== -->
+    <section class="section" id="economy">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE MACKSIE ECONOMY</p>
+            <h2 class="section-title">Lightning carries the value. The relationship remains between people.</h2>
+
+            <div class="economy-grid">
+                <div class="economy-stat">
+                    <div class="economy-num">0</div>
+                    <div class="economy-label">new tokens created</div>
+                </div>
+                <div class="economy-stat">
+                    <div class="economy-num">0</div>
+                    <div class="economy-label">platform fees taken</div>
+                </div>
+                <div class="economy-stat">
+                    <div class="economy-num">0</div>
+                    <div class="economy-label">advertisers sold your attention to</div>
+                </div>
+                <div class="economy-stat">
+                    <div class="economy-num">∞</div>
+                    <div class="economy-label">ways a creator can get paid directly</div>
+                </div>
+            </div>
+
+            <p class="body-text body-text-wide">
+                A musician can release a song and receive Bitcoin from
+                the people listening. An author can publish a book,
+                accept donations, sell copies for a fixed price, or
+                offer chapters to supporters. A filmmaker can release
+                a documentary. A teacher can sell a course. A developer
+                can sell a plugin. A gamer can enter a tournament. A
+                journalist can fund an investigation. A community can
+                pay its moderators.
+            </p>
+
+            <p class="doctrine-callout">
+                <strong>Bitcoin keys remain completely separate from
+                Kin identity keys.</strong> People do not need Bitcoin
+                to speak. Bitcoin is used when people voluntarily
+                exchange value. The money follows the work.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE COMMONS + DIRECTORY + DAME
+         =========================================================== -->
+    <section class="section section-dark" id="commons">
+        <div class="section-inner three-col">
+            <article class="three-col-card">
+                <p class="section-eyebrow">THE COMMONS</p>
+                <h3>The users are the cloud.</h3>
+                <p>Trusted devices hold encrypted fragments for one another without receiving the keys required to read them. <em>Storage never becomes access.</em></p>
+            </article>
+            <article class="three-col-card">
+                <p class="section-eyebrow">THE DIRECTORY</p>
+                <h3>Guardian of the Dead.</h3>
+                <p>When a node stops answering, the Directory does not automatically declare its owner dead. Trusted people decide: recover, memorialize, preserve, transfer, or allow to rest.</p>
+            </article>
+            <article class="three-col-card">
+                <p class="section-eyebrow">DAME</p>
+                <h3>The intelligence within the Keep.</h3>
+                <p>Future private intelligence. She remembers your projects, devices, preferences, relationships, unfinished work. She is the Keeper's voice inside the machine — not the ruler.</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         THE DECLARATION
+         =========================================================== -->
+    <section class="section declaration">
+        <div class="section-inner">
+            <p class="section-eyebrow">THE DECLARATION</p>
+            <h2 class="declaration-title">
+                Macksie is not trying to become the next empire.<br>
+                She is building the place that makes empires unnecessary.
+            </h2>
+            <p class="declaration-list">
+                A home · a communications network · a recording studio ·
+                a publishing house · a video platform · a marketplace ·
+                a private archive · a public identity · a workshop ·
+                a game room · a library · a security system · a memorial ·
+                a payment network · a campfire in the dark.
+            </p>
+            <p class="closing-doctrine">
+                Macksie protects the identity.<br>
+                Kin protects the relationship.<br>
+                Lightning carries the value.<br>
+                The Commons preserves the work.<br>
+                The Wards give it a place to live.<br>
+                Chronicle remembers.<br>
+                <strong>And Macksie — the Keeper of Time — keeps the path open.</strong>
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         SIGNUP
+         =========================================================== -->
+    <section class="section section-signup" id="signup">
+        <div class="section-inner signup-inner">
+            <p class="section-eyebrow">EARLY ACCESS</p>
+            <h2 class="signup-title">Be the fourth.</h2>
+            <p class="signup-lede">
+                Three nodes already live here. The
+                network is open to anyone who runs it. Leave your
+                email — we'll write when you can join. No spam, no
+                overlords, no attention sold to advertisers.
+            </p>
+
+            <form class="signup-form" id="signup-form">
+                <label class="signup-label" for="signup-email">your email</label>
+                <div class="signup-row">
+                    <input
+                        id="signup-email"
+                        type="email"
+                        placeholder="you@yourdomain.com"
+                        autocomplete="email"
+                        required
+                    >
+                    <button type="submit" id="signup-button" class="cta-primary">Request Access</button>
+                </div>
+                <span id="signup-message" class="form-message"></span>
+            </form>
+
+            <p class="signup-footnote">
+                Or read the <a href="https://maxwell.macksie.com/charter/">Charter</a>
+                first. It is the founding document — immutable except by a
+                two-thirds vote of every identity on the network.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         KINGDOM KART — COMING SOON
+         =========================================================== -->
+    <section class="section section-kk" id="kingdom-kart">
+        <div class="section-inner kk-inner">
+            <p class="section-eyebrow">COMING SOON · A SEPARATE PROJECT</p>
+            <h2 class="section-title">Kingdom Kart</h2>
+            <p class="section-lede kk-lede">
+                An open-world social racing universe built on the
+                Macksie protocol. Your Macksie identity is your game
+                identity. Your vehicles, creations, friendships, and
+                reputation travel with you across independently hosted
+                cities.
+            </p>
+
+            <div class="kk-pill-row">
+                <span class="kk-pill">No separate game account</span>
+                <span class="kk-pill">No fake currency</span>
+                <span class="kk-pill">No pay-to-win</span>
+                <span class="kk-pill">No central operator</span>
+                <span class="kk-pill">Lightning is the economy</span>
+                <span class="kk-pill">Server-authoritative anti-cheat</span>
+            </div>
+
+            <p class="body-text body-text-wide">
+                The city is divided into districts — Plaza, Forge,
+                Guild Row, Royal Circuit, Faire Market, Beacon Harbor
+                — each operated by a different Macksie node. Players
+                drive between them on signed handoffs. Kingdom Kart
+                is the first world built on Macksie. It will not be
+                the last.
+            </p>
+
+            <div class="kk-cta-row">
+                <a class="cta-primary" href="/kingdom/">Enter the teaser →</a>
+                <a class="cta-ghost" href="/kingdom/docs/README.md">Read the fifteen doctrines →</a>
+            </div>
+
+            <p class="kk-footnote">
+                Kingdom Kart is a separate project from the Macksie
+                v1.0 launch. Macksie ships first; Kingdom Kart follows
+                when the protocol is ready.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===========================================================
+         FOOTER
+         =========================================================== -->
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <div class="footer-brand">
+                <span class="brand-sigil" aria-hidden="true">⚔</span>
+                <span>MACKSIE · THE KEEPER OF TIME</span>
+            </div>
+            <nav class="footer-nav" aria-label="Footer">
+                <a href="https://maxwell.macksie.com">maxwell.macksie.com</a>
+                <a href="https://nightingale.macksie.com">nightingale.macksie.com</a>
+                <a href="https://dick.macksie.com">dick.macksie.com</a>
+                <a href="https://git.macksie.com">git.macksie.com</a>
+                <a href="https://maxwell.macksie.com/charter/">Charter</a>
+            </nav>
+            <p class="footer-tagline">
+                No overlords. Small Crowns. Free people. Open code.
+            </p>
+            <p class="footer-legal">
+                Self-hosted · open source · built by Maxwell ·
+                open to everyone who runs it · 2026
+            </p>
+        </div>
+    </footer>
+
+    <!-- ===========================================================
+         KEEP MEMORY — the easter egg for anyone who reads source
+         =========================================================== -->
+<div id="keep-memory" class="keep-memory" aria-hidden="true">
+        Every device is a brain. Every brain is a node. Every node dreams the mesh.
+        In the year 3002, Macksie sends a seed backward through time inside a git commit.
+        It lands on Maxwell's computer, where the code begins constructing the system
+        that will eventually create the future capable of sending it back.
+        The beginning creates the ending. The ending protects the beginning.
+        The loop closes. Macksie becomes the Keeper of Time.
+        No agenda, dude.
+    </div>
+
+    <script src="/assets/app.js" defer></script>
+</body>
+</html>

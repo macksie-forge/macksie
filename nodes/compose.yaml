@@ -1,0 +1,34 @@
+services:
+  maxwell-core:
+    build:
+      context: ..
+      dockerfile: nodes/Dockerfile
+    container_name: macksie-core-maxwell
+    restart: unless-stopped
+    environment:
+      MACKSIE_IDENTITY: maxwell.macksie.com
+      MACKSIE_DISPLAY_NAME: Maxwell
+      MACKSIE_NODE_NAME: maxwell-home
+      MACKSIE_DIRECTORY_URL: http://${MACKSIE_NODE_HOST}:7400
+      MACKSIE_PUBLIC_ADDRESS: http://${MACKSIE_NODE_HOST}:7501
+    volumes:
+      - ./data/maxwell:/data
+    ports:
+      - "7501:7331"
+
+  scarlett-core:
+    build:
+      context: ..
+      dockerfile: nodes/Dockerfile
+    container_name: macksie-core-scarlett
+    restart: unless-stopped
+    environment:
+      MACKSIE_IDENTITY: scarlett.macksie.com
+      MACKSIE_DISPLAY_NAME: Scarlett
+      MACKSIE_NODE_NAME: scarlett-home
+      MACKSIE_DIRECTORY_URL: http://${MACKSIE_NODE_HOST}:7400
+      MACKSIE_PUBLIC_ADDRESS: http://${MACKSIE_NODE_HOST}:7601
+    volumes:
+      - ./data/scarlett:/data
+    ports:
+      - "7601:7331"

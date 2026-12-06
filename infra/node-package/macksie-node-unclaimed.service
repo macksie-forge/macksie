@@ -1,0 +1,44 @@
+[Unit]
+Description=Macksie Node — UNCLAIMED (waiting for initialization)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/macksie-node/claimed
+
+[Service]
+Type=simple
+User=macksie-node
+Group=macksie-node
+ExecStart=/usr/local/lib/macksie-node/unclaimed-server
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+UMask=0077
+
+# Filesystem isolation
+StateDirectory=macksie-node
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/macksie-node
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

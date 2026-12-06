@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
+import { coreBlobRequest, coreRequest } from "../api/coreClient";
+import MacksieShell from "../components/MacksieShell";
+import IvyFeed from "./IvyFeed";
+import { useManorState } from "../hooks/useManorState";
+import "../styles/IvyPage.css";
+
+const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
+
+/** The held comments on one of your own videos (Run #9, Lane C):
+ * the owner's release valve. The Core's held road answers only
+ * the video's owner — this section stands in the Your Videos
+ * library, which lists no one else's clips — and each held word
+ * can be released (published) or refused (removed) from here. */
+function HeldComments({ video }) {
+  const [held, setHeld] = useState(null);
+  const [note, setNote] = useState("");
+  const [busyId, setBusyId] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setHeld(await coreRequest(`/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}/comments/held`));
+    } catch {
+      setHeld(null);
+    }
+  }, [video.video_id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function place(comment, placeIt) {
+    setBusyId(comment.comment_id);
+    setNote("");
+    try {
+      await coreRequest(
+        `/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}/comments/${encodeURIComponent(comment.comment_id)}/place`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ place: placeIt }),
+        },
+      );
+      setHeld((current) => (current || []).filter((c) => c.comment_id !== comment.comment_id));
+      setNote(placeIt ? "Done — your comment is now on your video." : "That did not work — the comment was not added.");
+    } catch (error) {
+      setNote(error.message);
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  if (!held || held.length === 0) return null;
+  return (
+    <div className="ivy-held">
+      <strong>Held comments — waiting for you</strong>
+      <p>Moderation held these words back. Release one to publish it on your video, or refuse it to remove it.</p>
+      {held.map((comment) => (
+        <div className="ivy-held-row" key={comment.comment_id}>
+          <span>
+            <b>{comment.author_identity}</b>
+            {comment.body}
+          </span>
+          <span className="ivy-held-actions">
+            <button type="button" disabled={busyId === comment.comment_id} onClick={() => place(comment, true)}>
+              Release
+            </button>
+            <button type="button" disabled={busyId === comment.comment_id} onClick={() => place(comment, false)}>
+              Refuse
+            </button>
+          </span>
+        </div>
+      ))}
+      {note && <p className="ivy-held-note">{note}</p>}
+    </div>
+  );
+}
+const MAX_SECONDS = { short: 30, medium: 300, long: 1800 };
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(new Error("The selected video could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatSize(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function IvyPage() {
+  const manor = useManorState();
+  const [videos, setVideos] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [format, setFormat] = useState("short");
+  const [duration, setDuration] = useState(20);
+  const [audience, setAudience] = useState("private");
+  const [rightsAttested, setRightsAttested] = useState(false);
+  const [adultContent, setAdultContent] = useState(false);
+  const [showAdult, setShowAdult] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [playing, setPlaying] = useState(null);
+  const [streamUrl, setStreamUrl] = useState("");
+  const streamUrlRef = useRef("");
+
+  const refresh = useCallback(async () => {
+    try { setVideos(await coreRequest("/api/v1/ivy/videos")); }
+    catch (error) { setVideos(null); setNotice({ kind: "error", text: error.message }); }
+  }, []);
+
+  useEffect(() => {
+    document.title = "Ivy — Macksie";
+    refresh();
+    return () => { if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); };
+  }, [refresh]);
+
+  function selectFile(file) {
+    setSelectedFile(file);
+    if (!title && file) setTitle(file.name.replace(/\.[^.]+$/, ""));
+    if (file) {
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.onloadedmetadata = () => {
+        if (Number.isFinite(video.duration)) setDuration(Math.max(1, Math.round(video.duration)));
+        URL.revokeObjectURL(video.src);
+      };
+      video.src = URL.createObjectURL(file);
+    }
+  }
+
+  async function upload(event) {
+    event.preventDefault();
+    if (!selectedFile || busy) return;
+    if (selectedFile.size > MAX_VIDEO_BYTES) { setNotice({ kind: "error", text: "Choose a video under 64 MiB." }); return; }
+    if (duration < 1 || duration > MAX_SECONDS[format]) { setNotice({ kind: "error", text: `${format} videos must be ${MAX_SECONDS[format]} seconds or shorter.` }); return; }
+    setBusy(true); setNotice(null);
+    try {
+      const file_base64 = await fileToBase64(selectedFile);
+      await coreRequest("/api/v1/ivy/videos", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, format, duration_seconds: Number(duration), audience, rights_attested: rightsAttested, adult_content: adultContent, file_name: selectedFile.name, file_base64 }),
+      });
+      setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private");
+      event.target.reset();
+      setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Video published to the public LAN feed." });
+      await refresh();
+    } catch (error) { setNotice({ kind: "error", text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function play(video) {
+    setBusy(true); setNotice(null);
+    try {
+      const blob = await coreBlobRequest(`/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}/stream`);
+      if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current);
+      streamUrlRef.current = URL.createObjectURL(blob);
+      setStreamUrl(streamUrlRef.current); setPlaying(video);
+    } catch (error) { setNotice({ kind: "error", text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(video) {
+    if (!window.confirm(`Delete “${video.title}” and its local video file?`)) return;
+    setBusy(true);
+    try {
+      await coreRequest(`/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}`, { method: "DELETE" });
+      if (playing?.video_id === video.video_id) { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }
+      await refresh(); setNotice({ kind: "ok", text: "Video and its local file were deleted." });
+    } catch (error) { setNotice({ kind: "error", text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  const online = manor.data.health?.status === "ok";
+  const visibleVideos = videos ? [...videos]
+    .filter(video => showAdult || video.adult_content === false)
+    .sort((a, b) => b.created_at_unix - a.created_at_unix) : [];
+  return <MacksieShell activeWard="ivy" className="ivy-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Ivy">
+    <header className="ivy-heading"><div><span>VIDEO · CREATOR CONTROL · YOUR FEED</span><h1>Ivy</h1><p>Share a video with your LAN, or keep it in your private library. No global recommendation feed.</p></div><FiFilm aria-hidden="true"/></header>
+    <IvyFeed/>
+    {notice && <div className={`ivy-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
+    <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Add a video</strong><small>MP4, WebM, or Ogg · up to 64 MiB</small></span></div><FiLock title="Private by default"/></header>
+      <form onSubmit={upload}>
+        <label className="ivy-file-picker">Choose video<input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)} required/><small>{selectedFile ? `${selectedFile.name} · ${formatSize(selectedFile.size)}` : "Nothing selected"}</small></label>
+        <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Short · up to 30 sec</option><option value="medium">Medium · up to 5 min</option><option value="long">Long · up to 30 min</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
+        <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={4096}/></label>
+        <label>Who can see this?<select value={audience} onChange={event => setAudience(event.target.value)}><option value="private">Only me · private on this computer</option><option value="public">Public to people on my LAN</option></select></label>
+        {audience === "public" && <label className="ivy-check"><input type="checkbox" checked={rightsAttested} onChange={event => setRightsAttested(event.target.checked)} required/><span>I have the rights or permission to share this video publicly.</span></label>}
+        <label className="ivy-check"><input type="checkbox" checked={adultContent} onChange={event => setAdultContent(event.target.checked)}/><span>Label this video as adult content. Labels are self-selected and do not verify age, consent, or rights.</span></label>
+        <footer><span>{audience === "private" ? "Private videos stay off public lists and LAN routes." : "Public videos appear on this computer's LAN feed."}</span><button disabled={busy || !selectedFile}><FiPlus/>{busy ? "Saving…" : "Save video"}</button></footer>
+      </form>
+    </section>
+    {playing && streamUrl && <section className="ivy-player"><header><div><small>NOW PLAYING</small><h2>{playing.title}</h2></div><button onClick={() => { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }}>Close</button></header><video controls autoPlay playsInline src={streamUrl} onError={() => setNotice({ kind: "error", text: "This browser could not decode the video. Try an MP4 or WebM export." })}/><p>{playing.description}</p></section>}
+    <section className="ivy-library"><header><div><span>YOUR CORE</span><h2>Your videos</h2></div><small>{videos?.length ?? "…"} items · newest first</small></header>
+      <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show adult-labeled and unlabeled videos</span></label>
+      {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <div className="ivy-empty"><FiFilm/><strong>{videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."}</strong><p>{videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."}</p></div>}
+    </section>
+    <footer className="ivy-boundary">Video files are stored on this computer, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode, caption, or moderate video yet. Public means reachable on this node's LAN, not internet publishing.</footer>
+  </MacksieShell>;
+}

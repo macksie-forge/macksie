@@ -1,0 +1,71 @@
+const DEVELOPMENT_CORE_URL = "http://127.0.0.1:7331";
+
+export function coreBaseUrl() {
+  return window.location.port === "7331" ? window.location.origin : DEVELOPMENT_CORE_URL;
+}
+
+export async function coreRequest(path, options = {}) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    try {
+      return await invoke("core_request", {
+        method: options.method || "GET", path,
+        body: options.body ? JSON.parse(options.body) : null,
+      });
+    } catch (error) { throw new Error(String(error)); }
+  }
+  const token = window.MACKSIE_AUTH_TOKEN;
+  const headers = new Headers(options.headers || {});
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  const text = await response.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Core returned an invalid response for ${path}`);
+  }
+  if (!response.ok) {
+    throw new Error(data?.error || `Core request failed: HTTP ${response.status}`);
+  }
+  return data;
+}
+
+export async function optionalCoreRequest(path, options = {}) {
+  try {
+    return await coreRequest(path, options);
+  } catch {
+    return null;
+  }
+}
+
+export async function coreBlobRequest(path, options = {}) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    try {
+      const response = await invoke("core_binary_request", { path });
+      return new Blob([new Uint8Array(response.bytes)], { type: response.content_type });
+    } catch (error) { throw new Error(String(error)); }
+  }
+  const token = window.MACKSIE_AUTH_TOKEN;
+  const headers = new Headers(options.headers || {});
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  if (!response.ok) {
+    let message = `Core request failed: HTTP ${response.status}`;
+    try { message = (await response.json())?.error || message; } catch { /* binary or empty error */ }
+    throw new Error(message);
+  }
+  return response.blob();
+}
+
+export async function coreSnapshot() {
+  const [protocol, identity, announce, mesh] = await Promise.all([
+    optionalCoreRequest("/api/v1/protocol/info"),
+    optionalCoreRequest("/api/v1/identity"),
+    optionalCoreRequest("/api/v1/protocol/announce"),
+    optionalCoreRequest("/api/v1/mesh/peers"),
+  ]);
+  return { protocol, identity, announce, mesh };
+}

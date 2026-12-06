@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Minimal HTTP server for unclaimed Macksie nodes.
+
+Returns honest NODE UNCLAIMED status on the local health endpoint.
+Does not start Macksie Core, generate keys, or create identity material.
+Replaced by macksie-core.service once the node is claimed.
+"""
+
+import json
+import signal
+import sys
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from datetime import datetime, timezone
+
+
+class UnclaimedHandler(BaseHTTPRequestHandler):
+
+    def do_GET(self):
+        status = {
+            "status": "NODE_UNCLAIMED",
+            "service": "macksie-node",
+            "version": "0.0.1",
+            "claimed": False,
+            "message": (
+                "This Macksie node has not been claimed. "
+                "Run 'macksie-node claim' to initialize identity and configuration."
+            ),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+        body = json.dumps(status, indent=2).encode()
+
+        if self.path in ("/health", "/api/health", "/"):
+            self.send_response(200)
+        else:
+            self.send_response(503)
+
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Macksie-Status", "UNCLAIMED")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        # Log to stdout for journald
+        sys.stdout.write(f"[unclaimed-server] {format % args}\n")
+        sys.stdout.flush()
+
+
+def main():
+    host = "127.0.0.1"
+    port = 7331
+
+    server = HTTPServer((host, port), UnclaimedHandler)
+
+    def shutdown(signum, frame):
+        sys.stdout.write("[unclaimed-server] Shutting down.\n")
+        sys.stdout.flush()
+        server.shutdown()
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+
+    sys.stdout.write(
+        f"[unclaimed-server] NODE UNCLAIMED — listening on {host}:{port}\n"
+    )
+    sys.stdout.write(
+        "[unclaimed-server] Run 'macksie-node claim' to initialize this node.\n"
+    )
+    sys.stdout.flush()
+
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

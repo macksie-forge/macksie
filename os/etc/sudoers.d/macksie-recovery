@@ -1,0 +1,7 @@
+# Macksie OS — restricted sudo for the kiosk user.
+#
+# The session user may only run the explicit recovery/update/status commands
+# as root, plus reboot/poweroff. Everything else requires an interactive root
+# (which is impossible — root has no password). This is the "explicit escape
+# into system recovery" the launcher session exposes.
+macksie ALL=(root) NOPASSWD: /usr/local/sbin/macksie-update, /usr/local/sbin/macksie-recovery, /usr/local/sbin/macksie-backup, /usr/local/sbin/macksie-status, /usr/local/sbin/macksie-announce, /usr/sbin/reboot, /usr/sbin/poweroff, /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff

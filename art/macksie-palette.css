@@ -1,0 +1,41 @@
+:root {
+    /* Macksie Shared Palette — see /art/MACKSIE_SHARED_PALETTE.md.
+     * Derived from the concept art in /mnt/STORAGE/Macksie/Concepts/.
+     * The concept art is the signal from the future. We do not argue
+     * with it. */
+
+    /* The dark stack — charcoal, not pure black, with a warm cast. */
+    --macksie-bg:           #0b0d0e;
+    --macksie-bg-soft:      #14161a;
+    --macksie-surface:      #1c1e23;
+    --macksie-surface-2:    #25282e;
+    --macksie-surface-3:    #2f3238;
+
+    /* The signature accent — warm gold, not yellow, not orange. */
+    --macksie-gold:         #d49a3c;
+    --macksie-gold-bright:  #e8b858;
+    --macksie-gold-deep:    #a07028;
+    --macksie-gold-dim:     rgba(212, 154, 60, 0.18);
+
+    /* The parchment — warm off-white, not cold grey. */
+    --macksie-parchment:    #f4e8d0;
+    --macksie-parchment-dim:#d8c8a8;
+
+    /* The ink — for body text on dark backgrounds. */
+    --macksie-ink:          #e8dcbf;
+    --macksie-ink-dim:      #a89878;
+    --macksie-ink-faint:    #6e6450;
+
+    /* The structure — neutral greys with a warm cast. */
+    --macksie-stroke:       #46413a;
+    --macksie-stroke-soft:  #2a2620;
+
+    /* Semantic. */
+    --macksie-ok:           #7a9e5a;
+    --macksie-err:          #b8523a;
+
+    /* Type. */
+    --macksie-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --macksie-sans:  'Inter', system-ui, -apple-system, sans-serif;
+    --macksie-mono:  'JetBrains Mono', 'IBM Plex Mono', monospace;
+}

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# macksie-announce — node announcement + discovery status for Macksie OS.
+#
+# The Core already announces this node's presence over mesh UDP 47331 every
+# 15s when mesh_enabled is on (the OS default), and serves LAN HTTP on tcp/7332
+# so paired devices and nearby identities can reach it. This script reports
+# what is actually reachable and who is currently seen — honest state, never
+# a fabricated "announced!" claim.
+set -euo pipefail
+
+CORE_URL="${CORE_URL:-http://127.0.0.1:7331}"
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+
+identity="$(curl -fsS --max-time 5 "$CORE_URL/api/v1/identity" 2>/dev/null || echo '{}')"
+sanctuary="$(curl -fsS --max-time 5 "$CORE_URL/api/v1/sanctuary/status" 2>/dev/null || echo '{}')"
+mesh="$(curl -fsS --max-time 5 "$CORE_URL/api/v1/mesh/peers" 2>/dev/null || echo '{}')"
+
+node_info="$DATA_DIR/node-info.json"
+[ -f "$node_info" ] || node_info="{}"
+
+echo "Macksie node announcement"
+echo "========================"
+echo "identity:      $(echo "$identity" | jq -r '.identity // "unprovisioned"' 2>/dev/null)"
+echo "display name:  $(echo "$identity" | jq -r '.display_name // "-"' 2>/dev/null)"
+echo "node name:     $(echo "$identity" | jq -r '.node_name // "-"' 2>/dev/null)"
+echo
+echo "local dashboard:  http://127.0.0.1:7331  (loopback only)"
+echo "LAN endpoint:     tcp/7332  (LAN/Tailscale; writes require signed proofs)"
+echo "mesh presence:    udp/47331 announce, udp/47332 relay"
+echo
+echo "peers currently seen on mesh: $(echo "$mesh" | jq 'length' 2>/dev/null || echo 0)"
+echo "sanctuary siblings reported:  $(echo "$sanctuary" | jq -r '.sibling_count // 0' 2>/dev/null)"
+echo
+echo "Provisioning record:"
+jq . "$node_info" 2>/dev/null || echo "  (no provisioning record yet — first-boot wizard pending)"

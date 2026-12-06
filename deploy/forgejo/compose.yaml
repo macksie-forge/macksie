@@ -1,0 +1,27 @@
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:15.0.5
+    container_name: macksie-forgejo
+    restart: unless-stopped
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+    ports:
+      - "8097:3000"
+    volumes:
+      - ./data:/data
+      - ./secrets/secret_key:/run/secrets/forgejo_secret_key:ro
+      - ./secrets/internal_token:/run/secrets/forgejo_internal_token:ro
+      - /etc/localtime:/etc/localtime:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    pids_limit: 256
+    mem_limit: 1g

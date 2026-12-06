@@ -1,0 +1,358 @@
+#!/usr/bin/env bash
+# macksie-node — Management command for Macksie node instances.
+#
+# Usage:
+#   macksie-node status       Show node status (claimed/unclaimed, service state)
+#   macksie-node health       Query the local health endpoint
+#   macksie-node claim        Initialize identity and start the node (requires interaction)
+#   macksie-node start        Start the node service
+#   macksie-node stop         Stop the node service
+#   macksie-node restart      Restart the node service
+#   macksie-node logs         Show recent logs
+#   macksie-node backup       Create a backup of node state
+#   macksie-node remove       Remove software (preserves identity and state)
+#   macksie-node purge        Remove everything (requires typed confirmation)
+
+set -euo pipefail
+
+STATE_DIR="/var/lib/macksie-node"
+CLAIMED_FILE="$STATE_DIR/claimed"
+NODE_USER="macksie-node"
+
+usage() {
+    echo "Usage: macksie-node {status|health|claim|start|stop|restart|logs|backup|remove|purge}"
+    exit 1
+}
+
+cmd_status() {
+    echo "=== Macksie Node Status ==="
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        echo "  State:     CLAIMED"
+        echo "  Service:   $(systemctl is-active macksie-core.service 2>/dev/null || echo 'unknown')"
+        systemctl status macksie-core.service --no-pager 2>/dev/null | head -10
+    else
+        echo "  State:     UNCLAIMED"
+        echo "  Service:   $(systemctl is-active macksie-node-unclaimed.service 2>/dev/null || echo 'unknown')"
+        systemctl status macksie-node-unclaimed.service --no-pager 2>/dev/null | head -10
+    fi
+    echo ""
+    echo "  Binary:    $(ls -la /usr/local/bin/macksie-core 2>/dev/null || echo 'not found')"
+    echo "  State dir: $STATE_DIR"
+    echo "  Identity:  $(cat "$STATE_DIR/.config/macksie/identity.json" 2>/dev/null || echo 'none')"
+}
+
+cmd_health() {
+    curl -s http://127.0.0.1:7331/health 2>/dev/null | python3 -m json.tool 2>/dev/null || \
+    curl -s http://127.0.0.1:7331/health 2>/dev/null || \
+    echo "Health endpoint not reachable"
+}
+
+cmd_claim() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        echo "Node is already claimed."
+        echo "  Identity: $(python3 -c 'import sys,json; print(json.load(sys.stdin)["identity"])' < "$STATE_DIR/.config/macksie/identity.json" 2>/dev/null || echo 'present')"
+        echo "  Service:  $(systemctl is-active macksie-core.service 2>/dev/null || echo 'unknown')"
+        echo ""
+        echo "To re-initialize, run: sudo macksie-node remove && sudo install-node.sh"
+        exit 0
+    fi
+
+    echo "=== Macksie Node Claim ==="
+    echo ""
+    echo "This will start Macksie Core in a sandboxed bootstrap service, which"
+    echo "will generate:"
+    echo "  - A starter identity (user.macksie.local)"
+    echo "  - Ed25519 device and signing keys"
+    echo "  - A device registration"
+    echo "  - A default configuration and auth token"
+    echo ""
+    echo "These will be stored in $STATE_DIR/.config/macksie/"
+    echo ""
+    read -r -p "Proceed? [y/N] " response
+    if [[ "$response" != "y" && "$response" != "Y" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    # Files that must exist for a successful claim.
+    local config_dir="$STATE_DIR/.config/macksie"
+    local required_files=(
+        "$config_dir/identity.json"
+        "$config_dir/keys.json"
+        "$config_dir/device.json"
+        "$config_dir/core.json"
+        "$config_dir/auth-token"
+    )
+
+    # Cleanup handler: on interruption or failure, stop the bootstrap service
+    # and restart the unclaimed service. Never leave a false claimed marker.
+    claim_cleanup() {
+        echo ""
+        echo "Claim interrupted or failed. Cleaning up..."
+        systemctl stop macksie-node-bootstrap.service 2>/dev/null || true
+        systemctl start macksie-node-unclaimed.service 2>/dev/null || true
+        echo "Unclaimed service restored."
+    }
+
+    trap claim_cleanup EXIT
+
+    # Stop the unclaimed server (frees port 7331)
+    echo "[1/6] Stopping unclaimed service..."
+    systemctl stop macksie-node-unclaimed.service
+
+    # Start the bootstrap service — identical hardening to the claimed service
+    echo "[2/6] Starting bootstrap service to generate identity..."
+    if ! systemctl start macksie-node-bootstrap.service; then
+        echo "ERROR: Bootstrap service failed to start."
+        echo "  journalctl -u macksie-node-bootstrap -n 30"
+        exit 1
+    fi
+
+    # Wait for all required state files to appear
+    echo "[3/6] Waiting for identity, keys, device, config, and auth token..."
+    local max_wait=30
+    local waited=0
+    local all_present=false
+
+    while [[ $waited -lt $max_wait ]]; do
+        all_present=true
+        for f in "${required_files[@]}"; do
+            if [[ ! -f "$f" ]]; then
+                all_present=false
+                break
+            fi
+        done
+        if [[ "$all_present" == true ]]; then
+            break
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+
+    if [[ "$all_present" != true ]]; then
+        echo "ERROR: Bootstrap did not generate all required state files within ${max_wait}s."
+        echo "  Missing:"
+        for f in "${required_files[@]}"; do
+            if [[ ! -f "$f" ]]; then
+                echo "    - $f"
+            fi
+        done
+        echo ""
+        echo "  Check logs: journalctl -u macksie-node-bootstrap -n 30"
+        exit 1
+    fi
+
+    # Verify the health endpoint responds (bootstrap Core is a full server)
+    echo "[4/6] Verifying health endpoint..."
+    local health_ok=false
+    for attempt in $(seq 1 10); do
+        if curl -sf http://127.0.0.1:7331/health >/dev/null 2>&1; then
+            health_ok=true
+            break
+        fi
+        sleep 1
+    done
+
+    if [[ "$health_ok" != true ]]; then
+        echo "ERROR: Health endpoint did not respond after bootstrap."
+        echo "  Check logs: journalctl -u macksie-node-bootstrap -n 30"
+        exit 1
+    fi
+
+    # Verify identity file is valid JSON with an identity field
+    local identity_name
+    identity_name=$(python3 -c 'import sys,json; print(json.load(sys.stdin)["identity"])' \
+        < "$config_dir/identity.json" 2>/dev/null) || identity_name=""
+    if [[ -z "$identity_name" ]]; then
+        echo "ERROR: identity.json is not valid JSON or missing identity field."
+        exit 1
+    fi
+
+    # Verify key file is valid JSON (do NOT print contents — private keys)
+    if ! python3 -c 'import sys,json; json.load(sys.stdin)' \
+        < "$config_dir/keys.json" >/dev/null 2>&1; then
+        echo "ERROR: keys.json is not valid JSON."
+        exit 1
+    fi
+
+    # Stop the bootstrap service — its work is done
+    echo "[5/6] Stopping bootstrap service..."
+    systemctl stop macksie-node-bootstrap.service
+
+    # Verify file permissions (Core writes 0600, but confirm)
+    for f in "${required_files[@]}"; do
+        chmod 600 "$f" 2>/dev/null || true
+    done
+    chmod 700 "$STATE_DIR"
+    chown macksie-node:macksie-node "$STATE_DIR"
+
+    # Create the claimed marker ONLY after all verifications pass
+    touch "$CLAIMED_FILE"
+    chown macksie-node:macksie-node "$CLAIMED_FILE"
+    chmod 600 "$CLAIMED_FILE"
+
+    # Disable the cleanup trap — we succeeded, don't restart unclaimed
+    trap - EXIT
+
+    # Start the real claimed-node service
+    echo "[6/6] Starting claimed-node service..."
+    if ! systemctl start macksie-core.service; then
+        echo "WARNING: Claimed service failed to start. Removing claimed marker."
+        rm -f "$CLAIMED_FILE"
+        systemctl start macksie-node-unclaimed.service 2>/dev/null || true
+        echo "  journalctl -u macksie-core -n 20"
+        exit 1
+    fi
+
+    # Start the public profile service (safe — has ConditionPathExists=claimed)
+    systemctl enable macksie-node-public-profile.service 2>/dev/null || true
+    systemctl start macksie-node-public-profile.service 2>/dev/null || true
+
+    echo ""
+    echo "=== NODE CLAIMED ==="
+    echo "  Identity: $identity_name"
+    echo "  Service:  $(systemctl is-active macksie-core.service)"
+    echo "  Profile:  $(systemctl is-active macksie-node-public-profile.service 2>/dev/null || echo 'inactive')"
+    echo "  Health:   curl http://127.0.0.1:7331/health"
+    echo "  Profile:  curl http://127.0.0.1:8080/"
+    echo ""
+    echo "The node is now running with a starter identity (.macksie.local)."
+    echo "Register with a Directory to get a federated name."
+}
+
+cmd_start() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        systemctl start macksie-core.service
+    else
+        systemctl start macksie-node-unclaimed.service
+    fi
+}
+
+cmd_stop() {
+    systemctl stop macksie-core.service 2>/dev/null || true
+    systemctl stop macksie-node-unclaimed.service 2>/dev/null || true
+    systemctl stop macksie-node-bootstrap.service 2>/dev/null || true
+    systemctl stop macksie-node-public-profile.service 2>/dev/null || true
+}
+
+cmd_restart() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        systemctl restart macksie-core.service
+    else
+        systemctl restart macksie-node-unclaimed.service
+    fi
+}
+
+cmd_logs() {
+    if [[ -f "$CLAIMED_FILE" ]]; then
+        journalctl -u macksie-core -n 50 --no-pager
+    else
+        journalctl -u macksie-node-unclaimed -n 50 --no-pager
+    fi
+}
+
+cmd_backup() {
+    local timestamp
+    timestamp=$(date +%Y%m%d-%H%M%S)
+    local backup_file="/tmp/macksie-node-backup-${timestamp}.tar.gz"
+
+    echo "Creating backup: $backup_file"
+    tar czf "$backup_file" \
+        --exclude='*.sock' \
+        --exclude='*.pid' \
+        -C / "$STATE_DIR" 2>/dev/null
+    echo "Backup created: $backup_file"
+    echo "Size: $(du -h "$backup_file" | cut -f1)"
+}
+
+cmd_remove() {
+    echo "=== Node Software Removal ==="
+    echo ""
+    echo "This will remove:"
+    echo "  - All Macksie services"
+    echo "  - The binary"
+    echo "  - The management CLI"
+    echo ""
+    echo "This will PRESERVE:"
+    echo "  - State directory: $STATE_DIR"
+    echo "  - Log directory: /var/log/macksie-node"
+    echo "  - Identity material and keys"
+    echo ""
+    read -r -p "Proceed? [y/N] " response
+    if [[ "$response" != "y" && "$response" != "Y" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    cmd_stop
+    systemctl disable macksie-core.service 2>/dev/null || true
+    systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
+    systemctl disable macksie-node-bootstrap.service 2>/dev/null || true
+    systemctl disable macksie-node-public-profile.service 2>/dev/null || true
+    rm -f /etc/systemd/system/macksie-core.service
+    rm -f /etc/systemd/system/macksie-node-unclaimed.service
+    rm -f /etc/systemd/system/macksie-node-bootstrap.service
+    rm -f /etc/systemd/system/macksie-node-public-profile.service
+    rm -f /usr/local/bin/macksie-core
+    rm -f /usr/local/bin/macksie-core.prev
+    rm -rf /usr/local/lib/macksie-node
+    systemctl daemon-reload
+
+    echo ""
+    echo "Node software removed. State preserved at $STATE_DIR"
+}
+
+cmd_purge() {
+    echo "=== WARNING: Complete Node Purge ==="
+    echo ""
+    echo "This will:"
+    echo "  - Stop all Macksie services"
+    echo "  - Remove systemd service files"
+    echo "  - Remove the binary"
+    echo "  - Remove the macksie-node user"
+    echo "  - DELETE all state: $STATE_DIR"
+    echo "  - DELETE all logs: /var/log/macksie-node"
+    echo ""
+    echo "This is DESTRUCTIVE and IRREVERSIBLE."
+    echo "All identity, keys, vault data, and configuration will be lost."
+    echo ""
+    read -r -p "Type 'PURGE' to confirm: " response
+    if [[ "$response" != "PURGE" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    cmd_stop
+    systemctl disable macksie-core.service 2>/dev/null || true
+    systemctl disable macksie-node-unclaimed.service 2>/dev/null || true
+    systemctl disable macksie-node-bootstrap.service 2>/dev/null || true
+    systemctl disable macksie-node-public-profile.service 2>/dev/null || true
+    rm -f /etc/systemd/system/macksie-core.service
+    rm -f /etc/systemd/system/macksie-node-unclaimed.service
+    rm -f /etc/systemd/system/macksie-node-bootstrap.service
+    rm -f /etc/systemd/system/macksie-node-public-profile.service
+    rm -f /usr/local/bin/macksie-core
+    rm -f /usr/local/bin/macksie-core.prev
+    rm -rf /usr/local/lib/macksie-node
+    systemctl daemon-reload
+    userdel --remove "$NODE_USER" 2>/dev/null || true
+    rm -rf "$STATE_DIR" /var/log/macksie-node
+
+    echo "Node completely purged."
+}
+
+[[ $# -eq 0 ]] && usage
+
+case "$1" in
+    status)  cmd_status ;;
+    health)  cmd_health ;;
+    claim)   cmd_claim ;;
+    start)   cmd_start ;;
+    stop)    cmd_stop ;;
+    restart) cmd_restart ;;
+    logs)    cmd_logs ;;
+    backup)  cmd_backup ;;
+    remove)  cmd_remove ;;
+    purge)   cmd_purge ;;
+    *)       usage ;;
+esac

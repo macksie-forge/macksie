@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy — Macksie</title>
+    <meta name="description" content="What the Macksie project website collects, how the early-access list is handled, and what is still in development.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20261018-home2">
+  <script src="/site.js?v=1" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="var(--signal)" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation"><a href="/#what-it-is">What it is</a><a href="/wards/">The Wards</a><a href="/roadmap/">How it works</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" data-menu-toggle>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="page-hero">
+        <div class="container container--narrow">
+            <p class="eyebrow">Privacy</p>
+            <h1>Privacy Policy</h1>
+            <p>This notice covers the public project website and its early-access form. Macksie’s personal cloud is still in development; this page does not promise how a future hosted service will handle account data.</p>
+        </div>
+    </section>
+
+    <section class="page-content">
+        <div class="container container--narrow">
+
+            <h2>When you request project updates</h2>
+            <p>The early-access form collects your email address, the page the form came from, and the time of submission. The Core stores the request in a local queue with restricted file permissions. A separate email forwarder can send it to the project inbox through its email provider. Contact us if you want your address removed from the project list.</p>
+
+            <h2>Website and network requests</h2>
+            <p>The site does not intentionally use third-party advertising or analytics. The server and network providers needed to deliver the site may process standard connection information such as IP address, requested page, and time. The early-access request records do not currently store a visitor IP in the signup queue. This website may link to services operated by others, which have their own privacy practices.</p>
+
+            <h2>What we don't do</h2>
+            <ul>
+                <li>No third-party analytics</li>
+                <li>No tracking pixels</li>
+                <li>No advertising cookies are intentionally set by this project site</li>
+                <li>No ad networks</li>
+                <li>No selling data</li>
+                <li>No sale of the early-access list</li>
+            </ul>
+
+            <h2>Unsubscribing</h2>
+            <p>Project updates are occasional. Contact us to remove your address from the project list. Delivery is handled through the project email provider, so a message already sent may remain in its systems under their retention practices.</p>
+
+            <h2>Personal node domains</h2>
+            <p>Personal addresses such as <code>maxwell.macksie.com</code> are part of the product direction. Hosting, routing, retention, and privacy protections depend on the node and deployment actually serving that address. This project website cannot promise that every personal address connects directly to a home machine.</p>
+
+            <h2>The protocol itself</h2>
+            <p>Macksie is building cryptographic identity, encrypted communication, and narrow sharing permissions. Protections differ by feature: some data is encrypted, while some local storage relies on access controls. Private-by-default is the product goal, but a private label is not the same as end-to-end encryption. Check the feature notes before storing anything that requires a specific protection.</p>
+
+            <div class="divider"></div>
+
+            <p class="caption">If you have questions about privacy, <a href="/contact">get in touch</a>.</p>
+
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer"><div class="container footer-inner"><a class="wordmark wordmark--footer" href="/"><span class="wordmark-icon">m</span><span>Macksie</span></a><p>Your space. Your people. Your internet.</p><nav><a href="/story/">Story</a><a href="/roadmap/">Roadmap</a><a href="/wards/">The Wards</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav><small>Built in the open. Still growing.</small></div></footer>
+
+</body>
+</html>

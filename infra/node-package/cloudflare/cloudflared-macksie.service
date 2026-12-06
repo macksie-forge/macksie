@@ -1,0 +1,63 @@
+# Cloudflare Tunnel for Maxwell's Macksie node.
+#
+# Install:
+#   1. Install cloudflared (see install-cloudflared.sh)
+#   2. Login: cloudflared tunnel login
+#   3. Create tunnel: cloudflared tunnel create macksie-megadesk
+#   4. Copy config.yml to /var/lib/macksie-node/.cloudflared/config.yml
+#      (replace <TUNNEL_UUID> with the real UUID)
+#   5. Route DNS: cloudflared tunnel route dns macksie-megadesk maxwell.macksie.com
+#   6. Install this service file
+#   7. systemctl daemon-reload && systemctl enable --now cloudflared-macksie
+#
+# This service runs as the macksie-node user so the credential file
+# stays in /var/lib/macksie-node/.cloudflared/ (not /root).
+
+[Unit]
+Description=Cloudflare Tunnel — Macksie node public profile
+Documentation=https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+After=network-online.target macksie-node-public-profile.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/macksie-node/.cloudflared/config.yml
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=macksie-node
+Group=macksie-node
+Environment=HOME=/var/lib/macksie-node
+ExecStart=/usr/local/bin/cloudflared tunnel --config /var/lib/macksie-node/.cloudflared/config.yml run
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+WatchdogSec=120
+UMask=0077
+
+# Filesystem isolation
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/macksie-node/.cloudflared
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

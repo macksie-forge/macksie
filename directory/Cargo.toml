@@ -1,0 +1,28 @@
+[package]
+name = "macksie-directory"
+version = "0.0.1"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+rustls = "0.23.42"
+rustls-pki-types = { version = "1.15.1", features = ["std"] }
+tokio-rustls = "0.26.4"
+hyper = "1.8.1"
+hyper-util = { version = "0.1.20", features = ["server-auto", "service", "tokio"] }
+tower = "0.5"
+base64 = "0.23.0"
+ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
+getrandom = { version = "0.4.3", features = ["sys_rng"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net"] }
+uuid = { version = "1.22.0", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+# This crate is its own workspace root: it is deployed standalone (own
+# lockfile, own Dockerfile) and is not a member of the repo-root workspace.
+# Without this table cargo refuses to build it inside the repo tree.
+[workspace]

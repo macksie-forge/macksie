@@ -1,0 +1,85 @@
+# OBSOLETE — This OS-image service is superseded by the canonical bare-metal
+# node package at infra/node-package/macksie-core.service. Retained for
+# reference only. Do not install on new bare-metal systems.
+#
+# Classification: OBSOLETE (for bare-metal deployments)
+# Replacement: infra/node-package/macksie-core.service
+# User: macksie vs canonical macksie-node
+# State: /var/lib/macksie vs canonical /var/lib/macksie-node
+# Unique retained behavior: OTA slot-based ExecStart, macksie-credentials.service,
+#   macksie-ensure-state ExecStartPre — these are OS-image-specific and not
+#   needed for bare-metal node packaging.
+#
+# Macksie Core — hardened system service for Macksie OS.
+#
+# Based on deploy/macksie-core.service (the desktop unit) and hardened per
+# the P3 security plan: the P3 window owns hardening of the deploy/ unit;
+# this is the OS-image copy with the OS hardening applied.
+#
+# Differences from the desktop unit:
+#   * runs as the dedicated `macksie` user (no root)
+#   * ProtectSystem=strict, ProtectHome=read-only with an explicit writable
+#     state dir, PrivateTmp, NoNewPrivileges, and friends
+#   * RUST_BACKTRACE=1 removed (no runtime stack dumps on an appliance)
+#   * WorkingDirectory=/var/lib/macksie (mesh peer cache + slot state)
+#   * ExecStart points at the update slot binary so OTA updates can swap the
+#     core binary without touching the service unit
+#
+# The slot layout (see os/updates/README.md): on a fresh image the drop-in
+# /etc/systemd/system/macksie-core.service.d/slot.conf is absent and the
+# shipped /usr/local/bin/macksie-core runs. macksie-update stages a new
+# payload under /var/lib/macksie/slots/<version>/ and installs a slot.conf
+# drop-in pointing ExecStart at that slot's binary.
+
+[Unit]
+Description=Macksie Core Personal Network Service
+Documentation=https://macksie.com
+After=network-online.target macksie-credentials.service
+Wants=network-online.target
+Requires=macksie-credentials.service
+
+[Service]
+Type=simple
+User=macksie
+Group=macksie
+WorkingDirectory=/var/lib/macksie
+Environment=HOME=/home/macksie
+ExecStart=/usr/local/bin/macksie-core
+ExecStartPre=/usr/local/sbin/macksie-ensure-state
+LoadCredential=macksie-key-passphrase:/var/lib/macksie/credentials/key-passphrase
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+# ---- resource + capability hardening ------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+CapabilityBoundingSet=
+UMask=0077
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+# The Core binds 127.0.0.1:7331 (dashboard), 0.0.0.0:7332 (LAN), and
+# UDP 47331/47332 (mesh). Only those address families are needed.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+# ---- writable state -------------------------------------------------------
+# ProtectSystem=strict makes / read-only; the Core's state dir and the slot
+# store are re-opened for write. Everything else stays read-only.
+ReadWritePaths=/home/macksie/.config/macksie /var/lib/macksie
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Roadmap — Macksie</title>
+    <meta name="description" content="The Macksie roadmap: an owner-controlled personal computer and cloud, with useful Wards built in dependency order.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20261018-home2">
+  <script src="/site.js?v=1" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="var(--signal)" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation"><a href="/#what-it-is">What it is</a><a href="/wards/">The Wards</a><a href="/roadmap/">How it works</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" data-menu-toggle>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="page-hero">
+        <div class="container container--narrow">
+            <p class="eyebrow">Engineering Plan</p>
+            <h1>A roadmap to your personal computer</h1>
+            <p>Finish useful, reliable Wards in dependency order. We will set dates after the product scope and current baseline are verified.</p>
+        </div>
+    </section>
+
+    <section class="page-content" id="current-work">
+        <div class="container container--narrow">
+            <p class="eyebrow">No artificial launch dates</p>
+            <p>Macksie is built in public, one useful path at a time. The order below follows shared dependencies: identity, permissions, privacy, recovery, then the Wards that depend on them. A Ward is ready when people can use it reliably across the supported devices—not when a demo screen or backend route exists.</p>
+
+            <div class="stack mt-6">
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 0 · In progress</p>
+                    <h2>One product, one honest map</h2>
+                    <p>Document the selected Ward boundaries, audit the code and deployment, remove conflicting claims, and publish one readiness record for each Ward. Direct messaging stays a shared Com capability; it is not counted as a separate Ward.</p>
+                </article>
+
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 1 · Foundations</p>
+                    <h2>Identity you can carry</h2>
+                    <p>Finish identity-neutral nodes, trusted-device pairing, narrow Kin grants, reliable revocation, portable export and restore, authenticated APIs, and honest offline and sync states. Every Ward depends on these foundations.</p>
+                </article>
+
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 2 · Everyday Wards</p>
+                    <h2>Make your personal computer useful</h2>
+                    <p>Complete Manor, Vault, Portrait, Plaza, and the shared Com communication capability. The first full user journey is: create an identity, connect a trusted person or device, send a private message, share a photo or file, revoke access, and export and restore.</p>
+                </article>
+
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 3 · Safety and resilience</p>
+                    <h2>Keep people and data safe</h2>
+                    <p>Complete Sentinel moderation, Beacon nearby and offline communication, Sanctuary's optional kindness feed, and Chronicle's private timelines. Prove that deletion, revocation, backup, and recovery remain correct through offline periods.</p>
+                </article>
+
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 4 · Creation and collaboration</p>
+                    <h2>Publish, make, and work together</h2>
+                    <p>Complete Herald publishing, Harp music, Guild groups and projects, Court governance, Forge extensions, and free-play Melee. Rights, permissions, export, and abuse handling are part of the feature—not launch-day follow-ups.</p>
+                </article>
+
+                <article class="feature-card">
+                    <p class="eyebrow">Stage 5 · New media and money</p>
+                    <h2>Grow only when the costs are clear</h2>
+                    <p>Build noncustodial Treasury connections before Faire and Patronage payments. Add Ivy video after storage, transcoding, moderation, and delivery costs have real limits. No custody or paid-entry competition is in the first release.</p>
+                </article>
+            </div>
+
+            <div class="divider mt-6"></div>
+            <h2>What “ready” means</h2>
+            <p>A ready Ward has a real user experience and API, scoped permissions, offline and error behavior, privacy review, export and recovery, documentation, and evidence from independent identities and devices. The October 18, 2026 repository inventory is a partial source audit; it does not prove deployment or cross-device behavior. Ward labels stay conservative until each release gate has its own evidence.</p>
+            <p class="mt-4">Try the <a href="/wards/">public Ward previews</a> or explore the <a href="https://git.macksie.com" target="_blank" rel="noopener">source code</a>.</p>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer"><div class="container footer-inner"><a class="wordmark wordmark--footer" href="/"><span class="wordmark-icon">m</span><span>Macksie</span></a><p>Your space. Your people. Your internet.</p><nav><a href="/story/">Story</a><a href="/roadmap/">Roadmap</a><a href="/wards/">The Wards</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav><small>Built in the open. Still growing.</small></div></footer>
+
+</body>
+</html>

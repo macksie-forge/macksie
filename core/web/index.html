@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Macksie Core</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, system-ui, sans-serif;
+      --yellow: #ffd400;
+      --background: #090909;
+      --panel: #171717;
+      --border: #303030;
+      --muted: #a7a7a7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: white;
+      background:
+        radial-gradient(circle at top right, #332b00 0, transparent 34rem),
+        var(--background);
+    }
+
+    header, main, footer {
+      width: min(1100px, calc(100% - 32px));
+      margin: auto;
+    }
+
+    header {
+      padding: 42px 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+    }
+
+    h1, h2, p { margin-top: 0; }
+    h1 { font-size: clamp(2rem, 7vw, 4.5rem); margin-bottom: 6px; }
+    h2 { font-size: 1.05rem; }
+    strong, .yellow { color: var(--yellow); }
+
+    .badge {
+      border: 1px solid var(--yellow);
+      border-radius: 999px;
+      padding: 8px 14px;
+      color: var(--yellow);
+      font-weight: 800;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: rgba(23, 23, 23, .92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    }
+
+    .wide { grid-column: 1 / -1; }
+
+    dl {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 10px;
+      margin: 0;
+    }
+
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      background: var(--yellow);
+      color: #080808;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #292929;
+      color: white;
+      margin-left: 8px;
+    }
+
+    .pairing {
+      margin-top: 18px;
+      padding: 18px;
+      border: 1px dashed var(--yellow);
+      border-radius: 12px;
+      display: none;
+    }
+
+    .code {
+      font-size: 2.6rem;
+      font-weight: 950;
+      letter-spacing: .22em;
+      color: var(--yellow);
+    }
+
+    .item {
+      padding: 14px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .item:first-child { border-top: 0; }
+    .muted { color: var(--muted); }
+    .empty { color: var(--muted); font-style: italic; }
+    .error { color: #ff7b7b; }
+
+    footer {
+      color: var(--muted);
+      padding: 26px 0 50px;
+    }
+
+    @media (max-width: 600px) {
+      header { align-items: flex-start; flex-direction: column; }
+      dl { grid-template-columns: 1fr; gap: 3px; }
+      dd { margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MACKSIE<span class="yellow">.</span></h1>
+    <p>Your personal internet operating system.</p>
+  </div>
+  <div class="badge" id="status">CONNECTING</div>
+</header>
+
+<main class="grid">
+  <section class="card">
+    <h2>IDENTITY</h2>
+    <dl>
+      <dt>Address</dt><dd id="identity">—</dd>
+      <dt>Name</dt><dd id="display-name">—</dd>
+      <dt>Node</dt><dd id="node-name">—</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>THIS DEVICE</h2>
+    <dl>
+      <dt>Name</dt><dd id="device-name">—</dd>
+      <dt>Type</dt><dd id="device-type">—</dd>
+      <dt>Device ID</dt><dd id="device-id">—</dd>
+      <dt>Core</dt><dd id="version">—</dd>
+      <dt>Phone URL</dt><dd id="lan-url">Local only</dd>
+    </dl>
+  </section>
+
+  <section class="card wide">
+    <h2>PAIR A DEVICE</h2>
+    <p class="muted">
+      Create a five-minute code for a new Macksie device.
+    </p>
+    <button id="pair-button">START PAIRING</button>
+    <button class="secondary" id="refresh-button">REFRESH</button>
+
+    <div class="pairing" id="pairing">
+      <div class="muted">One-time pairing code</div>
+      <div class="code" id="pairing-code"></div>
+      <div class="muted" id="pairing-expiry"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>TRUSTED DEVICES <span class="yellow" id="device-count">0</span></h2>
+    <div id="trusted-devices" class="empty">No trusted devices yet.</div>
+  </section>
+
+  <section class="card">
+    <h2>MESSAGES <span class="yellow" id="message-count">0</span></h2>
+    <div id="messages" class="empty">No messages yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>VAULT <span class="yellow" id="file-count">0</span></h2>
+    <p class="muted">
+      Files stored on this Core, reachable from your paired devices.
+    </p>
+
+    <input type="file" id="file-input" style="display:none">
+    <button id="upload-button">UPLOAD FILE</button>
+    <label class="muted">
+      <input type="checkbox" id="upload-public">
+      Public (Portrait candidate, not just private backup)
+    </label>
+    <span class="muted" id="upload-status"></span>
+
+    <div id="files" class="empty">No files yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>IPTV</h2>
+    <p class="muted">
+      Connect a lawful Xtream-compatible subscription without storing media
+      or provider credentials in Macksie Core.
+    </p>
+    <button id="iptv-button">OPEN IPTV</button>
+  </section>
+
+  <section class="card wide">
+    <h2>GOVERNANCE <span class="yellow" id="ballot-count">0</span></h2>
+    <p class="muted">
+      Ballots, block signals, charters, moderation, and appeals on this Core.
+    </p>
+    <div id="ballots" class="empty">No ballots yet.</div>
+  </section>
+
+  <section class="card">
+    <h2>BLOCKS <span class="yellow" id="block-count">0</span></h2>
+    <p class="muted">
+      Signed block/unblock events on this Core.
+    </p>
+    <div id="blocks" class="empty">No block events.</div>
+  </section>
+
+  <section class="card">
+    <h2>CHARTERS <span class="yellow" id="charter-count">0</span></h2>
+    <p class="muted">
+      Room charters governing communities.
+    </p>
+    <div id="charters" class="empty">No charters yet.</div>
+  </section>
+
+  <section class="card">
+    <h2>MODERATION <span class="yellow" id="moderation-count">0</span></h2>
+    <p class="muted">
+      Moderation actions issued on this Core.
+    </p>
+    <div id="moderation" class="empty">No moderation events.</div>
+  </section>
+
+  <section class="card">
+    <h2>APPEALS <span class="yellow" id="appeal-count">0</span></h2>
+    <p class="muted">
+      Appeals submitted against moderation actions.
+    </p>
+    <div id="appeals" class="empty">No appeals yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>COM E2EE KEYS <span class="yellow" id="comkey-count">0</span></h2>
+    <p class="muted">
+      X25519 exchange keys published by identities for end-to-end encrypted messaging.
+    </p>
+    <button id="publish-key-button">PUBLISH MY KEY</button>
+    <div id="comkeys" class="empty">No keys published yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>KIN PRIVATE ALBUM <span class="yellow" id="kin-grant-count">0</span></h2>
+    <p>
+      <strong id="kin-album-title">Loading private album…</strong>
+    </p>
+    <p class="muted">
+      Pair an Android device, then use its “GRANT ALBUM” button under Trusted
+      Devices. Kin persists the signed, device-scoped grant; the phone still
+      has to sign its read request.
+    </p>
+    <div id="kin-grants" class="empty">No private album grants yet.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>WHAT EXISTS RIGHT NOW</h2>
+    <p>
+      This Core owns an identity, recognizes permanent devices, verifies
+      cryptographic pairing proofs, and accepts signed messages from trusted
+      devices. Ballots, block signals, charters, moderation, and appeals are
+      integrated via the governance module.
+    </p>
+  </section>
+</main>
+
+<footer>
+  Macksie Core · Built for <strong id="footer-identity">your identity</strong>
+</footer>
+
+<script>
+  const byId = id => document.getElementById(id);
+
+  async function api(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (window.MACKSIE_AUTH_TOKEN) {
+      headers.set("Authorization", "Bearer " + window.MACKSIE_AUTH_TOKEN);
+    }
+    const response = await fetch(path, { ...options, headers });
+    const text = await response.text();
+
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      throw new Error(`Invalid response from ${path}`);
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.error || `Request failed: ${response.status}`);
+    }
+
+    return data;
+  }
+
+  function setText(id, value) {
+    byId(id).textContent = value ?? "—";
+  }
+
+  function renderTrusted(devices) {
+    const container = byId("trusted-devices");
+    container.replaceChildren();
+    setText("device-count", devices.length);
+
+    if (!devices.length) {
+      container.className = "empty";
+      container.textContent = "No trusted devices yet.";
+      return;
+    }
+
+    container.className = "";
+
+    for (const device of devices) {
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const name = document.createElement("strong");
+      name.textContent = device.device_name;
+
+      const details = document.createElement("div");
+      details.className = "muted";
+      details.textContent = `${device.device_type} · ${device.device_id}`;
+
+      const grant = document.createElement("button");
+      grant.textContent = "GRANT ALBUM";
+      grant.style.marginTop = "0.6rem";
+      grant.addEventListener("click", async () => {
+        grant.disabled = true;
+        try {
+          await api("/api/v1/kin/test-album/grant", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ device_id: device.device_id })
+          });
+          await renderKin();
+        } catch (error) {
+          alert(`Kin grant failed: ${error.message}`);
+        } finally {
+          grant.disabled = false;
+        }
+      });
+
+      item.append(name, details, grant);
+      container.append(item);
+    }
+  }
+
+  async function renderKin() {
+    const [album, grants] = await Promise.all([
+      api("/api/v1/pic/albums/test"),
+      api("/api/v1/kin/grants")
+    ]);
+    setText("kin-album-title", album.title);
+    const relevant = grants.filter(grant =>
+      grant.capability === "PicAlbumRead" &&
+      grant.resource_id === `pic.album/${album.album_id}`
+    );
+    setText("kin-grant-count", relevant.length);
+    const container = byId("kin-grants");
+    container.replaceChildren();
+    if (!relevant.length) {
+      container.className = "empty";
+      container.textContent = "No private album grants yet.";
+      return;
+    }
+    container.className = "";
+    for (const grant of relevant) {
+      const item = document.createElement("div");
+      item.className = "item";
+      const title = document.createElement("strong");
+      title.textContent = `AUTHORIZED DEVICE · ${grant.audience_device_id}`;
+      const meta = document.createElement("div");
+      meta.className = "muted";
+      meta.textContent = `Expires ${new Date(grant.expires_at_unix * 1000).toLocaleString()}`;
+      item.append(title, meta);
+      container.append(item);
+    }
+  }
+
+  function renderMessages(messages) {
+    const container = byId("messages");
+    container.replaceChildren();
+    setText("message-count", messages.length);
+
+    if (!messages.length) {
+      container.className = "empty";
+      container.textContent = "No messages yet.";
+      return;
+    }
+
+    container.className = "";
+
+    for (const message of [...messages].reverse()) {
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const body = document.createElement("div");
+      body.textContent = message.body;
+
+      const details = document.createElement("div");
+      details.className = "muted";
+      details.textContent =
+        `${message.identity} · ${new Date(message.accepted_at_unix * 1000).toLocaleString()}`;
+
+      item.append(body, details);
+      container.append(item);
+    }
+  }
+
+  function formatBytes(size) {
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function renderFiles(files) {
+    const container = byId("files");
+    container.replaceChildren();
+    setText("file-count", files.length);
+
+    if (!files.length) {
+      container.className = "empty";
+      container.textContent = "No files yet.";
+      return;
+    }
+
+    container.className = "";
+
+    for (const file of [...files].reverse()) {
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const link = document.createElement("a");
+      link.href = `/api/v1/files/${file.file_id}/content`;
+      link.textContent = file.file_name;
+      link.style.color = "inherit";
+
+      const details = document.createElement("div");
+      details.className = "muted";
+      const visibility = file.visibility || "private";
+      details.textContent =
+        `${formatBytes(file.size_bytes)} · ${visibility} · ${new Date(file.uploaded_at_unix * 1000).toLocaleString()}`;
+
+      item.append(link, details);
+      container.append(item);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const [health, identity, device, network, trusted, messages, files] = await Promise.all([
+        api("/api/v1/health"),
+        api("/api/v1/identity"),
+        api("/api/v1/device"),
+        api("/api/v1/network"),
+        api("/api/v1/trusted-devices"),
+        api("/api/v1/messages"),
+        api("/api/v1/files")
+      ]);
+
+      setText("status", "CORE ONLINE");
+      setText("identity", identity.identity);
+      setText("display-name", identity.display_name);
+      setText("node-name", identity.node_name);
+      setText("footer-identity", identity.identity);
+
+      setText("device-name", device.device_name);
+      setText("device-type", device.device_type);
+      setText("device-id", device.device_id);
+      setText("version", health.version);
+      setText("lan-url", network.lan_url || "Local only");
+
+      renderTrusted(trusted);
+      renderMessages(messages);
+      renderFiles(files);
+      renderBallots();
+      renderBlocks();
+      renderCharters();
+      renderModeration();
+      renderAppeals();
+      renderComKeys();
+      await renderKin();
+    } catch (error) {
+      byId("status").textContent = "CORE ERROR";
+      byId("status").classList.add("error");
+      console.error(error);
+    }
+  }
+
+  async function startPairing() {
+    const button = byId("pair-button");
+    button.disabled = true;
+
+    try {
+      const pairing = await api("/api/v1/pairing/start", {
+        method: "POST"
+      });
+
+      setText("pairing-code", pairing.code);
+      setText(
+        "pairing-expiry",
+        `Expires at ${new Date(pairing.expires_at_unix * 1000).toLocaleTimeString()}`
+      );
+
+      byId("pairing").style.display = "block";
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function readAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1] ?? "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadFile(file) {
+    const status = byId("upload-status");
+    status.textContent = `Uploading ${file.name}…`;
+
+    try {
+      const content_base64 = await readAsBase64(file);
+
+      await api("/api/v1/files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          file_name: file.name,
+          content_type: file.type || "application/octet-stream",
+          visibility: byId("upload-public").checked ? "public" : "private",
+          content_base64
+        })
+      });
+
+      status.textContent = "";
+      refresh();
+    } catch (error) {
+      status.textContent = `Upload failed: ${error.message}`;
+    }
+  }
+
+  function renderBallots() {
+    const container = byId("ballots");
+    if (!container) return;
+
+    api("/api/v1/governance/ballots").then((ballots) => {
+      container.replaceChildren();
+      setText("ballot-count", ballots.length);
+
+      if (!ballots.length) {
+        container.className = "empty";
+        container.textContent = "No ballots yet.";
+        return;
+      }
+
+      container.className = "";
+
+      for (const ballot of [...ballots].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+
+        const title = document.createElement("strong");
+        title.textContent = ballot.title;
+
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `${ballot.choices.length} choices · ${ballot.status} · ${new Date(ballot.created_at_unix * 1000).toLocaleDateString()}`;
+
+        item.append(title, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderBlocks() {
+    const container = byId("blocks");
+    if (!container) return;
+
+    api("/api/v1/governance/blocks").then((blocks) => {
+      container.replaceChildren();
+      setText("block-count", blocks.length);
+
+      if (!blocks.length) {
+        container.className = "empty";
+        container.textContent = "No block events.";
+        return;
+      }
+      container.className = "";
+      for (const event of [...blocks].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const text = document.createElement("strong");
+        text.textContent = `${event.action.toUpperCase()} ${event.blocked_identity}`;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `by ${event.blocker_identity} · ${new Date(event.created_at_unix * 1000).toLocaleString()}`;
+        item.append(text, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderCharters() {
+    const container = byId("charters");
+    if (!container) return;
+
+    api("/api/v1/governance/charters").then((charters) => {
+      container.replaceChildren();
+      setText("charter-count", charters.length);
+
+      if (!charters.length) {
+        container.className = "empty";
+        container.textContent = "No charters yet.";
+        return;
+      }
+      container.className = "";
+      for (const charter of [...charters].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const name = document.createElement("strong");
+        name.textContent = charter.room_name;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `Crown: ${charter.crown_identity} · ${charter.officers.length} officers · ${new Date(charter.created_at_unix * 1000).toLocaleDateString()}`;
+        item.append(name, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderModeration() {
+    const container = byId("moderation");
+    if (!container) return;
+
+    api("/api/v1/governance/moderation").then((events) => {
+      container.replaceChildren();
+      setText("moderation-count", events.length);
+
+      if (!events.length) {
+        container.className = "empty";
+        container.textContent = "No moderation events.";
+        return;
+      }
+      container.className = "";
+      for (const event of [...events].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const action = document.createElement("strong");
+        action.textContent = `${event.action} → ${event.target_identity}`;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        const duration = event.duration_seconds ? ` · ${event.duration_seconds}s` : "";
+        meta.textContent = `by ${event.issued_by_title} ${event.issued_by_identity}${duration} · ${new Date(event.issued_at_unix * 1000).toLocaleString()}`;
+        item.append(action, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderAppeals() {
+    const container = byId("appeals");
+    if (!container) return;
+
+    api("/api/v1/governance/appeals").then((appeals) => {
+      container.replaceChildren();
+      setText("appeal-count", appeals.length);
+
+      if (!appeals.length) {
+        container.className = "empty";
+        container.textContent = "No appeals yet.";
+        return;
+      }
+      container.className = "";
+      for (const appeal of [...appeals].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const who = document.createElement("strong");
+        who.textContent = appeal.appellant_identity;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        const result = appeal.result ? ` · ${appeal.result}` : " · pending";
+        meta.textContent = `Event: ${appeal.event_id}${result} · ${new Date(appeal.submitted_at_unix * 1000).toLocaleString()}`;
+        item.append(who, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  function renderComKeys() {
+    const container = byId("comkeys");
+    if (!container) return;
+
+    api("/api/v1/com/key").then((keys) => {
+      container.replaceChildren();
+      setText("comkey-count", keys.length);
+
+      if (!keys.length) {
+        container.className = "empty";
+        container.textContent = "No keys published yet.";
+        return;
+      }
+      container.className = "";
+      for (const key of [...keys].reverse()) {
+        const item = document.createElement("div");
+        item.className = "item";
+        const who = document.createElement("strong");
+        who.textContent = key.identity;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `${key.device_name} · ${key.device_id}`;
+        item.append(who, meta);
+        container.append(item);
+      }
+    }).catch(() => {});
+  }
+
+  byId("pair-button").addEventListener("click", startPairing);
+  byId("refresh-button").addEventListener("click", refresh);
+  byId("iptv-button").addEventListener("click", () => { location.href = "/iptv"; });
+  byId("upload-button").addEventListener("click", () => byId("file-input").click());
+  byId("file-input").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if (file) uploadFile(file);
+    event.target.value = "";
+  });
+  byId("publish-key-button").addEventListener("click", async () => {
+    try {
+      await api("/api/v1/com/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identity: "", exchange_public_key_base64: "", device_id: "", device_name: "" }),
+      });
+      refresh();
+    } catch (e) { alert(`Publish key failed: ${e.message}`); }
+  });
+
+  refresh();
+  setInterval(refresh, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+        name="description"
+        content="Forge — Macksie's self-hosted git ward, live at git.macksie.com."
+    >
+
+    <title>Forge — Maxwell's Macksie</title>
+
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/assets/wards-data.js" defer></script>
+    <script src="/assets/chrome.js" defer></script>
+    <script src="/site.js" defer></script>
+</head>
+
+<body data-module="forge">
+    <div id="site-chrome-top"></div>
+
+    <main class="page-shell module-page">
+        <section class="module-hero">
+            <div>
+                <p class="eyebrow">WARD</p>
+                <h1>FORGE</h1>
+                <p>Self-hosted git, one repo per keep.</p>
+            </div>
+
+            <div class="module-status-badge status-live">
+                <span>STATUS</span>
+                <strong>LIVE</strong>
+                <small>git.macksie.com</small>
+            </div>
+        </section>
+
+        <div class="module-body">
+            <div>
+                <section class="myspace-box">
+                    <h2>What Forge Is</h2>
+
+                    <article class="blurb">
+                        <p>
+                            A self-hostable git service. Every
+                            subject of Macksie hosts their own repositories
+                            under their own domain — same ownership model as
+                            everything else on Macksie. My own Forge is real
+                            and running today.
+                        </p>
+                    </article>
+
+                    <article class="blurb">
+                        <h3>No corporate landlord for your code</h3>
+                        <p>
+                            Issues, pull requests, wikis and packages, self
+                            hosted on my own hardware — not rented from
+                            a platform that could vanish, change terms, or
+                            sell your data.
+                        </p>
+                    </article>
+                </section>
+
+                <section class="bulletin">
+                    <div class="bulletin-title">ENTER THE FORGE</div>
+                    <h2>git.macksie.com</h2>
+                    <p>
+                        My own real, working git service — not a
+                        mockup. Visit and see the repositories themselves.
+                    </p>
+                    <a class="module-cta" href="https://git.macksie.com">
+                        Enter the Forge →
+                    </a>
+                </section>
+            </div>
+
+            <aside>
+                <section class="myspace-box">
+                    <h2>Get Notified</h2>
+                    <article class="blurb">
+                        <p>
+                            Signups aren't live yet. Leave your email and
+                            we'll let you know when they open.
+                        </p>
+                    </article>
+                    <div class="compose-box" id="signup-form">
+                        <input
+                            id="signup-email"
+                            type="email"
+                            placeholder="you@email.com"
+                            autocomplete="email"
+                        >
+                        <div class="actions">
+                            <button
+                                type="button"
+                                id="signup-button"
+                                class="win98-button"
+                            >
+                                NOTIFY ME
+                            </button>
+                        </div>
+                        <span id="signup-message" class="form-message"></span>
+                    </div>
+                </section>
+
+                <section class="myspace-box">
+                    <h2>More Wards</h2>
+                    <div class="related-modules" id="related-modules"></div>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <div id="site-chrome-footer"></div>
+
+    <script src="/assets/related-wards.js" defer></script>
+</body>
+</html>

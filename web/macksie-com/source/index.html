@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Source Code — Macksie</title>
+    <meta name="description" content="Macksie is open source. Inspect the code, contribute, fork it, build on it. The repository is the source of truth.">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css?v=20261018-home2">
+  <script src="/site.js?v=1" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a href="/" class="site-header__logo" aria-label="Macksie home">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 4H46C56 4 60 8 60 18V46C60 56 56 60 46 60H18C8 60 4 56 4 46V18C4 8 8 4 18 4Z" fill="var(--void)"/>
+                <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="var(--signal)" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <span>Macksie</span>
+        </a>
+        <nav class="site-header__nav" id="main-nav" aria-label="Main navigation"><a href="/#what-it-is">What it is</a><a href="/wards/">The Wards</a><a href="/roadmap/">How it works</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav>
+        <button class="site-header__menu-toggle" aria-label="Toggle navigation" aria-expanded="false" data-menu-toggle>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="page-hero">
+        <div class="container container--narrow">
+            <p class="eyebrow">Open Code</p>
+            <h1>Source Code</h1>
+            <p>Macksie is open source. The protocol, the implementation, the cryptographic choices — all visible, all auditable, all forkable. No security through obscurity.</p>
+        </div>
+    </section>
+
+    <section class="page-content">
+        <div class="container container--narrow">
+
+            <h2>Repository</h2>
+            <p>All source code lives in the Macksie git repository. Clone it, read it, build it, fork it.</p>
+            <a href="https://git.macksie.com" target="_blank" rel="noopener" class="signal-button signal-button--primary mt-4 mb-6">View git repository →</a>
+
+            <h2>License</h2>
+            <p><span class="status-badge status-badge--concept"><span class="status-badge__dot"></span>License pending</span></p>
+            <p class="mt-4">A formal license file has not yet been added to the repository. The code is public and contributions are welcome. If you need clarity on usage rights before contributing, <a href="/contact">get in touch</a>.</p>
+
+            <h2>Components</h2>
+            <div class="stack mt-4">
+
+                <div class="feature-card">
+                    <h3><code>macksie-core</code></h3>
+                    <p>The Keep — Macksie's local protocol engine. Written in Rust, with identity, permissions, encrypted storage, messaging, networking, and Ward APIs in active development. See the current implementation inventory for the evidence and limits of each path.</p>
+                    <p class="mono caption mt-4">Rust · core/src/</p>
+                </div>
+
+                <div class="feature-card">
+                    <h3><code>macksie-node-api</code></h3>
+                    <p>Node boundary traits — the interface between the identity-neutral Keep and the node that runs it. Enables any identity to run on any node.</p>
+                    <p class="mono caption mt-4">Rust · core/src/node_api.rs</p>
+                </div>
+
+                <div class="feature-card">
+                    <h3><code>linux-app</code></h3>
+                    <p>Desktop application. Tauri-based wrapper around the Keep with a native UI. Linux-first (Fedora target).</p>
+                    <p class="mono caption mt-4">Tauri · Rust + HTML/CSS/JS</p>
+                </div>
+
+                <div class="feature-card">
+                    <h3><code>android</code></h3>
+                    <p>Android application. Kotlin frontend with UniFFI bindings to the Rust core. Full Macksie node that interoperates with desktop over Kin.</p>
+                    <p class="mono caption mt-4">Kotlin · UniFFI · Android SDK</p>
+                </div>
+
+                <div class="feature-card">
+                    <h3><code>web</code></h3>
+                    <p>Web frontend. Static HTML, CSS, and JavaScript. Profile sites for personal nodes and the macksie.com marketing site. No frameworks, no build step.</p>
+                    <p class="mono caption mt-4">HTML · CSS · JavaScript</p>
+                </div>
+
+            </div>
+
+            <h2>Building</h2>
+            <p>To build Macksie Core from source:</p>
+            <pre class="feature-card" style="margin-top: var(--s3);"><code>git clone https://git.macksie.com/macksie.git
+cd macksie/core
+cargo build --release
+cargo test</code></pre>
+
+            <p class="mt-4">Requires Rust (stable). The binary runs the Keep on ports 7331 (local) and 7332 (LAN/Tailscale).</p>
+
+            <div class="divider"></div>
+
+            <p>Want to contribute? See <a href="/join">Join the Build</a>.</p>
+
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer"><div class="container footer-inner"><a class="wordmark wordmark--footer" href="/"><span class="wordmark-icon">m</span><span>Macksie</span></a><p>Your space. Your people. Your internet.</p><nav><a href="/story/">Story</a><a href="/roadmap/">Roadmap</a><a href="/wards/">The Wards</a><a href="https://git.macksie.com" target="_blank" rel="noopener">Source ↗</a></nav><small>Built in the open. Still growing.</small></div></footer>
+
+</body>
+</html>

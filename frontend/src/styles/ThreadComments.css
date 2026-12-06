@@ -1,0 +1,14 @@
+/* The shared comment panel (Run #10, Lane C2): one quiet shape
+ * on every surface that carries a thread — Herald, Harp, Forge.
+ * It borrows the page's own colours and stays out of the way. */
+.thread-comments { margin-top: 12px; }
+.thread-comments__toggle { cursor: pointer; }
+.thread-comments__panel { margin-top: 10px; border-top: 1px solid currentColor; padding-top: 10px; }
+.thread-comments__intro { opacity: 0.85; }
+.thread-comments__comment { margin: 10px 0; }
+.thread-comments__comment p { margin: 4px 0; white-space: pre-wrap; }
+.thread-comments__held { margin-top: 14px; border-top: 1px dashed currentColor; padding-top: 10px; }
+.thread-comments__actions { display: inline-flex; gap: 8px; margin-top: 4px; }
+.thread-comments__form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.thread-comments__form textarea { width: 100%; box-sizing: border-box; }
+.thread-comments__note { margin: 0; }

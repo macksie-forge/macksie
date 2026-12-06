@@ -1,0 +1,39 @@
+# Macksie OS launcher — minimal sway configuration.
+#
+# One kiosk window: the Macksie dashboard served by the local Core
+# (http://127.0.0.1:7331). No bar, no decorations, no desktop bloat.
+#
+# Escapes (the launcher's explicit exit paths):
+#   Mod4+Shift+R  -> sudo macksie-recovery  (system recovery screen on tty1)
+#   Mod4+Shift+P  -> power off
+#   Mod4+Shift+T  -> xterm-free terminal is not installed; use recovery shell
+
+set $mod Mod4
+set $browser firefox
+set $dashboard http://127.0.0.1:7331
+
+output * bg #101418 solid_color
+output * bg "#101418" solid_color
+
+# Kiosk: no borders, no titlebars, one workspace.
+default_border none
+hide_edge_borders both
+workspace_layout tabbed
+
+# The dashboard window fills the screen.
+for_window [app_id="firefox"] fullscreen enable
+
+# Startup: wait for the local Core's dashboard, then show it fullscreen.
+exec --no-startup-id bash -c 'for i in $(seq 1 60); do curl -fsS --max-time 2 http://127.0.0.1:7331/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; exec $browser --kiosk $dashboard'
+
+# Explicit escapes.
+bindsym $mod+Shift+r exec sudo macksie-recovery
+bindsym $mod+Shift+p exec systemctl poweroff
+bindsym $mod+Shift+q exit
+
+# Minimal input: sensible defaults.
+input type:keyboard { xkb_layout us }
+input type:touchpad { tap enabled; }
+
+# No bar on a kiosk.
+bar { }

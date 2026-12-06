@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Founder feedback smoke — the butterfly home and the framed wards</title>
+<style>
+  body { margin: 0; background: #050606; color: #f2ede3; font-family: monospace; }
+  #frame { width: 1600px; height: 900px; border: 0; display: block; }
+  #smoke-log { padding: 10px 14px; font-size: 15px; white-space: pre-wrap; }
+  #smoke-status { color: #f5b916; font-weight: bold; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="../dist/index.html"></iframe>
+<div id="smoke-log"><span id="smoke-status">FF-SMOKE-RUNNING</span>
+<span id="smoke-lines"></span></div>
+<script>
+"use strict";
+/* Founder feedback smoke (2026-12-01 ~21:04): the desktop home
+ * opens on the butterfly lattice — 32 named hexagons around the
+ * centre circle, Xu resting at the centre and standing in the
+ * Crown — and a framed ward (Plaza) opens INSIDE the shell: the
+ * Crown's window controls never leave the page. Before this fix
+ * the same click navigated the whole window to /ui/index.html
+ * and the controls were simply gone. */
+const lines = [];
+const statusEl = document.getElementById("smoke-status");
+const linesEl = document.getElementById("smoke-lines");
+function log(line) { lines.push(line); linesEl.textContent = lines.join("\n"); }
+function fail(why) { statusEl.textContent = `FF-SMOKE-FAIL: ${why}`; log(`FAIL: ${why}`); }
+function done() { statusEl.textContent = "FF-SMOKE-DONE"; log("DONE"); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, what, tries = 60) {
+  for (let i = 0; i < tries; i++) { const v = fn(); if (v) return v; await sleep(250); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+(async () => {
+  try {
+    const frame = document.getElementById("frame");
+    const doc = await until(() => frame.contentDocument && frame.contentDocument.querySelector(".bfly-grid") && frame.contentDocument, "home butterfly lattice");
+    const cells = doc.querySelectorAll(".bfly-hex");
+    if (cells.length !== 32) return fail(`home lattice shows ${cells.length} hexagons, not 32`);
+    log("home: 32 hexagons stand in the canonical lattice");
+    const names = [...cells].map((c) => c.getAttribute("aria-label") || "");
+    if (!names.some((n) => n.startsWith("Talk —"))) return fail("space 1 does not carry Talk's name in words");
+    if (!names.some((n) => n.startsWith("The Watchpost —"))) return fail("space 24 does not carry its name in words");
+    log("home: every hexagon carries its space's name in words");
+    const doors = doc.querySelectorAll("a.bfly-hex.door");
+    const nondoor = doc.querySelectorAll("g.bfly-hex.space");
+    if (doors.length !== 24 || nondoor.length !== 8) return fail(`doors ${doors.length} / non-doors ${nondoor.length}, not 24 / 8`);
+    log("home: 24 doors (links), 8 honest non-doors");
+    const centre = doc.querySelector(".bfly-centre");
+    if (!centre || !/Heaven and Hell/.test(centre.getAttribute("aria-label"))) return fail("the centre circle is not named Heaven and Hell");
+    log("home: the centre circle stands — Heaven and Hell");
+    const xuHome = doc.querySelector(".bfly-xu use");
+    if (!xuHome || xuHome.getAttribute("href") !== "#xu-symbol") return fail("Xu does not rest at the centre");
+    const crownXu = doc.querySelector('#crown-butterfly use');
+    if (!crownXu || crownXu.getAttribute("href") !== "#xu-symbol") return fail("the Crown anchor is not Xu");
+    if (!doc.querySelector("#xu-symbol .xu-smile")) return fail("Xu has no smile");
+    log("home: Xu rests at the centre and stands in the Crown, smiling");
+    for (const id of ["sys-minimize", "sys-fullscreen", "sys-close", "sys-quit"]) {
+      if (!doc.getElementById(id)) return fail(`the Crown is missing #${id}`);
+    }
+    log("home: MINIMIZE / FULLSCREEN / CLOSE / EXIT stand in the Crown");
+    const detail = doc.querySelector('[data-space-detail="24"]');
+    detail.dispatchEvent(new frame.contentWindow.MouseEvent("mouseenter", { bubbles: true }));
+    await sleep(150);
+    if (!/Watchpost is still being built/.test(doc.querySelector(".space-detail").textContent)) return fail("hovering the Watchpost does not stand its honest line");
+    log("home: a non-door stands its honest line on hover");
+    // The framed ward: the click that used to trap him.
+    frame.contentWindow.location.hash = "#/ward/plaza";
+    const wardFrame = await until(() => doc.querySelector("iframe.ward-frame"), "the framed Plaza room");
+    if (!/ui\/index\.html#\/plaza$/.test(wardFrame.getAttribute("src"))) return fail(`Plaza frame src is ${wardFrame.getAttribute("src")}`);
+    if (frame.contentWindow.location.pathname.endsWith("/ui/index.html")) return fail("the window itself was handed to /ui — the trap is back");
+    for (const id of ["sys-minimize", "sys-fullscreen", "sys-close", "sys-quit"]) {
+      if (!doc.getElementById(id)) return fail(`inside Plaza the Crown lost #${id}`);
+    }
+    if (!doc.querySelector(".systembar")) return fail("inside Plaza the system bar is gone");
+    log("plaza: the room stands in a frame INSIDE the shell — the Crown never left");
+    frame.contentWindow.location.hash = "#/";
+    await until(() => doc.querySelector(".bfly-grid"), "the lattice again on the way home");
+    log("home again: the butterfly is one click from any room");
+    done();
+  } catch (error) {
+    fail(error.message);
+  }
+})();
+</script>
+</body>
+</html>

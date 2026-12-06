@@ -1,0 +1,50 @@
+[Unit]
+Description=Macksie Node — Bootstrap (identity generation, one-shot)
+Documentation=https://macksie.com
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/macksie-node/claimed
+
+[Service]
+Type=simple
+User=macksie-node
+Group=macksie-node
+Environment=HOME=/var/lib/macksie-node
+Environment=XDG_CONFIG_HOME=/var/lib/macksie-node/.config
+Environment=XDG_DATA_HOME=/var/lib/macksie-node/.local/share
+ExecStart=/usr/local/bin/macksie-core
+Restart=no
+TimeoutStopSec=20
+UMask=0077
+
+# Filesystem isolation
+StateDirectory=macksie-node
+LogsDirectory=macksie-node
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/macksie-node /var/log/macksie-node
+
+# Security hardening — identical to macksie-core.service
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+# Not installed to any target — started only by macksie-node claim
+[Install]
+WantedBy=

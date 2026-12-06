@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#
+# macksie-session — the Macksie OS launcher session.
+#
+# A minimal sway session that boots straight into the Macksie dashboard
+# served by the local Core at http://127.0.0.1:7331. This is Macksie as the
+# OS: no desktop bloat, one window, honest state rendered by the dashboard.
+#
+# Escape: Mod4+Shift+R (in the sway config) runs `sudo macksie-recovery`,
+# which stops this session and opens the full-screen recovery menu on tty1.
+set -euo pipefail
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=MacksieOS
+export MOZ_ENABLE_WAYLAND=1
+
+SESSION_LOG="/var/lib/macksie/session.log"
+mkdir -p /var/lib/macksie
+exec > >(tee -a "$SESSION_LOG") 2>&1
+
+# Give the Core a moment if it just started, then verify the dashboard is up.
+CORE_READY=0
+for _ in $(seq 1 30); do
+    if curl -fsS --max-time 2 http://127.0.0.1:7331/api/v1/health >/dev/null 2>&1; then
+        CORE_READY=1
+        break
+    fi
+    sleep 1
+done
+
+if [ "$CORE_READY" != "1" ]; then
+    echo "Macksie Core is not responding; starting the session anyway." >&2
+fi
+
+exec sway --config /etc/macksie/sway/config

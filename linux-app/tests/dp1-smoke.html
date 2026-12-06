@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>DP1 smoke — Play shelves, a game page, search, and back, on a scripted pad</title>
+<style>
+  body { margin: 0; background: #050606; color: #f2ede3; font-family: monospace; }
+  #frame { width: 1600px; height: 760px; border: 0; display: block; }
+  #smoke-log { padding: 10px 14px; font-size: 15px; white-space: pre-wrap; max-height: 130px; overflow: hidden; }
+  #smoke-status { color: #f5b916; font-weight: bold; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="../dist/index.html"></iframe>
+<div id="smoke-log"><span id="smoke-status">DP1-SMOKE-RUNNING</span>
+<span id="smoke-lines"></span></div>
+<script>
+"use strict";
+/* DP1 headless smoke driver — DP0's pattern: the focus engine's own
+ * gamepad poller fed a scripted fake pad (poller.step), walking
+ * home -> Play -> a shelf tile -> the game page -> B back to the
+ * shelf -> B back to Play -> B home, then the search field typed
+ * through the on-screen keyboard. The library is a fixture shaped
+ * exactly as the Core Play API answers (the live library is proven
+ * separately against the real Core); media is absent in the fixture
+ * for one title (honest named tile) and a Dreamcast title stands dim
+ * with its reason. */
+const stage = new URLSearchParams(location.search).get("stage") || "full";
+const lines = [];
+const statusEl = document.getElementById("smoke-status");
+const linesEl = document.getElementById("smoke-lines");
+function log(line) { lines.push(line); linesEl.textContent = lines.join("\n"); }
+function fail(why) { statusEl.textContent = `DP1-SMOKE-FAIL: ${why}`; log(`FAIL: ${why}`); }
+function done() { statusEl.textContent = "DP1-SMOKE-DONE"; log("DONE"); }
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function pad(...pressed) {
+  return { buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })), axes: [0, 0] };
+}
+const A_BUTTON = 0, B_BUTTON = 1;
+
+const FIXTURE = {
+  systems: { member: "fixture", systems: [
+    { system: "n64", name: "Nintendo 64", total: 2, ready: 2, dim: 0 },
+    { system: "dreamcast", name: "Dreamcast", total: 1, ready: 0, dim: 1 },
+    { system: "pcgames", name: "PC Games", total: 1, ready: 1, dim: 0 },
+  ]},
+  shelves: {
+    n64: { member: "fixture", system: "n64", name: "Nintendo 64", entries: [
+      { id: "n64/Mario Kart 64 (USA).n64", system: "n64", title: "Mario Kart 64", state: "ready", has_media: false, last_played_unix: 1764000000, play_count: 4 },
+      { id: "n64/F-Zero X (USA).n64", system: "n64", title: "F-Zero X", state: "ready", has_media: false },
+    ]},
+    dreamcast: { member: "fixture", system: "dreamcast", name: "Dreamcast", entries: [
+      { id: "dreamcast/Sonic Adventure.chd", system: "dreamcast", title: "Sonic Adventure", state: "dim", dim_reason: "This desk has no Dreamcast BIOS (dc_boot.bin).", has_media: false },
+    ]},
+    pcgames: { member: "fixture", system: "pcgames", name: "PC Games", entries: [
+      { id: "pcgames/Kingdom Kart.sh", system: "pcgames", title: "Kingdom Kart", state: "ready", has_media: false },
+    ]},
+  },
+  kartNote: "game=Kingdom Kart\nmode=session\nhost=192.0.2.16\ntailnet=192.0.2.15\nport=2760\npassword=fixtureword\nstarted=2026-11-30T03:00:00-06:00\n",
+  board: { version: 1, tracks: { butterfly_circuit: { display: "Butterfly Circuit", races: [{ id: "a" }] } }, nights: [{ id: "night-1" }], processed: [] },
+  launch: () => ({ member: "fixture", status: "launched", command: "fixture-launch" }),
+};
+
+async function waitFor(fn, label, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < (timeoutMs || 9000)) {
+    const value = fn();
+    if (value) return value;
+    await sleep(120);
+  }
+  throw new Error(`timeout waiting for ${label}`);
+}
+
+async function main() {
+  const frame = document.getElementById("frame");
+  await waitFor(() => frame.contentWindow && frame.contentWindow.MacksieDP0, "the shell's DP0 layer");
+  const win = frame.contentWindow;
+  const doc = frame.contentDocument;
+  win.__DP1_FIXTURE__ = FIXTURE;
+  const dp0 = win.MacksieDP0;
+  const engine = dp0.engine();
+  const poller = dp0.poller();
+  await waitFor(() => dp0.collect().length > 5, "home focusables");
+  await sleep(350);
+
+  // A on the Games deck link opens Play.
+  const gamesItem = dp0.collect().find((item) => item.el.getAttribute && item.el.getAttribute("href") === "#/games");
+  if (!gamesItem) return fail("no Games link among home focusables");
+  engine.focus(gamesItem.id);
+  poller.step(0, pad(A_BUTTON));
+  await waitFor(() => win.location.hash.includes("games"), "the Play room");
+  await waitFor(() => doc.querySelectorAll(".play-tile").length >= 4, "shelf tiles from the fixture");
+  await sleep(300);
+  log(`Play home: ${doc.querySelectorAll(".play-shelf").length} shelves, ${doc.querySelectorAll(".play-tile").length} tiles`);
+  const dimTile = doc.querySelector(".play-tile.play-dim");
+  if (!dimTile) return fail("no dim tile stands on the Play home");
+  log(`dim tile reads: "${dimTile.textContent.trim().replace(/\s+/g, " ").slice(0, 90)}"`);
+  if (stage === "home") { done(); return; }
+
+  // A on the Mario Kart 64 tile opens its game page.
+  const tile = [...doc.querySelectorAll(".play-tile")].find((el) => (el.getAttribute("href") || "").includes("Mario%20Kart"));
+  if (!tile) return fail("Mario Kart 64 tile not found");
+  const tileItem = dp0.collect().find((item) => item.el === tile);
+  engine.focus(tileItem.id);
+  poller.step(0, pad(A_BUTTON));
+  await waitFor(() => win.location.hash.includes("games/game/"), "the game page");
+  await waitFor(() => doc.getElementById("play-launch"), "the PLAY act");
+  await sleep(300);
+  log(`game page: "${(doc.querySelector(".play-page .page-title") || {}).textContent}" — ${(doc.querySelector(".play-ready") || {}).textContent || ""}`);
+  if (stage === "game") { done(); return; }
+
+  // The PLAY act shapes the API launch and the page says so.
+  const launchItem = dp0.collect().find((item) => item.el === doc.getElementById("play-launch"));
+  engine.focus(launchItem.id);
+  poller.step(0, pad(A_BUTTON));
+  await waitFor(() => (doc.getElementById("play-launch-status") || {}).textContent.includes("Launched"), "the launch answer");
+  log(`PLAY act: ${doc.getElementById("play-launch-status").textContent}`);
+
+  // B walks back: game page -> its shelf -> Play home -> home.
+  poller.step(0, pad(B_BUTTON));
+  await waitFor(() => win.location.hash.includes("games/shelf/n64"), "back to the shelf");
+  await sleep(300);
+  log(`B -> shelf: hash=${win.location.hash}, tiles=${doc.querySelectorAll(".play-tile").length}`);
+  poller.step(0, pad(B_BUTTON));
+  await waitFor(() => win.location.hash === "#/games", "back to Play home");
+  await sleep(300);
+  log(`B -> Play home: hash=${win.location.hash}`);
+
+  // Search, typed by controller through the OSK: "kart".
+  const field = doc.getElementById("play-search");
+  if (!field) return fail("no Play search field");
+  dp0.openKeyboard(field);
+  await waitFor(() => dp0.osk(), "the on-screen keyboard");
+  for (const key of ["k", "a", "r", "t"]) {
+    engine.focus(`osk:${key}`);
+    poller.step(0, pad(A_BUTTON));
+  }
+  if (field.value !== "kart") return fail(`OSK text mismatch: "${field.value}"`);
+  engine.focus("osk:✓");
+  poller.step(0, pad(A_BUTTON));
+  await sleep(400);
+  const results = doc.getElementById("play-search-results");
+  log(`search "kart": ${results ? results.querySelectorAll(".play-tile").length : 0} tiles (${results ? results.textContent.trim().replace(/\s+/g, " ").slice(0, 80) : ""})`);
+  if (!results || !results.querySelectorAll(".play-tile").length) return fail("search found no tiles");
+
+  // The Kart citizen page shows the session facts.
+  win.location.hash = "#/games/kart";
+  await waitFor(() => doc.getElementById("kart-facts"), "the Kart page");
+  await sleep(400);
+  const facts = doc.getElementById("kart-facts").textContent.replace(/\s+/g, " ");
+  log(`Kart page facts: ${facts.slice(0, 130)}`);
+  if (!facts.includes("192.0.2.16:2760")) return fail("Kart session facts missing the host address");
+  if (!doc.getElementById("kart-join-address") || !doc.getElementById("kart-join-word")) return fail("Kart join fields missing");
+  done();
+}
+main().catch((error) => fail(error.message));
+</script>
+</body>
+</html>

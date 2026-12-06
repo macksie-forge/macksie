@@ -1,0 +1,18 @@
+# Macksie Recovery Screen — full-screen menu on the console.
+#
+# Runs macksie-recovery on /dev/tty1 so the owner can re-provision, update,
+# roll back, back up/restore identity, or drop to a rescue shell even when
+# the launcher session cannot start.
+[Unit]
+Description=Macksie System Recovery Screen
+After=systemd-remount-fs.service
+
+[Service]
+Type=idle
+ExecStart=/usr/local/sbin/macksie-recovery --boot
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+
+[Install]
+WantedBy=macksie-recovery.target

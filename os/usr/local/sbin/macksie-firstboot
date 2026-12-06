@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+#
+# macksie-firstboot — Macksie OS first-boot provisioning wizard.
+#
+# Runs once as root on the first boot (macksie-firstboot.service, guarded by
+# /var/lib/macksie/firstboot-pending). Creates or imports the owner identity,
+# generates + backs up the device keys, and announces the node.
+#
+# Non-interactive (lab/automation) usage — set any of:
+#   MACKSIE_FIRSTBOOT_MODE        create | import        (default: create)
+#   MACKSIE_FIRSTBOOT_NAME        identity handle, e.g. maxwell
+#   MACKSIE_FIRSTBOOT_BACKUP_PASS passphrase for the encrypted key backup
+#   MACKSIE_FIRSTBOOT_IMPORT_FILE path of an encrypted identity backup
+#   MACKSIE_FIRSTBOOT_IMPORT_PASS  passphrase for the imported backup
+#   MACKSIE_FIRSTBOOT_RECOVERY_PASS independent device-key recovery passphrase
+# or pass flags: --create NAME | --import FILE. Passphrases are accepted only
+# through the environment variables above, never process arguments.
+#
+# On success writes /var/lib/macksie/firstboot-done and node-info.json.
+set -euo pipefail
+
+STATE_DIR="${STATE_DIR:-/home/macksie/.config/macksie}"
+DATA_DIR="${DATA_DIR:-/var/lib/macksie}"
+MACKSIE_USER="${MACKSIE_USER:-macksie}"
+CORE_BIN="${CORE_BIN:-/usr/local/bin/macksie-core}"
+CORE_URL="${CORE_URL:-http://127.0.0.1:7331}"
+AUTH_TOKEN_FILE="${AUTH_TOKEN_FILE:-$STATE_DIR/auth-token}"
+KEY_CREDENTIAL_FILE="${KEY_CREDENTIAL_FILE:-$DATA_DIR/credentials/key-passphrase}"
+
+MODE=""
+NAME=""
+BACKUP_PASS=""
+IMPORT_FILE=""
+IMPORT_PASS=""
+RECOVERY_PASS=""
+FORCE=0
+
+usage() { grep '^#   ' "$0" | sed 's/^#   //'; exit 0; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --create) MODE=create; NAME="$2"; shift ;;
+        --import) MODE=import; IMPORT_FILE="$2"; shift ;;
+        --force) FORCE=1 ;;
+        -h|--help) usage ;;
+        *) die "unknown argument: $1" ;;
+    esac
+    shift
+done
+
+[ -z "$MODE" ] && MODE="${MACKSIE_FIRSTBOOT_MODE:-create}"
+[ -z "$NAME" ] && NAME="${MACKSIE_FIRSTBOOT_NAME:-}"
+[ -z "$BACKUP_PASS" ] && BACKUP_PASS="${MACKSIE_FIRSTBOOT_BACKUP_PASS:-}"
+[ -z "$IMPORT_FILE" ] && IMPORT_FILE="${MACKSIE_FIRSTBOOT_IMPORT_FILE:-}"
+[ -z "$IMPORT_PASS" ] && IMPORT_PASS="${MACKSIE_FIRSTBOOT_IMPORT_PASS:-}"
+[ -z "$RECOVERY_PASS" ] && RECOVERY_PASS="${MACKSIE_FIRSTBOOT_RECOVERY_PASS:-}"
+
+if [ "$FORCE" != "1" ] && [ -f "$DATA_DIR/firstboot-done" ]; then
+    echo "First-boot provisioning already complete ($DATA_DIR/firstboot-done exists)."
+    exit 0
+fi
+
+run_user() {
+    if [ "$(id -un)" = "$MACKSIE_USER" ]; then
+        "$@"
+    else
+        runuser -u "$MACKSIE_USER" -- "$@"
+    fi
+}
+run_user_preserve() {
+    if [ "$(id -un)" = "$MACKSIE_USER" ]; then
+        "$@"
+    else
+        runuser --preserve-environment -u "$MACKSIE_USER" -- "$@"
+    fi
+}
+wait_core() {
+    for _ in $(seq 1 60); do
+        if curl -fsS "$CORE_URL/api/v1/health" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "WARNING: Macksie Core did not become healthy in time; continuing anyway." >&2
+    return 1
+}
+
+echo "== Macksie first-boot provisioning (mode: $MODE) =="
+
+if [ "$MODE" = "import" ]; then
+    [ -n "$IMPORT_FILE" ] || die "import mode needs --import FILE (or MACKSIE_FIRSTBOOT_IMPORT_FILE)"
+    [ -n "$IMPORT_PASS" ] || die "import mode needs MACKSIE_FIRSTBOOT_IMPORT_PASS"
+    [ -f "$IMPORT_FILE" ] || die "import file not found: $IMPORT_FILE"
+
+    echo "Importing identity from encrypted backup..."
+    MACKSIE_BACKUP_PASSPHRASE="$IMPORT_PASS" \
+        run_user_preserve "$CORE_BIN" backup import "$IMPORT_FILE" --force
+    unset IMPORT_PASS
+
+    RESTORED_KEY_VERSION="$(jq -r '.version // 1' "$STATE_DIR/keys.json" 2>/dev/null || echo 1)"
+    if [ "$RESTORED_KEY_VERSION" = "3" ]; then
+        [ -n "$RECOVERY_PASS" ] || die "restored v3 keys need MACKSIE_FIRSTBOOT_RECOVERY_PASS to rebind this replacement device"
+        [ -s "$KEY_CREDENTIAL_FILE" ] || die "replacement device credential is missing"
+        MACKSIE_KEY_PASSPHRASE="$(cat "$KEY_CREDENTIAL_FILE")" \
+        MACKSIE_KEY_RECOVERY_PASSPHRASE="$RECOVERY_PASS" \
+            run_user_preserve "$CORE_BIN" keys recover
+        unset RECOVERY_PASS
+        echo "Device keys rebound through the independent recovery slot."
+    fi
+
+    echo "Restarting Core to load the imported identity..."
+    systemctl restart macksie-core
+    wait_core || true
+
+    # Honest state: the imported backup remains the recovery copy. Nothing new
+    # is generated here; the device signing key now lives on this node too.
+    echo "Identity imported. The backup file itself is still the canonical recovery copy."
+
+elif [ "$MODE" = "create" ]; then
+    [ -n "$NAME" ] || die "create mode needs --create NAME (or MACKSIE_FIRSTBOOT_NAME)"
+    case "$NAME" in
+        *[!a-zA-Z0-9._-]*) die "identity name may only contain [a-zA-Z0-9._-]: '$NAME'" ;;
+    esac
+
+    IDENTITY="${NAME}.macksie.com"
+    HOSTNAME="$(hostname 2>/dev/null || echo macksie-os)"
+    echo "Creating identity: $IDENTITY (node: $HOSTNAME)"
+
+    install -d -o "$MACKSIE_USER" -g "$MACKSIE_USER" -m 0700 "$STATE_DIR"
+    cat > "$STATE_DIR/identity.json" <<EOF
+{
+  "identity": "$IDENTITY",
+  "node_name": "$HOSTNAME",
+  "display_name": "$NAME"
+}
+EOF
+    chown "$MACKSIE_USER:$MACKSIE_USER" "$STATE_DIR/identity.json"
+    chmod 600 "$STATE_DIR/identity.json"
+
+    echo "Restarting Core to register identity + generate device keys..."
+    systemctl restart macksie-core
+    wait_core || true
+
+    if [ -z "$RECOVERY_PASS" ]; then
+        RECOVERY_PASS="$(openssl rand -base64 36 | tr -d '\n')"
+    fi
+    echo "Enabling an independent device-key recovery slot..."
+    [ -s "$KEY_CREDENTIAL_FILE" ] || die "device credential is missing"
+    MACKSIE_KEY_PASSPHRASE="$(cat "$KEY_CREDENTIAL_FILE")" \
+    MACKSIE_KEY_RECOVERY_PASSPHRASE="$RECOVERY_PASS" \
+        run_user_preserve "$CORE_BIN" keys recovery-enable
+
+    # Key backup: the wizard creates a strong random passphrase if none was
+    # supplied, exports the encrypted backup, and stores a 0600 hint file so
+    # the owner can actually use it. Honest wording: this is the recovery
+    # copy; losing both the file and the passphrase loses the identity.
+    if [ -z "$BACKUP_PASS" ]; then
+        BACKUP_PASS="$(openssl rand -hex 24)"
+    fi
+    STAMP="$(date +%Y%m%d-%H%M%S)"
+    BACKUP_FILE="$DATA_DIR/backups/macksie-backup-$IDENTITY-$STAMP.json"
+    echo "Exporting encrypted identity+key backup..."
+    MACKSIE_BACKUP_PASSPHRASE="$BACKUP_PASS" \
+        run_user_preserve "$CORE_BIN" backup export "$BACKUP_FILE"
+    chown "$MACKSIE_USER:$MACKSIE_USER" "$BACKUP_FILE"
+    chmod 600 "$BACKUP_FILE"
+
+    # These owner-only files are temporary handoff sheets, not proof of an
+    # off-device backup. The UI tells the owner to move each secret away from
+    # both this node and the backup file.
+    cat > "$DATA_DIR/backups/backup-password.txt" <<EOF
+Macksie identity key backup passphrase for $BACKUP_FILE
+Passphrase: $BACKUP_PASS
+Created: $STAMP
+TEMPORARY ON-DEVICE HANDOFF COPY. Move the backup file and this passphrase to
+two different safe places, then remove this local handoff. Macksie cannot
+recover either for you.
+EOF
+    chmod 600 "$DATA_DIR/backups/backup-password.txt"
+
+    cat > "$DATA_DIR/backups/key-recovery-passphrase.txt" <<EOF
+Macksie independent device-key recovery passphrase for $IDENTITY
+Recovery passphrase: $RECOVERY_PASS
+Created: $STAMP
+Move this recovery passphrase away from this device. It rebinds the restored
+identity key to replacement hardware; it does not decrypt content or grant
+access to files.
+EOF
+    chmod 600 "$DATA_DIR/backups/key-recovery-passphrase.txt"
+    unset RECOVERY_PASS
+
+    echo "Key backup written to: $BACKUP_FILE"
+    echo "Backup passphrase hint: $DATA_DIR/backups/backup-password.txt (0600)"
+    echo "Key recovery handoff: $DATA_DIR/backups/key-recovery-passphrase.txt (0600)"
+else
+    die "unknown mode: $MODE"
+fi
+
+# ---- Announce + record honest node state ------------------------------------
+# The Core announces presence itself over mesh UDP 47331 (mesh_enabled in
+# core.json). This records what the node is + how to reach it so the
+# dashboard and recovery screen can show honest state.
+IDENTITY_JSON="$(curl -fsS -H "Authorization: Bearer $(cat "$AUTH_TOKEN_FILE" 2>/dev/null)" \
+    "$CORE_URL/api/v1/identity" 2>/dev/null || echo '{}')"
+HEALTH_JSON="$(curl -fsS "$CORE_URL/api/v1/health" 2>/dev/null || echo '{}')"
+mkdir -p "$DATA_DIR"
+cat > "$DATA_DIR/node-info.json" <<EOF
+{
+  "provisioned_at_unix": "$(date +%s)",
+  "provisioning_mode": "$MODE",
+  "identity": $(echo "$IDENTITY_JSON" | jq -c '.identity // empty' 2>/dev/null || echo '""'),
+  "core_status": $(echo "$HEALTH_JSON" | jq -c '.' 2>/dev/null || echo '{}'),
+  "dashboard": "http://127.0.0.1:7331",
+  "lan": "tcp/7332",
+  "mesh": "udp/47331 announce, udp/47332 relay"
+}
+EOF
+chmod 644 "$DATA_DIR/node-info.json"
+
+rm -f "$DATA_DIR/firstboot-pending"
+touch "$DATA_DIR/firstboot-done"
+echo "== First-boot provisioning complete. Dashboard: http://127.0.0.1:7331 =="
+exit 0

@@ -1,0 +1,20 @@
+# Macksie Update — staged signed OTA application (oneshot).
+#
+# The update is downloaded and verified by macksie-update (see the
+# macksie-update.timer + macksie-update service). This unit applies a staged
+# update that macksie-update --stage has already fetched + verified, then
+# restarts Core from the new slot. `macksie-update apply` performs the same
+# actions and is what the recovery screen calls.
+[Unit]
+Description=Macksie Signed OTA Update
+Documentation=https://macksie.com
+After=macksie-core.service
+ConditionPathExists=/var/lib/macksie/updates/staged/apply
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/macksie-update apply
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

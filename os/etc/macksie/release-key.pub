@@ -1,0 +1,17 @@
+# Macksie OS — OTA update release key (PUBLIC).
+#
+# PLACEHOLDER: this file in the source tree is documentation, not a real key.
+# os/build.sh generates an ephemeral DEVELOPMENT signing keypair under
+# os/images/ (gitignored) and stages THIS file with the real public key, so a
+# freshly built image can verify updates signed by that build's key.
+#
+# A production Macksie OS build replaces this with the Macksie release
+# signing public key (Ed25519, PEM-encoded PKCS#8 SubjectPublicKeyInfo).
+# See os/updates/README.md for the signing ceremony. The private key must
+# never be committed; it is held offline by the release tooling.
+#
+# Format (openssl):
+#   openssl pkey -in release-signing-key.pem -pubout -out release-key.pub
+#   -----BEGIN PUBLIC KEY-----
+#   ...
+#   -----END PUBLIC KEY-----

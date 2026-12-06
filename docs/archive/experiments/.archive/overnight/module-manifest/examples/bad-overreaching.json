@@ -1,0 +1,27 @@
+{
+  "manifest_version": 1,
+  "module": {
+    "id": "com.example.overreach",
+    "version": "1.0.0",
+    "name": "Overreaching Module",
+    "description": "This manifest attempts to use an unknown permission, path traversal, and a secret — all of which should be rejected by the validator."
+  },
+  "budget": {
+    "max_cpu_percent": 101.0,
+    "max_memory_bytes": -1
+  },
+  "permissions": [
+    "core.storage.read",
+    "core.storage.delete",
+    "unknown.system.shutdown"
+  ],
+  "storage": {
+    "paths": {
+      "config": "../../../etc/",
+      "data": "/var/lib/macksie"
+    }
+  },
+  "hooks": {
+    "uninstall": "hooks/uninstall.sh"
+  }
+}

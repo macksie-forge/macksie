@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>B2 smoke — the Library music shelf face</title>
+<style>
+  body { margin: 0; background: #050606; color: #f2ede3; font-family: monospace; }
+  #frame { width: 1280px; height: 620px; border: 0; display: block; }
+  #smoke-log { padding: 10px 14px; font-size: 15px; white-space: pre-wrap; }
+  #smoke-status { color: #f5b916; font-weight: bold; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="../dist/index.html"></iframe>
+<div id="smoke-log"><span id="smoke-status">B2-SMOKE-RUNNING</span>
+<span id="smoke-lines"></span></div>
+<script src="music-lab-data.js"></script>
+<script>
+"use strict";
+/* B2 smoke: the real shell (dist/index.html) in an iframe. The
+ * lab Core's real answers (fetched by the runner and stashed on
+ * window.__B2_LAB__) are shaped by the face's own faces.js views
+ * and rendered by app.js's own renderLibraryMusicSection, via
+ * the iframe realm's eval — the kin-picker smoke's pattern. */
+const lines = [];
+const statusEl = document.getElementById("smoke-status");
+const linesEl = document.getElementById("smoke-lines");
+function log(line) { lines.push(line); linesEl.textContent = lines.join("\n"); }
+function fail(why) { statusEl.textContent = `B2-SMOKE-FAIL: ${why}`; log(`FAIL: ${why}`); }
+function done() { statusEl.textContent = "B2-SMOKE-DONE"; log("DONE"); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, label, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < (timeoutMs || 9000)) {
+    const v = fn();
+    if (v) return v;
+    await sleep(120);
+  }
+  throw new Error(`timeout waiting for ${label}`);
+}
+function assert(cond, label) { if (!cond) throw new Error(label); log(`ok: ${label}`); }
+
+async function main() {
+  const frame = document.getElementById("frame");
+  await waitFor(() => frame.contentWindow && frame.contentWindow.MacksieFaces, "faces library");
+  const win = frame.contentWindow;
+  const lab = window.__B2_LAB__;
+  assert(lab && lab.summary && lab.band, "lab answers stashed by the runner");
+
+  const html = win.eval(`
+    libState.summary = FacesLib.librarySummaryView(${JSON.stringify(lab.summary)});
+    libState.music = FacesLib.libraryMusicView(${JSON.stringify(lab.band)});
+    libState.musicFolder = "Band";
+    renderLibraryMusicSection();
+  `);
+  assert(html.includes("Your music"), "the music section renders its title");
+  assert(html.includes("tiny.mp3"), "the mp3 track lists");
+  assert(html.includes('data-music-play="Band/tiny.mp3"'), "the mp3 wears a play control");
+  assert(html.includes("old.wma"), "the wma track lists");
+  assert(!html.includes('data-music-play="Band/old.wma"'), "the wma wears NO play control");
+  assert(html.includes("cannot play yet"), "the wma carries the honest words");
+  assert(html.includes("WMA shape"), "the honest words name the shape plainly");
+  assert(html.includes('id="lib-music-upload"'), "the upload control stands");
+
+  // Decode honesty, in this very engine: the lab mp3 decodes,
+  // the lab wma does not.
+  const mp3Ok = await new Promise((resolve) => {
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.oncanplay = () => resolve(audio.duration > 0);
+    audio.onerror = () => resolve(false);
+    audio.src = "file:///tmp/b2lab/music/Band/tiny.mp3";
+  });
+  assert(mp3Ok, "this engine decodes the mp3 (it can sing here)");
+  const wmaOk = await new Promise((resolve) => {
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.oncanplay = () => resolve(true);
+    audio.onerror = () => resolve(false);
+    audio.src = "file:///tmp/b2lab/music/Band/old.wma";
+    setTimeout(() => resolve(false), 4000);
+  });
+  assert(!wmaOk, "this engine cannot decode the wma (the honest words are true)");
+  done();
+}
+main().catch((error) => fail(error.message || String(error)));
+</script>
+</body>
+</html>

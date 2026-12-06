@@ -1,0 +1,13 @@
+[package]
+name = "macksie-envelope-verify"
+version = "0.1.0"
+edition = "2021"
+description = "Cross-language verification of Macksie Event Envelope test vectors"
+
+[dependencies]
+ed25519-dalek = "2"
+sha2 = "0.10"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hex = "0.4"

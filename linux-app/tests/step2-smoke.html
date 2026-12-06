@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>STEP2 smoke — window, dialog way out, butterfly anchor</title>
+<style>
+  body { margin: 0; background: #050606; color: #f2ede3; font-family: monospace; }
+  #frame { width: 1280px; height: 620px; border: 0; display: block; }
+  #smoke-log { padding: 10px 14px; font-size: 15px; white-space: pre-wrap; }
+  #smoke-status { color: #f5b916; font-weight: bold; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="../dist/index.html"></iframe>
+<div id="smoke-log"><span id="smoke-status">STEP2-SMOKE-RUNNING</span>
+<span id="smoke-lines"></span></div>
+<script>
+"use strict";
+const stage = new URLSearchParams(location.search).get("stage") || "full";
+const lines = [];
+const statusEl = document.getElementById("smoke-status");
+const linesEl = document.getElementById("smoke-lines");
+function log(line) { lines.push(line); linesEl.textContent = lines.join("\n"); }
+function fail(why) { statusEl.textContent = `STEP2-SMOKE-FAIL: ${why}`; log(`FAIL: ${why}`); }
+function done() { statusEl.textContent = "STEP2-SMOKE-DONE"; log("DONE"); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, label, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < (timeoutMs || 9000)) {
+    const v = fn();
+    if (v) return v;
+    await sleep(120);
+  }
+  throw new Error(`timeout waiting for ${label}`);
+}
+function assert(cond, label) { if (!cond) throw new Error(label); log(`ok: ${label}`); }
+
+async function main() {
+  const frame = document.getElementById("frame");
+  await waitFor(() => frame.contentWindow && frame.contentWindow.MacksieDP0, "DP0 layer");
+  const win = frame.contentWindow;
+  const doc = frame.contentDocument;
+  const dp0 = win.MacksieDP0;
+  await waitFor(() => dp0.collect().length > 5, "home focusables");
+  await sleep(300);
+
+  // The butterfly anchor + window controls stand in the Crown.
+  const bfly = doc.getElementById("crown-butterfly");
+  assert(bfly, "Crown butterfly anchor exists");
+  assert(bfly.getAttribute("href") === "#/", "butterfly leads home");
+  assert(bfly.querySelector(".bfly"), "butterfly mark rides the anchor");
+  for (const id of ["sys-minimize", "sys-fullscreen", "sys-close", "sys-quit"]) {
+    assert(doc.getElementById(id), `Crown control #${id} exists`);
+  }
+  assert(doc.getElementById("sys-fullscreen-word").textContent === "FULLSCREEN", "fullscreen word starts at FULLSCREEN (windowed)");
+
+  if (stage === "modules") {
+    win.location.hash = "#/modules";
+    await sleep(600);
+    assert(doc.getElementById("crown-butterfly"), "butterfly still in the Crown on the Modules face");
+    done();
+    return;
+  }
+  if (stage === "home") { done(); return; }
+
+  // --- the dialog way out, four roads ---
+  dp0.openSignIn();
+  await waitFor(() => dp0.dialog(), "sign-in dialog open");
+  let overlay = dp0.dialog();
+  const dialog = overlay.querySelector(".bp-dialog");
+  const closeBtn = overlay.querySelector(".dp0-dialog-close");
+  assert(closeBtn && /CLOSE/.test(closeBtn.textContent), "dialog carries a labelled CLOSE control");
+  const rect = dialog.getBoundingClientRect();
+  assert(rect.height <= win.innerHeight && rect.bottom <= win.innerHeight + 1, `dialog fits the window (h=${Math.round(rect.height)} <= ${win.innerHeight})`);
+  assert(getComputedStyle(overlay.querySelector(".bp-dialog-body")).overflowY === "auto", "dialog body scrolls internally, frame pinned");
+
+  // Road 1: Escape while a text field inside holds focus.
+  const nameField = overlay.querySelector("#dp0-login-name");
+  nameField.focus();
+  assert(doc.activeElement === nameField, "name field holds focus");
+  nameField.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await sleep(200);
+  assert(!dp0.dialog() && !doc.contains(overlay), "Escape with field focus closes the dialog");
+
+  // Road 2: backdrop click.
+  dp0.openSignIn();
+  await waitFor(() => dp0.dialog(), "dialog reopened");
+  overlay = dp0.dialog();
+  overlay.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true }));
+  await sleep(200);
+  assert(!dp0.dialog(), "backdrop click closes the dialog");
+
+  // Road 3: the labelled CLOSE button with the mouse.
+  dp0.openSignIn();
+  await waitFor(() => dp0.dialog(), "dialog reopened again");
+  overlay = dp0.dialog();
+  overlay.querySelector(".dp0-dialog-close").click();
+  await sleep(200);
+  assert(!dp0.dialog(), "CLOSE button closes the dialog");
+
+  // Road 4: leave it open for the screenshot — JOIN must be reachable
+  // by scrolling inside the dialog, never stranded below the fold.
+  dp0.openSignIn();
+  await waitFor(() => dp0.dialog(), "dialog open for screenshot");
+  overlay = dp0.dialog();
+  const join = overlay.querySelector("#dp0-join-go");
+  join.scrollIntoView({ block: "nearest" });
+  const jr = join.getBoundingClientRect();
+  assert(jr.bottom <= win.innerHeight + 1 && jr.top >= 0, "JOIN button reachable inside the window after in-dialog scroll");
+  await sleep(400);
+  done();
+}
+main().catch((err) => fail(err.message || String(err)));
+</script>
+</body>
+</html>

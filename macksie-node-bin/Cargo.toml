@@ -1,0 +1,9 @@
+[package]
+name = "macksie-node-bin"
+version = "0.0.1"
+edition = "2024"
+description = "Stub binary for the Identity Node (H-05)"
+
+[dependencies]
+macksie-node-api = { path = "../macksie-node-api" }
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }
