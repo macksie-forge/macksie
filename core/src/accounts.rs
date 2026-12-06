@@ -279,6 +279,12 @@ struct Account {
     /// `None` until the entry ritual's first question is answered.
     #[serde(default)]
     tongue: Option<String>,
+    /// The member's phone number keeping (Run #14; see
+    /// [`PhoneRecord`]). Absent in every account written before
+    /// phone numbers existed, and for every member who has not
+    /// added one.
+    #[serde(default)]
+    phone: Option<PhoneRecord>,
     /// Who invited this member — the invite tree is the backup
     /// tree, so the invitation is structural, not decoration.
     /// `None` for founder-seeded accounts, and for every account
@@ -530,6 +536,40 @@ fn validate_iptv_source(source: &serde_json::Value) -> AccountsResult<serde_json
 /// the device that pasted it, as on the website), and the member's
 /// favourite channel keys (source-shaped: live/<id>, vod/<id>,
 /// series/<id>, or an m3u address).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+/// A member's phone number keeping (Run #14): the number
+/// itself, whether it stands verified, and — only while a
+/// check is open — the SHA-256 of the code that was sent and
+/// how many tries it has left. The full number is private by
+/// nature: it is served only to the member's own session on
+/// their own settings read (see `crate::phone`), and never
+/// rides any list, search, or other member's payload.
+pub struct PhoneRecord {
+    /// The number as the member gave it, trimmed (E.164 shape,
+    /// checked in `crate::phone` before it ever lands here).
+    pub number: String,
+    /// True once the member proved the number by answering
+    /// the code that was sent to it.
+    pub verified: bool,
+    /// SHA-256 hex of the standing verification code; `None`
+    /// when no check is open (never started, answered, or used
+    /// up). The code itself is never stored.
+    #[serde(default)]
+    pub code_hash: Option<String>,
+    /// Wrong-code tries against the standing code. At
+    /// [`PHONE_CODE_MAX_ATTEMPTS`] the code is burned and the
+    /// member must ask for a new one.
+    #[serde(default)]
+    pub attempts: u32,
+    /// When the standing code was sent (unix seconds).
+    #[serde(default)]
+    pub sent_at: u64,
+}
+
+/// Wrong-code tries a single verification code survives
+/// (Run #14): the fifth wrong answer burns the code.
+pub const PHONE_CODE_MAX_ATTEMPTS: u32 = 5;
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct IptvKeeping {
     #[serde(default)]
@@ -1265,6 +1305,7 @@ impl AccountsStore {
             backup_email: None,
             device_pubkey: None,
             tongue: None,
+            phone: None,
             invited_by: None,
             founding: false,
             hunt_duty: false,
@@ -1503,6 +1544,7 @@ impl AccountsStore {
             backup_email: None,
             device_pubkey: None,
             tongue: None,
+            phone: None,
             invited_by: Some(inviter.clone()),
             founding: false,
             hunt_duty: false,
@@ -1940,6 +1982,7 @@ impl AccountsStore {
             backup_email: None,
             device_pubkey: None,
             tongue: None,
+            phone: None,
             invited_by: None,
             founding: false,
             hunt_duty: false,
@@ -2291,6 +2334,120 @@ impl AccountsStore {
     /// Step 1 of activation: present a name + activation code. On success
     /// the code is burned and a 15-minute activation ticket is returned.
     /// The ticket — never the code — is what step 2 presents.
+    // ---- Phone numbers (Run #14) ----
+
+    /// Whether this account stands in troll state: a demotion
+    /// mask standing on the record is the house's troll state
+    /// for an account that has one, and a worn `troll:<mask>`
+    /// name is a troll by its own spelling. Canon: a troll
+    /// never gets a phone number while a troll — the phone
+    /// roads refuse on this check before anything else.
+    pub fn is_troll_state(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        if name.starts_with("troll:") {
+            return true;
+        }
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| account.demotion.is_some())
+            .unwrap_or(false)
+    }
+
+    /// The member's phone keeping, whole — for the member's
+    /// own settings read and the phone roads only. No list,
+    /// search, or other-member payload may call this.
+    pub fn phone_record(&self, name: &str) -> Option<PhoneRecord> {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name).and_then(|account| account.phone.clone())
+    }
+
+    /// Open (or reopen) the verification check for a number:
+    /// the number lands as pending with the sent code's hash
+    /// standing. A change of number starts over unverified,
+    /// always — a new number is never born verified.
+    pub fn phone_begin(
+        &self,
+        name: &str,
+        number: &str,
+        code_hash: &str,
+        now: u64,
+    ) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.phone = Some(PhoneRecord {
+            number: number.to_string(),
+            verified: false,
+            code_hash: Some(code_hash.to_string()),
+            attempts: 0,
+            sent_at: now,
+        });
+        data.audit(now, "account.phone_check_started", &name, &name, "pending");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Answer the standing check with a code hash. Right code:
+    /// verified. Wrong code: the try is counted, and at the cap
+    /// the code is burned (the member asks for a new one). The
+    /// error words are plain and safe to show the member.
+    pub fn phone_confirm(&self, name: &str, code_hash: &str, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        let Some(phone) = account.phone.as_mut() else {
+            return Err(AccountsError::Policy(
+                "There is no phone check open. Add your number first, and we will send a code."
+                    .to_string(),
+            ));
+        };
+        if phone.verified {
+            return Ok(());
+        }
+        let Some(standing) = phone.code_hash.clone() else {
+            return Err(AccountsError::Policy(
+                "That code has been used up. Ask for a new code and try again.".to_string(),
+            ));
+        };
+        if standing != code_hash {
+            phone.attempts = phone.attempts.saturating_add(1);
+            if phone.attempts >= PHONE_CODE_MAX_ATTEMPTS {
+                phone.code_hash = None;
+                data.audit(now, "account.phone_code_burned", &name, &name, "cap");
+                self.save(&data)?;
+                return Err(AccountsError::Policy(
+                    "That code does not match, and too many wrong tries have used it up. Ask for a new code and try again."
+                        .to_string(),
+                ));
+            }
+            let left = PHONE_CODE_MAX_ATTEMPTS - phone.attempts;
+            data.audit(now, "account.phone_code_wrong", &name, &name, "wrong");
+            self.save(&data)?;
+            return Err(AccountsError::Policy(format!(
+                "That code does not match. Check the code in the text and try again — {left} tries left."
+            )));
+        }
+        phone.verified = true;
+        phone.code_hash = None;
+        phone.attempts = 0;
+        data.audit(now, "account.phone_verified", &name, &name, "verified");
+        self.save(&data)?;
+        Ok(())
+    }
+
+    /// Take the number off the account entirely: back to none,
+    /// verified or not, check open or not.
+    pub fn phone_remove(&self, name: &str, now: u64) -> AccountsResult<()> {
+        let name = normalize_name(name);
+        let mut data = self.inner.lock().expect("accounts store lock");
+        let account = data.account_mut(&name).ok_or(AccountsError::Rejected)?;
+        account.phone = None;
+        data.audit(now, "account.phone_removed", &name, &name, "none");
+        self.save(&data)?;
+        Ok(())
+    }
+
     pub fn begin_activation(&self, name: &str, code: &str, now: u64) -> AccountsResult<String> {
         let name = normalize_name(name);
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -4478,6 +4635,41 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let store = load_accounts_store(Some(dir.path())).expect("store loads");
         (dir, store)
+    }
+
+    #[test]
+    fn phone_check_counts_wrong_codes_and_burns_at_the_cap() {
+        let (_dir, store) = temp_store();
+        let now = 1_700_000_000;
+        store.seed_account("phonemember", now).expect("seed");
+        let good = crate::phone::code_hash("123456");
+        let wrong = crate::phone::code_hash("999999");
+        store
+            .phone_begin("phonemember", "+15551234567", &good, now)
+            .expect("begin");
+        let record = store.phone_record("phonemember").expect("record");
+        assert!(!record.verified);
+        // Four wrong tries are refused but the code stands.
+        for _ in 0..4 {
+            assert!(store.phone_confirm("phonemember", &wrong, now).is_err());
+        }
+        // The fifth burns it — even the right code is now refused.
+        let burned = store.phone_confirm("phonemember", &wrong, now);
+        assert!(burned.is_err());
+        assert!(store.phone_confirm("phonemember", &good, now).is_err());
+        // A fresh check with a new code verifies, and removal
+        // returns the account to none.
+        store
+            .phone_begin("phonemember", "+15551234567", &good, now)
+            .expect("begin again");
+        store.phone_confirm("phonemember", &good, now).expect("confirm");
+        assert!(store.phone_record("phonemember").expect("record").verified);
+        store.phone_remove("phonemember", now).expect("remove");
+        assert!(store.phone_record("phonemember").is_none());
+        // The troll gate reads demotion as troll state.
+        assert!(!store.is_troll_state("phonemember"));
+        store.set_demotion("phonemember", 7, 6, now).expect("demote");
+        assert!(store.is_troll_state("phonemember"));
     }
 
     #[test]

@@ -212,6 +212,9 @@ async fn list_repos(State(state): State<Arc<AppState>>, headers: HeaderMap) -> A
     Ok(Json(json!({
         "mine": mine.iter().map(|repo| repo_json(repo)).collect::<Vec<_>>(),
         "public": public.iter().map(|repo| repo_json(repo)).collect::<Vec<_>>(),
+        // The tip line (Run #14): the Bank's one address value,
+        // or nulls while none is set.
+        "tip": crate::bank::tip_json(state.bank.address().as_deref()),
     })))
 }
 
