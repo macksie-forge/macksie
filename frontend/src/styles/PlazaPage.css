@@ -1,5 +1,5 @@
 .plaza-page {
-  --plaza-accent: var(--m-ward-accent, #1E7B34);
+  --plaza-accent: var(--m-ward-accent, var(--m-gold));
 }
 
 .plaza-heading {
@@ -13,7 +13,7 @@
 
 .plaza-heading span {
   color: var(--plaza-accent);
-  font-size: 0.47rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.11em;
 }
 
@@ -26,7 +26,7 @@
   max-width: 650px;
   margin: 9px 0 0;
   color: var(--m-muted);
-  font: 0.68rem/1.55 var(--m-sans);
+  font: 0.8125rem/1.55 var(--m-sans);
 }
 
 .plaza-heading button,
@@ -42,8 +42,8 @@
   border: 1px solid var(--m-gold);
   color: #FAFAF7;
   background: var(--m-gold);
-  font: 800 0.5rem var(--m-mono);
-  text-transform: uppercase;
+  font: 800 0.8125rem var(--m-sans);
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -56,7 +56,7 @@
   border-bottom: 1px solid currentColor;
   color: var(--m-green);
   background: rgba(30, 123, 52, 0.04);
-  font-size: 0.49rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-notice.error {
@@ -82,8 +82,8 @@
 
 .plaza-composer > header strong {
   color: var(--plaza-accent);
-  font: 800 0.67rem var(--m-sans);
-  text-transform: uppercase;
+  font: 800 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .plaza-composer > header button {
@@ -91,7 +91,7 @@
   border: 0;
   color: var(--m-muted);
   background: transparent;
-  font: 0.48rem var(--m-mono);
+  font: 0.8125rem var(--m-sans);
   cursor: pointer;
 }
 
@@ -100,8 +100,8 @@
   flex-direction: column;
   gap: 6px;
   color: var(--m-muted);
-  font-size: 0.47rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .plaza-post-labels { display: grid; grid-template-columns: minmax(150px, .65fr) minmax(240px, 1.35fr); gap: 12px; }
@@ -109,10 +109,10 @@
 .plaza-adult-choice { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 9px !important; padding: 10px; border: 1px solid var(--m-line); cursor: pointer; }
 .plaza-adult-choice input { margin-top: 2px; accent-color: var(--m-gold); }
 .plaza-adult-choice span { display: grid; gap: 4px; }
-.plaza-adult-choice small { color: var(--m-muted); font-size: .52rem; line-height: 1.5; text-transform: none; }
+.plaza-adult-choice small { color: var(--m-muted); font-size: 0.8125rem; line-height: 1.5; text-transform: none; }
 .plaza-content-warning { padding: 14px; display: grid; justify-items: start; gap: 7px; border: 1px solid rgba(179, 38, 30, .4); background: rgba(179, 38, 30, .06); }
 .plaza-content-warning strong, .plaza-adult-badge { color: #B3261E; }
-.plaza-content-warning span { color: var(--m-muted); font-size: .62rem; }
+.plaza-content-warning span { color: var(--m-muted); font-size: 0.8125rem; }
 .plaza-content-warning button { padding: 7px 10px; border: 1px solid rgba(179, 38, 30, .5); color: var(--m-cream); background: transparent; cursor: pointer; }
 .plaza-adult-badge { display: inline-block; margin: -7px 0 10px; }
 
@@ -122,7 +122,7 @@
   border: 1px solid var(--m-line);
   color: var(--m-cream);
   background: #FAFAF7;
-  font: 0.67rem/1.5 var(--m-sans);
+  font: 0.8125rem/1.5 var(--m-sans);
 }
 
 .plaza-composer footer span {
@@ -130,7 +130,7 @@
   align-items: center;
   gap: 6px;
   color: var(--m-muted);
-  font-size: 0.45rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-layout {
@@ -164,8 +164,8 @@
   border-bottom: 1px solid var(--m-line);
   color: var(--m-gold);
   background: #FAFAF7;
-  font: 700 0.58rem var(--m-sans);
-  text-transform: uppercase;
+  font: 700 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .plaza-topics > header strong,
@@ -178,7 +178,7 @@
 .plaza-topics > header small {
   margin-left: auto;
   color: var(--m-muted);
-  font-size: 0.42rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-topics > button {
@@ -217,14 +217,14 @@
 
 .plaza-topics button strong {
   overflow: hidden;
-  font: 700 0.61rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
   text-overflow: ellipsis;
 }
 
 .plaza-topics button small {
   overflow: hidden;
   color: var(--m-muted);
-  font-size: 0.4rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
 }
 
@@ -240,7 +240,7 @@
 
 .plaza-feed > header small {
   color: var(--plaza-accent);
-  font-size: 0.44rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-feed > header h2 {
@@ -252,7 +252,7 @@
   max-width: 540px;
   margin: 0;
   color: var(--m-muted);
-  font: 0.52rem/1.5 var(--m-sans);
+  font: 0.8125rem/1.5 var(--m-sans);
   white-space: pre-wrap;
 }
 
@@ -299,12 +299,12 @@
 }
 
 .plaza-feed article header strong {
-  font: 700 0.61rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .plaza-feed article header small {
   color: var(--m-muted);
-  font-size: 0.4rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-feed article header button {
@@ -324,14 +324,14 @@
   color: #1D2521;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 0.7rem/1.6 var(--m-sans);
+  font: 0.8125rem/1.6 var(--m-sans);
 }
 
 .plaza-feed article > footer {
   display: flex;
   align-items: center;
   color: var(--m-muted);
-  font-size: 0.44rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-feed article > footer span {
@@ -366,8 +366,8 @@
 
 .plaza-thread-origin small {
   color: var(--plaza-accent);
-  font-size: 0.4rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .plaza-thread-origin p {
@@ -375,7 +375,7 @@
   margin: 7px 0 0;
   overflow: hidden;
   color: var(--m-muted);
-  font: 0.5rem/1.5 var(--m-sans);
+  font: 0.8125rem/1.5 var(--m-sans);
 }
 
 .plaza-thread > article {
@@ -387,19 +387,19 @@
 
 .plaza-thread > article strong {
   color: var(--m-cream);
-  font: 700 0.55rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .plaza-thread > article p {
   color: #9A7B24;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 0.58rem/1.55 var(--m-sans);
+  font: 0.8125rem/1.55 var(--m-sans);
 }
 
 .plaza-thread > article small {
   color: var(--m-muted);
-  font-size: 0.4rem;
+  font-size: 0.8125rem;
 }
 
 .plaza-empty {
@@ -421,12 +421,12 @@
 
 .plaza-empty strong {
   color: var(--m-cream);
-  font: 700 0.62rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .plaza-empty p {
   max-width: 250px;
-  font: 0.47rem/1.5 var(--m-sans);
+  font: 0.8125rem/1.5 var(--m-sans);
 }
 
 @media (max-width: 1080px) {

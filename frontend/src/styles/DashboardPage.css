@@ -1,8 +1,8 @@
 .dash-page {
   min-height: 100vh;
-  color: var(--paper);
+  color: var(--m-parchment);
   background:
-    var(--ink);
+    var(--m-black);
   font-family: var(--m-sans);
 }
 
@@ -21,14 +21,14 @@
   display: flex;
   align-items: center;
   gap: 44px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--m-line);
 }
 
 .dash-brand {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: var(--paper);
+  color: var(--m-parchment);
   text-decoration: none;
 }
 
@@ -37,8 +37,8 @@
   height: 38px;
   display: grid;
   place-items: center;
-  color: var(--ink);
-  background: var(--yellow);
+  color: var(--m-black);
+  background: var(--m-gold);
   font-weight: 1000;
   box-shadow: 5px 5px 0 rgba(15, 102, 87, 0.14);
 }
@@ -56,7 +56,7 @@
 .dash-brand small {
   margin-top: 3px;
   color: #5C6862;
-  font: 600 0.48rem/1 monospace;
+  font: 600 0.8125rem/1 var(--m-sans);
   letter-spacing: 0.15em;
 }
 
@@ -67,21 +67,21 @@
 }
 
 .dash-header nav a {
-  color: var(--muted);
-  font-size: 0.78rem;
+  color: var(--m-muted);
+  font-size: 0.8125rem;
   font-weight: 700;
   text-decoration: none;
 }
 
 .dash-header nav a:hover {
-  color: var(--yellow);
+  color: var(--m-gold);
 }
 
 .dash-status {
   padding: 8px 14px;
-  border: 1px solid var(--yellow);
-  color: var(--yellow);
-  font: 700 0.66rem/1 monospace;
+  border: 1px solid var(--m-gold);
+  color: var(--m-gold);
+  font: 700 0.8125rem/1 var(--m-sans);
   letter-spacing: 0.14em;
   white-space: nowrap;
 }
@@ -99,11 +99,11 @@
   margin: 0 0 8px;
   font-size: 1.6rem;
   letter-spacing: -0.03em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .dash-main h1 span {
-  color: var(--muted);
+  color: var(--m-muted);
   font-size: 0.85rem;
   font-weight: 400;
   letter-spacing: 0;
@@ -119,8 +119,8 @@
 
 .dash-card {
   padding: 22px;
-  border: 1px solid var(--line);
-  background: rgba(14, 18, 32, 0.92);
+  border: 1px solid var(--m-line);
+  background: var(--m-panel);
 }
 
 .dash-card.wide {
@@ -129,16 +129,16 @@
 
 .dash-card h2 {
   margin: 0 0 16px;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+  text-transform: none;
+  color: var(--m-muted);
 }
 
 .dash-count {
   margin-left: 8px;
-  color: var(--yellow);
+  color: var(--m-gold);
 }
 
 .dash-kv {
@@ -157,7 +157,7 @@
 .dash-kv dd {
   margin: 0;
   overflow-wrap: anywhere;
-  color: var(--paper);
+  color: var(--m-parchment);
 }
 
 .dash-empty {
@@ -184,7 +184,7 @@
 .dash-item-meta {
   margin-top: 4px;
   color: #5C6862;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
 }
 
 .dash-card p {
@@ -204,14 +204,14 @@
 .dash-btn {
   padding: 10px 16px;
   border: 0;
-  color: var(--ink);
-  background: var(--yellow);
-  font: 700 0.72rem/1 monospace;
+  color: var(--m-black);
+  background: var(--m-gold);
+  font: 700 0.8125rem/1 var(--m-sans);
   cursor: pointer;
 }
 
 .dash-btn:hover {
-  background: var(--yellow-soft);
+  background: var(--m-gold-bright);
 }
 
 .dash-btn:disabled {
@@ -221,34 +221,34 @@
 
 .dash-btn-secondary {
   background: transparent;
-  border: 1px solid var(--line);
-  color: var(--muted);
+  border: 1px solid var(--m-line);
+  color: var(--m-muted);
 }
 
 .dash-btn-secondary:hover {
-  border-color: var(--yellow);
-  color: var(--yellow);
+  border-color: var(--m-gold);
+  color: var(--m-gold);
   background: transparent;
 }
 
 .dash-pairing-box {
   margin-top: 14px;
   padding: 16px;
-  border: 1px dashed var(--yellow);
+  border: 1px dashed var(--m-gold);
 }
 
 .dash-pairing-code {
   font-size: 2.4rem;
   font-weight: 950;
   letter-spacing: 0.22em;
-  color: var(--yellow);
+  color: var(--m-gold);
   text-align: center;
 }
 
 .dash-pairing-expiry {
   margin-top: 8px;
   color: #5C6862;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   text-align: center;
 }
 
@@ -276,15 +276,15 @@
 
 .dash-file-label {
   padding: 10px 14px;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font: 700 0.72rem/1 monospace;
+  border: 1px solid var(--m-line);
+  color: var(--m-muted);
+  font: 700 0.8125rem/1 var(--m-sans);
   cursor: pointer;
 }
 
 .dash-file-label:hover {
-  border-color: var(--yellow);
-  color: var(--yellow);
+  border-color: var(--m-gold);
+  color: var(--m-gold);
 }
 
 .dash-file-name {
@@ -293,7 +293,7 @@
 }
 
 .dash-file-link {
-  color: var(--yellow);
+  color: var(--m-gold);
   text-decoration: none;
 }
 
@@ -303,7 +303,7 @@
 
 .dash-upload-status {
   color: #5C6862;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .dash-footer {
@@ -313,9 +313,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--m-line);
   color: #5C6862;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 900px) {
@@ -353,6 +353,6 @@
   }
 
   .dash-card h2 {
-    font-size: 0.65rem;
+    font-size: 0.8125rem;
   }
 }

@@ -17,7 +17,7 @@
   grid-template-rows: 1fr;
   color: var(--m-parchment);
   background: var(--m-black);
-  font-family: var(--m-mono);
+  font-family: var(--m-sans);
   position: relative;
 }
 
@@ -46,7 +46,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--m-gold-dim);
-  background: rgba(14, 18, 32, 0.97);
+  background: var(--m-panel);
   overflow: hidden;
 }
 
@@ -75,17 +75,17 @@
 }
 
 .m-wordmark strong {
-  font: 900 0.78rem / 1 var(--m-sans);
+  font: 900 0.8125rem / 1 var(--m-sans);
   letter-spacing: 0.10em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .m-wordmark small {
   margin-top: 4px;
   color: var(--m-muted);
-  font: 400 0.42rem / 1 var(--m-mono);
+  font: 400 0.8125rem / 1 var(--m-sans);
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* Crest SVG in the rail */
@@ -133,7 +133,7 @@
 
 /* Ward name — serif per spec */
 .m-shell-rail nav strong {
-  font: 700 0.67rem / 1.1 var(--m-serif);
+  font: 700 0.8125rem / 1.1 var(--m-serif);
   letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
@@ -144,9 +144,9 @@
 .m-shell-rail nav small {
   margin-top: 3px;
   color: var(--m-muted);
-  font: 400 0.42rem / 1 var(--m-mono);
+  font: 400 0.8125rem / 1 var(--m-sans);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* Hover / active state */
@@ -178,10 +178,10 @@
   padding: 12px 14px;
   border-top: 1px solid var(--m-gold-dim);
   color: var(--m-muted);
-  font: 400 0.55rem / 1 var(--m-mono);
+  font: 400 0.8125rem / 1 var(--m-sans);
   letter-spacing: 0.10em;
   text-decoration: none;
-  text-transform: uppercase;
+  text-transform: none;
   transition: color 0.12s;
 }
 
@@ -221,11 +221,11 @@
   gap: 16px;
   flex: none;
   border-bottom: 1px solid var(--m-gold-dim);
-  background: rgba(14, 18, 32, 0.94);
+  background: var(--m-panel);
   backdrop-filter: blur(12px);
-  font: 400 0.56rem / 1 var(--m-mono);
+  font: 400 0.8125rem / 1 var(--m-sans);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* Node identity chip */
@@ -340,7 +340,7 @@
   border-bottom: 1px solid rgba(179, 38, 30, 0.4);
   background: rgba(179, 38, 30, 0.12);
   color: var(--m-red);
-  font: 400 0.6rem / 1.5 var(--m-mono);
+  font: 400 0.8125rem / 1.5 var(--m-sans);
   letter-spacing: 0.06em;
 }
 
@@ -371,24 +371,24 @@
    Gold is still the primary action color; these are subordinate
    ────────────────────────────────────────────────────────── */
 
-.ward-manor     { --m-ward-accent: var(--m-accent-manor); }
-.ward-plaza     { --m-ward-accent: var(--m-accent-plaza); }
-.ward-herald    { --m-ward-accent: var(--m-accent-herald); }
-.ward-portrait  { --m-ward-accent: var(--m-accent-portrait); }
-.ward-court     { --m-ward-accent: var(--m-accent-court); }
-.ward-vault     { --m-ward-accent: var(--m-accent-vault); }
-.ward-sanctuary { --m-ward-accent: var(--m-accent-sanctuary); }
-.ward-beacon    { --m-ward-accent: var(--m-accent-beacon); }
-.ward-harp      { --m-ward-accent: var(--m-accent-harp); }
-.ward-ivy       { --m-ward-accent: var(--m-accent-ivy); }
-.ward-treasury  { --m-ward-accent: var(--m-accent-treasury); }
-.ward-patronage { --m-ward-accent: var(--m-accent-patronage); }
-.ward-faire     { --m-ward-accent: var(--m-accent-faire); }
-.ward-guild     { --m-ward-accent: var(--m-accent-guild); }
-.ward-melee     { --m-ward-accent: var(--m-accent-melee); }
-.ward-sentinel  { --m-ward-accent: var(--m-accent-sentinel); }
-.ward-chronicle { --m-ward-accent: var(--m-accent-chronicle); }
-.ward-forge     { --m-ward-accent: var(--m-accent-forge); }
+.ward-manor     { --m-ward-accent: var(--m-gold); }
+.ward-plaza     { --m-ward-accent: var(--m-gold); }
+.ward-herald    { --m-ward-accent: var(--m-gold); }
+.ward-portrait  { --m-ward-accent: var(--m-gold); }
+.ward-court     { --m-ward-accent: var(--m-gold); }
+.ward-vault     { --m-ward-accent: var(--m-gold); }
+.ward-sanctuary { --m-ward-accent: var(--m-gold); }
+.ward-beacon    { --m-ward-accent: var(--m-gold); }
+.ward-harp      { --m-ward-accent: var(--m-gold); }
+.ward-ivy       { --m-ward-accent: var(--m-gold); }
+.ward-treasury  { --m-ward-accent: var(--m-gold); }
+.ward-patronage { --m-ward-accent: var(--m-gold); }
+.ward-faire     { --m-ward-accent: var(--m-gold); }
+.ward-guild     { --m-ward-accent: var(--m-gold); }
+.ward-melee     { --m-ward-accent: var(--m-gold); }
+.ward-sentinel  { --m-ward-accent: var(--m-gold); }
+.ward-chronicle { --m-ward-accent: var(--m-gold); }
+.ward-forge     { --m-ward-accent: var(--m-gold); }
 
 /* ──────────────────────────────────────────────────────────
    Mobile dock — five destinations, fixed at bottom
@@ -442,10 +442,10 @@
     min-width: 0;
     overflow: hidden;
     color: var(--m-gold);
-    font: 800 0.64rem / 1 var(--m-sans);
+    font: 800 0.8125rem / 1 var(--m-sans);
     letter-spacing: 0.10em;
     text-overflow: ellipsis;
-    text-transform: uppercase;
+    text-transform: none;
     white-space: nowrap;
   }
 
@@ -464,7 +464,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     border-top: 1px solid var(--m-gold-dim);
-    background: rgba(14, 18, 32, 0.98);
+    background: var(--m-panel);
   }
 
   .m-mobile-dock a {
@@ -474,10 +474,10 @@
     flex-direction: column;
     gap: 4px;
     color: var(--m-muted);
-    font: 400 0.42rem / 1 var(--m-mono);
+    font: 400 0.8125rem / 1 var(--m-sans);
     letter-spacing: 0.08em;
     text-decoration: none;
-    text-transform: uppercase;
+    text-transform: none;
     transition: color 0.12s;
   }
 
@@ -501,7 +501,7 @@
 
   .m-offline-banner {
     padding: 8px 12px;
-    font-size: 0.52rem;
+    font-size: 0.8125rem;
   }
 }
 

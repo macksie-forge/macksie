@@ -1,5 +1,5 @@
 .ward-page {
-  --ward-accent: var(--m-ward-accent, #5C6862);
+  --ward-accent: var(--m-ward-accent, var(--m-gold));
   min-height: 100vh;
   background:
     #FAFAF7;
@@ -30,7 +30,7 @@
 .ward-heading span,
 .ward-evidence small {
   color: var(--ward-accent);
-  font: 600 0.47rem/1.4 var(--m-mono);
+  font: 600 0.8125rem/1.4 var(--m-sans);
   letter-spacing: 0.14em;
 }
 
@@ -43,7 +43,7 @@
   max-width: 720px;
   margin: 0;
   color: var(--m-muted);
-  font: 0.7rem/1.65 var(--m-sans);
+  font: 0.8125rem/1.65 var(--m-sans);
 }
 
 .ward-state {
@@ -56,7 +56,7 @@
   gap: 8px;
   border: 1px solid currentColor;
   color: var(--m-amber);
-  font: 700 0.48rem var(--m-mono);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .ward-state.state-live { color: var(--m-green); }
@@ -70,7 +70,7 @@
   border-bottom: 1px solid var(--m-red);
   color: var(--m-red);
   background: rgba(179, 38, 30, 0.05);
-  font: 0.5rem var(--m-mono);
+  font: 0.8125rem var(--m-sans);
 }
 
 .ward-evidence,
@@ -117,7 +117,7 @@
 }
 
 .ward-facts dl:last-child { border-right: 0; }
-.ward-facts dt { color: var(--m-muted); font: 0.48rem var(--m-mono); text-transform: uppercase; }
+.ward-facts dt { color: var(--m-muted); font: 0.8125rem var(--m-sans); text-transform: none; }
 .ward-facts dd { margin: 8px 0 0; color: var(--m-cream); font: 700 0.85rem var(--m-sans); }
 
 .ward-columns {
@@ -144,13 +144,13 @@
   gap: 8px;
   border-bottom: 1px solid currentColor;
   color: var(--m-green);
-  font: 700 0.56rem var(--m-mono);
-  text-transform: uppercase;
+  font: 700 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .ward-columns .ward-missing header { color: var(--m-amber); }
 .ward-columns ul { margin: 0; padding: 14px 18px 18px 36px; }
-.ward-columns li { padding: 7px 0; color: var(--m-cream); font: 0.61rem/1.5 var(--m-sans); }
+.ward-columns li { padding: 7px 0; color: var(--m-cream); font: 0.8125rem/1.5 var(--m-sans); }
 
 .ward-boundary {
   padding: 20px;
@@ -161,8 +161,8 @@
   background: color-mix(in srgb, var(--ward-accent) 5%, #FAFAF7);
 }
 
-.ward-boundary strong { color: var(--ward-accent); font: 700 0.58rem var(--m-mono); text-transform: uppercase; }
-.ward-boundary p { max-width: 760px; margin: 7px 0 0; color: var(--m-muted); font: 0.55rem/1.55 var(--m-sans); }
+.ward-boundary strong { color: var(--ward-accent); font: 700 0.8125rem var(--m-sans); text-transform: none; }
+.ward-boundary p { max-width: 760px; margin: 7px 0 0; color: var(--m-muted); font: 0.8125rem/1.55 var(--m-sans); }
 
 .ward-explainer {
   margin: 16px;
@@ -174,21 +174,21 @@
 .ward-explainer h2 {
   margin: 0 0 12px;
   color: var(--m-cream);
-  font: 700 0.8rem var(--m-mono);
-  text-transform: uppercase;
+  font: 700 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .ward-explainer p {
   max-width: 720px;
   margin: 0 0 24px;
   color: var(--m-muted);
-  font: 0.75rem/1.6 var(--m-sans);
+  font: 0.8125rem/1.6 var(--m-sans);
 }
 
 .ward-explainer h2:not(:first-child) {
   margin-top: 32px;
 }
-.ward-boundary a { margin-left: auto; color: #FAFAF7; background: var(--m-gold); padding: 12px 15px; font: 800 0.5rem var(--m-mono); text-transform: uppercase; text-decoration: none; }
+.ward-boundary a { margin-left: auto; color: #FAFAF7; background: var(--m-gold); padding: 12px 15px; font: 800 0.8125rem var(--m-sans); text-transform: none; text-decoration: none; }
 
 @media (max-width: 760px) {
   .ward-heading { min-height: 0; padding: 30px 18px; align-items: flex-start; flex-wrap: wrap; }
