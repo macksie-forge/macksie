@@ -1301,6 +1301,35 @@ function createFaces(deps) {
       }
     },
 
+    /* Game saves (run 15 lane B) */
+    async savesGames() {
+      return savesGamesView(await authedRequest("GET", SAVES_GAMES_ROAD, null));
+    },
+    async savesStatus() {
+      return savesStatusView(await authedRequest("GET", SAVES_STATUS_ROAD, null));
+    },
+    async savesBackups(gameId) {
+      return savesBackupsView(await authedRequest("GET", `${SAVES_BACKUPS_ROAD}?game=${encodeURIComponent(gameId)}`, null));
+    },
+    async savesRestore(gameId, backupId) {
+      const request = savesRestoreRequest(gameId, backupId);
+      return authedRequest(request.method, request.path, request.body);
+    },
+    async savesSyncNow() {
+      return authedRequest("POST", SAVES_SYNC_ROAD, {});
+    },
+    async savesMultiplayer() {
+      return savesMultiplayerView(await authedRequest("GET", SAVES_MULTIPLAYER_ROAD, null));
+    },
+    async savesSelectPretendo() {
+      const request = savesSelectPretendoRequest();
+      return savesMultiplayerView(await authedRequest(request.method, request.path, request.body));
+    },
+    async savesLocalSetup(cemuDataDir) {
+      const request = savesLocalSetupRequest(cemuDataDir);
+      return authedRequest(request.method, request.path, request.body);
+    },
+
     /* Library */
     async librarySummary() {
       return librarySummaryView(await authedRequest("GET", "/api/v1/library", null));
@@ -4013,5 +4042,161 @@ if (typeof module !== "undefined" && module.exports) {
     PHONE_OFF_WORDS, PHONE_NONE_WORDS, PHONE_HEADING,
     bankView, tipLineView, phoneView,
     phoneAddRequest, phoneVerifyRequest, phoneRemoveRequest,
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ *  Game saves (run 15 lane B) — the member's wired games and
+ *  their synced progress, on Core's saves roads:
+ *    GET  /api/v1/saves/games                       -> {games:[...]}
+ *    GET  /api/v1/saves/status                      -> {games:[...]}
+ *    GET  /api/v1/saves/backups?game=<id>           -> {backups:[...]}
+ *    POST /api/v1/saves/restore {game_id, backup_id}
+ *    POST /api/v1/saves/sync-now                    -> status + note
+ *    GET  /api/v1/saves/multiplayer                 -> {..., setup_state}
+ *    POST /api/v1/saves/multiplayer/select-pretendo
+ *    POST /api/v1/saves/local-setup {cemu_data_dir}   (this desktop only)
+ *  (The contract names these roads as /saves/...; every member
+ *  road here rides under /api/v1, as the Bank road does.)
+ *  Nothing here claims online play works.
+ * ------------------------------------------------------------------ */
+
+const SAVES_GAMES_ROAD = "/api/v1/saves/games";
+const SAVES_STATUS_ROAD = "/api/v1/saves/status";
+const SAVES_BACKUPS_ROAD = "/api/v1/saves/backups";
+const SAVES_RESTORE_ROAD = "/api/v1/saves/restore";
+const SAVES_SYNC_ROAD = "/api/v1/saves/sync-now";
+const SAVES_MULTIPLAYER_ROAD = "/api/v1/saves/multiplayer";
+const SAVES_PRETENDO_ROAD = "/api/v1/saves/multiplayer/select-pretendo";
+const SAVES_LOCAL_SETUP_ROAD = "/api/v1/saves/local-setup";
+
+const SAVES_TITLE = "Game saves";
+const SAVES_INTRO =
+  "Games wired for save sync keep your progress the same on all your own computers and your phone. Play on any of them; the newest progress wins, and the progress it replaces is kept for you below.";
+const SAVES_BACKUPS_HEADING = "Older saves kept for you";
+const SAVES_RESTORE_CONFIRM =
+  "This replaces your current progress. Your current progress is kept as a backup first.";
+const SAVES_RESTORED = "That save is now your current progress.";
+const SAVES_CEMU_NOT_FOUND = "Cemu was not found on this computer";
+const SAVES_MULTIPLAYER_HEADING = "Playing Mario Kart 8 with other people";
+const SAVES_SPLIT_SCREEN =
+  "On one screen: split-screen racing already works — up to four players on one machine, no setup needed.";
+const SAVES_PRETENDO_EXPLAINER =
+  "Online races run on Pretendo, a free fan-run service that replaced Nintendo's closed one. Cemu needs two things only you can give it: your own Pretendo account (called a PNID), made on a real Wii U you own, and a small set of files copied from that same Wii U with the free Dumpling tool. Those files are your console's identity — Macksie cannot make them for you, and you should never share them or use anyone else's.";
+const SAVES_PRETENDO_SELECTED =
+  "Done — restart Cemu, then open Mario Kart 8 and sign in with your PNID. Macksie cannot promise a race works until you have actually played one.";
+
+function savesFormatStamp(stampSeconds) {
+  const stamp = Number(stampSeconds) || 0;
+  if (stamp <= 0) return "an unknown time";
+  return new Date(stamp * 1000).toLocaleString(undefined, {
+    day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function savesFormatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} bytes`;
+  if (n < 1024 * 1024) return `${Math.floor(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function savesOriginWords(origin) {
+  return typeof origin === "string" && origin.trim() !== "" ? origin.trim() : "one of your computers";
+}
+
+function savesGamesView(answer) {
+  return {
+    games: ((answer && answer.games) || []).filter((g) => g && g.id).map((g) => ({
+      id: String(g.id), name: String(g.name || g.id),
+      platform: String(g.platform || ""), emulator: String(g.emulator || ""),
+    })),
+  };
+}
+
+function savesStatusView(answer) {
+  const byGame = {};
+  for (const s of (answer && answer.games) || []) {
+    if (!s || !s.game_id) continue;
+    const entry = {
+      gameId: String(s.game_id), hasSave: !!s.has_save,
+      stamp: Number(s.stamp) || 0,
+      originDevice: typeof s.origin_device === "string" && s.origin_device !== "" ? s.origin_device : null,
+      fileCount: Number(s.file_count) || 0, totalBytes: Number(s.total_bytes) || 0,
+      backups: Number(s.backups) || 0, cemuFound: !!s.cemu_found, words: null,
+    };
+    entry.words = entry.hasSave
+      ? `Progress saved ${savesFormatStamp(entry.stamp)}. From: ${savesOriginWords(entry.originDevice)}. ${entry.fileCount} files, kept in sync automatically.`
+      : null;
+    byGame[entry.gameId] = entry;
+  }
+  return { byGame };
+}
+
+function savesNoSaveWords(gameName) {
+  return `No save found yet. Play ${gameName} in Cemu on one of your computers and your progress will appear here.`;
+}
+
+function savesBackupsView(answer) {
+  return {
+    backups: ((answer && answer.backups) || []).filter((b) => b && b.id).map((b) => {
+      const entry = {
+        id: String(b.id), stamp: Number(b.stamp) || 0,
+        originDevice: typeof b.origin_device === "string" && b.origin_device !== "" ? b.origin_device : null,
+        fileCount: Number(b.file_count) || 0, totalBytes: Number(b.total_bytes) || 0,
+      };
+      entry.words = `${savesFormatStamp(entry.stamp)} · From: ${savesOriginWords(entry.originDevice)} · ${savesFormatBytes(entry.totalBytes)}`;
+      return entry;
+    }),
+  };
+}
+
+function savesMultiplayerView(answer) {
+  const a = answer || {};
+  const setupState = typeof a.setup_state === "string" && a.setup_state !== "" ? a.setup_state : "no_cemu";
+  const wordsByState = {
+    no_cemu: "Cemu was not found on this computer, so online setup cannot be checked here.",
+    missing_console_files: "This computer's Cemu does not have the console files yet (otp.bin and seeprom.bin from your Wii U).",
+    missing_account: "Console files are in place. The Pretendo account file from your Wii U is still missing.",
+    needs_pretendo_selected: "Console files and account are in place. One step left: point Cemu at Pretendo.",
+    ready_unproven: "Everything Macksie can check is in place and Cemu is pointed at Pretendo. It still only counts as working once you have really signed in and raced — Macksie has not seen that yet.",
+  };
+  return {
+    cemuFound: !!a.cemu_found, settingsFound: !!a.settings_found, onlineEnabled: !!a.online_enabled,
+    activeServiceRaw: a.active_service_raw ?? null, activeServiceLabel: a.active_service_label ?? null,
+    otpPresent: !!a.otp_present, seepromPresent: !!a.seeprom_present, accountPresent: !!a.account_present,
+    setupState, words: wordsByState[setupState] || wordsByState.no_cemu,
+    canSelectPretendo: setupState === "needs_pretendo_selected",
+  };
+}
+
+function savesRestoreRequest(gameId, backupId) {
+  return { method: "POST", path: SAVES_RESTORE_ROAD, body: { game_id: String(gameId), backup_id: String(backupId) } };
+}
+function savesSelectPretendoRequest() {
+  return { method: "POST", path: SAVES_PRETENDO_ROAD, body: {} };
+}
+function savesLocalSetupRequest(cemuDataDir) {
+  return { method: "POST", path: SAVES_LOCAL_SETUP_ROAD, body: { cemu_data_dir: String(cemuDataDir || "").trim() } };
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    SAVES_GAMES_ROAD, SAVES_STATUS_ROAD, SAVES_BACKUPS_ROAD, SAVES_RESTORE_ROAD, SAVES_SYNC_ROAD,
+    SAVES_MULTIPLAYER_ROAD, SAVES_PRETENDO_ROAD, SAVES_LOCAL_SETUP_ROAD,
+    SAVES_TITLE, SAVES_INTRO, SAVES_BACKUPS_HEADING, SAVES_RESTORE_CONFIRM, SAVES_RESTORED,
+    SAVES_CEMU_NOT_FOUND, SAVES_MULTIPLAYER_HEADING, SAVES_SPLIT_SCREEN, SAVES_PRETENDO_EXPLAINER, SAVES_PRETENDO_SELECTED,
+    savesGamesView, savesStatusView, savesBackupsView, savesMultiplayerView, savesNoSaveWords,
+    savesRestoreRequest, savesSelectPretendoRequest, savesLocalSetupRequest,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    SAVES_GAMES_ROAD, SAVES_STATUS_ROAD, SAVES_BACKUPS_ROAD, SAVES_RESTORE_ROAD, SAVES_SYNC_ROAD,
+    SAVES_MULTIPLAYER_ROAD, SAVES_PRETENDO_ROAD, SAVES_LOCAL_SETUP_ROAD,
+    SAVES_TITLE, SAVES_INTRO, SAVES_BACKUPS_HEADING, SAVES_RESTORE_CONFIRM, SAVES_RESTORED,
+    SAVES_CEMU_NOT_FOUND, SAVES_MULTIPLAYER_HEADING, SAVES_SPLIT_SCREEN, SAVES_PRETENDO_EXPLAINER, SAVES_PRETENDO_SELECTED,
+    savesGamesView, savesStatusView, savesBackupsView, savesMultiplayerView, savesNoSaveWords,
+    savesRestoreRequest, savesSelectPretendoRequest, savesLocalSetupRequest,
   });
 }
