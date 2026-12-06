@@ -3103,7 +3103,95 @@ function renderManor() {
 
     <h2 class="section-title">Sync state <span class="count">${state.delivery ? `${state.delivery.pending} pending` : "…"}</span></h2>
     ${renderSyncPanel()}
+
+    <h2 class="section-title">${escapeHtml(FacesLib.PHONE_HEADING)}</h2>
+    ${renderPhoneSection()}
   `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  The Phone section (run 14 lane D) — the member's own phone
+ *  number, on the home face where the member's own state stands.
+ *  State display, add/change box, code-confirm box, remove button;
+ *  every label in plain words. When Core's phone road refuses
+ *  because no messaging provider is configured, the section shows
+ *  the honest not-switched-on state and the boxes stay shut.
+ * ------------------------------------------------------------------ */
+
+function renderPhoneSection() {
+  const view = phoneState.view;
+  if (!view) {
+    return `<div class="card"><p class="hint">${phoneState.loading ? "Loading…" : "Your phone number state has not loaded yet."}</p></div>`;
+  }
+  const off = view.state === "off";
+  let body = `<p>${escapeHtml(view.words)}</p>`;
+  if (view.state === "none" || view.state === "verified") {
+    body += `
+      <div class="form-row">
+        <label for="phone-number">Phone number</label>
+        <input id="phone-number" type="tel" autocomplete="tel" placeholder="For example 555 010 0142" />
+        <p class="hint">Macksie texts a code to this number. The code proves the number is yours; nothing is saved as proved until the code comes back.</p>
+      </div>
+      <button class="btn primary" id="phone-add" type="button">${view.state === "verified" ? "Change my number" : "Add my number"}</button>`;
+  }
+  if (view.state === "pending") {
+    body += `
+      <div class="form-row">
+        <label for="phone-code">Code from the text</label>
+        <input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="The code in the text message" />
+        <p class="hint">Type the code exactly as it arrived. Codes go stale — if it does not work, add the number again to get a fresh one.</p>
+      </div>
+      <button class="btn primary" id="phone-verify" type="button">Prove this number is mine</button>`;
+  }
+  if (view.state === "verified" || view.state === "pending") {
+    body += `<div style="margin-top:10px"><button class="btn" id="phone-remove" type="button">Remove my number</button></div>`;
+  }
+  if (off) {
+    body += `<p class="hint">The boxes stay shut until phone numbers are switched on — there is nowhere for a code to come from yet.</p>`;
+  }
+  return `<div class="card" id="phone-section">${body}${phoneState.note ? `<div class="form-note">${escapeHtml(phoneState.note)}</div>` : ""}</div>`;
+}
+
+async function loadPhoneSection() {
+  if (phoneState.loading) return;
+  phoneState.loading = true;
+  try {
+    phoneState.view = await dp0Faces().phone();
+  } catch (error) {
+    phoneState.view = FacesLib.phoneView(null, error);
+  }
+  phoneState.loading = false;
+  if (currentPage() === "home") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderManor(); bindPage("manor"); dp0AfterRender("home"); }
+  }
+}
+
+function bindPhoneSection() {
+  if (phoneState.view === null && !phoneState.loading) loadPhoneSection();
+  const rerender = () => {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderManor(); bindPage("manor"); dp0AfterRender("home"); }
+  };
+  document.getElementById("phone-add")?.addEventListener("click", async () => {
+    const number = document.getElementById("phone-number")?.value || "";
+    if (!number.trim()) { phoneState.note = "Type your phone number first."; rerender(); return; }
+    phoneState.note = null;
+    phoneState.view = await dp0Faces().phoneAdd(number);
+    rerender();
+  });
+  document.getElementById("phone-verify")?.addEventListener("click", async () => {
+    const code = document.getElementById("phone-code")?.value || "";
+    if (!code.trim()) { phoneState.note = "Type the code from the text first."; rerender(); return; }
+    phoneState.note = null;
+    phoneState.view = await dp0Faces().phoneVerify(code);
+    rerender();
+  });
+  document.getElementById("phone-remove")?.addEventListener("click", async () => {
+    phoneState.note = null;
+    phoneState.view = await dp0Faces().phoneRemove();
+    rerender();
+  });
 }
 
 /* ------------------------------------------------------------------ *
@@ -3592,7 +3680,7 @@ function renderCom() {
  * ------------------------------------------------------------------ */
 
 async function bindPage(page) {
-  if (page === "manor") { bindSpaceGrid(); bindButterflyHome(); }
+  if (page === "manor") { bindSpaceGrid(); bindButterflyHome(); bindPhoneSection(); }
   if (page === "modules") {
     document.getElementById("module-search")?.addEventListener("input", filterModules);
     bindSpaceGrid();
@@ -4175,6 +4263,7 @@ function checkNotifications() {
 
 const FacesLib = window.MacksieFaces;
 
+let phoneState = { view: null, loading: false, note: null, bank: null, bankLoading: false };
 let libState = {
   summary: null,        // FacesLib.librarySummaryView
   photos: null,         // FacesLib.libraryListView
@@ -4311,6 +4400,11 @@ async function loadLibraryFaces() {
     }
     libState.files = libState.summary.files.lit ? await faces.libraryFiles(libState.folder) : { items: [], total: 0 };
     libState.music = libState.summary.music && libState.summary.music.lit ? await faces.libraryMusic(libState.musicFolder) : { items: [], total: 0 };
+    try {
+      libState.bank = await faces.bank();
+    } catch (bankError) {
+      libState.bank = null;
+    }
   } catch (error) {
     libState.error = playCleanError(error);
   }
@@ -4483,6 +4577,10 @@ function renderLibraryMusicSection() {
     <p class="page-sub">Your songs on this node, folder by folder. Press play on a song and it plays here.</p>
     ${up}
     ${rows}
+    ${(() => {
+      const tip = FacesLib.tipLineView((libState.music && libState.music.tipBtcAddress) || (libState.bank && libState.bank.address) || null);
+      return `<p class="hint" style="margin-top:12px">${tip.href ? `<a href="${tip.href}">${escapeHtml(tip.text)}</a>` : escapeHtml(tip.text)}</p>`;
+    })()}
     <div class="card" style="margin-top:12px">
       <h3>Add a song${libState.musicFolder ? ` to ${escapeHtml(libState.musicFolder)}` : ""}</h3>
       <div class="form-row"><label for="lib-music-file">Choose a song file</label><input id="lib-music-file" type="file" accept="audio/*" /></div>
