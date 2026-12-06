@@ -3,6 +3,7 @@ import { FiAlertTriangle, FiBookOpen, FiCheck, FiDownload, FiEdit3, FiFileText, 
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
+import ThreadComments from "../components/ThreadComments";
 import "../styles/HeraldPage.css";
 
 const EMPTY_DRAFT = { kind: "article", title: "", summary: "", body: "" };
@@ -206,6 +207,7 @@ export default function HeraldPage() {
               <h2>{active.title}</h2>
               {active.summary && <p className="herald-summary">{active.summary}</p>}
               <pre>{active.body}</pre>
+              {active.status === "published" && <ThreadComments surface="herald" first={active.publication_id} />}
               <footer><span>Signed by {active.author_identity} · {dateLabel(active.published_at_unix)}</span>{active.status === "published" ? <button type="button" disabled={busy} onClick={() => changeVisibility(false)}>Unpublish</button> : <button type="button" onClick={() => setEditing(true)}><FiEdit3 />Edit draft</button>}</footer>
             </article>
           ) : (

@@ -1545,6 +1545,75 @@ function createFaces(deps) {
       return businessPageView(await authedRequest("GET", `/api/v1/directory/businesses/${encodeURIComponent(bizId)}`, null));
     },
 
+    /* Run #10 Lane C2 — comments everywhere: the shared thread
+     * roads Lane C built for five surfaces (Herald publications,
+     * Harp created shows, Library Plaza wall pictures, Work
+     * posts, Forge repos), in Ivy's shape — read, speak, the
+     * owner's held list, the owner's release valve. The held
+     * list answers only the owner; anyone else is answered 404,
+     * and that refusal arrives here in the Core's own words. */
+    async threadComments(surface, first, second) {
+      return threadCommentsView(await authedRequest("GET", commentsBasePath(surface, first, second), null));
+    },
+    async threadPostComment(surface, first, second, body, parentCommentId) {
+      const answer = await authedRequest("POST", commentsBasePath(surface, first, second), threadCommentRequest(body, parentCommentId));
+      return threadCommentView(answer);
+    },
+    async threadHeldComments(surface, first, second) {
+      return threadCommentsView(await authedRequest("GET", commentsHeldPath(surface, first, second), null));
+    },
+    async threadPlaceComment(surface, first, second, commentId, place) {
+      const answer = await authedRequest("POST", commentsPlacePath(surface, first, second, commentId), threadPlaceRequest(place));
+      return threadCommentView(answer);
+    },
+
+    /* Run #10 Lane C2 — the Commons business thread: the
+     * Plaza-backed directory thread, read and spoken on the
+     * same roads Android's DirectoryScreens uses. The first
+     * comment founds the thread. */
+    async businessComments(bizId) {
+      return businessThreadView(await authedRequest("GET", `/api/v1/directory/businesses/${encodeURIComponent(bizId)}/comments`, null));
+    },
+    async businessPostComment(bizId, body, correction) {
+      const answer = await authedRequest("POST", `/api/v1/directory/businesses/${encodeURIComponent(bizId)}/comments`, businessCommentRequest(body, correction));
+      return {
+        bizId: String((answer && answer.biz_id) || bizId),
+        materialized: !!(answer && answer.materialized),
+        comment: answer && answer.comment ? businessCommentView(answer.comment) : null,
+      };
+    },
+    async businessMarkComment(bizId, postId, mark) {
+      return authedRequest("POST", `/api/v1/directory/businesses/${encodeURIComponent(bizId)}/comments/${encodeURIComponent(postId)}/mark`, businessMarkRequest(mark));
+    },
+
+    /* Run #10 Lane C2 — the Centre's seat: the Table's state
+     * and verdict road, and the Centre's own two roads (the
+     * Dark Side room and the public ledger). A child's dark
+     * road answers 404; that refusal arrives in the Core's own
+     * words, and the face shapes it as no room at all. */
+    async centreTable() {
+      return centreTableView(await authedRequest("GET", "/api/v1/table", null));
+    },
+    async centreVote(caseId, verdict, reason, ground) {
+      return authedRequest("POST", "/api/v1/table/vote", centreVoteRequest(caseId, verdict, reason, ground));
+    },
+    async centreSeat(sit) {
+      return authedRequest("POST", "/api/v1/table/seat", centreSeatRequest(sit));
+    },
+    async centreDark() {
+      try {
+        return darkSideView(await authedRequest("GET", "/api/v1/centre/dark", null));
+      } catch (error) {
+        return darkSideView(null);
+      }
+    },
+    async centreFlagDark(itemId) {
+      return authedRequest("POST", "/api/v1/centre/dark/flag", centreDarkFlagRequest(itemId));
+    },
+    async centreLedger() {
+      return centreLedgerView(await authedRequest("GET", "/api/v1/centre/ledger", null));
+    },
+
     /* Batch B — Shops (15) */
     async shopsList() {
       return shopsListView(await authedRequest("GET", "/api/v1/shops", null));
@@ -3423,5 +3492,308 @@ if (typeof module !== "undefined" && module.exports) {
     CENTRE_INTRO, CENTRE_DARK_WORDS, CENTRE_NO_ROOM_WORDS,
     darkItemView, darkSideView, caseVerdictWords, centreLedgerLine,
     centreLedgerView, centreCastRequest, centreDarkFlagRequest,
+  });
+}
+
+/* Comments everywhere (Run #10, Lane C2) — the faces for the
+ * shared comment substrate Lane C built roads for in
+ * core/src/routes/comments.rs: one shape on five surfaces —
+ * Herald publications, Harp created shows, Library Plaza wall
+ * pictures, Work posts, and Forge repos. Reading a thread,
+ * speaking on it, the owner's held list, and the owner's
+ * release valve (place publishes, refuse removes — Run #9's
+ * valve), exactly Ivy's shape. The held list answers only the
+ * target's owner; every other member is answered 404, exactly
+ * like a target that does not stand — so a face asks for the
+ * held list and shows the valve only when the Core answers. */
+
+const COMMENTS_INTRO = "Comments — what members have said about this, in the order they said it.";
+const COMMENT_BOX_LABEL = "Add a comment";
+const COMMENT_BOX_PLACEHOLDER = "Write your comment…";
+const COMMENT_EMPTY_WORDS = "Write a comment first — the comment box is empty.";
+const COMMENTS_EMPTY_WORDS = "No words yet. Speak the first one.";
+const COMMENT_HELD_WORDS = "Held comments — waiting for you";
+const COMMENT_HELD_LINE = "Moderation held these words back. Release one to publish it for every reader, or refuse it to remove it.";
+const COMMENT_RELEASED_WORDS = "Released — the comment now stands for every reader.";
+const COMMENT_REFUSED_WORDS = "Refused — the comment is gone.";
+const COMMENT_POSTED_WORDS = "Your comment stands.";
+
+/** The base road of one surface's thread. Forge names its
+ *  target with two words (owner and repo name); every other
+ *  surface names it with one. An unknown surface has no road. */
+function commentsBasePath(surface, first, second) {
+  const a = encodeURIComponent(String(first || ""));
+  if (surface === "herald") return `/api/v1/herald/publications/${a}/comments`;
+  if (surface === "harp") return `/api/v1/harp/shows/${a}/comments`;
+  if (surface === "library") return `/api/v1/library/plaza/${a}/comments`;
+  if (surface === "work") return `/api/v1/work/${a}/comments`;
+  if (surface === "forge") return `/api/v1/forge/repos/${a}/${encodeURIComponent(String(second || ""))}/comments`;
+  return "";
+}
+
+/** The owner's held list on the same thread. */
+function commentsHeldPath(surface, first, second) {
+  const base = commentsBasePath(surface, first, second);
+  return base ? `${base}/held` : "";
+}
+
+/** The owner's release valve on one held comment. */
+function commentsPlacePath(surface, first, second, commentId) {
+  const base = commentsBasePath(surface, first, second);
+  return base ? `${base}/${encodeURIComponent(String(commentId || ""))}/place` : "";
+}
+
+/** One comment on a shared thread, as the Core speaks it
+ *  (crate::comments::ThreadComment, Ivy's shape). */
+function threadCommentView(raw) {
+  if (!raw) return null;
+  return {
+    id: String(raw.comment_id || ""),
+    surface: String(raw.surface || ""),
+    targetId: String(raw.target_id || ""),
+    owner: String(raw.target_owner || ""),
+    parentId: raw.parent_comment_id != null ? String(raw.parent_comment_id) : null,
+    body: String(raw.body || ""),
+    author: String(raw.author_identity || ""),
+    at: Number(raw.created_at_unix) || 0,
+    held: !!raw.held,
+  };
+}
+
+/** A whole thread, in the order the words were spoken. */
+function threadCommentsView(answer) {
+  return (Array.isArray(answer) ? answer : []).map(threadCommentView).filter(Boolean);
+}
+
+/** Speaking on a thread: the words, and the parent when the
+ *  comment answers another comment. */
+function threadCommentRequest(body, parentCommentId) {
+  const request = { body: String(body || "").trim() };
+  if (parentCommentId) request.parent_comment_id = String(parentCommentId);
+  return request;
+}
+
+/** The valve's word: place publishes, refuse removes. */
+function threadPlaceRequest(place) {
+  return { place: !!place };
+}
+
+/* The Commons business thread (Run #10, Lane C2, part 2) —
+ * the Plaza-backed directory thread Android's DirectoryScreens
+ * already speaks: reading it (honest-empty until the first
+ * comment founds it), speaking on it (the first comment founds
+ * the thread), a correction flag on your own words, and the
+ * Ten Marks' flag on a comment that targets a member. */
+
+const BUSINESS_COMMENTS_INTRO = "Comments about this business, in the order they were spoken. The first comment founds this business's thread.";
+const BUSINESS_COMMENT_BOX_LABEL = "Add a comment about this business";
+const BUSINESS_COMMENT_EMPTY_WORDS = "Write a comment first — the comment box is empty.";
+
+/** One comment on a business's thread, as the directory road
+ *  speaks it: a removed or quarantined comment carries no body
+ *  (null) and speaks its state in plain words instead. */
+function businessCommentView(raw) {
+  if (!raw) return null;
+  return {
+    postId: String(raw.post_id || ""),
+    commentNo: Number(raw.comment_no) || 0,
+    author: String(raw.author || ""),
+    body: raw.body != null ? String(raw.body) : null,
+    at: Number(raw.created_at_unix) || 0,
+    held: !!raw.held,
+    state: String(raw.state || "standing"),
+    stateWords: String(raw.state_words || ""),
+    collapsed: !!raw.collapsed,
+    correction: !!raw.correction,
+    correctionLabel: raw.correction_label != null ? String(raw.correction_label) : null,
+    marks: raw.marks && typeof raw.marks === "object" ? raw.marks : {},
+  };
+}
+
+/** A business's thread: unmaterialized (no topic yet, no
+ *  comments) until the first comment founds it. */
+function businessThreadView(answer) {
+  if (!answer) return { bizId: "", materialized: false, topicId: null, count: 0, comments: [] };
+  return {
+    bizId: String(answer.biz_id || ""),
+    materialized: !!answer.materialized,
+    topicId: answer.topic_id != null ? String(answer.topic_id) : null,
+    count: Number(answer.count) || 0,
+    comments: (Array.isArray(answer.comments) ? answer.comments : []).map(businessCommentView).filter(Boolean),
+  };
+}
+
+/** Speaking on a business's thread; a correction says the
+ *  words correct the listing, in the directory's own flag. */
+function businessCommentRequest(body, correction) {
+  return { body: String(body || "").trim(), correction: !!correction };
+}
+
+/** One of the Ten Marks, by its plain name. */
+function businessMarkRequest(mark) {
+  return { mark: String(mark || "") };
+}
+
+/* The Centre's seat (Run #10, Lane C2, part 3) — the Table's
+ * state as the desktop room reads it: who sits, the cases with
+ * their verdict words and the weighed-and-cleared stamp, who
+ * may judge each case (the Round Table's rule, spoken in plain
+ * words for a member who may not), and the public ledger. The
+ * Dark Side room and its flag stand above with Lane B's
+ * shaping; these are the Table-side pieces the room was
+ * missing. */
+
+const CENTRE_SEATED_WORDS = "You sit at the Table. Your verdict counts.";
+const CENTRE_UNSEATED_WORDS = "You do not sit at the Table. The cases and the ledger are still yours to read — take your seat to judge.";
+const CENTRE_NO_CASES_WORDS = "No case stands open. The Table is quiet.";
+const CENTRE_LEDGER_EMPTY_WORDS = "Nothing is written yet.";
+const CENTRE_REASON_LABEL = "Your reason, written";
+const CENTRE_GROUND_LABEL = "The removal's ground";
+const CENTRE_GROUND_WORDS = "A removal names its ground first.";
+const CENTRE_GROUNDS = ["Illegality", "Targeted harassment", "Spam or fraud", "A kids'-space breach", "Behind the wrong gate"];
+
+/** A removal ground's plain words for its road word, and back. */
+function centreGroundPlain(ground) {
+  switch (ground) {
+    case "illegality": return "Illegality";
+    case "targeted_harassment": return "Targeted harassment";
+    case "spam_fraud": return "Spam or fraud";
+    case "kids_space": return "A kids'-space breach";
+    case "gate_violation": return "Behind the wrong gate";
+    default: return ground ? String(ground) : "";
+  }
+}
+function centreGroundKey(plain) {
+  switch (plain) {
+    case "Illegality": return "illegality";
+    case "Targeted harassment": return "targeted_harassment";
+    case "Spam or fraud": return "spam_fraud";
+    case "A kids'-space breach": return "kids_space";
+    default: return "gate_violation";
+  }
+}
+
+/** Whether a panel may speak the Centre's third verdict on
+ *  this case: CAST — lawful but flagged, sent to the Dark
+ *  Side. Never the Hunt's, never a conduct case, never a
+ *  photo, never a directory comment — the Core refuses those,
+ *  and the face does not offer them (the Android rule). */
+function centreCaseCanCast(raw) {
+  if (!raw || raw.status !== "open") return false;
+  const kind = String(raw.kind || "");
+  if (kind === "hunt" || kind === "warning" || kind === "demotion" || kind === "restoration") return false;
+  if (kind === "photo" || kind === "business_comment") return false;
+  if (raw.photo != null || raw.photo_path != null) return false;
+  return true;
+}
+
+/** Why this member may not judge this case, in plain words —
+ *  or "" when their verdict may be spoken. A member who may
+ *  not judge sees these words, never dead buttons. */
+function centreJudgeBlock(raw, member, seated) {
+  if (!raw || raw.status !== "open") return "";
+  if (member && raw.from && String(raw.from) === member) return "Your own words. You do not judge them.";
+  const votes = Array.isArray(raw.votes) ? raw.votes : [];
+  if (member && votes.some((vote) => vote && String(vote.member || "") === member)) return "Your verdict is already spoken.";
+  const courtKind = raw.court && raw.court.kind ? String(raw.court.kind) : "";
+  if (!seated && courtKind !== "chapter") return "You are not seated. Take your seat at the Table to judge.";
+  return "";
+}
+
+/** One case at the Table, with its verdict words, its votes,
+ *  and the words that stand in place of buttons for a member
+ *  who may not judge it. */
+function centreCaseView(raw, member, seated) {
+  if (!raw) return null;
+  const votes = (Array.isArray(raw.votes) ? raw.votes : []).map((vote) => ({
+    member: String((vote && vote.member) || ""),
+    verdict: String((vote && vote.verdict) || ""),
+    reason: String((vote && vote.reason) || ""),
+    ground: vote && vote.ground != null ? String(vote.ground) : null,
+    groundWords: vote && vote.ground != null ? centreGroundPlain(String(vote.ground)) : "",
+  }));
+  return {
+    id: Number(raw.id) || 0,
+    from: String(raw.from || ""),
+    body: String(raw.body || ""),
+    flaggedBy: String(raw.flagged_by || ""),
+    status: String(raw.status || ""),
+    kind: String(raw.kind || ""),
+    courtKind: raw.court && raw.court.kind ? String(raw.court.kind) : null,
+    weighedAndCleared: !!raw.weighed_and_cleared,
+    verdictWords: caseVerdictWords(raw),
+    votes,
+    canCast: centreCaseCanCast(raw),
+    judgeBlock: centreJudgeBlock(raw, member, seated),
+  };
+}
+
+/** The Table's whole state: the member, their seat, the cases
+ *  (open first in the room, decided ones carrying their
+ *  stamp), and the public ledger in the Centre's own lines. */
+function centreTableView(answer) {
+  if (!answer) return null;
+  const member = String(answer.member || "");
+  const seated = !!answer.seated;
+  const cases = (Array.isArray(answer.cases) ? answer.cases : [])
+    .map((raw) => centreCaseView(raw, member, seated)).filter(Boolean);
+  return {
+    member,
+    seated,
+    seats: (Array.isArray(answer.seats) ? answer.seats : []).map(String),
+    duty: (Array.isArray(answer.duty) ? answer.duty : []).map(String),
+    cases,
+    openCases: cases.filter((entry) => entry.status === "open"),
+    decidedCases: cases.filter((entry) => entry.status !== "open"),
+    ledger: centreLedgerView(answer),
+  };
+}
+
+/** A verdict spoken on the Table's vote road: keep and cast
+ *  carry no ground; a removal names its ground when the case
+ *  is an ordinary one. */
+function centreVoteRequest(caseId, verdict, reason, ground) {
+  const request = {
+    case_id: Number(caseId) || 0,
+    verdict: String(verdict || ""),
+    reason: String(reason || ""),
+  };
+  if (ground) request.ground = String(ground);
+  return request;
+}
+
+/** Taking a seat at the Table, or leaving it. */
+function centreSeatRequest(sit) {
+  return { sit: !!sit };
+}
+
+if (typeof window !== "undefined" && window.MacksieFaces) {
+  Object.assign(window.MacksieFaces, {
+    COMMENTS_INTRO, COMMENT_BOX_LABEL, COMMENT_BOX_PLACEHOLDER, COMMENT_EMPTY_WORDS,
+    COMMENTS_EMPTY_WORDS, COMMENT_HELD_WORDS, COMMENT_HELD_LINE,
+    COMMENT_RELEASED_WORDS, COMMENT_REFUSED_WORDS, COMMENT_POSTED_WORDS,
+    commentsBasePath, commentsHeldPath, commentsPlacePath,
+    threadCommentView, threadCommentsView, threadCommentRequest, threadPlaceRequest,
+    BUSINESS_COMMENTS_INTRO, BUSINESS_COMMENT_BOX_LABEL, BUSINESS_COMMENT_EMPTY_WORDS,
+    businessCommentView, businessThreadView, businessCommentRequest, businessMarkRequest,
+    CENTRE_SEATED_WORDS, CENTRE_UNSEATED_WORDS, CENTRE_NO_CASES_WORDS, CENTRE_LEDGER_EMPTY_WORDS,
+    CENTRE_REASON_LABEL, CENTRE_GROUND_LABEL, CENTRE_GROUND_WORDS, CENTRE_GROUNDS,
+    centreGroundPlain, centreGroundKey, centreCaseCanCast, centreJudgeBlock,
+    centreCaseView, centreTableView, centreVoteRequest, centreSeatRequest,
+  });
+}
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(module.exports, {
+    COMMENTS_INTRO, COMMENT_BOX_LABEL, COMMENT_BOX_PLACEHOLDER, COMMENT_EMPTY_WORDS,
+    COMMENTS_EMPTY_WORDS, COMMENT_HELD_WORDS, COMMENT_HELD_LINE,
+    COMMENT_RELEASED_WORDS, COMMENT_REFUSED_WORDS, COMMENT_POSTED_WORDS,
+    commentsBasePath, commentsHeldPath, commentsPlacePath,
+    threadCommentView, threadCommentsView, threadCommentRequest, threadPlaceRequest,
+    BUSINESS_COMMENTS_INTRO, BUSINESS_COMMENT_BOX_LABEL, BUSINESS_COMMENT_EMPTY_WORDS,
+    businessCommentView, businessThreadView, businessCommentRequest, businessMarkRequest,
+    CENTRE_SEATED_WORDS, CENTRE_UNSEATED_WORDS, CENTRE_NO_CASES_WORDS, CENTRE_LEDGER_EMPTY_WORDS,
+    CENTRE_REASON_LABEL, CENTRE_GROUND_LABEL, CENTRE_GROUND_WORDS, CENTRE_GROUNDS,
+    centreGroundPlain, centreGroundKey, centreCaseCanCast, centreJudgeBlock,
+    centreCaseView, centreTableView, centreVoteRequest, centreSeatRequest,
   });
 }

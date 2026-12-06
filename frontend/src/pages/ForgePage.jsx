@@ -17,6 +17,7 @@ import {
   revokeGitToken,
 } from "../api/forge";
 import "../styles/ForgePage.css";
+import ThreadComments from "../components/ThreadComments";
 
 const BUILD_STEPS = [
   { icon: FiCode, title: "Package format", text: "A portable manifest that declares its author, version, source, and supported Macksie APIs." },
@@ -87,6 +88,7 @@ function RepoBrowser({ repo, onNotice }) {
         ))}
       </ul>
     )}
+    <ThreadComments surface="forge" first={repo.owner} second={repo.name} />
     {readme?.html ? (
       <article className="forge-readme">
         <h3>{readme.path}</h3>

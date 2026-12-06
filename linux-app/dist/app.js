@@ -511,6 +511,7 @@ function render() {
   else if (route === "invite") el.innerHTML = renderInviteFace();
   else if (route === "rooms") el.innerHTML = renderRoomsFace();
   else if (route === "commons") el.innerHTML = renderCommonsFace();
+  else if (route === "centre") el.innerHTML = renderCentreFace();
   else if (route === "shops") el.innerHTML = renderShopsFace();
   else if (route === "meetings") el.innerHTML = renderMeetingsFace();
   else if (route === "workbench") el.innerHTML = renderWorkbenchFace();
@@ -544,6 +545,7 @@ function render() {
   if (route === "invite") bindInviteFace();
   if (route === "rooms") bindRoomsFace();
   if (route === "commons") bindCommonsFace();
+  if (route === "centre") bindCentreFace();
   if (route === "shops") bindShopsFace();
   if (route === "meetings") bindMeetingsFace();
   if (route === "workbench") bindWorkbenchFace();
@@ -593,6 +595,7 @@ function setSystemWard(route) {
     : route === "invite" ? "Invite — Space 6"
     : route === "rooms" ? "Rooms — Space 10"
     : route === "commons" ? "The Commons — Space 14"
+    : route === "centre" ? "The Centre — Heaven and Hell · Space 33"
     : route === "shops" ? "Shops — Space 15"
     : route === "meetings" ? "Meetings — Space 16"
     : route === "workbench" ? "The Workbench — Space 18"
@@ -893,7 +896,7 @@ function spaceDetailHtml() {
   if (!space) return "";
   let standing = "";
   if (space.centre) {
-    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p>`;
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p><p class="hint">The Centre is also the moderation seat — the Table's cases, the Dark Side, and the public ledger stand in <a href="#/centre">the Centre room</a>, beside your own page, never instead of it.</p>`;
   } else if (space.stackCards && space.stackCards.length > 1) {
     const cards = space.stackCards;
     const index = ((spaceCardIndex % cards.length) + cards.length) % cards.length;
@@ -1907,6 +1910,7 @@ const plazaState = {
   wall: null,            // FacesLib.plazaWallView
   wallError: null,
   wallLoading: false,
+  wallPanels: {},
 };
 const plazaMediaCache = new Map(); // wall id -> object URL
 
@@ -1928,6 +1932,8 @@ function renderPlazaWallSection() {
         <div class="portrait-frame">
           <div class="lib-thumb" data-plaza-thumb="${escapeHtml(item.id)}"><span class="lib-thumb-name">${escapeHtml(item.name)}</span></div>
           <div class="portrait-frame-label">${escapeHtml(item.name)} · ${formatBytes(item.size)} · put up by ${escapeHtml(item.by)}</div>
+          <div class="item-actions"><button class="btn small" data-thread-open="wall:${escapeHtml(item.id)}" data-surface="library" data-first="${escapeHtml(item.id)}" data-second="">Comments</button></div>
+          ${threadPanelHtml(plazaState.wallPanels[`wall:${item.id}`], `wall:${item.id}`, "library", item.id, "")}
         </div>`).join("")}
       </div>`;
   }
@@ -3670,6 +3676,7 @@ async function bindPage(page) {
       if (newTopicDiv) newTopicDiv.classList.toggle("visible", e.target.value === "__new__");
     });
     document.getElementById("plaza-compose-submit")?.addEventListener("click", plazaComposeSubmit);
+    bindThreadPanels((key) => { if (!plazaState.wallPanels[key]) plazaState.wallPanels[key] = threadPanelState(); return plazaState.wallPanels[key]; }, () => render());
   }
   if (page === "ivy") {
     // Delegated clicks for the feed, video cards, filter tabs, and
@@ -7127,8 +7134,288 @@ function bindRoomsFace() {
   if (FacesLib.loadGate(roomsState, !!(roomsState.list || roomsState.room), Date.now())) loadRoomsFace();
 }
 
+
+/* ---------------- Comments everywhere — Run #10, Lane C2 ----------------
+ * One panel shape for the shared comment threads Lane C built
+ * roads for (here: Work posts and the Plaza wall's pictures;
+ * the Herald, Harp, and Forge faces live in the framed rooms,
+ * whose own panels ride the same roads): the thread in the
+ * order the words were spoken, a labelled box to add a word,
+ * and — for the target's owner alone — the held comments with
+ * the release valve. The Core answers the held list only to
+ * the owner, so the panel asks for it and shows the valve only
+ * when the Core answers. An empty box is refused in plain
+ * words, never silence. */
+
+function threadPanelState() {
+  return { open: false, comments: null, held: null, draft: "", note: "", noteTone: "", error: null };
+}
+
+async function loadThreadPanel(panel, surface, first, second) {
+  panel.comments = await dp0Faces().threadComments(surface, first, second);
+  panel.error = null;
+  try { panel.held = await dp0Faces().threadHeldComments(surface, first, second); }
+  catch (error) { panel.held = null; }
+}
+
+function threadPanelHtml(panel, key, surface, first, second) {
+  if (!panel || !panel.open) return "";
+  const held = Array.isArray(panel.held) ? panel.held : null;
+  const list = panel.error
+    ? `<p class="hint">${escapeHtml(panel.error)}</p>`
+    : panel.comments === null
+      ? `<p class="hint">The comments are being fetched&hellip;</p>`
+      : panel.comments.length === 0
+        ? `<p class="hint">${escapeHtml(FacesLib.COMMENTS_EMPTY_WORDS)}</p>`
+        : `<div class="item-list">${panel.comments.map((c) => `
+          <div class="item">
+            <div class="item-title"><span>${escapeHtml(c.author)}</span><span class="badge neutral">${escapeHtml(toLocal(c.at))}</span></div>
+            <p>${escapeHtml(c.held ? `${c.body} (held for the Table)` : c.body)}</p>
+          </div>`).join("")}</div>`;
+  const heldBlock = held && held.length ? `
+    <h3>${escapeHtml(FacesLib.COMMENT_HELD_WORDS)}</h3>
+    <p class="hint">${escapeHtml(FacesLib.COMMENT_HELD_LINE)}</p>
+    <div class="item-list">${held.map((c) => `
+      <div class="item">
+        <div class="item-title"><span>${escapeHtml(c.author)}</span></div>
+        <p>${escapeHtml(c.body)}</p>
+        <div class="item-actions">
+          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="1">Release — publish this comment</button>
+          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="0">Refuse — remove this comment</button>
+        </div>
+      </div>`).join("")}</div>` : "";
+  return `
+  <div class="thread-panel">
+    <h3>Comments</h3>
+    <p class="hint">${escapeHtml(FacesLib.COMMENTS_INTRO)}</p>
+    ${list}
+    ${heldBlock}
+    <label class="field"><span>${escapeHtml(FacesLib.COMMENT_BOX_LABEL)}</span><textarea data-thread-draft="${escapeHtml(key)}" rows="3" placeholder="${escapeHtml(FacesLib.COMMENT_BOX_PLACEHOLDER)}">${escapeHtml(panel.draft)}</textarea></label>
+    ${panel.note ? `<div class="form-note ${escapeHtml(panel.noteTone || "")}">${escapeHtml(panel.note)}</div>` : ""}
+    <div class="item-actions" style="margin-top:10px"><button class="btn small" data-thread-post="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}">Post comment</button></div>
+  </div>`;
+}
+
+function bindThreadPanels(panelFor, repaint) {
+  document.querySelectorAll("[data-thread-open]").forEach((btn) => btn.addEventListener("click", async () => {
+    const key = btn.getAttribute("data-thread-open");
+    const panel = panelFor(key);
+    panel.open = !panel.open;
+    if (panel.open && panel.comments === null && !panel.error) {
+      repaint();
+      try { await loadThreadPanel(panel, btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || ""); }
+      catch (error) { panel.error = playCleanError(error); }
+    }
+    repaint();
+  }));
+  document.querySelectorAll("[data-thread-draft]").forEach((box) => box.addEventListener("input", (e) => {
+    const panel = panelFor(box.getAttribute("data-thread-draft"));
+    if (panel) panel.draft = e.target.value;
+  }));
+  document.querySelectorAll("[data-thread-post]").forEach((btn) => btn.addEventListener("click", async () => {
+    const key = btn.getAttribute("data-thread-post");
+    const panel = panelFor(key);
+    const box = document.querySelector(`[data-thread-draft="${CSS.escape(key)}"]`);
+    const body = (box ? box.value : panel.draft).trim();
+    if (!body) { panel.note = FacesLib.COMMENT_EMPTY_WORDS; panel.noteTone = "err"; repaint(); return; }
+    panel.draft = body;
+    try {
+      await dp0Faces().threadPostComment(btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "", body, null);
+      panel.draft = ""; panel.note = FacesLib.COMMENT_POSTED_WORDS; panel.noteTone = "ok";
+      await loadThreadPanel(panel, btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "");
+    } catch (error) { panel.note = playCleanError(error); panel.noteTone = "err"; }
+    repaint();
+  }));
+  document.querySelectorAll("[data-thread-place]").forEach((btn) => btn.addEventListener("click", async () => {
+    const key = btn.getAttribute("data-thread-place");
+    const panel = panelFor(key);
+    const place = btn.getAttribute("data-place") === "1";
+    try {
+      await dp0Faces().threadPlaceComment(btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "", btn.getAttribute("data-comment"), place);
+      panel.note = place ? FacesLib.COMMENT_RELEASED_WORDS : FacesLib.COMMENT_REFUSED_WORDS; panel.noteTone = "ok";
+      await loadThreadPanel(panel, btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "");
+    } catch (error) { panel.note = playCleanError(error); panel.noteTone = "err"; }
+    repaint();
+  }));
+}
+
+/* ---------------- The Centre — space 33, the moderation seat ----------------
+ * Lane B built the Centre's Core roads and this desk's
+ * view-model shaping (faces.js); this is the rendered room:
+ * the Table's case list with its verdicts, the Dark Side, and
+ * the public ledger. It stands as its own room beside the
+ * member's own Centre page (identity, devices, Kin), reached
+ * from the Centre's detail panel on the butterfly. A member
+ * who may not judge a case sees the plain words that say why
+ * — never dead buttons. */
+
+let centreState = { table: null, dark: null, ledger: null, loading: false, failed: false, error: null, note: "", noteTone: "", expandedDark: false };
+function renderCentreFace() {
+  let body = "";
+  if (!centreState.table) {
+    body = bbLoading(centreState, "The Centre");
+  } else {
+    const t = centreState.table;
+    const seatBlock = t.seated
+      ? `<p class="hint">${escapeHtml(FacesLib.CENTRE_SEATED_WORDS)}</p>
+         <div class="item-actions"><button class="btn" id="centre-seat" data-sit="0">Leave the table</button></div>`
+      : `<p class="hint">${escapeHtml(FacesLib.CENTRE_UNSEATED_WORDS)}</p>
+         <div class="item-actions"><button class="btn" id="centre-seat" data-sit="1">Take your seat</button></div>`;
+    const caseHtml = (c) => {
+      const words = c.kind === "hunt"
+        ? `<p>The words are sealed. The Table judges the act, never shows the thing.</p>`
+        : `<p>${escapeHtml(c.body)}</p>`;
+      const votes = c.votes.length ? `<div class="item-list">${c.votes.map((v) => `
+        <div class="item-meta">${escapeHtml(v.member)} — ${escapeHtml(v.verdict)}${v.groundWords ? ` · ${escapeHtml(v.groundWords)}` : ""}${v.reason ? ` — “${escapeHtml(v.reason)}”` : ""}</div>`).join("")}</div>` : "";
+      let actions = "";
+      if (c.status === "open") {
+        actions = c.judgeBlock
+          ? `<p class="hint">${escapeHtml(c.judgeBlock)}</p>`
+          : `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_REASON_LABEL)}</span><textarea data-centre-reason="${c.id}" rows="2" placeholder="Why this verdict stands"></textarea></label>
+             ${(c.kind === "" || c.kind === "ordinary") ? `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_GROUND_LABEL)} — needed only to remove</span><select data-centre-ground="${c.id}"><option value="">— Choose a ground —</option>${FacesLib.CENTRE_GROUNDS.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("")}</select></label>` : ""}
+             <div class="item-actions">
+               <button class="btn small" data-centre-vote="keep" data-case="${c.id}">Keep — the words stand</button>
+               ${c.canCast ? `<button class="btn small" data-centre-vote="cast" data-case="${c.id}">Cast to the Dark Side — lawful, but behind the gate</button>` : ""}
+               <button class="btn small" data-centre-vote="remove" data-case="${c.id}">Remove — the words are taken down</button>
+             </div>`;
+      }
+      return `
+      <div class="item">
+        <div class="item-title"><span>Case ${c.id}</span><span class="badge neutral">${escapeHtml(c.verdictWords)}</span></div>
+        ${words}
+        <div class="item-meta">Spoken by ${escapeHtml(c.from)} · brought by ${escapeHtml(c.flaggedBy)}</div>
+        ${votes}
+        ${actions}
+      </div>`;
+    };
+    const dark = centreState.dark;
+    const darkBlock = !dark
+      ? `<p class="hint">The Dark Side is being fetched&hellip;</p>`
+      : dark.standing === "lit"
+        ? (dark.items.length === 0
+          ? `<p class="hint">Nothing stands in the dark. The gate has nothing to guard.</p>`
+          : `<div class="item-list">${dark.items.map((item) => `
+            <div class="item">
+              <div class="item-title"><span>${escapeHtml(item.markWords || "Marked red")}</span><span class="badge neutral">Case ${item.caseId}</span></div>
+              <p>${escapeHtml(item.body)}</p>
+              <div class="item-meta">Spoken by ${escapeHtml(item.author)}</div>
+              <div class="item-actions"><button class="btn small" data-centre-flag="${item.id}">Flag — harassment is moderated even here</button></div>
+            </div>`).join("")}</div>`)
+        : `<p class="hint">${escapeHtml(dark.line)}</p>`;
+    body = `
+      <h2 class="section-title">Your seat at the Table</h2>
+      ${seatBlock}
+      <h2 class="section-title">Open cases <span class="count">${t.openCases.length}</span></h2>
+      ${t.openCases.length ? `<div class="item-list">${t.openCases.map(caseHtml).join("")}</div>` : `<p class="hint">${escapeHtml(FacesLib.CENTRE_NO_CASES_WORDS)}</p>`}
+      ${t.decidedCases.length ? `<h2 class="section-title">Decided cases</h2><div class="item-list">${t.decidedCases.map(caseHtml).join("")}</div>` : ""}
+      <h2 class="section-title">The Dark Side</h2>
+      ${darkBlock}
+      <h2 class="section-title">The public ledger</h2>
+      ${centreState.ledger === null ? `<p class="hint">The ledger is being fetched&hellip;</p>`
+        : centreState.ledger.count === 0 ? `<p class="hint">${escapeHtml(FacesLib.CENTRE_LEDGER_EMPTY_WORDS)}</p>`
+        : `<div class="item-list">${centreState.ledger.lines.map((line) => `<div class="item"><div class="item-meta">${escapeHtml(line)}</div></div>`).join("")}</div>`}`;
+  }
+  return bbHead("The Centre — Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
+}
+async function loadCentreFace() {
+  if (centreState.loading) return;
+  centreState.loading = true;
+  try {
+    centreState.table = await dp0Faces().centreTable();
+    try { centreState.dark = await dp0Faces().centreDark(); } catch (error) { centreState.dark = FacesLib.darkSideView(null); }
+    try { centreState.ledger = await dp0Faces().centreLedger(); } catch (error) { centreState.ledger = centreState.table ? centreState.table.ledger : null; }
+    centreState.failed = false; centreState.error = null;
+  } catch (error) { centreState.failed = true; centreState.error = playCleanError(error); }
+  centreState.loading = false;
+  bbRepaint("centre", renderCentreFace, bindCentreFace);
+}
+function bindCentreFace() {
+  document.getElementById("centre-seat")?.addEventListener("click", async (e) => {
+    const sit = e.currentTarget.getAttribute("data-sit") === "1";
+    try {
+      await dp0Faces().centreSeat(sit);
+      centreState.note = sit ? "You sit at the Table. Your verdict counts." : "You have left the Table. The cases and the ledger are still yours to read.";
+      centreState.noteTone = "ok"; centreState.table = null;
+    } catch (error) { centreState.note = playCleanError(error); centreState.noteTone = "err"; }
+    bbRepaint("centre", renderCentreFace, bindCentreFace); loadCentreFace();
+  });
+  document.querySelectorAll("[data-centre-vote]").forEach((btn) => btn.addEventListener("click", async () => {
+    const caseId = Number(btn.getAttribute("data-case"));
+    const verdict = btn.getAttribute("data-centre-vote");
+    const reason = document.querySelector(`[data-centre-reason="${caseId}"]`)?.value || "";
+    let ground = null;
+    if (verdict === "remove") {
+      const groundEl = document.querySelector(`[data-centre-ground="${caseId}"]`);
+      if (groundEl) {
+        if (!groundEl.value) { centreState.note = FacesLib.CENTRE_GROUND_WORDS; centreState.noteTone = "err"; bbRepaint("centre", renderCentreFace, bindCentreFace); return; }
+        ground = FacesLib.centreGroundKey(groundEl.value);
+      }
+    }
+    try {
+      if (verdict === "cast") await dp0Faces().centreVote(caseId, "cast", reason, null);
+      else await dp0Faces().centreVote(caseId, verdict, reason, ground);
+      centreState.note = "Your verdict is spoken. The ledger carries it now."; centreState.noteTone = "ok"; centreState.table = null;
+    } catch (error) { centreState.note = playCleanError(error); centreState.noteTone = "err"; }
+    bbRepaint("centre", renderCentreFace, bindCentreFace); loadCentreFace();
+  }));
+  document.querySelectorAll("[data-centre-flag]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      await dp0Faces().centreFlagDark(Number(btn.getAttribute("data-centre-flag")));
+      centreState.note = "Flagged. The Table will weigh these words again."; centreState.noteTone = "ok";
+      try { centreState.dark = await dp0Faces().centreDark(); } catch (error) { /* the room stands as read */ }
+    } catch (error) { centreState.note = playCleanError(error); centreState.noteTone = "err"; }
+    bbRepaint("centre", renderCentreFace, bindCentreFace);
+  }));
+  if (FacesLib.loadGate(centreState, !!centreState.table, Date.now())) loadCentreFace();
+}
+
+
+/* The Commons business thread (Run #10, Lane C2): the thread
+ * the business page always promised — the first comment founds
+ * it — rendered on the business's own page, on the same
+ * Plaza-backed directory roads Android's DirectoryScreens
+ * uses. A removed or quarantined comment speaks its state in
+ * plain words and shows no body; a collapsed comment keeps its
+ * words behind the reader's own choice; every standing comment
+ * can be flagged — harassment is moderated everywhere. */
+function commonsThreadHtml(b) {
+  const thread = commonsState.thread;
+  if (!thread) return `<p class="hint">The comments are being fetched&hellip;</p>`;
+  const list = !thread.materialized || thread.comments.length === 0
+    ? `<p class="hint">No one has spoken here yet. The first word opens the thread.</p>`
+    : `<div class="item-list">${thread.comments.map((c) => {
+      const expanded = commonsState.expanded.includes(c.postId);
+      const showBody = c.body !== null && (!c.collapsed || expanded);
+      return `
+      <div class="item">
+        ${showBody ? `<p>${escapeHtml(c.body)}</p>` : ""}
+        ${c.stateWords ? `<div class="item-meta">${escapeHtml(c.stateWords)}</div>` : ""}
+        ${c.collapsed && c.body !== null && !expanded ? `<div class="item-actions"><button class="btn small" data-commons-expand="${escapeHtml(c.postId)}">Read the words</button></div>` : ""}
+        <div class="item-meta">${escapeHtml(c.author)} · ${escapeHtml(toLocal(c.at))}</div>
+        ${c.correctionLabel ? `<div class="item-meta">${escapeHtml(c.correctionLabel)}</div>` : ""}
+        ${c.state !== "removed" && c.state !== "quarantined" ? `<div class="item-actions"><button class="btn small" data-commons-flag="${escapeHtml(c.postId)}">Flag</button></div>` : ""}
+      </div>`;
+    }).join("")}</div>`;
+  return `
+    ${list}
+    <label class="field"><span>${escapeHtml(FacesLib.BUSINESS_COMMENT_BOX_LABEL)}</span><textarea id="commons-comment-body" rows="3" placeholder="Say something about this business">${escapeHtml(commonsState.threadDraft)}</textarea></label>
+    <label class="field"><span>This is a correction</span><input type="checkbox" id="commons-comment-correction" ${commonsState.threadCorrection ? "checked" : ""} /></label>
+    ${commonsState.threadNote ? `<div class="form-note ${escapeHtml(commonsState.threadNoteTone || "")}">${escapeHtml(commonsState.threadNote)}</div>` : ""}
+    <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-comment-post">Post comment</button></div>`;
+}
+async function loadCommonsThread(bizId) {
+  try {
+    commonsState.thread = await dp0Faces().businessComments(bizId);
+    commonsState.threadError = null;
+  } catch (error) {
+    commonsState.thread = { bizId, materialized: false, topicId: null, count: 0, comments: [] };
+    commonsState.threadNote = playCleanError(error); commonsState.threadNoteTone = "err";
+  }
+  bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+}
+
 /* ---------------- Commons — space 14 ---------------- */
-let commonsState = { tree: null, room: null, coverage: null, search: null, biz: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftQuery: "" };
+let commonsState = { tree: null, room: null, coverage: null, search: null, biz: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftQuery: "", thread: null, threadError: null, threadDraft: "", threadCorrection: false, threadNote: "", threadNoteTone: "", expanded: [] };
 function renderCommonsFace() {
   let body = "";
   if (commonsState.biz) {
@@ -7142,7 +7429,9 @@ function renderCommonsFace() {
          ${b.phones.map((p) => `<p class="hint">Phone: ${escapeHtml(p)}</p>`).join("")}
          ${b.websites.map((w) => `<p class="hint">Web: ${escapeHtml(w)}</p>`).join("")}
          ${b.anchorWords ? `<p class="hint">${escapeHtml(b.anchorWords)}</p>` : ""}
-         <p class="hint">${b.thread && b.thread.founded ? "This business has a comment thread — it stands on the business's own page in the Commons." : "No one has spoken here yet — the first comment founds this business's thread."}</p>
+         <h2 class="section-title">Comments</h2>
+         <p class="hint">${escapeHtml(FacesLib.BUSINESS_COMMENTS_INTRO)}</p>
+         ${commonsThreadHtml(b)}
          <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-back">Back</button></div>`;
   } else if (commonsState.room) {
     const r = commonsState.room;
@@ -7203,7 +7492,9 @@ function bindCommonsFace() {
   const openBiz = async (id) => {
     try { commonsState.biz = await dp0Faces().businessPage(id); commonsState.error = null; }
     catch (error) { commonsState.error = playCleanError(error); }
+    commonsState.thread = null; commonsState.threadDraft = ""; commonsState.threadCorrection = false; commonsState.threadNote = ""; commonsState.threadNoteTone = ""; commonsState.expanded = [];
     bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+    if (commonsState.biz && !commonsState.biz.retired) loadCommonsThread(id);
   };
   document.querySelectorAll("[data-commons-biz]").forEach((item) => item.addEventListener("click", () => openBiz(item.getAttribute("data-commons-biz"))));
   document.querySelectorAll("[data-commons-down]").forEach((btn) => btn.addEventListener("click", async () => {
@@ -7231,9 +7522,36 @@ function bindCommonsFace() {
     bbRepaint("commons", renderCommonsFace, bindCommonsFace);
   });
   document.getElementById("commons-back")?.addEventListener("click", () => {
-    if (commonsState.biz) { commonsState.biz = null; } else { commonsState.room = null; commonsState.search = null; }
+    if (commonsState.biz) { commonsState.biz = null; commonsState.thread = null; } else { commonsState.room = null; commonsState.search = null; }
     bbRepaint("commons", renderCommonsFace, bindCommonsFace);
   });
+  document.getElementById("commons-comment-body")?.addEventListener("input", (e) => { commonsState.threadDraft = e.target.value; });
+  document.getElementById("commons-comment-correction")?.addEventListener("change", (e) => { commonsState.threadCorrection = e.target.checked; });
+  document.getElementById("commons-comment-post")?.addEventListener("click", async () => {
+    const body = (document.getElementById("commons-comment-body")?.value ?? commonsState.threadDraft).trim();
+    if (!body) { commonsState.threadNote = FacesLib.BUSINESS_COMMENT_EMPTY_WORDS; commonsState.threadNoteTone = "err"; bbRepaint("commons", renderCommonsFace, bindCommonsFace); return; }
+    commonsState.threadDraft = body;
+    try {
+      await dp0Faces().businessPostComment(commonsState.biz.id, body, commonsState.threadCorrection);
+      commonsState.threadDraft = ""; commonsState.threadCorrection = false;
+      commonsState.threadNote = "Your comment stands."; commonsState.threadNoteTone = "ok";
+      commonsState.biz = await dp0Faces().businessPage(commonsState.biz.id);
+      await loadCommonsThread(commonsState.biz.id);
+    } catch (error) { commonsState.threadNote = playCleanError(error); commonsState.threadNoteTone = "err"; }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  });
+  document.querySelectorAll("[data-commons-flag]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      await dp0Faces().businessMarkComment(commonsState.biz.id, btn.getAttribute("data-commons-flag"), "flag");
+      commonsState.threadNote = "Flagged. The Table will look at these words."; commonsState.threadNoteTone = "ok";
+      await loadCommonsThread(commonsState.biz.id);
+    } catch (error) { commonsState.threadNote = playCleanError(error); commonsState.threadNoteTone = "err"; }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  }));
+  document.querySelectorAll("[data-commons-expand]").forEach((btn) => btn.addEventListener("click", () => {
+    commonsState.expanded = [...commonsState.expanded, btn.getAttribute("data-commons-expand")];
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  }));
   if (FacesLib.loadGate(commonsState, !!(commonsState.tree || commonsState.room || commonsState.biz), Date.now())) loadCommonsFace();
 }
 
@@ -7380,7 +7698,7 @@ function bindMeetingsFace() {
 }
 
 /* ---------------- Workbench — space 18 ---------------- */
-let workState = { list: null, mine: null, papers: null, houses: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftKind: "skill", draftTitle: "", draftBody: "", draftPrice: "", draftWhere: "", draftWhen: "" };
+let workState = { list: null, mine: null, papers: null, houses: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftKind: "skill", draftTitle: "", draftBody: "", draftPrice: "", draftWhere: "", draftWhen: "", threadPanels: {} };
 function renderWorkbenchFace() {
   let body = "";
   if (!workState.list) {
@@ -7393,7 +7711,11 @@ function renderWorkbenchFace() {
           <div class="item-title"><span>${escapeHtml(p.title)}</span><span class="badge neutral">${escapeHtml(p.state)}</span></div>
           ${p.body ? `<p>${escapeHtml(p.body)}</p>` : ""}
           <div class="item-meta">${escapeHtml(p.kind)} · by ${escapeHtml(p.author)}${p.price ? ` · ${escapeHtml(p.price)}` : ""}${p.houseName ? ` · under ${escapeHtml(p.houseName)}` : ""}</div>
-          ${p.state === "open" ? `<div class="item-actions"><button class="btn small" data-work-take="${escapeHtml(p.id)}">Take this work</button></div>` : ""}
+          <div class="item-actions">
+            ${p.state === "open" ? `<button class="btn small" data-work-take="${escapeHtml(p.id)}">Take this work</button>` : ""}
+            <button class="btn small" data-thread-open="work:${escapeHtml(p.id)}" data-surface="work" data-first="${escapeHtml(p.id)}" data-second="">Comments</button>
+          </div>
+          ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
         </div>`).join("") || `<p class="hint">No work stands on the board.</p>`}</div>
       <h2 class="section-title">Post work</h2>
       <label class="field"><span>Kind — a need, a skill, or a shift</span><input type="text" id="work-kind" value="${escapeHtml(workState.draftKind)}" /></label>
@@ -7409,7 +7731,10 @@ function renderWorkbenchFace() {
           <div class="item"><div class="item-title"><span>${escapeHtml(p.title)}</span><span class="badge neutral">${escapeHtml(p.state)}</span></div>
           <div class="item-actions">
             ${p.state !== "closed" ? `<button class="btn small" data-work-withdraw="${escapeHtml(p.id)}">Withdraw</button>` : ""}
-          </div></div>`).join("") || `<p class="hint">You have posted no work.</p>`}</div>
+            <button class="btn small" data-thread-open="work:${escapeHtml(p.id)}" data-surface="work" data-first="${escapeHtml(p.id)}" data-second="">Comments</button>
+          </div>
+          ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
+          </div>`).join("") || `<p class="hint">You have posted no work.</p>`}</div>
         ${workState.mine.records.length ? `<p class="hint">Records of finished work: ${workState.mine.records.map((r) => escapeHtml(r.title)).join(", ")}</p>` : `<p class="hint">No finished-work records yet.</p>`}` : `<p class="hint">Your work is being fetched&hellip;</p>`}
       <h2 class="section-title">Papers</h2>
       ${workState.papers ? `<div class="item-list">${workState.papers.papers.map((p) => `
@@ -7465,6 +7790,7 @@ function bindWorkbenchFace() {
     catch (error) { workState.note = playCleanError(error); workState.noteTone = "err"; }
     bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
   }));
+  bindThreadPanels((key) => { if (!workState.threadPanels[key]) workState.threadPanels[key] = threadPanelState(); return workState.threadPanels[key]; }, () => bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace));
   if (FacesLib.loadGate(workState, !!workState.list, Date.now())) loadWorkbenchFace();
 }
 
