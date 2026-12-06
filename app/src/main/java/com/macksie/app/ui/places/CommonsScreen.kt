@@ -1,4 +1,5 @@
 package com.macksie.app.ui.places
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -246,10 +247,10 @@ fun CommonsScreen(
                 }
                 if (standing != null) {
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = draft,
                         onValueChange = { draft = it },
-                        label = { Text("Say something here") },
+                        label = "Say something here",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -348,10 +349,10 @@ fun CommonsScreen(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = petitionName,
                         onValueChange = { petitionName = it },
-                        label = { Text("The name of the missing place") },
+                        label = "The name of the missing place",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -406,12 +407,12 @@ fun CommonsScreen(
                             )
                             if (petition.decidable) {
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
+                                MacksieTextField(singleLine = false,
                                     value = decisionWords[petition.id] ?: "",
                                     onValueChange = { value ->
                                         decisionWords = decisionWords + (petition.id to value)
                                     },
-                                    label = { Text("The Table's words") },
+                                    label = "The Table's words",
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -764,10 +765,10 @@ fun CommonsScreen(
                         }
                         if (chapter.you.stewardship) {
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MacksieTextField(singleLine = false,
                                 value = welcomeDraft,
                                 onValueChange = { welcomeDraft = it },
-                                label = { Text("The welcome words") },
+                                label = "The welcome words",
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
@@ -791,10 +792,10 @@ fun CommonsScreen(
                             ) { Text("SET THE WELCOME") }
                             if (chapter.memberCount >= 333) {
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
+                                MacksieTextField(singleLine = false,
                                     value = dutyName,
                                     onValueChange = { dutyName = it },
-                                    label = { Text("A member of this place, for Hunt duty") },
+                                    label = "A member of this place, for Hunt duty",
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(8.dp))

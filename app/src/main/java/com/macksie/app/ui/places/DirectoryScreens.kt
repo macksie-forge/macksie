@@ -1,4 +1,5 @@
 package com.macksie.app.ui.places
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -171,10 +172,10 @@ fun DirectoryListScreen(
             Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldBright)
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = searchDraft,
             onValueChange = { searchDraft = it },
-            label = { Text(DirectoryWords.SEARCH_HINT) },
+            label = DirectoryWords.SEARCH_HINT,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
@@ -539,10 +540,10 @@ fun BusinessScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = draft,
             onValueChange = { draft = it },
-            label = { Text(DirectoryWords.COMMENT_HINT) },
+            label = DirectoryWords.COMMENT_HINT,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(4.dp))

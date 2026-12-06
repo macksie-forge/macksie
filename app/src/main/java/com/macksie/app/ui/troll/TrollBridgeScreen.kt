@@ -1,4 +1,5 @@
 package com.macksie.app.ui.troll
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 
@@ -178,21 +179,21 @@ private fun ClaimForm(repository: TrollRepository, onClaimed: () -> Unit) {
         MacksieButton(onClick = onClaimed) { Text("⚿ ENTER") }
         return
     }
-    OutlinedTextField(
+    MacksieTextField(
         value = name, onValueChange = { name = it },
-        label = { Text("Mask — a troll name") },
+        label = "Mask — a troll name",
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = email, onValueChange = { email = it },
-        label = { Text("Email") },
+        label = "Email",
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = password, onValueChange = { password = it },
-        label = { Text("Password — at least 10 characters") },
+        label = "Password — at least 10 characters",
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         modifier = Modifier.fillMaxWidth(),
@@ -235,15 +236,15 @@ private fun EnterForm(repository: TrollRepository) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    OutlinedTextField(
+    MacksieTextField(
         value = email, onValueChange = { email = it },
-        label = { Text("Email") },
+        label = "Email",
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = password, onValueChange = { password = it },
-        label = { Text("Password") },
+        label = "Password",
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         modifier = Modifier.fillMaxWidth(),
@@ -282,9 +283,9 @@ private fun RecoverForm(repository: TrollRepository) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     if (!asked) {
-        OutlinedTextField(
+        MacksieTextField(
             value = email, onValueChange = { email = it },
-            label = { Text("Email") },
+            label = "Email",
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
         error?.let {
@@ -315,15 +316,15 @@ private fun RecoverForm(repository: TrollRepository) {
         color = VioletPale,
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = token, onValueChange = { token = it },
-        label = { Text("The word from the letter") },
+        label = "The word from the letter",
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = password, onValueChange = { password = it },
-        label = { Text("New password — at least 10 characters") },
+        label = "New password — at least 10 characters",
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         modifier = Modifier.fillMaxWidth(),
@@ -631,10 +632,10 @@ private fun Composer(
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = text,
             onValueChange = { text = it },
-            label = { Text("Your words — $TEXT_MAX at most") },
+            label = "Your words — $TEXT_MAX at most",
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
@@ -761,15 +762,15 @@ private fun BoardsPanel(
                 color = VioletPale,
             )
             boards.canPropose -> {
-                OutlinedTextField(
+                MacksieTextField(
                     value = title, onValueChange = { title = it },
-                    label = { Text("A board's name — 3 to 60") },
+                    label = "A board's name — 3 to 60",
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = about, onValueChange = { about = it },
-                    label = { Text("What the board is for — 300 at most") },
+                    label = "What the board is for — 300 at most",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 error?.let {
@@ -950,21 +951,21 @@ private fun MailPanel(
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = to, onValueChange = { to = it },
-            label = { Text("To — a mask's address inside the kingdom") },
+            label = "To — a mask's address inside the kingdom",
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = subject, onValueChange = { subject = it },
-            label = { Text("Subject") },
+            label = "Subject",
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = body, onValueChange = { body = it },
-            label = { Text("The letter") },
+            label = "The letter",
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
         )
@@ -1198,9 +1199,9 @@ private fun KnockPanel(
                     color = GoldPale,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = answer, onValueChange = { answer = it },
-                    label = { Text("Your answer — $ANSWER_MAX at most") },
+                    label = "Your answer — $ANSWER_MAX at most",
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
@@ -1265,17 +1266,17 @@ private fun KeyCare(trollRepository: TrollRepository) {
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = current, onValueChange = { current = it },
-            label = { Text("Current password") },
+            label = "Current password",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = fresh, onValueChange = { fresh = it },
-            label = { Text("New password — at least 10 characters") },
+            label = "New password — at least 10 characters",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),

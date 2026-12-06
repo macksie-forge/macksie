@@ -1,4 +1,5 @@
 package com.macksie.app.ui.activation
+import com.macksie.app.ui.theme.MacksieTextField
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -169,19 +170,19 @@ private fun SecretStep(
     var name by remember { mutableStateOf("") }
     var word by remember { mutableStateOf("") }
     Column {
-        OutlinedTextField(
+        MacksieTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Name") },
-            placeholder = { Text("dame.macksie") },
+            label = "Name",
+            placeholder = "dame.macksie",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = word,
             onValueChange = { word = it },
-            label = { Text("Word") },
+            label = "Word",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
@@ -190,10 +191,10 @@ private fun SecretStep(
         // The Granted Bridge (Slice 4): a granted troll carries a
         // sealed note across. It is optional — most entrants carry
         // none — and it is spent at the completion, never stored.
-        OutlinedTextField(
+        MacksieTextField(
             value = claim,
             onValueChange = onClaimChange,
-            label = { Text("⚿ Sealed note — only if the Table granted you one") },
+            label = "⚿ Sealed note — only if the Table granted you one",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -219,20 +220,20 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
     var secret by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     Column {
-        OutlinedTextField(
+        MacksieTextField(
             value = secret,
             onValueChange = { secret = it },
-            label = { Text("Secret") },
+            label = "Secret",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = again,
             onValueChange = { again = it },
-            label = { Text("Again") },
+            label = "Again",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -257,10 +258,10 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
 private fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
     var email by remember { mutableStateOf("") }
     Column {
-        OutlinedTextField(
+        MacksieTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Backup email") },
+            label = "Backup email",
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),

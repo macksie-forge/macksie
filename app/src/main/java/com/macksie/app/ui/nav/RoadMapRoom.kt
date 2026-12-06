@@ -1,4 +1,5 @@
 package com.macksie.app.ui.nav
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -373,10 +374,10 @@ fun RoadMapRoom(
                 RoadPhaseMirror.MAP, RoadPhaseMirror.PREVIEW -> {
                     TabletPanel(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            OutlinedTextField(
+                            MacksieTextField(
                                 value = query,
                                 onValueChange = { query = it },
-                                label = { Text("Where to?") },
+                                label = "Where to?",
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )

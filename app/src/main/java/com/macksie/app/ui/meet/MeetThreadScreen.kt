@@ -1,4 +1,5 @@
 package com.macksie.app.ui.meet
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -256,10 +257,10 @@ fun MeetThreadScreen(
         } else {
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                MacksieTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    label = { Text("Word") },
+                    label = "Word",
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )

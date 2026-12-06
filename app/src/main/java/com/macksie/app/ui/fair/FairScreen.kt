@@ -1,4 +1,5 @@
 package com.macksie.app.ui.fair
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -440,26 +441,26 @@ private fun ProposeForm(
     Column {
         Text("Ask this member to hold a copy for you.", color = GoldPale)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = gib,
             onValueChange = { gib = it },
-            label = { Text("Room, in GiB") },
+            label = "Room, in GiB",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = months,
             onValueChange = { months = it },
-            label = { Text("Months") },
+            label = "Months",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = trickle,
             onValueChange = { trickle = it },
-            label = { Text("Trickle, in GiB a day") },
+            label = "Trickle, in GiB a day",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -537,18 +538,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myOfferFace(
                 color = GoldPale,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = gib,
                 onValueChange = { gib = it },
-                label = { Text("Room you offer, in GiB") },
+                label = "Room you offer, in GiB",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = price,
                 onValueChange = { price = it },
-                label = { Text("Price, in your own words") },
+                label = "Price, in your own words",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -559,18 +560,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myOfferFace(
                 color = VioletPale,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = trickle,
                 onValueChange = { trickle = it },
-                label = { Text("Trickle you take, in GiB a day") },
+                label = "Trickle you take, in GiB a day",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = months,
                 onValueChange = { months = it },
-                label = { Text("Shortest term, in months") },
+                label = "Shortest term, in months",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -733,18 +734,18 @@ private fun SettleForm(
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = amount,
             onValueChange = { amount = it },
-            label = { Text("Amount, as you paid it") },
+            label = "Amount, as you paid it",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = hash,
             onValueChange = { hash = it },
-            label = { Text("Payment hash — the receipt") },
+            label = "Payment hash — the receipt",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.lantern
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -85,10 +86,10 @@ fun LanternScreen(onBack: () -> Unit, proxyRepository: LanternRepository? = null
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = input,
             onValueChange = { input = it },
-            label = { Text("Address, or words to search") },
+            label = "Address, or words to search",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

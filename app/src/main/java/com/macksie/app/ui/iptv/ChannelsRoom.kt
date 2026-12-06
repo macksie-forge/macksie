@@ -1,4 +1,5 @@
 package com.macksie.app.ui.iptv
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -276,19 +277,19 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
         Spacer(Modifier.height(16.dp))
         when (mode) {
             "xtream" -> {
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = server, onValueChange = { server = it },
-                    label = { Text("Server address (http://…)") },
+                    label = "Server address (http://…)",
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = username, onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = "Username",
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = password, onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = "Password",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
@@ -307,9 +308,9 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
                 ) { Text("BRING IT IN") }
             }
             "m3u" -> {
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = address, onValueChange = { address = it },
-                    label = { Text("Playlist address (http://….m3u)") },
+                    label = "Playlist address (http://….m3u)",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
@@ -319,9 +320,9 @@ private fun SourceGate(onBring: (IptvSource, String) -> Unit) {
                 ) { Text("BRING IT IN") }
             }
             else -> {
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = pasted, onValueChange = { pasted = it },
-                    label = { Text("Paste the playlist words") },
+                    label = "Paste the playlist words",
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 5,
                 )
@@ -602,9 +603,9 @@ private fun Catalog(
                                 }
                                 Spacer(Modifier.height(8.dp))
                             }
-                            OutlinedTextField(
+                            MacksieTextField(singleLine = false,
                                 value = query, onValueChange = { query = it },
-                                label = { Text("Seek a channel") },
+                                label = "Seek a channel",
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))

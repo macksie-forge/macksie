@@ -1,4 +1,5 @@
 package com.macksie.app.ui.antechamber
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
@@ -66,10 +67,10 @@ fun FirstCommentScreen(onDone: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(JoiningWords.INTRO, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = draft,
             onValueChange = { draft = it },
-            label = { Text(JoiningWords.HINT) },
+            label = JoiningWords.HINT,
             modifier = Modifier.fillMaxWidth(),
         )
         note?.let {

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.launcher
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.content.ComponentName
@@ -67,11 +68,11 @@ fun PinAppPicker(
             Text("Pin an app here", style = MaterialTheme.typography.titleLarge, color = GoldPale)
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search your apps") },
-            placeholder = { Text("Type an app's name") },
+            label = "Search your apps",
+            placeholder = "Type an app's name",
             singleLine = true,
             leadingIcon = {
                 Text("⌕", style = MaterialTheme.typography.titleLarge, color = GoldPale)

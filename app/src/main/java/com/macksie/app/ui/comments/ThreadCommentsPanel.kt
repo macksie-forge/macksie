@@ -1,4 +1,5 @@
 package com.macksie.app.ui.comments
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -126,11 +127,11 @@ fun ThreadCommentsPanel(
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = draft,
             onValueChange = { draft = it },
-            label = { Text(ThreadCommentRoads.BOX_LABEL) },
-            placeholder = { Text(ThreadCommentRoads.BOX_HINT) },
+            label = ThreadCommentRoads.BOX_LABEL,
+            placeholder = ThreadCommentRoads.BOX_HINT,
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 5,

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.ledger
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -392,10 +393,10 @@ fun InvoiceRow(
             }
             if (!invoice.paid && invoice.payer == myName) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = receipt,
                     onValueChange = { receipt = it },
-                    label = { Text("A note about the payment, if you want one") },
+                    label = "A note about the payment, if you want one",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -436,26 +437,26 @@ private fun RaiseInvoiceForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = payer,
             onValueChange = { payer = it },
-            label = { Text("The member who owes") },
+            label = "The member who owes",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = memo,
             onValueChange = { if (it.length <= 200) memo = it },
-            label = { Text("What it is for (${memo.length} of 200)") },
+            label = "What it is for (${memo.length} of 200)",
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = amount,
             onValueChange = { if (it.length <= 80) amount = it },
-            label = { Text("The amount, in your own words") },
+            label = "The amount, in your own words",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

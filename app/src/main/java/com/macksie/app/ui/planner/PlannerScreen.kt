@@ -1,4 +1,5 @@
 package com.macksie.app.ui.planner
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -218,9 +219,9 @@ fun PlannerScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text("Make a new list. Give it a name, then say what kind it is.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = newName, onValueChange = { newName = it.take(60) },
-                label = { Text("The name") }, singleLine = true,
+                label = "The name", singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -420,9 +421,9 @@ private fun PlannerListFace(
     var remindPicked by remember(list.id) { mutableStateOf<Long?>(null) }
     var repeat by remember(list.id) { mutableStateOf(RepeatChoice.NONE) }
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(singleLine = false,
         value = words, onValueChange = { words = it.take(200) },
-        label = { Text("The words") },
+        label = "The words",
         modifier = Modifier.fillMaxWidth(),
     )
     if (!habits) {
@@ -521,9 +522,9 @@ private fun PlannerListFace(
     Text("THE LIST ITSELF", style = MaterialTheme.typography.titleMedium, color = GoldBright)
     var renameText by remember(list.id) { mutableStateOf(list.name) }
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = renameText, onValueChange = { renameText = it.take(60) },
-        label = { Text("A new name") }, singleLine = true,
+        label = "A new name", singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
@@ -814,9 +815,9 @@ private fun ItemEditPanel(
         Spacer(Modifier.height(6.dp))
         Text("Change what you want, then save. The rest stands as it was.", style = MaterialTheme.typography.bodyMedium, color = VioletPale)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = words, onValueChange = { words = it.take(200) },
-            label = { Text("The words") },
+            label = "The words",
             modifier = Modifier.fillMaxWidth(),
         )
         if (!habits) {

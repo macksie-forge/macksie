@@ -1,4 +1,5 @@
 package com.macksie.app.ui.game
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -552,10 +553,10 @@ private fun StonesFace(
                     }
                 }
             }
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = words,
                 onValueChange = { if (it.length <= 600) words = it },
-                label = { Text("The gift, in your words") },
+                label = "The gift, in your words",
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 minLines = 2,
             )

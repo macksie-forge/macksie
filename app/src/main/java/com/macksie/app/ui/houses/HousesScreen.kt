@@ -1,4 +1,5 @@
 package com.macksie.app.ui.houses
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -368,10 +369,10 @@ private fun MakeHouseForm(onMake: (String) -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = name,
             onValueChange = { if (it.length <= 80) name = it },
-            label = { Text("The house's name (${name.length} of 80)") },
+            label = "The house's name (${name.length} of 80)",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -455,10 +456,10 @@ private fun AddHandForm(onAddHand: (String) -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = member,
             onValueChange = { member = it },
-            label = { Text("The member's name") },
+            label = "The member's name",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

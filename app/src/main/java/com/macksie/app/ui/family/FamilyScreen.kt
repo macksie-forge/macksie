@@ -1,4 +1,5 @@
 package com.macksie.app.ui.family
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
@@ -128,18 +129,18 @@ fun FamilyScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text("BRING A CHILD IN", style = MaterialTheme.typography.titleMedium, color = GoldBright)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = childName,
             onValueChange = { childName = it },
-            label = { Text("The child's name") },
+            label = "The child's name",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = birthYearText,
             onValueChange = { birthYearText = it.filter { ch -> ch.isDigit() }.take(4) },
-            label = { Text("Birth year") },
+            label = "Birth year",
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
@@ -214,10 +215,10 @@ fun FamilyScreen(onBack: () -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = linkName,
             onValueChange = { linkName = it },
-            label = { Text("The child's name") },
+            label = "The child's name",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

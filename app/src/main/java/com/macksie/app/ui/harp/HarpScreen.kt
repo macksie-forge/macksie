@@ -1,4 +1,5 @@
 package com.macksie.app.ui.harp
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -240,10 +241,10 @@ fun HarpScreen(
         }
 
         // -- Podcast search ------------------------------------------------
-        OutlinedTextField(
+        MacksieTextField(
             value = term,
             onValueChange = { term = it },
-            label = { Text("Search podcasts") },
+            label = "Search podcasts",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -403,41 +404,41 @@ fun HarpScreen(
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = showTitle,
             onValueChange = { showTitle = it },
-            label = { Text("Show title") },
+            label = "Show title",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = showAuthor,
             onValueChange = { showAuthor = it },
-            label = { Text("Your name, as the show's author") },
+            label = "Your name, as the show's author",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = showDescription,
             onValueChange = { showDescription = it },
-            label = { Text("What is the show about?") },
+            label = "What is the show about?",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = showLanguage,
             onValueChange = { showLanguage = it },
-            label = { Text("Language (leave empty for en)") },
+            label = "Language (leave empty for en)",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = showCategories,
             onValueChange = { showCategories = it },
-            label = { Text("Categories, separated by commas (up to 10)") },
+            label = "Categories, separated by commas (up to 10)",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -565,18 +566,18 @@ fun HarpScreen(
                 }) { Text("ADD AN EPISODE") }
             } else {
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(
                     value = episodeTitle,
                     onValueChange = { episodeTitle = it },
-                    label = { Text("Episode title") },
+                    label = "Episode title",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = episodeDescription,
                     onValueChange = { episodeDescription = it },
-                    label = { Text("What is this episode about? (can be left empty)") },
+                    label = "What is this episode about? (can be left empty)",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -712,10 +713,10 @@ fun HarpScreen(
             }
             if (editingTrackId == track.trackId) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(
                     value = editTrackTitle,
                     onValueChange = { editTrackTitle = it },
-                    label = { Text("Track title") },
+                    label = "Track title",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -753,10 +754,10 @@ fun HarpScreen(
         // -- Playlists ---------------------------------------------------------------------
         Spacer(Modifier.height(16.dp))
         Text("YOUR PLAYLISTS", style = MaterialTheme.typography.labelMedium, color = GoldPale)
-        OutlinedTextField(
+        MacksieTextField(
             value = newPlaylistName,
             onValueChange = { newPlaylistName = it },
-            label = { Text("New playlist name") },
+            label = "New playlist name",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

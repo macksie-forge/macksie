@@ -1,4 +1,5 @@
 package com.macksie.app.ui.meet
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -375,10 +376,10 @@ private fun BondPanel(
                         onToggle = { stone = if (stone == it) null else it },
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = letter,
                         onValueChange = { letter = it },
-                        label = { Text("A letter, if you will (333 words at most)") },
+                        label = "A letter, if you will (333 words at most)",
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                     )
@@ -428,10 +429,10 @@ private fun BondPanel(
                 style = MaterialTheme.typography.bodyMedium, color = VioletPale,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = askName,
                 onValueChange = { askName = it },
-                label = { Text("Their name") },
+                label = "Their name",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

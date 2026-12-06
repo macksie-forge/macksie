@@ -1,4 +1,5 @@
 package com.macksie.app.ui.fair
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -140,26 +141,26 @@ private fun MyComputeOfferForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = price,
             onValueChange = { price = it },
-            label = { Text("Price, in your own words") },
+            label = "Price, in your own words",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            MacksieTextField(
                 value = start,
                 onValueChange = { start = it },
-                label = { Text("First hour (0-23)") },
+                label = "First hour (0-23)",
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            MacksieTextField(
                 value = end,
                 onValueChange = { end = it },
-                label = { Text("Last hour (0-23)") },
+                label = "Last hour (0-23)",
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -384,18 +385,18 @@ private fun ConfirmJobForm(
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = amount,
             onValueChange = { amount = it },
-            label = { Text("Amount, as you paid it") },
+            label = "Amount, as you paid it",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = hash,
             onValueChange = { hash = it },
-            label = { Text("Payment hash — the receipt") },
+            label = "Payment hash — the receipt",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -425,10 +426,10 @@ private fun DisputeJobForm(
             color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = reason,
             onValueChange = { reason = it },
-            label = { Text("What was wrong") },
+            label = "What was wrong",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

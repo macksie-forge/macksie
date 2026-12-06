@@ -1,4 +1,5 @@
 package com.macksie.app.ui.contacts
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -164,10 +165,10 @@ fun ContactsScreen(onBack: () -> Unit) {
         } else {
             Text(ContactsWords.countWords(standing.size), style = MaterialTheme.typography.bodySmall, color = VioletPale)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search your contacts by name") },
+                label = "Search your contacts by name",
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
@@ -203,38 +204,38 @@ fun ContactsScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.titleMedium, color = GoldPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = formName,
             onValueChange = { formName = it },
-            label = { Text("Name") },
+            label = "Name",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = formPhones,
             onValueChange = { formPhones = it },
-            label = { Text("Phone numbers, one on each line") },
+            label = "Phone numbers, one on each line",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = formEmails,
             onValueChange = { formEmails = it },
-            label = { Text("Email addresses, one on each line") },
+            label = "Email addresses, one on each line",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = formAddress,
             onValueChange = { formAddress = it },
-            label = { Text("Address") },
+            label = "Address",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = formNote,
             onValueChange = { formNote = it },
-            label = { Text("Note") },
+            label = "Note",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))

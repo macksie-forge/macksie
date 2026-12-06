@@ -1,4 +1,5 @@
 package com.macksie.app.ui.antechamber
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.clickable
@@ -218,10 +219,10 @@ private fun SeedStep(
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = answer,
             onValueChange = { answer = it },
-            label = { Text("Answer") },
+            label = "Answer",
             minLines = 3,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.teddy
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -300,18 +301,18 @@ fun TeddyScreen(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
+                        MacksieTextField(
                             value = newName,
                             onValueChange = { newName = it.take(120) },
-                            label = { Text("Its name") },
+                            label = "Its name",
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        MacksieTextField(singleLine = false,
                             value = newStory,
                             onValueChange = { newStory = it.take(1000) },
-                            label = { Text("Its story (it may be empty)") },
+                            label = "Its story (it may be empty)",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(12.dp))
@@ -339,10 +340,10 @@ fun TeddyScreen(
                         ) { Text(TeddyWords.NEW_KIND_CHOICE) }
                         if (proposingKind) {
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MacksieTextField(
                                 value = newKindName,
                                 onValueChange = { newKindName = it.take(120) },
-                                label = { Text(TeddyWords.NEW_KIND_NAME_LABEL) },
+                                label = TeddyWords.NEW_KIND_NAME_LABEL,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -358,10 +359,10 @@ fun TeddyScreen(
                                 onChoose = { newKindParentId = it },
                             )
                             Spacer(Modifier.height(6.dp))
-                            OutlinedTextField(
+                            MacksieTextField(
                                 value = newKindLine,
                                 onValueChange = { newKindLine = it.take(300) },
-                                label = { Text(TeddyWords.NEW_KIND_LINE_LABEL) },
+                                label = TeddyWords.NEW_KIND_LINE_LABEL,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -469,17 +470,17 @@ fun TeddyScreen(
                         color = GoldBright,
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = offerText,
                         onValueChange = { offerText = it.take(300) },
-                        label = { Text(TeddyWords.QUEST_TEXT_LABEL) },
+                        label = TeddyWords.QUEST_TEXT_LABEL,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(
                         value = offerFor,
                         onValueChange = { offerFor = it.take(120) },
-                        label = { Text(TeddyWords.QUEST_FOR_LABEL) },
+                        label = TeddyWords.QUEST_FOR_LABEL,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1041,10 +1042,10 @@ fun TeddyScreen(
                             color = GoldBright,
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        MacksieTextField(
                             value = keeperMember,
                             onValueChange = { keeperMember = it.take(120) },
-                            label = { Text("A member's name") },
+                            label = "A member's name",
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -1175,10 +1176,10 @@ private fun ProposalCard(
             color = VioletPale,
         )
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = newName,
             onValueChange = { newName = it.take(120) },
-            label = { Text("A new name for it (it may keep its name)") },
+            label = "A new name for it (it may keep its name)",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -1401,18 +1402,18 @@ private fun SpecimenCard(
         if (!mine) return@TabletPanel
         if (editing) {
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = editName,
                 onValueChange = { onEditName(it.take(120)) },
-                label = { Text("Its name") },
+                label = "Its name",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = editStory,
                 onValueChange = { onEditStory(it.take(1000)) },
-                label = { Text("Its story (it may be empty)") },
+                label = "Its story (it may be empty)",
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))

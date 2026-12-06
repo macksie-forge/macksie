@@ -1,4 +1,5 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -190,10 +191,10 @@ fun PhotosScreen(
                 if (lit == false) {
                     UnlitShelf("pictures")
                 } else {
-                    OutlinedTextField(
+                    MacksieTextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = { Text("Seek by name, folder, or your labels") },
+                        label = "Seek by name, folder, or your labels",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -226,10 +227,10 @@ fun PhotosScreen(
                         TabletPanel(modifier = Modifier.fillMaxWidth()) {
                             Text("MAKE AN ALBUM", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MacksieTextField(
                                 value = newName,
                                 onValueChange = { newName = it.take(60) },
-                                label = { Text("The album's name") },
+                                label = "The album's name",
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -481,10 +482,10 @@ private fun PhotoDetail(
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
                 Text("YOUR WORDS ON IT", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = labelText,
                     onValueChange = { labelText = it.take(200) },
-                    label = { Text("Labels, parted by commas") },
+                    label = "Labels, parted by commas",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))

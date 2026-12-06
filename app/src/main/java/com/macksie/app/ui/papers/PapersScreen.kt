@@ -1,4 +1,5 @@
 package com.macksie.app.ui.papers
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -400,18 +401,18 @@ private fun WritePaperForm(
                 color = VioletPale,
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = title,
                 onValueChange = { if (it.length <= 120) title = it },
-                label = { Text("The paper's name (${title.length} of 120)") },
+                label = "The paper's name (${title.length} of 120)",
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = words,
                 onValueChange = { words = it },
-                label = { Text("The words of the paper") },
+                label = "The words of the paper",
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 6,
             )
@@ -446,26 +447,26 @@ private fun WriteAgreementForm(
                 color = VioletPale,
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = other,
                 onValueChange = { other = it },
-                label = { Text("The other member's name") },
+                label = "The other member's name",
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = title,
                 onValueChange = { if (it.length <= 120) title = it },
-                label = { Text("The agreement's name (${title.length} of 120)") },
+                label = "The agreement's name (${title.length} of 120)",
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = words,
                 onValueChange = { words = it },
-                label = { Text("The exact words of the agreement") },
+                label = "The exact words of the agreement",
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 6,
             )
@@ -558,10 +559,10 @@ private fun PrivateDetail(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = editWords,
                         onValueChange = { editWords = it },
-                        label = { Text("The words of the paper") },
+                        label = "The words of the paper",
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 6,
                     )
@@ -607,18 +608,18 @@ private fun PrivateDetail(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(
                         value = grantMember,
                         onValueChange = { grantMember = it },
-                        label = { Text("The member's name") },
+                        label = "The member's name",
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    MacksieTextField(
                         value = grantDays,
                         onValueChange = { grantDays = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("How many days (1 to 365)") },
+                        label = "How many days (1 to 365)",
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )

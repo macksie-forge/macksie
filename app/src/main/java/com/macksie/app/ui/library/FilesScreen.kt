@@ -1,4 +1,5 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -242,14 +243,12 @@ fun FilesScreen(
                                     color = VioletPale,
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
+                                MacksieTextField(
                                     value = versionNote,
                                     onValueChange = {
                                         if (it.length <= 120) versionNote = it
                                     },
-                                    label = {
-                                        Text("What this version is, in your words (${versionNote.length} of 120)")
-                                    },
+                                    label = "What this version is, in your words (${versionNote.length} of 120)",
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
                                 )

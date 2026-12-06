@@ -1,4 +1,5 @@
 package com.macksie.app.ui.ivy
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -484,10 +485,10 @@ private fun IvyCommentsPanel(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = draft,
                 onValueChange = { draft = it },
-                label = { Text("Add a comment") },
+                label = "Add a comment",
                 modifier = Modifier.fillMaxWidth(),
             )
             if (canReviewHeld && held.isNotEmpty()) {
@@ -823,10 +824,10 @@ private fun IvyCreatePanel(
             Text(coverFile?.name ?: "Pick a cover frame (optional)")
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = caption,
             onValueChange = { caption = it },
-            label = { Text("Caption — the clip's title and words") },
+            label = "Caption — the clip's title and words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))

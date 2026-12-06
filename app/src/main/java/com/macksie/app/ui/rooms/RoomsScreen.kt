@@ -1,4 +1,5 @@
 package com.macksie.app.ui.rooms
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -362,10 +363,10 @@ private fun RoomsListFace(vm: RoomsViewModel) {
             }
             Spacer(Modifier.height(6.dp))
         }
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = invitedText,
             onValueChange = { invitedText = it },
-            label = { Text("Invited names, one by one, split by commas") },
+            label = "Invited names, one by one, split by commas",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
@@ -378,10 +379,10 @@ private fun RoomsListFace(vm: RoomsViewModel) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = slowText,
             onValueChange = { slowText = it.filter { c -> c.isDigit() } },
-            label = { Text("Slow mode — seconds between lines (blank for none)") },
+            label = "Slow mode — seconds between lines (blank for none)",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
@@ -474,20 +475,20 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
     // ---- join, speak, leave ----
     if (!vm.standing) {
         var worn by remember(room.topicId) { mutableStateOf("") }
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = worn,
             onValueChange = { worn = it },
-            label = { Text("The name you wear here (blank for your own name)") },
+            label = "The name you wear here (blank for your own name)",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
         MacksieButton(onClick = { vm.join(worn) }, enabled = !vm.busy) { Text("JOIN THE ROOM") }
     } else {
         var draft by remember(room.topicId) { mutableStateOf("") }
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = draft,
             onValueChange = { draft = it },
-            label = { Text("Say it as it happens") },
+            label = "Say it as it happens",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))

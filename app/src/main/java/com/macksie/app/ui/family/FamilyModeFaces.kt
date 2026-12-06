@@ -1,4 +1,5 @@
 package com.macksie.app.ui.family
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.clickable
@@ -98,10 +99,10 @@ fun FamilyTableFace() {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = about,
                 onValueChange = { about = it.take(200) },
-                label = { Text("Name it in a few words") },
+                label = "Name it in a few words",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -609,18 +610,18 @@ fun ParentDashboardSection(childName: String) {
         }
         Spacer(Modifier.height(8.dp))
         Row {
-            OutlinedTextField(
+            MacksieTextField(
                 value = pinSpace,
                 onValueChange = { pinSpace = it.filter { ch -> ch.isDigit() }.take(2) },
-                label = { Text("Space") },
+                label = "Space",
                 singleLine = true,
                 modifier = Modifier.width(100.dp),
             )
             Spacer(Modifier.width(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = pinPackage,
                 onValueChange = { pinPackage = it },
-                label = { Text("App package name") },
+                label = "App package name",
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )

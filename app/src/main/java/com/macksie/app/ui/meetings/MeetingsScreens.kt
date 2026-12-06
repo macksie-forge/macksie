@@ -1,4 +1,5 @@
 package com.macksie.app.ui.meetings
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -236,18 +237,18 @@ private fun MeetingCreate(
 
     Text("MAKE A ROOM", style = MaterialTheme.typography.titleMedium, color = GoldPale)
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = name,
         onValueChange = { name = it },
-        label = { Text("The room's name") },
+        label = "The room's name",
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(singleLine = false,
         value = members,
         onValueChange = { members = it },
-        label = { Text("Members, by name — parted by commas") },
+        label = "Members, by name — parted by commas",
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(10.dp))
@@ -497,10 +498,10 @@ private fun MeetingRoomScreen(
     }
     Spacer(Modifier.height(8.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        MacksieTextField(
             value = draft,
             onValueChange = { draft = it },
-            label = { Text("Word") },
+            label = "Word",
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
@@ -934,10 +935,10 @@ private fun LiveStart(
         style = MaterialTheme.typography.bodySmall, color = VioletPale,
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
+    MacksieTextField(
         value = title,
         onValueChange = { title = it.take(80) },
-        label = { Text("The live's title") },
+        label = "The live's title",
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -954,10 +955,10 @@ private fun LiveStart(
     }
     if (door == "invited") {
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = members,
             onValueChange = { members = it },
-            label = { Text("Members, by name — parted by commas") },
+            label = "Members, by name — parted by commas",
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -1177,10 +1178,10 @@ private fun LiveRoomScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
+            MacksieTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                label = { Text("Word") },
+                label = "Word",
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )

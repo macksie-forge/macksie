@@ -1,4 +1,5 @@
 package com.macksie.app.ui.table
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -722,7 +723,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
         val canSpeakStatement = (me == case.from || me == case.flaggedBy) && (case.status == "open" || case.appeal?.status == "open")
         if (canSpeakStatement) {
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = statementText, onValueChange = { statementText = it }, label = { Text("Your statement") }, modifier = Modifier.fillMaxWidth())
+            MacksieTextField(singleLine = false,value = statementText, onValueChange = { statementText = it }, label = "Your statement", modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
             MacksieSecondaryButton(onClick = { if (statementText.isNotBlank()) vm.statement(case.id, statementText) }) { Text("Speak my statement") }
         }
@@ -736,7 +737,7 @@ private fun CaseRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableView
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(value = reasonText, onValueChange = { reasonText = it }, label = { Text("Your reason, written") }, modifier = Modifier.fillMaxWidth())
+        MacksieTextField(singleLine = false,value = reasonText, onValueChange = { reasonText = it }, label = "Your reason, written", modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         if (showChips && isOrdinary) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -843,7 +844,7 @@ private fun AppealRow(snapshot: TableSnapshot, case: TableCase, vm: RoundTableVi
             Text("${v.member} — ${v.verdict}" + if (v.reason.isNotBlank()) " — “${v.reason}”" else "", style = MaterialTheme.typography.bodySmall, color = VioletPale)
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = reasonText, onValueChange = { reasonText = it }, label = { Text("Your reason, written") }, modifier = Modifier.fillMaxWidth())
+        MacksieTextField(singleLine = false,value = reasonText, onValueChange = { reasonText = it }, label = "Your reason, written", modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MacksieButton(onClick = { vm.appealVote(case.id, "restore", reasonText) }) { Text("Restore") }

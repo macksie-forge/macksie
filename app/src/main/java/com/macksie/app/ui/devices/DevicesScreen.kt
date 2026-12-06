@@ -1,4 +1,5 @@
 package com.macksie.app.ui.devices
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 
 import androidx.compose.foundation.layout.Column
@@ -128,10 +129,10 @@ fun DevicesScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
+            MacksieTextField(
                 value = codeText,
                 onValueChange = { codeText = it },
-                label = { Text("The code") },
+                label = "The code",
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )

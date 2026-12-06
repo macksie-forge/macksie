@@ -1,4 +1,5 @@
 package com.macksie.app.ui.work
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -378,26 +379,26 @@ private fun PostWorkForm(
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = title,
             onValueChange = { if (it.length <= 80) title = it },
-            label = { Text("The work, in a few words (${title.length} of 80)") },
+            label = "The work, in a few words (${title.length} of 80)",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = body,
             onValueChange = { body = it },
-            label = { Text("More words about the work, if it needs them") },
+            label = "More words about the work, if it needs them",
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = price,
             onValueChange = { if (it.length <= 80) price = it },
-            label = { Text("The price, in your own words") },
+            label = "The price, in your own words",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -408,18 +409,18 @@ private fun PostWorkForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = where,
             onValueChange = { where = it },
-            label = { Text("Where the work is, if it has a place") },
+            label = "Where the work is, if it has a place",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = whenText,
             onValueChange = { whenText = it },
-            label = { Text("When the work is, in your own words") },
+            label = "When the work is, in your own words",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -798,10 +799,10 @@ private fun PostDetail(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = receipt,
                         onValueChange = { receipt = it },
-                        label = { Text("A note about the payment, if you want one — it is kept with the record") },
+                        label = "A note about the payment, if you want one — it is kept with the record",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))

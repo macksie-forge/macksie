@@ -1,4 +1,5 @@
 package com.macksie.app.ui.butterfly
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 
 import android.Manifest
@@ -2174,10 +2175,10 @@ private fun CentrePanel(
                 )
                 Spacer(Modifier.height(10.dp))
                 var knockWords by remember { mutableStateOf("") }
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = knockWords,
                     onValueChange = { knockWords = it.take(600) },
-                    label = { Text("Your words, knocking for restoration") },
+                    label = "Your words, knocking for restoration",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 vm.knockNote?.let { spoken ->
@@ -2196,10 +2197,10 @@ private fun CentrePanel(
                 // in at activation can lay it here — once.
                 Spacer(Modifier.height(14.dp))
                 var claimText by remember { mutableStateOf("") }
-                OutlinedTextField(
+                MacksieTextField(
                     value = claimText,
                     onValueChange = { claimText = it },
-                    label = { Text("⚿ Sealed note — if the Table granted your mask one") },
+                    label = "⚿ Sealed note — if the Table granted your mask one",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -2329,17 +2330,13 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = boardDraft,
                 onValueChange = { boardDraft = it },
-                label = {
-                    Text(
-                        if (replyTo != null) {
-                            com.macksie.app.boards.BoardsWords.REPLY_HINT
-                        } else {
-                            com.macksie.app.boards.BoardsWords.POST_HINT
-                        },
-                    )
+                label = if (replyTo != null) {
+                    com.macksie.app.boards.BoardsWords.REPLY_HINT
+                } else {
+                    com.macksie.app.boards.BoardsWords.POST_HINT
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -2797,10 +2794,10 @@ private fun TalkPanel(vm: ButterflyHomeViewModel) {
             Spacer(Modifier.height(8.dp))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            MacksieTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                label = { Text("Word") },
+                label = "Word",
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -3019,27 +3016,27 @@ private fun MailPanel(vm: ButterflyHomeViewModel) {
                         }
                     }
                 } else {
-                    OutlinedTextField(
+                    MacksieTextField(
                         value = to,
                         onValueChange = { to = it },
-                        label = { Text("To") },
+                        label = "To",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(
                     value = subject,
                     onValueChange = { subject = it },
-                    label = { Text("Subject") },
+                    label = "Subject",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                MacksieTextField(singleLine = false,
                     value = body,
                     onValueChange = { body = it },
-                    label = { Text("The letter") },
+                    label = "The letter",
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                 )

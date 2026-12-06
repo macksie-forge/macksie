@@ -1,4 +1,5 @@
 package com.macksie.app.ui.invite
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -182,10 +183,10 @@ fun InviteScreen(onBack: () -> Unit) {
 private fun InviteForm(vm: InviteViewModel) {
     var name by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        MacksieTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("A NAME") },
+            label = "A NAME",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

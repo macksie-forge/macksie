@@ -1,4 +1,5 @@
 package com.macksie.app.ui.launcher
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 
@@ -155,10 +156,10 @@ fun AppDrawerScreen(
         Spacer(Modifier.height(8.dp))
 
         // Seek first: the field is the visitor's own typing.
-        OutlinedTextField(
+        MacksieTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search your apps") },
+            label = "Search your apps",
             singleLine = true,
             leadingIcon = {
                 Text("⌕", style = MaterialTheme.typography.titleLarge, color = GoldPale)

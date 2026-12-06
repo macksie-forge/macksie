@@ -1,4 +1,5 @@
 package com.macksie.app.ui.nav
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -396,17 +397,17 @@ fun NavScreen(onBack: () -> Unit, familyMode: Boolean = false) {
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MacksieTextField(
                                 value = askRegion,
                                 onValueChange = { askRegion = it },
-                                label = { Text("Region") },
+                                label = "Region",
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            MacksieTextField(
                                 value = askNote,
                                 onValueChange = { askNote = it },
-                                label = { Text("Note (optional)") },
+                                label = "Note (optional)",
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )

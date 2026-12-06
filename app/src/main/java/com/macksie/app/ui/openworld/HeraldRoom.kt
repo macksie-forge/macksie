@@ -1,4 +1,5 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 
@@ -295,21 +296,21 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
         }
         item {
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = nameField,
                 onValueChange = { nameField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Source name") },
-                placeholder = { Text("Source name") },
+                label = "Source name",
+                placeholder = "Source name",
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = urlField,
                 onValueChange = { urlField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Feed address") },
-                placeholder = { Text("https://…/feed.xml") },
+                label = "Feed address",
+                placeholder = "https://…/feed.xml",
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
@@ -673,30 +674,28 @@ private fun SoapboxSection(
                 )
                 Spacer(Modifier.height(8.dp))
             } else {
-                OutlinedTextField(
+                MacksieTextField(
                     value = maskNameField,
                     onValueChange = { maskNameField = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Name on the piece — your mask, if you hold no account")
-                    },
+                    label = "Name on the piece — your mask, if you hold no account",
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            OutlinedTextField(
+            MacksieTextField(
                 value = titleField,
                 onValueChange = { titleField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("TITLE") },
+                label = "TITLE",
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = bodyField,
                 onValueChange = { bodyField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("YOUR PIECE") },
+                label = "YOUR PIECE",
                 minLines = 5,
             )
             Spacer(Modifier.height(8.dp))

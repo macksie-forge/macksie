@@ -1,4 +1,5 @@
 package com.macksie.app.ui.shop
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -390,10 +391,10 @@ private fun ShopCard(
         val wanted = ordering
         if (wanted != null) {
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = orderWords,
                 onValueChange = { orderWords = it },
-                label = { Text("Your words with the ask") },
+                label = "Your words with the ask",
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -589,10 +590,10 @@ private fun KeeperPanel(
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = sign,
             onValueChange = { sign = it.take(60) },
-            label = { Text("The shop's sign") },
+            label = "The shop's sign",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -616,18 +617,18 @@ private fun KeeperPanel(
         var newPrice by remember { mutableStateOf("") }
         var newKind by remember { mutableStateOf("thing") }
         var newPrintful by remember { mutableStateOf("") }
-        OutlinedTextField(
+        MacksieTextField(
             value = newTitle,
             onValueChange = { newTitle = it.take(80) },
-            label = { Text("A new listing's title") },
+            label = "A new listing's title",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = newWords,
             onValueChange = { newWords = it.take(600) },
-            label = { Text("Its words") },
+            label = "Its words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
@@ -636,10 +637,10 @@ private fun KeeperPanel(
         KindButtons(kind = newKind, onKind = { newKind = it })
         if (newKind == "print") {
             Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = newPrintful,
                 onValueChange = { newPrintful = it.take(120) },
-                label = { Text("Only you see this — your print fulfillment note") },
+                label = "Only you see this — your print fulfillment note",
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -682,18 +683,18 @@ private fun ListingEditor(
     onRemove: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        MacksieTextField(
             value = listing.title,
             onValueChange = { onChange(listing.copy(title = it.take(80))) },
-            label = { Text("Title") },
+            label = "Title",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = listing.words,
             onValueChange = { onChange(listing.copy(words = it.take(600))) },
-            label = { Text("Words") },
+            label = "Words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
@@ -707,10 +708,10 @@ private fun ListingEditor(
         KindButtons(kind = listing.kind, onKind = { onChange(listing.copy(kind = it)) })
         if (listing.kind == "print") {
             Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
+            MacksieTextField(singleLine = false,
                 value = listing.printful ?: "",
                 onValueChange = { onChange(listing.copy(printful = it.take(120).ifBlank { null })) },
-                label = { Text("Only you see this — your print fulfillment note") },
+                label = "Only you see this — your print fulfillment note",
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -724,10 +725,10 @@ private fun ListingEditor(
 @Composable
 private fun PriceField(value: String, onValueChange: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
+        MacksieTextField(
             value = value,
             onValueChange = { text -> onValueChange(text.filter { it.isDigit() }.take(12)) },
-            label = { Text("Price, in cents") },
+            label = "Price, in cents",
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
@@ -774,18 +775,18 @@ private fun AnnouncePanel(
             color = VioletPale,
         )
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = title,
             onValueChange = { title = it.take(80) },
-            label = { Text("The announcement's title") },
+            label = "The announcement's title",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = words,
             onValueChange = { words = it.take(600) },
-            label = { Text("Its words") },
+            label = "Its words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
@@ -896,10 +897,10 @@ private fun TrollKeeperPanel(
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = sign,
             onValueChange = { sign = it.take(40) },
-            label = { Text("The shop's sign") },
+            label = "The shop's sign",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -922,18 +923,18 @@ private fun TrollKeeperPanel(
         var newWords by remember { mutableStateOf("") }
         var newPrice by remember { mutableStateOf("") }
         var newKind by remember { mutableStateOf("thing") }
-        OutlinedTextField(
+        MacksieTextField(
             value = newTitle,
             onValueChange = { newTitle = it.take(80) },
-            label = { Text("A new listing's title") },
+            label = "A new listing's title",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = newWords,
             onValueChange = { newWords = it.take(600) },
-            label = { Text("Its words") },
+            label = "Its words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
@@ -977,18 +978,18 @@ private fun TrollListingEditor(
     onRemove: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        MacksieTextField(
             value = listing.title,
             onValueChange = { onChange(listing.copy(title = it.take(80))) },
-            label = { Text("Title") },
+            label = "Title",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = listing.words,
             onValueChange = { onChange(listing.copy(words = it.take(600))) },
-            label = { Text("Words") },
+            label = "Words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
@@ -1031,18 +1032,18 @@ private fun TrollAnnouncePanel(
             color = VioletPale,
         )
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = title,
             onValueChange = { title = it.take(80) },
-            label = { Text("The announcement's title") },
+            label = "The announcement's title",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = words,
             onValueChange = { words = it.take(600) },
-            label = { Text("Its words") },
+            label = "Its words",
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.benevolence
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
@@ -1002,10 +1003,10 @@ private fun HearthRow(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(4.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = reason,
                         onValueChange = { reason = it },
-                        label = { Text("Why this hearth falls") },
+                        label = "Why this hearth falls",
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                     )
@@ -1061,34 +1062,34 @@ private fun RaiseHearthForm(
             }
             Spacer(Modifier.height(4.dp))
         }
-        OutlinedTextField(
+        MacksieTextField(
             value = newPlace,
             onValueChange = { newPlace = it },
-            label = { Text("Or a new place's name") },
+            label = "Or a new place's name",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("The organisation's name") },
+            label = "The organisation's name",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = neighborhood,
             onValueChange = { neighborhood = it },
-            label = { Text("Its neighbourhood") },
+            label = "Its neighbourhood",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = about,
             onValueChange = { about = it },
-            label = { Text("What this organisation does") },
+            label = "What this organisation does",
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
         )
@@ -1364,10 +1365,10 @@ private fun PostCardForm(
             Spacer(Modifier.height(4.dp))
         }
         if (chosenHearth == null) {
-            OutlinedTextField(
+            MacksieTextField(
                 value = newPlace,
                 onValueChange = { newPlace = it },
-                label = { Text("Or a new place's name") },
+                label = "Or a new place's name",
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -1380,10 +1381,10 @@ private fun PostCardForm(
         }
         Spacer(Modifier.height(12.dp))
         Text("DAYS IT STANDS", style = MaterialTheme.typography.bodySmall, color = GoldBright)
-        OutlinedTextField(
+        MacksieTextField(
             value = daysText,
             onValueChange = { daysText = it.filter { ch -> ch.isDigit() }.take(3) },
-            label = { Text("How many days this card stands") },
+            label = "How many days this card stands",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -1393,18 +1394,18 @@ private fun PostCardForm(
             color = VioletPale,
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = title,
             onValueChange = { if (it.length <= 80) title = it },
-            label = { Text("The card, in a few words (${title.length} of 80)") },
+            label = "The card, in a few words (${title.length} of 80)",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(singleLine = false,
             value = words,
             onValueChange = { if (it.length <= 2000) words = it },
-            label = { Text("More words, if it needs them (${words.length} of 2000)") },
+            label = "More words, if it needs them (${words.length} of 2000)",
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
         )
@@ -1562,10 +1563,10 @@ private fun ActRow(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                OutlinedTextField(
+                MacksieTextField(
                     value = witness,
                     onValueChange = { witness = it },
-                    label = { Text("The witness who was there, if you name one") },
+                    label = "The witness who was there, if you name one",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -1839,10 +1840,10 @@ private fun BookActRow(
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(4.dp))
-                    OutlinedTextField(
+                    MacksieTextField(singleLine = false,
                         value = patternNote,
                         onValueChange = { if (it.length <= 2000) patternNote = it },
-                        label = { Text("How you did it (${patternNote.length} of 2000)") },
+                        label = "How you did it (${patternNote.length} of 2000)",
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                     )
@@ -1881,10 +1882,10 @@ private fun OtherBookForm(onReadOther: (String) -> Unit) {
             color = VioletPale,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        MacksieTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("A member's name") },
+            label = "A member's name",
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

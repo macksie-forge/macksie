@@ -1,4 +1,5 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
 
@@ -137,12 +138,12 @@ fun PodcastRoom(
                 color = VioletPale,
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            MacksieTextField(
                 value = urlField,
                 onValueChange = { urlField = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Podcast feed address") },
-                placeholder = { Text("https://…/feed.xml") },
+                label = "Podcast feed address",
+                placeholder = "https://…/feed.xml",
                 singleLine = true,
             )
             Spacer(Modifier.height(8.dp))
