@@ -297,6 +297,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                 value = nameField,
                 onValueChange = { nameField = it },
                 modifier = Modifier.fillMaxWidth(),
+                label = { Text("Source name") },
                 placeholder = { Text("Source name") },
                 singleLine = true,
             )
@@ -305,6 +306,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                 value = urlField,
                 onValueChange = { urlField = it },
                 modifier = Modifier.fillMaxWidth(),
+                label = { Text("Feed address") },
                 placeholder = { Text("https://…/feed.xml") },
                 singleLine = true,
             )

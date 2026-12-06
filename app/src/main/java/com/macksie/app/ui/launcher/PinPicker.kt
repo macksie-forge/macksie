@@ -69,6 +69,8 @@ fun PinAppPicker(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
+            label = { Text("Search your apps") },
+            placeholder = { Text("Type an app's name") },
             singleLine = true,
             leadingIcon = {
                 Text("⌕", style = MaterialTheme.typography.titleLarge, color = GoldPale)

@@ -139,6 +139,7 @@ fun PodcastRoom(
                 value = urlField,
                 onValueChange = { urlField = it },
                 modifier = Modifier.fillMaxWidth(),
+                label = { Text("Podcast feed address") },
                 placeholder = { Text("https://…/feed.xml") },
                 singleLine = true,
             )
@@ -146,7 +147,9 @@ fun PodcastRoom(
             Row {
                 Button(onClick = {
                     val address = urlField.trim()
-                    if (address.isNotEmpty()) {
+                    if (address.isEmpty()) {
+                        message = "✕ Write the feed address first — the address box is empty."
+                    } else {
                         scope.launch {
                             runCatching { repository.shelve(address) }.fold(
                                 onSuccess = {

@@ -79,7 +79,11 @@ fun FirstCommentScreen(onDone: () -> Unit) {
         Button(
             onClick = {
                 val text = draft.trim()
-                if (text.isEmpty() || busy) return@Button
+                if (busy) return@Button
+                if (text.isEmpty()) {
+                    note = "Write your first comment first — the box is empty."
+                    return@Button
+                }
                 busy = true
                 note = null
                 scope.launch {
