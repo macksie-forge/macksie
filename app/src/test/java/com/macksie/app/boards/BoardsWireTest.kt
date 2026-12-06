@@ -180,6 +180,44 @@ class BoardsWireTest {
         }
     }
 
+    @Test fun oldPostsWithoutAParentFieldParseParentless() {
+        // The founding posts of readBeforeBody were captured
+        // before replies existed: no parent_post_id stands in
+        // the body, and both parse parentless.
+        val detail = BoardsWire.parseBoard(JSONObject(readBeforeBody))
+        assertNull(detail.posts[0].parentPostId)
+        assertNull(detail.posts[1].parentPostId)
+    }
+
+    @Test fun aReplyParsesWithItsParentAndBuildsWithIt() {
+        val reply = BoardsWire.parsePost(JSONObject(
+            """{"author":"labpia","body":"An hour on Saturday, then.","created_at_unix":1796151078,"held":false,"placed_by":null,"parent_post_id":"0ab65d2b-3ba9-4aab-9b43-d8cf9bb28e73","post_id":"p-reply","refused_by":null}"""
+        ))
+        assertEquals("0ab65d2b-3ba9-4aab-9b43-d8cf9bb28e73", reply.parentPostId)
+        val body = BoardsWire.buildPostBody("An hour on Saturday, then.", reply.parentPostId)
+        assertEquals(2, body.length())
+        assertEquals("0ab65d2b-3ba9-4aab-9b43-d8cf9bb28e73", body.getString("parent_post_id"))
+        // A top-level post's body is unchanged: the words alone.
+        assertEquals(1, BoardsWire.buildPostBody("Standing proof.").length())
+    }
+
+    @Test fun fakeReplyStandsUnderItsParentAndRepliesStandOneLevelDeep() = runBlocking {
+        val fake = FakeBoardsRepository(me = "labmabel")
+        val detail = fake.board("fake-board-time")
+        val seedPost = detail.posts[0]
+        val reply = fake.post("fake-board-time", "An hour on Saturday, then.", seedPost.postId)
+        assertEquals(seedPost.postId, reply.parentPostId)
+        val reRead = fake.board("fake-board-time")
+        assertEquals(3, reRead.posts.size)
+        assertEquals(seedPost.postId, reRead.posts.last().parentPostId)
+        try {
+            fake.post("fake-board-time", "Too deep.", reply.postId)
+            fail("a reply to a reply is refused")
+        } catch (error: IOException) {
+            assertEquals(BoardsWords.TOO_DEEP_SENTENCE, error.message)
+        }
+    }
+
     @Test fun fakeFrozenMemberMayReadButNotSpeak() = runBlocking {
         val fake = FakeBoardsRepository(me = "labmabel", frozen = true)
         assertEquals(3, fake.boards().size)

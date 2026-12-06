@@ -42,20 +42,25 @@ class FakeBoardsRepository(
             summary = summary,
             rules = "Founded by a seed. The seed was a gift; the answer was a gift. Build here.",
             posts = listOf(
-                BoardPost("fake-seed-$topicId", summary.inviter, seed, summary.foundedAtUnix),
-                BoardPost("fake-answer-$topicId", summary.invitee, answer, summary.foundedAtUnix),
+                BoardPost(postId = "fake-seed-$topicId", author = summary.inviter, body = seed, createdAtUnix = summary.foundedAtUnix),
+                BoardPost(postId = "fake-answer-$topicId", author = summary.invitee, body = answer, createdAtUnix = summary.foundedAtUnix),
             ) + spoken[topicId].orEmpty(),
         )
     }
 
-    override suspend fun post(topicId: String, body: String): BoardPost {
+    override suspend fun post(topicId: String, body: String, parentPostId: String?): BoardPost {
         if (frozen) throw IOException(BoardsWords.FROZEN_SENTENCE)
         if (topicId !in words) throw IOException(BoardsWords.NOT_A_BOARD_SENTENCE)
         if (body.isEmpty() || body.toByteArray(Charsets.UTF_8).size > 16_384) {
             throw IOException(BoardsWords.EMPTY_POST_SENTENCE)
         }
+        if (parentPostId != null) {
+            val parent = board(topicId).posts.firstOrNull { it.postId == parentPostId }
+                ?: throw IOException("Parent post not found")
+            if (parent.parentPostId != null) throw IOException(BoardsWords.TOO_DEEP_SENTENCE)
+        }
         clock += 60
-        val post = BoardPost("fake-post-${nextPost++}", me, body, clock)
+        val post = BoardPost("fake-post-${nextPost++}", parentPostId, me, body, clock)
         spoken.getOrPut(topicId) { mutableListOf() }.add(post)
         return post
     }

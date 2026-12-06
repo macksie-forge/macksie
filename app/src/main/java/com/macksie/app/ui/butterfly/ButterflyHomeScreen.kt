@@ -539,13 +539,13 @@ class ButterflyHomeViewModel(
      *  re-read — a post born held says so in plain words —
      *  and a refusal is shown in the Core's own sentence,
      *  whole. */
-    fun postToBoard(body: String) {
+    fun postToBoard(body: String, parentPostId: String? = null) {
         val detail = openBoard ?: return
         if (boardBusy) return
         boardBusy = true
         boardNote = null
         viewModelScope.launch {
-            runCatching { boardsRepo.post(detail.summary.topicId, body) }.fold(
+            runCatching { boardsRepo.post(detail.summary.topicId, body, parentPostId) }.fold(
                 onSuccess = { post ->
                     boardNote = if (post.held) {
                         "Your words stand held. Only you can see them until the Table places them."
@@ -2241,7 +2241,19 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                 Text(detail.rules, style = MaterialTheme.typography.bodySmall, color = VioletPale)
             }
             Spacer(Modifier.height(12.dp))
+            var replyTo by remember(detail.summary.topicId) { mutableStateOf<com.macksie.app.boards.BoardPost?>(null) }
             detail.posts.forEachIndexed { index, post ->
+                if (post.parentPostId != null) {
+                    val parentAuthor = detail.posts.firstOrNull { it.postId == post.parentPostId }?.author
+                    if (parentAuthor != null) {
+                        Text(
+                            com.macksie.app.boards.BoardsWords.replyLine(parentAuthor),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = VioletPale,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                    }
+                }
                 Text(post.author, style = MaterialTheme.typography.bodySmall, color = GoldPale)
                 Spacer(Modifier.height(2.dp))
                 Text(post.body, style = MaterialTheme.typography.bodyMedium, color = Starlight)
@@ -2261,6 +2273,12 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                         color = GoldBright,
                     )
                 }
+                if (post.parentPostId == null) {
+                    Spacer(Modifier.height(4.dp))
+                    Button(onClick = { replyTo = post }) {
+                        Text(com.macksie.app.boards.BoardsWords.REPLY_BUTTON)
+                    }
+                }
                 if (index < detail.posts.lastIndex) {
                     Spacer(Modifier.height(12.dp))
                     Hairline()
@@ -2275,11 +2293,31 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
             // The draft clears only when the re-read brings the
             // post home (Commons idiom: words are not lost to a
             // refusal — the Core's sentence stands above them).
-            LaunchedEffect(detail) { boardDraft = "" }
+            LaunchedEffect(detail) { boardDraft = ""; replyTo = null }
+            if (replyTo != null) {
+                Text(
+                    com.macksie.app.boards.BoardsWords.replyingLine(replyTo!!.author),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GoldBright,
+                )
+                Spacer(Modifier.height(4.dp))
+                Button(onClick = { replyTo = null }) {
+                    Text(com.macksie.app.boards.BoardsWords.NOT_A_REPLY)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 value = boardDraft,
                 onValueChange = { boardDraft = it },
-                label = { Text(com.macksie.app.boards.BoardsWords.POST_HINT) },
+                label = {
+                    Text(
+                        if (replyTo != null) {
+                            com.macksie.app.boards.BoardsWords.REPLY_HINT
+                        } else {
+                            com.macksie.app.boards.BoardsWords.POST_HINT
+                        },
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -2287,7 +2325,7 @@ private fun BoardsPanel(vm: ButterflyHomeViewModel, onTeddy: () -> Unit) {
                 onClick = {
                     val text = boardDraft.trim()
                     if (text.isEmpty() || vm.boardBusy) return@Button
-                    vm.postToBoard(text)
+                    vm.postToBoard(text, replyTo?.postId)
                 },
             ) { Text("POST") }
             Spacer(Modifier.height(8.dp))

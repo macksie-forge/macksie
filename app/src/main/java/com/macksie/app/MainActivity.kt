@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.macksie.app.seeds.EntryState
 import com.macksie.app.ui.activation.ActivationScreen
+import com.macksie.app.joining.FirstCommentState
 import com.macksie.app.ui.antechamber.AntechamberScreen
+import com.macksie.app.ui.antechamber.FirstCommentScreen
 import com.macksie.app.ui.butterfly.ButterflyHomeScreen
 import com.macksie.app.ui.opening.OpeningCeremony
 import com.macksie.app.ui.openworld.OpenGridScreen
@@ -249,6 +251,27 @@ private fun EntryGate(app: MacksieApp, member: String) {
         EntryState.SEEDED -> AntechamberScreen(
             onEntered = { gate = EntryState.ENTERED },
         )
-        else -> ButterflyHomeScreen()
+        else -> {
+            // The first-comment step (Run #10, Lane C): past the
+            // door, a member the Core marked at activation stands
+            // this one step before the butterfly — no skip on the
+            // face, completed by speaking. A member with no record
+            // (everyone who joined before this run) reads
+            // required = false and passes straight through, and a
+            // step that cannot be read never traps anyone here.
+            var firstStep by remember(member) { mutableStateOf<FirstCommentState?>(null) }
+            var firstChecked by remember(member) { mutableStateOf(false) }
+            LaunchedEffect(member) {
+                firstStep = runCatching { app.joiningRepository.firstCommentState() }.getOrNull()
+                firstChecked = true
+            }
+            when {
+                !firstChecked -> Box(modifier = Modifier.fillMaxSize()) { }
+                firstStep?.required == true && firstStep?.ready == true -> FirstCommentScreen(
+                    onDone = { firstStep = firstStep?.copy(required = false, done = true) },
+                )
+                else -> ButterflyHomeScreen()
+            }
+        }
     }
 }

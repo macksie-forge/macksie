@@ -27,8 +27,12 @@ import org.json.JSONObject
  * from every other reader until a seated Table member
  * places it (placed_by names the placer). A frozen account
  * may read but may not speak, in the Table's own sentence.
- * There are no replies and no threading in the Core's model:
- * a board is a flat line of posts in the order spoken.
+ * Replies (Run #10, Lane C): a post may name the post it
+ * answers in `parent_post_id` — one level deep, as comments
+ * stand everywhere in the kingdom. A reply is a post in its
+ * own right in the board's flat line; the face nests it under
+ * its parent by the field. Posts written before replies
+ * existed carry no parent field at all and parse parentless.
  * There is no pagination: a read carries the board's whole
  * standing line of posts.
  *
@@ -61,6 +65,9 @@ data class BoardSummary(
  *  into the open, [refusedBy] the one who refused it. */
 data class BoardPost(
     val postId: String,
+    /** The post this post replies to; null for a top-level
+     *  post, including every post written before replies. */
+    val parentPostId: String? = null,
     val author: String,
     val body: String,
     val createdAtUnix: Long,
@@ -113,6 +120,24 @@ object BoardsWords {
 
     /** Who placed a once-held post into the open. */
     fun placedLine(placedBy: String): String = "Placed by $placedBy."
+
+    /** The reply button's plain word. */
+    const val REPLY_BUTTON = "REPLY"
+
+    /** The composer's label while a reply stands aimed. */
+    const val REPLY_HINT = "Reply here"
+
+    /** Standing over the composer while a reply is aimed. */
+    fun replyingLine(author: String): String = "Replying to $author."
+
+    /** Over a reply, naming the post it answers. */
+    fun replyLine(author: String): String = "A reply to $author."
+
+    /** Un-aim the composer: the words become a top-level post. */
+    const val NOT_A_REPLY = "NOT A REPLY"
+
+    /** The Core's refusal for a reply aimed at a reply, whole. */
+    const val TOO_DEEP_SENTENCE = "Replies stand one level deep"
 }
 
 object BoardsWire {
@@ -128,6 +153,7 @@ object BoardsWire {
 
     fun parsePost(json: JSONObject): BoardPost = BoardPost(
         postId = json.getString("post_id"),
+        parentPostId = json.optString("parent_post_id").ifBlank { null },
         author = json.getString("author"),
         body = json.optString("body"),
         createdAtUnix = json.optLong("created_at_unix"),
@@ -156,7 +182,11 @@ object BoardsWire {
     }
 
     /** The post road's body: the words alone — the session
-     *  names the author, no name travels in the body. */
-    fun buildPostBody(body: String): JSONObject =
-        JSONObject().put("body", body)
+     *  names the author, no name travels in the body. A reply
+     *  adds only its parent's id. */
+    fun buildPostBody(body: String, parentPostId: String? = null): JSONObject {
+        val json = JSONObject().put("body", body)
+        if (parentPostId != null) json.put("parent_post_id", parentPostId)
+        return json
+    }
 }

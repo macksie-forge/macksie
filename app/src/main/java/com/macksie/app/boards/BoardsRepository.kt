@@ -20,6 +20,8 @@ interface BoardsRepository {
     /** Speak on a founded board. The session names the
      *  author. A demoted member's post is born held and the
      *  answer says so; a frozen account is refused in the
-     *  Table's own sentence. */
-    suspend fun post(topicId: String, body: String): BoardPost
+     *  Table's own sentence. With [parentPostId] the words
+     *  stand as a reply to that post (one level deep); the
+     *  parent post's author is notified once by the Core. */
+    suspend fun post(topicId: String, body: String, parentPostId: String? = null): BoardPost
 }

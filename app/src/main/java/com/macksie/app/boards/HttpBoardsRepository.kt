@@ -23,9 +23,13 @@ class HttpBoardsRepository(
     override suspend fun board(topicId: String): BoardDetail =
         BoardsWire.parseBoard(request("GET", "/api/v1/boards/${enc(topicId)}", null))
 
-    override suspend fun post(topicId: String, body: String): BoardPost =
+    override suspend fun post(topicId: String, body: String, parentPostId: String?): BoardPost =
         BoardsWire.parsePost(
-            request("POST", "/api/v1/boards/${enc(topicId)}", BoardsWire.buildPostBody(body)),
+            request(
+                "POST",
+                "/api/v1/boards/${enc(topicId)}",
+                BoardsWire.buildPostBody(body, parentPostId),
+            ),
         )
 
     /** URL-encode, keeping the id's own characters standing. */

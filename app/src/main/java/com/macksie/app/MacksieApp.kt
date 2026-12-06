@@ -8,6 +8,8 @@ import com.macksie.app.auth.AuthRepository
 import com.macksie.app.auth.HttpAuthRepository
 import com.macksie.app.boards.BoardsRepository
 import com.macksie.app.boards.HttpBoardsRepository
+import com.macksie.app.joining.HttpJoiningRepository
+import com.macksie.app.joining.JoiningRepository
 import com.macksie.app.play.HttpPlayRepository
 import com.macksie.app.play.PlayRepository
 import com.macksie.app.mail.HttpMailRepository
@@ -66,6 +68,9 @@ class MacksieApp : Application() {
         private set
 
     lateinit var boardsRepository: BoardsRepository
+        private set
+
+    lateinit var joiningRepository: JoiningRepository
         private set
 
     lateinit var playRepository: PlayRepository
@@ -406,6 +411,10 @@ class MacksieApp : Application() {
             sessionManager,
         )
         boardsRepository = HttpBoardsRepository(
+            BuildConfig.MACKSIE_API_BASE_URL,
+            sessionManager,
+        )
+        joiningRepository = HttpJoiningRepository(
             BuildConfig.MACKSIE_API_BASE_URL,
             sessionManager,
         )
