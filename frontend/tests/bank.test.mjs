@@ -37,7 +37,7 @@ test("bank view: a null address is the honest empty state", () => {
   }
 });
 
-test("bank road: fetchBank reads /api/v1/bank/bitcoin", async () => {
+test("bank road: fetchBank reads /api/v1/bank/info", async () => {
   const calls = mockInvoke({ address: null, uri: null });
   const view = await fetchBank();
   assert.equal(view.state, "empty");
