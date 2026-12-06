@@ -2,12 +2,12 @@ package com.macksie.app.ui.theme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,72 +16,84 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
- * THE MIDNIGHT GARDEN (2026-12-01, founder's order: the desktop app,
- * the Android app and the website all look basically the same — one
- * visual system, DESIGN.md is the reference). A deep blue ground at
- * dusk, jewel-bright wing colours (sky → iris → rose → peach), the
- * iris alone as the working accent, serif display type over clean
- * sans text, soft surface cards with hairline borders. The
- * 2026-11-30 mint system is superseded, exactly as on the web.
+ * THE PROFESSIONAL PASS (run #14, 2026-12-06, founder's order: make
+ * Macksie look like a professional product — the text boxes and the
+ * colours named specifically). One token set, shared with the
+ * website and the desktop so all three surfaces look like one
+ * product:
+ *
+ *   background #FAFAF7 · panel #FFFFFF · ink #1D2521 ·
+ *   muted #5C6862 · border #D8DED9 (inputs #C6CFC8) ·
+ *   accent deep teal #0F6657 · brass #9A7B24 for tiny
+ *   butterfly/Xu marks only · danger #B3261E · success #1E7B34.
+ *   Dark: bg #0F1412 · surface #171E1A · ink #E9EDEA ·
+ *   muted #9AA79E · border #2A332D · accent #3FA48F.
+ *
+ * NO gradients on chrome, NO pastel/candy fills. The butterfly's
+ * own wing art (ButterflyAnchorSpec / ButterflyGrid) keeps its
+ * canonical colours — that is the artwork, not the chrome, and
+ * its stops are pinned by ButterflyAnchorTest.
  *
  * Canonical tokens stand first; the legacy names below them are
- * stable handles the faces already import, re-pointed at the Garden
- * values so every screen lands in the new system at once.
+ * stable handles the faces already import, re-pointed at the
+ * professional values so every screen lands in the new system
+ * at once. Every string in the app is unchanged by this pass —
+ * only the look moved.
  */
-val Ink = Color(0xFF0E1220)            // app background: the midnight ground
-val SurfaceTone = Color(0xFF171D30)    // the standard surface
-val SurfaceRaised = Color(0xFF1F2740)  // raised surface
-// DERIVED (no Garden counterpart): one step above SurfaceRaised, on
-// the same step the Garden takes from surface to raised.
-val SurfaceHighest = Color(0xFF293350) // highest surface / filled fields
-val LineTone = Color(0xFF2E3852)       // borders, etched lines
-val TextPrimary = Color(0xFFF7F5FF)    // primary text
-val TextSecondary = Color(0xFFB9BED6)  // secondary text
-val TextTertiary = Color(0xFF7C84A3)   // tertiary text
-val Accent = Color(0xFFB79CFF)         // the one accent: iris
-val AccentBright = Color(0xFFE4D9FF)   // bright accent: selected marks
-// DERIVED: a dark iris tint (the Garden names no deep accent; this is
-// the iris darkened toward the ground, for faint threads).
-val AccentDeep = Color(0xFF5B4A9E)     // deep accent: faint threads
-// DERIVED: a dark iris container tint, the iris mixed into the
-// surface tone, for accent-tinted containers.
-val AccentContainer = Color(0xFF241B3D) // accent-tinted container
-val OnAccent = Color(0xFF17102B)       // ink on the accent
-val ErrorRed = Color(0xFFFF8A93)       // error words and marks
-val Success = Color(0xFF68D477)        // verified / healthy / online (the Garden's desktop green)
+val Ink = Color(0xFFFAFAF7)            // app background
+val SurfaceTone = Color(0xFFFFFFFF)    // panel / surface
+val SurfaceRaised = Color(0xFFFFFFFF)  // raised surface
+val SurfaceHighest = Color(0xFFF1F3F0) // highest surface / filled fields
+val LineTone = Color(0xFFD8DED9)       // borders
+val InputLine = Color(0xFFC6CFC8)      // input borders
+val TextPrimary = Color(0xFF1D2521)    // primary text (the ink)
+val TextSecondary = Color(0xFF5C6862)  // muted text
+val TextTertiary = Color(0xFF8A958D)   // placeholder / quiet text
+val Accent = Color(0xFF0F6657)         // the one accent: deep teal
+val AccentBright = Color(0xFF0F6657)   // selected marks (the accent itself)
+val AccentDeep = Color(0xFF0A4A3F)     // deep accent
+val AccentContainer = Color(0xFFE3EDE9) // accent-tinted container (flat, pale-neutral)
+val OnAccent = Color(0xFFFFFFFF)       // ink on the accent
+val ErrorRed = Color(0xFFB3261E)       // errors + Dark Side explicit marking
+val Success = Color(0xFF1E7B34)        // verified / healthy / online
+val BrassMark = Color(0xFF9A7B24)      // brass: tiny butterfly/Xu marks only
 
-// ---- The wing gradient's stops (DESIGN.md) ----
-// The iris stop is the Accent itself; the other three are art
-// colours that ride the gradient and the butterfly dress.
+// Dark-theme tokens (the app's dark scheme, below).
+val DarkInk = Color(0xFF0F1412)
+val DarkSurface = Color(0xFF171E1A)
+val DarkText = Color(0xFFE9EDEA)
+val DarkMuted = Color(0xFF9AA79E)
+val DarkLine = Color(0xFF2A332D)
+val DarkAccent = Color(0xFF3FA48F)
+
+// ---- The wing gradient's stops ----
+// ART ONLY: the butterfly's wings (ButterflyGrid) and the old
+// primary-button dress read this brush. Chrome no longer wears
+// it — GardenPrimaryButton is a flat accent fill now. The stops
+// stay because the artwork's canonical stops are pinned.
 val WingSky = Color(0xFF8FD0FF)
 val WingRose = Color(0xFFF2A7C3)
 val WingPeach = Color(0xFFFFC98A)
 
-/**
- * The wing gradient (sky → iris 45% → rose 80% → peach), the
- * Garden's signature: primary buttons, featured borders, the
- * butterfly itself on the web. Material buttons take scheme
- * colours, so the theme exposes this as a token brush for the
- * screens that dress a primary action or a featured border.
- */
 val WingGradient: Brush = Brush.linearGradient(
     colorStops = arrayOf(
         0f to WingSky,
@@ -91,80 +103,92 @@ val WingGradient: Brush = Brush.linearGradient(
     ),
 )
 
-// ---- Legacy handles, re-pointed (the Tablet Standard set) ----
-val Stone = Ink                      // background (was carved dark stone)
-val StoneRaised = SurfaceRaised      // raised surface
-val StoneLine = LineTone             // etched lines / cell borders
-val Parchment = TextPrimary          // primary text
-val ParchmentDim = TextSecondary     // secondary text
-val Brass = TextTertiary             // quiet metal lines, now the faint tone
+// ---- Legacy handles, re-pointed ----
+val Stone = Ink
+val StoneRaised = SurfaceRaised
+val StoneLine = LineTone
+val Parchment = TextPrimary
+val ParchmentDim = TextSecondary
+val Brass = BrassMark                // tiny marks only (antennae, sockets)
 
-// ---- Legacy handles, re-pointed (the Cosmic Field set) ----
-val VoidBlack = Ink                       // the field's edge
-val IndigoDeep = SurfaceTone              // mid-distance surface
-val NebulaCore = SurfaceTone              // the backdrop's faint heart
-val GlassVioletTop = SurfaceHighest       // cell fill, lit edge
-val GlassVioletBottom = Ink               // cell fill, shadowed edge
-val VioletGlow = Accent                   // the marks
-val VioletPale = TextSecondary            // hairlines, secondary marks
-val Starlight = TextPrimary               // numbers, primary text
-val GoldBright = Accent                   // selection, the centre's ring
-val GoldPale = AccentBright               // selected numbers
-val GoldCore = AccentBright               // the centre's core
-val InkOnGold = OnAccent                  // ink on the accent
-val GlassPanel = SurfaceTone              // panel surface
-val GlassLine = LineTone                  // outlines
+val VoidBlack = Ink
+val IndigoDeep = SurfaceTone
+val NebulaCore = SurfaceTone
+val GlassVioletTop = SurfaceHighest
+val GlassVioletBottom = Ink
+val VioletGlow = Accent
+val VioletPale = TextSecondary       // hairlines, secondary marks → muted
+val Starlight = TextPrimary
+val GoldBright = Accent              // selection, the centre's marker → accent
+val GoldPale = TextPrimary           // headings → ink
+val GoldCore = Accent
+val InkOnGold = OnAccent
+val GlassPanel = SurfaceTone
+val GlassLine = LineTone
 
-private val MacksieColors = darkColorScheme(
+private val MacksieLightColors = lightColorScheme(
     primary = Accent,
     onPrimary = OnAccent,
     primaryContainer = AccentContainer,
-    onPrimaryContainer = AccentBright,
-    secondary = AccentBright,
+    onPrimaryContainer = AccentDeep,
+    secondary = Accent,
     onSecondary = OnAccent,
-    // DERIVED: a dark iris tint one step above AccentContainer.
-    secondaryContainer = Color(0xFF2A2145),
-    onSecondaryContainer = AccentBright,
+    secondaryContainer = AccentContainer,
+    onSecondaryContainer = AccentDeep,
     background = Ink,
     onBackground = TextPrimary,
     surface = SurfaceTone,
     onSurface = TextPrimary,
-    surfaceVariant = SurfaceRaised,
+    surfaceVariant = SurfaceHighest,
     onSurfaceVariant = TextSecondary,
-    outline = LineTone,
-    // DERIVED: the line tone darkened one step, for quiet variants.
-    outlineVariant = Color(0xFF232B42),
+    outline = InputLine,
+    outlineVariant = LineTone,
+    error = ErrorRed,
+    onError = OnAccent,
+)
+
+private val MacksieDarkColors = darkColorScheme(
+    primary = DarkAccent,
+    onPrimary = DarkInk,
+    primaryContainer = DarkSurface,
+    onPrimaryContainer = DarkText,
+    secondary = DarkAccent,
+    onSecondary = DarkInk,
+    secondaryContainer = DarkSurface,
+    onSecondaryContainer = DarkText,
+    background = DarkInk,
+    onBackground = DarkText,
+    surface = DarkSurface,
+    onSurface = DarkText,
+    surfaceVariant = DarkSurface,
+    onSurfaceVariant = DarkMuted,
+    outline = DarkLine,
+    outlineVariant = DarkLine,
     error = ErrorRed,
     onError = OnAccent,
 )
 
 /**
- * One type scale for the whole app. Display and headline styles
- * take a serif family — FontFamily.Serif, the platform serif,
- * standing in for the Garden's Georgia (DESIGN.md allows platform
- * differences of size and navigation only; the serif intent is
- * what carries). Body stays the system sans. The app carries no
- * font files.
+ * One type scale for the whole app (run #14): screen titles
+ * 24sp/600, section heads 16sp/600, body 15sp at 1.5 line
+ * height, small 13sp. No serif display face — the professional
+ * system is one clean sans everywhere.
  */
 private val MacksieTypography = Typography(
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.01).em,
+        fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 31.sp, letterSpacing = 0.em,
+        fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp, letterSpacing = 0.em,
+        fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.01.em,
+        fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp,
     ),
     bodyLarge = TextStyle(
-        fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 27.sp, letterSpacing = 0.em,
+        fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 23.sp,
     ),
     bodyMedium = TextStyle(
         fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 23.sp,
@@ -173,26 +197,26 @@ private val MacksieTypography = Typography(
         fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
     ),
     labelLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.06.em,
+        fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp,
     ),
     labelMedium = TextStyle(
-        fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.06.em,
+        fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp,
     ),
 )
 
-/** The Garden's radii: cards 16–20dp, inputs 12dp, buttons pill. */
+/** Radii (run #14): cards 10dp, inputs and buttons 6dp. */
 private val MacksieShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(10.dp),
+    extraLarge = RoundedCornerShape(10.dp),
 )
 
 @Composable
 fun MacksieTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = MacksieColors,
+        colorScheme = if (isSystemInDarkTheme()) MacksieDarkColors else MacksieLightColors,
         typography = MacksieTypography,
         shapes = MacksieShapes,
         content = content,
@@ -200,63 +224,36 @@ fun MacksieTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * The backdrop for any screen: the midnight ground wearing the
- * Garden's two soft radial glows — violet at the top, rose at the
- * bottom, never above 8% opacity, static (nothing animates). This
- * is the app's one root background (MainActivity sets it around
- * the whole shell).
+ * The backdrop for any screen: the plain background token, flat.
+ * (The old midnight glows are gone — no gradients on chrome.)
  */
 @Composable
 fun CosmicField(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(Ink)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.55f)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Accent.copy(alpha = 0.08f), Color.Transparent),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.55f)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(WingRose.copy(alpha = 0.06f), Color.Transparent),
-                    ),
-                ),
-        )
-        content()
-    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        content = content,
+    )
 }
 
-/**
- * The row rule: a list's rows stand apart by one hairline in the
- * Garden's line tone — never by a bordered box around each row.
- * A row ends with this line; the next begins under it.
- */
+/** The row rule: rows stand apart by one hairline in the border tone. */
 @Composable
 fun Hairline(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(LineTone),
+            .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }
 
 /**
- * A panel: flat solid surface, one hairline border, generous
- * padding, no shadow and no translucency, at the Garden's card
- * radius (20dp). Every screen that holds words holds them on this.
+ * A panel: flat surface, one 1dp border, 10dp radius, minimal
+ * elevation. Every screen that holds words holds them on this.
  */
 @Composable
 fun TabletPanel(
@@ -265,24 +262,142 @@ fun TabletPanel(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = SurfaceTone,
-        contentColor = TextPrimary,
-        border = BorderStroke(1.dp, LineTone),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 0.dp,
     ) {
-        Column(modifier = Modifier.padding(20.dp), content = content)
+        Column(modifier = Modifier.padding(16.dp), content = content)
     }
 }
 
 /**
- * The Garden's primary action: a pill filled with the wing
- * gradient (sky \u2192 iris \u2192 rose \u2192 peach) carrying dark ink
- * words (#17102B, [OnAccent]). Material buttons take scheme
- * colours only, so the gradient rides as the button's own
- * background behind a transparent container. Every face's one
- * primary action wears this; secondary actions stay plain
- * Button / OutlinedButton.
+ * THE input (run #14 — the founder named the text boxes): every
+ * text field in the app wears this one spec — surface
+ * background, 1dp input border (#C6CFC8), 6dp radius, a label
+ * in 13sp/600 ink, supporting/hint text in 13sp muted, the
+ * focused border in the accent, an error in the danger red
+ * with plain-words error text, placeholders in #8A958D.
+ * Faces call this instead of a bare OutlinedTextField so no
+ * one-off input styles remain.
+ */
+@Composable
+fun MacksieTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    supportingText: String? = null,
+    errorText: String? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
+        androidx.compose.foundation.text.KeyboardOptions.Default,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation =
+        androidx.compose.ui.text.input.VisualTransformation.None,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = singleLine,
+        minLines = minLines,
+        keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
+        shape = RoundedCornerShape(6.dp),
+        label = {
+            Text(
+                label,
+                style = TextStyle(
+                    fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp,
+                ),
+            )
+        },
+        placeholder = placeholder?.let {
+            { Text(it, color = TextTertiary) }
+        },
+        supportingText = {
+            when {
+                errorText != null -> Text(errorText, color = ErrorRed, fontSize = 13.sp)
+                supportingText != null -> Text(
+                    supportingText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        isError = errorText != null,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Accent,
+            unfocusedBorderColor = InputLine,
+            errorBorderColor = ErrorRed,
+            focusedLabelColor = Accent,
+            unfocusedLabelColor = TextPrimary,
+            focusedContainerColor = SurfaceTone,
+            unfocusedContainerColor = SurfaceTone,
+            errorContainerColor = SurfaceTone,
+            cursorColor = Accent,
+        ),
+    )
+}
+
+/** The professional card: surface, 1dp border, 10dp radius. */
+@Composable
+fun MacksieCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) = TabletPanel(modifier = modifier, content = content)
+
+/** A badge (run #14): surface + 1dp border + ink text. No candy fills. */
+@Composable
+fun MacksieBadge(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 0.dp,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** The secondary action: surface fill, 1dp border, ink words, 6dp radius. */
+@Composable
+fun MacksieSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, InputLine),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = SurfaceTone,
+            contentColor = TextPrimary,
+        ),
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/**
+ * The primary action (run #14): a flat deep-teal fill with white
+ * words, 6dp radius, 600-weight labels through the type scale.
+ * (It wore the wing gradient before the professional pass;
+ * the name stays because the faces call it by name.)
  */
 @Composable
 fun GardenPrimaryButton(
@@ -291,16 +406,15 @@ fun GardenPrimaryButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val pill = RoundedCornerShape(50)
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = pill,
+        shape = RoundedCornerShape(6.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
+            containerColor = Accent,
             contentColor = OnAccent,
-            disabledContainerColor = Color.Transparent,
-            disabledContentColor = OnAccent.copy(alpha = 0.6f),
+            disabledContainerColor = SurfaceHighest,
+            disabledContentColor = TextSecondary,
         ),
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp,
@@ -309,15 +423,7 @@ fun GardenPrimaryButton(
             hoveredElevation = 0.dp,
             disabledElevation = 0.dp,
         ),
-        modifier = modifier
-            .clip(pill)
-            .background(
-                if (enabled) {
-                    WingGradient
-                } else {
-                    Brush.linearGradient(listOf(SurfaceHighest, SurfaceHighest))
-                },
-            ),
+        modifier = modifier,
         content = content,
     )
 }

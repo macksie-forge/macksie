@@ -91,7 +91,7 @@ class SplitContractTest {
         assertTrue(app.contains("BuildConfig.MACKSIE_API_BASE_URL"))
         val rooms = read("openworld/PublicRoomsScreen.kt")
         assertTrue(rooms.contains("splitRepository: SplitRepository? = null"))
-        assertTrue(rooms.contains("BankRoom(repository, splitRepository)"))
+        assertTrue(rooms.contains("BankRoom(repository, splitRepository, bankRepository)"))
         assertTrue(rooms.contains("splitRepository ?: throw"))
     }
 

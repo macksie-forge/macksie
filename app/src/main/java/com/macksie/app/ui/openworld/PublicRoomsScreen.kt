@@ -88,6 +88,7 @@ fun PublicRoomScreen(
     memberSignedIn: Boolean = false,
     recordingsStore: com.macksie.app.iptv.RecordingsStore? = null,
     splitRepository: SplitRepository? = null,
+    bankRepository: com.macksie.app.bank.BankRepository? = null,
     wallInstalled: Set<String>? = null,
     onTakeChannels: (() -> Unit)? = null,
 ) {
@@ -147,7 +148,7 @@ fun PublicRoomScreen(
                 ) { repository.trollBoard() }
             }
             PublicRoom.BOARDS -> BoardsRoom(repository, trollRepository, trollKeyName)
-            PublicRoom.BANK -> BankRoom(repository, splitRepository)
+            PublicRoom.BANK -> BankRoom(repository, splitRepository, bankRepository)
             PublicRoom.FORGE -> ForgeRoom(repository)
             PublicRoom.IVY -> IvyRoom(
                 repository = repository,
@@ -351,7 +352,7 @@ private fun CharterRoom() {
 /* -------------------------------- Bank --------------------------------- */
 
 @Composable
-private fun BankRoom(repository: EntranceRepository, splitRepository: SplitRepository? = null) {
+private fun BankRoom(repository: EntranceRepository, splitRepository: SplitRepository? = null, bankRepository: com.macksie.app.bank.BankRepository? = null) {
     var attempt by remember { mutableIntStateOf(0) }
     var reading by remember { mutableStateOf<Reading<BankView>>(Reading.OnTheRoad) }
     var splitAttempt by remember { mutableIntStateOf(0) }
@@ -377,7 +378,15 @@ private fun BankRoom(repository: EntranceRepository, splitRepository: SplitRepos
     when (val state = reading) {
         Reading.OnTheRoad -> OnTheRoadNote()
         is Reading.Refused -> RefusedPanel(state.reason) { attempt++ }
-        is Reading.InHand -> BankStone(state.value, splitReading) { splitAttempt++ }
+        is Reading.InHand -> Column(modifier = Modifier.fillMaxWidth()) {
+            BankStone(state.value, splitReading) { splitAttempt++ }
+            if (bankRepository != null) {
+                Spacer(Modifier.height(24.dp))
+                Hairline()
+                Spacer(Modifier.height(16.dp))
+                com.macksie.app.ui.bank.BankFace(bankRepository)
+            }
+        }
     }
 }
 

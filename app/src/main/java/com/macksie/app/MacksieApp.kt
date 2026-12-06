@@ -284,6 +284,8 @@ class MacksieApp : Application() {
      *  Bearer token, so it rides the session beside the other
      *  member repositories — never the anonymous entrance. */
     lateinit var splitRepository: com.macksie.app.split.SplitRepository
+    lateinit var bankRepository: com.macksie.app.bank.BankRepository
+    lateinit var phoneRepository: com.macksie.app.phone.PhoneRepository
         private set
 
     /** THE FAIR (space 21, COMPUTE-AND-STORAGE-MARKET.md
@@ -564,6 +566,14 @@ class MacksieApp : Application() {
             BuildConfig.MACKSIE_API_BASE_URL,
         )
         splitRepository = com.macksie.app.split.HttpSplitRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        bankRepository = com.macksie.app.bank.HttpBankRepository(
+            sessionManager,
+            BuildConfig.MACKSIE_API_BASE_URL,
+        )
+        phoneRepository = com.macksie.app.phone.HttpPhoneRepository(
             sessionManager,
             BuildConfig.MACKSIE_API_BASE_URL,
         )

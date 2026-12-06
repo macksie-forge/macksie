@@ -1266,6 +1266,7 @@ fun ButterflyHomeScreen() {
             memberSignedIn = true,
             recordingsStore = app.recordingsStore,
             splitRepository = app.splitRepository,
+            bankRepository = app.bankRepository,
             wallInstalled = installedKits,
             onTakeChannels = {
                 atRoom = null
@@ -1898,6 +1899,7 @@ fun ButterflyHomeScreen() {
                             onContacts = { atContacts = true },
                             onNotifications = { atNotifications = true },
                             notificationsUnread = notificationsUnread,
+                            phoneRepository = app.phoneRepository,
                         )
                     }
                 }
@@ -2002,6 +2004,7 @@ private fun CentrePanel(
     onContacts: () -> Unit = {},
     onNotifications: () -> Unit = {},
     notificationsUnread: Int = 0,
+    phoneRepository: com.macksie.app.phone.PhoneRepository? = null,
 ) {
     val facts = vm.facts
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2026,6 +2029,12 @@ private fun CentrePanel(
             Button(onClick = onNotifications) {
                 Text(com.macksie.app.notifications.NotificationsWords.doorLabel(notificationsUnread))
             }
+        if (phoneRepository != null) {
+            Spacer(Modifier.height(16.dp))
+            Hairline()
+            Spacer(Modifier.height(16.dp))
+            com.macksie.app.ui.phone.PhoneSettingsSection(phoneRepository)
+        }
         }
         Spacer(Modifier.height(8.dp))
         Text(
