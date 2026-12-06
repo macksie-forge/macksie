@@ -42,6 +42,7 @@ data class MarkCounts(
 
 data class TableAccounting(
     val casesOpened: Long = 0, val verdicts: Long = 0, val removals: Long = 0, val keeps: Long = 0,
+    val casts: Long = 0,
     val byGround: Map<String, Long> = emptyMap(), val collapses: Long = 0, val uncollapses: Long = 0,
     val huntQuarantines: Long = 0, val huntEscalations: Long = 0, val appealsOpened: Long = 0,
     val appealsRestored: Long = 0, val appealsUpheld: Long = 0,
@@ -129,6 +130,14 @@ data class TableCase(
      *  photograph's owner, its specimen and path, the
      *  specimen's name, who asked for the public shelf, and
      *  the house screen's flag sentences. */
+    /** The Centre's stamp on the good side (run #10): these
+     *  words were weighed by a panel and cleared. */
+    val weighedAndCleared: Boolean = false,
+    /** An Ivy case's content reference (run #10): the clip
+     *  the held words stand on, and the comment itself when
+     *  the case judges a comment. */
+    val ivyVideoId: String? = null,
+    val ivyCommentId: String? = null,
     val photoOwner: String? = null,
     val photoSpecimenId: String? = null,
     val photoPath: String? = null,
@@ -143,6 +152,18 @@ data class TableCase(
      *  carries its photo reference under kind "hunt". Either
      *  way it is not appealable and its vote is YES/NO. */
     val isPhoto: Boolean get() = kind == "photo" || photoPath != null
+    /** An Ivy case (run #10): held Ivy content weighed at
+     *  the Centre. */
+    val isIvy: Boolean get() = kind == "ivy"
+    /** Whether a panel may speak the Centre's third verdict
+     *  on this case: CAST — lawful but flagged, sent to the
+     *  Dark Side. Never the Hunt's (its ground is illegality),
+     *  never a conduct case (it judges a member), never a
+     *  photo (object only), never a directory comment (weighed
+     *  where it stands) — the Core refuses those, and the
+     *  face does not offer them. */
+    val canCast: Boolean get() =
+        status == "open" && !isHunt && !isConduct && !isPhoto && kind != "business_comment"
 }
 
 fun parseTableCase(entry: JSONObject): TableCase {
@@ -196,6 +217,9 @@ fun parseTableCase(entry: JSONObject): TableCase {
         courtPlaceName = entry.optJSONObject("court")?.optNullableString("place_name"),
         carriedBy = entry.optJSONObject("court")?.optNullableString("carried_by")
             ?: entry.optNullableString("carried_by"),
+        weighedAndCleared = entry.optBoolean("weighed_and_cleared"),
+        ivyVideoId = entry.optJSONObject("ivy")?.optNullableString("video_id"),
+        ivyCommentId = entry.optJSONObject("ivy")?.optNullableString("comment_id"),
         photoOwner = photoStr("owner", "photo_owner"),
         photoSpecimenId = photoStr("specimen_id", "specimen", "photo_specimen_id"),
         photoPath = photoStr("path", "photo_path"),
@@ -266,6 +290,7 @@ fun parseTableAccounting(o: JSONObject?): TableAccounting {
     if (bg != null) { val keys = bg.keys(); while (keys.hasNext()) { val k = keys.next(); byGround[k] = bg.optLong(k) } }
     return TableAccounting(
         casesOpened = o.optLong("cases_opened"), verdicts = o.optLong("verdicts"), removals = o.optLong("removals"), keeps = o.optLong("keeps"),
+        casts = o.optLong("casts"),
         byGround = byGround, collapses = o.optLong("collapses"), uncollapses = o.optLong("uncollapses"),
         huntQuarantines = o.optLong("hunt_quarantines"), huntEscalations = o.optLong("hunt_escalations"),
         appealsOpened = o.optLong("appeals_opened"), appealsRestored = o.optLong("appeals_restored"), appealsUpheld = o.optLong("appeals_upheld"),
@@ -327,6 +352,55 @@ fun parseHuntRecord(json: JSONObject): HuntRecord {
     )
 }
 
+/** One thing standing in the Dark Side (the Centre, run
+ *  #10): words the Table cast — lawful but flagged — wearing
+ *  their red mark. */
+data class DarkItem(
+    val id: Long,
+    val kind: String,
+    val sourceId: String,
+    val author: String,
+    val body: String,
+    val markedRed: Boolean,
+    val caseId: Long,
+    val castAtUnix: Long? = null,
+)
+
+/** The Dark Side room as the Core answered it: "lit" for an
+ *  opted-in adult (items named), "dark" for an adult who has
+ *  not lifted the veil (nothing named), and — in the view
+ *  model — "none" for a child, whose road answers 404
+ *  exactly as a room that does not exist answers. */
+data class DarkRoom(
+    val standing: String,
+    val line: String = "",
+    val items: List<DarkItem> = emptyList(),
+)
+
+fun parseDarkItem(entry: JSONObject): DarkItem = DarkItem(
+    id = entry.optLong("id"),
+    kind = entry.optString("kind"),
+    sourceId = entry.optString("source_id"),
+    author = entry.optString("author"),
+    body = entry.optString("body"),
+    markedRed = entry.optBoolean("marked_red"),
+    caseId = entry.optLong("case_id"),
+    castAtUnix = entry.optNullableLong("cast_at_unix"),
+)
+
+fun parseDarkRoom(json: JSONObject): DarkRoom {
+    val itemsJson = json.optJSONArray("items")
+    return DarkRoom(
+        standing = json.optString("standing"),
+        line = json.optString("line"),
+        items = if (itemsJson == null) emptyList() else (0 until itemsJson.length()).mapNotNull {
+            itemsJson.optJSONObject(it)?.let { item -> parseDarkItem(item) }
+        },
+    )
+}
+
+fun buildDarkFlagPayload(itemId: Long): JSONObject = JSONObject().put("item_id", itemId)
+
 fun buildVotePayload(caseId: Long, verdict: String, reason: String, ground: String?): JSONObject {
     val o = JSONObject().put("case_id", caseId).put("verdict", verdict).put("reason", reason)
     if (ground != null) o.put("ground", ground)
@@ -356,6 +430,13 @@ interface TableRepository {
     suspend fun statement(caseId: Long, words: String)
     suspend fun huntRecord(caseId: Long): HuntRecord
     suspend fun huntChecklist(caseId: Long, step: String): HuntEvidence
+    /** The Dark Side room (the Centre): the Core's gate
+     *  answers — a child's call fails with the room that does
+     *  not exist's 404, and the view model reads it so. */
+    suspend fun darkRoom(): DarkRoom
+    /** Flag what stands in the Dark Side: harassment is
+     *  moderated even there, and the flag opens a case. */
+    suspend fun flagDark(itemId: Long)
 }
 
 class HttpTableRepository(
@@ -390,6 +471,8 @@ class HttpTableRepository(
         val ev = json.optJSONObject("evidence")
         return if (ev != null) parseHuntEvidence(ev) else parseHuntEvidence(json)
     }
+    override suspend fun darkRoom(): DarkRoom = parseDarkRoom(get("/api/v1/centre/dark"))
+    override suspend fun flagDark(itemId: Long) { post("/api/v1/centre/dark/flag", buildDarkFlagPayload(itemId)) }
     private suspend fun refresh() { snapshots.value = parseTableSnapshot(get("/api/v1/table")) }
     private suspend fun get(path: String): JSONObject = request("GET", path, null)
     private suspend fun post(path: String, payload: JSONObject): JSONObject = request("POST", path, payload)
