@@ -487,3 +487,21 @@ input[type="file"]::file-selector-button:hover { background: var(--wash); border
 /* the launcher's scrim is purple ink like the rest of the system, and its tiles centre their words when a name wraps */
 .drawer-scrim { background: rgba(38, 22, 64, 0.58); }
 .drawer-rail .rail-ward { text-align: center; align-items: center; }
+
+/* ======================================================================
+ * Round 7 — toasts and dialogs
+ * ====================================================================== */
+
+/* A toast never covers a dialog's controls. While a dialog, the revoke
+ * modal or the on-screen keyboard stands, toasts sit UNDER its scrim (the
+ * dialog layers are 50/80/90) instead of over it. From 1200px up the
+ * centred dialog and the right-hand toast column cannot meet, so wide
+ * toasts keep floating over the scrim exactly as before. */
+@media (max-width: 1199px) {
+  body:has(.bp-dialog-overlay, .modal-backdrop, .osk-overlay) .toast-root { z-index: 40; }
+}
+
+/* The framed room's keyboard ring (the frame's :focus-visible never fires
+ * once Tab focus moves inside it, so the shell marks it — see app.js).
+ * Drawn inside the frame's edge: the page clips anything outside it. */
+.ward-frame[data-kbd-focus="true"], .ward-frame:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }

@@ -718,6 +718,27 @@ function bindShell() {
       shellInvoke("quit_app");
     }
   });
+
+  // Round 7 — the framed room's keyboard ring. A browser hands Tab focus
+  // to the room INSIDE the frame, so the frame element itself never
+  // matches :focus-visible and the purple ring never showed. The shell
+  // sees the one thing it can: a Tab keypress, then its own window going
+  // quiet with the frame as the active element. That (and only that —
+  // a mouse click into the room has no Tab before it) lights the ring.
+  let tabbedAt = 0;
+  document.addEventListener("keydown", (event) => { if (event.key === "Tab") tabbedAt = Date.now(); }, true);
+  window.addEventListener("blur", () => {
+    // the active element only becomes the frame a beat after the blur fires
+    setTimeout(() => {
+      const frame = document.activeElement;
+      if (frame && frame.classList && frame.classList.contains("ward-frame") && Date.now() - tabbedAt < 500) {
+        frame.setAttribute("data-kbd-focus", "true");
+      }
+    }, 0);
+  });
+  window.addEventListener("focus", () => {
+    document.querySelectorAll(".ward-frame[data-kbd-focus]").forEach((frame) => frame.removeAttribute("data-kbd-focus"));
+  });
 }
 
 function wardManifest(slug) {
