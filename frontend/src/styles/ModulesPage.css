@@ -14,9 +14,9 @@
 
 .modules-heading span {
   color: var(--m-gold);
-  font-size: 0.5rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.13em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .modules-heading h1 {
@@ -28,7 +28,7 @@
 .modules-heading p {
   margin: 0;
   color: var(--m-muted);
-  font: 0.72rem var(--m-sans);
+  font: 0.8125rem var(--m-sans);
 }
 
 .modules-core {
@@ -39,8 +39,8 @@
   gap: 7px;
   border: 1px solid currentColor;
   color: var(--m-red);
-  font-size: 0.46rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .modules-core i {
@@ -98,7 +98,7 @@
   min-height: 32px;
   margin: 6px 0 10px;
   color: var(--m-muted);
-  font: 0.48rem/1.45 var(--m-sans);
+  font: 0.8125rem/1.45 var(--m-sans);
 }
 
 .module-launch-card > small {
@@ -107,7 +107,7 @@
   align-items: center;
   gap: 5px;
   color: var(--m-amber);
-  font-size: 0.4rem;
+  font-size: 0.8125rem;
 }
 
 .module-launch-card.state-live > small {
@@ -133,14 +133,14 @@
   align-items: center;
   gap: 7px;
   color: var(--m-gold);
-  font-size: 0.56rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .attached-modules > header small {
   margin-left: auto;
   color: var(--m-muted);
-  font-size: 0.42rem;
+  font-size: 0.8125rem;
 }
 
 .attached-modules > a {
@@ -163,13 +163,13 @@
 
 .attached-modules > a strong {
   color: var(--m-cream);
-  font: 700 0.62rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .attached-modules > a span,
 .attached-modules > a small {
   color: var(--m-muted);
-  font-size: 0.45rem;
+  font-size: 0.8125rem;
 }
 
 .attached-modules > a small {
@@ -188,7 +188,7 @@
   border: 1px dashed var(--m-line);
   color: var(--m-muted);
   background: transparent;
-  font: 0.45rem var(--m-mono);
+  font: 0.8125rem var(--m-sans);
   opacity: 0.55;
 }
 
@@ -208,9 +208,9 @@
   .modules-heading h1 {
     margin: 0;
     color: var(--m-muted);
-    font: 700 0.58rem/1 var(--m-mono);
+    font: 700 0.8125rem/1 var(--m-sans);
     letter-spacing: 0.08em;
-    text-transform: uppercase;
+    text-transform: none;
   }
 
   .modules-launcher {
@@ -230,21 +230,21 @@
   }
 
   .module-launch-card > strong {
-    font-size: 0.58rem;
+    font-size: 0.8125rem;
   }
 
   .module-launch-card > p {
     min-height: 24px;
     margin: 3px 0 4px;
-    font-size: 0.32rem;
+    font-size: 0.8125rem;
   }
 
   .module-launch-card > small {
-    font-size: 0.28rem;
+    font-size: 0.8125rem;
   }
 
   .attached-modules {
     margin: 0 10px 18px;
   }
 }
-.modules-extension-link{display:inline-flex!important;align-items:center;gap:8px;width:fit-content!important;margin-top:12px;color:#0F6657!important;text-decoration:none;font-size:.78rem}.modules-extension-link:hover{text-decoration:underline}
+.modules-extension-link{display:inline-flex!important;align-items:center;gap:8px;width:fit-content!important;margin-top:12px;color:#0F6657!important;text-decoration:none;font-size: 0.8125rem}.modules-extension-link:hover{text-decoration:underline}

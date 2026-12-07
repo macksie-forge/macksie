@@ -1,6 +1,6 @@
 # Macksie Implementation Status
 
-**Last updated:** 2026-12-06 (run #16 — the audit-reconciliation pass).
+**Last updated:** 2026-12-06 (run #17 — desktop appearance gap closure; legacy Android app retired in docs).
 This document supersedes the Ward-era audit of 2026-10-25, which
 described a product that no longer exists. What follows is the
 state of the shipping product as it stands today, stated plainly,
@@ -90,6 +90,11 @@ This repo also carries earlier experiments and game work
 and friends). They are kept for reference and parts; they are
 not the shipping product, and their internal status notes are
 historical.
+
+The **`android/` directory is the retired legacy Android app**
+(package `com.macksie.home`): not built, not shipped, superseded
+by the Android app in the separate app-android tree. See
+`android/RETIRED.md`. It is kept for reference, not deleted.
 
 ## Test suites (floors at this update)
 

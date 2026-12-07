@@ -27,7 +27,7 @@ export const SAVES_LOCAL_SETUP_ROAD = "/api/v1/saves/local-setup";
 
 export const SAVES_TITLE = "Game saves";
 export const SAVES_INTRO =
-  "Games wired for save sync keep your progress the same on all your own computers and your phone. Play on any of them; the newest progress wins, and the progress it replaces is kept for you below.";
+  "Games wired for save sync keep your progress the same on all your own computers and your phone. Play on any of them; the newest progress wins, and the progress it replaces is kept for you below. Save sync runs under your personal account, maxwell: your saves start syncing after you activate maxwell on this device. Knight is a public account and does not carry your saves.";
 export const SAVES_BACKUPS_HEADING = "Older saves kept for you";
 export const SAVES_RESTORE_CONFIRM =
   "This replaces your current progress. Your current progress is kept as a backup first.";

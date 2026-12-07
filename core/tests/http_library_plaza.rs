@@ -16,7 +16,8 @@
 use base64::Engine as _;
 use macksie_core::accounts;
 use macksie_core::library::{
-    PLAZA_FAMILY_WORDS, PLAZA_NOT_PUBLISHED_WORDS, PLAZA_OWNER_WORDS, PLAZA_UNSTRIPPABLE_WORDS,
+    LIBRARY_OWNER_WORDS, PLAZA_FAMILY_WORDS, PLAZA_NOT_PUBLISHED_WORDS, PLAZA_OWNER_WORDS,
+    PLAZA_UNSTRIPPABLE_WORDS,
 };
 use serde_json::{Value, json};
 use std::{
@@ -387,4 +388,76 @@ async fn plaza_wall_over_http_strips_at_publish_and_guards_the_picks() {
         std::fs::read(pictures.join("harbor.jpg")).expect("original stands"),
         jpeg_full
     );
+}
+
+#[tokio::test]
+async fn plaza_split_over_http_shelf_owner_cannot_publish_and_publisher_cannot_read_shelves() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let maxwell = seed_invitee(dir.path(), "knight", "maxwell", now);
+
+    let pictures: PathBuf = dir.path().join("pics");
+    std::fs::create_dir_all(&pictures).expect("pictures root");
+    let (jpeg_full, _) = jpeg_with_exif();
+    std::fs::write(pictures.join("harbor.jpg"), &jpeg_full).expect("write jpeg");
+
+    // Run #18 split: maxwell owns the shelves (served member),
+    // knight is the Plaza publisher.
+    let core = spawn_core(
+        dir.path(),
+        json!({
+            "library_pictures_dir": pictures.to_string_lossy(),
+            "backup_member_name": "maxwell",
+            "plaza_member_name": "knight",
+        }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = core.url.as_str();
+    let knight = knight.as_str();
+    let maxwell = maxwell.as_str();
+
+    // (a) The shelf owner uses the private shelves...
+    let (status, summary) = call(&client, base, "GET", "/api/v1/library", Some(maxwell), None).await;
+    assert_eq!(status, 200, "shelf owner summary: {summary}");
+    let (status, photos) = call(&client, base, "GET", "/api/v1/library/photos", Some(maxwell), None).await;
+    assert_eq!(status, 200, "shelf owner photos: {photos}");
+    // ...but is refused Plaza publishing.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/library/publish", Some(maxwell),
+        Some(json!({ "path": "harbor.jpg" })),
+    ).await;
+    assert_eq!(status, 403, "shelf owner publish: {answer}");
+    assert_eq!(answer["error"], PLAZA_OWNER_WORDS);
+
+    // (b) The Plaza publisher is refused the private shelves...
+    let (status, answer) = call(&client, base, "GET", "/api/v1/library", Some(knight), None).await;
+    assert_eq!(status, 403, "publisher summary: {answer}");
+    assert_eq!(answer["error"], LIBRARY_OWNER_WORDS);
+    let (status, answer) = call(&client, base, "GET", "/api/v1/library/photos", Some(knight), None).await;
+    assert_eq!(status, 403, "publisher photos: {answer}");
+    assert_eq!(answer["error"], LIBRARY_OWNER_WORDS);
+    // ...but can publish and unpublish, with by = knight.
+    let (status, entry) = call(
+        &client, base, "POST", "/api/v1/library/publish", Some(knight),
+        Some(json!({ "path": "harbor.jpg" })),
+    ).await;
+    assert_eq!(status, 200, "publisher publish: {entry}");
+    assert_eq!(entry["by"], "knight");
+    // The shelf owner cannot take it down either.
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/library/unpublish", Some(maxwell),
+        Some(json!({ "path": "harbor.jpg" })),
+    ).await;
+    assert_eq!(status, 403, "shelf owner unpublish: {answer}");
+    assert_eq!(answer["error"], PLAZA_OWNER_WORDS);
+    let (status, answer) = call(
+        &client, base, "POST", "/api/v1/library/unpublish", Some(knight),
+        Some(json!({ "path": "harbor.jpg" })),
+    ).await;
+    assert_eq!(status, 200, "publisher unpublish: {answer}");
+    let (status, wall) = call(&client, base, "GET", "/api/v1/library/plaza", Some(knight), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(wall["total"], 0);
 }

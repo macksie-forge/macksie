@@ -291,6 +291,7 @@ pub struct LibraryStore {
     versions_dir: PathBuf,
     plaza_dir: PathBuf,
     owner_member: Option<String>,
+    plaza_member: Option<String>,
 }
 
 fn lit_root(raw: Option<&String>) -> Option<PathBuf> {
@@ -389,6 +390,18 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .map(|name| name.to_string());
+    // The Plaza publisher (run #18 account split): a distinct
+    // role from the shelf owner above. `plaza_member_name`
+    // when set and non-blank (trimmed, lowercased) names the
+    // publisher; otherwise the publisher IS the shelf owner,
+    // so a node that never sets the new key behaves exactly
+    // as before.
+    let plaza_member = config
+        .plaza_member_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| name.to_lowercase());
     let store = LibraryStore {
         pictures_root,
         files_root,
@@ -403,6 +416,7 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         versions_dir,
         plaza_dir,
         owner_member,
+        plaza_member,
     };
     store.rescan();
     store
@@ -1102,12 +1116,45 @@ impl LibraryStore {
 
     // ----- the Plaza wall (published pictures) -----
 
-    /// The node's owner member, named in the Core config:
-    /// the member who may publish, and the only member the
-    /// Library's shelves are served to. No name in the
-    /// config, no owner — both fail closed rather than guess.
-    pub fn plaza_owner(&self) -> Option<&str> {
+    /// The node's shelf owner (served member), named in the
+    /// Core config by `backup_member_name`: the only member
+    /// the Library's private shelves are served to. No name
+    /// in the config, no owner — the gate fails closed
+    /// rather than guess.
+    pub fn shelf_owner(&self) -> Option<&str> {
         self.owner_member.as_deref()
+    }
+
+    /// Historical name for [`Self::shelf_owner`]: the served
+    /// member (`backup_member_name`). The sync layer, the
+    /// Vault, and sanctuary read the SERVED member through
+    /// this accessor — that resolution is unchanged by the
+    /// run #18 Plaza split and must NOT be repointed at the
+    /// Plaza publisher. Prefer `shelf_owner` in new code.
+    pub fn plaza_owner(&self) -> Option<&str> {
+        self.shelf_owner()
+    }
+
+    /// The Plaza publisher: `plaza_member_name` when set and
+    /// non-blank (stored trimmed/lowercased at load), else
+    /// the shelf owner. This is the only member who may
+    /// publish/unpublish Plaza pictures on this node.
+    pub fn plaza_publisher(&self) -> Option<&str> {
+        self.plaza_member.as_deref().or(self.owner_member.as_deref())
+    }
+
+    /// Whether `member` is the shelf owner (private shelves).
+    pub fn is_shelf_owner(&self, member: &str) -> bool {
+        self.shelf_owner()
+            .map(|owner| member.eq_ignore_ascii_case(owner))
+            .unwrap_or(false)
+    }
+
+    /// Whether `member` is the Plaza publisher.
+    pub fn is_plaza_publisher(&self, member: &str) -> bool {
+        self.plaza_publisher()
+            .map(|publisher| member.eq_ignore_ascii_case(publisher))
+            .unwrap_or(false)
     }
 
     fn plaza_key(path: &str) -> String {
@@ -2911,6 +2958,66 @@ mod tests {
             ..CoreConfig::default()
         };
         load_library_store(Some(dir.path()), &config)
+    }
+
+    fn plaza_store_split(dir: &tempfile::TempDir, pictures: &Path) -> LibraryStore {
+        let config = CoreConfig {
+            library_pictures_dir: Some(pictures.to_string_lossy().into_owned()),
+            backup_member_name: Some("maxwell".to_string()),
+            plaza_member_name: Some(" Knight ".to_string()),
+            ..CoreConfig::default()
+        };
+        load_library_store(Some(dir.path()), &config)
+    }
+
+    #[test]
+    fn plaza_split_publisher_is_distinct_from_shelf_owner() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        std::fs::create_dir_all(&pictures).unwrap();
+        let (full, _) = jpeg_with_metadata();
+        std::fs::write(pictures.join("trip.jpg"), &full).unwrap();
+        let store = plaza_store_split(&dir, &pictures);
+        // Shelf owner is the served member; sync still reads it.
+        assert_eq!(store.shelf_owner(), Some("maxwell"));
+        assert_eq!(store.plaza_owner(), Some("maxwell"));
+        // Publisher is plaza_member_name, trimmed/lowercased.
+        assert_eq!(store.plaza_publisher(), Some("knight"));
+        assert!(store.is_shelf_owner("maxwell"));
+        assert!(!store.is_shelf_owner("knight"));
+        assert!(store.is_plaza_publisher("knight"));
+        assert!(store.is_plaza_publisher("Knight"));
+        assert!(!store.is_plaza_publisher("maxwell"));
+        // The publisher publishes, and the mark says so.
+        let entry = store
+            .publish_picture("knight", "trip.jpg", 1_700_000_000)
+            .expect("publisher publishes");
+        assert_eq!(entry["by"], "knight");
+        store.unpublish_picture("trip.jpg").expect("unpublish");
+        assert!(store.plaza_wall().is_empty());
+    }
+
+    #[test]
+    fn plaza_split_unset_or_blank_key_single_owner_does_both() {
+        let dir = tempdir().expect("tempdir");
+        let pictures = dir.path().join("pics");
+        std::fs::create_dir_all(&pictures).unwrap();
+        // Unset: the existing plaza_store (owner knight, no plaza key).
+        let store = plaza_store(&dir, &pictures);
+        assert_eq!(store.shelf_owner(), Some("knight"));
+        assert_eq!(store.plaza_publisher(), Some("knight"));
+        assert!(store.is_shelf_owner("knight"));
+        assert!(store.is_plaza_publisher("knight"));
+        // Blank: falls back to the shelf owner exactly the same.
+        let config = CoreConfig {
+            library_pictures_dir: Some(pictures.to_string_lossy().into_owned()),
+            backup_member_name: Some("maxwell".to_string()),
+            plaza_member_name: Some("  ".to_string()),
+            ..CoreConfig::default()
+        };
+        let store = load_library_store(Some(dir.path()), &config);
+        assert_eq!(store.plaza_publisher(), Some("maxwell"));
+        assert!(store.is_plaza_publisher("maxwell"));
     }
 
     #[test]

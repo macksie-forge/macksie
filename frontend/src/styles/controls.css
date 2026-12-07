@@ -1,0 +1,155 @@
+/* ============================================================
+   Macksie controls — the professional component rules
+   (website pro.css values, run 17)
+
+   This sheet loads LAST among the app stylesheets (imported
+   after App in main.jsx), so these rules win over per-page
+   chrome: no pills, no uppercase, no gradients or glow —
+   sentence-case buttons, one accent, plain labelled fields.
+   ============================================================ */
+
+/* --- Headings: plain sizes, sentence case --- */
+h1 {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h2,
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* --- Buttons: the one accent, 6px radius, sentence case --- */
+button,
+.button {
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+button {
+  background: var(--m-gold);
+  color: #FFFFFF;
+  border: 1px solid transparent;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--m-gold-bright);
+}
+
+button:active {
+  background: var(--m-gold-pressed);
+}
+
+/* Secondary: white face, ink words, input-line border */
+button.secondary,
+.button.secondary {
+  background: #FFFFFF;
+  color: var(--m-ink);
+  border: 1px solid var(--m-input-line);
+}
+
+button.secondary:hover,
+.button.secondary:hover {
+  border-color: var(--m-input-hover);
+  background: #FFFFFF;
+}
+
+button.secondary:active,
+.button.secondary:active {
+  background: var(--m-disabled-fill);
+}
+
+/* Disabled: grey fill, grey words, no pointer */
+button:disabled,
+.button.disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  background: var(--m-disabled-fill);
+  color: var(--m-disabled-text);
+  border-color: var(--m-line);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* --- Fields: white, one clear border, 6px radius --- */
+input,
+textarea,
+select {
+  background: #FFFFFF;
+  border: 1px solid var(--m-input-line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 15px;
+  color: var(--m-ink);
+  text-transform: none;
+}
+
+input:hover,
+textarea:hover,
+select:hover {
+  border-color: var(--m-input-hover);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--m-placeholder);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--m-gold);
+  outline-offset: 0;
+  border-color: var(--m-gold);
+  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"],
+.input-error {
+  border-color: var(--m-red);
+}
+
+/* --- Labels, hints, errors: words, never symbols alone --- */
+label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-ink);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.field-hint,
+.hint {
+  font-size: 13px;
+  color: var(--m-muted);
+  margin-top: 4px;
+}
+
+.field-error {
+  color: var(--m-red);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+/* --- Focus: 2px accent outline + 3px ring at 22% --- */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--m-gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+}
+
+/* --- Small text floor: nothing in chrome below 13px --- */
+small {
+  font-size: 13px;
+}

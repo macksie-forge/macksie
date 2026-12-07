@@ -6,6 +6,12 @@ const Faces = require("../dist/faces.js");
 /* Run #15 lane B — the Game saves face on the desktop shell:
  * the same words and shaping as the frontend face, pinned here. */
 
+test("saves intro names the personal account for save sync (run #18)", () => {
+  assert.match(Faces.SAVES_INTRO, /personal account, maxwell/);
+  assert.match(Faces.SAVES_INTRO, /activate maxwell/);
+  assert.match(Faces.SAVES_INTRO, /Knight is a public account/);
+});
+
 test("saves games view parses the wired games", () => {
   const view = Faces.savesGamesView({ games: [{ id: "mario-kart-8-wiiu", name: "Mario Kart 8", platform: "Wii U (Cemu)", emulator: "Cemu" }] });
   assert.equal(view.games[0].name, "Mario Kart 8");

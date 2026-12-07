@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   SAVES_GAMES_ROAD, SAVES_MULTIPLAYER_ROAD, SAVES_PRETENDO_ROAD, SAVES_RESTORE_ROAD,
   backupsView, fetchGames, fetchMultiplayer, gamesView, localSetupRequest, multiplayerView,
-  restoreRequest, selectPretendoRequest, statusView,
+  restoreRequest, selectPretendoRequest, statusView, SAVES_INTRO,
 } from "../src/api/saves.js";
 
 /* Run #15: the Game saves face — wire shaping, the spec's plain
@@ -19,6 +19,12 @@ function mockInvoke(answer) {
   };
   return calls;
 }
+
+test("saves intro names the personal account for save sync (run #18)", () => {
+  assert.match(SAVES_INTRO, /personal account, maxwell/);
+  assert.match(SAVES_INTRO, /activate maxwell/);
+  assert.match(SAVES_INTRO, /Knight is a public account/);
+});
 
 test("saves games view parses the wired games", () => {
   const view = gamesView({ games: [{ id: "mario-kart-8-wiiu", name: "Mario Kart 8", platform: "Wii U (Cemu)", emulator: "Cemu" }] });

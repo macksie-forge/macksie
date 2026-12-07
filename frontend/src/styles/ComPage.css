@@ -29,7 +29,7 @@
 
 .com-conversations > header small {
   color: var(--m-gold);
-  font-size: 0.43rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.1em;
 }
 
@@ -49,7 +49,7 @@
   border: 1px solid var(--m-line);
   color: var(--m-gold);
   background: transparent;
-  font: 700 0.45rem var(--m-mono);
+  font: 700 0.8125rem var(--m-sans);
   cursor: pointer;
 }
 
@@ -72,7 +72,7 @@
   outline: 0;
   color: var(--m-cream);
   background: transparent;
-  font: 0.57rem var(--m-sans);
+  font: 0.8125rem var(--m-sans);
 }
 
 .com-key-state {
@@ -95,12 +95,12 @@
 
 .com-key-state strong {
   color: var(--m-cream);
-  font: 600 0.53rem var(--m-sans);
+  font: 600 0.8125rem var(--m-sans);
 }
 
 .com-key-state small {
   color: var(--m-muted);
-  font-size: 0.43rem;
+  font-size: 0.8125rem;
 }
 
 .com-key-state button {
@@ -145,7 +145,7 @@
 
 .com-conversations nav strong {
   overflow: hidden;
-  font: 700 0.64rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
   text-overflow: ellipsis;
   text-transform: capitalize;
 }
@@ -153,13 +153,13 @@
 .com-conversations nav small {
   overflow: hidden;
   color: var(--m-muted);
-  font-size: 0.42rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
 }
 
 .com-conversations nav time {
   color: #5C6862;
-  font-size: 0.4rem;
+  font-size: 0.8125rem;
 }
 
 .com-contact-mark {
@@ -193,11 +193,11 @@
 
 .com-empty-list strong {
   color: var(--m-cream);
-  font: 700 0.6rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .com-empty-list span {
-  font: 0.48rem/1.5 var(--m-sans);
+  font: 0.8125rem/1.5 var(--m-sans);
 }
 
 .com-thread {
@@ -219,14 +219,14 @@
 }
 
 .com-thread > header strong {
-  font: 700 0.7rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
   text-transform: capitalize;
 }
 
 .com-thread > header small {
   overflow: hidden;
   color: var(--m-muted);
-  font-size: 0.44rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
 }
 
@@ -236,7 +236,7 @@
   align-items: center;
   gap: 6px;
   color: var(--m-red);
-  font-size: 0.43rem;
+  font-size: 0.8125rem;
 }
 
 .com-thread > header > span i {
@@ -282,12 +282,12 @@
 
 .com-encryption-notice strong {
   color: var(--m-cream);
-  font: 700 0.54rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .com-encryption-notice small {
   color: var(--m-muted);
-  font-size: 0.43rem;
+  font-size: 0.8125rem;
 }
 
 .com-thread-empty {
@@ -307,12 +307,12 @@
 
 .com-thread-empty strong {
   color: var(--m-cream);
-  font: 700 0.72rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .com-thread-empty p {
   margin: 0;
-  font-size: 0.5rem;
+  font-size: 0.8125rem;
 }
 
 .com-message {
@@ -333,14 +333,14 @@
 
 .com-message small {
   color: var(--m-muted);
-  font-size: 0.42rem;
+  font-size: 0.8125rem;
 }
 
 .com-message p {
   margin: 7px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 0.72rem/1.55 var(--m-sans);
+  font: 0.8125rem/1.55 var(--m-sans);
 }
 
 .com-decrypt {
@@ -352,7 +352,7 @@
   border: 1px solid var(--m-line);
   color: var(--m-gold);
   background: transparent;
-  font: 0.48rem var(--m-mono);
+  font: 0.8125rem var(--m-sans);
   cursor: pointer;
 }
 
@@ -370,7 +370,7 @@
   border: 1px solid var(--m-line);
   color: var(--m-cream);
   background: #FAFAF7;
-  font: 0.56rem var(--m-sans);
+  font: 0.8125rem var(--m-sans);
 }
 
 .com-composer > div {
@@ -389,7 +389,7 @@
   outline: 0;
   color: var(--m-cream);
   background: transparent;
-  font: 0.68rem/1.45 var(--m-sans);
+  font: 0.8125rem/1.45 var(--m-sans);
 }
 
 .com-composer > div button {
@@ -414,7 +414,7 @@
   margin-top: 7px;
   display: flex;
   color: var(--m-muted);
-  font-size: 0.42rem;
+  font-size: 0.8125rem;
 }
 
 .com-composer footer span {
@@ -433,7 +433,7 @@
   align-items: center;
   gap: 6px;
   color: var(--m-amber);
-  font-size: 0.47rem;
+  font-size: 0.8125rem;
 }
 
 .com-send-state.delivered {
@@ -467,7 +467,7 @@
 .com-details > p {
   overflow: hidden;
   color: var(--m-muted);
-  font-size: 0.45rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
 }
 
@@ -481,7 +481,7 @@
   display: flex;
   gap: 10px;
   border-top: 1px solid rgba(15, 102, 87, 0.1);
-  font-size: 0.46rem;
+  font-size: 0.8125rem;
 }
 
 .com-details dt {
@@ -510,14 +510,14 @@
 .com-error strong {
   margin-left: 5px;
   color: var(--m-cream);
-  font: 700 0.55rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .com-boundary p,
 .com-error p {
   margin: 8px 0 0;
   color: var(--m-muted);
-  font: 0.47rem/1.55 var(--m-sans);
+  font: 0.8125rem/1.55 var(--m-sans);
 }
 
 .com-error {
