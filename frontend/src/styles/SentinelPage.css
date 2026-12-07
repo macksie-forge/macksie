@@ -5,10 +5,10 @@
 .sentinel-heading p { max-width: 62ch; margin: 8px 0 0; color: var(--m-muted); font-size: 0.8125rem; line-height: 1.6; }
 .sentinel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sentinel-actions button, .sentinel-composer button, .sentinel-review button { min-height: 38px; padding: 0 11px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; border: 1px solid var(--m-line); color: var(--m-cream); background: #FAFAF7; font: 600 0.8125rem var(--m-sans); cursor: pointer; }
-.sentinel-actions .sentinel-primary, .sentinel-composer .sentinel-primary { border-color: #B3261E; color: #FAFAF7; background: #B3261E; font-weight: 800; }
+.sentinel-actions .sentinel-primary, .sentinel-composer .sentinel-primary { border-color: var(--m-gold); color: #FFFFFF; background: var(--m-gold); font-weight: 800; }
 .sentinel-notice { padding: 11px 18px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid currentColor; color: #1E7B34; font-size: 0.8125rem; }
 .sentinel-notice.error { color: #1D2521; }
-.sentinel-composer { width: min(820px, calc(100% - 30px)); margin: 16px auto; padding: 18px; display: grid; gap: 12px; border: 1px solid var(--sentinel-accent); background: #FAFAF7; }
+.sentinel-composer { width: min(820px, calc(100% - 2 * clamp(18px, 4vw, 54px))); margin: 16px auto 16px clamp(18px, 4vw, 54px); padding: 18px; display: grid; gap: 12px; border: 1px solid var(--sentinel-accent); background: #FAFAF7; }
 .sentinel-composer > header, .sentinel-composer > footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .sentinel-composer > header strong { display: flex; align-items: center; gap: 8px; color: var(--sentinel-accent); font: 700 0.8125rem var(--m-serif); }
 .sentinel-composer label, .sentinel-review label { display: grid; gap: 6px; color: #1D2521; font: 600 0.8125rem var(--m-sans); }
@@ -16,7 +16,7 @@
 .sentinel-composer input, .sentinel-composer textarea, .sentinel-review textarea { min-width: 0; padding: 9px; border: 1px solid var(--m-line); color: var(--m-cream); background: #FAFAF7; font: 0.8125rem/1.5 var(--m-sans); }
 .sentinel-composer footer { padding-top: 11px; border-top: 1px solid var(--m-line); }
 .sentinel-composer footer span { color: var(--m-muted); font-size: 0.8125rem; }
-.sentinel-inbox { width: min(960px, calc(100% - 30px)); margin: 20px auto; border: 1px solid var(--m-line); background: var(--m-panel); }
+.sentinel-inbox { width: min(960px, calc(100% - 2 * clamp(18px, 4vw, 54px))); margin: 20px auto 20px clamp(18px, 4vw, 54px); border: 1px solid var(--m-line); background: var(--m-panel); }
 .sentinel-inbox > header { padding: 15px 17px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--m-line); }
 .sentinel-inbox > header > div { display: flex; align-items: center; gap: 9px; color: var(--sentinel-accent); }
 .sentinel-inbox > header strong { color: var(--m-cream); font: 700 0.8125rem var(--m-serif); }
@@ -49,6 +49,6 @@
 .sentinel-empty > svg { margin-bottom: 11px; color: var(--sentinel-accent); font-size: 1.4rem; }
 .sentinel-empty strong { color: var(--m-cream); font: 700 .95rem var(--m-serif); }
 .sentinel-empty p { max-width: 48ch; font-size: 0.8125rem; line-height: 1.6; }
-.sentinel-boundary { width: min(960px, calc(100% - 30px)); margin: 0 auto 24px; padding: 12px 14px; border: 1px solid var(--m-line); color: var(--m-muted); font-size: 0.8125rem; line-height: 1.65; }
+.sentinel-boundary { width: min(960px, calc(100% - 2 * clamp(18px, 4vw, 54px))); margin: 0 auto 24px clamp(18px, 4vw, 54px); padding: 12px 14px; border: 1px solid var(--m-line); color: var(--m-muted); font-size: 0.8125rem; line-height: 1.65; }
 @media (max-width: 720px) { .sentinel-heading { align-items: flex-start; flex-direction: column; } .sentinel-form-grid { grid-template-columns: 1fr; } .sentinel-inbox dl { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .sentinel-actions { width: 100%; } .sentinel-actions button { flex: 1; } .sentinel-inbox > header { align-items: flex-start; flex-direction: column; } .sentinel-inbox article > header { flex-direction: column; } .sentinel-review footer { display: grid; grid-template-columns: 1fr; } }

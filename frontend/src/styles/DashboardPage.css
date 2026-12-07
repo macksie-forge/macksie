@@ -113,14 +113,23 @@
 .dash-grid {
   margin-top: 30px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  /* 12-track grid so every row fills: status cards 4-up, list cards 2-up,
+     wide cards full width. No orphan cells at any width. */
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
+  align-items: stretch;
 }
 
 .dash-card {
+  grid-column: span 6;
+  min-width: 0;
   padding: 22px;
   border: 1px solid var(--m-line);
   background: var(--m-panel);
+}
+
+.dash-card.stat {
+  grid-column: span 3;
 }
 
 .dash-card.wide {
@@ -318,18 +327,28 @@
   font-size: 0.8125rem;
 }
 
+@media (max-width: 1100px) {
+  /* status cards go 2x2 */
+  .dash-card.stat {
+    grid-column: span 6;
+  }
+}
+
 @media (max-width: 900px) {
   .dash-header nav {
     display: none;
   }
 
-  .dash-grid {
-    grid-template-columns: 1fr;
-  }
-
   .dash-kv {
     grid-template-columns: 1fr;
     gap: 3px;
+  }
+}
+
+@media (max-width: 760px) {
+  .dash-card,
+  .dash-card.stat {
+    grid-column: 1 / -1;
   }
 }
 
@@ -355,4 +374,34 @@
   .dash-card h2 {
     font-size: 0.8125rem;
   }
+}
+
+/* 4-up status cards are too narrow for a side-by-side label column:
+   stack label over value so addresses and URLs never break mid-word. */
+.dash-card.stat .dash-kv {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.dash-card.stat .dash-kv dt {
+  margin-top: 10px;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.dash-card.stat .dash-kv dt:first-child {
+  margin-top: 0;
+}
+
+.dash-card.stat .dash-kv dd {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .dash-card.stat .dash-kv {
+    grid-template-columns: 110px 1fr;
+    gap: 8px;
+  }
+  .dash-card.stat .dash-kv dt { margin-top: 0; font-size: inherit; letter-spacing: 0; }
 }
