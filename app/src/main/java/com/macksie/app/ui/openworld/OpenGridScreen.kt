@@ -1,5 +1,6 @@
 package com.macksie.app.ui.openworld
 import com.macksie.app.ui.theme.MacksieButton
+import com.macksie.app.ui.theme.GardenPrimaryButton
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -227,6 +228,13 @@ fun OpenGridScreen(
                     (if (keyState == KeyState.TROLL) setOf(PublicRoom.BRIDGE.space, 29, 31) else emptySet()),
             )
 
+            // The way in is never hidden: a plain button, always there.
+            Spacer(Modifier.height(16.dp))
+            GardenPrimaryButton(
+                onClick = onOpenDoor,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Sign in or join") }
+
             val cell = selected
             if (cell != null) {
                 Spacer(Modifier.height(24.dp))
@@ -245,13 +253,12 @@ fun OpenGridScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Asleep. The centre wakes for the member whose house this is — " +
-                                "and the door is how they knock.",
+                            "This is the middle of Macksie. It opens when you sign in. Tap Sign in.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = VioletPale,
                         )
                         Spacer(Modifier.height(16.dp))
-                        MacksieButton(onClick = onOpenDoor) { Text("The door") }
+                        MacksieButton(onClick = onOpenDoor) { Text("Sign in") }
                     }
 
                     cell == 22 -> TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -354,7 +361,7 @@ fun OpenGridScreen(
                             )
                             Spacer(Modifier.height(16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                MacksieButton(onClick = onOpenDoor) { Text("The door") }
+                                MacksieButton(onClick = onOpenDoor) { Text("Sign in") }
                                 MacksieButton(onClick = { atRoom = PublicRoom.BRIDGE }) { Text("∩ The bridge") }
                                 if (cell == 29 && keyState == KeyState.TROLL) {
                                     MacksieButton(onClick = { atMeet = true }) { Text("♡ Meet") }

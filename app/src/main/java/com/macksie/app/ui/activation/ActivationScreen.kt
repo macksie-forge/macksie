@@ -80,7 +80,7 @@ fun ActivationScreen() {
             Text(
                 when (state.step) {
                     ActivationViewModel.Step.SECRET ->
-                        "Type the name you will be known by, then the activation code you were given."
+                        "Type your name and the activation code you were given. Already a member on another device? Use \"Add this phone\" below."
                     ActivationViewModel.Step.PASSWORD ->
                         "Pick a password of twelve characters or more, and type it twice so we know you have it right."
                     ActivationViewModel.Step.EMAIL ->
@@ -173,8 +173,8 @@ private fun SecretStep(
         MacksieTextField(
             value = name,
             onValueChange = { name = it },
-            label = "Name",
-            placeholder = "dame.macksie",
+            label = "Your name",
+            placeholder = "e.g. dame.macksie",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -182,10 +182,16 @@ private fun SecretStep(
         MacksieTextField(
             value = word,
             onValueChange = { word = it },
-            label = "Word",
+            label = "Activation code",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "The code a Macksie member gave you. No code? Ask a member to send you an invite.",
+            style = MaterialTheme.typography.bodySmall,
+            color = VioletPale,
         )
         Spacer(Modifier.height(16.dp))
         // The Granted Bridge (Slice 4): a granted troll carries a
@@ -194,9 +200,15 @@ private fun SecretStep(
         MacksieTextField(
             value = claim,
             onValueChange = onClaimChange,
-            label = "Sealed note — only if the Table granted you one",
+            label = "Sealed note (optional) — only if you were given one",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Most people leave this empty.",
+            style = MaterialTheme.typography.bodySmall,
+            color = VioletPale,
         )
         if (claim.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
@@ -211,7 +223,7 @@ private fun SecretStep(
             onClick = { onSubmit(name, word) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Enter") }
+        ) { Text("Continue") }
     }
 }
 
@@ -223,7 +235,7 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
         MacksieTextField(
             value = secret,
             onValueChange = { secret = it },
-            label = "Secret",
+            label = "Password",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -233,7 +245,7 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
         MacksieTextField(
             value = again,
             onValueChange = { again = it },
-            label = "Again",
+            label = "Type it again",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -250,7 +262,7 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
             onClick = { onSubmit(secret, again) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Set") }
+        ) { Text("Save password") }
     }
 }
 
@@ -277,6 +289,6 @@ private fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
             onClick = { onSubmit(email) },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Begin") }
+        ) { Text("Finish") }
     }
 }

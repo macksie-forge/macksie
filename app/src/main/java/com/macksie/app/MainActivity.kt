@@ -201,7 +201,7 @@ private fun OpenWorldRoot(app: MacksieApp) {
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomCenter)
                     .padding(24.dp),
-            ) { Text("Join with a code") }
+            ) { Text("Already a member? Add this phone") }
         }
         return
     }
