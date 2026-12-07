@@ -903,13 +903,25 @@ function bindShell() {
       if (frame && frame.classList && frame.classList.contains("ward-frame")) {
         // Round 15 — focus has crossed into the room: the shell control that held bp-focused no longer holds focus
         dp0ApplyFocus(null);
+        dp0.fromFrame = true; // Round 16 — the next shell focus is the room handing focus back (see dp0InputFocus)
         if (Date.now() - tabbedAt < 500) frame.setAttribute("data-kbd-focus", "true");
       }
     }, 0);
   });
   window.addEventListener("focus", () => {
     document.querySelectorAll(".ward-frame[data-kbd-focus]").forEach((frame) => frame.removeAttribute("data-kbd-focus"));
+    // Round 16 — a hand-back lands its focusin in the same turn; anything later is not the hand-back
+    setTimeout(() => { dp0.fromFrame = false; }, 0);
   });
+  // Round 16 — a click inside a same-origin room is pointing, not keyboard: it ends the Tab ring.
+  // (The shell cannot see clicks inside a cross-origin frame; the ring there still ends when the shell regains focus.)
+  document.addEventListener("load", (event) => {
+    const frame = event.target;
+    if (!frame || !frame.classList || !frame.classList.contains("ward-frame")) return;
+    try {
+      frame.contentDocument.addEventListener("mousedown", () => frame.removeAttribute("data-kbd-focus"), true);
+    } catch (_) { /* cross-origin room */ }
+  }, true);
 }
 
 function wardManifest(slug) {
@@ -6874,7 +6886,11 @@ function dp0ApplyFocus(item) {
 // Round 14 — mark the control Tab or a mouse press just focused (no-op otherwise:
 // script and timer focus keep their own paths).
 function dp0InputFocus(el) {
-  if (!(dp0.tabbing || dp0.pointing) || !dp0.engine || dp0.quiet || dp0.osk || !el || el === document.body) return;
+  // Round 16 — Shift+Tab out of the room: its key events never reach the shell, so the
+  // shell control focus lands on is marked because the room just handed focus back
+  const handBack = !!dp0.fromFrame && !!el && !(el.classList && el.classList.contains("ward-frame"));
+  if (handBack) dp0.fromFrame = false;
+  if (!(dp0.tabbing || dp0.pointing || handBack) || !dp0.engine || dp0.quiet || dp0.osk || !el || el === document.body) return;
   const hit = dp0Collect(dp0.dialog).find((it) => it.el === el);
   if (!hit) { dp0ApplyFocus(null); return; }
   if (!dp0.engine.focus(hit.id)) dp0ApplyFocus(hit);
