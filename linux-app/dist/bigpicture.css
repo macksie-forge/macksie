@@ -52,7 +52,7 @@
   white-space: nowrap;
 }
 .crown-member small { opacity: 0.75; font-size: 0.78em; }
-.crown-member[data-state="in"] { border-color: #9A7B24; }
+.crown-member[data-state="in"] { border-color: #5E2B97; }
 
 /* THE DECK at ten feet — the launcher rail along the bottom, sized
  * for a television and a thumb on a D-pad. */
@@ -75,7 +75,7 @@
   padding: 0.35em 1em 0.5em; font-size: 13.5px; opacity: 0.8;
   letter-spacing: 0.03em;
 }
-.bp-hint b { color: #9A7B24; font-weight: 700; }
+.bp-hint b { color: #5E2B97; font-weight: 700; }
 
 /* ---------------- on-screen keyboard ---------------- */
 .osk-overlay {

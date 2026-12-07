@@ -42,8 +42,8 @@
   /* state — always paired with plain-language text */
   --green:     var(--ok);
   --green-bg:  rgba(30, 123, 52, 0.08);
-  --amber:     #9A7B24;   /* brass — pending states and tiny marks */
-  --amber-bg:  rgba(154, 123, 36, 0.10);
+  --amber:     #7A52AD;   /* pending states — lavender (brass is for the butterfly/Xu marks only) */
+  --amber-bg:  rgba(94, 43, 151, 0.08);
   --red:       var(--err);
   --red-bg:    rgba(179, 38, 30, 0.07);
   --blue:      #5E2B97;   /* info reads in the accent now */

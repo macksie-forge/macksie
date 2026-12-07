@@ -3188,6 +3188,36 @@ function notificationKindLabel(kind) {
   return NOTIFICATION_KIND_LABELS[key] || NOTIFICATION_UNKNOWN_LABEL;
 }
 
+/** Round 5: the toast title for a notification kind, in plain words
+ *  (never the wire kind). Dotted legacy kinds read by their last part;
+ *  Kin news keeps its alert wording; anything unknown is "Notice". */
+const NOTIFICATION_TOAST_TITLES = {
+  reminder: "Reminder",
+  talk: "New message",
+  room: "Room news",
+  comment: "New comment",
+  mark: "New mark",
+  like: "New like",
+  follow: "New follower",
+  friend_request: "Friend request",
+  friend_accepted: "Friend accepted",
+};
+function notificationToastTitle(kind) {
+  const raw = String(kind || "").toLowerCase();
+  if (raw.includes("kin")) return "Kin alert";
+  const key = raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
+  return NOTIFICATION_TOAST_TITLES[key] || "Notice";
+}
+
+/** Round 5: unread count that fails soft. The inbox's own count wins
+ *  when it is a number; otherwise count the unread entries of the
+ *  /notifications answer, and a non-array answer is 0 unread. */
+function notificationUnreadCount(inbox, notifications) {
+  if (inbox && typeof inbox.unread === "number" && Number.isFinite(inbox.unread)) return inbox.unread;
+  if (!Array.isArray(notifications)) return 0;
+  return notifications.filter((n) => n && !n.read).length;
+}
+
 /** A notification payload read defensively: the wire may carry
  *  an object, a JSON string, a plain string, or nothing at all.
  *  Only a plain object (or a string that parses to one) yields
@@ -3303,7 +3333,7 @@ if (typeof window !== "undefined" && window.MacksieFaces) {
     plannerHabitStones, plannerMonthView, plannerAgendaForDay,
     notificationView, notificationsView,
     NOTIFICATION_KIND_LABELS, NOTIFICATION_UNKNOWN_LABEL,
-    notificationKindLabel, notificationPayloadView, notificationTarget, notificationsDoorLabel,
+    notificationKindLabel, notificationToastTitle, notificationUnreadCount, notificationPayloadView, notificationTarget, notificationsDoorLabel,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -3319,7 +3349,7 @@ if (typeof module !== "undefined" && module.exports) {
     plannerHabitStones, plannerMonthView, plannerAgendaForDay,
     notificationView, notificationsView,
     NOTIFICATION_KIND_LABELS, NOTIFICATION_UNKNOWN_LABEL,
-    notificationKindLabel, notificationPayloadView, notificationTarget, notificationsDoorLabel,
+    notificationKindLabel, notificationToastTitle, notificationUnreadCount, notificationPayloadView, notificationTarget, notificationsDoorLabel,
   });
 }
 

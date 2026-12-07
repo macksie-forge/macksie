@@ -133,6 +133,14 @@ function shouldLoadMore(feed, currentIndex, threshold = 2) {
   );
 }
 
+/* Round 5: may the feed start its own load right now? Never while one is
+ * running, never once loaded, and never while a failure stands: the failed
+ * load's repaint used to restart it, forever (thousands of requests). After
+ * an error only the member's Retry begins another load. */
+function shouldAutoLoadFeed(state) {
+  return Boolean(state) && !state.feedLoaded && !state.feedLoading && !state.feedError;
+}
+
 /* The optimistic Rise toggle: the count moves by one in the
  * direction the toggle will land. `risen` is a Set of video ids. */
 function optimisticRise(feed, risen, videoId) {
@@ -268,7 +276,7 @@ function buildUploadBody({ title, description, durationSeconds, audience, rights
 
 const IVY_API = {
   FEEDS, feedByKey, clipView, parseFeedPage, parseCreatorPage, commentView,
-  parseCursor, isValidCursor, appendPage, shouldLoadMore,
+  parseCursor, isValidCursor, appendPage, shouldLoadMore, shouldAutoLoadFeed,
   optimisticRise, applyLikeResult, noteCommentPosted,
   parseFollows, isFollowing, followProblem,
   HEAD_BYTES, RANGE_HEADER, preloadWindow, prefetchTarget, streamPath, coverPath,

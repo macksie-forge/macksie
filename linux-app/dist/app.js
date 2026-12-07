@@ -2658,7 +2658,8 @@ function ivySetupFeed() {
     document.addEventListener("keydown", ivyFeedKeys);
     ivyState.keysBound = true;
   }
-  if (!ivyState.feedLoaded && !ivyState.feedLoading) ivyLoadFeed(true);
+  // A failed load stands as the Retry state; its own repaint must not restart it.
+  if (ivyLogic()?.shouldAutoLoadFeed(ivyState)) ivyLoadFeed(true);
   const feedEl = document.getElementById("ivy-feed");
   if (!feedEl) return;
   if (ivyState.observer) ivyState.observer.disconnect();
@@ -4369,16 +4370,14 @@ async function sendComMessage() {
  * ------------------------------------------------------------------ */
 
 function checkNotifications() {
-  if (!state.notifications) return;
+  if (!Array.isArray(state.notifications)) return;
   for (const n of state.notifications) {
-    if (n.read) continue;
+    if (!n || n.read) continue;
     if (state.seenNotificationIds.has(n.id)) continue;
     state.seenNotificationIds.add(n.id);
-    if (n.kind && n.kind.toLowerCase().includes("kin")) {
-      toast("Kin alert", n.summary || n.kind, "bad");
-    } else {
-      toast("Macksie", n.summary || n.kind, "");
-    }
+    // Plain words for the title, never the wire kind (round 5).
+    const title = FacesLib.notificationToastTitle(n.kind);
+    toast(title, n.summary || title, title === "Kin alert" ? "bad" : "");
   }
   // keep the set bounded
   while (state.seenNotificationIds.size > 200) {
@@ -6067,8 +6066,7 @@ let inboxState = {
 };
 
 function inboxUnreadCount() {
-  if (inboxState.inbox) return inboxState.inbox.unread;
-  return (state.notifications || []).filter((n) => !n.read).length;
+  return FacesLib.notificationUnreadCount(inboxState.inbox, state.notifications);
 }
 
 function inboxRepaint() {
