@@ -1,4 +1,5 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -287,11 +288,7 @@ fun FilesScreen(
                                 ) { Text("Take a version") }
                                 if (versions.isEmpty()) {
                                     Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "No versions of this file are kept yet.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = VioletPale,
-                                    )
+                                    MacksieEmptyState(sentence = "No versions of this file are kept yet.", compact = true)
                                 }
                                 versions.forEach { version ->
                                     Spacer(Modifier.height(12.dp))
@@ -371,11 +368,7 @@ fun FilesScreen(
                     ) {
                         if (entries.isEmpty()) {
                             item {
-                                Text(
-                                    "This folder stands empty.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = VioletPale,
-                                )
+                                MacksieEmptyState(sentence = "This folder stands empty.", compact = true)
                             }
                         }
                         items(entries, key = { it.path }) { entry ->

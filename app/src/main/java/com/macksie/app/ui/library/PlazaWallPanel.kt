@@ -25,6 +25,7 @@ import com.macksie.app.library.LibraryRepository
 import com.macksie.app.library.PlazaEntry
 import com.macksie.app.library.PlazaWall
 import com.macksie.app.library.PlazaWords
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.TabletPanel
@@ -77,10 +78,9 @@ fun PlazaWallPanel(
                 style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
-            standing != null && standing.items.isEmpty() -> Text(
-                PlazaWords.EMPTY_WORDS,
-                style = MaterialTheme.typography.bodyMedium,
-                color = VioletPale,
+            standing != null && standing.items.isEmpty() -> MacksieEmptyState(
+                sentence = PlazaWords.EMPTY_WORDS,
+                compact = true,
             )
             standing != null -> standing.items.forEach { entry ->
                 PlazaWallEntry(libraryRepository = libraryRepository, entry = entry, threadCommentsRepository = threadCommentsRepository)

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.rooms
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -274,10 +275,8 @@ private fun RoomsListFace(vm: RoomsViewModel) {
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )
-        rooms.isEmpty() -> Text(
-            "No room stands open. A board's host may open the room beside their board below.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = VioletPale,
+        rooms.isEmpty() -> MacksieEmptyState(
+            sentence = "No room stands open. A board's host may open the room beside their board below.",
         )
         else -> rooms.forEach { room ->
             TabletPanel(modifier = Modifier.fillMaxWidth()) {
@@ -329,10 +328,9 @@ private fun RoomsListFace(vm: RoomsViewModel) {
     )
     Spacer(Modifier.height(8.dp))
     if (vm.myBoards.isEmpty()) {
-        Text(
-            "No board stands in your name yet. Your gifts at the door found your boards.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = VioletPale,
+        MacksieEmptyState(
+            sentence = "No board stands in your name yet. Your gifts at the door found your boards.",
+            compact = true,
         )
     } else {
         var chosen by remember { mutableStateOf<String?>(null) }
@@ -441,10 +439,9 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
     // ---- the kept stretch ----
     val messages = room.messages ?: emptyList()
     if (messages.isEmpty()) {
-        Text(
-            "Nothing has been said yet. The first line is yours, once you stand here.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = VioletPale,
+        MacksieEmptyState(
+            sentence = "Nothing has been said yet. The first line is yours, once you stand here.",
+            compact = true,
         )
     } else {
         messages.forEach { message ->

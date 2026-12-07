@@ -1,4 +1,5 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -182,16 +183,8 @@ fun PodcastRoom(
         }
         if (shelfRead && shelf.isEmpty()) {
             item {
-                Text(
-                    "· · ·",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = GoldPale,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "No voices shelved yet. Shelve a feed by its address, or carry a shelf in as a file.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = VioletPale,
+                MacksieEmptyState(
+                    sentence = "No voices shelved yet. Shelve a feed by its address, or carry a shelf in as a file.",
                 )
             }
         }

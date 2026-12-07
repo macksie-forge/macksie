@@ -1,4 +1,8 @@
 package com.macksie.app.ui.play
+import com.macksie.app.ui.theme.macksieTile
+import com.macksie.app.ui.theme.Space
+import com.macksie.app.ui.theme.RoomKit
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextButton
 
 import android.graphics.Bitmap
@@ -365,21 +369,12 @@ private fun ShelvesGrid(
 ) {
     when {
         systems == null -> Text("Opening the shelves…", color = TextSecondary, fontSize = 14.sp)
-        systems.isEmpty() -> Column {
-            Text(
-                "No shelves stand on this desk yet.",
-                color = TextPrimary,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "This desk keeps no game library the Arcade can read — " +
-                    "or its games live somewhere the librarian has not been told of. " +
-                    "Add a game with ⤒ ADD and its shelf will be raised.",
-                color = TextSecondary,
-                fontSize = 13.sp,
-            )
-        }
+        systems.isEmpty() -> MacksieEmptyState(
+            sentence = "No shelves stand on this desk yet.",
+            detail = "This desk keeps no game library the Arcade can read — " +
+                "or its games live somewhere the librarian has not been told of. " +
+                "Add a game with ⤒ ADD and its shelf will be raised.",
+        )
 
         else -> LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -389,13 +384,23 @@ private fun ShelvesGrid(
         ) {
             items(systems, key = { it.system }) { system ->
                 val allDim = system.ready == 0 && system.total > 0
+                // Round 2: the shelf tile is the room tile (one radius,
+                // one hairline, the surface); a shelf with nothing
+                // playable stays the flat, dim ground it always was.
                 Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (allDim) Ink else SurfaceTone)
-                        .border(1.dp, LineTone, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(RoomKit.TILE_RADIUS_DP.dp))
+                        .then(
+                            if (allDim) {
+                                Modifier
+                                    .background(Ink)
+                                    .border(1.dp, LineTone, RoundedCornerShape(RoomKit.TILE_RADIUS_DP.dp))
+                            } else {
+                                Modifier.macksieTile()
+                            },
+                        )
                         .clickable { onOpen(system) }
-                        .padding(14.dp),
+                        .padding(Space.s4),
                 ) {
                     Text(
                         text = system.name.ifBlank { system.system },
@@ -428,7 +433,7 @@ private fun ShelfGrid(
     onOpen: (PlayEntry) -> Unit,
 ) {
     if (entries.isEmpty()) {
-        Text("This shelf stands empty.", color = TextSecondary, fontSize = 14.sp)
+        MacksieEmptyState(sentence = "This shelf stands empty.", compact = true)
         return
     }
     LazyVerticalGrid(
@@ -625,11 +630,10 @@ private fun TrayList(
     onTakeBack: (TrayItem) -> Unit,
 ) {
     if (items.isEmpty()) {
-        Text(
-            "Nothing waits in the tray. A game that cannot be shelved " +
+        MacksieEmptyState(
+            sentence = "Nothing waits in the tray. A game that cannot be shelved " +
                 "by its name alone waits here until you name its shelf.",
-            color = TextSecondary,
-            fontSize = 13.sp,
+            compact = true,
         )
         return
     }

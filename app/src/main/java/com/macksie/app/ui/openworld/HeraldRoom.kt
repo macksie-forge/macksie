@@ -1,4 +1,5 @@
 package com.macksie.app.ui.openworld
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -171,11 +172,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
             if (read == null || read.stories.isEmpty()) {
                 if (read == null || read.failures.isEmpty()) {
                     item {
-                        Text(
-                            "No stories stand on this shelf yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = VioletPale,
-                        )
+                        MacksieEmptyState(sentence = "No stories stand on this shelf yet.", compact = true)
                     }
                 }
             } else {
@@ -256,11 +253,7 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
         }
         if (shelf.isEmpty()) {
             item {
-                Text(
-                    "Your shelf stands empty.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = VioletPale,
-                )
+                MacksieEmptyState(sentence = "Your shelf stands empty.", compact = true)
             }
         } else {
             items(shelf, key = { it.url }) { feed ->

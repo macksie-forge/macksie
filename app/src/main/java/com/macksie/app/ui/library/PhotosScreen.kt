@@ -1,4 +1,5 @@
 package com.macksie.app.ui.library
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -252,11 +253,10 @@ fun PhotosScreen(
                     }
                     if (albums.isEmpty()) {
                         item {
-                            Text(
-                                "No albums yet. An album is a gathering you make by hand — " +
+                            MacksieEmptyState(
+                                sentence = "No albums yet. An album is a gathering you make by hand — " +
                                     "open a picture from the wall and stand it in one.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = VioletPale,
+                                compact = true,
                             )
                         }
                     }
@@ -353,11 +353,7 @@ private fun PhotoGrid(
     onPick: (LibraryEntry) -> Unit,
 ) {
     if (entries.isEmpty()) {
-        Text(
-            "No pictures yet. Tap Add a picture to bring in your first one.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = VioletPale,
-        )
+        MacksieEmptyState(sentence = "No pictures yet. Tap Add a picture to bring in your first one.")
         return
     }
     LazyVerticalGrid(

@@ -1,4 +1,5 @@
 package com.macksie.app.ui.ivy
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -203,14 +204,12 @@ fun IvyFeedScreen(
                 Spacer(Modifier.height(12.dp))
                 MacksieButton(onClick = { attempt++ }) { Text("↻ Try again") }
             }
-            items.isEmpty() -> Text(
-                if (kind == IvyFeedKind.FOLLOWING) {
+            items.isEmpty() -> MacksieEmptyState(
+                sentence = if (kind == IvyFeedKind.FOLLOWING) {
                     "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
                 } else {
                     "Nothing climbs the Ivy yet. Add the first clip."
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                color = VioletPale,
             )
             else -> IvyPager(
                 repository = repository,
@@ -463,9 +462,9 @@ private fun IvyCommentsPanel(
             when {
                 error != null -> Text(error!!, color = VioletPale)
                 comments == null -> Text("On the road…", color = VioletPale)
-                comments!!.isEmpty() -> Text(
-                    "No words yet. Speak the first one.",
-                    color = VioletPale,
+                comments!!.isEmpty() -> MacksieEmptyState(
+                    sentence = "No words yet. Speak the first one.",
+                    compact = true,
                 )
                 else -> LazyColumn(modifier = Modifier.height(240.dp)) {
                     items(comments!!, key = { it.commentId }) { comment ->

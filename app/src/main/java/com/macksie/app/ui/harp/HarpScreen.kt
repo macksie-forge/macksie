@@ -1,4 +1,5 @@
 package com.macksie.app.ui.harp
+import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -517,9 +518,9 @@ fun HarpScreen(
             } else {
                 val ownEpisodes = createdEpisodes[show.showId] ?: emptyList()
                 if (ownEpisodes.isEmpty()) {
-                    Text(
-                        "No episodes stand in this show yet. Add the first one below.",
-                        style = MaterialTheme.typography.bodySmall,
+                    MacksieEmptyState(
+                        sentence = "No episodes stand in this show yet. Add the first one below.",
+                        compact = true,
                     )
                 }
                 ownEpisodes.forEach { episode ->
@@ -656,9 +657,8 @@ fun HarpScreen(
         Spacer(Modifier.height(16.dp))
         Text("Your music library", style = MaterialTheme.typography.labelMedium, color = GoldPale)
         if (tracks.isEmpty()) {
-            Text(
-                "No tracks stand in this Core's Harp yet. Add one from an audio file in your Vault on the desktop, then return here.",
-                style = MaterialTheme.typography.bodyMedium,
+            MacksieEmptyState(
+                sentence = "No tracks stand in this Core's Harp yet. Add one from an audio file in your Vault on the desktop, then return here.",
             )
         }
         tracks.forEach { track ->
