@@ -101,7 +101,7 @@ export default function ChroniclePage() {
         <footer><span>Private · signed by this Core · stored locally</span><button className="chronicle-primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save memory"}</button></footer>
       </form>}
       <main className="chronicle-timeline">
-        <header><div><FiBookOpen /><span>PERSONAL TIMELINE</span></div><small>{events?.length ?? "…"} records · newest first</small></header>
+        <header><div><FiBookOpen /><span>PERSONAL TIMELINE</span></div><small>{events?.length ?? "Unknown"} records · newest first</small></header>
         {events?.length ? <ol>{events.map((item) => <li key={item.event_id}><div className="chronicle-marker" /><article>
           <header><div><span className="chronicle-type">{item.event_type}</span><time dateTime={isoDate(item.occurred_at_unix)}>{eventDate(item.occurred_at_unix)}</time></div><button type="button" disabled={busy} onClick={() => deleteEvent(item)} aria-label={`Delete ${item.title}`} title="Delete this memory"><FiTrash2 /></button></header>
           <h2>{item.title}</h2>{item.description && <p>{item.description}</p>}
