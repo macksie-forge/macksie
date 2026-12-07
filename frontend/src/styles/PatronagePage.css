@@ -66,3 +66,7 @@
 .patronage-updates strong { font-size: 0.9375rem; }
 .patronage-updates p { margin: var(--m-s1) 0; color: var(--m-ink); font-size: 0.875rem; }
 .patronage-updates small { color: var(--m-muted); font-size: 0.8125rem; }
+
+/* round 19: phone width — a placeholder never ends mid-letter. The update textarea is tall enough for its wrapped placeholder; the one-line input ends with an ellipsis. */
+.patronage-page input { text-overflow: ellipsis; }
+@media (max-width: 600px) { .patronage-update-form textarea { min-height: 7.5rem; } }

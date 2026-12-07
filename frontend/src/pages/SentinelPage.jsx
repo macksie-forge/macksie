@@ -86,7 +86,7 @@ export default function SentinelPage() {
         <footer><span>This report is private to this Core’s owner.</span><button type="submit" className="sentinel-primary" disabled={busy}>{busy ? "Saving…" : "Save report"}</button></footer>
       </form>}
       <main className="sentinel-inbox">
-        <header><div><FiShield /><strong>Local review queue</strong><span>{openCount} open</span></div><small>{items?.length ?? "…"} total · newest first</small></header>
+        <header><div><FiShield /><strong>Local review queue</strong><span>{openCount} open</span></div><small>{items?.length ?? "Unknown"} total · newest first</small></header>
         {items?.length ? items.map(({ report, decision }) => { const closed = decision && decision.disposition !== "needs_follow_up"; return <article key={report.report_id} className={closed ? "resolved" : "open"}>
           <header><div><span className={`sentinel-state ${decision ? `state-${decision.disposition}` : "state-open"}`}>{decision?.disposition?.replaceAll("_", " ") || "OPEN"}</span><strong>{report.reason}</strong></div><time>{when(report.received_at_unix)}</time></header>
           <dl><div><dt>Target</dt><dd>{report.target_identity}</dd></div><div><dt>Reporter</dt><dd>{report.reporter_identity}</dd></div><div><dt>Source</dt><dd>{report.source}{report.source_reference ? ` · ${report.source_reference}` : ""}</dd></div></dl>
