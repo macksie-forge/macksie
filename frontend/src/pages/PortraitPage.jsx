@@ -18,6 +18,13 @@ const AUDIENCE_LABELS = {
   private: "Only me",
 };
 
+function formatCopied(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} bytes`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function PortraitPanel({ icon: Icon, title, meta, children, className = "" }) {
   return (
     <section className={`portrait-panel ${className}`.trim()}>
@@ -153,7 +160,7 @@ function BackupPanel() {
           <ul className="portrait-state-list">
             <li><span>Last run</span><b>{words.last.replace("Last backup: ", "")}</b></li>
             <li><span>Next run</span><b>{words.next.replace("Next backup: ", "")}</b></li>
-            <li><span>Copied today</span><b>{status.bytes_copied_today ?? 0} bytes</b></li>
+            <li><span>Copied today</span><b>{formatCopied(status.bytes_copied_today)}</b></li>
             <li><span>Held copy</span><b>{status.holder_copy_current ? "Current" : status.last_run_at ? "Still catching up" : "None yet"}</b></li>
           </ul>
           <p>{words.last}. {words.next}.</p>

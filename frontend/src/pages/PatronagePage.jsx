@@ -47,24 +47,36 @@ export default function PatronagePage() {
     } catch (error) { setNotice(error.message); }
   }
   const field = (key) => ({ value: draft[key], onChange: event => setDraft(current => ({ ...current, [key]: event.target.value })) });
+  const STATUS_WORDS = { draft: "Draft", open: "Open", paused: "Paused", closed: "Closed" };
+  const act = (campaign, status) => mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/status`, { status });
   return <MacksieShell activeWard="patronage" title="Patronage" identity={manor.data.identity} online={manor.data.health?.status === "ok"} onRefresh={() => { manor.refresh(); refresh(); }}>
-    <main className="patronage-page"><header><span>PEOPLE SUPPORT PEOPLE</span><h1>Patronage</h1><p>Plan a campaign, publish its terms to your LAN, and keep supporters updated. Payments are not connected; no funds are collected.</p><button onClick={exportCampaigns}>Export campaigns</button><button onClick={refresh}>Refresh</button></header>
-    {notice && <p role="alert">{notice}</p>}
-    <section><h2>{editing ? "Edit draft" : "New campaign"}</h2><form onSubmit={save}>
-      <label>Title<input {...field("title")} required maxLength={256}/></label>
-      <label>What are you building?<textarea {...field("description")} required maxLength={65536}/></label>
-      <label>Goal in sats (optional, informational)<input {...field("goal_sats")} type="number" min="1" step="1"/></label>
-      <label>Closes at (optional, your local time)<input {...field("closes_at")} type="datetime-local"/></label>
+    <main className="patronage-page">
+    <header className="patronage-heading"><div><span>PEOPLE SUPPORT PEOPLE</span><h1>Patronage</h1><p>Plan a campaign, publish its terms to your network, and keep supporters updated. Payments are not connected; no funds are collected.</p></div>
+      <div className="patronage-actions"><button type="button" className="secondary" onClick={exportCampaigns}>Export campaigns</button><button type="button" className="secondary" onClick={refresh}>Refresh</button></div></header>
+    {notice && <p className="patronage-notice" role="alert">{notice}</p>}
+    <div className="patronage-layout">
+    <section className="patronage-card patronage-editor"><header className="patronage-card-head"><h2>{editing ? "Edit draft" : "New campaign"}</h2><small>Saved privately until you publish</small></header><form onSubmit={save}>
+      <label>Title<input {...field("title")} required maxLength={256} placeholder="A short name for the campaign"/></label>
+      <label>What are you building?<textarea {...field("description")} required maxLength={65536} placeholder="Say what it is, who it is for and what the money would do"/></label>
+      <div className="patronage-row">
+        <label>Goal in sats (optional)<input {...field("goal_sats")} type="number" min="1" step="1" placeholder="For example 500000"/><small>Informational only. No payments are taken.</small></label>
+        <label>Closes at (optional)<input {...field("closes_at")} type="datetime-local"/><small>Your local time.</small></label>
+      </div>
       <label>Refund and support terms<textarea {...field("refund_terms")} required maxLength={8192}/></label>
-      <button disabled={busy}>{busy ? "Saving…" : "Save private draft"}</button>{editing && <button type="button" onClick={() => { setEditing(null); setDraft(EMPTY); }}>Cancel editing</button>}
+      <div className="patronage-form-actions"><button disabled={busy}>{busy ? "Saving…" : "Save private draft"}</button>{editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setDraft(EMPTY); }}>Cancel editing</button>}</div>
     </form></section>
-    <section><h2>Your campaigns</h2>{campaigns === null ? <p>Campaigns have not loaded. Use Refresh to retry.</p> : campaigns.length === 0 ? <XuEmpty className="xu-empty--compact" text="No campaigns yet. Start with a private draft." /> : campaigns.map(campaign => <article key={campaign.campaign_id}>
-      <small>{campaign.status.toUpperCase()} · revision {campaign.revision}{campaign.closes_at_unix && campaign.closes_at_unix <= Date.now() / 1000 ? " · DEADLINE PASSED" : ""}</small><h3>{campaign.title}</h3><p>{campaign.description}</p><p>{campaign.goal_sats ? `Goal: ${campaign.goal_sats.toLocaleString()} sats · no payments collected` : "No goal set"}</p><p>{campaign.refund_terms}</p>
-      {campaign.status === "draft" && <button disabled={busy} onClick={() => edit(campaign)}>Edit draft</button>}
-      {(campaign.status === "draft" || campaign.status === "paused") && <button disabled={busy} onClick={() => mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/status`, { status: "open" })}>Publish to LAN</button>}
-      {campaign.status === "open" && <button disabled={busy} onClick={() => mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/status`, { status: "paused" })}>Pause publication</button>}
-      {["open", "paused"].includes(campaign.status) && <><button disabled={busy} onClick={() => { if (window.confirm("Close this campaign permanently?")) mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/status`, { status: "closed" }); }}>Close campaign</button><form onSubmit={async event => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); if (await mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/updates`, { title: data.get("title"), body: data.get("body") })) form.reset(); }}><label>Update title<input name="title" required maxLength={256}/></label><label>Campaign update<textarea name="body" required maxLength={32768}/></label><button disabled={busy}>Post signed update</button></form></>}
-      {campaign.updates.map(update => <div key={update.update_id}><h4>{update.title}</h4><p>{update.body}</p><small>{new Date(update.created_at_unix * 1000).toLocaleString()}</small></div>)}
-    </article>)}</section></main>
+    <section className="patronage-card patronage-campaigns"><header className="patronage-card-head"><h2>Your campaigns</h2><small>{campaigns ? `${campaigns.length} in total` : ""}</small></header>{campaigns === null ? <p className="patronage-quiet">Campaigns have not loaded. Use Refresh to retry.</p> : campaigns.length === 0 ? <XuEmpty className="xu-empty--compact" title="No campaigns yet" text="Start with a private draft. Nothing is published until you choose." /> : campaigns.map(campaign => <article key={campaign.campaign_id} className={`patronage-campaign status-${campaign.status}`}>
+      <div className="patronage-meta"><span className={`patronage-status status-${campaign.status}`}>{STATUS_WORDS[campaign.status] || campaign.status}</span><small>Revision {campaign.revision}</small>{campaign.closes_at_unix && campaign.closes_at_unix <= Date.now() / 1000 ? <span className="patronage-status status-passed">Deadline passed</span> : null}</div>
+      <h3>{campaign.title}</h3><p className="patronage-description">{campaign.description}</p>
+      <p className="patronage-goal">{campaign.goal_sats ? <><strong>{campaign.goal_sats.toLocaleString()} sats</strong> goal · no payments collected</> : "No goal set"}</p><p className="patronage-terms"><b>Terms</b>{campaign.refund_terms}</p>
+      <div className="patronage-card-actions">
+      {campaign.status === "draft" && <button className="secondary" disabled={busy} onClick={() => edit(campaign)}>Edit draft</button>}
+      {(campaign.status === "draft" || campaign.status === "paused") && <button disabled={busy} onClick={() => act(campaign, "open")}>Publish to your network</button>}
+      {campaign.status === "open" && <button className="secondary" disabled={busy} onClick={() => act(campaign, "paused")}>Pause publishing</button>}
+      {["open", "paused"].includes(campaign.status) && <button className="secondary patronage-danger" disabled={busy} onClick={() => { if (window.confirm("Close this campaign permanently?")) act(campaign, "closed"); }}>Close campaign</button>}
+      </div>
+      {["open", "paused"].includes(campaign.status) && <form className="patronage-update-form" onSubmit={async event => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); if (await mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/updates`, { title: data.get("title"), body: data.get("body") })) form.reset(); }}><label>Update title<input name="title" required maxLength={256}/></label><label>Campaign update<textarea name="body" required maxLength={32768}/></label><button className="secondary" disabled={busy}>Post update</button></form>}
+      {campaign.updates.length > 0 && <div className="patronage-updates"><h4>Updates</h4>{campaign.updates.map(update => <div key={update.update_id}><strong>{update.title}</strong><p>{update.body}</p><small>{new Date(update.created_at_unix * 1000).toLocaleString()} · signed</small></div>)}</div>}
+    </article>)}</section></div></main>
   </MacksieShell>;
 }
