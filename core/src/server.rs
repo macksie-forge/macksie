@@ -116,6 +116,14 @@ pub(crate) struct AppState {
     /// topics and posts now carry that name too. The node
     /// identity itself when the setting is unset.
     pub(crate) plaza_publisher_identity: String,
+    /// The identity of the member this node serves (run #22):
+    /// `backup_member_name` resolved the same way. The Plaza
+    /// speaking roads may sign as this member as well as the
+    /// Plaza publisher — the founder's ruling that the node's
+    /// own person (on the desks, maxwell) posts on the Plaza in
+    /// his own name too. The node identity itself when the
+    /// setting is unset.
+    pub(crate) served_member_identity: String,
     pub(crate) ivy: crate::ivy::IvyStore,
     pub(crate) forge: crate::forge::ForgeStore,
     pub(crate) pic_albums: PrivateAlbumStore,
@@ -731,10 +739,15 @@ pub async fn bind(
         config.plaza_member_name.as_deref(),
         &identity.identity,
     );
+    let served_member_identity = crate::config::publisher_identity_for(
+        config.backup_member_name.as_deref(),
+        &identity.identity,
+    );
     let state = Arc::new(AppState {
         identity,
         shelf_publisher_identity,
         plaza_publisher_identity,
+        served_member_identity,
         device,
         device_keys,
         identity_signer,
@@ -2099,6 +2112,7 @@ mod tests {
         Arc::new(AppState {
             shelf_publisher_identity: identity.to_string(),
             plaza_publisher_identity: identity.to_string(),
+            served_member_identity: identity.to_string(),
             identity: test_identity,
             device: test_device,
             device_keys: test_keys,
