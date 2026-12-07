@@ -210,10 +210,10 @@ export default function PortraitPage() {
     <MacksieShell activeWard="portrait" className="portrait-page" identity={data.identity} nodeName={data.identity?.node_name || data.device?.device_name} online={online} peerCount={Array.isArray(data.mesh) ? data.mesh.length : 0} onRefresh={refresh} title="Portrait">
       <div className="portrait-banner">
         <div className="portrait-banner-grid" />
-        <div className="portrait-avatar" aria-label={`${profile.displayName || "Maxwell"} profile mark`}><span>{(profile.displayName || "M").slice(0, 1).toUpperCase()}</span><button type="button" disabled title="Photo upload is in development" aria-label="Profile photo upload is in development"><FiCamera /></button></div>
+        <div className="portrait-avatar" aria-label={`${profile.displayName || "Your"} profile mark`}><span>{(profile.displayName || "M").slice(0, 1).toUpperCase()}</span><button type="button" disabled title="Photo upload is in development" aria-label="Profile photo upload is in development"><FiCamera /></button></div>
         <div className="portrait-intro">
           <small>PORTRAIT · {AUDIENCE_LABELS[profile.audience]}</small>
-          <h1>{profile.displayName || data.identity?.display_name || "Maxwell"}</h1>
+          <h1>{profile.displayName || data.identity?.display_name || "Your profile"}</h1>
           <p>{profile.headline || "This Portrait is ready for its owner’s words."}</p>
           <span>{data.identity?.identity || "Identity unavailable"}</span>
         </div>
