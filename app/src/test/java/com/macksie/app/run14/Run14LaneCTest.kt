@@ -186,9 +186,9 @@ class Run14LaneCTest {
         val theme = read("ui/theme/Theme.kt")
         for (token in listOf(
             "0xFFFAFAF7", "0xFF1D2521", "0xFF5C6862", "0xFFD8DED9",
-            "0xFFC6CFC8", "0xFF0F6657", "0xFF9A7B24", "0xFFB3261E",
+            "0xFFC6CFC8", "0xFF5E2B97", "0xFF9A7B24", "0xFFB3261E",
             "0xFF1E7B34", "0xFF0F1412", "0xFF171E1A", "0xFFE9EDEA",
-            "0xFF9AA79E", "0xFF2A332D", "0xFF3FA48F", "0xFF8A958D",
+            "0xFF9AA79E", "0xFF2A332D", "0xFFA98BE0", "0xFF8A958D",
         )) {
             assertTrue("theme is missing token $token", theme.contains(token))
         }

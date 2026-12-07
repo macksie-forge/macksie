@@ -593,8 +593,9 @@ internal fun DrawScope.drawCentreSigil(
  * draws — scaled into the centre's geometry by
  * [ButterflyCentreSpec]. His wing-gradient ellipses (the symbol's
  * own wings, in the Garden's stops the anchor spec pins) stand as
- * the centre's inner field; on them, the deep-iris body with its
- * cream eyes and smile, rose cheeks, and iris-tipped antennae.
+ * the centre's inner field; on them, the ink body with its
+ * white eyes, pupils and glints, brass cheeks, a smile, and brass-tipped
+ * antennae (all mirrored from the desktop symbol, 2026-12-06).
  * He is drawn under the sigil's own [alpha], so a dimmed centre
  * or the ceremony's fade takes him with the rest of the mark.
  */
@@ -621,15 +622,40 @@ internal fun DrawScope.drawCentreXu(
     ButterflyCentreSpec.WING_ELLIPSES.forEach { wing ->
         val wingCentre = pt(wing.cx to wing.cy)
         rotate(degrees = wing.tiltDegrees, pivot = wingCentre) {
+            val topLeft = Offset(
+                wingCentre.x - wing.rx * scale,
+                wingCentre.y - wing.ry * scale,
+            )
+            val wingSize = Size(2f * wing.rx * scale, 2f * wing.ry * scale)
+            drawOval(brush = wingBrush, topLeft = topLeft, size = wingSize)
+            // The darker rim (the desktop symbol's wing stroke).
             drawOval(
-                brush = wingBrush,
-                topLeft = Offset(
-                    wingCentre.x - wing.rx * scale,
-                    wingCentre.y - wing.ry * scale,
-                ),
-                size = Size(2f * wing.rx * scale, 2f * wing.ry * scale),
+                color = Color(ButterflyAnchorSpec.WING_RIM_COLOR).copy(alpha = alpha),
+                topLeft = topLeft,
+                size = wingSize,
+                style = Stroke(width = ButterflyAnchorSpec.WING_RIM_STROKE * scale),
             )
         }
+    }
+    // The pale inner patch on each wing, and the bright dot on the
+    // upper wings — the desktop symbol's .xu-patch and .xu-dot.
+    ButterflyAnchorSpec.PATCH_ELLIPSES.forEach { patch ->
+        val patchCentre = pt(patch[0] to patch[1])
+        rotate(degrees = patch[4], pivot = patchCentre) {
+            drawOval(
+                color = Color(ButterflyAnchorSpec.PATCH_COLOR)
+                    .copy(alpha = ButterflyAnchorSpec.PATCH_ALPHA * alpha),
+                topLeft = Offset(patchCentre.x - patch[2] * scale, patchCentre.y - patch[3] * scale),
+                size = Size(2f * patch[2] * scale, 2f * patch[3] * scale),
+            )
+        }
+    }
+    ButterflyAnchorSpec.WING_DOTS.forEach { dot ->
+        drawCircle(
+            color = Color(0xFFFFFFFF).copy(alpha = ButterflyAnchorSpec.WING_DOT_ALPHA * alpha),
+            radius = ButterflyAnchorSpec.WING_DOT_RADIUS * scale,
+            center = pt(dot),
+        )
     }
 
     val bodyColor = Color(ButterflyAnchorSpec.BODY_COLOR).copy(alpha = alpha)
@@ -674,6 +700,20 @@ internal fun DrawScope.drawCentreXu(
             color = Color(ButterflyAnchorSpec.EYE_COLOR).copy(alpha = alpha),
             radius = ButterflyAnchorSpec.EYE_RADIUS * scale,
             center = pt(eye),
+        )
+    }
+    ButterflyAnchorSpec.PUPIL_CENTRES.forEach { pupil ->
+        drawCircle(
+            color = bodyColor,
+            radius = ButterflyAnchorSpec.PUPIL_RADIUS * scale,
+            center = pt(pupil),
+        )
+    }
+    ButterflyAnchorSpec.GLINT_CENTRES.forEach { glint ->
+        drawCircle(
+            color = Color(ButterflyAnchorSpec.EYE_COLOR).copy(alpha = alpha),
+            radius = ButterflyAnchorSpec.GLINT_RADIUS * scale,
+            center = pt(glint),
         )
     }
     ButterflyAnchorSpec.CHEEK_CENTRES.forEach { cheek ->

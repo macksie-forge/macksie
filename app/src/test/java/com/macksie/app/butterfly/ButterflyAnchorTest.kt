@@ -22,7 +22,7 @@ class ButterflyAnchorTest {
             ButterflyAnchorSpec.WING_STOPS.map { it.first },
         )
         assertEquals(
-            listOf(0xFF8FD0FF, 0xFFB79CFF, 0xFFF2A7C3, 0xFFFFC98A),
+            listOf(0xFF9A7B24, 0xFF9A7B24, 0xFF9A7B24, 0xFF9A7B24),
             ButterflyAnchorSpec.WING_STOPS.map { it.second },
         )
     }
@@ -37,25 +37,25 @@ class ButterflyAnchorTest {
     @Test
     fun xuWearsHisCanonicalFace() {
         // The desktop shell's #xu-symbol, number for number:
-        // deep-iris body, cream eyes, rose cheeks, iris tips.
-        assertEquals(0xFF4A3F75, ButterflyAnchorSpec.BODY_COLOR)
-        assertEquals(0xFFFFF6E5, ButterflyAnchorSpec.EYE_COLOR)
-        assertEquals(0xFFF2A7C3, ButterflyAnchorSpec.CHEEK_COLOR)
-        assertEquals(0xFFB79CFF, ButterflyAnchorSpec.ANTENNA_TIP_COLOR)
+        // ink body, white eyes, brass cheeks and tips (visual pass 2026-12-06).
+        assertEquals(0xFF1D2521, ButterflyAnchorSpec.BODY_COLOR)
+        assertEquals(0xFFFFFFFF, ButterflyAnchorSpec.EYE_COLOR)
+        assertEquals(0xFF9A7B24, ButterflyAnchorSpec.CHEEK_COLOR)
+        assertEquals(0xFF9A7B24, ButterflyAnchorSpec.ANTENNA_TIP_COLOR)
         assertEquals(50f to 55f, ButterflyAnchorSpec.BODY_CENTRE)
         assertEquals(10.5f, ButterflyAnchorSpec.BODY_RX)
         assertEquals(20f, ButterflyAnchorSpec.BODY_RY)
-        assertEquals(listOf(46f to 49f, 54f to 49f), ButterflyAnchorSpec.EYE_CENTRES)
-        assertEquals(2.1f, ButterflyAnchorSpec.EYE_RADIUS)
-        assertEquals(listOf(41.8f to 53.5f, 58.2f to 53.5f), ButterflyAnchorSpec.CHEEK_CENTRES)
-        assertEquals(1.9f, ButterflyAnchorSpec.CHEEK_RADIUS)
+        assertEquals(listOf(45.5f to 49f, 54.5f to 49f), ButterflyAnchorSpec.EYE_CENTRES)
+        assertEquals(3.2f, ButterflyAnchorSpec.EYE_RADIUS)
+        assertEquals(listOf(41.8f to 54.5f, 58.2f to 54.5f), ButterflyAnchorSpec.CHEEK_CENTRES)
+        assertEquals(2.2f, ButterflyAnchorSpec.CHEEK_RADIUS)
         assertEquals(0.85f, ButterflyAnchorSpec.CHEEK_ALPHA)
-        assertEquals(45.5f to 56f, ButterflyAnchorSpec.SMILE_START)
-        assertEquals(50f to 60f, ButterflyAnchorSpec.SMILE_CONTROL)
-        assertEquals(54.5f to 56f, ButterflyAnchorSpec.SMILE_END)
+        assertEquals(45.5f to 57f, ButterflyAnchorSpec.SMILE_START)
+        assertEquals(50f to 61.5f, ButterflyAnchorSpec.SMILE_CONTROL)
+        assertEquals(54.5f to 57f, ButterflyAnchorSpec.SMILE_END)
         assertEquals(1.8f, ButterflyAnchorSpec.SMILE_STROKE)
         assertEquals(listOf(30f to 16f, 70f to 16f), ButterflyAnchorSpec.ANTENNA_TIPS)
-        assertEquals(3f, ButterflyAnchorSpec.ANTENNA_TIP_RADIUS)
+        assertEquals(3.4f, ButterflyAnchorSpec.ANTENNA_TIP_RADIUS)
         assertEquals(2.4f, ButterflyAnchorSpec.ANTENNA_STROKE)
     }
 

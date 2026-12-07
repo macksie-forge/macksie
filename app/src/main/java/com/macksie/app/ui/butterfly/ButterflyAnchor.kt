@@ -43,10 +43,10 @@ object ButterflyAnchorSpec {
     /** The canonical wing gradient stops (fraction → colour), the
      *  same stops Theme.kt's WingGradient brush carries. */
     val WING_STOPS: List<Pair<Float, Long>> = listOf(
-        0f to 0xFF8FD0FF,
-        0.45f to 0xFFB79CFF,
-        0.8f to 0xFFF2A7C3,
-        1f to 0xFFFFC98A,
+        0f to 0xFF9A7B24,
+        0.45f to 0xFF9A7B24,
+        0.8f to 0xFF9A7B24,
+        1f to 0xFF9A7B24,
     )
 
     /** The anchor's standing size, in dp. */
@@ -60,16 +60,16 @@ object ButterflyAnchorSpec {
     // viewBox-100 units; the composable scales it to the anchor.
 
     /** Xu's body and antenna colour: the symbol's deep iris. */
-    const val BODY_COLOR: Long = 0xFF4A3F75
+    const val BODY_COLOR: Long = 0xFF1D2521
 
     /** The cream of Xu's eyes and smile. */
-    const val EYE_COLOR: Long = 0xFFFFF6E5
+    const val EYE_COLOR: Long = 0xFFFFFFFF
 
     /** The rose of Xu's cheeks (the wing gradient's rose stop). */
-    const val CHEEK_COLOR: Long = 0xFFF2A7C3
+    const val CHEEK_COLOR: Long = 0xFF9A7B24
 
     /** The iris of the antenna tips (the gradient's iris stop). */
-    const val ANTENNA_TIP_COLOR: Long = 0xFFB79CFF
+    const val ANTENNA_TIP_COLOR: Long = 0xFF9A7B24
 
     /** The cheeks stand at the symbol's own softness. */
     const val CHEEK_ALPHA = 0.85f
@@ -80,17 +80,46 @@ object ButterflyAnchorSpec {
     const val BODY_RY = 20f
 
     /** Xu's eyes: two cream circles at (46, 49) and (54, 49). */
-    val EYE_CENTRES: List<Pair<Float, Float>> = listOf(46f to 49f, 54f to 49f)
-    const val EYE_RADIUS = 2.1f
+    val EYE_CENTRES: List<Pair<Float, Float>> = listOf(45.5f to 49f, 54.5f to 49f)
+    const val EYE_RADIUS = 3.2f
 
-    /** Xu's cheeks: two rose circles at (41.8, 53.5), (58.2, 53.5). */
-    val CHEEK_CENTRES: List<Pair<Float, Float>> = listOf(41.8f to 53.5f, 58.2f to 53.5f)
-    const val CHEEK_RADIUS = 1.9f
+    /** Pupils (visual pass 2026-12-06, mirrors the desktop's .xu-pupil):
+     *  ink circles, r 1.7, a hair right and down of each eye. */
+    val PUPIL_CENTRES: List<Pair<Float, Float>> = listOf(45.9f to 49.4f, 54.9f to 49.4f)
+    const val PUPIL_RADIUS = 1.7f
 
-    /** Xu's smile: the arc (45.5, 56) Q(50, 60) (54.5, 56). */
-    val SMILE_START: Pair<Float, Float> = 45.5f to 56f
-    val SMILE_CONTROL: Pair<Float, Float> = 50f to 60f
-    val SMILE_END: Pair<Float, Float> = 54.5f to 56f
+    /** Glints (.xu-glint): white, r 0.7, up and left in each eye. */
+    val GLINT_CENTRES: List<Pair<Float, Float>> = listOf(45.3f to 48.6f, 54.3f to 48.6f)
+    const val GLINT_RADIUS = 0.7f
+
+    /** The wing's darker rim (stroke on the four wing ellipses). */
+    const val WING_RIM_COLOR: Long = 0xFF6F560F
+    const val WING_RIM_STROKE = 1.3f
+
+    /** The pale inner patch on each wing, at 0.8 opacity: ellipses
+     *  (cx, cy, rx, ry, tilt°) in the symbol's order. */
+    const val PATCH_COLOR: Long = 0xFFF1E3AE
+    const val PATCH_ALPHA = 0.8f
+    val PATCH_ELLIPSES: List<List<Float>> = listOf(
+        listOf(27f, 34f, 11f, 6.2f, -28f),
+        listOf(73f, 34f, 11f, 6.2f, 28f),
+        listOf(33f, 65f, 6.5f, 3.8f, 24f),
+        listOf(67f, 65f, 6.5f, 3.8f, -24f),
+    )
+
+    /** The bright dot near each upper wing's tip (white, 0.95). */
+    val WING_DOTS: List<Pair<Float, Float>> = listOf(21f to 30f, 79f to 30f)
+    const val WING_DOT_RADIUS = 2.4f
+    const val WING_DOT_ALPHA = 0.95f
+
+    /** Xu's cheeks: two brass circles at (41.8, 54.5), (58.2, 54.5). */
+    val CHEEK_CENTRES: List<Pair<Float, Float>> = listOf(41.8f to 54.5f, 58.2f to 54.5f)
+    const val CHEEK_RADIUS = 2.2f
+
+    /** Xu's smile: the arc (45.5, 57) Q(50, 61.5) (54.5, 57). */
+    val SMILE_START: Pair<Float, Float> = 45.5f to 57f
+    val SMILE_CONTROL: Pair<Float, Float> = 50f to 61.5f
+    val SMILE_END: Pair<Float, Float> = 54.5f to 57f
     const val SMILE_STROKE = 1.8f
 
     /** Xu's antennae: (44, 37) Q(38, 22) (30, 16) and mirrored. */
@@ -98,104 +127,27 @@ object ButterflyAnchorSpec {
     val ANTENNA_CONTROLS: List<Pair<Float, Float>> = listOf(38f to 22f, 62f to 22f)
     val ANTENNA_TIPS: List<Pair<Float, Float>> = listOf(30f to 16f, 70f to 16f)
     const val ANTENNA_STROKE = 2.4f
-    const val ANTENNA_TIP_RADIUS = 3f
+    const val ANTENNA_TIP_RADIUS = 3.4f
 }
 
 @Composable
 fun ButterflyAnchor(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val wingBrush = WingGradient
     Canvas(
         modifier = modifier
             .size(ButterflyAnchorSpec.SIZE_DP.dp)
             .clickable(onClick = onClick)
             .semantics { contentDescription = ButterflyAnchorSpec.LABEL },
     ) {
-        // The canonical mark's own geometry (the same four wing
-        // paths as the desktop Crown's butterfly, viewBox 100).
-        fun wing(flip: Boolean, points: List<Offset>): Path {
-            val path = Path()
-            points.forEachIndexed { i, p ->
-                val x = (if (flip) 100f - p.x else p.x) / 100f * size.width
-                val y = p.y / 100f * size.height
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            path.close()
-            return path
-        }
-        val upper = listOf(Offset(47f, 42f), Offset(33f, 16f), Offset(10f, 10f), Offset(6f, 26f), Offset(20f, 40f), Offset(47f, 50f))
-        val lower = listOf(Offset(47f, 56f), Offset(29f, 54f), Offset(12f, 60f), Offset(14f, 72f), Offset(36f, 72f), Offset(47f, 68f))
-        drawPath(wing(false, upper), brush = wingBrush)
-        drawPath(wing(false, lower), brush = wingBrush)
-        drawPath(wing(true, upper), brush = wingBrush)
-        drawPath(wing(true, lower), brush = wingBrush)
-
-        // Xu's face, in the canonical symbol's viewBox-100 units,
-        // scaled to the anchor (ButterflyAnchorSpec pins every
-        // number; the desktop #xu-symbol is the source).
-        val sx = size.width / 100f
-        val sy = size.height / 100f
-        fun pt(p: Pair<Float, Float>) = Offset(p.first * sx, p.second * sy)
-        val bodyColor = Color(ButterflyAnchorSpec.BODY_COLOR)
-
-        // The antennae: two strokes curving up from the head,
-        // each ending in one iris tip.
-        ButterflyAnchorSpec.ANTENNA_STARTS.indices.forEach { i ->
-            val antenna = Path()
-            antenna.moveTo(pt(ButterflyAnchorSpec.ANTENNA_STARTS[i]).x, pt(ButterflyAnchorSpec.ANTENNA_STARTS[i]).y)
-            antenna.quadraticTo(
-                pt(ButterflyAnchorSpec.ANTENNA_CONTROLS[i]).x, pt(ButterflyAnchorSpec.ANTENNA_CONTROLS[i]).y,
-                pt(ButterflyAnchorSpec.ANTENNA_TIPS[i]).x, pt(ButterflyAnchorSpec.ANTENNA_TIPS[i]).y,
-            )
-            drawPath(
-                antenna,
-                color = bodyColor,
-                style = Stroke(width = ButterflyAnchorSpec.ANTENNA_STROKE * sx, cap = StrokeCap.Round),
-            )
-            drawCircle(
-                color = Color(ButterflyAnchorSpec.ANTENNA_TIP_COLOR),
-                radius = ButterflyAnchorSpec.ANTENNA_TIP_RADIUS * sx,
-                center = pt(ButterflyAnchorSpec.ANTENNA_TIPS[i]),
-            )
-        }
-
-        // The body: the symbol's deep-iris ellipse.
-        drawOval(
-            color = bodyColor,
-            topLeft = Offset(
-                (ButterflyAnchorSpec.BODY_CENTRE.first - ButterflyAnchorSpec.BODY_RX) * sx,
-                (ButterflyAnchorSpec.BODY_CENTRE.second - ButterflyAnchorSpec.BODY_RY) * sy,
-            ),
-            size = androidx.compose.ui.geometry.Size(
-                2f * ButterflyAnchorSpec.BODY_RX * sx,
-                2f * ButterflyAnchorSpec.BODY_RY * sy,
-            ),
-        )
-
-        // The face on the body: cream eyes, rose cheeks, the smile.
-        ButterflyAnchorSpec.EYE_CENTRES.forEach { eye ->
-            drawCircle(
-                color = Color(ButterflyAnchorSpec.EYE_COLOR),
-                radius = ButterflyAnchorSpec.EYE_RADIUS * sx,
-                center = pt(eye),
-            )
-        }
-        ButterflyAnchorSpec.CHEEK_CENTRES.forEach { cheek ->
-            drawCircle(
-                color = Color(ButterflyAnchorSpec.CHEEK_COLOR).copy(alpha = ButterflyAnchorSpec.CHEEK_ALPHA),
-                radius = ButterflyAnchorSpec.CHEEK_RADIUS * sx,
-                center = pt(cheek),
-            )
-        }
-        val smile = Path()
-        smile.moveTo(pt(ButterflyAnchorSpec.SMILE_START).x, pt(ButterflyAnchorSpec.SMILE_START).y)
-        smile.quadraticTo(
-            pt(ButterflyAnchorSpec.SMILE_CONTROL).x, pt(ButterflyAnchorSpec.SMILE_CONTROL).y,
-            pt(ButterflyAnchorSpec.SMILE_END).x, pt(ButterflyAnchorSpec.SMILE_END).y,
-        )
-        drawPath(
-            smile,
-            color = Color(ButterflyAnchorSpec.EYE_COLOR),
-            style = Stroke(width = ButterflyAnchorSpec.SMILE_STROKE * sx, cap = StrokeCap.Round),
+        // ONE Xu, never two drawings (visual pass 2026-12-06): the
+        // anchor calls the very painter the grid's centre uses
+        // (drawCentreXu, ButterflyGrid.kt), which draws the desktop
+        // #xu-symbol from ButterflyAnchorSpec. The centre is mapped
+        // so the symbol's 100 units fill the anchor: Xu's rest point
+        // (50, 54) lands at (w/2, 0.54h) and the scale is w/100.
+        drawCentreXu(
+            centre = Offset(size.width / 2f, size.height * 0.54f),
+            radius = size.width / ButterflyCentreSpec.XU_WIDTH_PER_RADIUS,
+            alpha = 1f,
         )
     }
 }

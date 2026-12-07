@@ -26,7 +26,7 @@ object NavStyle {
     private const val LAND = "#FAFAF7"       // paper land
     private const val WATER = "#DCE8E2"      // pale water
     private const val GOLD = "#FFFFFF"        // white (motorways, place seeds)
-    private const val GOLD_DIM = "#0F6657"    // the one accent (routes)
+    private const val GOLD_DIM = "#5E2B97"    // the one accent (routes)
     private const val ROAD_MAJOR = "#C6CFC8" // road line
     private const val ROAD_MID = "#C6CFC8"   // road line
     private const val ROAD_MINOR = "#9FB4A8" // faint road line

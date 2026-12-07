@@ -58,10 +58,10 @@ import com.macksie.app.R
  *
  *   background #FAFAF7 · panel #FFFFFF · ink #1D2521 ·
  *   muted #5C6862 · border #D8DED9 (inputs #C6CFC8) ·
- *   accent deep teal #0F6657 · brass #9A7B24 for tiny
+ *   accent deep violet #5E2B97 (founder 2026-12-06: purple, not teal; wash #F3EEFA) · brass #9A7B24 for tiny
  *   butterfly/Xu marks only · danger #B3261E · success #1E7B34.
  *   Dark: bg #0F1412 · surface #171E1A · ink #E9EDEA ·
- *   muted #9AA79E · border #2A332D · accent #3FA48F ·
+ *   muted #9AA79E · border #2A332D · accent #A98BE0 ·
  *   danger #F2837B (the light red is 2.6:1 on the dark ground).
  *
  * NO gradients on chrome, NO pastel/candy fills. The butterfly's
@@ -80,7 +80,7 @@ import com.macksie.app.R
 
 // ---- Fixed values (the same in both themes, or art) ----
 val TextTertiary = Color(0xFF8A958D)   // placeholder / quiet text (reads on both grounds)
-val AccentDeep = Color(0xFF0A4A3F)     // deep accent marks
+val AccentDeep = Color(0xFF3B1A66)     // deep accent marks
 val Success = Color(0xFF1E7B34)        // verified / healthy / online
 val BrassMark = Color(0xFF9A7B24)
 /** The same fixed brass under its long-standing name (art code). */
@@ -95,7 +95,7 @@ val DarkSurface = Color(0xFF171E1A)
 val DarkText = Color(0xFFE9EDEA)
 val DarkMuted = Color(0xFF9AA79E)
 val DarkLine = Color(0xFF2A332D)
-val DarkAccent = Color(0xFF3FA48F)
+val DarkAccent = Color(0xFFA98BE0)
 val DarkError = Color(0xFFF2837B)
 
 // ---- Theme-aware tokens (run #17): read the live scheme ----
@@ -186,14 +186,14 @@ val GlassLine: Color
     @Composable get() = LineTone
 
 private val MacksieLightColors = lightColorScheme(
-    primary = Color(0xFF0F6657),
+    primary = Color(0xFF5E2B97),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE3EDE9),
-    onPrimaryContainer = Color(0xFF0A4A3F),
-    secondary = Color(0xFF0F6657),
+    primaryContainer = Color(0xFFF3EEFA),
+    onPrimaryContainer = Color(0xFF3B1A66),
+    secondary = Color(0xFF5E2B97),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE3EDE9),
-    onSecondaryContainer = Color(0xFF0A4A3F),
+    secondaryContainer = Color(0xFFF3EEFA),
+    onSecondaryContainer = Color(0xFF3B1A66),
     background = Color(0xFFFAFAF7),
     onBackground = Color(0xFF1D2521),
     surface = Color(0xFFFFFFFF),
@@ -499,7 +499,7 @@ fun MacksieBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * THE primary action (run #17): a flat deep-teal fill with white
+ * THE primary action (run #17): a flat deep-violet fill with white
  * words, 6dp radius, at least 44dp tall, 18×10 padding, no
  * elevation, and the pro.css disabled dress (#E9EDEA fill,
  * #7A857E words). Every button in the app wears this (or the
