@@ -8,6 +8,7 @@ import {
   localSetup, noSaveWords, restoreSave, selectPretendo, syncNow,
 } from "../api/saves";
 import "../styles/SavesPage.css";
+import XuEmpty from "../components/XuEmpty";
 
 export default function SavesPage() {
   const manor = useManorState();
@@ -90,7 +91,7 @@ export default function SavesPage() {
                 </form>
               )}
               <h3>{SAVES_BACKUPS_HEADING}</h3>
-              {backups.length === 0 ? <p>No older saves are kept yet.</p>
+              {backups.length === 0 ? <XuEmpty className="xu-empty--compact" text="No older saves are kept yet." />
                 : backups.map((backup) => (
                   <div key={backup.id} className="saves-backup-row">
                     <span>{backup.words}</span>

@@ -265,9 +265,9 @@ export default function IvyFeed() {
       {error && <div className="ivy-notice error">{error}</div>}
       {!loaded ? <p>Loading…</p>
         : items.length === 0 ? (
-          <p>{kind === "following"
+          <XuEmpty className="ivy-empty" text={kind === "following"
             ? "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
-            : "Nothing climbs the Ivy yet. Add the first clip below."}</p>
+            : "Nothing climbs the Ivy yet. Add the first clip below."} />
         ) : (
           <div
             className="ivy-feed-river"

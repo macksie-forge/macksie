@@ -4,8 +4,9 @@ import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/GuildPage.css";
+import { XuMark } from "../components/XuEmpty";
 
-function Empty({ title, text }) { return <div className="guild-empty"><FiBriefcase /><strong>{title}</strong><p>{text}</p></div>; }
+function Empty({ title, text }) { return <div className="guild-empty"><XuMark /><strong>{title}</strong><p>{text}</p></div>; }
 
 export default function GuildPage() {
   const manor = useManorState();

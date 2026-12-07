@@ -204,3 +204,47 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ROUND 3 — the pages that had their own bespoke empties wear the same
+ * designed state: lavender wash, dashed lavender hairline, Xu in place
+ * of the page's icon. Each page's own sentences are untouched. */
+.court-empty, .guild-empty, .sentinel-empty, .treasury-empty, .chronicle-empty,
+.sanctuary-empty, .portrait-empty, .com-empty-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-s2);
+  min-height: 0;
+  padding: var(--m-s5);
+  text-align: center;
+  color: var(--m-muted);
+  background: var(--m-wash);
+  border: 1px dashed var(--m-wash-line);
+  border-radius: 12px;
+}
+.court-empty .xu-mark, .guild-empty .xu-mark, .sentinel-empty .xu-mark, .treasury-empty .xu-mark,
+.chronicle-empty .xu-mark, .sanctuary-empty .xu-mark, .portrait-empty .xu-mark, .com-empty-list .xu-mark {
+  width: 48px; height: 48px; margin: 0; flex: none; color: inherit; font-size: 0;
+}
+.portrait-empty.compact .xu-mark { width: 32px; height: 32px; }
+.court-empty strong, .guild-empty strong, .sentinel-empty strong, .treasury-empty strong,
+.chronicle-empty strong, .sanctuary-empty strong, .portrait-empty strong, .com-empty-list strong {
+  color: var(--m-ink); font: 600 16px/1.35 var(--m-sans);
+}
+.court-empty p, .guild-empty p, .sentinel-empty p, .treasury-empty p, .chronicle-empty p,
+.sanctuary-empty p, .portrait-empty p, .com-empty-list span {
+  max-width: 42ch; margin: 0; color: var(--m-muted); font: 400 14px/1.55 var(--m-sans);
+}
+.court-empty, .sentinel-empty, .chronicle-empty, .treasury-empty { margin: var(--m-s4) 0; }
+.xu-empty--compact { margin: var(--m-s3) 0; }
+.dashboard-page .xu-empty--compact, .dash-card .xu-empty--compact { margin: var(--m-s2) 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .court-empty .xu-mark, .guild-empty .xu-mark, .sentinel-empty .xu-mark, .treasury-empty .xu-mark,
+  .chronicle-empty .xu-mark, .sanctuary-empty .xu-mark, .portrait-empty .xu-mark, .com-empty-list .xu-mark {
+    animation: xu-rest 5s ease-in-out infinite; transform-origin: 50% 70%;
+  }
+}
+
+/* An error line must not wear the "saved" green (Portrait's failed save used to). */
+.portrait-saved[role="alert"] { color: var(--m-red); }

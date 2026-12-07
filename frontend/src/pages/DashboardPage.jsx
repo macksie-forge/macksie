@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import "../styles/DashboardPage.css";
+import XuEmpty from "../components/XuEmpty";
 
 const API = "/api/v1";
 
@@ -260,7 +261,7 @@ export default function DashboardPage() {
             ) : !trusted ? (
               <div className="dash-loader">Loading…</div>
             ) : trusted.length === 0 ? (
-              <div className="dash-empty">No trusted devices yet.</div>
+              <XuEmpty className="xu-empty--compact" text="No trusted devices yet." />
             ) : (
               trusted.map((d) => (
                 <div className="dash-item" key={d.device_id}>
@@ -279,7 +280,7 @@ export default function DashboardPage() {
             ) : !messages ? (
               <div className="dash-loader">Loading…</div>
             ) : messages.length === 0 ? (
-              <div className="dash-empty">No messages yet.</div>
+              <XuEmpty className="xu-empty--compact" text="No messages yet." />
             ) : (
               [...messages].reverse().map((m) => (
                 <div className="dash-item" key={m.message_id}>
@@ -326,7 +327,7 @@ export default function DashboardPage() {
             ) : !files ? (
               <div className="dash-loader">Loading…</div>
             ) : files.length === 0 ? (
-              <div className="dash-empty">No files yet.</div>
+              <XuEmpty className="xu-empty--compact" text="No files yet." />
             ) : (
               [...files].reverse().map((f) => (
                 <div className="dash-item" key={f.file_id}>
@@ -347,7 +348,7 @@ export default function DashboardPage() {
             ) : !comKeys ? (
               <div className="dash-loader">Loading…</div>
             ) : comKeys.length === 0 ? (
-              <div className="dash-empty">No exchange keys published yet.</div>
+              <XuEmpty className="xu-empty--compact" text="No exchange keys published yet." />
             ) : (
               [...comKeys].reverse().map((k) => (
                 <div className="dash-item" key={k.publication_id}>
@@ -391,7 +392,7 @@ export default function DashboardPage() {
             ) : !ballots ? (
               <div className="dash-loader">Loading…</div>
             ) : ballots.length === 0 ? (
-              <div className="dash-empty">No ballots yet.</div>
+              <XuEmpty className="xu-empty--compact" text="No ballots yet." />
             ) : (
               [...ballots].reverse().map((b) => (
                 <div className="dash-item" key={b.ballot_id}>
