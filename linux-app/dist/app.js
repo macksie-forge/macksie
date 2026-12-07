@@ -539,7 +539,7 @@ function render() {
   else if (route === "picker") el.innerHTML = renderPickerFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
-  else if (FacesLib.integratedWardSlug(route)) el.innerHTML = renderWardFrame(FacesLib.integratedWardSlug(route));
+  else if (FacesLib.integratedWardSlug(route)) mountWardFrame(el, renderWardFrame(FacesLib.integratedWardSlug(route)));
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
   else if (route === "messages") el.innerHTML = renderCom();
   else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
@@ -1036,6 +1036,30 @@ function bindButterflyHome() {
  *  stay where they always are: no room can take the window's
  *  controls away again, and every room is one click from home.
  * ------------------------------------------------------------------ */
+
+// Round 8 — a routine re-render (refreshAll, every 10s) must not reload the
+// framed room: setting innerHTML re-creates the iframe, which reloads the
+// room and drops its keyboard focus ring. When the page already holds a
+// frame with the same src, the surrounding chrome (header, banner) is
+// swapped in place and the live iframe node is never touched.
+function mountWardFrame(page, html) {
+  const old = page.querySelector(":scope > iframe.ward-frame");
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const next = Array.from(tpl.content.children).find((k) => k.matches("iframe.ward-frame"));
+  if (old && next && old.getAttribute("src") === next.getAttribute("src")
+    && old.getAttribute("title") === next.getAttribute("title")) {
+    // the banner may appear or vanish between renders, so swap by side of
+    // the frame rather than by index; the iframe node itself never moves
+    const kids = Array.from(tpl.content.children);
+    const at = kids.indexOf(next);
+    Array.from(page.childNodes).forEach((n) => { if (n !== old) n.remove(); });
+    kids.slice(0, at).forEach((k) => page.insertBefore(k, old));
+    kids.slice(at + 1).forEach((k) => page.appendChild(k));
+    return;
+  }
+  page.innerHTML = html;
+}
 
 function renderWardFrame(slug) {
   const ward = wardEntry(slug);
@@ -6670,6 +6694,12 @@ function dp0ApplyFocus(item) {
 function dp0AfterRender(route) {
   if (!dp0.engine) return;
   if (dp0.dialog || dp0.osk) return; // a trap owns focus right now
+  // Round 8 — a routine re-render of the SAME route must not pull focus out
+  // of a framed room the member is working in (setRoom would move it to the
+  // first shell control every ten seconds).
+  const held = document.activeElement;
+  if (held && held.classList && held.classList.contains("ward-frame")
+    && (route || currentPage()) === dp0.engine.room()) return;
   dp0.engine.setRoom(route || currentPage(), dp0Collect());
 }
 
