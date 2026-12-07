@@ -20,7 +20,7 @@ function relativeTime(epochSeconds) {
 
 const WIDGET_NAMES = {
   activity: "Activity", network: "Beacon", sentinel: "Sentinel", com: "Com",
-  chronicle: "Recovery", vault: "Vault", kin: "Kin",
+  chronicle: "Backups", vault: "Vault", kin: "Kin",
 };
 
 function WidgetFrame({ id, customizing, onMove, onHide, children }) {
@@ -111,7 +111,7 @@ function StatusCard({ online, protocol, identity, mesh, errors, pendingDelivery 
         <li><i className={identity ? "ok" : "warn"} />Identity <b>{identity ? "Owned" : "Waiting"}</b></li>
         <li><i className={protocol ? "ok" : "warn"} />Protocol <b>v{protocol?.version || "—"}</b></li>
         <li><i className={mesh ? "ok" : "warn"} />Beacon <b>{mesh ? "Ready" : "Unknown"}</b></li>
-        <li><i className={pendingDelivery ? "warn" : online ? "ok" : "warn"} />Kin outbox <b>{pendingDelivery ?? "Unknown"}</b></li>
+        <li><i className={pendingDelivery ? "warn" : online ? "ok" : "warn"} />Messages waiting to send <b>{pendingDelivery ?? "Unknown"}</b></li>
       </ul>
       {Object.keys(errors).length > 0 && <small className="status-note">Some checks could not be read.</small>}
     </section>
@@ -154,8 +154,8 @@ export default function LauncherPage() {
       </ModuleCard>
     ),
     chronicle: (
-      <ModuleCard icon={FiShield} title="Recovery" label="Device continuity">
-        <p><strong>{data.continuity ? `${data.continuity.sibling_count} known sibling Cores` : "Continuity unknown"}</strong><span>Known peers are not proof of a backup copy.</span></p>
+      <ModuleCard icon={FiShield} title="Backups" label="Device continuity">
+        <p><strong>{data.continuity ? `${data.continuity.sibling_count} other Macksie computers you own` : "Continuity unknown"}</strong><span>Known peers are not proof of a backup copy.</span></p>
         <p><strong>Restore not verified</strong><span>Recovery requires independent evidence.</span></p>
       </ModuleCard>
     ),
@@ -199,10 +199,11 @@ export default function LauncherPage() {
           <section className="launcher-hero">
             <div className="hero-grid" />
             <SmileyMark />
-            <p>Welcome home,</p>
-            <h1>{data.identity?.display_name || "Maxwell"}</h1>
+            <p>Welcome home{data.identity?.display_name ? "," : ""}</p>
+            <h1>{data.identity?.display_name || ""}</h1>
             <strong>Your internet. Your people. Your rules.</strong>
-            <div className={`hero-state ${online ? "online" : "offline"}`}><i />{online ? "Everything begins locally" : "Core is offline — local shell remains available"}</div>
+            <p className="hero-what">Manor is your home page: your messages, files, devices and apps in one place, kept on your own computer.</p>
+            <div className={`hero-state ${online ? "online" : "offline"}`}><i />{online ? "Everything begins locally" : "Macksie is not running on this computer — this page still works"}</div>
           </section>
           {layout.visible.map((id) => (
             <WidgetFrame key={id} id={id} customizing={customizing} onMove={layout.move} onHide={layout.hide}>

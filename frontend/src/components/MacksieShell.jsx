@@ -110,8 +110,8 @@ function OfflineBanner() {
     <div className="m-offline-banner" role="status" aria-live="polite">
       <FiAlertTriangle aria-hidden="true" />
       <span>
-        <strong>No connection to Core.</strong>{" "}
-        Locally cached data is available. Sync will resume when Core is reachable.
+        <strong>Macksie is not running on this computer.</strong>{" "}
+        Start Macksie, or check that it is running. Saved data is still available, and syncing resumes once it is back.
       </span>
     </div>
   );
@@ -173,7 +173,7 @@ function WardRail({ activeWard }) {
    Top bar (desktop — hidden on mobile)
    ────────────────────────────────────────────────────────── */
 function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }) {
-  const displayName = identity?.display_name || "Maxwell";
+  const displayName = identity?.display_name || "You";
   const node = nodeName || "local keep";
 
   return (
@@ -214,8 +214,8 @@ function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }
         )}
         <button
           type="button"
-          aria-label="Search (in development)"
-          title="Search is in development"
+          aria-label="Search — coming soon"
+          title="Search — coming soon"
           disabled
         >
           <FiSearch aria-hidden="true" />
@@ -223,8 +223,8 @@ function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }
         <a href="/modules" aria-label="Notifications">
           <FiBell aria-hidden="true" />
         </a>
-        <a href="/portrait" aria-label={`${displayName} — identity settings`}>
-          <FiCompass aria-hidden="true" />
+        <a href="/portrait" aria-label={`Profile: ${displayName}`}>
+          <FiCompass aria-hidden="true" /> <span>Profile</span>
         </a>
       </div>
     </header>
