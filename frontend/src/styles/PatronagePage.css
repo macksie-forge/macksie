@@ -1,12 +1,68 @@
-.patronage-page { max-width: 1000px; margin: auto; padding: clamp(18px, 4vw, 48px); color: var(--m-text, #1D2521); }
-.patronage-page header, .patronage-page section { margin-bottom: 28px; }
-.patronage-page header > span, .patronage-page small { color: var(--m-gold); font-size: 0.8125rem; }
-.patronage-page h1 { font-size: clamp(2rem, 5vw, 4rem); margin: 10px 0; }
-.patronage-page p { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.patronage-page article { border: 1px solid var(--m-line); padding: 24px; margin: 18px 0; background: #FAFAF7; }
-.patronage-page form, .patronage-page label { display: grid; gap: 8px; }
-.patronage-page form { gap: 15px; margin: 16px 0; }
-.patronage-page input, .patronage-page textarea { color: inherit; background: #FAFAF7; border: 1px solid var(--m-line); padding: 12px; font: inherit; min-width: 0; }
-.patronage-page textarea { min-height: 100px; resize: vertical; }
-.patronage-page button { padding: 10px 15px; margin: 4px; color: #FAFAF7; background: var(--m-gold); border: 0; cursor: pointer; }
-.patronage-page button:disabled { opacity: .5; cursor: wait; }
+/* Patronage — the purple system: lavender-washed heading, white hairline tiles
+   (12px, soft shadow), two columns (the form beside the campaigns), plain words.
+   Spacing runs on --m-s1..s5. Brass never appears here; Xu carries it. */
+.patronage-page { max-width: 1180px; margin: 0 auto; padding: 0 var(--m-s5) var(--m-s5); color: var(--m-ink); }
+.patronage-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--m-s5); flex-wrap: wrap; margin: var(--m-s5) 0; padding: var(--m-s5); background: linear-gradient(180deg, var(--m-wash), var(--m-black)); border: 1px solid var(--m-wash-line); border-radius: 12px; }
+.patronage-heading > div:first-child { min-width: 0; }
+.patronage-heading span { color: var(--m-gold); font: 600 0.8125rem/1.5 var(--m-sans); letter-spacing: 0.12em; }
+.patronage-heading h1 { margin: 6px 0; font: 800 clamp(2.4rem, 5vw, 4.5rem)/0.95 var(--m-sans); }
+.patronage-heading p { max-width: 62ch; margin: var(--m-s2) 0 0; color: var(--m-muted); font: 400 0.9375rem/1.55 var(--m-sans); }
+.patronage-actions { display: flex; flex-wrap: wrap; gap: var(--m-s2); }
+
+.patronage-page button { display: inline-flex; align-items: center; justify-content: center; gap: var(--m-s2); min-height: 40px; margin: 0; padding: 0 var(--m-s4); color: var(--m-paper-ink); background: var(--m-gold); border: 1px solid var(--m-gold); border-radius: 8px; font: 600 0.875rem var(--m-sans); cursor: pointer; }
+.patronage-page button:hover:not(:disabled) { background: var(--m-gold-bright); border-color: var(--m-gold-bright); }
+.patronage-page button.secondary { color: var(--m-gold); background: var(--m-panel); border-color: var(--m-wash-line); }
+.patronage-page button.secondary:hover:not(:disabled) { background: var(--m-wash); border-color: var(--m-gold); }
+.patronage-page button.patronage-danger { color: var(--m-red); }
+.patronage-page button.patronage-danger:hover:not(:disabled) { background: #FBEDEC; border-color: var(--m-red); }
+.patronage-page button:disabled { color: var(--m-disabled-text); background: var(--m-disabled-fill); border-color: var(--m-line); cursor: not-allowed; }
+
+.patronage-notice { margin: 0 0 var(--m-s4); padding: var(--m-s3) var(--m-s4); color: var(--m-ink); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-left: 3px solid var(--m-red); border-radius: 10px; font-size: 0.875rem; }
+
+.patronage-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--m-s5); align-items: start; }
+@media (max-width: 900px) { .patronage-layout { grid-template-columns: minmax(0, 1fr); } }
+.patronage-card { min-width: 0; padding: var(--m-s5); background: var(--m-panel); border: 1px solid var(--m-line); border-radius: 12px; box-shadow: var(--m-tile-shadow); }
+.patronage-editor { position: sticky; top: var(--m-s4); }
+@media (max-width: 900px) { .patronage-editor { position: static; } }
+.patronage-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--m-s3); margin-bottom: var(--m-s4); padding-bottom: var(--m-s3); border-bottom: 1px solid var(--m-wash-line); }
+.patronage-card-head h2 { margin: 0; font: 700 1.125rem/1.3 var(--m-sans); }
+.patronage-card-head small { color: var(--m-muted); font-size: 0.8125rem; }
+
+.patronage-page form, .patronage-page label { display: grid; gap: var(--m-s2); }
+.patronage-page form { gap: var(--m-s4); margin: 0; }
+.patronage-page label { color: var(--m-ink); font: 600 0.8125rem var(--m-sans); }
+.patronage-page label small { color: var(--m-muted); font-weight: 400; }
+.patronage-page input, .patronage-page textarea { width: 100%; min-width: 0; padding: var(--m-s3); color: var(--m-ink); background: #fff; border: 1px solid var(--m-input-line); border-radius: 8px; font: 400 0.9375rem/1.5 var(--m-sans); }
+.patronage-page input:hover, .patronage-page textarea:hover { border-color: var(--m-input-hover); }
+.patronage-page textarea { min-height: 104px; resize: vertical; }
+.patronage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--m-s3); align-items: start; }
+.patronage-form-actions, .patronage-card-actions { display: flex; flex-wrap: wrap; gap: var(--m-s2); }
+
+.patronage-campaigns { display: grid; gap: var(--m-s4); }
+.patronage-campaigns .patronage-card-head { margin-bottom: 0; }
+.patronage-campaigns > .xu-empty { margin: 0; padding: var(--m-s5); flex-direction: column; text-align: center; }
+.patronage-campaigns > .xu-empty .xu-mark { width: 56px; height: 56px; }
+.patronage-quiet { margin: 0; color: var(--m-muted); }
+.patronage-campaign { display: grid; gap: var(--m-s3); padding: var(--m-s4); background: var(--m-panel); border: 1px solid var(--m-line); border-radius: 12px; }
+.patronage-campaign.status-open { border-color: var(--m-wash-line); box-shadow: inset 3px 0 0 var(--m-gold); background: var(--m-wash); }
+.patronage-campaign.status-closed { background: #FAFAF7; }
+.patronage-campaign h3 { margin: 0; font: 700 1.25rem/1.3 var(--m-sans); }
+.patronage-campaign p { margin: 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.patronage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-s2); }
+.patronage-meta small { color: var(--m-muted); font-size: 0.8125rem; }
+.patronage-status { padding: 2px var(--m-s3); color: var(--m-gold); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-radius: 999px; font: 600 0.75rem/1.6 var(--m-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+.patronage-status.status-open { color: var(--m-paper-ink); background: var(--m-gold); border-color: var(--m-gold); }
+.patronage-status.status-paused, .patronage-status.status-closed, .patronage-status.status-passed { color: var(--m-muted); background: var(--m-disabled-fill); border-color: var(--m-line); }
+.patronage-goal { color: var(--m-ink); }
+.patronage-goal strong { color: var(--m-gold); }
+.patronage-terms { padding: var(--m-s3); color: var(--m-muted); background: var(--m-panel); border: 1px dashed var(--m-wash-line); border-radius: 8px; font-size: 0.8125rem; }
+.patronage-terms b { display: block; margin-bottom: var(--m-s1); color: var(--m-ink); font-size: 0.8125rem; }
+.patronage-update-form { padding: var(--m-s4); background: var(--m-panel); border: 1px solid var(--m-wash-line); border-radius: 10px; }
+.patronage-update-form textarea { min-height: 72px; }
+.patronage-update-form button { justify-self: start; }
+.patronage-updates { display: grid; gap: var(--m-s2); }
+.patronage-updates h4 { margin: 0; color: var(--m-gold); font: 600 0.8125rem var(--m-sans); letter-spacing: 0.08em; text-transform: uppercase; }
+.patronage-updates > div { padding: var(--m-s3) var(--m-s4); background: var(--m-panel); border-left: 3px solid var(--m-wash-line); border-radius: 0 8px 8px 0; }
+.patronage-updates strong { font-size: 0.9375rem; }
+.patronage-updates p { margin: var(--m-s1) 0; color: var(--m-ink); font-size: 0.875rem; }
+.patronage-updates small { color: var(--m-muted); font-size: 0.8125rem; }
