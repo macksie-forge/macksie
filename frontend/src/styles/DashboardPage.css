@@ -40,7 +40,7 @@
   color: var(--m-black);
   background: var(--m-gold);
   font-weight: 1000;
-  box-shadow: 5px 5px 0 rgba(15, 102, 87, 0.14);
+  box-shadow: 5px 5px 0 rgba(94, 43, 151, 0.14);
 }
 
 .dash-brand > span:last-child {
@@ -168,7 +168,7 @@
 
 .dash-item {
   padding: 12px 0;
-  border-top: 1px solid rgba(15, 102, 87, 0.1);
+  border-top: 1px solid rgba(94, 43, 151, 0.1);
 }
 
 .dash-item:first-child {

@@ -180,7 +180,7 @@ a { color: inherit; }
   background: rgba(255, 255, 255, 0.02);
 }
 
-.ward-card:hover { border-color: var(--m-gold); background: rgba(15, 102, 87, 0.06); }
+.ward-card:hover { border-color: var(--m-gold); background: rgba(94, 43, 151, 0.06); }
 .ward-card h3 { margin: 0 0 4px; font-size: 0.92rem; text-transform: none; letter-spacing: 0.02em; }
 .ward-card p { margin: 0; color: var(--m-muted); font-size: 0.8125rem; line-height: 1.4; }
 

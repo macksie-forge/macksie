@@ -81,9 +81,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid rgba(15, 102, 87, 0.12);
+  border: 1px solid rgba(94, 43, 151, 0.12);
   color: var(--m-gold);
-  background: rgba(15, 102, 87, 0.03);
+  background: rgba(94, 43, 151, 0.03);
 }
 
 .com-key-state > span {
@@ -123,7 +123,7 @@
   align-items: center;
   gap: 9px;
   border: 0;
-  border-bottom: 1px solid rgba(15, 102, 87, 0.09);
+  border-bottom: 1px solid rgba(94, 43, 151, 0.09);
   color: var(--m-cream);
   background: transparent;
   text-align: left;
@@ -480,7 +480,7 @@
   padding: 9px 0;
   display: flex;
   gap: 10px;
-  border-top: 1px solid rgba(15, 102, 87, 0.1);
+  border-top: 1px solid rgba(94, 43, 151, 0.1);
   font-size: 0.8125rem;
 }
 
@@ -500,9 +500,9 @@
 .com-boundary,
 .com-error {
   padding: 13px;
-  border: 1px solid rgba(15, 102, 87, 0.18);
+  border: 1px solid rgba(94, 43, 151, 0.18);
   color: var(--m-gold);
-  background: rgba(15, 102, 87, 0.03);
+  background: rgba(94, 43, 151, 0.03);
   text-align: left;
 }
 

@@ -6,6 +6,7 @@ import {
   postThreadComment,
 } from "../api/comments";
 import "../styles/ThreadComments.css";
+import XuEmpty from "./XuEmpty";
 
 /* The shared comment panel (Run #10, Lane C2): one panel for
  * every surface the Core grew comment roads for — the thread
@@ -86,7 +87,7 @@ export default function ThreadComments({ surface, first, second = "" }) {
         <div className="thread-comments__panel">
           <p className="thread-comments__intro">Comments — what members have said about this, in the order they said it.</p>
           {comments === null ? <p>Loading…</p>
-            : comments.length === 0 ? <p>No words yet. Speak the first one.</p>
+            : comments.length === 0 ? <XuEmpty className="xu-empty--compact" text="No words yet. Speak the first one." />
               : comments.map((comment) => (
                 <article className="thread-comments__comment" key={comment.comment_id}>
                   <strong>{comment.author_identity}</strong>

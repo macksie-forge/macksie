@@ -190,7 +190,7 @@
   align-items: center;
   gap: 7px;
   border: 0;
-  border-bottom: 1px solid rgba(15, 102, 87, 0.09);
+  border-bottom: 1px solid rgba(94, 43, 151, 0.09);
   color: var(--m-cream);
   background: transparent;
   text-align: left;
@@ -264,7 +264,7 @@
 .plaza-feed > article {
   margin: 12px;
   padding: 15px;
-  border: 1px solid rgba(15, 102, 87, 0.14);
+  border: 1px solid rgba(94, 43, 151, 0.14);
   background: #FAFAF7;
   cursor: pointer;
 }

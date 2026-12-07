@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coreBaseUrl, coreRequest } from "../api/coreClient";
+import XuEmpty from "../components/XuEmpty";
 
 /*
  * The Ivy feed (Run #3, Lane 1b, React face): the same vertical
@@ -315,7 +316,7 @@ export default function IvyFeed() {
             <button type="button" onClick={() => setCommentsFor(null)}>Close</button>
           </div>
           {comments === null ? <p>Loading…</p>
-            : comments.length === 0 ? <p>No words yet. Speak the first one.</p>
+            : comments.length === 0 ? <XuEmpty className="xu-empty--compact" text="No words yet. Speak the first one." />
               : comments.map((comment) => (
                 <p key={comment.comment_id}>
                   <strong>{comment.author_identity}</strong>{" "}

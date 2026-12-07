@@ -31,7 +31,7 @@
 .sentinel-state { padding: 4px 6px; border: 1px solid #FFFFFF; color: #5C6862; font: 700 0.8125rem var(--m-sans); text-transform: none; }
 .sentinel-state.state-open, .sentinel-state.state-needs_follow_up { color: var(--m-gold); border-color: var(--m-gold); }
 .sentinel-state.state-dismissed { color: #1E7B34; border-color: #1E7B34; }
-.sentinel-state.state-referred { color: #1D2521; border-color: #0F6657; }
+.sentinel-state.state-referred { color: #1D2521; border-color: #5E2B97; }
 .sentinel-inbox dl { margin: 12px 0; display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 10px; }
 .sentinel-inbox dl div { min-width: 0; }
 .sentinel-inbox dt { color: #5C6862; font: 0.8125rem var(--m-sans); text-transform: none; }

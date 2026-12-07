@@ -110,7 +110,7 @@ select:focus {
   outline: 2px solid var(--m-gold);
   outline-offset: 0;
   border-color: var(--m-gold);
-  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+  box-shadow: 0 0 0 3px rgba(94, 43, 151, 0.22);
 }
 
 input[aria-invalid="true"],
@@ -146,7 +146,7 @@ label {
 :where(a, button, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--m-gold);
   outline-offset: 2px;
-  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+  box-shadow: 0 0 0 3px rgba(94, 43, 151, 0.22);
 }
 
 /* --- Small text floor: nothing in chrome below 13px --- */
