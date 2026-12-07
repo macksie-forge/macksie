@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE PODCAST ROOM · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+h2{text-transform:uppercase;margin-bottom:8px}
+.sub{line-height:1.65}
+section{margin-top:40px}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.ctrl input[type=text]{flex:1;min-width:200px;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+button{font:inherit}
+button.small{font-size:.68rem;padding:5px 10px;border-color:#D8DED9;color:var(--dim)}
+#heart{width:100%;margin:8px 0}
+.ep{border-top:1px solid #D8DED9;padding:12px 0}
+.ep:first-of-type{border-top:none}
+.ep .t{line-height:1.5}
+.ep .when{color:var(--dim);font-size:.75rem;letter-spacing:.08em;margin-left:8px}
+.ep .d{color:var(--dim);line-height:1.55;font-size:.92rem;margin-top:4px}
+.feedhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.feedhead .u{color:var(--dim);font-size:.75rem;word-break:break-all}
+.msg{margin-top:12px;font-size:.92rem;line-height:1.55}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:.82rem;letter-spacing:.14em;}
+nav a:hover{color:var(--gold2)}
+
+h1 .grad{background:#5E2B97;-webkit-background-clip:text;background-clip:text;color:transparent}
+.bfly{width:38px;height:38px;vertical-align:-.16em;margin-right:.14em;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+button.small{background:var(--surface2);color:var(--dim);border:1px solid var(--line)}
+.ep{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-top:12px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+.ctrl input[type=text]{background:var(--surface2);border-color:var(--line)}
+
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none} *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="podcastKicker">The Podcast Room · Macksie</p>
+<h1 aria-label="The Podcast Room"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg> <span data-i18n="podcastTitle">The Podcast Room</span></h1>
+<p class="sub" data-i18n="podcastSub">The Podcast Room is where you shelve podcast feeds and listen to them. Your shelf stays in this browser.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+
+<audio id="heart" controls preload="none" style="margin-top:30px"></audio>
+
+<section>
+<h2 aria-label="Shelve a feed"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2.2" fill="currentColor"/><path d="M4 10a10 10 0 0 1 10 10M4 4a16 16 0 0 1 16 16" stroke="currentColor" fill="none" stroke-width="2.4"/></svg> <span data-i18n="podcastShelveFeed">Shelve a feed</span></h2>
+<label for="feed-url" style="display:block;color:var(--dim);font-size:.92rem;margin-top:12px" data-i18n="podcastFeedLabel">Podcast feed address</label>
+<div class="ctrl">
+<input id="feed-url" type="text" placeholder="https://…/feed.xml" maxlength="500">
+<button id="add" type="button" aria-label="Shelve it">⤒ <span data-i18n="podcastAddFeed">Add feed</span></button>
+</div>
+<div class="ctrl">
+<button id="opml-out" type="button" class="small" aria-label="OPML out — take your shelf">⤓ <span data-i18n="podcastTakeShelf">Take your shelf (OPML)</span></button>
+<label for="opml-in" style="display:inline-block"><span class="small" style="border:1px solid rgba(217,180,91,.4);color:var(--dim);font-size:.68rem;letter-spacing:.2em;padding:5px 10px;cursor:pointer;text-transform:uppercase;display:inline-block" aria-label="OPML in — bring a shelf">⤒ <span data-i18n="podcastBringShelf">Bring a shelf (OPML)</span></span></label>
+<input id="opml-in" type="file" accept=".opml,.xml,text/xml" style="display:none">
+</div>
+<p class="sub" data-i18n="podcastOpmlNote">OPML is a file that lists your feeds, so you can move your shelf to another app.</p>
+<p class="msg" id="msg"></p>
+</section>
+
+<div id="shelves"><p class="msg" style="color:var(--dim);text-align:center;margin-top:34px">◎ <span data-i18n="podcastLoadingShelf">Loading your shelf…</span></p></div>
+
+<nav><a href="/harp" aria-label="The Harp">♫ Harp</a><a href="/ivy" aria-label="The Ivy">❧ Ivy</a><a href="/meet" aria-label="Meet">♡ <span data-i18n="podcastMeet">Meet</span></a><a href="/library" aria-label="The Library">¶ <span data-i18n="doorLibrary">Library</span></a><a href="/herald" aria-label="The Herald">🗞 <span data-i18n="podcastHerald">Herald</span></a><a href="/" aria-label="The First Tablet">✶ <span data-i18n="podcastHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const KEY = 'macksie.podcasts.v1';
+const heart = $('heart');
+let feeds = [];
+try { feeds = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(feeds)) feeds = []; } catch { feeds = []; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(feeds)); } catch {} }
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+function say(sign, cls, sr) { const m = $('msg'); m.innerHTML = (sign || '') + (sr ? `<span class="vh">${esc(sr)}</span>` : ''); m.className = 'msg ' + (cls || ''); }
+
+async function loadFeed(f) {
+  const r = await fetch('/api/v1/rss?url=' + encodeURIComponent(f.url));
+  if (!r.ok) throw new Error('unread');
+  const text = await r.text();
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if (doc.querySelector('parsererror')) throw new Error('unread');
+  const chan = doc.querySelector('channel');
+  const title = (chan && chan.querySelector(':scope > title') || doc.querySelector('title') || {}).textContent || f.url;
+  let items = [];
+  if (chan) {
+    items = [...chan.querySelectorAll('item')].map((it) => {
+      const enc = it.querySelector('enclosure');
+      const t = (it.querySelector('title') || {}).textContent || 'Untitled';
+      const d = (it.querySelector('pubDate') || {}).textContent || '';
+      const desc = (it.querySelector('description') || {}).textContent || '';
+      return { title: t.trim(), date: d ? new Date(d) : null, src: enc ? enc.getAttribute('url') : '', desc: desc.replace(/<[^>]+>/g, '').trim().slice(0, 240) };
+    }).filter((e) => e.src);
+  } else {
+    // Atom
+    items = [...doc.querySelectorAll('entry')].map((it) => {
+      const link = [...it.querySelectorAll('link')].find((l) => l.getAttribute('rel') === 'enclosure') || it.querySelector('link');
+      const d = (it.querySelector('published') || it.querySelector('updated') || {}).textContent || '';
+      return { title: ((it.querySelector('title') || {}).textContent || 'Untitled').trim(), date: d ? new Date(d) : null, src: link ? link.getAttribute('href') : '', desc: '' };
+    }).filter((e) => e.src);
+  }
+  items.sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0)); // newest first — the feed's own dates, nothing smarter
+  return { title: title.trim(), items };
+}
+
+async function render() {
+  const el = $('shelves');
+  el.innerHTML = '';
+  if (!feeds.length) { el.innerHTML = '<p class="msg" style="color:var(--dim);text-align:center;margin-top:34px">◎ Your shelf is empty. Add a feed above.</p>'; return; }
+  for (const f of feeds) {
+    const sec = document.createElement('section');
+    sec.innerHTML = `<div class="feedhead"><h2>${esc(f.title || f.url)}</h2><span class="u">${esc(f.url)}</span><button class="small" type="button" aria-label="Unshelve">✕ Unshelve</button></div><div class="eps"><p class="msg">◎ <span class="pulse">◔</span> Loading…</p></div>`;
+    sec.querySelector('button').addEventListener('click', () => { feeds = feeds.filter((x) => x.url !== f.url); save(); render(); });
+    el.appendChild(sec);
+    try {
+      const data = await loadFeed(f);
+      f.title = data.title; save();
+      sec.querySelector('h2').textContent = data.title;
+      const eps = sec.querySelector('.eps'); eps.innerHTML = '';
+      if (!data.items.length) { eps.innerHTML = '<p class="msg">◎ No episodes found.</p>'; continue; }
+      for (const e of data.items.slice(0, 100)) {
+        const div = document.createElement('div'); div.className = 'ep';
+        div.innerHTML = `<span class="t">${esc(e.title)}</span>` +
+          (e.desc ? `<p class="d">${esc(e.desc)}</p>` : '') +
+          `<div style="margin-top:8px"><button class="small" type="button" aria-label="Hear it">▶ Hear it</button></div>`;
+        div.querySelector('button').addEventListener('click', () => { heart.src = e.src; heart.play().catch(() => {}); });
+        eps.appendChild(div);
+      }
+    } catch { sec.querySelector('.eps').innerHTML = '<p class="msg err">◎ ✕ This feed could not be read.</p>'; }
+  }
+}
+
+$('add').addEventListener('click', async () => {
+  const url = $('feed-url').value.trim();
+  if (!url) return;
+  let u; try { u = new URL(url); } catch { say('✕ That is not an address.', 'err', 'That is not an address.'); return; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') { say('✕ Feeds travel by http or https only.', 'err', 'Feeds travel by http or https only.'); return; }
+  if (feeds.some((f) => f.url === url)) { say('⤒ ✕ That voice is already shelved.', 'err', 'That voice is already shelved.'); return; }
+  feeds.push({ url, title: '' });
+  save(); $('feed-url').value = '';
+  say('⤒ ✓ Shelved.', 'ok', 'Shelved.');
+  render();
+});
+$('feed-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add').click(); });
+
+$('opml-out').addEventListener('click', () => {
+  const rows = feeds.map((f) => `    <outline type="rss" text="${esc(f.title || f.url)}" title="${esc(f.title || f.url)}" xmlUrl="${esc(f.url)}"/>`).join('\n');
+  const opml = `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="1.0">\n  <head><title>Macksie Podcast Shelf</title></head>\n  <body>\n${rows}\n  </body>\n</opml>\n`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([opml], { type: 'text/x-opml' }));
+  a.download = 'macksie-podcast-shelf.opml';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+$('opml-in').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const doc = new DOMParser().parseFromString(await file.text(), 'text/xml');
+    let added = 0;
+    for (const o of doc.querySelectorAll('outline[xmlUrl]')) {
+      const url = o.getAttribute('xmlUrl');
+      if (url && !feeds.some((f) => f.url === url)) { feeds.push({ url, title: o.getAttribute('text') || '' }); added++; }
+    }
+    save(); say(added ? '⤒ ' + tally(added) + ' shelved from the file.' : '✕ Nothing new in that file.', added ? 'ok' : 'err', added ? `${added} shelved from the file.` : 'Nothing new in that file.');
+    render();
+  } catch { say('✕ That file could not be read.', 'err', 'That file could not be read.'); }
+  e.target.value = '';
+});
+
+render();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  EN: {
+    podcastOpmlNote: "OPML is a file that lists your feeds, so you can move your shelf to another app.",
+    podcastKicker: "The Podcast Room · Macksie",
+    podcastTitle: "The Podcast Room",
+    podcastSub: "The Podcast Room is where you shelve podcast feeds and listen to them. Your shelf stays in this browser.",
+    podcastShelveFeed: "Shelve a feed", podcastFeedLabel: "Podcast feed address",
+    podcastAddFeed: "Add feed", podcastTakeShelf: "Take your shelf (OPML)",
+    podcastBringShelf: "Bring a shelf (OPML)", podcastLoadingShelf: "Loading your shelf…",
+    podcastMeet: "Meet", podcastHerald: "Herald", podcastHome: "Home"
+  },
+  ES: {
+    podcastOpmlNote: "OPML es un archivo que enumera tus canales, para que puedas llevar tu estante a otra aplicación.",
+    podcastKicker: "La sala de podcasts · Macksie",
+    podcastTitle: "La sala de podcasts",
+    podcastSub: "La sala de podcasts es donde guardas los canales de podcast y los escuchas. Tu estante se queda en este navegador.",
+    podcastShelveFeed: "Guardar un canal", podcastFeedLabel: "Dirección del canal de podcast",
+    podcastAddFeed: "Añadir canal", podcastTakeShelf: "Llevarte tu estante (OPML)",
+    podcastBringShelf: "Traer un estante (OPML)", podcastLoadingShelf: "Cargando tu estante…",
+    podcastMeet: "Conocer", podcastHerald: "El Heraldo", podcastHome: "Inicio"
+  },
+  FR: {
+    podcastOpmlNote: "OPML est un fichier qui liste vos flux, pour que vous puissiez déplacer votre étagère vers une autre application.",
+    podcastKicker: "La salle des podcasts · Macksie",
+    podcastTitle: "La salle des podcasts",
+    podcastSub: "La salle des podcasts est l'endroit où vous rangez les flux de podcasts et les écoutez. Votre étagère reste dans ce navigateur.",
+    podcastShelveFeed: "Ranger un flux", podcastFeedLabel: "Adresse du flux de podcast",
+    podcastAddFeed: "Ajouter un flux", podcastTakeShelf: "Emporter votre étagère (OPML)",
+    podcastBringShelf: "Apporter une étagère (OPML)", podcastLoadingShelf: "Chargement de votre étagère…",
+    podcastMeet: "Rencontrer", podcastHerald: "Le Héraut", podcastHome: "Accueil"
+  },
+  DE: {
+    podcastOpmlNote: "OPML ist eine Datei, die deine Feeds auflistet, damit du dein Regal in eine andere App mitnehmen kannst.",
+    podcastKicker: "Der Podcast-Raum · Macksie",
+    podcastTitle: "Der Podcast-Raum",
+    podcastSub: "Der Podcast-Raum ist der Ort, an dem du Podcast-Feeds ablegst und sie anhörst. Dein Regal bleibt in diesem Browser.",
+    podcastShelveFeed: "Einen Feed ablegen", podcastFeedLabel: "Adresse des Podcast-Feeds",
+    podcastAddFeed: "Feed hinzufügen", podcastTakeShelf: "Dein Regal mitnehmen (OPML)",
+    podcastBringShelf: "Ein Regal mitbringen (OPML)", podcastLoadingShelf: "Dein Regal wird geladen…",
+    podcastMeet: "Treffen", podcastHerald: "Der Herold", podcastHome: "Start"
+  },
+  PT: {
+    podcastOpmlNote: "OPML é um ficheiro que lista os teus canais, para que possas levar a tua estante para outra aplicação.",
+    podcastKicker: "A sala de podcasts · Macksie",
+    podcastTitle: "A sala de podcasts",
+    podcastSub: "A sala de podcasts é onde guardas os canais de podcast e os ouves. A tua estante fica neste navegador.",
+    podcastShelveFeed: "Guardar um canal", podcastFeedLabel: "Endereço do canal de podcast",
+    podcastAddFeed: "Adicionar canal", podcastTakeShelf: "Levar a tua estante (OPML)",
+    podcastBringShelf: "Trazer uma estante (OPML)", podcastLoadingShelf: "A carregar a tua estante…",
+    podcastMeet: "Conhecer", podcastHerald: "O Arauto", podcastHome: "Início"
+  }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

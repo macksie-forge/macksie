@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE IVY · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+h2{text-transform:uppercase;text-align:left;margin-bottom:10px}
+.sub{line-height:1.65}
+section{margin-top:52px}
+.post{padding:16px 0;margin-top:8px}
+.who{font-size:.95rem;letter-spacing:.06em}
+.badge{font-size:.7rem;letter-spacing:.24em;margin-left:10px}
+.when{color:var(--dim);font-size:.75rem;margin-left:10px;letter-spacing:.08em}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.post video{width:100%;margin:8px 0;background:#000}
+.marks{color:var(--dim);font-size:.85rem;margin-top:6px}
+.classline{color:var(--gold2);font-size:.78rem;letter-spacing:.1em;margin-top:4px}
+.stones{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap;margin:22px 0 6px}
+.stone{color:var(--dim);font:inherit;font-size:.78rem;letter-spacing:.02em;padding:8px 16px;cursor:pointer;text-transform:uppercase}
+.stone:hover{color:var(--gold2)}
+.stone.on{color:#FFFFFF;background:var(--gold);border-color:var(--gold)}
+.road{color:var(--dim);text-align:left;line-height:1.6;margin-top:26px}
+.road a,nav a{color:var(--ink);text-decoration:none;}
+.road a:hover,nav a:hover{color:var(--gold2)}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{font-size:.82rem;letter-spacing:.14em}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start;margin:16px 0}
+.ctrl select,.ctrl input{background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.92rem;max-width:100%}
+.ctrl button{background:var(--ink);border:1px solid var(--ink);color:#FAFAF7;font:inherit;font-size:.85rem;font-weight:600;letter-spacing:0;padding:10px 18px;border-radius:999px;cursor:pointer;text-transform:uppercase}
+.ctrl button:hover{background:#fff;border-color:#fff}
+.ctrl textarea{background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.92rem;flex:1;min-width:220px}
+.ctrl label.stone{display:inline-flex;align-items:center}
+#tv{width:100%;background:#000;margin:10px 0}
+.chan{display:flex;width:100%;text-align:left;background:none;border:none;border-top:1px solid #D8DED9;color:var(--ink);font:inherit;padding:11px 4px;cursor:pointer;gap:12px;align-items:baseline}
+.chan:hover{color:var(--gold2)}
+.chan .g{color:var(--dim);font-size:.75rem;letter-spacing:.1em;margin-left:auto;text-align:right}
+.msg{color:var(--dim);text-align:left;line-height:1.6;margin-top:14px}
+.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.tvsign{vertical-align:middle;color:var(--gold)}
+.tvsign.dim{color:var(--dim);opacity:.55}
+
+h1 .grad{background:#5E2B97;-webkit-background-clip:text;background-clip:text;color:transparent}
+.bfly{width:38px;height:38px;vertical-align:-.16em;margin-right:.14em;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+.ctrl button{background:#5E2B97;color:#FFFFFF;font-weight:700;border:none}
+.stone.on{background:#5E2B97;color:#FFFFFF;border-color:transparent;font-weight:700}
+.post{padding:16px 18px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+.ctrl select,.ctrl input,.ctrl textarea{background:var(--surface2);border-color:var(--line)}
+.films{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:8px}
+.films h2{font-family:system-ui,sans-serif;font-size:1.35rem;letter-spacing:0;text-transform:none;color:var(--ink);margin-bottom:8px}
+.films .intro{color:var(--dim);line-height:1.65;max-width:60ch}
+.filmgrid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:18px}
+@media(min-width:560px){.filmgrid{grid-template-columns:1fr 1fr}}
+.work{padding:14px 16px}
+.work h3{font-family:system-ui,sans-serif;font-weight:600;font-size:1.02rem;line-height:1.35;margin-bottom:6px}
+.work .meta{color:var(--dim);font-size:.86rem;line-height:1.55}
+.work .watch{display:inline-block;margin-top:10px;background:#5E2B97;color:#FFFFFF;font-weight:700;font-size:.82rem;padding:8px 14px;border-radius:999px;text-decoration:none}
+.work .watch:hover{filter:brightness(1.07)}
+.members-head{margin-top:44px}
+.members-head h2{font-family:system-ui,sans-serif;font-size:1.2rem;letter-spacing:0;text-transform:none;color:var(--ink)}
+
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none} *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="ivyKicker">The Ivy · Macksie</p>
+<h1 aria-label="The Ivy"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg> The Ivy</h1>
+<p class="sub" data-i18n="ivySub">The Ivy is the video room: watch the films here, and bring your own playlist or login to watch your own channels — no channels are provided here.</p>
+<p class="sub" data-i18n="ivySourceNote">A source is your own playlist address, playlist file, or provider login that you bring yourself.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+
+<section class="films" aria-label="Films from the Library">
+<h2 data-i18n="ivyLibraryTitle">Films from the Library</h2>
+<p class="intro" data-i18n="ivyLibraryIntro">These films are free for everyone — public domain, from the Library shelf. Choose one to watch it at its source.</p>
+<div class="filmgrid">
+<article class="work"><h3>A Trip to the Moon (Le Voyage dans la Lune) (1902)</h3><p class="meta">By Georges Méliès<br>Source: Internet Archive · Licence: Public domain</p><a class="watch" href="https://archive.org/details/a-trip-to-the-moon-le-voyage-dans-la-lune-1902" target="_blank" rel="noopener">Watch at Internet Archive</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Internet Archive. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The General (1926)</h3><p class="meta">By Buster Keaton &amp; Clyde Bruckman<br>Source: Internet Archive · Licence: Public domain</p><a class="watch" href="https://archive.org/details/the-general-1926_202505" target="_blank" rel="noopener">Watch at Internet Archive</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Internet Archive. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Cabinet of Dr. Caligari (1920)</h3><p class="meta">By Robert Wiene<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Cabinet_of_Dr._Caligari.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Night of the Living Dead (1968)</h3><p class="meta">By George A. Romero<br>Source: Internet Archive · Licence: Public domain</p><a class="watch" href="https://archive.org/details/night-of-the-living-dead_1968" target="_blank" rel="noopener">Watch at Internet Archive</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Internet Archive. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Apollo 11 — the first lunar landing (video library) (1969)</h3><p class="meta">By NASA<br>Source: NASA · Licence: Public domain</p><a class="watch" href="https://www.nasa.gov/wp-content/uploads/static/history//alsj/a11/video11.html" target="_blank" rel="noopener">Watch at NASA</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> NASA. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Nosferatu (1922)</h3><p class="meta">By F. W. Murnau<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:Nosferatu_(1922,_English_titles_1947).webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Battleship Potemkin (1925)</h3><p class="meta">By Sergei Eisenstein<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:Battleship_Potemkin_(1925)_with_English_subtitles.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Man with a Movie Camera (1929)</h3><p class="meta">By Dziga Vertov<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:Man_with_a_Movie_Camera_(1929)_by_Dziga_Vertov.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Kid (1921)</h3><p class="meta">By Charlie Chaplin<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Kid_(1921).webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Steamboat Bill Jr. (1928)</h3><p class="meta">By Charles Riesner<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:Steamboat_Bill_Jr._(1928)_by_Charles_Riesner.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Phantom of the Opera (1925)</h3><p class="meta">By Rupert Julian<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Phantom_of_the_Opera_(1925).webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Great Train Robbery (1903)</h3><p class="meta">By Edwin S. Porter<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Great_Train_Robbery_1903.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Thief of Bagdad (1924)</h3><p class="meta">By Raoul Walsh<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Thief_of_Bagdad_(1924).webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Lost World (1925)</h3><p class="meta">By Harry O. Hoyt<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Lost_World_(1925)_(640x480).webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>White Zombie (1932)</h3><p class="meta">By Victor Halperin<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:White_Zombie_(1932)_by_Victor_Hugo_Halperin_HR.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Gulliver&#x27;s Travels (1939)</h3><p class="meta">By Dave Fleischer<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:Gulliver%27s_Travels_(1939).webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>His Girl Friday (1940)</h3><p class="meta">By Howard Hawks<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:His_Girl_Friday.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Charade (1963)</h3><p class="meta">By Stanley Donen<br>Source: Internet Archive · Licence: Public domain</p><a class="watch" href="https://archive.org/details/charade_202604" target="_blank" rel="noopener">Watch at Internet Archive</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Internet Archive. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Dementia 13 (1963)</h3><p class="meta">By Francis Ford Coppola<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:Dementia_13_(1963)_by_Francis_Ford_Coppola_3.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Carnival of Souls (1962)</h3><p class="meta">By Herk Harvey<br>Source: Internet Archive · Licence: Public domain</p><a class="watch" href="https://archive.org/details/CarnivalOfSoulsVideoQualityUpgrade" target="_blank" rel="noopener">Watch at Internet Archive</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Internet Archive. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>The Little Shop of Horrors (1960)</h3><p class="meta">By Roger Corman<br>Source: Wikimedia Commons · Licence: Public domain</p><a class="watch" href="https://commons.wikimedia.org/wiki/File:The_Little_Shop_of_Horrors_(1960)_by_Roger_Corman.webm" target="_blank" rel="noopener">Watch at Wikimedia Commons</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Duck and Cover (1951)</h3><p class="meta">By Anthony Rizzo<br>Source: Internet Archive · Licence: Public domain</p><a class="watch" href="https://archive.org/details/DuckandC1951" target="_blank" rel="noopener">Watch at Internet Archive</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Internet Archive. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+</div>
+<p class="intro" style="margin-top:16px">Every film above also stands on the <a href="/library" style="color:var(--gold2)">Library</a> shelf, with its licence checked at its source.</p>
+</section>
+<div class="members-head"><h2>Films placed by members</h2><p class="sub">Films members place here appear below, sorted by length: Short is under 3 minutes, Middle is under 33 minutes, and Long is 33 minutes or more.</p></div>
+<div class="stones" id="stones">
+<button class="stone on" data-class="all" aria-label="All">❧ <span data-i18n="ivyAll">All</span></button>
+<button class="stone" data-class="short" aria-label="Short">▸ <span data-i18n="ivyShort">Short</span></button>
+<button class="stone" data-class="middle" aria-label="Middle">▸▸ <span data-i18n="ivyMiddle">Middle</span></button>
+<button class="stone" data-class="long" aria-label="Long">▸▸▸ <span data-i18n="ivyLong">Long</span></button>
+</div>
+<div id="videos"><p class="msg">❧ <span data-i18n="ivyLoadingFilms">Loading films…</span></p></div>
+<p class="road"><a href="/troll" aria-label="The Troll Gate">ᚦ <span data-i18n="ivyTrollGate">Troll Gate</span></a></p>
+
+<section>
+<h2 aria-label="The Channels"><svg width="46" height="34" viewBox="0 0 46 34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 11 L12 2M23 11 L34 2"/><rect x="6" y="11" width="34" height="21" rx="4"/><circle cx="23" cy="21.5" r="3" fill="currentColor" stroke="none"/></svg> <span data-i18n="ivyChannels">Channels</span></h2>
+<p class="sub" id="ch-status"><span class="pulse" role="img" aria-label="The channels are waking">◔</span> Loading channels…</p>
+<video id="tv" controls playsinline></video>
+<div class="ctrl">
+<button id="ch-add" type="button" aria-label="Bring your own channels">＋ <span data-i18n="ivyBringChannels">Bring your own channels</span></button>
+<button id="ch-drop" type="button" aria-label="Forget this source" style="display:none">✕ <span data-i18n="ivyForgetSource">Forget this source</span></button>
+<button id="ch-keep" type="button" aria-label="Keep this source under my troll name" style="display:none">⚿ <span data-i18n="ivyKeepSource">Keep this source under my troll name</span></button>
+</div>
+<div id="ch-form" style="display:none">
+<div class="ctrl">
+<label for="ch-server" data-i18n="ivyServer">Server</label>
+<input id="ch-server" type="text" placeholder="http://" aria-label="Server" maxlength="300" autocomplete="off" spellcheck="false">
+<label for="ch-user" data-i18n="ivyUsername">Username</label>
+<input id="ch-user" type="text" placeholder="username" data-i18n-ph="ivyUsernamePh" aria-label="Username" maxlength="120" autocomplete="off" spellcheck="false">
+<label for="ch-pass" data-i18n="ivyPassword">Password</label>
+<input id="ch-pass" type="password" placeholder="password" data-i18n-ph="ivyPasswordPh" aria-label="Password" maxlength="200" autocomplete="off">
+<button id="ch-open" type="button" aria-label="Open your channels">▸ <span data-i18n="ivyOpenChannels">Open your channels</span></button>
+</div>
+<div class="ctrl">
+<label for="ch-m3u" data-i18n="ivyPlaylistAddress">Playlist address — paste your playlist address here</label>
+<input id="ch-m3u" type="text" placeholder="Paste the web address of your .m3u playlist" aria-label="Playlist address" maxlength="1000" autocomplete="off" spellcheck="false">
+<button id="ch-m3u-open" type="button" aria-label="Open the playlist">▸ <span data-i18n="ivyOpenPlaylist">Open the playlist</span></button>
+<label class="stone" for="ch-file" aria-label="A playlist file">⇪ <span data-i18n="ivyPlaylistFile">A playlist file</span></label>
+<input id="ch-file" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" style="display:none">
+</div>
+<div class="ctrl">
+<label for="ch-paste" data-i18n="ivyPastePlaylist">Paste a playlist — paste your playlist text here</label>
+<textarea id="ch-paste" rows="3" placeholder="#EXTM3U" aria-label="Paste a playlist" spellcheck="false"></textarea>
+<button id="ch-paste-open" type="button" aria-label="Open the pasted playlist">▸ <span data-i18n="ivyOpenPasted">Open the pasted playlist</span></button>
+</div>
+</div>
+<div class="ctrl">
+<label for="ch-group" data-i18n="ivyChannelGroup">Channel group</label>
+<select id="ch-group" aria-label="Channel group"><option value="">✶ All groups</option></select>
+<label for="ch-q" data-i18n="ivySeekChannel">Search for a channel</label>
+<input id="ch-q" type="text" placeholder="Search for a channel" data-i18n-ph="ivySeekChannel" aria-label="Search for a channel" maxlength="60">
+<button id="ch-seek" type="button" aria-label="Search">⌕ <span data-i18n="ivySeek">Search</span></button>
+</div>
+<div id="ch-list"></div>
+<div class="ctrl"><button id="ch-more" type="button" style="display:none" aria-label="More">▾ <span data-i18n="ivyMore">More</span></button></div>
+</section>
+
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+<nav><a href="/harp" aria-label="The Harp">♫ Harp</a><a href="/podcast" aria-label="The Podcast Room">◎ <span data-i18n="ivyPodcastRoom">Podcast Room</span></a><a href="/troll" aria-label="The Troll Gate">ᚦ <span data-i18n="ivyTrollGate">Troll Gate</span></a><a href="/meet" aria-label="Meet">♡ <span data-i18n="ivyMeet">Meet</span></a><a href="/library" aria-label="The Library">¶ <span data-i18n="doorLibrary">Library</span></a><a href="/" aria-label="The First Tablet">✶ <span data-i18n="ivyHome">Home</span></a></nav>
+</main>
+<script src="/vendor/hls.min.js"></script>
+<script>
+'use strict';
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const classOf = (s) => s == null ? '' : s < 180 ? 'short' : s < 1980 ? 'middle' : 'long';
+const classPips = { short: '▸ Short', middle: '▸▸ Middle', long: '▸▸▸ Long' };
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const mark = (g, n) => tally(n) ? g + ' ' + tally(n) : g;
+const TV_MARK = '<svg class="tvsign" width="23" height="17" viewBox="0 0 46 34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 11 L12 2M23 11 L34 2"/><rect x="6" y="11" width="34" height="21" rx="4"/><circle cx="23" cy="21.5" r="3" fill="currentColor" stroke="none"/></svg>';
+const TV_SIGN = TV_MARK + ' Channels ready.';
+// The quiet sign carries no "ready" claim: when no channels stand (or a
+// read failed) the words that follow say the true thing, and the sign
+// must not contradict them in the same breath.
+const TV_QUIET = TV_MARK.replace('tvsign', 'tvsign dim');
+function chSign(html) { document.getElementById('ch-status').innerHTML = html; }
+let allPosts = [];
+let curClass = 'all';
+function renderVideos() {
+  const el = document.getElementById('videos');
+  const posts = allPosts.filter((p) => curClass === 'all' || classOf(p.media.durationSec) === curClass);
+  if (!posts.length) { el.innerHTML = '<p class="msg">❧ No films here yet.</p>'; return; }
+  el.innerHTML = '';
+  for (const p of posts) {
+    const div = document.createElement('div'); div.className = 'post';
+    const cls = classOf(p.media.durationSec);
+    div.innerHTML = `<span class="who">${esc(p.name)}</span>` +
+      (p.promoted ? '<span class="badge">ᛟ Promoted</span>' : '') + (p.granted ? '<span class="badge">⚜ Granted</span>' : '') +
+      `<span class="when">✶ Reputation${tally(p.authorRep) ? ' ' + tally(p.authorRep) : ''}</span>` +
+      (p.text ? `<p class="words">${esc(p.text)}</p>` : '') +
+      `<video controls preload="metadata" src="${p.media.url}"></video>` +
+      (cls ? `<p class="classline">${classPips[cls]}</p>` : '') +
+      `<p class="marks">${mark('⚔ Blade', p.marks.blade)} · ${mark('🕯 Candle', p.marks.candle)} · ${mark('💀 Skull', p.marks.skull)}</p>`;
+    el.appendChild(div);
+  }
+}
+document.getElementById('stones').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-class]'); if (!b) return;
+  curClass = b.dataset.class;
+  document.querySelectorAll('#stones .stone').forEach((s) => s.classList.toggle('on', s === b));
+  renderVideos();
+});
+fetch('/api/v1/trolls/ivy').then((r) => r.json()).then((body) => {
+  allPosts = body.posts || [];
+  renderVideos();
+}).catch(() => {
+  // Same law as the Harp (guest-check flag 2, 2026-11-30): a failed
+  // read says so in plain words instead of leaving "Loading films…".
+  document.getElementById('videos').innerHTML = '<p class="msg">❧ The films could not be read. Please try again in a little while.</p>';
+});
+
+/* ---------- THE CHANNELS — a bring-your-own player ----------
+   Like any other IPTV player: your source is yours. Bring an Xtream
+   login (server, username, password) or an M3U playlist (an address,
+   a file, or pasted text) and the room shows YOUR channels. The
+   source is kept in this browser alone (localStorage); a signed-in
+   troll may also keep it under their name with the ⚿ stone, and the
+   house shows it back only to them. Playback runs through short-lived
+   tokens on the server, so your codes and your stream addresses
+   never appear in a page address. The founder's channels are not
+   here — nobody's are, until they bring their own. */
+const tv = document.getElementById('tv');
+let hls = null;
+const LS_KEY = 'macksie.channels.v1';
+const PAGE = 100;
+let source = null;      // {kind:'xtream',server,username,password} | {kind:'m3u',url} | {kind:'m3u-text'}
+let pastedText = '';
+let channels = [];      // {name, group, url, origin|null}
+let chShown = 0;
+let trollKnown = false;
+
+function chSign(html) { document.getElementById('ch-status').innerHTML = html; }
+function waking() { chSign('<span class="pulse" role="img" aria-label="The channels are waking">◔</span> Loading channels…'); }
+function lit() { chSign(TV_SIGN); }
+function dim(x) { chSign(TV_QUIET + (x ? ' ✕ Could not load the channels.' : ' No channels yet. Bring your own channels to watch.')); }
+async function jpost(p, b) {
+  const r = await fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+}
+function saveLocal() {
+  try {
+    if (source) localStorage.setItem(LS_KEY, JSON.stringify(source)); else localStorage.removeItem(LS_KEY);
+    if (pastedText) localStorage.setItem(LS_KEY + '.text', pastedText); else localStorage.removeItem(LS_KEY + '.text');
+  } catch {}
+}
+function loadLocal() {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (s && (s.kind === 'xtream' || s.kind === 'm3u' || s.kind === 'm3u-text')) { pastedText = localStorage.getItem(LS_KEY + '.text') || ''; return s; }
+  } catch {}
+  return null;
+}
+function parseM3U(text, home) {
+  const out = []; let meta = null;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF:')) {
+      const gm = /group-title="([^"]*)"/.exec(line);
+      meta = { name: line.slice(line.lastIndexOf(',') + 1).trim() || '·', group: gm ? gm[1] : '' };
+    } else if (line && !line.startsWith('#') && meta) {
+      out.push({ name: meta.name, group: meta.group, url: line, origin: home });
+      meta = null;
+    }
+  }
+  return out;
+}
+function buildGroups() {
+  const sel = document.getElementById('ch-group');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">✶ All groups</option>';
+  const seen = [...new Set(channels.map((c) => c.group).filter(Boolean))].sort();
+  for (const g of seen) { const o = document.createElement('option'); o.value = g; o.textContent = g; sel.appendChild(o); }
+  if (seen.includes(cur)) sel.value = cur;
+}
+function filtered() {
+  const g = document.getElementById('ch-group').value;
+  const q = document.getElementById('ch-q').value.trim().toLowerCase();
+  return channels.filter((c) => (!g || c.group === g) && (!q || c.name.toLowerCase().includes(q)));
+}
+function renderChannels(reset) {
+  const list = document.getElementById('ch-list');
+  if (reset) { list.innerHTML = ''; chShown = 0; }
+  const all = filtered();
+  for (const c of all.slice(chShown, chShown + PAGE)) {
+    const b = document.createElement('button'); b.className = 'chan'; b.type = 'button';
+    b.innerHTML = `<span>${esc(c.name)}</span><span class="g">${esc(c.group)}</span>`;
+    b.addEventListener('click', () => playChannel(c));
+    list.appendChild(b);
+  }
+  chShown = Math.min(chShown + PAGE, all.length);
+  document.getElementById('ch-more').style.display = chShown < all.length ? '' : 'none';
+  if (channels.length) lit(); else dim(false);
+}
+async function playChannel(c) {
+  waking();
+  const r = await jpost('/api/v1/iptv/play', { url: c.url, origin: c.origin || undefined });
+  if (r.status !== 200 || !r.body.src) { dim(true); return; }
+  const src = r.body.src;
+  if (window.Hls && Hls.isSupported()) {
+    if (hls) hls.destroy();
+    hls = new Hls();
+    hls.loadSource(src); hls.attachMedia(tv);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { lit(); tv.play().catch(() => {}); });
+    hls.on(Hls.Events.ERROR, () => dim(true));
+  } else if (tv.canPlayType('application/vnd.apple.mpegurl')) {
+    tv.src = src; lit(); tv.play().catch(() => {});
+  } else dim(true);
+}
+async function loadSource(src) {
+  waking();
+  source = src; channels = []; chShown = 0;
+  document.getElementById('ch-list').innerHTML = '';
+  document.getElementById('ch-drop').style.display = '';
+  document.getElementById('ch-keep').style.display = (trollKnown && src.kind !== 'm3u-text') ? '' : 'none';
+  try {
+    if (src.kind === 'xtream') {
+      const origin = new URL(src.server).origin;
+      const [cats, streams] = await Promise.all([
+        jpost('/api/v1/iptv/xtream', { server: src.server, username: src.username, password: src.password, action: 'get_live_categories' }),
+        jpost('/api/v1/iptv/xtream', { server: src.server, username: src.username, password: src.password, action: 'get_live_streams' }),
+      ]);
+      if (streams.status !== 200 || !Array.isArray(streams.body)) throw new Error('deaf');
+      const names = new Map((Array.isArray(cats.body) ? cats.body : []).map((c) => [String(c.category_id), String(c.category_name || '')]));
+      channels = streams.body.map((s) => ({
+        name: String(s.name || ''), group: names.get(String(s.category_id == null ? '' : s.category_id)) || '',
+        url: `${src.server}/live/${encodeURIComponent(src.username)}/${encodeURIComponent(src.password)}/${s.stream_id}.m3u8`,
+        origin,
+      }));
+    } else if (src.kind === 'm3u') {
+      const r = await fetch('/api/v1/iptv/m3u', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: src.url }) });
+      if (!r.ok) throw new Error('deaf');
+      channels = parseM3U(await r.text(), new URL(src.url).origin);
+    } else {
+      channels = parseM3U(pastedText, null);
+    }
+  } catch { dim(true); buildGroups(); return; }
+  buildGroups();
+  renderChannels(true);
+}
+function prefill() {
+  if (!source) return;
+  if (source.kind === 'xtream') {
+    document.getElementById('ch-server').value = source.server;
+    document.getElementById('ch-user').value = source.username;
+    document.getElementById('ch-pass').value = source.password;
+  } else if (source.kind === 'm3u') {
+    document.getElementById('ch-m3u').value = source.url;
+  }
+}
+document.getElementById('ch-add').addEventListener('click', () => {
+  const f = document.getElementById('ch-form');
+  f.style.display = f.style.display === 'none' ? '' : 'none';
+  prefill();
+});
+document.getElementById('ch-open').addEventListener('click', async () => {
+  const src = {
+    kind: 'xtream',
+    server: document.getElementById('ch-server').value.trim().replace(/\/+$/, ''),
+    username: document.getElementById('ch-user').value.trim(),
+    password: document.getElementById('ch-pass').value,
+  };
+  if (!src.server || !src.username || !src.password) { dim(true); return; }
+  pastedText = ''; source = src; saveLocal();
+  document.getElementById('ch-form').style.display = 'none';
+  await loadSource(src);
+});
+document.getElementById('ch-m3u-open').addEventListener('click', async () => {
+  const url = document.getElementById('ch-m3u').value.trim();
+  if (!url) { dim(true); return; }
+  const src = { kind: 'm3u', url };
+  pastedText = ''; source = src; saveLocal();
+  document.getElementById('ch-form').style.display = 'none';
+  await loadSource(src);
+});
+document.getElementById('ch-paste-open').addEventListener('click', async () => {
+  pastedText = document.getElementById('ch-paste').value;
+  if (!pastedText.includes('#EXTM3U')) { dim(true); return; }
+  const src = { kind: 'm3u-text' };
+  source = src; saveLocal();
+  document.getElementById('ch-form').style.display = 'none';
+  await loadSource(src);
+});
+document.getElementById('ch-file').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  pastedText = await f.text();
+  const src = { kind: 'm3u-text' };
+  source = src; saveLocal();
+  document.getElementById('ch-form').style.display = 'none';
+  await loadSource(src);
+});
+document.getElementById('ch-drop').addEventListener('click', async () => {
+  source = null; pastedText = ''; channels = []; chShown = 0;
+  saveLocal();
+  document.getElementById('ch-list').innerHTML = '';
+  document.getElementById('ch-drop').style.display = 'none';
+  document.getElementById('ch-keep').style.display = 'none';
+  buildGroups(); dim(false);
+  if (trollKnown) { try { await jpost('/api/v1/trolls/iptv', { source: null }); } catch {} }
+});
+document.getElementById('ch-keep').addEventListener('click', async () => {
+  if (!source) return;
+  const r = await jpost('/api/v1/trolls/iptv', { source });
+  if (r.status === 200) chSign(TV_SIGN + ' ⚿ Kept under your troll name.'); else dim(true);
+});
+document.getElementById('ch-more').addEventListener('click', () => renderChannels(false));
+document.getElementById('ch-seek').addEventListener('click', () => renderChannels(true));
+document.getElementById('ch-group').addEventListener('change', () => renderChannels(true));
+document.getElementById('ch-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') renderChannels(true); });
+(async () => {
+  try {
+    const me = await (await fetch('/api/v1/trolls/me')).json().catch(() => ({}));
+    if (me && me.ok) {
+      trollKnown = true;
+      if (!loadLocal() && me.iptv) { source = me.iptv; saveLocal(); }
+    }
+  } catch {}
+  if (!source) source = loadLocal();
+  if (source) { prefill(); await loadSource(source); }
+  else dim(false);
+})();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  EN: {
+    tipFreeFrom: "Free, from",
+    tipWords: "If it made your day, tip the house in Bitcoin",
+    donateLink: "Donate — support Macksie",
+    donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.",
+    ivySourceNote: "A source is your own playlist address, playlist file, or provider login that you bring yourself.",
+    ivyKicker: "The Ivy · Macksie",
+    ivySub: "The Ivy is the video room: watch the films here, and bring your own playlist or login to watch your own channels — no channels are provided here.",
+    ivyAll: "All", ivyShort: "Short", ivyMiddle: "Middle", ivyLong: "Long",
+    ivyLibraryTitle: "Films from the Library", ivyLibraryIntro: "These films are free for everyone — public domain, from the Library shelf. Choose one to watch it at its source.",
+    ivyLoadingFilms: "Loading films…", ivyTrollGate: "Troll Gate", ivyChannels: "Channels",
+    ivyBringChannels: "Bring your own channels", ivyForgetSource: "Forget this source",
+    ivyKeepSource: "Keep this source under my troll name",
+    ivyServer: "Server", ivyUsername: "Username", ivyPassword: "Password",
+    ivyUsernamePh: "username", ivyPasswordPh: "password",
+    ivyOpenChannels: "Open your channels",
+    ivyPlaylistAddress: "Playlist address — paste your playlist address here",
+    ivyOpenPlaylist: "Open the playlist", ivyPlaylistFile: "A playlist file",
+    ivyPastePlaylist: "Paste a playlist — paste your playlist text here",
+    ivyOpenPasted: "Open the pasted playlist",
+    ivyChannelGroup: "Channel group", ivySeekChannel: "Search for a channel",
+    ivySeek: "Search", ivyMore: "More",
+    ivyPodcastRoom: "Podcast Room", ivyMeet: "Meet", ivyHome: "Home"
+  },
+  ES: {
+    tipFreeFrom: "Gratis, de",
+    tipWords: "Si te alegró el día, deja una propina a la casa en Bitcoin",
+    donateLink: "Donar — apoya a Macksie",
+    donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero.",
+    ivySourceNote: "Una fuente es tu propia dirección de lista, archivo de lista o acceso a un proveedor que traes tú mismo.",
+    ivyKicker: "The Ivy · Macksie",
+    ivySub: "The Ivy es la sala de video: mira las películas aquí y trae tu propia lista o tu acceso para ver tus propios canales — aquí no se ofrecen canales.",
+    ivyAll: "Todo", ivyShort: "Corto", ivyMiddle: "Medio", ivyLong: "Largo",
+    ivyLibraryTitle: "Películas de la Biblioteca", ivyLibraryIntro: "Estas películas son gratuitas para todos — de dominio público, del estante de la Biblioteca. Elige una para verla en su fuente.",
+    ivyLoadingFilms: "Cargando películas…", ivyTrollGate: "Puerta del Trol", ivyChannels: "Canales",
+    ivyBringChannels: "Trae tus propios canales", ivyForgetSource: "Olvidar esta fuente",
+    ivyKeepSource: "Guardar esta fuente con mi nombre de trol",
+    ivyServer: "Servidor", ivyUsername: "Nombre de usuario", ivyPassword: "Contraseña",
+    ivyUsernamePh: "nombre de usuario", ivyPasswordPh: "contraseña",
+    ivyOpenChannels: "Abrir tus canales",
+    ivyPlaylistAddress: "Dirección de la lista — pega aquí la dirección de tu lista",
+    ivyOpenPlaylist: "Abrir la lista", ivyPlaylistFile: "Un archivo de lista",
+    ivyPastePlaylist: "Pega una lista — pega aquí el texto de tu lista",
+    ivyOpenPasted: "Abrir la lista pegada",
+    ivyChannelGroup: "Grupo de canales", ivySeekChannel: "Busca un canal",
+    ivySeek: "Busca", ivyMore: "Más",
+    ivyPodcastRoom: "Sala de podcasts", ivyMeet: "Conocer", ivyHome: "Inicio"
+  },
+  FR: {
+    tipFreeFrom: "Gratuit, de",
+    tipWords: "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin",
+    donateLink: "Donner — soutenir Macksie",
+    donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé.",
+    ivySourceNote: "Une source est votre propre adresse de liste, fichier de liste ou accès à un fournisseur que vous apportez vous-même.",
+    ivyKicker: "The Ivy · Macksie",
+    ivySub: "The Ivy est la salle vidéo : regardez les films ici et apportez votre propre liste ou votre accès pour regarder vos propres chaînes — aucune chaîne n'est fournie ici.",
+    ivyAll: "Tout", ivyShort: "Court", ivyMiddle: "Moyen", ivyLong: "Long",
+    ivyLibraryTitle: "Films de la Bibliothèque", ivyLibraryIntro: "Ces films sont gratuits pour tous — domaine public, du rayon de la Bibliothèque. Choisissez-en un pour le regarder à sa source.",
+    ivyLoadingFilms: "Chargement des films…", ivyTrollGate: "Porte du Troll", ivyChannels: "Chaînes",
+    ivyBringChannels: "Apportez vos propres chaînes", ivyForgetSource: "Oublier cette source",
+    ivyKeepSource: "Garder cette source sous mon nom de troll",
+    ivyServer: "Serveur", ivyUsername: "Nom d'utilisateur", ivyPassword: "Mot de passe",
+    ivyUsernamePh: "nom d'utilisateur", ivyPasswordPh: "mot de passe",
+    ivyOpenChannels: "Ouvrir vos chaînes",
+    ivyPlaylistAddress: "Adresse de la liste — collez ici l'adresse de votre liste",
+    ivyOpenPlaylist: "Ouvrir la liste", ivyPlaylistFile: "Un fichier de liste",
+    ivyPastePlaylist: "Collez une liste — collez ici le texte de votre liste",
+    ivyOpenPasted: "Ouvrir la liste collée",
+    ivyChannelGroup: "Groupe de chaînes", ivySeekChannel: "Cherche une chaîne",
+    ivySeek: "Cherche", ivyMore: "Plus",
+    ivyPodcastRoom: "Salle des podcasts", ivyMeet: "Rencontrer", ivyHome: "Accueil"
+  },
+  DE: {
+    tipFreeFrom: "Frei, von",
+    tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin",
+    donateLink: "Spenden — Macksie unterstützen",
+    donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird.",
+    ivySourceNote: "Eine Quelle ist deine eigene Adresse einer Wiedergabeliste, eine Datei mit Wiedergabeliste oder dein eigener Zugang zu einem Anbieter, den du selbst mitbringst.",
+    ivyKicker: "The Ivy · Macksie",
+    ivySub: "The Ivy ist der Videoraum: Sieh dir die Filme hier an und bring deine eigene Wiedergabeliste oder deine Zugangsdaten mit, um deine eigenen Kanäle zu sehen — hier werden keine Kanäle bereitgestellt.",
+    ivyAll: "Alle", ivyShort: "Kurz", ivyMiddle: "Mittel", ivyLong: "Lang",
+    ivyLibraryTitle: "Filme aus der Bibliothek", ivyLibraryIntro: "Diese Filme sind für alle frei — gemeinfrei, aus dem Regal der Bibliothek. Wähle einen, um ihn an seiner Quelle zu sehen.",
+    ivyLoadingFilms: "Filme werden geladen…", ivyTrollGate: "Trolltor", ivyChannels: "Kanäle",
+    ivyBringChannels: "Bring deine eigenen Kanäle mit", ivyForgetSource: "Diese Quelle vergessen",
+    ivyKeepSource: "Diese Quelle unter meinem Trollnamen behalten",
+    ivyServer: "Server", ivyUsername: "Benutzername", ivyPassword: "Passwort",
+    ivyUsernamePh: "Benutzername", ivyPasswordPh: "Passwort",
+    ivyOpenChannels: "Deine Kanäle öffnen",
+    ivyPlaylistAddress: "Adresse der Wiedergabeliste — füge hier die Adresse deiner Wiedergabeliste ein",
+    ivyOpenPlaylist: "Die Wiedergabeliste öffnen", ivyPlaylistFile: "Eine Datei mit Wiedergabeliste",
+    ivyPastePlaylist: "Füge eine Wiedergabeliste ein — füge hier den Text deiner Wiedergabeliste ein",
+    ivyOpenPasted: "Die eingefügte Wiedergabeliste öffnen",
+    ivyChannelGroup: "Kanalgruppe", ivySeekChannel: "Suche einen Kanal",
+    ivySeek: "Suche", ivyMore: "Mehr",
+    ivyPodcastRoom: "Podcast-Raum", ivyMeet: "Treffen", ivyHome: "Start"
+  },
+  PT: {
+    tipFreeFrom: "Grátis, de",
+    tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin",
+    donateLink: "Doar — apoiar a Macksie",
+    donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado.",
+    ivySourceNote: "Uma fonte é o teu próprio endereço de lista, ficheiro de lista ou acesso a um fornecedor que trazes tu mesmo.",
+    ivyKicker: "The Ivy · Macksie",
+    ivySub: "The Ivy é a sala de vídeo: vê os filmes aqui e traz a tua própria lista ou o teu acesso para veres os teus próprios canais — aqui não são fornecidos canais.",
+    ivyAll: "Tudo", ivyShort: "Curto", ivyMiddle: "Médio", ivyLong: "Longo",
+    ivyLibraryTitle: "Filmes da Biblioteca", ivyLibraryIntro: "Estes filmes são gratuitos para todos — domínio público, da prateleira da Biblioteca. Escolhe um para o veres na sua fonte.",
+    ivyLoadingFilms: "A carregar filmes…", ivyTrollGate: "Portão do Troll", ivyChannels: "Canais",
+    ivyBringChannels: "Traz os teus próprios canais", ivyForgetSource: "Esquecer esta fonte",
+    ivyKeepSource: "Guardar esta fonte com o meu nome de troll",
+    ivyServer: "Servidor", ivyUsername: "Nome de utilizador", ivyPassword: "Senha",
+    ivyUsernamePh: "nome de utilizador", ivyPasswordPh: "senha",
+    ivyOpenChannels: "Abrir os teus canais",
+    ivyPlaylistAddress: "Endereço da lista — cola aqui o endereço da tua lista",
+    ivyOpenPlaylist: "Abrir a lista", ivyPlaylistFile: "Um ficheiro de lista",
+    ivyPastePlaylist: "Cola uma lista — cola aqui o texto da tua lista",
+    ivyOpenPasted: "Abrir a lista colada",
+    ivyChannelGroup: "Grupo de canais", ivySeekChannel: "Procura um canal",
+    ivySeek: "Procura", ivyMore: "Mais",
+    ivyPodcastRoom: "Sala de podcasts", ivyMeet: "Conhecer", ivyHome: "Início"
+  }
+};</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE HERALD · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+h2{text-transform:uppercase;margin-bottom:8px}
+.lede{color:var(--ink);text-align:left;line-height:1.65;margin:14px auto 0}
+.line{color:var(--dim);line-height:1.6;margin-top:10px}
+section{margin-top:40px}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.ctrl input[type=text]{flex:1;min-width:180px;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+input[type=text],textarea{width:100%;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+textarea{min-height:150px}
+label{letter-spacing:.14em;text-transform:uppercase}
+button{font:inherit}
+button.small{font-size:.68rem;padding:5px 10px;border-color:#D8DED9;color:var(--dim)}
+.msg{margin-top:12px;font-size:.92rem;line-height:1.55}
+.src{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-top:1px solid #D8DED9;padding:9px 0}
+.src:first-of-type{border-top:none}
+.src .nm{font-size:.92rem}
+.src .u{color:var(--dim);font-size:.72rem;word-break:break-all;flex:1}
+.story{display:flex;gap:16px;border-top:1px solid #D8DED9;padding:14px 0}
+.story:first-of-type{border-top:none}
+.story .txt{flex:1;min-width:0}
+.story h3{font-size:1.05rem;font-weight:600;line-height:1.45}
+.story h3 a{color:var(--ink);text-decoration:none}
+.story h3 a:hover{color:var(--gold2);text-decoration:underline}
+.story .meta{color:var(--dim);font-size:.78rem;letter-spacing:.06em;margin-top:5px}
+.story img{width:112px;height:84px;object-fit:cover;border:1px solid rgba(255,255,255,.12);flex:none}
+.fail{color:#B3261E;font-size:.9rem;line-height:1.55;border-top:1px solid #D8DED9;padding:10px 0}
+.piece{border-top:1px solid #D8DED9;padding:16px 0}
+.piece:first-of-type{border-top:none}
+.piece h3{font-size:1.15rem;font-weight:600;line-height:1.4}
+.piece .meta{color:var(--dim);font-size:.78rem;letter-spacing:.06em;margin-top:4px}
+.piece .body p{line-height:1.65;margin-top:10px;white-space:pre-wrap;word-break:break-word}
+.marks{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.rep{margin-left:auto;display:flex;gap:8px;align-items:center}
+.rep select{width:auto;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:5px;font-size:.8rem;font:inherit}
+.rep button{padding:5px 10px;font-size:.7rem}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:.82rem;letter-spacing:.14em;}
+nav a:hover{color:var(--gold2)}
+.hidden{display:none}
+
+.bfly{pointer-events:none;flex:none}
+.bfly-title{width:38px;height:38px;display:block;margin:0 0 4px}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+.post{padding:16px 18px;margin:14px 0}
+.story,.piece{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0}
+.src{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+input[type=text],textarea,.rep select{background:var(--surface2);border-color:var(--line);color:var(--ink)}
+button.small,.markbtn,.rep button{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.paper{padding:16px 18px;margin:12px 0}
+.paper h3{font-size:1.15rem;font-weight:600;line-height:1.4}
+.paper .meta{color:var(--dim);font-size:.82rem;letter-spacing:.04em;margin-top:5px;line-height:1.55}
+.paper .read{display:inline-block;margin-top:10px;background:#5E2B97;color:#FFFFFF;font-weight:700;font-size:.82rem;padding:8px 14px;border-radius:999px;text-decoration:none}
+.paper .read:hover{filter:brightness(1.07)}
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<main>
+<svg class="bfly bfly-title" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+<p class="k" data-i18n="heraldKicker">The Herald · Macksie</p>
+<h1 data-i18n="heraldTitle">The Herald</h1>
+<p class="lede" data-i18n="heraldLede">The Herald is the kingdom's newspaper corner: news from named sources, and a soapbox where anyone may stand and write.</p>
+
+<section id="news">
+<h2 data-i18n="heraldNewsHeading">The News</h2>
+<p class="line" data-i18n="heraldNewsLine">Every card shows who published it and when they posted it. The Herald does not rank stories and does not promise they are true — it shows the source, and the source answers for it.</p>
+<p class="line" data-i18n="heraldNewsReadLine">You can read everything here without an account.</p>
+<div id="stories"><p class="msg" style="color:var(--dim)">Reading the shelf…</p></div>
+<div id="failures"></div>
+<h2 style="margin-top:26px" data-i18n="heraldShelfHeading">Your shelf</h2>
+<p class="line" data-i18n="heraldShelfLine">These sources live on a shelf in your own browser. The server remembers nothing, and no reading history is kept anywhere. Add a feed by its name and address, take a source down, or reset the shelf to the starter set.</p>
+<div id="shelf"></div>
+<div class="ctrl">
+<label for="feed-name" data-i18n="heraldFeedNameLabel">Source name</label>
+<input id="feed-name" type="text" placeholder="Source name" data-i18n-ph="heraldFeedNamePh" maxlength="80">
+<label for="feed-url" data-i18n="heraldFeedUrlLabel">Feed address</label>
+<input id="feed-url" type="text" placeholder="https://…/feed.xml" maxlength="500">
+<button id="add-feed" type="button" data-i18n="heraldShelveBtn">Shelve it</button>
+<button id="reset-shelf" type="button" class="small" data-i18n="heraldResetBtn">Reset to the starter shelf</button>
+</div>
+<p class="msg" id="shelf-msg"></p>
+</section>
+
+<section id="free-shelf">
+<h2 data-i18n="heraldFreeHeading">Free Shelf — Old Newspapers</h2>
+<p class="line" data-i18n="heraldFreeLine">Whole issues of real newspapers from the Library of Congress, free for everyone to read. Each card names the paper and the day; the link opens that day's whole issue at the Library.</p>
+<article class="paper"><h3>New-York Tribune</h3><p class="meta">November 11, 1918 · New York<br>Source: Library of Congress — Chronicling America · Licence: Public domain</p><p class="line" data-i18n="heraldNoteArmistice">The issue from the morning the First World War ended — the Armistice was signed in France on this day in 1918.</p><a class="read" href="https://www.loc.gov/item/sn83030214/1918-11-11/ed-1/" target="_blank" rel="noopener"><span data-i18n="heraldReadIssue">Read this issue at the Library of Congress</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Library of Congress — Chronicling America. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="paper"><h3>New-York Tribune</h3><p class="meta">April 16, 1912 · New York<br>Source: Library of Congress — Chronicling America · Licence: Public domain</p><p class="line" data-i18n="heraldNoteTitanicNY">New York's paper from the morning after the Titanic sank in the North Atlantic, as the first full reports came in.</p><a class="read" href="https://www.loc.gov/item/sn83030214/1912-04-16/ed-1/" target="_blank" rel="noopener"><span data-i18n="heraldReadIssue">Read this issue at the Library of Congress</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Library of Congress — Chronicling America. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="paper"><h3>The San Francisco Call</h3><p class="meta">April 16, 1912 · San Francisco<br>Source: Library of Congress — Chronicling America · Licence: Public domain</p><p class="line" data-i18n="heraldNoteTitanicSF">The same disaster from the other coast — San Francisco's paper carrying the Titanic news to the West.</p><a class="read" href="https://www.loc.gov/item/sn85066387/1912-04-16/ed-1/" target="_blank" rel="noopener"><span data-i18n="heraldReadIssue">Read this issue at the Library of Congress</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Library of Congress — Chronicling America. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="paper"><h3>The San Francisco Call</h3><p class="meta">April 19, 1906 · San Francisco<br>Source: Library of Congress — Chronicling America · Licence: Public domain</p><p class="line" data-i18n="heraldNoteQuake">The morning after the great San Francisco earthquake of April 18, 1906, while fires still burned across the city.</p><a class="read" href="https://www.loc.gov/item/sn85066387/1906-04-19/ed-1/" target="_blank" rel="noopener"><span data-i18n="heraldReadIssue">Read this issue at the Library of Congress</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Library of Congress — Chronicling America. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="paper"><h3>The Evening World</h3><p class="meta">June 15, 1904 · New York<br>Source: Library of Congress — Chronicling America · Licence: Public domain</p><p class="line" data-i18n="heraldNoteSlocum">The evening of the General Slocum disaster — the excursion steamer that burned in the East River, New York's deadliest day of its era.</p><a class="read" href="https://www.loc.gov/item/sn83030193/1904-06-15/ed-1/" target="_blank" rel="noopener"><span data-i18n="heraldReadIssue">Read this issue at the Library of Congress</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Library of Congress — Chronicling America. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<section id="soapbox">
+<h2 data-i18n="heraldSoapboxHeading">The Soapbox</h2>
+<p class="line" data-i18n="heraldSoapboxLine">The Soapbox is a public writing column. Knights, dames, and trolls with accounts publish under their names; a visitor writing under a mask waits for the Round Table to place the piece before it stands here.</p>
+<div id="column"><p class="msg" style="color:var(--dim)">Opening the column…</p></div>
+<h2 style="margin-top:26px" data-i18n="heraldWriteHeading">Stand and write</h2>
+<form id="write-form">
+<label for="w-title" data-i18n="heraldTitleLabel">Title</label>
+<input id="w-title" type="text" maxlength="90">
+<label for="w-body" data-i18n="heraldPieceLabel">Your piece</label>
+<textarea id="w-body" maxlength="6000"></textarea>
+<div id="mask-row">
+<label for="w-name" data-i18n="heraldNameLabel">Name on the piece — your mask, if you hold no account</label>
+<input id="w-name" type="text" maxlength="24">
+</div>
+<p class="msg" id="write-as" style="color:var(--dim)"></p>
+<button type="submit" style="margin-top:14px" data-i18n="heraldPublishBtn">Publish</button>
+<p class="msg" id="write-msg"></p>
+</form>
+<p class="line" data-i18n="heraldAfterPublish">After you press Publish: if you write under your account name, your piece stands in the column at once. If you write under a mask, your piece waits for the Round Table to place it before it stands here.</p>
+</section>
+
+<nav><a href="/podcast" aria-label="The Podcast Room">◎ <span data-i18n="heraldNavPodcast">Podcast Room</span></a><a href="/troll" aria-label="The Troll Gate">ᚦ <span data-i18n="heraldNavTrollGate">Troll Gate</span></a><a href="/plaza" aria-label="The Plaza">⬡ <span data-i18n="heraldNavPlaza">Plaza</span></a><a href="/commons" aria-label="The Commons">◉ <span data-i18n="heraldNavCommons">Commons</span></a><a href="/" aria-label="The First Tablet">✶ <span data-i18n="heraldNavHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+async function jget(u) { const r = await fetch(u, { credentials: 'same-origin' }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+async function jpost(u, body) { const r = await fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+const when = (d) => d ? d.toLocaleDateString() + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+
+/* ---------- the news: a shelf in the visitor's own browser ---------- */
+const STARTER_SHELF = [
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/rss.xml' },
+  { name: 'NPR News', url: 'https://feeds.npr.org/1001/rss.xml' },
+  { name: 'The Guardian — World', url: 'https://www.theguardian.com/world/rss' },
+  { name: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
+  { name: 'Fox News', url: 'https://moxie.foxnews.com/google-publisher/latest.xml' },
+  { name: 'The Hill', url: 'https://thehill.com/feed/' },
+];
+const SHELF_KEY = 'herald-shelf-v1';
+let shelf = [];
+try { shelf = JSON.parse(localStorage.getItem(SHELF_KEY) || 'null'); if (!Array.isArray(shelf)) shelf = null; } catch { shelf = null; }
+if (!shelf) { shelf = STARTER_SHELF.map((f) => ({ ...f })); }
+function saveShelf() { try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch {} }
+saveShelf();
+
+function feedImage(it) {
+  for (const tag of ['media:thumbnail', 'media:content']) {
+    for (const el of it.getElementsByTagName(tag)) {
+      const u = el.getAttribute('url');
+      if (u && (tag === 'media:thumbnail' || !el.getAttribute('type') || el.getAttribute('type').startsWith('image'))) return u;
+    }
+  }
+  for (const el of it.getElementsByTagName('enclosure')) {
+    const u = el.getAttribute('url');
+    if (u && (el.getAttribute('type') || '').startsWith('image')) return u;
+  }
+  for (const el of it.getElementsByTagName('link')) {
+    const u = el.getAttribute('href');
+    if (u && el.getAttribute('rel') === 'enclosure' && (el.getAttribute('type') || '').startsWith('image')) return u;
+  }
+  const img = it.getElementsByTagName('image')[0];
+  if (img) {
+    const u = img.getElementsByTagName('url')[0];
+    if (u && u.textContent.trim()) return u.textContent.trim();
+  }
+  return '';
+}
+const childText = (el, tag) => { const n = el.getElementsByTagName(tag)[0]; return n ? n.textContent.trim() : ''; };
+
+async function loadFeed(f) {
+  const r = await fetch('/api/v1/rss?url=' + encodeURIComponent(f.url));
+  if (!r.ok) throw new Error('unread');
+  const text = await r.text();
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if (doc.querySelector('parsererror')) throw new Error('unread');
+  const items = [];
+  const chan = doc.getElementsByTagName('channel')[0];
+  if (chan) {
+    const source = childText(chan, 'title') || f.name || f.url;
+    for (const it of chan.getElementsByTagName('item')) {
+      const d = childText(it, 'pubDate') || childText(it, 'dc:date');
+      const date = d ? new Date(d) : null;
+      items.push({ title: childText(it, 'title') || 'Untitled', link: childText(it, 'link'), date: date && !isNaN(date) ? date : null, img: feedImage(it), source });
+    }
+  } else {
+    const feed = doc.getElementsByTagName('feed')[0];
+    if (!feed) throw new Error('unread');
+    const source = childText(feed, 'title') || f.name || f.url;
+    for (const it of feed.getElementsByTagName('entry')) {
+      const links = [...it.getElementsByTagName('link')];
+      const alt = links.find((l) => !l.getAttribute('rel') || l.getAttribute('rel') === 'alternate') || links[0];
+      const d = childText(it, 'published') || childText(it, 'updated');
+      const date = d ? new Date(d) : null;
+      items.push({ title: childText(it, 'title') || 'Untitled', link: alt ? alt.getAttribute('href') || '' : '', date: date && !isNaN(date) ? date : null, img: feedImage(it), source });
+    }
+  }
+  return items;
+}
+
+function renderShelf() {
+  const el = $('shelf'); el.innerHTML = '';
+  if (!shelf.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">Your shelf stands empty.</p>'; return; }
+  for (const f of shelf) {
+    const row = document.createElement('div'); row.className = 'src';
+    row.innerHTML = `<span class="nm">${esc(f.name || f.url)}</span><span class="u">${esc(f.url)}</span><button class="small" type="button">Remove</button>`;
+    row.querySelector('button').addEventListener('click', () => { shelf = shelf.filter((x) => x.url !== f.url); saveShelf(); renderShelf(); renderNews(); });
+    el.appendChild(row);
+  }
+}
+
+async function renderNews() {
+  const el = $('stories'); const fails = $('failures');
+  el.innerHTML = '<p class="msg" style="color:var(--dim)">Reading the shelf…</p>'; fails.innerHTML = '';
+  const all = []; const bad = [];
+  for (const f of shelf) {
+    try { all.push(...await loadFeed(f)); }
+    catch { bad.push(f); }
+  }
+  // newest first across the whole shelf — the feeds' own posted times, nothing smarter
+  all.sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
+  el.innerHTML = '';
+  if (!all.length && !bad.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">No stories stand on this shelf yet.</p>'; }
+  for (const s of all.slice(0, 100)) {
+    const div = document.createElement('div'); div.className = 'story';
+    div.innerHTML = `<div class="txt"><h3>${s.link ? `<a href="${esc(s.link)}" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}</h3>` +
+      `<p class="meta">${esc(s.source)}${s.date ? ' · ' + esc(when(s.date)) : ''}</p></div>` +
+      (s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy">` : '');
+    el.appendChild(div);
+  }
+  for (const f of bad) {
+    const p = document.createElement('p'); p.className = 'fail';
+    p.textContent = `${f.name || f.url} could not be read just now. The other sources still stand.`;
+    fails.appendChild(p);
+  }
+}
+
+$('add-feed').addEventListener('click', () => {
+  const name = $('feed-name').value.trim();
+  const url = $('feed-url').value.trim();
+  const m = $('shelf-msg');
+  if (!url) { m.textContent = 'Give the feed its address.'; m.className = 'msg err'; return; }
+  let u; try { u = new URL(url); } catch { m.textContent = 'That is not an address.'; m.className = 'msg err'; return; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') { m.textContent = 'Feeds travel by http or https only.'; m.className = 'msg err'; return; }
+  if (shelf.some((f) => f.url === url)) { m.textContent = 'That source is already on your shelf.'; m.className = 'msg err'; return; }
+  shelf.push({ name: name || url, url });
+  saveShelf(); $('feed-name').value = ''; $('feed-url').value = '';
+  m.textContent = 'Shelved.'; m.className = 'msg ok';
+  renderShelf(); renderNews();
+});
+$('reset-shelf').addEventListener('click', () => {
+  shelf = STARTER_SHELF.map((f) => ({ ...f }));
+  saveShelf();
+  const m = $('shelf-msg'); m.textContent = 'The starter shelf stands again.'; m.className = 'msg ok';
+  renderShelf(); renderNews();
+});
+
+/* ---------- the soapbox ---------- */
+const MARK_SIGNS = { blade: '⚔', candle: '🕯', skull: '💀' };
+const MARK_WORDS = { blade: 'Blade', candle: 'Candle', skull: 'Skull' };
+function classWord(c) {
+  if (c.authorKind === 'keeper') return c.by || c.name;
+  if (c.authorKind === 'troll') return 'troll';
+  return 'mask';
+}
+function renderPiece(c) {
+  const div = document.createElement('div'); div.className = 'piece';
+  const paras = String(c.body || '').split(/\n+/).filter((p) => p.trim()).map((p) => `<p>${esc(p)}</p>`).join('');
+  div.innerHTML = `<h3>${esc(c.title)}</h3>` +
+    `<p class="meta">${esc(c.name)} · ${esc(classWord(c))} · ${esc(when(new Date(c.createdAt)))}` +
+    (c.placedBy ? ` · placed by ${esc(c.placedBy)}` : '') + `</p>` +
+    `<div class="body">${paras}</div>` +
+    `<div class="marks">` +
+    Object.keys(MARK_SIGNS).map((k) => `<button class="markbtn" data-mark="${k}" data-id="${c.id}">${MARK_SIGNS[k]} ${MARK_WORDS[k]} ${c.marks[k] || 0}</button>`).join('') +
+    `<span class="rep"><select id="rs-${c.id}" aria-label="Report reason"><option value="spam">spam</option><option value="harassment">harassment</option><option value="illegal">illegal</option><option value="other">other</option></select><button data-report="${c.id}">⚑ Report</button></span></div>` +
+    `<p class="msg" id="pm-${c.id}"></p>`;
+  return div;
+}
+async function loadColumn() {
+  const { body } = await jget('/api/v1/trolls/herald');
+  const el = $('column'); el.innerHTML = '';
+  if (!body.columns || !body.columns.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">No piece stands in the column yet. The first writer is welcome.</p>'; return; }
+  for (const c of body.columns) el.appendChild(renderPiece(c));
+  el.querySelectorAll('[data-mark]').forEach((b) => b.addEventListener('click', async () => {
+    const r = await jpost(`/api/v1/trolls/herald/${b.dataset.id}/marks`, { mark: b.dataset.mark });
+    const m = $(`pm-${b.dataset.id}`);
+    if (m && r.body.error) { m.textContent = r.body.error; m.className = 'msg err'; }
+    if (r.status === 200) loadColumn();
+  }));
+  el.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', async () => {
+    const sel = $(`rs-${b.dataset.report}`);
+    const r = await jpost(`/api/v1/trolls/herald/${b.dataset.report}/report`, { reason: sel ? sel.value : 'other' });
+    const m = $(`pm-${b.dataset.report}`);
+    if (m) {
+      if (r.body.error) { m.textContent = r.body.error; m.className = 'msg err'; }
+      else if (r.body.held) { m.textContent = 'Held. The piece leaves the column and the Round Table will see it.'; m.className = 'msg ok'; }
+      else { m.textContent = 'Reported.'; m.className = 'msg ok'; }
+    }
+    if (r.status === 200) loadColumn();
+  }));
+}
+async function whoAmI() {
+  const { status, body } = await jget('/api/v1/trolls/me');
+  if (status === 200 && body.name) {
+    $('mask-row').classList.add('hidden');
+    $('write-as').textContent = `You write as ${body.name}, under your troll account. Your piece stands at once.`;
+  }
+}
+$('write-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('write-msg');
+  const payload = { title: $('w-title').value, body: $('w-body').value };
+  if (!$('mask-row').classList.contains('hidden')) payload.name = $('w-name').value;
+  const r = await jpost('/api/v1/trolls/herald', payload);
+  if (r.body.error) { m.textContent = r.body.error; m.className = 'msg err'; return; }
+  if (r.body.column && r.body.column.status === 'public') {
+    m.textContent = 'Your piece stands in the column now.';
+  } else {
+    m.textContent = 'Your piece is held for the Round Table. When the Table places it, it stands here under your mask.';
+  }
+  m.className = 'msg ok';
+  $('w-title').value = ''; $('w-body').value = '';
+  loadColumn();
+});
+
+renderShelf(); renderNews(); loadColumn(); whoAmI();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  "EN": {
+    "heraldFreeHeading": "Free Shelf — Old Newspapers",
+    "heraldFreeLine": "Whole issues of real newspapers from the Library of Congress, free for everyone to read. Each card names the paper and the day; the link opens that day's whole issue at the Library.",
+    "heraldReadIssue": "Read this issue at the Library of Congress",
+    "heraldNoteArmistice": "The issue from the morning the First World War ended — the Armistice was signed in France on this day in 1918.",
+    "heraldNoteTitanicNY": "New York's paper from the morning after the Titanic sank in the North Atlantic, as the first full reports came in.",
+    "heraldNoteTitanicSF": "The same disaster from the other coast — San Francisco's paper carrying the Titanic news to the West.",
+    "heraldNoteQuake": "The morning after the great San Francisco earthquake of April 18, 1906, while fires still burned across the city.",
+    "heraldNoteSlocum": "The evening of the General Slocum disaster — the excursion steamer that burned in the East River, New York's deadliest day of its era.",
+    "tipFreeFrom": "Free, from",
+    "tipWords": "If it made your day, tip the house in Bitcoin",
+    "donateLink": "Donate — support Macksie",
+    "donateWords": "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.",
+    "heraldKicker": "The Herald · Macksie",
+    "heraldTitle": "The Herald",
+    "heraldLede": "The Herald is the kingdom's newspaper corner: news from named sources, and a soapbox where anyone may stand and write.",
+    "heraldNewsHeading": "The News",
+    "heraldNewsLine": "Every card shows who published it and when they posted it. The Herald does not rank stories and does not promise they are true — it shows the source, and the source answers for it.",
+    "heraldNewsReadLine": "You can read everything here without an account.",
+    "heraldShelfHeading": "Your shelf",
+    "heraldShelfLine": "These sources live on a shelf in your own browser. The server remembers nothing, and no reading history is kept anywhere. Add a feed by its name and address, take a source down, or reset the shelf to the starter set.",
+    "heraldFeedNamePh": "Source name",
+    "heraldFeedNameLabel": "Source name",
+    "heraldFeedUrlLabel": "Feed address",
+    "heraldShelveBtn": "Shelve it",
+    "heraldResetBtn": "Reset to the starter shelf",
+    "heraldSoapboxHeading": "The Soapbox",
+    "heraldSoapboxLine": "The Soapbox is a public writing column. Knights, dames, and trolls with accounts publish under their names; a visitor writing under a mask waits for the Round Table to place the piece before it stands here.",
+    "heraldWriteHeading": "Stand and write",
+    "heraldTitleLabel": "Title",
+    "heraldPieceLabel": "Your piece",
+    "heraldNameLabel": "Name on the piece — your mask, if you hold no account",
+    "heraldPublishBtn": "Publish",
+    "heraldAfterPublish": "After you press Publish: if you write under your account name, your piece stands in the column at once. If you write under a mask, your piece waits for the Round Table to place it before it stands here.",
+    "heraldNavPodcast": "Podcast Room",
+    "heraldNavTrollGate": "Troll Gate",
+    "heraldNavPlaza": "Plaza",
+    "heraldNavCommons": "Commons",
+    "heraldNavHome": "Home"
+  },
+  "ES": {
+    "heraldFreeHeading": "Estante gratuito — Periódicos antiguos",
+    "heraldFreeLine": "Números completos de periódicos reales de la Biblioteca del Congreso, gratis para que todos los lean. Cada tarjeta nombra el periódico y el día; el enlace abre el número entero de ese día en la Biblioteca.",
+    "heraldReadIssue": "Lee este número en la Biblioteca del Congreso",
+    "heraldNoteArmistice": "El número de la mañana en que terminó la Primera Guerra Mundial — el Armisticio se firmó en Francia ese día de 1918.",
+    "heraldNoteTitanicNY": "El periódico de Nueva York de la mañana después de que el Titanic se hundiera en el Atlántico Norte, cuando llegaban los primeros informes completos.",
+    "heraldNoteTitanicSF": "El mismo desastre desde la otra costa — el periódico de San Francisco llevando la noticia del Titanic al Oeste.",
+    "heraldNoteQuake": "La mañana después del gran terremoto de San Francisco del 18 de abril de 1906, mientras los incendios aún ardían por la ciudad.",
+    "heraldNoteSlocum": "La tarde del desastre del General Slocum — el vapor de excursiones que se quemó en el East River, el día más mortífero de Nueva York en su época.",
+    "tipFreeFrom": "Gratis, de",
+    "tipWords": "Si te alegró el día, deja una propina a la casa en Bitcoin",
+    "donateLink": "Donar — apoya a Macksie",
+    "donateWords": "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero.",
+    "heraldKicker": "El Heraldo · Macksie",
+    "heraldTitle": "El Heraldo",
+    "heraldLede": "El Heraldo es el rincón de periódicos del reino: noticias de fuentes con nombre, y una tribuna donde cualquiera puede ponerse de pie y escribir.",
+    "heraldNewsHeading": "Las noticias",
+    "heraldNewsLine": "Cada tarjeta muestra quién la publicó y cuándo la publicó. El Heraldo no ordena las historias y no promete que sean verdad — muestra la fuente, y la fuente responde por ella.",
+    "heraldNewsReadLine": "Puedes leer todo aquí sin una cuenta.",
+    "heraldShelfHeading": "Tu estante",
+    "heraldShelfLine": "Estas fuentes viven en un estante en tu propio navegador. El servidor no recuerda nada, y no se guarda ningún historial de lectura en ninguna parte. Añade una fuente por su nombre y dirección, quita una fuente, o devuelve el estante al conjunto inicial.",
+    "heraldFeedNamePh": "Nombre de la fuente",
+    "heraldFeedNameLabel": "Nombre de la fuente",
+    "heraldFeedUrlLabel": "Dirección de la fuente",
+    "heraldShelveBtn": "Poner en el estante",
+    "heraldResetBtn": "Volver al estante inicial",
+    "heraldSoapboxHeading": "La tribuna",
+    "heraldSoapboxLine": "La tribuna es una columna pública de escritura. Caballeros, damas y troles con cuentas publican con sus nombres; un visitante que escribe con una máscara espera a que la Mesa Redonda coloque el texto antes de que aparezca aquí.",
+    "heraldWriteHeading": "Ponte de pie y escribe",
+    "heraldTitleLabel": "Título",
+    "heraldPieceLabel": "Tu texto",
+    "heraldNameLabel": "Nombre en el texto — tu máscara, si no tienes cuenta",
+    "heraldPublishBtn": "Publicar",
+    "heraldAfterPublish": "Después de pulsar Publicar: si escribes con el nombre de tu cuenta, tu texto aparece en la columna enseguida. Si escribes con una máscara, tu texto espera a que la Mesa Redonda lo coloque antes de aparecer aquí.",
+    "heraldNavPodcast": "Sala de pódcast",
+    "heraldNavTrollGate": "Puerta del Trol",
+    "heraldNavPlaza": "Plaza",
+    "heraldNavCommons": "Commons",
+    "heraldNavHome": "Inicio"
+  },
+  "FR": {
+    "heraldFreeHeading": "Rayon gratuit — Journaux anciens",
+    "heraldFreeLine": "Des numéros entiers de vrais journaux de la Bibliothèque du Congrès, gratuits à lire pour tout le monde. Chaque carte nomme le journal et le jour ; le lien ouvre le numéro entier de ce jour à la Bibliothèque.",
+    "heraldReadIssue": "Lire ce numéro à la Bibliothèque du Congrès",
+    "heraldNoteArmistice": "Le numéro du matin où la Première Guerre mondiale a pris fin — l'Armistice a été signé en France ce jour-là, en 1918.",
+    "heraldNoteTitanicNY": "Le journal de New York du matin après le naufrage du Titanic dans l'Atlantique Nord, quand les premiers rapports complets arrivaient.",
+    "heraldNoteTitanicSF": "Le même désastre depuis l'autre côte — le journal de San Francisco portant la nouvelle du Titanic vers l'Ouest.",
+    "heraldNoteQuake": "Le matin après le grand tremblement de terre de San Francisco du 18 avril 1906, pendant que les incendies brûlaient encore dans la ville.",
+    "heraldNoteSlocum": "Le soir du désastre du General Slocum — le bateau d'excursion qui a brûlé dans l'East River, le jour le plus meurtrier de New York à son époque.",
+    "tipFreeFrom": "Gratuit, de",
+    "tipWords": "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin",
+    "donateLink": "Donner — soutenir Macksie",
+    "donateWords": "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé.",
+    "heraldKicker": "Le Héraut · Macksie",
+    "heraldTitle": "Le Héraut",
+    "heraldLede": "Le Héraut est le coin journal du royaume : des nouvelles de sources nommées, et une tribune où chacun peut se lever et écrire.",
+    "heraldNewsHeading": "Les nouvelles",
+    "heraldNewsLine": "Chaque carte montre qui l'a publiée et quand elle a été publiée. Le Héraut ne classe pas les histoires et ne promet pas qu'elles sont vraies — il montre la source, et la source en répond.",
+    "heraldNewsReadLine": "Vous pouvez tout lire ici sans compte.",
+    "heraldShelfHeading": "Votre étagère",
+    "heraldShelfLine": "Ces sources vivent sur une étagère dans votre propre navigateur. Le serveur ne retient rien, et aucun historique de lecture n'est gardé nulle part. Ajoutez une source par son nom et son adresse, retirez une source, ou remettez l'étagère à l'ensemble de départ.",
+    "heraldFeedNamePh": "Nom de la source",
+    "heraldFeedNameLabel": "Nom de la source",
+    "heraldFeedUrlLabel": "Adresse du flux",
+    "heraldShelveBtn": "Mettre sur l'étagère",
+    "heraldResetBtn": "Remettre l'étagère de départ",
+    "heraldSoapboxHeading": "La tribune",
+    "heraldSoapboxLine": "La tribune est une colonne publique d'écriture. Les chevaliers, les dames et les trolls avec un compte publient sous leur nom ; un visiteur qui écrit sous un masque attend que la Table Ronde place le texte avant qu'il n'apparaisse ici.",
+    "heraldWriteHeading": "Levez-vous et écrivez",
+    "heraldTitleLabel": "Titre",
+    "heraldPieceLabel": "Votre texte",
+    "heraldNameLabel": "Nom sur le texte — votre masque, si vous n'avez pas de compte",
+    "heraldPublishBtn": "Publier",
+    "heraldAfterPublish": "Après avoir appuyé sur Publier : si vous écrivez sous le nom de votre compte, votre texte apparaît dans la colonne tout de suite. Si vous écrivez sous un masque, votre texte attend que la Table Ronde le place avant d'apparaître ici.",
+    "heraldNavPodcast": "Salle des podcasts",
+    "heraldNavTrollGate": "Porte du Troll",
+    "heraldNavPlaza": "Plaza",
+    "heraldNavCommons": "Commons",
+    "heraldNavHome": "Accueil"
+  },
+  "DE": {
+    "heraldFreeHeading": "Freies Regal — Alte Zeitungen",
+    "heraldFreeLine": "Ganze Ausgaben echter Zeitungen aus der Library of Congress, für alle frei zu lesen. Jede Karte nennt die Zeitung und den Tag; der Link öffnet die ganze Ausgabe jenes Tages in der Bibliothek.",
+    "heraldReadIssue": "Diese Ausgabe in der Library of Congress lesen",
+    "heraldNoteArmistice": "Die Ausgabe vom Morgen, an dem der Erste Weltkrieg endete — der Waffenstillstand wurde an diesem Tag 1918 in Frankreich unterschrieben.",
+    "heraldNoteTitanicNY": "New Yorks Zeitung vom Morgen nach dem Untergang der Titanic im Nordatlantik, als die ersten vollen Berichte eintrafen.",
+    "heraldNoteTitanicSF": "Dieselbe Katastrophe von der anderen Küste — San Franciscos Zeitung trägt die Titanic-Nachricht in den Westen.",
+    "heraldNoteQuake": "Der Morgen nach dem großen Erdbeben von San Francisco am 18. April 1906, während die Feuer noch in der Stadt brannten.",
+    "heraldNoteSlocum": "Der Abend der General-Slocum-Katastrophe — der Ausflugsdampfer, der im East River brannte, New Yorks tödlichster Tag seiner Zeit.",
+    "tipFreeFrom": "Frei, von",
+    "tipWords": "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin",
+    "donateLink": "Spenden — Macksie unterstützen",
+    "donateWords": "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird.",
+    "heraldKicker": "Der Herold · Macksie",
+    "heraldTitle": "Der Herold",
+    "heraldLede": "Der Herold ist die Zeitungsecke des Königreichs: Nachrichten von benannten Quellen und eine Rednerbühne, auf der jeder stehen und schreiben kann.",
+    "heraldNewsHeading": "Die Nachrichten",
+    "heraldNewsLine": "Jede Karte zeigt, wer sie veröffentlicht hat und wann sie gepostet wurde. Der Herold ordnet Geschichten nicht und verspricht nicht, dass sie wahr sind — er zeigt die Quelle, und die Quelle antwortet dafür.",
+    "heraldNewsReadLine": "Du kannst hier alles ohne Konto lesen.",
+    "heraldShelfHeading": "Dein Regal",
+    "heraldShelfLine": "Diese Quellen leben auf einem Regal in deinem eigenen Browser. Der Server merkt sich nichts, und kein Leseverlauf wird irgendwo gespeichert. Füge eine Quelle mit ihrem Namen und ihrer Adresse hinzu, nimm eine Quelle herunter, oder setze das Regal auf den Anfang zurück.",
+    "heraldFeedNamePh": "Name der Quelle",
+    "heraldFeedNameLabel": "Name der Quelle",
+    "heraldFeedUrlLabel": "Adresse des Feeds",
+    "heraldShelveBtn": "Ins Regal stellen",
+    "heraldResetBtn": "Das Anfangsregal wiederherstellen",
+    "heraldSoapboxHeading": "Die Rednerbühne",
+    "heraldSoapboxLine": "Die Rednerbühne ist eine öffentliche Schreibspalte. Ritter, Damen und Trolle mit Konten veröffentlichen unter ihren Namen; ein Besucher, der unter einer Maske schreibt, wartet, bis der Runde Tisch den Beitrag platziert, bevor er hier steht.",
+    "heraldWriteHeading": "Stelle dich hin und schreibe",
+    "heraldTitleLabel": "Titel",
+    "heraldPieceLabel": "Dein Beitrag",
+    "heraldNameLabel": "Name auf dem Beitrag — deine Maske, wenn du kein Konto hast",
+    "heraldPublishBtn": "Veröffentlichen",
+    "heraldAfterPublish": "Nachdem du auf Veröffentlichen gedrückt hast: Wenn du unter deinem Kontonamen schreibst, steht dein Beitrag sofort in der Spalte. Wenn du unter einer Maske schreibst, wartet dein Beitrag, bis der Runde Tisch ihn platziert, bevor er hier steht.",
+    "heraldNavPodcast": "Podcast-Raum",
+    "heraldNavTrollGate": "Trolltor",
+    "heraldNavPlaza": "Plaza",
+    "heraldNavCommons": "Commons",
+    "heraldNavHome": "Start"
+  },
+  "PT": {
+    "heraldFreeHeading": "Prateleira gratuita — Jornais antigos",
+    "heraldFreeLine": "Edições inteiras de jornais reais da Biblioteca do Congresso, grátis para todos lerem. Cada cartão nomeia o jornal e o dia; a ligação abre a edição inteira desse dia na Biblioteca.",
+    "heraldReadIssue": "Lê esta edição na Biblioteca do Congresso",
+    "heraldNoteArmistice": "A edição da manhã em que a Primeira Guerra Mundial terminou — o Armistício foi assinado em França nesse dia de 1918.",
+    "heraldNoteTitanicNY": "O jornal de Nova Iorque da manhã depois de o Titanic se afundar no Atlântico Norte, quando chegavam os primeiros relatos completos.",
+    "heraldNoteTitanicSF": "O mesmo desastre da outra costa — o jornal de São Francisco a levar a notícia do Titanic para o Oeste.",
+    "heraldNoteQuake": "A manhã depois do grande terramoto de São Francisco de 18 de abril de 1906, enquanto os incêndios ainda ardiam pela cidade.",
+    "heraldNoteSlocum": "A tarde do desastre do General Slocum — o vapor de excursões que ardeu no East River, o dia mais mortífero de Nova Iorque na sua época.",
+    "tipFreeFrom": "Grátis, de",
+    "tipWords": "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin",
+    "donateLink": "Doar — apoiar a Macksie",
+    "donateWords": "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado.",
+    "heraldKicker": "O Arauto · Macksie",
+    "heraldTitle": "O Arauto",
+    "heraldLede": "O Arauto é o canto do jornal do reino: notícias de fontes com nome, e um palanque onde qualquer pessoa pode ficar de pé e escrever.",
+    "heraldNewsHeading": "As notícias",
+    "heraldNewsLine": "Cada cartão mostra quem o publicou e quando foi publicado. O Arauto não ordena as histórias e não promete que são verdade — mostra a fonte, e a fonte responde por ela.",
+    "heraldNewsReadLine": "Podes ler tudo aqui sem uma conta.",
+    "heraldShelfHeading": "A tua prateleira",
+    "heraldShelfLine": "Estas fontes vivem numa prateleira no teu próprio navegador. O servidor não guarda nada, e nenhum histórico de leitura é guardado em lugar nenhum. Adiciona uma fonte pelo seu nome e endereço, tira uma fonte, ou repõe a prateleira no conjunto inicial.",
+    "heraldFeedNamePh": "Nome da fonte",
+    "heraldFeedNameLabel": "Nome da fonte",
+    "heraldFeedUrlLabel": "Endereço do feed",
+    "heraldShelveBtn": "Pôr na prateleira",
+    "heraldResetBtn": "Repor a prateleira inicial",
+    "heraldSoapboxHeading": "O palanque",
+    "heraldSoapboxLine": "O palanque é uma coluna pública de escrita. Cavaleiros, damas e trolls com contas publicam com os seus nomes; um visitante que escreve com uma máscara espera que a Mesa Redonda coloque o texto antes de ele aparecer aqui.",
+    "heraldWriteHeading": "Fica de pé e escreve",
+    "heraldTitleLabel": "Título",
+    "heraldPieceLabel": "O teu texto",
+    "heraldNameLabel": "Nome no texto — a tua máscara, se não tens conta",
+    "heraldPublishBtn": "Publicar",
+    "heraldAfterPublish": "Depois de carregares em Publicar: se escreveres com o nome da tua conta, o teu texto aparece na coluna logo. Se escreveres com uma máscara, o teu texto espera que a Mesa Redonda o coloque antes de aparecer aqui.",
+    "heraldNavPodcast": "Sala de podcasts",
+    "heraldNavTrollGate": "Portão do Troll",
+    "heraldNavPlaza": "Plaza",
+    "heraldNavCommons": "Commons",
+    "heraldNavHome": "Início"
+  }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

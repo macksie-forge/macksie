@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TukTukKart — Macksie</title>
+<meta name="description" content="A small kart racing game: drive one lap, pass the gates in order, and finish as fast as you can.">
+<meta name="theme-color" content="#FAFAF7">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css?v=0.0.1-beginning">
+<link rel="stylesheet" href="/atrium.css?v=0.5.0">
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body class="kart">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<a class="skip" href="#kart-start" data-i18n="kartSkip">Skip to the start button</a>
+<header class="kart-top">
+  <div class="kart-brand"><svg class="brand-bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span class="wordmark small">TUKTUKKART</span></div>
+  <p class="kart-where" data-kart-status role="status">One kart. One track. Three seats.</p>
+  <button type="button" data-kart-menu data-i18n="kartSeatsHelp">Seats &amp; help</button>
+</header>
+<main class="kart-main">
+  <p class="kart-intro" data-i18n="kartIntro">TukTukKart is a small kart racing game — drive one lap around the track, pass the gates in order, and finish as fast as you can.</p>
+  <div class="seatline" aria-label="The three seats">
+    <span class="seat on" data-seat="driver" data-i18n="kartSeatDriver">DRIVER — you steer</span>
+    <span class="seat on" data-seat="navigator" data-i18n="kartSeatNavigator">NAVIGATOR — M for routes</span>
+    <span class="seat on" data-seat="mechanic" data-i18n="kartSeatMechanic">MECHANIC — Space to boost</span>
+  </div>
+  <div class="kart-hud">
+    <span class="time" data-time>0:00.0</span>
+    <span class="dim" data-lap>Lap 1 of 1</span>
+    <span class="dim" data-best>House record: —</span>
+  </div>
+  <div class="atrium-wrap">
+    <canvas id="kart" width="960" height="600" aria-label="TukTukKart track. Arrow keys or WASD drive, Space boosts, M shows routes."></canvas>
+    <div class="touch-ui kart-touch">
+      <div class="kart-left">
+        <button type="button" data-k="left" aria-label="Steer left">◀</button>
+        <button type="button" data-k="right" aria-label="Steer right">▶</button>
+      </div>
+      <div class="kart-right">
+        <button type="button" data-k="boost" aria-label="Boost" data-i18n="kartBoost">Boost</button>
+        <button type="button" data-k="gas" aria-label="Accelerate" data-i18n="kartGas">Gas</button>
+        <button type="button" data-k="brake" aria-label="Brake" data-i18n="kartBrake">Brake</button>
+      </div>
+    </div>
+  </div>
+  <div class="boost" aria-hidden="true"><i data-boostbar></i></div>
+  <div class="kart-ui">
+    <button type="button" id="kart-start" data-start data-i18n="kartStart">Start the lap</button>
+    <button type="button" data-again hidden data-i18n="kartAgain">Drive again</button>
+  </div>
+  <div class="menu-overlay" data-kart-help hidden>
+    <div class="menu-card" role="dialog" aria-label="Seats and help">
+      <h2 data-i18n="kartHelpTitle">Three seats, one driver</h2>
+      <p><strong>Driver</strong> steers and pedals: arrows or WASD. <strong>Navigator</strong> studies routes: M overlays the track, the shortcut bridge, and the next gate. <strong>Mechanic</strong> minds the boost tank: Space spends it, easing off refills it. Alone, you work all three seats yourself. Multiplayer is not built yet, so for now one person drives.</p>
+      <p data-i18n="kartHelpText">Pass the gates in order, cross the lantern line, and mind the grass — it drags. No purchases, no prizes but the clock.</p>
+      <p><button type="button" data-kart-help-close data-i18n="kartClose">Close</button></p>
+    </div>
+  </div>
+  <p class="kart-foot"><a href="/">← <span data-i18n="kartEntrance">The entrance</span></a> · <a href="/atrium.html"><span data-i18n="kartBackAtrium">Back to the Atrium</span></a> · <a href="/realm.html" data-i18n="kartManor">The Manor</a></p>
+</main>
+<script src="/kart.js?v=0.5.0"></script>
+<script>window.MACKSIE_PAGE_I18N = {"EN": {"kartIntro": "TukTukKart is a small kart racing game \u2014 drive one lap around the track, pass the gates in order, and finish as fast as you can.", "kartEntrance": "The entrance", "kartSkip": "Skip to the start button", "kartSeatsHelp": "Seats & help", "kartSeatDriver": "DRIVER — you steer", "kartSeatNavigator": "NAVIGATOR — M for routes", "kartSeatMechanic": "MECHANIC — Space to boost", "kartBoost": "Boost", "kartGas": "Gas", "kartBrake": "Brake", "kartStart": "Start the lap", "kartAgain": "Drive again", "kartHelpTitle": "Three seats, one driver", "kartHelpText": "Pass the gates in order, cross the lantern line, and mind the grass — it drags. No purchases, no prizes but the clock.", "kartClose": "Close", "kartBackAtrium": "Back to the Atrium", "kartManor": "The Manor"}, "ES": {"kartIntro": "TukTukKart es un peque\u00f1o juego de carreras de karts \u2014 da una vuelta a la pista, pasa las puertas en orden y termina lo m\u00e1s r\u00e1pido que puedas.", "kartEntrance": "La entrada", "kartSkip": "Ir al botón de inicio", "kartSeatsHelp": "Asientos y ayuda", "kartSeatDriver": "CONDUCTOR — tú conduces", "kartSeatNavigator": "NAVEGANTE — M para las rutas", "kartSeatMechanic": "MECÁNICO — Espacio para impulsar", "kartBoost": "Impulso", "kartGas": "Acelerar", "kartBrake": "Freno", "kartStart": "Empezar la vuelta", "kartAgain": "Conducir otra vez", "kartHelpTitle": "Tres asientos, un conductor", "kartHelpText": "Pasa las puertas en orden, cruza la línea de la linterna y cuidado con la hierba — frena. Sin compras, sin premios salvo el reloj.", "kartClose": "Cerrar", "kartBackAtrium": "Volver al Atrio", "kartManor": "La Mansión"}, "FR": {"kartIntro": "TukTukKart est un petit jeu de course de kart \u2014 faites un tour de piste, passez les portes dans l'ordre et finissez aussi vite que possible.", "kartEntrance": "L'entr\u00e9e", "kartSkip": "Aller au bouton de départ", "kartSeatsHelp": "Sièges et aide", "kartSeatDriver": "CONDUCTEUR — vous conduisez", "kartSeatNavigator": "NAVIGATEUR — M pour les routes", "kartSeatMechanic": "MÉCANICIEN — Espace pour accélérer", "kartBoost": "Turbo", "kartGas": "Accélérer", "kartBrake": "Frein", "kartStart": "Commencer le tour", "kartAgain": "Conduire encore", "kartHelpTitle": "Trois sièges, un conducteur", "kartHelpText": "Passez les portes dans l'ordre, traversez la ligne de la lanterne et attention à l'herbe — elle freine. Aucun achat, aucun prix sauf le temps.", "kartClose": "Fermer", "kartBackAtrium": "Retour à l'Atrium", "kartManor": "Le Manoir"}, "DE": {"kartIntro": "TukTukKart ist ein kleines Kart-Rennspiel \u2014 fahre eine Runde um die Strecke, fahre der Reihe nach durch die Tore und komme so schnell wie m\u00f6glich ins Ziel.", "kartEntrance": "Der Eingang", "kartSkip": "Zur Starttaste", "kartSeatsHelp": "Sitze und Hilfe", "kartSeatDriver": "FAHRER — du steuerst", "kartSeatNavigator": "NAVIGATOR — M für Routen", "kartSeatMechanic": "MECHANIKER — Leertaste für Schub", "kartBoost": "Schub", "kartGas": "Gas", "kartBrake": "Bremse", "kartStart": "Die Runde starten", "kartAgain": "Noch einmal fahren", "kartHelpTitle": "Drei Sitze, ein Fahrer", "kartHelpText": "Fahre der Reihe nach durch die Tore, über die Laternenlinie, und achte auf das Gras — es bremst. Keine Käufe, keine Preise außer der Zeit.", "kartClose": "Schließen", "kartBackAtrium": "Zurück zum Atrium", "kartManor": "Das Herrenhaus"}, "PT": {"kartIntro": "TukTukKart \u00e9 um pequeno jogo de corridas de kart \u2014 d\u00e1 uma volta \u00e0 pista, passa os port\u00f5es por ordem e termina o mais r\u00e1pido que conseguires.", "kartEntrance": "A entrada", "kartSkip": "Ir para o botão de início", "kartSeatsHelp": "Assentos e ajuda", "kartSeatDriver": "CONDUTOR — tu conduzes", "kartSeatNavigator": "NAVEGADOR — M para as rotas", "kartSeatMechanic": "MECÂNICO — Espaço para impulsionar", "kartBoost": "Impulso", "kartGas": "Acelerar", "kartBrake": "Travão", "kartStart": "Começar a volta", "kartAgain": "Conduzir outra vez", "kartHelpTitle": "Três assentos, um condutor", "kartHelpText": "Passa os portões por ordem, cruza a linha da lanterna e cuidado com a relva — ela trava. Sem compras, sem prémios além do relógio.", "kartClose": "Fechar", "kartBackAtrium": "Voltar ao Átrio", "kartManor": "A Mansão"}};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE PLAZA · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:640px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65}
+.dim-sigil{opacity:.35;font-size:1.7rem;vertical-align:middle}
+.post{padding:16px 0;margin-top:8px}
+.who{font-size:.95rem;letter-spacing:.06em}
+.badge{font-size:.85rem;letter-spacing:.24em;margin-left:10px}
+.when{color:var(--dim);font-size:.85rem;margin-left:10px;letter-spacing:.08em}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.post audio,.post video{width:100%;margin:8px 0}
+.marks{color:var(--dim);font-size:.85rem;margin-top:6px}
+nav{margin-top:36px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:1rem;letter-spacing:.1em;}
+.h-sigil{font-size:.62em;vertical-align:middle}
+nav a:hover{color:var(--gold2)}
+
+.bfly{pointer-events:none;flex:none}
+.bfly-title{width:38px;height:38px;display:block;margin:0 0 4px}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+.post{padding:16px 18px;margin:14px 0}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<main>
+<svg class="bfly bfly-title" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+<p class="k" data-i18n="plazaKicker">The Plaza · Macksie</p>
+<h1 aria-label="THE PLAZA">The Plaza</h1>
+<p class="sub" data-i18n="plazaIntro">The Plaza is Macksie's front page for public posts. The Round Table (Macksie's moderators) picks the best troll posts for this page, where everyone can read them. The people who wrote these posts used made-up names at the Troll Gate. To write a post of your own, go to the Troll Gate. The link is at the bottom of this page.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<div id="posts"><p class="sub" style="margin-top:30px"><span class="dim-sigil" aria-hidden="true">⬡</span> <span data-i18n="plazaEmpty">Nothing stands here yet. No troll post has been placed here by the Round Table yet. When the Round Table places a post here, it will stand on this page for everyone to read.</span></p></div>
+<nav><a href="/troll.html" aria-label="THE TROLL GATE">ᚦ <span data-i18n="plazaNavTrollGate">Troll Gate</span></a><a href="/meet" aria-label="MEET">♡ <span data-i18n="plazaNavMeet">Meet</span></a><a href="/library" aria-label="THE LIBRARY">¶ <span data-i18n="doorLibrary">Library</span></a><a href="/commons.html" aria-label="THE COMMONS">◉ Commons</a><a href="/" aria-label="THE FIRST TABLET">✶ <span data-i18n="plazaNavHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const mark = (g, n) => { const t = tally(n); return t ? g + ' ' + t : g; };
+const say = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+fetch('/api/v1/trolls/plaza').then((r) => r.json()).then((body) => {
+  const el = document.getElementById('posts');
+  if (!body.posts || !body.posts.length) return;
+  el.innerHTML = '';
+  for (const p of body.posts) {
+    const div = document.createElement('div'); div.className = 'post';
+    let media = '';
+    if (p.media) media = p.media.kind === 'audio' ? `<audio controls preload="none" src="${p.media.url}"></audio>` : `<video controls preload="metadata" src="${p.media.url}"></video>`;
+    div.innerHTML = `<span class="who">${esc(p.name)}</span>` +
+      (p.promoted ? '<span class="badge">ᛟ promoted</span>' : '') + (p.granted ? '<span class="badge">⚜ granted</span>' : '') +
+      `<span class="when">✶ standing ${tally(p.authorRep)}</span>` +
+      (p.text ? `<p class="words">${esc(p.text)}</p>` : '') + media +
+      `<p class="marks">${mark('⚔ Blade', p.marks.blade)} · ${mark('🕯 Candle', p.marks.candle)} · ${mark('💀 Skull', p.marks.skull)}</p>`;
+    el.appendChild(div);
+  }
+}).catch(() => {
+  // Same law as the Harp (guest-check flag 2, settled 2026-11-30): a
+  // failed read says so in plain words — the honest empty must not be
+  // left standing in a failure's place.
+  document.getElementById('posts').innerHTML = '<p class="sub" style="margin-top:30px"><span class="dim-sigil" aria-hidden="true">⬡</span> <span data-i18n="plazaUnreadable">' + esc(say('plazaUnreadable', 'The posts could not be read. Please try again in a little while.')) + '</span></p>';
+});
+</script>
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: {
+    plazaKicker: "The Plaza · Macksie",
+    plazaIntro: "The Plaza is Macksie's front page for public posts. The Round Table (Macksie's moderators) picks the best troll posts for this page, where everyone can read them. The people who wrote these posts used made-up names at the Troll Gate. To write a post of your own, go to the Troll Gate. The link is at the bottom of this page.",
+    plazaEmpty: "Nothing stands here yet. No troll post has been placed here by the Round Table yet. When the Round Table places a post here, it will stand on this page for everyone to read.",
+    plazaUnreadable: "The posts could not be read. Please try again in a little while.",
+    plazaNavTrollGate: "Troll Gate",
+    plazaNavMeet: "Meet",
+    plazaNavHome: "Home"
+  },
+  ES: {
+    plazaKicker: "The Plaza · Macksie",
+    plazaIntro: "The Plaza es el centro de la plaza. La Mesa Redonda coloca aquí los mejores textos de los troles, donde todos pueden leerlos. Las personas que escribieron estos textos usaron nombres inventados en la Puerta del Trol. Para escribir un texto propio, ve a la Puerta del Trol. El enlace está al final de esta página.",
+    plazaEmpty: "Nada está aquí todavía. La Mesa Redonda aún no ha colocado aquí ningún texto de un trol. Cuando la Mesa Redonda coloque un texto aquí, estará en esta página para que todos lo lean.",
+    plazaUnreadable: "No se pudieron leer los textos. Inténtalo de nuevo dentro de un rato.",
+    plazaNavTrollGate: "Puerta del Trol",
+    plazaNavMeet: "Conocer",
+    plazaNavHome: "Inicio"
+  },
+  FR: {
+    plazaKicker: "The Plaza · Macksie",
+    plazaIntro: "The Plaza est le centre de la place. La Table Ronde place ici les meilleurs textes des trolls, où tout le monde peut les lire. Les personnes qui ont écrit ces textes ont utilisé des noms inventés à la Porte du Troll. Pour écrire votre propre texte, allez à la Porte du Troll. Le lien est au bas de cette page.",
+    plazaEmpty: "Rien n'est encore ici. La Table Ronde n'a pas encore placé ici de texte de troll. Quand la Table Ronde placera un texte ici, il sera sur cette page pour que tout le monde le lise.",
+    plazaUnreadable: "Les textes n'ont pas pu être lus. Réessayez dans un petit moment.",
+    plazaNavTrollGate: "Porte du Troll",
+    plazaNavMeet: "Rencontrer",
+    plazaNavHome: "Accueil"
+  },
+  DE: {
+    plazaKicker: "The Plaza · Macksie",
+    plazaIntro: "The Plaza ist die Mitte des Platzes. Der Runde Tisch stellt hier die besten Beiträge der Trolle hin, wo jeder sie lesen kann. Die Personen, die diese Beiträge geschrieben haben, haben am Trolltor erfundene Namen benutzt. Um einen eigenen Beitrag zu schreiben, gehe zum Trolltor. Der Link steht am Ende dieser Seite.",
+    plazaEmpty: "Hier steht noch nichts. Der Runde Tisch hat hier noch keinen Beitrag eines Trolls platziert. Wenn der Runde Tisch hier einen Beitrag platziert, wird er auf dieser Seite stehen, damit jeder ihn lesen kann.",
+    plazaUnreadable: "Die Beiträge konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    plazaNavTrollGate: "Trolltor",
+    plazaNavMeet: "Treffen",
+    plazaNavHome: "Start"
+  },
+  PT: {
+    plazaKicker: "The Plaza · Macksie",
+    plazaIntro: "The Plaza é o centro da praça. A Mesa Redonda coloca aqui os melhores textos dos trolls, onde todos podem lê-los. As pessoas que escreveram estes textos usaram nomes inventados no Portão do Troll. Para escreveres um texto teu, vai ao Portão do Troll. A ligação está no fim desta página.",
+    plazaEmpty: "Nada está aqui ainda. A Mesa Redonda ainda não colocou aqui nenhum texto de um troll. Quando a Mesa Redonda colocar um texto aqui, ele estará nesta página para todos o lerem.",
+    plazaUnreadable: "Os textos não puderam ser lidos. Tenta de novo daqui a um pouco.",
+    plazaNavTrollGate: "Portão do Troll",
+    plazaNavMeet: "Conhecer",
+    plazaNavHome: "Início"
+  }
+};
+</script>
+<script src="/lang.js"></script>
+</body>
+</html>

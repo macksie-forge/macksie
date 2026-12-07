@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE TROLL GATE · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:640px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65}
+section{margin-top:44px;border:1px solid rgba(255,255,255,.12);padding:24px;background:var(--surface)}
+h2{text-transform:uppercase;margin-bottom:14px}
+label{letter-spacing:.14em;text-transform:uppercase}
+input[type=email],input[type=text],input[type=password],textarea,select{width:100%;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+textarea{min-height:74px}
+button{font:inherit}
+button:disabled{opacity:.4}
+.consent{font-size:.85rem;color:var(--dim);line-height:1.55;margin-top:14px}
+.consent input{margin-right:8px}
+.msg{margin-top:14px;font-size:.92rem;line-height:1.55}
+.post{padding:16px 0}
+.post:first-of-type{border-top:none}
+.who{font-size:.95rem;letter-spacing:.06em}
+.badge{font-size:.7rem;letter-spacing:.24em;margin-left:10px}
+.when{color:var(--dim);font-size:.75rem;margin-left:10px;letter-spacing:.08em}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.post audio,.post video{width:100%;margin:8px 0}
+.marks{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.rep{margin-left:auto;display:flex;gap:8px;align-items:center}
+.rep select{width:auto;padding:5px;font-size:.8rem}
+.rep button{padding:5px 10px;font-size:.7rem}
+nav{margin-top:36px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:1.1rem;letter-spacing:.14em;}
+nav a:hover{color:var(--gold2)}
+.hidden{display:none}
+.standing{color:var(--gold2)}
+.gh{font-size:1.7rem;letter-spacing:.18em;text-transform:none}
+.gl{font-size:1.05rem;letter-spacing:.12em;text-transform:none}
+.sign{font-size:1.15rem;letter-spacing:.3em}
+.big-sign{font-size:1.6rem;letter-spacing:.3em}
+.keyrow{margin-top:16px;text-align:left}
+.keyrow p{font-size:1.25rem;letter-spacing:.4em;margin:6px 0;color:var(--gold2)}
+.keyrow p.struck{color:var(--dim)}
+.no{position:relative;display:inline-block}
+.no::after{content:'';position:absolute;left:-18%;right:-18%;top:52%;height:2px;background:#c96a5a;transform:rotate(-16deg);box-shadow:0 12px 32px rgba(0,0,0,.35);}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.sockets{display:inline-block;letter-spacing:.18em;font-size:.78rem;line-height:1.9;word-break:break-all}
+.sockets .sock{color:var(--dim)}
+.sockets .sock.on{color:var(--gold2);}
+.gauge{letter-spacing:.22em;font-size:.8rem;margin-left:12px;color:var(--dim)}
+.gauge .pip.on{color:var(--gold2);}
+.state{color:var(--gold2);letter-spacing:.2em;margin-left:10px}
+.tally{letter-spacing:.12em}
+
+input[type=text],input[type=email],input[type=password],input[type=file],textarea,select{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:12px}
+.titlerow{display:flex;align-items:center;gap:14px}
+.titlerow h1{margin:.25em 0 .15em}
+.bfly{width:40px;height:40px;flex:none;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:14px;margin:36px 0 0}
+.bfly-rule::before,.bfly-rule::after{content:'';flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+section{border-color:var(--line);border-radius:18px}
+.markbtn:hover{background:var(--surface2);color:var(--ink);border-color:var(--line);opacity:1}
+.rep button{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.rep button:hover{background:var(--surface2);color:var(--ink);border-color:var(--line);opacity:1}
+.post{padding:16px;margin-top:12px}
+.post:first-of-type{border-top:1px solid var(--line)}
+/* room-standard dress: ink title, plain headings and labels (no shouty tracking) */
+h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-color:currentColor}
+.gh{font-size:1.15rem;letter-spacing:0;font-weight:600}
+.gl,label{letter-spacing:0;text-transform:none;font-size:.9rem;font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="trollKicker">The Troll Gate · Macksie</p>
+<div class="titlerow"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><h1 aria-label="THE TROLL GATE"><span data-i18n="trollTitle" class="grad">The Troll Gate</span></h1></div>
+<p class="sub" data-i18n="trollSub">The Troll Gate is where anyone may write under a made-up name. No real name and no phone number, ever. The Round Table reads every post before it stands.</p>
+
+<section id="gate">
+<h2 class="gh" aria-label="Who goes there?">ᚦ <span data-i18n="trollGateHead">Who goes there?</span></h2>
+<p class="msg" data-i18n="trollGateIntro">Claim a name: fill in your email, a made-up troll name, and a password, then tick the box and press Claim the name. We send a letter to your email; open it to claim the name. After that, use the Enter form below to sign in.</p>
+<form id="signupForm">
+<label class="gl" for="su-email" aria-label="Email — the gate key">✉ <span data-i18n="trollEmail">Email address</span></label>
+<input id="su-email" type="email" autocomplete="email" required>
+<label class="gl" for="su-name" aria-label="Troll name — not your true name">ᚦ <span data-i18n="trollName">Troll name</span></label>
+<input id="su-name" type="text" maxlength="24" required>
+<p class="consent"><label style="display:inline;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--dim)" aria-label="Write to me at this address so I can claim my name."><input type="checkbox" id="su-consent"> ✉ → ᚦ <span data-i18n="trollConsent">Write to me at this address so I can claim my name.</span></label></p>
+<div class="keyrow" role="img" aria-label="A troll account is a lesser key: it posts under the bridge, earns standing, and holds a mailbox inside the kingdom — letters travel inside these walls only. It cannot hold a number, or Talk — those are for knights and dames. Your address is a petition, not a promise. It is never sold or shared.">
+<p>ᚨ ⚔ ᛟ ∩ ✉ ♡</p>
+<p class="struck"><span class="no">☎</span> <span class="no">ᚨ</span></p>
+</div>
+<p class="consent" data-i18n="trollConsentNote">A troll account can post under a made-up name and can hold a mailbox inside Macksie only. It cannot hold a phone number. Your address is never sold or shared.</p>
+<label class="gl" for="su-password" aria-label="Password — at least 10 characters, yours alone">⚿ <span data-i18n="trollPassword">Password</span></label>
+<input id="su-password" type="password" autocomplete="new-password" required minlength="10">
+<button type="submit" aria-label="Claim the name">ᚦ <span data-i18n="trollClaimBtn">Claim the name</span></button>
+<p class="msg" id="su-msg"></p>
+</form>
+<p class="msg" data-i18n="trollLoginIntro">Already claimed a name? Sign in with your email and password. If you lost your password, use the recovery form below and we will send a letter with a way to set a new one.</p>
+<form id="loginForm" style="margin-top:26px">
+<label class="gl" for="li-email" aria-label="Email — already under the bridge?">✉ <span data-i18n="trollEmail">Email address</span></label>
+<input id="li-email" type="email" autocomplete="email">
+<label class="gl" for="li-password" aria-label="Password">⚿ <span data-i18n="trollKeyLabel">Your troll key</span></label>
+<input id="li-password" type="password" autocomplete="current-password">
+<button type="submit" aria-label="Enter with your password">∩ <span data-i18n="trollEnterBtn">Enter</span></button>
+<p class="msg" id="li-msg"></p>
+</form>
+<form id="recoverForm" style="margin-top:18px">
+<label class="gl" for="rc-email" aria-label="Email — a new password, by letter">✉ ⚿ <span data-i18n="trollRecoverEmail">Email address for a new password</span></label>
+<input id="rc-email" type="email" autocomplete="email">
+<button type="submit" aria-label="Send the recovery letter">✉ ⤒ <span data-i18n="trollRecoverBtn">Send the recovery letter</span></button>
+<p class="msg" id="rc-msg"></p>
+</form>
+</section>
+
+<section id="mine" class="hidden">
+<h2 class="gh" aria-label="Under the bridge">∩ <span data-i18n="trollMineHead">Under the bridge — your account</span></h2>
+<p class="msg" data-i18n="trollMineIntro">This is your troll account. From here you can write posts, set tip addresses, ask for a full account, run a shop, and read and send letters in your mailbox. Each part below says what it does.</p>
+<p class="msg" id="me-line"></p>
+<p class="msg" id="quota-line" style="letter-spacing:.18em"></p>
+<form id="pwForm" class="hidden">
+<p class="msg" data-i18n="trollSetPwIntro">This account has no password yet. Set one here; you will use it to sign in.</p>
+<label class="gl" for="pw-new" aria-label="Set your password — this account predates passwords">⚿ <span data-i18n="trollSetPwLabel">Set your password</span></label>
+<input id="pw-new" type="password" autocomplete="new-password" minlength="10">
+<button type="submit" aria-label="Set the password">✓ <span data-i18n="trollSetPwBtn">Set the password</span></button>
+<p class="msg" id="pw-msg"></p>
+</form>
+<form id="postForm">
+<p class="msg" data-i18n="trollPostIntro">Write a post here. The Round Table reads every post before it stands on the board. You may add a sound or a short film, and you may offer the post to a board.</p>
+<label class="gl" for="post-text" aria-label="What say you? 500 at most — or bring an offering">ᚨ <span data-i18n="trollYourPost">Your post</span><span class="gauge" id="rope" aria-hidden="true"><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span></span></label>
+<textarea id="post-text" maxlength="500"></textarea>
+<label class="gl" for="post-file" aria-label="An offering — a sound or a moving picture">⤒ ♫ ❧ <span data-i18n="trollPostFile">Sound or a short film, if you like</span></label>
+<input id="post-file" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,video/mp4,video/webm">
+<label class="gl" for="post-board" aria-label="Offer this post to a board — or to no board">▦ <span data-i18n="trollPostBoard">Board for this post</span></label>
+<select id="post-board"><option value="">· No board</option></select>
+<button type="submit" style="margin-top:14px" aria-label="Speak">ᚨ <span data-i18n="trollSpeakBtn">Speak — send the post</span></button>
+<p class="msg" id="post-msg"></p>
+</form>
+<form id="tipsForm">
+<h2 class="gh" style="margin-top:30px" aria-label="Your strings — for tips">⚡ <span class="no" style="font-size:.62em">●</span> <span data-i18n="trollTipsHead">Your tip addresses</span></h2>
+<p class="msg" data-i18n="trollTipsIntro">These addresses are where tips for your work are sent. Fill in any you have and press Save; they stand under your work.</p>
+
+<label class="gl" for="tip-lightning" aria-label="Lightning address">⚡ <span data-i18n="trollLightning">Lightning address</span></label>
+<input id="tip-lightning" type="text" maxlength="200" placeholder="name@wallet.place">
+<label class="gl" for="tip-bolt12" aria-label="BOLT12 offer">⚡↻ <span data-i18n="trollBolt12">BOLT12 offer</span></label>
+<input id="tip-bolt12" type="text" maxlength="1000" placeholder="lno1…">
+<label class="gl" for="tip-onchain" aria-label="On-chain address">⛓ <span data-i18n="trollOnchain">On-chain address</span></label>
+<input id="tip-onchain" type="text" maxlength="128" placeholder="bc1…">
+<button type="submit" style="margin-top:14px" aria-label="Set the strings">✓ <span data-i18n="trollTipsBtn">Save the tip addresses</span></button>
+<p class="msg" id="tips-msg"></p>
+</form>
+<form id="applyForm" class="hidden">
+<h2 class="gh" style="margin-top:30px" aria-label="The knock">∩ ? <span data-i18n="trollKnockHead">The knock — ask for a full account</span></h2>
+<p class="msg" data-i18n="trollKnockIntro">A full account is a member account. Write why you ask, and press Knock. The founders read your answer and decide.</p>
+
+<label class="gl" for="apply-answer" aria-label="Why do you knock?" style="font-size:1.5rem">? <span data-i18n="trollKnockLabel">Why do you knock?</span></label>
+<textarea id="apply-answer" maxlength="600"></textarea>
+<button type="submit" style="margin-top:14px" aria-label="Knock">∩ <span data-i18n="trollKnockBtn">Knock</span></button>
+<p class="msg" id="apply-msg"></p>
+</form>
+<p class="msg ok hidden big-sign" id="granted-line" aria-label="GRANTED. The door will open for you — a knight or dame will place the key in your hand.">⚜ ∩ <span data-i18n="trollGranted">Granted. The door will open for you.</span></p>
+<div id="claim-box" class="hidden" style="margin-top:18px">
+<h2 class="gh" aria-label="Your claim — the sealed note the Table minted at your grant. It opens your member account when the Core reads it.">⚿ <span data-i18n="trollClaimHead">Your claim</span></h2>
+<p class="msg" data-i18n="trollClaimIntro">Your claim is a sealed note made when your full account was granted. It opens your member account. It is shown once only — keep it safe.</p>
+
+<p class="msg" id="claim-state"></p>
+<button type="button" id="claim-reveal" aria-label="Show the claim — it is shown once only, keep it">⚿ ◔ <span data-i18n="trollClaimReveal">Show the claim</span></button>
+<p class="msg" id="claim-code" style="letter-spacing:.03em;word-break:break-all;user-select:all"></p>
+</div>
+<div id="boards-mine" style="margin-top:30px">
+<h2 class="gh" aria-label="Boards — petition the Table for a board of your own; the Table opens it, and 33 clean placed posts fly it open">▦ <span data-i18n="trollBoardsHead">Your boards</span></h2>
+<p class="msg" data-i18n="trollBoardsIntro">You may ask the Round Table to open a board for you. Write a name and what the board is for, and send the petition. The Table decides.</p>
+
+<div id="my-boards"></div>
+<form id="boardForm" class="hidden">
+<label class="gl" for="board-title" aria-label="The board's name">▦ ✎ <span data-i18n="trollBoardName">Board name</span></label>
+<input id="board-title" type="text" maxlength="60">
+<label class="gl" for="board-about" aria-label="What the board is for">ᚨ <span data-i18n="trollBoardAbout">What the board is for</span></label>
+<textarea id="board-about" maxlength="300"></textarea>
+<button type="submit" style="margin-top:14px" aria-label="Petition the Table">▦ ⤒ <span data-i18n="trollBoardBtn">Send the petition</span></button>
+<p class="msg" id="board-msg"></p>
+</form>
+</div>
+<div id="shop-mine" style="margin-top:30px">
+<h2 class="gh" aria-label="Your shop — a sign, a door, and your wares. New or changed wares wait for the Round Table before they stand on the street.">⤒ <span data-i18n="trollShopHead">Your shop</span></h2>
+<p class="msg" data-i18n="trollShopIntro">Your shop is a small store on the shops street. Write its sign, add your wares with prices, and save. New or changed wares wait for the Round Table before they stand.</p>
+
+<div id="my-shop"></div>
+<form id="shopForm">
+<label class="gl" for="shop-sign" aria-label="Your shop's sign — 60 characters at most">⤒ ✎ <span data-i18n="trollShopSign">Your shop sign</span></label>
+<input id="shop-sign" type="text" maxlength="60">
+<p class="consent"><label style="display:inline;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--dim)" aria-label="Open — the shop's door stands open on the street"><input type="checkbox" id="shop-open"> ⤒ ∩ <span data-i18n="trollShopOpen">Open — the shop's door stands open on the street</span></label></p>
+<div id="shop-rows"></div>
+<button type="button" id="shop-add" style="margin-top:14px" aria-label="Add a ware">+ <span data-i18n="trollShopAdd">Add a ware</span></button>
+<button type="submit" style="margin-top:14px" aria-label="Set the shop">✓ <span data-i18n="trollShopSave">Save the shop</span></button>
+<button type="button" id="shop-close" style="margin-top:14px" aria-label="Close the shop — strike it whole">✕ <span data-i18n="trollShopClose">Close the shop</span></button>
+<p class="msg" id="shop-msg"></p>
+</form>
+<form id="announceForm" style="margin-top:30px">
+<h2 class="gh" aria-label="Announce — speak for a ware on the Pulse. It waits for the Round Table; when placed, it flows on the river.">≋ <span data-i18n="trollAnnounceHead">Announce a ware</span></h2>
+<p class="msg" data-i18n="trollAnnounceIntro">An announcement tells the shops street about one of your wares. It waits for the Round Table; when it is placed, it appears in the Pulse below.</p>
+
+<label class="gl" for="ann-title" aria-label="The announcement's title — 80 characters at most">≋ ✎ <span data-i18n="trollAnnTitle">Announcement title</span></label>
+<input id="ann-title" type="text" maxlength="80">
+<label class="gl" for="ann-words" aria-label="The announcement's words — 600 characters at most">ᚨ <span data-i18n="trollAnnWords">Announcement words</span></label>
+<textarea id="ann-words" maxlength="600"></textarea>
+<label class="gl" for="ann-listing" aria-label="The ware it speaks of — or none">⤒ <span data-i18n="trollAnnListing">The ware it speaks of</span></label>
+<select id="ann-listing"><option value="">· No ware</option></select>
+<button type="submit" style="margin-top:14px" aria-label="Announce">≋ ⤒ <span data-i18n="trollAnnBtn">Send the announcement</span></button>
+<p class="msg" id="ann-msg"></p>
+</form>
+<div id="my-announcements"></div>
+</div>
+<div id="mailbox" style="margin-top:30px">
+<h2 class="gh" aria-label="Your mailbox — letters travel inside the kingdom only">✉ <span data-i18n="trollMailboxHead">Your mailbox</span></h2>
+<p class="msg" data-i18n="trollMailboxIntro">Your mailbox holds letters inside Macksie only — letters here cannot go to or come from outside email. Press a letter to read it. Use the form to send a letter to another mailbox inside Macksie.</p>
+
+<p class="msg" id="mail-addr" style="letter-spacing:.06em"></p>
+<div id="inbox"></div>
+<p class="msg" id="letter-view" style="white-space:pre-wrap;word-break:break-word"></p>
+<form id="mailForm">
+<label class="gl" for="mail-to" aria-label="To — a mailbox inside the kingdom">✉ → <span data-i18n="trollMailTo">To (a mailbox inside Macksie)</span></label>
+<input id="mail-to" type="text" maxlength="254">
+<label class="gl" for="mail-subject" aria-label="Subject">✎ <span data-i18n="trollMailSubject">Subject</span></label>
+<input id="mail-subject" type="text" maxlength="200">
+<label class="gl" for="mail-body" aria-label="The letter">ᚨ <span data-i18n="trollMailBody">Your letter</span></label>
+<textarea id="mail-body"></textarea>
+<button type="submit" style="margin-top:14px" aria-label="Send the letter">✉ ⤒ <span data-i18n="trollMailBtn">Send the letter</span></button>
+<p class="msg" id="mail-msg"></p>
+</form>
+</div>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<section>
+<h2 class="gh" aria-label="The board — newest first, always">ᚦ <span data-i18n="trollBoardHead">The board — newest first</span></h2>
+<p class="msg" data-i18n="trollBoardIntro">These are the posts that stand in the open, newest first. Under each post stand three mark buttons — ⚔ Blade, 🕯 Candle, 💀 Skull — three of Macksie's Ten Marks. A mark is how a reader answers a post: you give one mark per post, you can change it, and every mark adds to the writer's standing. Marks never take anything down — the Report button is the one that sends a post to the Round Table.</p>
+
+<div id="board"><p class="msg" style="color:var(--dim)">ᚦ Loading the board…</p></div>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<section>
+<h2 class="gh" aria-label="The shops street — every open troll shop, and the Pulse, its river of announcements.">⤒ <span data-i18n="trollStreetHead">The shops street</span></h2>
+<p class="msg" data-i18n="trollStreetIntro">These are the open troll shops. Under them, the Pulse shows their announcements, newest first.</p>
+
+<div id="street"><p class="msg" style="color:var(--dim)">⤒ Loading the shops…</p></div>
+<h2 class="gh" style="margin-top:30px" aria-label="The Pulse — announcements from the shops, newest first, spoken by their keepers and placed by the Table.">≋ <span data-i18n="trollPulseHead">The Pulse — shop announcements, newest first</span></h2>
+<div id="river"><p class="msg" style="color:var(--dim)">≋ Loading announcements…</p></div>
+</section>
+
+<nav><a href="/plaza.html" aria-label="THE PLAZA">⬡ <span data-i18n="trollNavPlaza">The Plaza</span></a><a href="/commons.html" aria-label="THE COMMONS">◉ <span data-i18n="trollNavCommons">The Commons</span></a><a href="/boards" aria-label="THE BOARDS">▦ <span data-i18n="trollNavBoards">The Boards</span></a><a href="/herald" aria-label="THE HERALD">🗞 <span data-i18n="trollNavHerald">The Herald</span></a><a href="/meet" aria-label="MEET">♡ <span data-i18n="trollNavMeet">Meet</span></a><a href="/library" aria-label="THE LIBRARY">¶ <span data-i18n="trollNavLibrary">The Library</span></a><a href="/" aria-label="THE FIRST TABLET">✶ <span data-i18n="trollNavTablet">Home</span></a><a href="/enter.html" aria-label="THE SCROLL">✎ <span data-i18n="trollNavScroll">The Scroll</span></a></nav>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const langSay = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+function say(el, sign, words, ok) {
+  el.innerHTML = '';
+  const s = document.createElement('span'); s.className = 'sign'; s.textContent = sign;
+  const h = document.createElement('span'); h.textContent = words ? ' ' + words : '';
+  el.append(s, h);
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+let me = null;
+async function jget(u) { const r = await fetch(u, { credentials: 'same-origin' }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+async function jpost(u, body) { const r = await fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+function badges(p) {
+  let b = '';
+  if (p.promoted) b += '<span class="badge">ᛟ promoted</span>';
+  if (p.granted) b += '<span class="badge">⚜ granted</span>';
+  return b;
+}
+function stateSign(p) {
+  const houses = [['plaza', '⬡', 'Plaza'], ['commons', '◉', 'Commons'], ['ivy', '❧', 'Ivy'], ['harp', '♫', 'Harp'], ['board', '▦', 'Board']];
+  const placed = houses.filter(([k]) => p.placements && p.placements[k]);
+  if (!placed.length) return '<span class="state">◔ waiting</span>';
+  return `<span class="state">✶ on the shelf: ${placed.map(([, g, n]) => g + ' ' + n).join(' ')}</span>`;
+}
+function renderPost(p) {
+  const div = document.createElement('div'); div.className = 'post';
+  let media = '';
+  if (p.media) media = p.media.kind === 'audio'
+    ? `<audio controls preload="none" src="${p.media.url}"></audio>`
+    : `<video controls preload="metadata" src="${p.media.url}"></video>`;
+  const rep = tally(p.authorRep);
+  div.innerHTML = `<span class="who">${esc(p.name)}</span>${rep ? `<span class="tally" style="margin-left:10px">${rep}</span>` : ''}${badges(p)}${stateSign(p)}` +
+    (p.text ? `<p class="words">${esc(p.text)}</p>` : '') + media +
+    `<div class="marks">` +
+    ['blade', 'candle', 'skull'].map((k) => { const t = tally(p.marks[k]); return `<button class="markbtn" data-mark="${k}" data-id="${p.id}" title="${{ blade: 'Blade', candle: 'Candle', skull: 'Skull' }[k]} — one of the Ten Marks. One mark per post; every mark adds to the writer's standing.">${{ blade: '⚔ Blade', candle: '🕯 Candle', skull: '💀 Skull' }[k]}${t ? ' <span class="tally">' + t + '</span>' : ''}</button>`; }).join('') +
+    `<span class="rep"><select id="rs-${p.id}" aria-label="Report reason"><option value="spam">≋ Spam</option><option value="harassment">✷ Harassment</option><option value="illegal">⚖ Illegal</option><option value="other">⋯ Other</option></select><button data-report="${p.id}" aria-label="Report">⚑ Report</button></span></div>` +
+    `<p class="msg" id="pm-${p.id}"></p>`;
+  return div;
+}
+async function loadBoard() {
+  let body;
+  try { ({ body } = await jget('/api/v1/trolls/board')); }
+  catch {
+    // Same law as the Harp (guest-check flag 2, settled 2026-11-30):
+    // a failed read says so in plain words instead of leaving
+    // "Loading the board…" standing forever.
+    $('board').innerHTML = '<p class="msg" style="color:var(--dim)">ᚦ <span data-i18n="trollBoardUnreadable">' + esc(langSay('trollBoardUnreadable', 'The board could not be read. Please try again in a little while.')) + '</span></p>';
+    return;
+  }
+  const el = $('board'); el.innerHTML = '';
+  if (!body.posts || !body.posts.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">ᚦ No posts yet.</p>'; return; }
+  for (const p of body.posts) el.appendChild(renderPost(p));
+  el.querySelectorAll('[data-mark]').forEach((b) => b.addEventListener('click', async () => {
+    const r = await jpost(`/api/v1/trolls/posts/${b.dataset.id}/marks`, { mark: b.dataset.mark });
+    const m = $(`pm-${b.dataset.id}`); if (m && r.body.error) say(m, '✕', r.body.error, false);
+    if (r.status === 200) { loadBoard(); loadMe(); }
+  }));
+  el.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', async () => {
+    const sel = $(`rs-${b.dataset.report}`);
+    const r = await jpost(`/api/v1/trolls/posts/${b.dataset.report}/report`, { reason: sel ? sel.value : 'other' });
+    const m = $(`pm-${b.dataset.report}`);
+    if (m) {
+      if (r.body.error) say(m, '✕', r.body.error, false);
+      else if (r.body.held) say(m, '❚❚', 'Held. The founders will see it.', true);
+      else say(m, '⚑ ✓', 'Reported.', true);
+    }
+    if (r.status === 200) loadBoard();
+  }));
+}
+async function loadMe() {
+  let status = 0, body = {};
+  try { ({ status, body } = await jget('/api/v1/trolls/me')); }
+  catch { /* a dead road reads as a guest: the gate face stands, and the street's own read speaks for itself (the Harp law) */ }
+  if (status !== 200) { $('mine').classList.add('hidden'); $('gate').classList.remove('hidden'); loadStreet(); return; }
+  me = body;
+  $('gate').classList.add('hidden'); $('mine').classList.remove('hidden');
+  const rep = Math.max(0, Math.min(33, body.reputation | 0));
+  let socks = '';
+  for (let i = 0; i < 33; i++) socks += `<span class="sock${i < rep ? ' on' : ''}">${i < rep ? '●' : '○'}</span>`;
+  $('me-line').innerHTML = `<span class="standing">${esc(body.name)}</span> Standing: <span class="sockets">${socks}</span>` +
+    (body.promoted ? ' <span class="badge" style="margin:0">ᛟ promoted</span>' : '') +
+    (body.granted ? ' <span class="badge" style="margin:0">⚜ granted</span>' : '') +
+    (body.application && body.application.status === 'open' ? ' <span class="sign">∩ ◔</span> your knock is before the founders' : '');
+  $('applyForm').classList.toggle('hidden', !body.canApply);
+  $('granted-line').classList.toggle('hidden', !body.granted);
+  const cl = body.claim;
+  $('claim-box').classList.toggle('hidden', !cl);
+  if (cl) {
+    const sign = cl.status === 'revoked' ? '⚿ ✕' : cl.status === 'redeemed' ? '⚿ ✓' : cl.revealed ? '⚿ ✶' : '⚿ ◔';
+    $('claim-state').innerHTML = `<span class="sign">${sign}</span> your claim: ${esc(cl.status)}${cl.revealed ? ', shown' : ''}`;
+    $('claim-reveal').classList.toggle('hidden', cl.revealed || cl.status !== 'minted');
+  }
+  $('pwForm').classList.toggle('hidden', Boolean(body.hasPassword));
+  const q = body.quota || { postsPips: 0, mediaPips: 0, postsUsed: 0, postsCap: 3, mediaBytes: 0, mediaCapBytes: 0 };
+  const pips = (n) => '▓'.repeat(n) + '░'.repeat(3 - n);
+  $('quota-line').innerHTML = `<span role="img" aria-label="Posts today: ${q.postsUsed} of ${q.postsCap}">ᚨ Posts today: ${q.postsUsed} of ${q.postsCap} ${pips(q.postsPips)}</span> · <span role="img" aria-label="Stored offerings: ${q.mediaBytes} of ${q.mediaCapBytes} bytes">⤒ Stored sound and film: ${q.mediaBytes} of ${q.mediaCapBytes} bytes ${pips(q.mediaPips)}</span>`;
+  if (body.mailAddress) { $('mail-addr').textContent = '✉ ' + body.mailAddress + (body.mailUnread ? ` · ● ${body.mailUnread} unread` : ''); loadMail(); }
+  const tp = body.tips || {};
+  $('tip-lightning').value = tp.lightning || '';
+  $('tip-bolt12').value = tp.bolt12 || '';
+  $('tip-onchain').value = tp.onchain || '';
+  loadMyBoards();
+  loadBoardChoices();
+  renderShop(body.shop || null);
+  loadAnnouncements();
+  loadStreet();
+}
+async function loadBoardChoices() {
+  const { body } = await jget('/api/v1/boards');
+  const sel = $('post-board');
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">· No board</option>';
+  for (const b of body.boards || []) {
+    const o = document.createElement('option');
+    o.value = b.id; o.textContent = '▦ ' + b.title;
+    sel.appendChild(o);
+  }
+  sel.value = keep;
+}
+/* ---------- the shop face ---------- */
+const KIND_SIGNS = { thing: '◆', making: '⚒', print: '¶' };
+function priceFace(cents) {
+  const c = Math.max(0, cents | 0);
+  if (c === 0) return 'a gift';
+  return c % 100 === 0 ? '$' + (c / 100) : '$' + (c / 100).toFixed(2);
+}
+function stateFace(state, by) {
+  if (state === 'placed') return ['✶', 'on the shelf' + (by ? ' — placed by ' + by : '')];
+  if (state === 'refused') return ['✕', 'refused' + (by ? ' by ' + by : '')];
+  return ['◔', 'waiting'];
+}
+function listingStateHtml(l) {
+  const [sign, words] = stateFace(l.state, l.state === 'placed' ? l.placedBy : l.refusedBy);
+  return `<span class="state">${sign} ${esc(words)}</span>`;
+}
+function renderShop(shop) {
+  const el = $('my-shop'); el.innerHTML = '';
+  if (!shop) {
+    el.innerHTML = '<p class="msg" style="color:var(--dim)">⤒ No shop yet. Use the form below to open one.</p>';
+  } else {
+    if (shop.sign) { const h = document.createElement('p'); h.className = 'who'; h.textContent = shop.sign; el.appendChild(h); }
+    for (const l of shop.listings || []) {
+      const d = document.createElement('div'); d.className = 'post';
+      d.innerHTML = `<span class="who">${esc(l.title)}</span>${listingStateHtml(l)}` +
+        (l.words ? `<p class="words">${esc(l.words)}</p>` : '') +
+        `<p class="words">${esc(priceFace(l.price_cents))} <span aria-hidden="true">${KIND_SIGNS[l.kind] || ''}</span></p>`;
+      el.appendChild(d);
+    }
+    if (!(shop.listings || []).length) el.innerHTML += '<p class="msg" style="color:var(--dim)">⤒ No wares yet.</p>';
+  }
+  // the editor stands ready, holding the standing set (or none)
+  $('shop-sign').value = shop ? (shop.sign || '') : '';
+  $('shop-open').checked = shop ? Boolean(shop.open) : false;
+  $('shop-rows').innerHTML = '';
+  for (const l of (shop && shop.listings) || []) addShopRow(l);
+  shopCloseArmed = false;
+  // the announce select: the troll's own wares, faced as signs + their ids
+  const sel = $('ann-listing');
+  sel.innerHTML = '<option value="">· No ware</option>';
+  for (const l of (shop && shop.listings) || []) {
+    const o = document.createElement('option');
+    o.value = l.id; o.textContent = '⤒ ' + l.id;
+    sel.appendChild(o);
+  }
+}
+function addShopRow(l) {
+  const row = document.createElement('div');
+  row.className = 'post shop-row';
+  row.innerHTML =
+    '<label class="gl" aria-label="The ware\'s id — 40 characters at most">⤒ # Ware id</label>' +
+    '<input type="text" class="row-id" maxlength="40">' +
+    '<label class="gl" aria-label="The ware\'s title — 80 characters at most">✎ Title</label>' +
+    '<input type="text" class="row-title" maxlength="80">' +
+    '<label class="gl" aria-label="The ware\'s words — 600 characters at most">ᚨ Words about the ware</label>' +
+    '<textarea class="row-words" maxlength="600"></textarea>' +
+    '<label class="gl" aria-label="The price in dollars — 12, 12.5, 12.50; 0 is a gift">$ Price in dollars</label>' +
+    '<input type="text" class="row-price">' +
+    '<label class="gl" aria-label="The ware\'s kind">◆ Kind of ware</label>' +
+    '<select class="row-kind" aria-label="The ware\'s kind"><option value="thing">◆ Thing</option><option value="making">⚒ Making</option><option value="print">¶ Print</option></select>' +
+    '<button type="button" class="row-remove" style="margin-top:10px" aria-label="Remove this ware">✕ Remove this ware</button>';
+  if (l) {
+    row.querySelector('.row-id').value = l.id || '';
+    row.querySelector('.row-title').value = l.title || '';
+    row.querySelector('.row-words').value = l.words || '';
+    row.querySelector('.row-price').value = l.price_cents ? priceFace(l.price_cents).slice(1) : '0';
+    row.querySelector('.row-kind').value = l.kind || 'thing';
+  }
+  row.querySelector('.row-remove').addEventListener('click', () => row.remove());
+  $('shop-rows').appendChild(row);
+}
+function priceToCents(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const [d, f] = s.split('.');
+  return parseInt(d, 10) * 100 + (f ? parseInt(f.padEnd(2, '0'), 10) : 0);
+}
+async function loadAnnouncements() {
+  const { status, body } = await jget('/api/v1/trolls/pulse/mine');
+  const el = $('my-announcements'); el.innerHTML = '';
+  if (status !== 200 || !body.announcements || !body.announcements.length) {
+    el.innerHTML = '<p class="msg" style="color:var(--dim)">≋ No announcements yet.</p>';
+    return;
+  }
+  for (const a of body.announcements) {
+    const d = document.createElement('div'); d.className = 'post';
+    const [sign, words] = stateFace(a.state, a.state === 'placed' ? a.placedBy : a.refusedBy);
+    d.innerHTML = `<span class="who">${esc(a.title)}</span><span class="state">${sign} ${esc(words)}</span>` +
+      (a.words ? `<p class="words">${esc(a.words)}</p>` : '') +
+      (a.listing_id ? `<p class="words">⤒ speaks of the ware ${esc(a.listing_id)}</p>` : '');
+    el.appendChild(d);
+  }
+}
+/* ---------- the street + the river (public) ---------- */
+async function loadStreet() {
+  const el = $('street');
+  let shops = null;
+  try { const { body } = await jget('/api/v1/trolls/shops'); shops = body.shops || []; }
+  catch {
+    // Same law as the Harp (guest-check flag 2, settled 2026-11-30):
+    // a failed read says so in plain words instead of leaving
+    // "Loading the shops…" standing forever.
+    el.innerHTML = '<p class="msg" style="color:var(--dim)">⤒ <span data-i18n="trollShopsUnreadable">' + esc(langSay('trollShopsUnreadable', 'The shops could not be read. Please try again in a little while.')) + '</span></p>';
+  }
+  if (shops) {
+  el.innerHTML = '';
+  if (!shops.length) {
+    el.innerHTML = '<p class="msg" style="color:var(--dim)">⤒ No shops are open yet.</p>';
+  }
+  for (const s of shops) {
+    const d = document.createElement('div'); d.className = 'post';
+    let h = `<span class="who">${esc(s.mask)}</span>`;
+    if (s.sign) h += ` <span class="who">${esc(s.sign)}</span>`;
+    d.innerHTML = h;
+    for (const l of s.listings || []) {
+      const b = document.createElement('div');
+      b.innerHTML = `<p class="words" style="margin-top:10px"><span class="who">${esc(l.title)}</span></p>` +
+        (l.words ? `<p class="words">${esc(l.words)}</p>` : '') +
+        `<p class="words">${esc(priceFace(l.price_cents))} <span aria-hidden="true">${KIND_SIGNS[l.kind] || ''}</span></p>`;
+      if (me && s.mask !== me.name) {
+        const ask = document.createElement('button');
+        ask.type = 'button'; ask.textContent = '✉ Ask about this ware';
+        ask.setAttribute('aria-label', 'Ask about this ware — a letter to the keeper');
+        ask.addEventListener('click', () => {
+          $('mail-to').value = String(s.mask || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+          $('mail-subject').value = l.title || '';
+          $('mailbox').scrollIntoView();
+          $('mail-body').focus();
+        });
+        b.appendChild(ask);
+      }
+      d.appendChild(b);
+    }
+    el.appendChild(d);
+  }
+  }
+  const rel = $('river');
+  let anns = null;
+  try { const river = await jget('/api/v1/trolls/pulse'); anns = river.body.announcements || []; }
+  catch {
+    // Same law as the Harp: a failed read says so in plain words
+    // instead of leaving "Loading announcements…" standing forever.
+    rel.innerHTML = '<p class="msg" style="color:var(--dim)">≋ <span data-i18n="trollRiverUnreadable">' + esc(langSay('trollRiverUnreadable', 'The announcements could not be read. Please try again in a little while.')) + '</span></p>';
+  }
+  if (anns) {
+  rel.innerHTML = '';
+  if (!anns.length) {
+    rel.innerHTML = '<p class="msg" style="color:var(--dim)">≋ No announcements yet.</p>';
+    return;
+  }
+  for (const a of anns) {
+    const d = document.createElement('div'); d.className = 'post';
+    d.innerHTML = `<span class="who">${esc(a.mask)}</span>` +
+      `<p class="words"><span class="who">${esc(a.title)}</span></p>` +
+      (a.words ? `<p class="words">${esc(a.words)}</p>` : '') +
+      (a.listing_id ? `<p class="words">⤒ speaks of the ware ${esc(a.listing_id)}</p>` : '');
+    rel.appendChild(d);
+  }
+  }
+}
+async function loadMyBoards() {
+  const { status, body } = await jget('/api/v1/trolls/boards/mine');
+  const el = $('my-boards'); el.innerHTML = '';
+  if (status !== 200) { $('boardForm').classList.add('hidden'); return; }
+  $('boardForm').classList.toggle('hidden', !body.canPropose);
+  const moon = { open: '◔ waiting', live: '● live', fallen: '◑ fallen' };
+  for (const p of body.proposals || []) {
+    const d = document.createElement('p'); d.className = 'msg';
+    const sign = p.status === 'open' ? '▦ ◔ waiting' : p.status === 'opened' ? '▦ ✓ opened' : '▦ ✕ refused';
+    d.innerHTML = `<span class="sign">${sign}</span> your petition “${esc(p.title)}”: ${esc(p.status)}${p.decidedBy ? ' — ruled by ' + esc(p.decidedBy) : ''}`;
+    el.appendChild(d);
+  }
+  for (const b of body.hosted || []) {
+    const d = document.createElement('p'); d.className = 'msg';
+    const streak = tally(b.streak);
+    d.innerHTML = `<span class="sign">${moon[b.status] || '◔'} ▦</span> ${esc(b.title)}` +
+      ` — your board: ${esc(b.status)}; clean streak ${b.streak} of ${b.streakGoal}; placed ${b.placed}; removals ${b.removals} of ${b.removalsGoal}` +
+      (streak ? ` <span class="tally">${streak}</span>` : '');
+    el.appendChild(d);
+  }
+}
+async function loadMail() {
+  const { status, body } = await jget('/api/v1/trolls/mail');
+  const el = $('inbox'); el.innerHTML = '';
+  if (status !== 200 || !body.letters) return;
+  if (!body.letters.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">✉ No letters yet.</p>'; return; }
+  for (const L of body.letters) {
+    const d = document.createElement('div'); d.className = 'post';
+    d.innerHTML = `<span class="who">${L.read ? '' : '● unread — '}${esc(L.fromName || L.from)}</span>` +
+      (L.subject ? `<p class="words">${esc(L.subject)}</p>` : '') +
+      `<p class="words" style="color:var(--dim)">${esc(L.snippet || '')}</p>`;
+    d.style.cursor = 'pointer';
+    d.addEventListener('click', async () => {
+      const r = await jget('/api/v1/trolls/mail/read?id=' + encodeURIComponent(L.id));
+      if (r.status === 200) { $('letter-view').textContent = r.body.letter.body || ''; loadMail(); loadMeSoft(); }
+    });
+    el.appendChild(d);
+  }
+}
+async function loadMeSoft() { const { status, body } = await jget('/api/v1/trolls/me'); if (status === 200 && body.mailAddress) $('mail-addr').textContent = '✉ ' + body.mailAddress + (body.mailUnread ? ` · ● ${body.mailUnread} unread` : ''); }
+$('claim-reveal').addEventListener('click', async () => {
+  const r = await jpost('/api/v1/trolls/claim/reveal', {});
+  if (r.status === 200 && r.body.claim) {
+    $('claim-code').textContent = r.body.claim;
+    $('claim-reveal').classList.add('hidden');
+    $('claim-state').innerHTML = '<span class="sign">⚿ ✶</span> shown once — keep it safe; it is never shown again';
+  } else {
+    $('claim-code').textContent = '✕ The claim could not be shown.';
+  }
+});
+$('mailForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/mail/send', { to: $('mail-to').value, subject: $('mail-subject').value, body: $('mail-body').value });
+  const m = $('mail-msg');
+  if (r.body.error) say(m, '✕ ✉', r.body.error, false);
+  else { say(m, '✉ ✓', 'The letter travels.', true); $('mail-body').value = ''; $('mail-subject').value = ''; }
+});
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/set-password', { password: $('pw-new').value });
+  const m = $('pw-msg');
+  if (r.body.error) say(m, '✕ ⚿', r.body.error, false);
+  else { say(m, '⚿ ✓', 'Your password is set.', true); $('pwForm').classList.add('hidden'); }
+});
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/login', { email: $('li-email').value, password: $('li-password').value });
+  const m = $('li-msg');
+  if (r.body.error) say(m, '✕ ⚿', r.body.error, false);
+  else { say(m, 'ᚦ ✓', 'The gate knows you.', true); loadMe(); loadBoard(); }
+});
+let shopCloseArmed = false;
+$('shop-add').addEventListener('click', () => addShopRow(null));
+$('shopForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('shop-msg');
+  const listings = [];
+  for (const row of $('shop-rows').querySelectorAll('.shop-row')) {
+    const cents = priceToCents(row.querySelector('.row-price').value);
+    if (cents === null) { say(m, '✕ $', 'A price is dollars — 12, 12.5, or 12.50 — or 0 for a gift. Nothing was sent.', false); return; }
+    listings.push({
+      id: row.querySelector('.row-id').value, title: row.querySelector('.row-title').value,
+      words: row.querySelector('.row-words').value, price_cents: cents, kind: row.querySelector('.row-kind').value,
+    });
+  }
+  const r = await jpost('/api/v1/trolls/shop', { shop: { sign: $('shop-sign').value, open: $('shop-open').checked, listings } });
+  if (r.body.error) { say(m, '✕ ⤒', r.body.error, false); return; }
+  say(m, '⤒ ✓', 'Your shop is set. New or changed wares wait for the Table.', true);
+  renderShop(r.body.shop || null);
+  loadMe();
+});
+$('shop-close').addEventListener('click', async () => {
+  const m = $('shop-msg');
+  if (!shopCloseArmed) {
+    shopCloseArmed = true;
+    say(m, '✕ ◔', 'Tap “✕ Close the shop” again to close the shop — the whole record is struck.', false);
+    return;
+  }
+  shopCloseArmed = false;
+  const r = await jpost('/api/v1/trolls/shop', { shop: null });
+  if (r.body.error) { say(m, '✕ ⤒', r.body.error, false); return; }
+  say(m, '⤒ ✕', 'The shop is closed.', true);
+  renderShop(null);
+  loadMe();
+});
+$('announceForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('ann-msg');
+  const body = { title: $('ann-title').value, words: $('ann-words').value };
+  if ($('ann-listing').value) body.listing_id = $('ann-listing').value;
+  const r = await jpost('/api/v1/trolls/announce', body);
+  if (r.body.error) { say(m, '✕ ≋', r.body.error, false); return; }
+  say(m, '≋ ◔', 'It waits for the Table. When placed, it flows on the river.', true);
+  $('ann-title').value = ''; $('ann-words').value = '';
+  loadAnnouncements();
+});
+$('recoverForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/recover', { email: $('rc-email').value });
+  const m = $('rc-msg');
+  if (r.body.error) say(m, '✕ ✉', r.body.error, false);
+  else say(m, '✉ ⤒', 'If the address holds an account, a letter is coming.', true);
+});
+$('post-text').addEventListener('input', () => {
+  const filled = Math.min(10, Math.ceil($('post-text').value.length / 50));
+  $('rope').querySelectorAll('.pip').forEach((pip, i) => { pip.textContent = i < filled ? '●' : '○'; pip.classList.toggle('on', i < filled); });
+});
+$('tipsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/tips', { lightning: $('tip-lightning').value, bolt12: $('tip-bolt12').value, onchain: $('tip-onchain').value });
+  const m = $('tips-msg');
+  if (r.body.error) say(m, '✕', r.body.error, false);
+  else say(m, '✓', 'Your strings are set. They stand under your work.', true);
+});
+$('signupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const signupBody = { email: $('su-email').value, name: $('su-name').value, password: $('su-password').value, consent: $('su-consent').checked };
+  try {
+    const storedMask = JSON.parse(localStorage.getItem('macksie-mask-v1') || 'null');
+    if (storedMask && storedMask.name && storedMask.key && String(storedMask.name).trim().toLowerCase() === String($('su-name').value).trim().toLowerCase()) signupBody.maskKey = storedMask.key;
+  } catch {}
+  const r = await jpost('/api/v1/trolls/signup', signupBody);
+  const m = $('su-msg');
+  if (r.body.error) {
+    const err = String(r.body.error);
+    let sign = '✕';
+    if (/password/i.test(err)) sign = '✕ ⚿';
+    else if (/address|email/i.test(err)) sign = '✕ ✉';
+    else if (/name/i.test(err)) sign = '✕ ᚦ';
+    say(m, sign, err, false);
+  } else {
+    say(m, '✉ ⤒', r.body.message || 'A letter is coming.', true);
+  }
+});
+$('postForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('post-msg'); m.textContent = ''; m.className = 'msg';
+  let mediaId = null;
+  const f = $('post-file').files[0];
+  if (f) {
+    const up = await fetch('/api/v1/trolls/media', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': f.type }, body: f });
+    const ub = await up.json().catch(() => ({}));
+    if (up.status !== 201) { say(m, '✕ ⤒', ub.error || 'The offering was refused.', false); return; }
+    mediaId = ub.id;
+  }
+  const r = await jpost('/api/v1/trolls/posts', { text: $('post-text').value, mediaId, boardId: $('post-board').value || undefined });
+  if (r.status !== 201) { say(m, '✕ ᚨ', r.body.error || 'The words were refused.', false); return; }
+  $('post-text').value = ''; $('post-file').value = ''; $('post-board').value = '';
+  $('post-text').dispatchEvent(new Event('input'));
+  say(m, '✓', 'Spoken.', true);
+  loadBoard(); loadMe();
+});
+$('boardForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/boards/propose', { title: $('board-title').value, about: $('board-about').value });
+  const m = $('board-msg');
+  if (r.body.error) say(m, '✕ ▦', r.body.error, false);
+  else { say(m, '▦ ◔', 'Your petition is before the Table.', true); $('board-title').value = ''; $('board-about').value = ''; loadMyBoards(); loadMe(); }
+});
+$('applyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/trolls/apply', { answer: $('apply-answer').value });
+  const m = $('apply-msg');
+  if (r.body.error) say(m, '✕', r.body.error, false);
+  else say(m, '∩ ◔', 'Your knock is before the founders.', true);
+  if (r.status === 201) loadMe();
+});
+loadMe(); loadBoard();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  EN: {
+    "trollKicker": "The Troll Gate · Macksie",
+    "trollTitle": "The Troll Gate",
+    "trollGateIntro": "Claim a name: fill in your email, a made-up troll name, and a password, then tick the box and press Claim the name. We send a letter to your email; open it to claim the name. After that, use the Enter form below to sign in.",
+    "trollLoginIntro": "Already claimed a name? Sign in with your email and password. If you lost your password, use the recovery form below and we will send a letter with a way to set a new one.",
+    "trollMineIntro": "This is your troll account. From here you can write posts, set tip addresses, ask for a full account, run a shop, and read and send letters in your mailbox. Each part below says what it does.",
+    "trollSetPwIntro": "This account has no password yet. Set one here; you will use it to sign in.",
+    "trollPostIntro": "Write a post here. The Round Table reads every post before it stands on the board. You may add a sound or a short film, and you may offer the post to a board.",
+    "trollTipsIntro": "These addresses are where tips for your work are sent. Fill in any you have and press Save; they stand under your work.",
+    "trollKnockIntro": "A full account is a member account. Write why you ask, and press Knock. The founders read your answer and decide.",
+    "trollClaimIntro": "Your claim is a sealed note made when your full account was granted. It opens your member account. It is shown once only — keep it safe.",
+    "trollBoardsIntro": "You may ask the Round Table to open a board for you. Write a name and what the board is for, and send the petition. The Table decides.",
+    "trollShopIntro": "Your shop is a small store on the shops street. Write its sign, add your wares with prices, and save. New or changed wares wait for the Round Table before they stand.",
+    "trollAnnounceIntro": "An announcement tells the shops street about one of your wares. It waits for the Round Table; when it is placed, it appears in the Pulse below.",
+    "trollMailboxIntro": "Your mailbox holds letters inside Macksie only — letters here cannot go to or come from outside email. Press a letter to read it. Use the form to send a letter to another mailbox inside Macksie.",
+    "trollBoardIntro": "These are the posts that stand in the open, newest first. Under each post stand three mark buttons — ⚔ Blade, 🕯 Candle, 💀 Skull — three of Macksie's Ten Marks. A mark is how a reader answers a post: you give one mark per post, you can change it, and every mark adds to the writer's standing. Marks never take anything down — the Report button is the one that sends a post to the Round Table.",
+    "trollStreetIntro": "These are the open troll shops. Under them, the Pulse shows their announcements, newest first.",
+    "trollBoardUnreadable": "The board could not be read. Please try again in a little while.",
+    "trollShopsUnreadable": "The shops could not be read. Please try again in a little while.",
+    "trollRiverUnreadable": "The announcements could not be read. Please try again in a little while.",
+    "trollSub": "The Troll Gate is where anyone may write under a made-up name. No real name and no phone number, ever. The Round Table reads every post before it stands.",
+    "trollGateHead": "Who goes there?",
+    "trollEmail": "Email address",
+    "trollName": "Troll name",
+    "trollConsent": "Write to me at this address so I can claim my name.",
+    "trollConsentNote": "A troll account can post under a made-up name and can hold a mailbox inside Macksie only. It cannot hold a phone number. Your address is never sold or shared.",
+    "trollPassword": "Password",
+    "trollClaimBtn": "Claim the name",
+    "trollKeyLabel": "Your troll key",
+    "trollEnterBtn": "Enter",
+    "trollRecoverEmail": "Email address for a new password",
+    "trollRecoverBtn": "Send the recovery letter",
+    "trollMineHead": "Under the bridge — your account",
+    "trollSetPwLabel": "Set your password",
+    "trollSetPwBtn": "Set the password",
+    "trollYourPost": "Your post",
+    "trollPostFile": "Sound or a short film, if you like",
+    "trollPostBoard": "Board for this post",
+    "trollSpeakBtn": "Speak — send the post",
+    "trollTipsHead": "Your tip addresses",
+    "trollLightning": "Lightning address",
+    "trollBolt12": "BOLT12 offer",
+    "trollOnchain": "On-chain address",
+    "trollTipsBtn": "Save the tip addresses",
+    "trollKnockHead": "The knock — ask for a full account",
+    "trollKnockLabel": "Why do you knock?",
+    "trollKnockBtn": "Knock",
+    "trollGranted": "Granted. The door will open for you.",
+    "trollClaimHead": "Your claim",
+    "trollClaimReveal": "Show the claim",
+    "trollBoardsHead": "Your boards",
+    "trollBoardName": "Board name",
+    "trollBoardAbout": "What the board is for",
+    "trollBoardBtn": "Send the petition",
+    "trollShopHead": "Your shop",
+    "trollShopSign": "Your shop sign",
+    "trollShopOpen": "Open — the shop's door stands open on the street",
+    "trollShopAdd": "Add a ware",
+    "trollShopSave": "Save the shop",
+    "trollShopClose": "Close the shop",
+    "trollAnnounceHead": "Announce a ware",
+    "trollAnnTitle": "Announcement title",
+    "trollAnnWords": "Announcement words",
+    "trollAnnListing": "The ware it speaks of",
+    "trollAnnBtn": "Send the announcement",
+    "trollMailboxHead": "Your mailbox",
+    "trollMailTo": "To (a mailbox inside Macksie)",
+    "trollMailSubject": "Subject",
+    "trollMailBody": "Your letter",
+    "trollMailBtn": "Send the letter",
+    "trollBoardHead": "The board — newest first",
+    "trollStreetHead": "The shops street",
+    "trollPulseHead": "The Pulse — shop announcements, newest first",
+    "trollNavPlaza": "The Plaza",
+    "trollNavCommons": "The Commons",
+    "trollNavBoards": "The Boards",
+    "trollNavHerald": "The Herald",
+    "trollNavMeet": "Meet",
+    "trollNavLibrary": "The Library",
+    "trollNavTablet": "The First Tablet",
+    "trollNavScroll": "The Scroll"
+  },
+  ES: {
+    "trollKicker": "La Puerta del Trol · Macksie",
+    "trollTitle": "La Puerta del Trol",
+    "trollGateIntro": "Reclama un nombre: escribe tu correo, un nombre de trol inventado y una contraseña, marca la casilla y pulsa Reclamar el nombre. Te enviamos una carta a tu correo; ábrela para reclamar el nombre. Después, usa el formulario Entrar de abajo para entrar.",
+    "trollLoginIntro": "¿Ya reclamaste un nombre? Entra con tu correo y tu contraseña. Si perdiste tu contraseña, usa el formulario de recuperación de abajo y te enviaremos una carta con una forma de poner una nueva.",
+    "trollMineIntro": "Esta es tu cuenta de trol. Desde aquí puedes escribir textos, poner direcciones para propinas, pedir una cuenta completa, llevar una tienda y leer y enviar cartas en tu buzón. Cada parte de abajo dice lo que hace.",
+    "trollSetPwIntro": "Esta cuenta aún no tiene contraseña. Pon una aquí; la usarás para entrar.",
+    "trollPostIntro": "Escribe un texto aquí. La Mesa Redonda lee cada texto antes de que se publique en el tablero. Puedes añadir un sonido o una película corta, y puedes ofrecer el texto a un tablero.",
+    "trollTipsIntro": "Estas direcciones son adonde se envían las propinas por tu trabajo. Escribe las que tengas y pulsa Guardar; aparecen bajo tu trabajo.",
+    "trollKnockIntro": "Una cuenta completa es una cuenta de miembro. Escribe por qué lo pides y pulsa Tocar. Los fundadores leen tu respuesta y deciden.",
+    "trollClaimIntro": "Tu reclamo es una nota sellada creada cuando se concedió tu cuenta completa. Abre tu cuenta de miembro. Se muestra una sola vez: guárdalo bien.",
+    "trollBoardsIntro": "Puedes pedir a la Mesa Redonda que abra un tablero para ti. Escribe un nombre y para qué es el tablero, y envía la petición. La Mesa decide.",
+    "trollShopIntro": "Tu tienda es una tienda pequeña en la calle de las tiendas. Escribe su letrero, añade tus mercancías con precios y guarda. Las mercancías nuevas o cambiadas esperan a la Mesa Redonda antes de aparecer.",
+    "trollAnnounceIntro": "Un anuncio cuenta a la calle de las tiendas una de tus mercancías. Espera a la Mesa Redonda; cuando se publica, aparece en el Pulso de abajo.",
+    "trollMailboxIntro": "Tu buzón guarda cartas solo dentro de Macksie: las cartas de aquí no pueden ir ni venir del correo de fuera. Pulsa una carta para leerla. Usa el formulario para enviar una carta a otro buzón dentro de Macksie.",
+    "trollBoardIntro": "Estos son los textos que están en abierto, el más nuevo primero. Bajo cada texto hay tres botones de marca — ⚔ Espada (Blade), 🕯 Vela (Candle), 💀 Calavera (Skull) — tres de las Diez Marcas de Macksie. Una marca es como un lector responde a un texto: das una marca por texto, puedes cambiarla, y cada marca suma a la posición de quien escribe. Las marcas nunca quitan nada: el botón Denunciar es el que envía un texto a la Mesa Redonda.",
+    "trollStreetIntro": "Estas son las tiendas de trol abiertas. Debajo de ellas, el Pulso muestra sus anuncios, el más nuevo primero.",
+    "trollBoardUnreadable": "No se pudo leer el tablero. Inténtalo de nuevo dentro de un rato.",
+    "trollShopsUnreadable": "No se pudieron leer las tiendas. Inténtalo de nuevo dentro de un rato.",
+    "trollRiverUnreadable": "No se pudieron leer los anuncios. Inténtalo de nuevo dentro de un rato.",
+    "trollSub": "La Puerta del Trol es donde cualquiera puede escribir con un nombre inventado. Sin nombre real y sin número de teléfono, nunca. La Mesa Redonda lee cada texto antes de que se publique.",
+    "trollGateHead": "¿Quién va ahí?",
+    "trollEmail": "Dirección de correo",
+    "trollName": "Nombre de trol",
+    "trollConsent": "Escríbeme a esta dirección para poder reclamar mi nombre.",
+    "trollConsentNote": "Una cuenta de trol puede publicar con un nombre inventado y puede tener un buzón solo dentro de Macksie. No puede tener un número de teléfono. Tu dirección nunca se vende ni se comparte.",
+    "trollPassword": "Contraseña",
+    "trollClaimBtn": "Reclamar el nombre",
+    "trollKeyLabel": "Tu clave de trol",
+    "trollEnterBtn": "Entrar",
+    "trollRecoverEmail": "Dirección de correo para una contraseña nueva",
+    "trollRecoverBtn": "Enviar la carta de recuperación",
+    "trollMineHead": "Bajo el puente — tu cuenta",
+    "trollSetPwLabel": "Pon tu contraseña",
+    "trollSetPwBtn": "Poner la contraseña",
+    "trollYourPost": "Tu texto",
+    "trollPostFile": "Sonido o una película corta, si quieres",
+    "trollPostBoard": "Tablero para este texto",
+    "trollSpeakBtn": "Hablar — enviar el texto",
+    "trollTipsHead": "Tus direcciones para propinas",
+    "trollLightning": "Dirección Lightning",
+    "trollBolt12": "Oferta BOLT12",
+    "trollOnchain": "Dirección en la cadena",
+    "trollTipsBtn": "Guardar las direcciones para propinas",
+    "trollKnockHead": "El toque — pide una cuenta completa",
+    "trollKnockLabel": "¿Por qué tocas?",
+    "trollKnockBtn": "Tocar",
+    "trollGranted": "Concedido. La puerta se abrirá para ti.",
+    "trollClaimHead": "Tu reclamo",
+    "trollClaimReveal": "Mostrar el reclamo",
+    "trollBoardsHead": "Tus tableros",
+    "trollBoardName": "Nombre del tablero",
+    "trollBoardAbout": "Para qué es el tablero",
+    "trollBoardBtn": "Enviar la petición",
+    "trollShopHead": "Tu tienda",
+    "trollShopSign": "El letrero de tu tienda",
+    "trollShopOpen": "Abierta — la puerta de la tienda está abierta en la calle",
+    "trollShopAdd": "Añadir una mercancía",
+    "trollShopSave": "Guardar la tienda",
+    "trollShopClose": "Cerrar la tienda",
+    "trollAnnounceHead": "Anunciar una mercancía",
+    "trollAnnTitle": "Título del anuncio",
+    "trollAnnWords": "Palabras del anuncio",
+    "trollAnnListing": "La mercancía de la que habla",
+    "trollAnnBtn": "Enviar el anuncio",
+    "trollMailboxHead": "Tu buzón",
+    "trollMailTo": "Para (un buzón dentro de Macksie)",
+    "trollMailSubject": "Asunto",
+    "trollMailBody": "Tu carta",
+    "trollMailBtn": "Enviar la carta",
+    "trollBoardHead": "El tablero — lo más nuevo primero",
+    "trollStreetHead": "La calle de las tiendas",
+    "trollPulseHead": "El Pulso — anuncios de las tiendas, lo más nuevo primero",
+    "trollNavPlaza": "La Plaza",
+    "trollNavCommons": "Los Commons",
+    "trollNavBoards": "Los Tableros",
+    "trollNavHerald": "El Heraldo",
+    "trollNavMeet": "Conocer",
+    "trollNavLibrary": "La Biblioteca",
+    "trollNavTablet": "La Primera Tableta",
+    "trollNavScroll": "El Pergamino"
+  },
+  FR: {
+    "trollKicker": "La Porte du Troll · Macksie",
+    "trollTitle": "La Porte du Troll",
+    "trollGateIntro": "Réclamez un nom : écrivez votre courriel, un nom de troll inventé et un mot de passe, cochez la case et appuyez sur Réclamer le nom. Nous envoyons une lettre à votre courriel ; ouvrez-la pour réclamer le nom. Ensuite, utilisez le formulaire Entrer ci-dessous pour vous connecter.",
+    "trollLoginIntro": "Vous avez déjà réclamé un nom ? Connectez-vous avec votre courriel et votre mot de passe. Si vous avez perdu votre mot de passe, utilisez le formulaire de récupération ci-dessous et nous enverrons une lettre avec un moyen d'en choisir un nouveau.",
+    "trollMineIntro": "Voici votre compte de troll. D'ici, vous pouvez écrire des textes, définir des adresses pour les pourboires, demander un compte complet, tenir une boutique, et lire et envoyer des lettres dans votre boîte. Chaque partie ci-dessous dit ce qu'elle fait.",
+    "trollSetPwIntro": "Ce compte n'a pas encore de mot de passe. Choisissez-en un ici ; vous l'utiliserez pour vous connecter.",
+    "trollPostIntro": "Écrivez un texte ici. La Table Ronde lit chaque texte avant qu'il ne paraisse sur le panneau. Vous pouvez ajouter un son ou un court film, et vous pouvez offrir le texte à un panneau.",
+    "trollTipsIntro": "Ces adresses sont celles où les pourboires pour votre travail sont envoyés. Écrivez celles que vous avez et appuyez sur Enregistrer ; elles paraissent sous votre travail.",
+    "trollKnockIntro": "Un compte complet est un compte de membre. Écrivez pourquoi vous le demandez et appuyez sur Frapper. Les fondateurs lisent votre réponse et décident.",
+    "trollClaimIntro": "Votre réclamation est une note scellée créée quand votre compte complet a été accordé. Elle ouvre votre compte de membre. Elle est montrée une seule fois : gardez-la bien.",
+    "trollBoardsIntro": "Vous pouvez demander à la Table Ronde d'ouvrir un panneau pour vous. Écrivez un nom et à quoi sert le panneau, et envoyez la demande. La Table décide.",
+    "trollShopIntro": "Votre boutique est une petite boutique dans la rue des boutiques. Écrivez son enseigne, ajoutez vos articles avec leurs prix, et enregistrez. Les articles nouveaux ou changés attendent la Table Ronde avant de paraître.",
+    "trollAnnounceIntro": "Une annonce parle d’un de vos articles à la rue des boutiques. Elle attend la Table Ronde ; quand elle est placée, elle paraît dans le Pouls ci-dessous.",
+    "trollMailboxIntro": "Votre boîte garde des lettres uniquement dans Macksie : les lettres d’ici ne peuvent ni partir vers ni venir du courriel extérieur. Touchez une lettre pour la lire. Utilisez le formulaire pour envoyer une lettre à une autre boîte dans Macksie.",
+    "trollBoardIntro": "Voici les textes qui paraissent au grand jour, le plus nouveau d'abord. Sous chaque texte se tiennent trois boutons de marque — ⚔ Lame (Blade), 🕯 Bougie (Candle), 💀 Crâne (Skull) — trois des Dix Marques de Macksie. Une marque est la réponse d'un lecteur à un texte : vous donnez une marque par texte, vous pouvez la changer, et chaque marque ajoute à la place de celui qui écrit. Les marques ne retirent jamais rien — le bouton Signaler est celui qui envoie un texte à la Table Ronde.",
+    "trollStreetIntro": "Voici les boutiques de troll ouvertes. Sous elles, le Pouls montre leurs annonces, les plus nouvelles d’abord.",
+    "trollBoardUnreadable": "Le panneau n'a pas pu être lu. Réessayez dans un petit moment.",
+    "trollShopsUnreadable": "Les boutiques n'ont pas pu être lues. Réessayez dans un petit moment.",
+    "trollRiverUnreadable": "Les annonces n'ont pas pu être lues. Réessayez dans un petit moment.",
+    "trollSub": "La Porte du Troll est l'endroit où tout le monde peut écrire sous un nom inventé. Aucun vrai nom et aucun numéro de téléphone, jamais. La Table Ronde lit chaque texte avant qu'il ne paraisse.",
+    "trollGateHead": "Qui va là ?",
+    "trollEmail": "Adresse courriel",
+    "trollName": "Nom de troll",
+    "trollConsent": "Écris-moi à cette adresse pour que je puisse réclamer mon nom.",
+    "trollConsentNote": "Un compte de troll peut publier sous un nom inventé et peut avoir une boîte aux lettres uniquement dans Macksie. Il ne peut pas avoir de numéro de téléphone. Votre adresse n'est jamais vendue ni partagée.",
+    "trollPassword": "Mot de passe",
+    "trollClaimBtn": "Réclamer le nom",
+    "trollKeyLabel": "Votre clé de troll",
+    "trollEnterBtn": "Entrer",
+    "trollRecoverEmail": "Adresse courriel pour un nouveau mot de passe",
+    "trollRecoverBtn": "Envoyer la lettre de récupération",
+    "trollMineHead": "Sous le pont — votre compte",
+    "trollSetPwLabel": "Choisissez votre mot de passe",
+    "trollSetPwBtn": "Définir le mot de passe",
+    "trollYourPost": "Votre texte",
+    "trollPostFile": "Un son ou un court film, si vous voulez",
+    "trollPostBoard": "Panneau pour ce texte",
+    "trollSpeakBtn": "Parler — envoyer le texte",
+    "trollTipsHead": "Vos adresses pour les pourboires",
+    "trollLightning": "Adresse Lightning",
+    "trollBolt12": "Offre BOLT12",
+    "trollOnchain": "Adresse sur la chaîne",
+    "trollTipsBtn": "Enregistrer les adresses pour les pourboires",
+    "trollKnockHead": "Le coup à la porte — demandez un compte complet",
+    "trollKnockLabel": "Pourquoi frappez-vous ?",
+    "trollKnockBtn": "Frapper",
+    "trollGranted": "Accordé. La porte s'ouvrira pour vous.",
+    "trollClaimHead": "Votre réclamation",
+    "trollClaimReveal": "Montrer la réclamation",
+    "trollBoardsHead": "Vos panneaux",
+    "trollBoardName": "Nom du panneau",
+    "trollBoardAbout": "À quoi sert le panneau",
+    "trollBoardBtn": "Envoyer la demande",
+    "trollShopHead": "Votre boutique",
+    "trollShopSign": "L'enseigne de votre boutique",
+    "trollShopOpen": "Ouverte — la porte de la boutique est ouverte sur la rue",
+    "trollShopAdd": "Ajouter un article",
+    "trollShopSave": "Enregistrer la boutique",
+    "trollShopClose": "Fermer la boutique",
+    "trollAnnounceHead": "Annoncer un article",
+    "trollAnnTitle": "Titre de l'annonce",
+    "trollAnnWords": "Mots de l'annonce",
+    "trollAnnListing": "L'article dont elle parle",
+    "trollAnnBtn": "Envoyer l'annonce",
+    "trollMailboxHead": "Votre boîte aux lettres",
+    "trollMailTo": "À (une boîte aux lettres dans Macksie)",
+    "trollMailSubject": "Objet",
+    "trollMailBody": "Votre lettre",
+    "trollMailBtn": "Envoyer la lettre",
+    "trollBoardHead": "Le panneau — le plus nouveau d'abord",
+    "trollStreetHead": "La rue des boutiques",
+    "trollPulseHead": "Le Pouls — annonces des boutiques, les plus nouvelles d'abord",
+    "trollNavPlaza": "La Plaza",
+    "trollNavCommons": "Les Commons",
+    "trollNavBoards": "Les Panneaux",
+    "trollNavHerald": "Le Héraut",
+    "trollNavMeet": "Rencontrer",
+    "trollNavLibrary": "La Bibliothèque",
+    "trollNavTablet": "La Première Tablette",
+    "trollNavScroll": "Le Parchemin"
+  },
+  DE: {
+    "trollKicker": "Das Trolltor · Macksie",
+    "trollTitle": "Das Trolltor",
+    "trollGateIntro": "Beanspruche einen Namen: Trage deine E-Mail, einen erfundenen Trollnamen und ein Passwort ein, setze das Häkchen und drücke auf Den Namen beanspruchen. Wir senden einen Brief an deine E-Mail; öffne ihn, um den Namen zu beanspruchen. Danach melde dich mit dem Formular Eintreten unten an.",
+    "trollLoginIntro": "Hast du schon einen Namen beansprucht? Melde dich mit deiner E-Mail und deinem Passwort an. Wenn du dein Passwort verloren hast, nutze das Formular zur Wiederherstellung unten und wir senden einen Brief mit einem Weg, ein neues festzulegen.",
+    "trollMineIntro": "Dies ist dein Trollkonto. Von hier aus kannst du Beiträge schreiben, Trinkgeld-Adressen festlegen, um ein volles Konto bitten, einen Laden führen und Briefe in deinem Postfach lesen und senden. Jeder Teil unten sagt, was er tut.",
+    "trollSetPwIntro": "Dieses Konto hat noch kein Passwort. Lege hier eines fest; du wirst es zum Anmelden nutzen.",
+    "trollPostIntro": "Schreibe hier einen Beitrag. Der Runde Tisch liest jeden Beitrag, bevor er auf der Tafel erscheint. Du kannst einen Ton oder einen kurzen Film hinzufügen und den Beitrag einer Tafel anbieten.",
+    "trollTipsIntro": "An diese Adressen wird Trinkgeld für deine Arbeit gesendet. Trage ein, welche du hast, und drücke auf Speichern; sie stehen unter deiner Arbeit.",
+    "trollKnockIntro": "Ein volles Konto ist ein Mitgliedskonto. Schreibe, warum du bittest, und drücke auf Klopfen. Die Gründer lesen deine Antwort und entscheiden.",
+    "trollClaimIntro": "Dein Anspruch ist eine versiegelte Notiz, die erstellt wurde, als dein volles Konto gewährt wurde. Sie öffnet dein Mitgliedskonto. Sie wird nur einmal gezeigt — bewahre sie gut auf.",
+    "trollBoardsIntro": "Du kannst den Runden Tisch bitten, eine Tafel für dich zu öffnen. Schreibe einen Namen und wofür die Tafel ist, und sende die Bitte. Der Tisch entscheidet.",
+    "trollShopIntro": "Dein Laden ist ein kleiner Laden in der Straße der Läden. Schreibe sein Schild, füge deine Waren mit Preisen hinzu und speichere. Neue oder geänderte Waren warten auf den Runden Tisch, bevor sie erscheinen.",
+    "trollAnnounceIntro": "Eine Ankündigung erzählt der Straße der Läden von einer deiner Waren. Sie wartet auf den Runden Tisch; wenn sie platziert ist, erscheint sie unten im Puls.",
+    "trollMailboxIntro": "Dein Postfach hält Briefe nur innerhalb von Macksie — Briefe von hier können nicht nach außen gehen oder von außen kommen. Tippe auf einen Brief, um ihn zu lesen. Nutze das Formular, um einen Brief an ein anderes Postfach innerhalb von Macksie zu senden.",
+    "trollBoardIntro": "Dies sind die Beiträge, die offen stehen, das Neueste zuerst. Unter jedem Beitrag stehen drei Markierungsknöpfe — ⚔ Klinge (Blade), 🕯 Kerze (Candle), 💀 Schädel (Skull) — drei der Zehn Marken von Macksie. Eine Marke ist, wie ein Leser auf einen Beitrag antwortet: Du gibst eine Marke pro Beitrag, du kannst sie ändern, und jede Marke zählt zum Stand des Schreibers dazu. Marken nehmen nie etwas weg — der Knopf Melden ist der, der einen Beitrag an den Runden Tisch sendet.",
+    "trollStreetIntro": "Dies sind die offenen Troll-Läden. Darunter zeigt der Puls ihre Ankündigungen, das Neueste zuerst.",
+    "trollBoardUnreadable": "Die Tafel konnte nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    "trollShopsUnreadable": "Die Läden konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    "trollRiverUnreadable": "Die Ankündigungen konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    "trollSub": "Das Trolltor ist der Ort, wo jeder unter einem erfundenen Namen schreiben kann. Kein echter Name und keine Telefonnummer, niemals. Der Runde Tisch liest jeden Beitrag, bevor er erscheint.",
+    "trollGateHead": "Wer da?",
+    "trollEmail": "E-Mail-Adresse",
+    "trollName": "Trollname",
+    "trollConsent": "Schreibe mir an diese Adresse, damit ich meinen Namen beanspruchen kann.",
+    "trollConsentNote": "Ein Trollkonto kann unter einem erfundenen Namen schreiben und kann ein Postfach nur innerhalb von Macksie haben. Es kann keine Telefonnummer haben. Deine Adresse wird niemals verkauft oder geteilt.",
+    "trollPassword": "Passwort",
+    "trollClaimBtn": "Den Namen beanspruchen",
+    "trollKeyLabel": "Dein Trollschlüssel",
+    "trollEnterBtn": "Eintreten",
+    "trollRecoverEmail": "E-Mail-Adresse für ein neues Passwort",
+    "trollRecoverBtn": "Den Brief zur Wiederherstellung senden",
+    "trollMineHead": "Unter der Brücke — dein Konto",
+    "trollSetPwLabel": "Lege dein Passwort fest",
+    "trollSetPwBtn": "Das Passwort festlegen",
+    "trollYourPost": "Dein Beitrag",
+    "trollPostFile": "Ton oder ein kurzer Film, wenn du magst",
+    "trollPostBoard": "Tafel für diesen Beitrag",
+    "trollSpeakBtn": "Sprechen — den Beitrag senden",
+    "trollTipsHead": "Deine Adressen für Trinkgeld",
+    "trollLightning": "Lightning-Adresse",
+    "trollBolt12": "BOLT12-Angebot",
+    "trollOnchain": "On-Chain-Adresse",
+    "trollTipsBtn": "Die Trinkgeld-Adressen speichern",
+    "trollKnockHead": "Das Klopfen — bitte um ein volles Konto",
+    "trollKnockLabel": "Warum klopfst du?",
+    "trollKnockBtn": "Klopfen",
+    "trollGranted": "Gewährt. Die Tür wird sich für dich öffnen.",
+    "trollClaimHead": "Dein Anspruch",
+    "trollClaimReveal": "Den Anspruch zeigen",
+    "trollBoardsHead": "Deine Tafeln",
+    "trollBoardName": "Name der Tafel",
+    "trollBoardAbout": "Wofür die Tafel ist",
+    "trollBoardBtn": "Die Bitte senden",
+    "trollShopHead": "Dein Laden",
+    "trollShopSign": "Das Schild deines Ladens",
+    "trollShopOpen": "Offen — die Tür des Ladens steht offen auf der Straße",
+    "trollShopAdd": "Eine Ware hinzufügen",
+    "trollShopSave": "Den Laden speichern",
+    "trollShopClose": "Den Laden schließen",
+    "trollAnnounceHead": "Eine Ware ankündigen",
+    "trollAnnTitle": "Titel der Ankündigung",
+    "trollAnnWords": "Worte der Ankündigung",
+    "trollAnnListing": "Die Ware, von der sie spricht",
+    "trollAnnBtn": "Die Ankündigung senden",
+    "trollMailboxHead": "Dein Postfach",
+    "trollMailTo": "An (ein Postfach innerhalb von Macksie)",
+    "trollMailSubject": "Betreff",
+    "trollMailBody": "Dein Brief",
+    "trollMailBtn": "Den Brief senden",
+    "trollBoardHead": "Die Tafel — das Neueste zuerst",
+    "trollStreetHead": "Die Straße der Läden",
+    "trollPulseHead": "Der Puls — Ankündigungen der Läden, das Neueste zuerst",
+    "trollNavPlaza": "Die Plaza",
+    "trollNavCommons": "Die Commons",
+    "trollNavBoards": "Die Tafeln",
+    "trollNavHerald": "Der Herold",
+    "trollNavMeet": "Treffen",
+    "trollNavLibrary": "Die Bibliothek",
+    "trollNavTablet": "Die Erste Tafel",
+    "trollNavScroll": "Die Schriftrolle"
+  },
+  PT: {
+    "trollKicker": "O Portão do Troll · Macksie",
+    "trollTitle": "O Portão do Troll",
+    "trollGateIntro": "Reivindica um nome: escreve o teu e-mail, um nome de troll inventado e uma senha, marca a caixa e prime Reivindicar o nome. Enviamos uma carta para o teu e-mail; abre-a para reivindicar o nome. Depois, usa o formulário Entrar abaixo para entrar.",
+    "trollLoginIntro": "Já reivindicaste um nome? Entra com o teu e-mail e a tua senha. Se perdeste a tua senha, usa o formulário de recuperação abaixo e enviaremos uma carta com uma forma de definir uma nova.",
+    "trollMineIntro": "Esta é a tua conta de troll. Daqui podes escrever textos, definir endereços para gorjetas, pedir uma conta completa, gerir uma loja e ler e enviar cartas na tua caixa de correio. Cada parte abaixo diz o que faz.",
+    "trollSetPwIntro": "Esta conta ainda não tem senha. Define uma aqui; vais usá-la para entrar.",
+    "trollPostIntro": "Escreve um texto aqui. A Mesa Redonda lê cada texto antes de ele aparecer no quadro. Podes adicionar um som ou um filme curto, e podes oferecer o texto a um quadro.",
+    "trollTipsIntro": "Estes endereços são para onde vão as gorjetas pelo teu trabalho. Escreve os que tiveres e prime Guardar; eles aparecem debaixo do teu trabalho.",
+    "trollKnockIntro": "Uma conta completa é uma conta de membro. Escreve por que pedes e prime Bater. Os fundadores leem a tua resposta e decidem.",
+    "trollClaimIntro": "A tua reivindicação é uma nota selada criada quando a tua conta completa foi concedida. Ela abre a tua conta de membro. É mostrada apenas uma vez — guarda-a bem.",
+    "trollBoardsIntro": "Podes pedir à Mesa Redonda que abra um quadro para ti. Escreve um nome e para que serve o quadro, e envia o pedido. A Mesa decide.",
+    "trollShopIntro": "A tua loja é uma loja pequena na rua das lojas. Escreve a sua placa, adiciona as tuas mercadorias com preços e guarda. Mercadorias novas ou alteradas esperam pela Mesa Redonda antes de aparecerem.",
+    "trollAnnounceIntro": "Um anúncio fala de uma das tuas mercadorias à rua das lojas. Ele espera pela Mesa Redonda; quando é colocado, aparece no Pulso abaixo.",
+    "trollMailboxIntro": "A tua caixa de correio guarda cartas apenas dentro da Macksie: as cartas daqui não podem ir para nem vir do e-mail exterior. Toca numa carta para a ler. Usa o formulário para enviar uma carta a outra caixa dentro da Macksie.",
+    "trollBoardIntro": "Estes são os textos que estão em aberto, o mais novo primeiro. Debaixo de cada texto estão três botões de marca — ⚔ Lâmina (Blade), 🕯 Vela (Candle), 💀 Caveira (Skull) — três das Dez Marcas da Macksie. Uma marca é como um leitor responde a um texto: dás uma marca por texto, podes mudá-la, e cada marca soma à posição de quem escreve. As marcas nunca tiram nada — o botão Denunciar é o que envia um texto para a Mesa Redonda.",
+    "trollStreetIntro": "Estas são as lojas de troll abertas. Debaixo delas, o Pulso mostra os seus anúncios, o mais novo primeiro.",
+    "trollBoardUnreadable": "O quadro não pôde ser lido. Tenta de novo daqui a um pouco.",
+    "trollShopsUnreadable": "As lojas não puderam ser lidas. Tenta de novo daqui a um pouco.",
+    "trollRiverUnreadable": "Os anúncios não puderam ser lidos. Tenta de novo daqui a um pouco.",
+    "trollSub": "O Portão do Troll é onde qualquer pessoa pode escrever com um nome inventado. Sem nome real e sem número de telefone, nunca. A Mesa Redonda lê cada texto antes de ele aparecer.",
+    "trollGateHead": "Quem vai aí?",
+    "trollEmail": "Endereço de e-mail",
+    "trollName": "Nome de troll",
+    "trollConsent": "Escreve-me para este endereço para eu poder reivindicar o meu nome.",
+    "trollConsentNote": "Uma conta de troll pode publicar com um nome inventado e pode ter uma caixa de correio apenas dentro da Macksie. Não pode ter um número de telefone. O teu endereço nunca é vendido nem partilhado.",
+    "trollPassword": "Senha",
+    "trollClaimBtn": "Reivindicar o nome",
+    "trollKeyLabel": "A tua chave de troll",
+    "trollEnterBtn": "Entrar",
+    "trollRecoverEmail": "Endereço de e-mail para uma senha nova",
+    "trollRecoverBtn": "Enviar a carta de recuperação",
+    "trollMineHead": "Debaixo da ponte — a tua conta",
+    "trollSetPwLabel": "Define a tua senha",
+    "trollSetPwBtn": "Definir a senha",
+    "trollYourPost": "O teu texto",
+    "trollPostFile": "Som ou um filme curto, se quiseres",
+    "trollPostBoard": "Quadro para este texto",
+    "trollSpeakBtn": "Falar — enviar o texto",
+    "trollTipsHead": "Os teus endereços para gorjetas",
+    "trollLightning": "Endereço Lightning",
+    "trollBolt12": "Oferta BOLT12",
+    "trollOnchain": "Endereço na cadeia",
+    "trollTipsBtn": "Guardar os endereços para gorjetas",
+    "trollKnockHead": "A batida — pede uma conta completa",
+    "trollKnockLabel": "Por que bates?",
+    "trollKnockBtn": "Bater",
+    "trollGranted": "Concedido. A porta vai abrir-se para ti.",
+    "trollClaimHead": "A tua reivindicação",
+    "trollClaimReveal": "Mostrar a reivindicação",
+    "trollBoardsHead": "Os teus quadros",
+    "trollBoardName": "Nome do quadro",
+    "trollBoardAbout": "Para que serve o quadro",
+    "trollBoardBtn": "Enviar o pedido",
+    "trollShopHead": "A tua loja",
+    "trollShopSign": "A placa da tua loja",
+    "trollShopOpen": "Aberta — a porta da loja está aberta na rua",
+    "trollShopAdd": "Adicionar uma mercadoria",
+    "trollShopSave": "Guardar a loja",
+    "trollShopClose": "Fechar a loja",
+    "trollAnnounceHead": "Anunciar uma mercadoria",
+    "trollAnnTitle": "Título do anúncio",
+    "trollAnnWords": "Palavras do anúncio",
+    "trollAnnListing": "A mercadoria de que ele fala",
+    "trollAnnBtn": "Enviar o anúncio",
+    "trollMailboxHead": "A tua caixa de correio",
+    "trollMailTo": "Para (uma caixa de correio dentro da Macksie)",
+    "trollMailSubject": "Assunto",
+    "trollMailBody": "A tua carta",
+    "trollMailBtn": "Enviar a carta",
+    "trollBoardHead": "O quadro — o mais novo primeiro",
+    "trollStreetHead": "A rua das lojas",
+    "trollPulseHead": "O Pulso — anúncios das lojas, o mais novo primeiro",
+    "trollNavPlaza": "A Plaza",
+    "trollNavCommons": "Os Commons",
+    "trollNavBoards": "Os Quadros",
+    "trollNavHerald": "O Arauto",
+    "trollNavMeet": "Conhecer",
+    "trollNavLibrary": "A Biblioteca",
+    "trollNavTablet": "A Primeira Tábua",
+    "trollNavScroll": "O Pergaminho"
+  }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

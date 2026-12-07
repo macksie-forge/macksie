@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE BOARDS · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:640px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65}
+.dim-sigil{opacity:.35;font-size:1.7rem;vertical-align:middle}
+.board{border:1px solid rgba(255,255,255,.12);padding:16px;margin:14px 0;background:var(--surface);cursor:pointer;text-align:left;width:100%;color:var(--ink);font:inherit;display:block}
+.board:hover{border-color:var(--gold)}
+.board .title{font-size:1.15rem;letter-spacing:.05em}
+.board .moon{color:var(--gold);font-size:1.2rem;margin-right:10px}
+.board .host{color:var(--dim);font-size:.9rem;margin-left:10px}
+.board .about{line-height:1.6;margin:8px 0;color:var(--ink)}
+.board .tally{color:var(--dim);font-size:.85rem;letter-spacing:.1em}
+.post{padding:16px 0;margin-top:8px}
+.who{font-size:.95rem;letter-spacing:.06em}
+.badge{font-size:.85rem;letter-spacing:.24em;margin-left:10px}
+.when{color:var(--dim);font-size:.85rem;margin-left:10px;letter-spacing:.08em}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.post audio,.post video{width:100%;margin:8px 0}
+.marks{color:var(--dim);font-size:.85rem;margin-top:6px}
+nav{margin-top:36px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:1.3rem;letter-spacing:.14em;}
+nav a:hover{color:var(--gold2)}
+
+.bfly{pointer-events:none;flex:none}
+.bfly-title{width:38px;height:38px;display:block;margin:0 0 4px}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+.post{padding:16px 18px;margin:14px 0}
+.board{background:var(--surface);border:1px solid var(--line);border-radius:18px;color:var(--ink);font-weight:400}
+.board:hover{border-color:var(--gold)}
+
+/* ——— Free Shelf (Modules Plan Wave 4, 2026-12-01): real free
+   knowledge, sources named, a tip line under every item ——— */
+#free-shelf{margin-top:40px}
+#free-shelf h2{font-family:system-ui,sans-serif;font-weight:600;font-size:1.5rem;margin-bottom:8px}
+.meta{font-size:.9rem;line-height:1.55}
+.knowcard{padding:16px 18px;margin:14px 0}
+.knowcard h3{font-family:system-ui,sans-serif;font-weight:600;font-size:1.15rem;margin-bottom:6px}
+.knowcard .note{color:var(--dim);line-height:1.6;margin-top:8px}
+.knowcard .get{display:inline-block;margin-top:10px;background:#5E2B97;color:#FFFFFF;font-weight:700;font-size:.82rem;padding:8px 14px;border-radius:999px;text-decoration:none}
+.knowcard .get:hover{filter:brightness(1.07)}
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:26px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<main>
+<svg class="bfly bfly-title" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+<p class="k" data-i18n="boardsKicker">The Boards · Macksie</p>
+<h1 aria-label="THE BOARDS"><span data-i18n="boardsTitle">The Boards</span></h1>
+<p class="sub" data-i18n="boardsIntro">The Boards are discussion boards. Trolls asked for them, and the Round Table (Macksie's moderators) granted them. Each board has a host and a topic.</p>
+<p class="sub" data-i18n="boardsOpenLine">A board is a list of posts about one topic. Choose a board below to see its posts.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<div id="boards"><p class="sub" style="margin-top:30px"><span class="dim-sigil" aria-hidden="true">▦</span> <span data-i18n="boardsLoading">Loading boards…</span></p></div>
+<div id="posts"></div>
+<section id="free-shelf" aria-label="Free knowledge">
+<h2 data-i18n="knowFreeHeading">Free Shelf — Knowledge That Belongs to Everyone</h2>
+<p class="sub" data-i18n="knowFreeLine">Real places on the open internet where knowledge is free for everyone. Each card says what the place holds, who keeps it, and the licence it is shared under; the link takes you to the place itself.</p>
+<article class="knowcard"><h3>Wikipedia</h3><p class="meta">Source: en.wikipedia.org · Licence: Creative Commons Attribution-ShareAlike (CC BY-SA 4.0) — free to copy and change, if you credit the writers and share alike</p><p class="note" data-i18n="knowNoteWikipedia">A free encyclopedia on almost everything, written and kept by volunteers all over the world, and hosted by the nonprofit Wikimedia Foundation.</p><a class="get" href="https://en.wikipedia.org/wiki/Main_Page" target="_blank" rel="noopener"><span data-i18n="knowGo">Visit its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> en.wikipedia.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="knowcard"><h3>OpenStax</h3><p class="meta">Source: openstax.org · Licence: Creative Commons Attribution (CC BY 4.0) — free to use, copy, and change, if you credit OpenStax</p><p class="note" data-i18n="knowNoteOpenStax">Free textbooks for school and college — mathematics, science, history and more — written by teachers and checked by experts, from OpenStax, a nonprofit at Rice University.</p><a class="get" href="https://openstax.org/" target="_blank" rel="noopener"><span data-i18n="knowGo">Visit its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> openstax.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="knowcard"><h3>MIT OpenCourseWare</h3><p class="meta">Source: ocw.mit.edu · Licence: Creative Commons Attribution-NonCommercial-ShareAlike (CC BY-NC-SA 4.0) — free to use and change for non-commercial purposes, if you credit MIT and share alike</p><p class="note" data-i18n="knowNoteMIT">The real teaching materials from thousands of MIT classes — notes, assignments, exams and lectures — shared freely by the Massachusetts Institute of Technology.</p><a class="get" href="https://ocw.mit.edu/" target="_blank" rel="noopener"><span data-i18n="knowGo">Visit its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> ocw.mit.edu. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="knowcard"><h3>Wikibooks</h3><p class="meta">Source: en.wikibooks.org · Licence: Creative Commons Attribution-ShareAlike (CC BY-SA 4.0) — free to copy and change, if you credit the writers and share alike</p><p class="note" data-i18n="knowNoteWikibooks">Free textbooks and study guides on many subjects, written and kept by volunteers, and hosted by the Wikimedia Foundation.</p><a class="get" href="https://en.wikibooks.org/wiki/Main_Page" target="_blank" rel="noopener"><span data-i18n="knowGo">Visit its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> en.wikibooks.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="knowcard"><h3>Wikisource</h3><p class="meta">Source: en.wikisource.org · Licence: Public domain or a free licence — every work here is free for anyone to read, copy, and share</p><p class="note" data-i18n="knowNoteWikisource">A free library of old books, documents and writings whose copyright has ended — among them the 1911 Encyclopædia Britannica — kept by volunteers and the Wikimedia Foundation.</p><a class="get" href="https://en.wikisource.org/wiki/Main_Page" target="_blank" rel="noopener"><span data-i18n="knowGo">Visit its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> en.wikisource.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="knowcard"><h3>Standard Ebooks</h3><p class="meta">Source: standardebooks.org · Licence: Public domain — the books and the ebooks made from them belong to everyone</p><p class="note" data-i18n="knowNoteStandardEbooks">Classic books whose copyright has ended, carefully remade as clean, well-made ebooks by volunteers, and given to the public domain.</p><a class="get" href="https://standardebooks.org/" target="_blank" rel="noopener"><span data-i18n="knowGo">Visit its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> standardebooks.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+</section>
+<nav><a href="/troll.html" aria-label="THE TROLL GATE">ᚦ <span data-i18n="boardsNavTrollGate">Troll Gate</span></a><a href="/meet" aria-label="MEET">♡ <span data-i18n="boardsNavMeet">Meet</span></a><a href="/library" aria-label="THE LIBRARY">¶ <span data-i18n="doorLibrary">Library</span></a><a href="/plaza.html" aria-label="THE PLAZA">⬡ Plaza</a><a href="/commons.html" aria-label="THE COMMONS">◉ Commons</a><a href="/bank" aria-label="THE BANK">● <span data-i18n="doorBank">Bank</span></a><a href="/" aria-label="THE FIRST TABLET">✶ <span data-i18n="boardsNavHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const mark = (g, n) => { const t = tally(n); return t ? g + ' ' + t : g; };
+const say = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+async function showPosts(id) {
+  const el = document.getElementById('posts');
+  el.innerHTML = '';
+  let body;
+  try {
+    const r = await fetch('/api/v1/boards/posts?id=' + encodeURIComponent(id));
+    body = await r.json().catch(() => ({}));
+  } catch {
+    // Same law as the Harp (guest-check flag 2, settled 2026-11-30):
+    // a failed read says so in plain words, never silence.
+    el.innerHTML = '<p class="sub"><span data-i18n="boardsPostsUnreadable">' + esc(say('boardsPostsUnreadable', 'The posts could not be read. Please try again in a little while.')) + '</span></p>';
+    return;
+  }
+  if (!body.posts || !body.posts.length) { el.innerHTML = '<p class="sub"><span data-i18n="boardsNoPosts">' + esc(say('boardsNoPosts', 'No posts yet. Posts placed on this board by the Round Table will stand here.')) + '</span></p>'; return; }
+  for (const p of body.posts) {
+    const div = document.createElement('div'); div.className = 'post';
+    let media = '';
+    if (p.media) media = p.media.kind === 'audio' ? `<audio controls preload="none" src="${p.media.url}"></audio>` : `<video controls preload="metadata" src="${p.media.url}"></video>`;
+    div.innerHTML = `<span class="who">${esc(p.name)}</span>` +
+      (p.promoted ? '<span class="badge">ᛟ Promoted</span>' : '') + (p.granted ? '<span class="badge">⚜ Granted</span>' : '') +
+      `<span class="when">✶ Reputation ${tally(p.authorRep)}</span>` +
+      (p.text ? `<p class="words">${esc(p.text)}</p>` : '') + media +
+      `<p class="marks">${mark('⚔ Blade', p.marks.blade)} · ${mark('🕯 Candle', p.marks.candle)} · ${mark('💀 Skull', p.marks.skull)}</p>`;
+    el.appendChild(div);
+  }
+}
+fetch('/api/v1/boards').then((r) => r.json()).then((body) => {
+  const el = document.getElementById('boards');
+  if (!body.boards || !body.boards.length) { el.innerHTML = '<p class="sub" style="margin-top:30px"><span data-i18n="boardsEmpty">' + esc(say('boardsEmpty', 'No boards yet. A board will stand here when the Round Table opens one.')) + '</span></p>'; return; }
+  el.innerHTML = '';
+  for (const b of body.boards) {
+    const btn = document.createElement('button'); btn.className = 'board';
+    const moon = b.live ? '●' : '◔';
+    const moonWords = b.live ? 'live — flown open' : `growing — a clean streak of ${b.streak} of ${b.streakGoal}`;
+    btn.setAttribute('aria-label', `${b.title} — hosted by ${b.host} — ${moonWords}`);
+    btn.innerHTML = `<span class="moon" aria-hidden="true">${moon}</span><span class="title">${esc(b.title)}</span><span class="host">Hosted by ${esc(b.host)}</span><span class="host">${b.live ? 'Live now' : 'Not live yet'}</span>` +
+      (b.about ? `<p class="about">${esc(b.about)}</p>` : '') +
+      `<p class="tally" aria-hidden="true">▦ Posts placed: ${tally(b.placed)} · ⚑ Removals: ${tally(b.removals)}</p>`;
+    btn.addEventListener('click', () => showPosts(b.id));
+    el.appendChild(btn);
+  }
+}).catch(() => {
+  // Same law as the Harp (guest-check flag 2, settled 2026-11-30): a
+  // failed read says so in plain words instead of leaving
+  // "Loading boards…" standing forever.
+  document.getElementById('boards').innerHTML = '<p class="sub" style="margin-top:30px"><span data-i18n="boardsUnreadable">' + esc(say('boardsUnreadable', 'The boards could not be read. Please try again in a little while.')) + '</span></p>';
+});
+</script>
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: {
+    boardsKicker: "The Boards · Macksie",
+    boardsTitle: "The Boards",
+    boardsIntro: "The Boards are discussion boards. Trolls asked for them, and the Round Table (Macksie's moderators) granted them. Each board has a host and a topic.",
+    boardsOpenLine: "A board is a list of posts about one topic. Choose a board below to see its posts.",
+    boardsLoading: "Loading boards…",
+    boardsEmpty: "No boards yet. A board will stand here when the Round Table opens one.",
+    boardsNoPosts: "No posts yet. Posts placed on this board by the Round Table will stand here.",
+    boardsUnreadable: "The boards could not be read. Please try again in a little while.",
+    boardsPostsUnreadable: "The posts could not be read. Please try again in a little while.",
+    boardsNavTrollGate: "Troll Gate",
+    boardsNavMeet: "Meet",
+    boardsNavHome: "Home",
+    knowFreeHeading: "Free Shelf — Knowledge That Belongs to Everyone",
+    knowFreeLine: "Real places on the open internet where knowledge is free for everyone. Each card says what the place holds, who keeps it, and the licence it is shared under; the link takes you to the place itself.",
+    knowNoteWikipedia: "A free encyclopedia on almost everything, written and kept by volunteers all over the world, and hosted by the nonprofit Wikimedia Foundation.",
+    knowNoteOpenStax: "Free textbooks for school and college — mathematics, science, history and more — written by teachers and checked by experts, from OpenStax, a nonprofit at Rice University.",
+    knowNoteMIT: "The real teaching materials from thousands of MIT classes — notes, assignments, exams and lectures — shared freely by the Massachusetts Institute of Technology.",
+    knowNoteWikibooks: "Free textbooks and study guides on many subjects, written and kept by volunteers, and hosted by the Wikimedia Foundation.",
+    knowNoteWikisource: "A free library of old books, documents and writings whose copyright has ended — among them the 1911 Encyclopædia Britannica — kept by volunteers and the Wikimedia Foundation.",
+    knowNoteStandardEbooks: "Classic books whose copyright has ended, carefully remade as clean, well-made ebooks by volunteers, and given to the public domain.",
+    knowGo: "Visit its official home",
+    tipFreeFrom: "Free, from",
+    tipWords: "If it made your day, tip the house in Bitcoin",
+    donateLink: "Donate — support Macksie",
+    donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared."
+  },
+  ES: {
+    boardsKicker: "Los Tableros · Macksie",
+    boardsTitle: "Los Tableros",
+    boardsIntro: "Los Tableros son tableros de discusión. Los troles los pidieron y la Mesa Redonda los concedió. Cada tablero tiene un anfitrión y un tema.",
+    boardsOpenLine: "Un tablero es una lista de textos sobre un tema. Elige un tablero abajo para ver sus textos.",
+    boardsLoading: "Cargando tableros…",
+    boardsEmpty: "Todavía no hay tableros. Un tablero estará aquí cuando la Mesa Redonda abra uno.",
+    boardsNoPosts: "Todavía no hay textos. Los textos que la Mesa Redonda coloque en este tablero estarán aquí.",
+    boardsUnreadable: "No se pudieron leer los tableros. Inténtalo de nuevo dentro de un rato.",
+    boardsPostsUnreadable: "No se pudieron leer los textos. Inténtalo de nuevo dentro de un rato.",
+    boardsNavTrollGate: "Puerta del Trol",
+    boardsNavMeet: "Conocer",
+    boardsNavHome: "Inicio",
+    knowFreeHeading: "Estante Gratis — Conocimiento que es de todos",
+    knowFreeLine: "Lugares reales en el internet abierto donde el conocimiento es gratis para todos. Cada tarjeta dice qué guarda el lugar, quién lo cuida y la licencia con la que se comparte; el enlace te lleva al lugar mismo.",
+    knowNoteWikipedia: "Una enciclopedia gratis sobre casi todo, escrita y cuidada por voluntarios de todo el mundo, y alojada por la Fundación Wikimedia, sin fines de lucro.",
+    knowNoteOpenStax: "Libros de texto gratis para la escuela y la universidad — matemáticas, ciencias, historia y más — escritos por maestros y revisados por expertos, de OpenStax, una organización sin fines de lucro de la Universidad Rice.",
+    knowNoteMIT: "Los materiales de enseñanza reales de miles de clases del MIT — apuntes, tareas, exámenes y lecciones — compartidos gratis por el Instituto de Tecnología de Massachusetts.",
+    knowNoteWikibooks: "Libros de texto y guías de estudio gratis sobre muchos temas, escritos y cuidados por voluntarios, y alojados por la Fundación Wikimedia.",
+    knowNoteWikisource: "Una biblioteca gratis de libros viejos, documentos y escritos cuyo derecho de autor ya terminó — entre ellos la Encyclopædia Britannica de 1911 — cuidada por voluntarios y la Fundación Wikimedia.",
+    knowNoteStandardEbooks: "Libros clásicos cuyo derecho de autor ya terminó, rehechos con cuidado como libros electrónicos limpios y bien hechos por voluntarios, y entregados al dominio público.",
+    knowGo: "Visita su casa oficial",
+    tipFreeFrom: "Gratis, de",
+    tipWords: "Si te alegró el día, deja una propina a la casa en Bitcoin",
+    donateLink: "Donar — apoya a Macksie",
+    donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero."
+  },
+  FR: {
+    boardsKicker: "Les Tableaux · Macksie",
+    boardsTitle: "Les Tableaux",
+    boardsIntro: "Les Tableaux sont des tableaux de discussion. Les trolls les ont demandés et la Table Ronde les a accordés. Chaque tableau a un hôte et un sujet.",
+    boardsOpenLine: "Un tableau est une liste de textes sur un sujet. Choisissez un tableau ci-dessous pour voir ses textes.",
+    boardsLoading: "Chargement des tableaux…",
+    boardsEmpty: "Aucun tableau pour le moment. Un tableau sera ici quand la Table Ronde en ouvrira un.",
+    boardsNoPosts: "Aucun texte pour le moment. Les textes placés sur ce tableau par la Table Ronde seront ici.",
+    boardsUnreadable: "Les tableaux n'ont pas pu être lus. Réessayez dans un petit moment.",
+    boardsPostsUnreadable: "Les textes n'ont pas pu être lus. Réessayez dans un petit moment.",
+    boardsNavTrollGate: "Porte du Troll",
+    boardsNavMeet: "Rencontrer",
+    boardsNavHome: "Accueil",
+    knowFreeHeading: "Étagère Gratuite — Le savoir qui appartient à tout le monde",
+    knowFreeLine: "Des lieux réels sur l'internet ouvert où le savoir est gratuit pour tout le monde. Chaque carte dit ce que le lieu garde, qui le tient, et la licence sous laquelle il est partagé ; le lien vous mène au lieu lui-même.",
+    knowNoteWikipedia: "Une encyclopédie gratuite sur presque tout, écrite et tenue par des bénévoles du monde entier, et hébergée par la Fondation Wikimédia, sans but lucratif.",
+    knowNoteOpenStax: "Des manuels gratuits pour l'école et l'université — mathématiques, sciences, histoire et plus — écrits par des enseignants et vérifiés par des experts, par OpenStax, une organisation sans but lucratif de l'Université Rice.",
+    knowNoteMIT: "Les vrais supports de cours de milliers de classes du MIT — notes, devoirs, examens et cours — partagés gratuitement par le Massachusetts Institute of Technology.",
+    knowNoteWikibooks: "Des manuels et guides d'étude gratuits sur de nombreux sujets, écrits et tenus par des bénévoles, et hébergés par la Fondation Wikimédia.",
+    knowNoteWikisource: "Une bibliothèque gratuite de livres anciens, de documents et d'écrits dont le droit d'auteur a pris fin — parmi eux l'Encyclopædia Britannica de 1911 — tenue par des bénévoles et la Fondation Wikimédia.",
+    knowNoteStandardEbooks: "Des livres classiques dont le droit d'auteur a pris fin, refaits avec soin en livres numériques propres et bien faits par des bénévoles, et donnés au domaine public.",
+    knowGo: "Visiter sa maison officielle",
+    tipFreeFrom: "Gratuit, de",
+    tipWords: "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin",
+    donateLink: "Donner — soutenir Macksie",
+    donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé."
+  },
+  DE: {
+    boardsKicker: "Die Bretter · Macksie",
+    boardsTitle: "Die Bretter",
+    boardsIntro: "Die Bretter sind Diskussionsbretter. Die Trolle haben um sie gebeten, und der Runde Tisch hat sie gewährt. Jedes Brett hat einen Gastgeber und ein Thema.",
+    boardsOpenLine: "Ein Brett ist eine Liste von Beiträgen zu einem Thema. Wähle unten ein Brett, um seine Beiträge zu sehen.",
+    boardsLoading: "Bretter werden geladen…",
+    boardsEmpty: "Noch keine Bretter. Ein Brett wird hier stehen, wenn der Runde Tisch eines öffnet.",
+    boardsNoPosts: "Noch keine Beiträge. Beiträge, die der Runde Tisch auf dieses Brett stellt, werden hier stehen.",
+    boardsUnreadable: "Die Bretter konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    boardsPostsUnreadable: "Die Beiträge konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    boardsNavTrollGate: "Trolltor",
+    boardsNavMeet: "Treffen",
+    boardsNavHome: "Start",
+    knowFreeHeading: "Freies Regal — Wissen, das allen gehört",
+    knowFreeLine: "Echte Orte im offenen Internet, an denen Wissen für alle frei ist. Jede Karte sagt, was der Ort enthält, wer ihn pflegt und unter welcher Lizenz er geteilt wird; der Link führt dich zum Ort selbst.",
+    knowNoteWikipedia: "Eine freie Enzyklopädie über fast alles, geschrieben und gepflegt von Freiwilligen auf der ganzen Welt, gehostet von der gemeinnützigen Wikimedia Foundation.",
+    knowNoteOpenStax: "Freie Lehrbücher für Schule und Universität — Mathematik, Naturwissenschaften, Geschichte und mehr — geschrieben von Lehrern und geprüft von Fachleuten, von OpenStax, einer gemeinnützigen Organisation der Rice University.",
+    knowNoteMIT: "Die echten Lehrmaterialien aus Tausenden von MIT-Kursen — Notizen, Aufgaben, Prüfungen und Vorlesungen — frei geteilt vom Massachusetts Institute of Technology.",
+    knowNoteWikibooks: "Freie Lehrbücher und Lernhilfen zu vielen Themen, geschrieben und gepflegt von Freiwilligen, gehostet von der Wikimedia Foundation.",
+    knowNoteWikisource: "Eine freie Bibliothek alter Bücher, Dokumente und Schriften, deren Urheberrecht abgelaufen ist — darunter die Encyclopædia Britannica von 1911 — gepflegt von Freiwilligen und der Wikimedia Foundation.",
+    knowNoteStandardEbooks: "Klassische Bücher, deren Urheberrecht abgelaufen ist, von Freiwilligen sorgfältig als saubere, gut gemachte E-Books neu gemacht und gemeinfrei für alle freigegeben.",
+    knowGo: "Sein offizielles Zuhause besuchen",
+    tipFreeFrom: "Frei, von",
+    tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin",
+    donateLink: "Spenden — Macksie unterstützen",
+    donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird."
+  },
+  PT: {
+    boardsKicker: "Os Quadros · Macksie",
+    boardsTitle: "Os Quadros",
+    boardsIntro: "Os Quadros são quadros de discussão. Os trolls pediram-nos e a Mesa Redonda concedeu-os. Cada quadro tem um anfitrião e um tema.",
+    boardsOpenLine: "Um quadro é uma lista de textos sobre um tema. Escolhe um quadro abaixo para veres os seus textos.",
+    boardsLoading: "A carregar quadros…",
+    boardsEmpty: "Ainda não há quadros. Um quadro estará aqui quando a Mesa Redonda abrir um.",
+    boardsNoPosts: "Ainda não há textos. Os textos que a Mesa Redonda colocar neste quadro estarão aqui.",
+    boardsUnreadable: "Os quadros não puderam ser lidos. Tenta de novo daqui a um pouco.",
+    boardsPostsUnreadable: "Os textos não puderam ser lidos. Tenta de novo daqui a um pouco.",
+    boardsNavTrollGate: "Portão do Troll",
+    boardsNavMeet: "Conhecer",
+    boardsNavHome: "Início",
+    knowFreeHeading: "Prateleira Grátis — Conhecimento que é de Todos",
+    knowFreeLine: "Lugares reais na internet aberta onde o conhecimento é grátis para todos. Cada cartão diz o que o lugar guarda, quem o mantém e a licença com que é partilhado; a ligação leva-te ao próprio lugar.",
+    knowNoteWikipedia: "Uma enciclopédia grátis sobre quase tudo, escrita e mantida por voluntários de todo o mundo, e alojada pela Fundação Wikimedia, sem fins lucrativos.",
+    knowNoteOpenStax: "Manuais grátis para a escola e a universidade — matemática, ciências, história e mais — escritos por professores e revistos por especialistas, da OpenStax, uma organização sem fins lucrativos da Universidade Rice.",
+    knowNoteMIT: "Os materiais de ensino reais de milhares de aulas do MIT — apontamentos, trabalhos, exames e aulas — partilhados grátis pelo Massachusetts Institute of Technology.",
+    knowNoteWikibooks: "Manuais e guias de estudo grátis sobre muitos temas, escritos e mantidos por voluntários, e alojados pela Fundação Wikimedia.",
+    knowNoteWikisource: "Uma biblioteca grátis de livros antigos, documentos e escritos cujo direito de autor já terminou — entre eles a Encyclopædia Britannica de 1911 — mantida por voluntários e pela Fundação Wikimedia.",
+    knowNoteStandardEbooks: "Livros clássicos cujo direito de autor já terminou, refeitos com cuidado como ebooks limpos e bem feitos por voluntários, e entregues ao domínio público.",
+    knowGo: "Visita a sua casa oficial",
+    tipFreeFrom: "Grátis, de",
+    tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin",
+    donateLink: "Doar — apoiar a Macksie",
+    donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado."
+  }
+};
+</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

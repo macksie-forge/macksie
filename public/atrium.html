@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Atrium — Macksie</title>
+<meta name="description" content="Walk around a small observatory room, meet the characters, and use its doors to visit other Macksie rooms.">
+<meta name="theme-color" content="#FAFAF7">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css?v=0.0.1-beginning">
+<link rel="stylesheet" href="/atrium.css?v=0.5.0">
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<a class="skip" href="#atrium-menu-btn" data-i18n="atriumSkip">Skip to the door menu</a>
+<header class="atrium-top">
+  <div class="atrium-brand"><svg class="brand-bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span class="wordmark small" data-i18n="atriumTitle">THE ATRIUM</span></div>
+  <p class="atrium-where" data-where role="status">The observatory floor</p>
+  <button type="button" id="atrium-menu-btn" data-menu-open data-i18n="atriumDoorsOptions">Doors &amp; options</button>
+</header>
+<main class="atrium-main">
+  <p class="atrium-intro" data-i18n="atriumIntro">The Atrium is a walkable observatory room — walk around, meet the characters, and use the doors to visit other Macksie rooms.</p>
+  <div class="atrium-wrap">
+    <canvas id="atrium" width="960" height="600" aria-label="Walkable observatory atrium. Use WASD or arrow keys to walk, E to use doors. A door menu with the same actions sits above."></canvas>
+    <div class="touch-ui" aria-hidden="false">
+      <div class="stick" data-stick role="img" aria-label="Movement stick — drag to walk"><div class="nub" data-nub></div></div>
+      <button type="button" class="act" data-act data-i18n="atriumUse">Use</button>
+    </div>
+  </div>
+  <div class="door-panel" data-panel hidden>
+    <h2 data-panel-title>Door</h2>
+    <p data-panel-body></p>
+    <p><a data-panel-open href="/realm.html">Open</a></p>
+    <button type="button" data-panel-close data-i18n="atriumStepBack">Step back</button>
+  </div>
+  <div class="npc-panel" data-npc hidden>
+    <h2 data-npc-name></h2>
+    <p class="fictional" data-i18n="atriumFictional">A fictional character — not a Macksie member.</p>
+    <p data-npc-line></p>
+    <button type="button" data-npc-close data-i18n="atriumFarewell">Farewell</button>
+  </div>
+  <div class="menu-overlay" data-menu hidden>
+    <div class="menu-card" role="dialog" aria-label="Atrium doors and options">
+      <h2 data-i18n="atriumDoorsOptions">Doors &amp; options</h2>
+      <div class="menu-doors" data-menu-doors></div>
+      <h3 data-i18n="atriumTraveller">Traveller</h3>
+      <div class="menu-cloaks" role="group" aria-label="Cloak color" data-menu-cloaks></div>
+      <label class="check"><input type="checkbox" data-menu-motion> <span data-i18n="atriumGentleMotion">Gentle motion</span></label>
+      <p><button type="button" data-menu-reset data-i18n="atriumReturnCenter">Return to the plaza center</button></p>
+      <p><button type="button" data-menu-close data-i18n="atriumClose">Close</button></p>
+    </div>
+  </div>
+  <p class="atrium-foot"><a href="/">← <span data-i18n="atriumEntrance">The entrance</span></a> · <a href="/realm.html" data-i18n="atriumManor">The Manor</a> · <span data-world-note>Reading the living world…</span></p>
+</main>
+<script src="/atrium.js?v=0.5.0"></script>
+<script>window.MACKSIE_PAGE_I18N = {"EN": {"atriumIntro": "The Atrium is a walkable observatory room \u2014 walk around, meet the characters, and use the doors to visit other Macksie rooms.", "atriumSkip": "Skip to the door menu", "atriumTitle": "THE ATRIUM", "atriumDoorsOptions": "Doors & options", "atriumUse": "Use", "atriumStepBack": "Step back", "atriumFictional": "A fictional character — not a Macksie member.", "atriumFarewell": "Farewell", "atriumTraveller": "Traveller", "atriumGentleMotion": "Gentle motion", "atriumReturnCenter": "Return to the plaza center", "atriumClose": "Close", "atriumEntrance": "The entrance", "atriumManor": "The Manor"}, "ES": {"atriumIntro": "El Atrio es una sala observatorio que se recorre a pie \u2014 camina, conoce a los personajes y usa las puertas para visitar otras salas de Macksie.", "atriumSkip": "Ir al menú de puertas", "atriumTitle": "EL ATRIO", "atriumDoorsOptions": "Puertas y opciones", "atriumUse": "Usar", "atriumStepBack": "Retroceder", "atriumFictional": "Un personaje de ficción — no es un miembro de Macksie.", "atriumFarewell": "Adiós", "atriumTraveller": "Viajero", "atriumGentleMotion": "Movimiento suave", "atriumReturnCenter": "Volver al centro de la plaza", "atriumClose": "Cerrar", "atriumEntrance": "La entrada", "atriumManor": "La Mansión"}, "FR": {"atriumIntro": "L'Atrium est une salle d'observatoire o\u00f9 l'on se prom\u00e8ne \u2014 marchez, rencontrez les personnages et utilisez les portes pour visiter d'autres salles de Macksie.", "atriumSkip": "Aller au menu des portes", "atriumTitle": "L'ATRIUM", "atriumDoorsOptions": "Portes et options", "atriumUse": "Utiliser", "atriumStepBack": "Reculer", "atriumFictional": "Un personnage de fiction — ce n'est pas un membre de Macksie.", "atriumFarewell": "Adieu", "atriumTraveller": "Voyageur", "atriumGentleMotion": "Mouvement doux", "atriumReturnCenter": "Retourner au centre de la place", "atriumClose": "Fermer", "atriumEntrance": "L'entrée", "atriumManor": "Le Manoir"}, "DE": {"atriumIntro": "Das Atrium ist ein begehbarer Beobachtungsraum \u2014 laufe herum, triff die Figuren und nutze die T\u00fcren, um andere Macksie-R\u00e4ume zu besuchen.", "atriumSkip": "Zum Türmenü", "atriumTitle": "DAS ATRIUM", "atriumDoorsOptions": "Türen und Optionen", "atriumUse": "Benutzen", "atriumStepBack": "Zurücktreten", "atriumFictional": "Eine erfundene Figur — kein Mitglied von Macksie.", "atriumFarewell": "Leb wohl", "atriumTraveller": "Reisender", "atriumGentleMotion": "Sanfte Bewegung", "atriumReturnCenter": "Zur Mitte des Platzes zurück", "atriumClose": "Schließen", "atriumEntrance": "Der Eingang", "atriumManor": "Das Herrenhaus"}, "PT": {"atriumIntro": "O \u00c1trio \u00e9 uma sala de observat\u00f3rio que se percorre a p\u00e9 \u2014 caminha, conhece as personagens e usa as portas para visitar outras salas da Macksie.", "atriumSkip": "Ir para o menu de portas", "atriumTitle": "O ÁTRIO", "atriumDoorsOptions": "Portas e opções", "atriumUse": "Usar", "atriumStepBack": "Recuar", "atriumFictional": "Uma personagem de ficção — não é um membro de Macksie.", "atriumFarewell": "Adeus", "atriumTraveller": "Viajante", "atriumGentleMotion": "Movimento suave", "atriumReturnCenter": "Voltar ao centro da praça", "atriumClose": "Fechar", "atriumEntrance": "A entrada", "atriumManor": "A Mansão"}};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

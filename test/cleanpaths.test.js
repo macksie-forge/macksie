@@ -1,0 +1,63 @@
+'use strict';
+/* CLEAN PATHS — every public room answers at its clean road as well
+   as its .html form. The Charter and the Scroll were the two rooms
+   missing from CLEAN_PATHS (system sweep, 2026-11-30 night): /charter
+   and /enter 404'd while /charter.html and /enter.html stood. These
+   pins hold the whole map honest: each clean road serves 200 and
+   serves the very page its .html form serves. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+
+let portSeq = 44910;
+async function withServer(t, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-cleanpaths-'));
+  const port = ++portSeq;
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', MACKSIE_DATA_DIR: dir, PUBLIC_BASE_URL: `http://127.0.0.1:${port}`, NODE_ENV: 'test' };
+  delete env.SMTP_HOST;
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: 'ignore' });
+  t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 50; i++) { try { const r = await fetch(base + '/api/v1/health'); if (r.ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
+  return fn(base);
+}
+
+const CLEAN = {
+  '/plaza': '/plaza.html', '/commons': '/commons.html', '/troll': '/troll.html',
+  '/forge': '/forge.html', '/ivy': '/ivy.html', '/harp': '/harp.html',
+  '/podcast': '/podcast.html', '/meet': '/meet.html', '/library': '/library.html',
+  '/museum': '/museum.html', '/bank': '/bank.html', '/boards': '/boards.html',
+  '/herald': '/herald.html', '/devices': '/devices.html',
+  '/charter': '/charter.html', '/enter': '/enter.html',
+  '/commons/directory': '/directory.html', '/gifts': '/gifts.html', '/wall': '/wall.html',
+  '/photos': '/photos.html',
+};
+
+test('clean paths: /charter and /enter serve their pages (the 2026-11-30 sweep fix)', async (t) => {
+  await withServer(t, async (base) => {
+    const charter = await fetch(base + '/charter');
+    assert.equal(charter.status, 200, '/charter answers');
+    assert.ok((await charter.text()).includes('<title>THE CHARTER · MACKSIE</title>'), '/charter is the Charter');
+
+    const enter = await fetch(base + '/enter');
+    assert.equal(enter.status, 200, '/enter answers');
+    const enterBody = await enter.text();
+    assert.ok(enterBody.includes('<title>THE SCROLL · MACKSIE</title>'), '/enter is the Scroll');
+    assert.ok(enterBody.includes('Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.'), 'the consent sentence rides the clean road byte-verbatim');
+  });
+});
+
+test('clean paths: every clean road serves the same bytes as its .html form', async (t) => {
+  await withServer(t, async (base) => {
+    for (const [clean, form] of Object.entries(CLEAN)) {
+      const a = await fetch(base + clean);
+      assert.equal(a.status, 200, clean + ' answers 200');
+      const b = await fetch(base + form);
+      assert.equal(b.status, 200, form + ' answers 200');
+      assert.equal(await a.text(), await b.text(), clean + ' serves ' + form + ' exactly');
+    }
+  });
+});

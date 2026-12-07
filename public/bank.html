@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE BANK · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--ember:#d97b4f}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+h1.dim{color:var(--dim);opacity:.55;}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;;font-size:.82rem;letter-spacing:.14em}
+nav a:hover{color:var(--gold2)}
+.stone{margin-top:30px;text-align:left}
+.offer{font-size:1.15rem}
+.sub{text-align:left;line-height:1.6;margin:10px auto 0}
+.btc{font-size:clamp(1.5rem,5vw,2.1rem);letter-spacing:.05em;margin-top:16px}
+.sats{letter-spacing:.12em;margin-top:6px}
+.usd{letter-spacing:.12em;margin-top:4px}
+.usd.dim{opacity:.6}
+.arr{letter-spacing:.14em;margin-top:10px}
+.piles{letter-spacing:.3em;line-height:2;margin-top:14px;overflow-wrap:anywhere}
+.qrbox{display:inline-block;padding:10px;margin:20px 0 6px}
+.qrbox svg{display:block;width:168px;height:168px}
+.addrrow{margin-top:12px}
+.addrrow button{background:none;border:none;color:var(--ink);font:inherit;font-size:1rem;letter-spacing:.08em;cursor:pointer;}
+.addfull{margin-top:10px}
+.addfull code{font-size:.78rem;word-break:break-all;color:var(--dim);font-family:ui-monospace,Menlo,Consolas,monospace}
+.verifyrow{margin-top:14px}
+.verifyrow a{text-decoration:none;font-size:1.05rem}
+.unread{letter-spacing:.16em;margin-top:16px;line-height:1.7}
+.sockets{font-size:.72rem;letter-spacing:.32em;color:var(--dim);opacity:.55;margin-top:24px;line-height:2;overflow-wrap:anywhere}
+.sockets .on{opacity:1}
+.asof{color:var(--dim);margin-top:14px;letter-spacing:.14em;font-size:.8rem}
+.asof .warn{color:var(--ember)}
+.split{margin-top:44px;text-align:left}
+.split h2{font-size:.85rem;letter-spacing:.14em;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+.split .lede{color:var(--ink);text-align:left;line-height:1.65;max-width:56ch;margin:10px auto 0}
+.door{padding:16px 0;margin-top:8px}
+.door h3{font-size:1.05rem;font-weight:600;color:var(--gold2)}
+.door p{color:var(--dim);line-height:1.6;margin-top:6px}
+.split .fee{color:var(--dim);line-height:1.6;padding:16px 0;margin-top:8px}
+.split .boundary{color:var(--ink);line-height:1.65;padding:16px 0;margin-top:8px}
+.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+input[type=text],input[type=email],input[type=password],input[type=file],textarea,select{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:12px}
+.titlerow{display:flex;align-items:center;gap:14px}
+.titlerow h1{margin:.25em 0 .15em}
+.bfly{width:40px;height:40px;flex:none;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:14px;margin:36px 0 0}
+.bfly-rule::before,.bfly-rule::after{content:'';flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.stone{padding:22px}
+.door,.split .fee,.split .boundary{padding:18px 20px;margin-top:14px}
+.addrrow button:hover{background:none;color:var(--gold2);opacity:1}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="bankKicker">The Bank · Macksie</p>
+<div class="titlerow"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><h1 id="coin" class="dim" aria-label="The Bank"><span data-i18n="bankTitle">The Bank</span></h1></div>
+<p class="sub" data-i18n="bankText">The Bank is the kingdom's shared purse. Anyone can watch the total. When it reaches one million dollars, it is shared among the members.</p>
+<p class="sub" id="coming" data-i18n="bankComing">The founder’s Bitcoin wallet is not set up yet, so there is no address here yet. Tips and donations in Bitcoin will land at this Bank when the wallet is ready. The address will appear on this page as soon as the founder sets up his wallet.</p>
+
+<!-- THE BANK — the treasury's public face (build sheet:
+     TREASURY-WALLET.md §6). The static face is signs only, like every
+     room. What the script renders into the stone is CONTENT, not
+     chrome, and the distinction is the Bank's whole doctrine:
+       · the address is a string people paste — SYMBOLS rule 4 names
+         an address you type as data, and the sheet's §6 shows it whole;
+       · the figures (BTC, sats, ≈USD, the as-of line, the ARRIVING
+         line, the UNREADABLE line) are the chain's published facts,
+         quoted verbatim in the sheet's own display spec — a balance
+         hidden behind pips would be a claim nobody could check, and
+         this page exists so nobody has to trust it;
+       · what the CHROME owns stays wordless: the doors, the coin's
+         light, gifts as tally piles, the road to the Split as a
+         33-socket row, freshness as a moon.
+     Degradation (sheet §6, absolute): stale numbers stand with a
+     LAST SEEN line; never-fetched shows the address and the
+     UNREADABLE line; NEVER 0.00, never a guess. With no address in
+     config the stone stays unlit — dim coin, dark sockets, no
+     figures, no invented address. -->
+<section class="stone" id="stone">
+<p class="offer" aria-hidden="true">⤒</p>
+<div id="figures" hidden>
+<p class="btc" id="btc"></p>
+<p class="sats" id="satsline"></p>
+<p class="usd" id="usdline"></p>
+<p class="arr" id="arr" hidden></p>
+<p class="piles" id="giftpiles" aria-label="Gifts"></p>
+</div>
+<div id="addrblock" hidden>
+<div class="qrbox" id="qr"></div>
+<p class="addrrow"><span data-i18n="bankAddress">Bitcoin address — tap to copy it:</span> <button id="addrbtn" type="button" aria-label="Copy the Bitcoin address"></button></p>
+<p class="addfull" id="addfull" hidden><code id="addrcode"></code></p>
+<p class="verifyrow"><a id="verify" href="#" target="_blank" rel="noopener" aria-label="Verify on the chain">⌕ <span data-i18n="bankVerify">Verify on the chain</span></a></p>
+</div>
+<p class="unread" id="unread" hidden></p>
+<p class="asof" data-i18n="bankProgress">Progress toward the Split (one million dollars):</p>
+<p class="sockets" id="sockets" aria-label="The road to the Split">· · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·</p>
+<p class="asof" data-i18n="bankDotsText">The dots fill in as gifts arrive: each lit dot is one step closer to the Split at one million dollars.</p>
+<p class="asof"><span id="moon" role="img" aria-label="The eye of the Bank">○</span> <span id="asoftext">Loading…</span></p>
+</section>
+
+<!-- THE SPLIT — the rule panel (§5.4): static Charter text in plain
+     words, no live data. The machinery computes and shows; it does
+     NOT pay. Settlement is counsel_pending: the panel says plainly
+     that no money moves yet, and the Bank above stays unlit until
+     its own seed moment — this panel sets no address and lights
+     nothing. -->
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<section class="split" id="split">
+<h2 data-i18n="splitHeading">How the pot is divided</h2>
+<p class="lede" data-i18n="splitLede">When gifts flow into the kingdom's pot, a public rule divides them — the books are open and every share is counted.</p>
+<div class="door">
+<h3 data-i18n="splitFounderDoor">The Founder's Door</h3>
+<p data-i18n="splitFounderText">The Founder's Door takes 10 of every 100 at first, then 5, then 3. The step down comes when all gifts counted together pass $33,333, and again at $1,000,000.</p>
+</div>
+<div class="door">
+<h3 data-i18n="splitCommonsDoor">The Commons Door</h3>
+<p data-i18n="splitCommonsText">The Commons Door takes 20 of every 100, only until the Commons holds 33 months of the kingdom's published running costs. Past that, its share flows to the members.</p>
+</div>
+<div class="door">
+<h3 data-i18n="splitMembersDoor">The Members' Door</h3>
+<p data-i18n="splitMembersText">The Members' Door takes the rest: 70 of every 100 at first, then 75, then 77. One third is shared equally among every member. Two thirds follow each member's Standing — the record of witnessed gifts of time and talent.</p>
+<p data-i18n="splitStandingText">A child's Standing rides to their parent's share. A troll's Standing counts only after they cross the bridge to a full account.</p>
+</div>
+<p class="fee" data-i18n="splitFeeText">A fee reserve may be set aside before the doors, only at a figure the Charter publishes in the open. While none is published, none is taken.</p>
+<p class="boundary" data-i18n="splitBoundaryText">The Split's books are kept in the open and every share is counted. No money moves yet: the legal shape of the Split is counsel's to set, and settlement waits for it. Nothing here is a payment, a promise of payment, or a balance you can spend.</p>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<nav><a href="/" aria-label="The First Tablet">✶ Home</a><a href="/commons" aria-label="The Commons">◉ Commons</a><a href="/ivy" aria-label="The Ivy">❧ The Ivy</a><a href="/harp" aria-label="The Harp">♫ The Harp</a><a href="/podcast" aria-label="The Podcast Room">◎ The Podcast Room</a><a href="/troll" aria-label="The Troll Gate">ᚦ Troll Gate</a><a href="/meet" aria-label="Meet">♡ Meet</a><a href="/bank" aria-label="The Bank"><span data-i18n="doorBank">Bank</span></a></nav>
+</main>
+<script src="/vendor/qrcode.min.js"></script>
+<script>
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const $ = (id) => document.getElementById(id);
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+const fmtBtc = (sats) => { const s = (sats / 1e8).toFixed(8).replace(/0+$/, '').replace(/\.$/, ''); return (s === '' ? '0' : s) + ' BTC'; };
+const fmtClock = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const truncAddr = (a) => a.length > 18 ? a.slice(0, 8) + '…' + a.slice(-6) : a;
+let fullAddr = '';
+
+function sockets(fraction) {
+  const el = $('sockets'); el.innerHTML = '';
+  const lit = fraction == null ? 0 : Math.floor(33 * Math.max(0, Math.min(1, fraction)));
+  for (let i = 0; i < 33; i++) {
+    const s = document.createElement('span');
+    s.textContent = '●'; if (i < lit) s.className = 'on';
+    el.appendChild(s); el.appendChild(document.createTextNode(' '));
+  }
+}
+
+function drawQr(addr) {
+  const box = $('qr');
+  if (typeof qrcode === 'undefined') { box.style.display = 'none'; return; }
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData('bitcoin:' + addr);
+    qr.make();
+    box.innerHTML = qr.createSvgTag(4, 0);
+  } catch { box.style.display = 'none'; }
+}
+
+function render(v) {
+  $('coming').hidden = Boolean(v.configured);
+  const coin = $('coin'), moon = $('moon');
+  if (!v.configured) {
+    /* the unlit stone: no address yet, and the page says so with its
+       light, not with words — dim coin, dark sockets, an unlit moon */
+    coin.classList.add('dim');
+    $('figures').hidden = true; $('addrblock').hidden = true; $('unread').hidden = true;
+    $('asoftext').textContent = 'Not set up yet — there is no address yet.'; moon.textContent = '○';
+    sockets(0);
+    return;
+  }
+  coin.classList.remove('dim');
+  fullAddr = v.address;
+  $('addrblock').hidden = false;
+  $('addrbtn').textContent = truncAddr(v.address);
+  $('addrcode').textContent = v.address;
+  $('verify').href = 'https://mempool.space/address/' + v.address;
+  drawQr(v.address);
+  if (!v.readable) {
+    /* configured, but the chain has not answered since the eye
+       opened: the address stands, the figures do not (sheet §6) */
+    $('figures').hidden = true;
+    const u = $('unread');
+    u.hidden = false; u.textContent = 'BALANCE UNREADABLE — CHECK THE CHAIN';
+    $('asoftext').textContent = ''; moon.textContent = '○';
+    sockets(0);
+    return;
+  }
+  $('unread').hidden = true;
+  $('figures').hidden = false;
+  $('btc').textContent = fmtBtc(v.balance_sats);
+  $('satsline').textContent = fmtInt(v.balance_sats) + ' sats';
+  const usd = $('usdline');
+  if (v.usd_value == null) { usd.hidden = true; }
+  else {
+    usd.hidden = false;
+    usd.textContent = '≈ $' + v.usd_value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    usd.classList.toggle('dim', Boolean(v.usd_stale));
+  }
+  const arr = $('arr');
+  if (v.incoming_sats > 0) { arr.hidden = false; arr.textContent = '+' + fmtInt(v.incoming_sats) + ' sats ARRIVING'; }
+  else arr.hidden = true;
+  const piles = $('giftpiles');
+  piles.textContent = 'Gifts: ' + tally(v.gifts);
+  piles.setAttribute('aria-label', 'Gifts: ' + v.gifts);
+  sockets(v.split_fraction);
+  moon.textContent = v.stale ? '◐' : '◔';
+  const at = $('asoftext');
+  at.textContent = v.stale ? 'LAST SEEN ' + fmtClock(v.fetched_at) : 'FROM THE CHAIN · ' + fmtClock(v.fetched_at);
+  at.classList.toggle('warn', Boolean(v.stale));
+}
+
+$('addrbtn').addEventListener('click', async () => {
+  if (!fullAddr) return;
+  $('addfull').hidden = false;
+  const btn = $('addrbtn');
+  try { await navigator.clipboard.writeText(fullAddr); btn.textContent = '✓ Copied'; setTimeout(() => { btn.textContent = truncAddr(fullAddr); }, 1600); }
+  catch { /* the full address stands below, copyable by hand */ }
+});
+
+const say = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+function load() {
+  fetch('/api/v1/bank').then((r) => r.json()).then(render).catch(() => {
+    // Same law as the Harp (guest-check flag 2, settled 2026-11-30): a
+    // failed read says so in plain words instead of leaving "Loading…"
+    // standing forever.
+    $('asoftext').innerHTML = '<span data-i18n="bankUnreadable">' + say('bankUnreadable', 'The Bank could not be read. Please try again in a little while.') + '</span>';
+  });
+}
+load();
+setInterval(load, 60000);
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+EN: { bankKicker: "The Bank · Macksie", bankTitle: "The Bank", bankText: "The Bank is the kingdom's shared purse. Anyone can watch the total. When it reaches one million dollars, it is shared among the members.", bankComing: "The founder’s Bitcoin wallet is not set up yet, so there is no address here yet. Tips and donations in Bitcoin will land at this Bank when the wallet is ready. The address will appear on this page as soon as the founder sets up his wallet.", bankAddress: "Bitcoin address \u2014 tap to copy it:", bankVerify: "Verify on the chain", bankProgress: "Progress toward the Split (one million dollars):", bankDotsText: "The dots fill in as gifts arrive: each lit dot is one step closer to the Split at one million dollars.", bankUnreadable: "The Bank could not be read. Please try again in a little while.", splitHeading: "How the pot is divided", splitLede: "When gifts flow into the kingdom's pot, a public rule divides them \u2014 the books are open and every share is counted.", splitFounderDoor: "The Founder's Door", splitFounderText: "The Founder's Door takes 10 of every 100 at first, then 5, then 3. The step down comes when all gifts counted together pass $33,333, and again at $1,000,000.", splitCommonsDoor: "The Commons Door", splitCommonsText: "The Commons Door takes 20 of every 100, only until the Commons holds 33 months of the kingdom's published running costs. Past that, its share flows to the members.", splitMembersDoor: "The Members' Door", splitMembersText: "The Members' Door takes the rest: 70 of every 100 at first, then 75, then 77. One third is shared equally among every member. Two thirds follow each member's Standing \u2014 the record of witnessed gifts of time and talent.", splitStandingText: "A child's Standing rides to their parent's share. A troll's Standing counts only after they cross the bridge to a full account.", splitFeeText: "A fee reserve may be set aside before the doors, only at a figure the Charter publishes in the open. While none is published, none is taken.", splitBoundaryText: "The Split's books are kept in the open and every share is counted. No money moves yet: the legal shape of the Split is counsel's to set, and settlement waits for it. Nothing here is a payment, a promise of payment, or a balance you can spend." },
+ES: { bankKicker: "El Banco · Macksie", bankTitle: "El Banco", bankText: "El Banco es la bolsa com\u00fan del reino. Cualquiera puede ver el total. Cuando llega a un mill\u00f3n de d\u00f3lares, se reparte entre los miembros.", bankComing: "La billetera de Bitcoin del fundador aún no está lista, así que todavía no hay una dirección aquí. Las propinas y donaciones en Bitcoin llegarán a este Banco cuando la billetera esté lista. La dirección aparecerá en esta página en cuanto el fundador configure su billetera.", bankAddress: "Direcci\u00f3n \u2014 toca para copiar:", bankVerify: "Verificar en la cadena", bankProgress: "Progreso hacia la Divisi\u00f3n (un mill\u00f3n de d\u00f3lares):", bankDotsText: "Los puntos se llenan a medida que llegan las donaciones: cada punto encendido es un paso más hacia la División en un millón de dólares.", bankUnreadable: "No se pudo leer el Banco. Int\u00e9ntalo de nuevo dentro de un rato.", splitHeading: "C\u00f3mo se divide la bolsa", splitLede: "Cuando las donaciones llegan a la bolsa del reino, una regla p\u00fablica las divide: los libros est\u00e1n abiertos y cada parte se cuenta.", splitFounderDoor: "La Puerta del Fundador", splitFounderText: "La Puerta del Fundador toma 10 de cada 100 al principio, luego 5, y luego 3. El paso hacia abajo llega cuando todas las donaciones contadas juntas pasan de $33,333, y otra vez en $1,000,000.", splitCommonsDoor: "La Puerta del Bien Com\u00fan", splitCommonsText: "La Puerta del Bien Com\u00fan toma 20 de cada 100, solo hasta que el Bien Com\u00fan guarda 33 meses de los costos de funcionamiento publicados del reino. Despu\u00e9s de eso, su parte va a los miembros.", splitMembersDoor: "La Puerta de los Miembros", splitMembersText: "La Puerta de los Miembros toma el resto: 70 de cada 100 al principio, luego 75, y luego 77. Un tercio se reparte por igual entre todos los miembros. Dos tercios siguen el Standing de cada miembro: el registro de donaciones de tiempo y talento que otros han visto.", splitStandingText: "El Standing de un ni\u00f1o va a la parte de su padre o de su madre. El Standing de un trol solo cuenta despu\u00e9s de que cruza el puente hacia una cuenta completa.", splitFeeText: "Una reserva para gastos puede apartarse antes de las puertas, solo en una cantidad que la Carta publica en abierto. Mientras ninguna est\u00e9 publicada, ninguna se toma.", splitBoundaryText: "Los libros de la Divisi\u00f3n se llevan en abierto y cada parte se cuenta. Todav\u00eda no se mueve dinero: la forma legal de la Divisi\u00f3n la debe fijar el asesor legal, y la liquidaci\u00f3n la espera. Nada de esto es un pago, una promesa de pago, ni un saldo que puedas gastar." },
+FR: { bankKicker: "La Banque · Macksie", bankTitle: "La Banque", bankText: "La Banque est la bourse commune du royaume. Tout le monde peut voir le total. Quand il atteint un million de dollars, il est partag\u00e9 entre les membres.", bankComing: "Le portefeuille Bitcoin du fondateur n'est pas encore prêt, donc il n'y a pas encore d'adresse ici. Les pourboires et les dons en Bitcoin arriveront à cette Banque quand le portefeuille sera prêt. L'adresse apparaîtra sur cette page dès que le fondateur aura configuré son portefeuille.", bankAddress: "Adresse \u2014 touchez pour copier :", bankVerify: "V\u00e9rifier sur la cha\u00eene", bankProgress: "Progr\u00e8s vers le Partage (un million de dollars) :", bankDotsText: "Les points se remplissent à mesure que les dons arrivent : chaque point allumé est un pas de plus vers le Partage à un million de dollars.", bankUnreadable: "La Banque n'a pas pu \u00eatre lue. R\u00e9essayez dans un petit moment.", splitHeading: "Comment la bourse est partag\u00e9e", splitLede: "Quand des dons arrivent dans la bourse du royaume, une r\u00e8gle publique les partage : les livres sont ouverts et chaque part est compt\u00e9e.", splitFounderDoor: "La Porte du Fondateur", splitFounderText: "La Porte du Fondateur prend 10 sur 100 au d\u00e9but, puis 5, puis 3. La baisse arrive quand tous les dons compt\u00e9s ensemble passent $33,333, et encore \u00e0 $1,000,000.", splitCommonsDoor: "La Porte du Bien Commun", splitCommonsText: "La Porte du Bien Commun prend 20 sur 100, seulement jusqu'\u00e0 ce que le Bien Commun garde 33 mois des frais de fonctionnement publi\u00e9s du royaume. Apr\u00e8s cela, sa part va aux membres.", splitMembersDoor: "La Porte des Membres", splitMembersText: "La Porte des Membres prend le reste : 70 sur 100 au d\u00e9but, puis 75, puis 77. Un tiers est partag\u00e9 \u00e0 parts \u00e9gales entre tous les membres. Deux tiers suivent le Standing de chaque membre : le registre des dons de temps et de talent dont d'autres ont \u00e9t\u00e9 t\u00e9moins.", splitStandingText: "Le Standing d'un enfant va \u00e0 la part de son parent. Le Standing d'un troll compte seulement apr\u00e8s qu'il a travers\u00e9 le pont vers un compte complet.", splitFeeText: "Une r\u00e9serve pour les frais peut \u00eatre mise de c\u00f4t\u00e9 avant les portes, seulement au montant que la Charte publie au grand jour. Tant qu'aucun montant n'est publi\u00e9, aucun n'est pris.", splitBoundaryText: "Les livres du Partage sont tenus au grand jour et chaque part est compt\u00e9e. Aucun argent ne bouge encore : la forme l\u00e9gale du Partage revient au conseil juridique, et le r\u00e8glement l'attend. Rien ici n'est un paiement, une promesse de paiement, ou un solde que vous pouvez d\u00e9penser." },
+DE: { bankKicker: "Die Bank · Macksie", bankTitle: "Die Bank", bankText: "Die Bank ist der gemeinsame Geldbeutel des K\u00f6nigreichs. Jeder kann die Summe sehen. Wenn sie eine Million Dollar erreicht, wird sie unter den Mitgliedern geteilt.", bankComing: "Die Bitcoin-Wallet des Gründers ist noch nicht eingerichtet, also gibt es hier noch keine Adresse. Trinkgelder und Spenden in Bitcoin landen bei dieser Bank, sobald die Wallet bereit ist. Die Adresse erscheint auf dieser Seite, sobald der Gründer seine Wallet eingerichtet hat.", bankAddress: "Adresse \u2014 tippen zum Kopieren:", bankVerify: "In der Kette pr\u00fcfen", bankProgress: "Fortschritt zur Teilung (eine Million Dollar):", bankDotsText: "Die Punkte füllen sich, wenn Geschenke ankommen: Jeder leuchtende Punkt ist ein Schritt näher an der Teilung bei einer Million Dollar.", bankUnreadable: "Die Bank konnte nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.", splitHeading: "Wie der Topf geteilt wird", splitLede: "Wenn Geschenke in den Topf des K\u00f6nigreichs flie\u00dfen, teilt eine \u00f6ffentliche Regel sie: Die B\u00fccher sind offen und jeder Anteil wird gez\u00e4hlt.", splitFounderDoor: "Die T\u00fcr des Gr\u00fcnders", splitFounderText: "Die T\u00fcr des Gr\u00fcnders nimmt zuerst 10 von je 100, dann 5, dann 3. Der Schritt nach unten kommt, wenn alle Geschenke zusammen $33,333 \u00fcberschreiten, und noch einmal bei $1,000,000.", splitCommonsDoor: "Die T\u00fcr des Gemeinguts", splitCommonsText: "Die T\u00fcr des Gemeinguts nimmt 20 von je 100, nur bis das Gemeingut 33 Monate der ver\u00f6ffentlichten laufenden Kosten des K\u00f6nigreichs h\u00e4lt. Danach flie\u00dft ihr Anteil an die Mitglieder.", splitMembersDoor: "Die T\u00fcr der Mitglieder", splitMembersText: "Die T\u00fcr der Mitglieder nimmt den Rest: zuerst 70 von je 100, dann 75, dann 77. Ein Drittel wird gleich unter allen Mitgliedern geteilt. Zwei Drittel folgen dem Standing jedes Mitglieds: dem Verzeichnis bezeugter Geschenke von Zeit und Talent.", splitStandingText: "Das Standing eines Kindes geht an den Anteil seines Elternteils. Das Standing eines Trolls z\u00e4hlt erst, nachdem er die Br\u00fccke zu einem vollen Konto \u00fcberquert hat.", splitFeeText: "Eine Geb\u00fchrenr\u00fccklage darf vor den T\u00fcren beiseitegelegt werden, nur in einer H\u00f6he, die die Charta offen ver\u00f6ffentlicht. Solange keine ver\u00f6ffentlicht ist, wird keine genommen.", splitBoundaryText: "Die B\u00fccher der Teilung werden offen gef\u00fchrt und jeder Anteil wird gez\u00e4hlt. Noch bewegt sich kein Geld: Die rechtliche Form der Teilung legt der Rechtsbeistand fest, und die Abrechnung wartet darauf. Nichts hier ist eine Zahlung, ein Zahlungsversprechen oder ein Guthaben, das du ausgeben kannst." },
+PT: { bankKicker: "O Banco · Macksie", bankTitle: "O Banco", bankText: "O Banco \u00e9 a bolsa comum do reino. Qualquer pessoa pode ver o total. Quando chega a um milh\u00e3o de d\u00f3lares, \u00e9 partilhado entre os membros.", bankComing: "A carteira de Bitcoin do fundador ainda não está configurada, por isso ainda não há um endereço aqui. As gorjetas e doações em Bitcoin chegarão a este Banco quando a carteira estiver pronta. O endereço aparecerá nesta página assim que o fundador configurar a sua carteira.", bankAddress: "Endere\u00e7o \u2014 toca para copiar:", bankVerify: "Verificar na cadeia", bankProgress: "Progresso para a Divis\u00e3o (um milh\u00e3o de d\u00f3lares):", bankDotsText: "Os pontos enchem à medida que os presentes chegam: cada ponto aceso é um passo mais perto da Divisão em um milhão de dólares.", bankUnreadable: "O Banco n\u00e3o p\u00f4de ser lido. Tenta de novo daqui a um pouco.", splitHeading: "Como o fundo \u00e9 dividido", splitLede: "Quando presentes chegam ao fundo do reino, uma regra p\u00fablica divide-os: os livros est\u00e3o abertos e cada parte \u00e9 contada.", splitFounderDoor: "A Porta do Fundador", splitFounderText: "A Porta do Fundador fica com 10 em cada 100 no in\u00edcio, depois 5, depois 3. A descida chega quando todos os presentes contados juntos passam de $33,333, e outra vez em $1,000,000.", splitCommonsDoor: "A Porta do Bem Comum", splitCommonsText: "A Porta do Bem Comum fica com 20 em cada 100, s\u00f3 at\u00e9 o Bem Comum guardar 33 meses dos custos de funcionamento publicados do reino. Depois disso, a sua parte vai para os membros.", splitMembersDoor: "A Porta dos Membros", splitMembersText: "A Porta dos Membros fica com o resto: 70 em cada 100 no in\u00edcio, depois 75, depois 77. Um ter\u00e7o \u00e9 partilhado por igual entre todos os membros. Dois ter\u00e7os seguem o Standing de cada membro: o registo de presentes de tempo e talento testemunhados.", splitStandingText: "O Standing de uma crian\u00e7a vai para a parte do seu pai ou da sua m\u00e3e. O Standing de um troll s\u00f3 conta depois de ele atravessar a ponte para uma conta completa.", splitFeeText: "Uma reserva para taxas pode ser posta de lado antes das portas, s\u00f3 num valor que a Carta publica em aberto. Enquanto nenhum estiver publicado, nenhum \u00e9 retirado.", splitBoundaryText: "Os livros da Divis\u00e3o s\u00e3o mantidos em aberto e cada parte \u00e9 contada. Ainda n\u00e3o se move dinheiro nenhum: a forma legal da Divis\u00e3o cabe ao aconselhamento jur\u00eddico definir, e a liquida\u00e7\u00e3o espera por ela. Nada aqui \u00e9 um pagamento, uma promessa de pagamento, ou um saldo que possas gastar." }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

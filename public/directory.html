@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE COMMONS DIRECTORY · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:640px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65}
+.dim-sigil{opacity:.35;font-size:1.7rem;vertical-align:middle}
+.post{padding:16px 0;margin-top:8px}
+.who{font-size:.95rem;letter-spacing:.06em}
+.badge{font-size:.85rem;letter-spacing:.24em;margin-left:10px}
+.when{color:var(--dim);font-size:.85rem;margin-left:10px;letter-spacing:.08em}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.post audio,.post video{width:100%;margin:8px 0}
+.marks{color:var(--dim);font-size:.85rem;margin-top:6px}
+nav{margin-top:36px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:1rem;letter-spacing:.1em;}
+.h-sigil{font-size:.62em;vertical-align:middle}
+nav a:hover{color:var(--gold2)}
+
+.bfly{pointer-events:none;flex:none}
+.bfly-title{width:38px;height:38px;display:block;margin:0 0 4px}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+.post{padding:16px 18px;margin:14px 0}
+
+.dir-sec{margin-top:34px}
+.dir-sec h2{font-family:system-ui,sans-serif;font-size:1.35rem;color:var(--ink);margin-bottom:8px}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.ctrl label{display:block;font-size:.8rem;font-weight:600;letter-spacing:.06em;color:var(--dim);margin-bottom:6px}
+.ctrl input{background:var(--surface2);color:var(--ink);border:1px solid var(--line);padding:10px 12px;font:inherit;font-size:.95rem;border-radius:12px;min-width:200px}
+.ctrl button{background:#5E2B97;color:#FFFFFF;font-weight:700;border:none;font:inherit;font-size:.9rem;padding:11px 22px;border-radius:999px;cursor:pointer}
+.biz{padding:16px 18px;margin:12px 0}
+.biz h3{font-family:system-ui,sans-serif;font-weight:600;font-size:1.05rem;margin-bottom:6px}
+.biz .meta{color:var(--dim);font-size:.9rem;line-height:1.6}
+.biz a{color:var(--gold2)}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<main>
+<svg class="bfly bfly-title" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+<p class="k" data-i18n="dirKicker">The Commons Directory · Macksie</p>
+<h1 aria-label="THE COMMONS DIRECTORY"><span data-i18n="dirTitle">The Commons Directory</span></h1>
+<p class="sub" data-i18n="dirIntro">The Commons Directory lists real businesses in Florida. Search by name, by place, or by both, and open a business to see its address, phone, website, and kind.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<p class="sub" id="coverage"><span data-i18n="dirLoading">Loading the directory…</span></p>
+<section class="dir-sec" aria-label="Search the directory">
+<h2 data-i18n="dirSearchTitle">Search the directory</h2>
+<form id="dirForm">
+<div class="ctrl">
+<div><label for="dirQ" data-i18n="dirNameLabel">Business name</label><input id="dirQ" type="text" maxlength="80" autocomplete="off" placeholder="For example: a hair salon"></div>
+<div><label for="dirPlace" data-i18n="dirPlaceLabel">Place</label><input id="dirPlace" type="text" maxlength="80" autocomplete="off" placeholder="For example: Crestview"></div>
+</div>
+<div class="ctrl"><button id="dirGo" type="submit">⌕ <span data-i18n="dirSearchBtn">Search</span></button></div>
+</form>
+<div id="results" aria-live="polite"></div>
+<div class="ctrl"><button id="dirMore" type="button" style="display:none">▾ <span data-i18n="dirMore">More results</span></button></div>
+</section>
+<section class="dir-sec" id="detailSec" aria-label="Business" style="display:none">
+<h2 data-i18n="dirBizTitle">Business</h2>
+<div id="detail"></div>
+</section>
+<p class="sub" style="margin-top:30px" data-i18n="dirAbout">Every business here has its own page. In the Macksie app, members can comment on a business — its thread opens when the first comment is written. A listing is a fact, not a membership: no business can pay to stand higher in the list.</p>
+<p class="sub" id="attribution" style="margin-top:14px"></p>
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+<nav><a href="/commons" aria-label="THE COMMONS">◉ <span data-i18n="dirNavCommons">Commons</span></a><a href="/library" aria-label="THE LIBRARY">¶ <span data-i18n="doorLibrary">Library</span></a><a href="/bank" aria-label="THE BANK">● <span data-i18n="doorBank">Bank</span></a><a href="/" aria-label="THE FIRST TABLET">✶ <span data-i18n="dirNavHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const say = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+let lastQ = '', lastPlace = '', shown = 0, total = 0;
+function bizCard(b, link) {
+  const where = b.anchor === 'near' ? '<span data-i18n="dirNear">' + esc(say('dirNear', 'near')) + '</span> ' : '';
+  const lines = [
+    b.category ? esc(b.category) : '',
+    b.address ? esc(b.address) : '',
+    (b.place ? where + esc(b.place) : '') + (b.postcode ? ', FL ' + esc(b.postcode) : ''),
+    b.phones && b.phones.length ? esc(b.phones.join(', ')) : '',
+  ].filter(Boolean).join('<br>');
+  const name = link ? '<a href="/commons/directory?biz=' + encodeURIComponent(b.id) + '">' + esc(b.name) + '</a>' : esc(b.name);
+  return '<article class="biz"><h3>' + name + '</h3><p class="meta">' + lines +
+    (b.website ? '<br><a href="' + esc(b.website) + '" target="_blank" rel="noopener">' + esc(b.website) + '</a>' : '') + '</p><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Overture Maps Places. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>';
+}
+async function runSearch(offset) {
+  const el = document.getElementById('results');
+  if (!offset) el.innerHTML = '<p class="sub"><span data-i18n="dirSearching">' + esc(say('dirSearching', 'Searching…')) + '</span></p>';
+  try {
+    const u = '/api/v1/directory/search?q=' + encodeURIComponent(lastQ) + '&place=' + encodeURIComponent(lastPlace) + '&limit=25&offset=' + offset;
+    const r = await fetch(u); const body = await r.json();
+    if (!r.ok) { el.innerHTML = '<p class="sub"><span data-i18n="dirUnreadable">' + esc(body.error || say('dirUnreadable', 'The directory could not be read. Please try again in a little while.')) + '</span></p>'; return; }
+    total = body.total;
+    if (!offset) {
+      el.innerHTML = body.total
+        ? '<p class="sub">' + body.total + ' <span data-i18n="dirFound">' + esc(say('dirFound', 'businesses found.')) + '</span></p>'
+        : '<p class="sub"><span data-i18n="dirNone">' + esc(say('dirNone', 'No business in the directory matches that search. Try a shorter name, or check the place name.')) + '</span></p>';
+    }
+    for (const b of body.businesses) { const d = document.createElement('div'); d.innerHTML = bizCard(b, true); el.appendChild(d.firstChild); }
+    shown = offset + body.businesses.length;
+    document.getElementById('dirMore').style.display = shown < total ? '' : 'none';
+  } catch { el.innerHTML = '<p class="sub"><span data-i18n="dirUnreadable">' + esc(say('dirUnreadable', 'The directory could not be read. Please try again in a little while.')) + '</span></p>'; }
+}
+document.getElementById('dirForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  lastQ = document.getElementById('dirQ').value.trim();
+  lastPlace = document.getElementById('dirPlace').value.trim();
+  shown = 0; runSearch(0);
+});
+document.getElementById('dirMore').addEventListener('click', () => runSearch(shown));
+(async () => {
+  try {
+    const r = await fetch('/api/v1/directory/coverage'); const m = await r.json();
+    if (r.ok) {
+      document.getElementById('coverage').innerHTML = m.total.toLocaleString('en-US') + ' <span data-i18n="dirCoverage">' + esc(say('dirCoverage', 'businesses in Florida, from Overture Maps Places release')) + '</span> ' + esc(m.overtureRelease) + '.';
+      document.getElementById('attribution').textContent = m.attribution;
+    } else {
+      document.getElementById('coverage').innerHTML = '<span data-i18n="dirNotShelved">' + esc(say('dirNotShelved', 'The directory is not shelved on this website yet. In the Macksie app, the full directory stands in the Commons.')) + '</span>';
+    }
+  } catch { document.getElementById('coverage').innerHTML = '<span data-i18n="dirUnreadable">' + esc(say('dirUnreadable', 'The directory could not be read. Please try again in a little while.')) + '</span>'; }
+  const biz = new URLSearchParams(location.search).get('biz');
+  if (biz) {
+    try {
+      const r = await fetch('/api/v1/directory/businesses/' + encodeURIComponent(biz)); const body = await r.json();
+      if (r.ok) {
+        document.getElementById('detailSec').style.display = '';
+        document.getElementById('detail').innerHTML = bizCard(body.business, false) +
+          '<p class="sub">' + esc(body.source) + '. ' + esc(body.comments) + '</p>';
+        document.getElementById('detailSec').scrollIntoView();
+      }
+    } catch {}
+  }
+})();
+</script>
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: {
+    tipFreeFrom: "Free, from",
+    tipWords: "If it made your day, tip the house in Bitcoin",
+    dirKicker: "The Commons Directory · Macksie",
+    dirTitle: "The Commons Directory",
+    dirIntro: "The Commons Directory lists real businesses in Florida. Search by name, by place, or by both, and open a business to see its address, phone, website, and kind.",
+    dirLoading: "Loading the directory…",
+    dirCoverage: "businesses in Florida, from Overture Maps Places release",
+    dirSearchTitle: "Search the directory",
+    dirNameLabel: "Business name", dirPlaceLabel: "Place",
+    dirSearchBtn: "Search", dirMore: "More results",
+    dirSearching: "Searching…",
+    dirFound: "businesses found.",
+    dirNone: "No business in the directory matches that search. Try a shorter name, or check the place name.",
+    dirUnreadable: "The directory could not be read. Please try again in a little while.",
+    dirNotShelved: "The directory is not shelved on this website yet. In the Macksie app, the full directory stands in the Commons.",
+    dirBizTitle: "Business", dirNear: "near",
+    dirAbout: "Every business here has its own page. In the Macksie app, members can comment on a business — its thread opens when the first comment is written. A listing is a fact, not a membership: no business can pay to stand higher in the list.",
+    dirNavCommons: "Commons", dirNavHome: "Home",
+    donateLink: "Donate — support Macksie",
+    donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared."
+  },
+  ES: {
+    tipFreeFrom: "Gratis, de",
+    tipWords: "Si te alegró el día, deja una propina a la casa en Bitcoin",
+    dirKicker: "El Directorio de los Comunes · Macksie",
+    dirTitle: "El Directorio de los Comunes",
+    dirIntro: "El Directorio de los Comunes enumera negocios reales de Florida. Busca por nombre, por lugar, o por ambos, y abre un negocio para ver su dirección, teléfono, sitio web y tipo.",
+    dirLoading: "Cargando el directorio…",
+    dirCoverage: "negocios en Florida, de la publicación de Overture Maps Places",
+    dirSearchTitle: "Buscar en el directorio",
+    dirNameLabel: "Nombre del negocio", dirPlaceLabel: "Lugar",
+    dirSearchBtn: "Buscar", dirMore: "Más resultados",
+    dirSearching: "Buscando…",
+    dirFound: "negocios encontrados.",
+    dirNone: "Ningún negocio del directorio coincide con esa búsqueda. Prueba un nombre más corto, o revisa el nombre del lugar.",
+    dirUnreadable: "No se pudo leer el directorio. Inténtalo de nuevo dentro de un rato.",
+    dirNotShelved: "El directorio aún no está en este sitio web. En la aplicación de Macksie, el directorio completo está en los Comunes.",
+    dirBizTitle: "Negocio", dirNear: "cerca de",
+    dirAbout: "Cada negocio aquí tiene su propia página. En la aplicación de Macksie, los miembros pueden comentar un negocio — su hilo se abre cuando se escribe el primer comentario. Una ficha es un hecho, no una membresía: ningún negocio puede pagar para estar más alto en la lista.",
+    dirNavCommons: "Comunes", dirNavHome: "Inicio",
+    donateLink: "Donar — apoya a Macksie",
+    donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero."
+  },
+  FR: {
+    tipFreeFrom: "Gratuit, de",
+    tipWords: "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin",
+    dirKicker: "L'Annuaire des Communs · Macksie",
+    dirTitle: "L'Annuaire des Communs",
+    dirIntro: "L'Annuaire des Communs liste de vrais commerces de Floride. Cherchez par nom, par lieu, ou par les deux, et ouvrez un commerce pour voir son adresse, son téléphone, son site et son genre.",
+    dirLoading: "Chargement de l'annuaire…",
+    dirCoverage: "commerces en Floride, de la publication Overture Maps Places",
+    dirSearchTitle: "Chercher dans l'annuaire",
+    dirNameLabel: "Nom du commerce", dirPlaceLabel: "Lieu",
+    dirSearchBtn: "Chercher", dirMore: "Plus de résultats",
+    dirSearching: "Recherche…",
+    dirFound: "commerces trouvés.",
+    dirNone: "Aucun commerce de l'annuaire ne correspond à cette recherche. Essayez un nom plus court, ou vérifiez le nom du lieu.",
+    dirUnreadable: "L'annuaire n'a pas pu être lu. Réessayez dans un petit moment.",
+    dirNotShelved: "L'annuaire n'est pas encore sur ce site. Dans l'application Macksie, l'annuaire complet se tient dans les Communs.",
+    dirBizTitle: "Commerce", dirNear: "près de",
+    dirAbout: "Chaque commerce ici a sa propre page. Dans l'application Macksie, les membres peuvent commenter un commerce — son fil s'ouvre quand le premier commentaire est écrit. Une fiche est un fait, pas une adhésion : aucun commerce ne peut payer pour monter dans la liste.",
+    dirNavCommons: "Communs", dirNavHome: "Accueil",
+    donateLink: "Donner — soutenir Macksie",
+    donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé."
+  },
+  DE: {
+    tipFreeFrom: "Frei, von",
+    tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin",
+    dirKicker: "Das Commons-Verzeichnis · Macksie",
+    dirTitle: "Das Commons-Verzeichnis",
+    dirIntro: "Das Commons-Verzeichnis listet echte Geschäfte in Florida. Suche nach Name, nach Ort, oder nach beidem, und öffne ein Geschäft, um seine Adresse, Telefonnummer, Website und Art zu sehen.",
+    dirLoading: "Das Verzeichnis wird geladen…",
+    dirCoverage: "Geschäfte in Florida, aus der Veröffentlichung Overture Maps Places",
+    dirSearchTitle: "Im Verzeichnis suchen",
+    dirNameLabel: "Name des Geschäfts", dirPlaceLabel: "Ort",
+    dirSearchBtn: "Suchen", dirMore: "Mehr Ergebnisse",
+    dirSearching: "Suche läuft…",
+    dirFound: "Geschäfte gefunden.",
+    dirNone: "Kein Geschäft im Verzeichnis passt zu dieser Suche. Versuche einen kürzeren Namen, oder prüfe den Ortsnamen.",
+    dirUnreadable: "Das Verzeichnis konnte nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    dirNotShelved: "Das Verzeichnis steht noch nicht auf dieser Website. In der Macksie-App steht das ganze Verzeichnis in den Commons.",
+    dirBizTitle: "Geschäft", dirNear: "nahe",
+    dirAbout: "Jedes Geschäft hier hat seine eigene Seite. In der Macksie-App können Mitglieder ein Geschäft kommentieren — sein Strang öffnet sich, wenn der erste Kommentar geschrieben wird. Ein Eintrag ist eine Tatsache, keine Mitgliedschaft: kein Geschäft kann dafür zahlen, höher in der Liste zu stehen.",
+    dirNavCommons: "Commons", dirNavHome: "Start",
+    donateLink: "Spenden — Macksie unterstützen",
+    donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird."
+  },
+  PT: {
+    tipFreeFrom: "Grátis, de",
+    tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin",
+    dirKicker: "O Diretório dos Comuns · Macksie",
+    dirTitle: "O Diretório dos Comuns",
+    dirIntro: "O Diretório dos Comuns lista negócios reais da Flórida. Procura por nome, por lugar, ou por ambos, e abre um negócio para veres o seu endereço, telefone, site e tipo.",
+    dirLoading: "A carregar o diretório…",
+    dirCoverage: "negócios na Flórida, da publicação Overture Maps Places",
+    dirSearchTitle: "Procurar no diretório",
+    dirNameLabel: "Nome do negócio", dirPlaceLabel: "Lugar",
+    dirSearchBtn: "Procurar", dirMore: "Mais resultados",
+    dirSearching: "A procurar…",
+    dirFound: "negócios encontrados.",
+    dirNone: "Nenhum negócio do diretório corresponde a essa procura. Tenta um nome mais curto, ou verifica o nome do lugar.",
+    dirUnreadable: "Não foi possível ler o diretório. Tenta de novo daqui a um pouco.",
+    dirNotShelved: "O diretório ainda não está neste site. Na aplicação da Macksie, o diretório completo está nos Comuns.",
+    dirBizTitle: "Negócio", dirNear: "perto de",
+    dirAbout: "Cada negócio aqui tem a sua própria página. Na aplicação da Macksie, os membros podem comentar um negócio — o seu fio abre-se quando o primeiro comentário é escrito. Uma ficha é um facto, não uma adesão: nenhum negócio pode pagar para ficar mais alto na lista.",
+    dirNavCommons: "Comuns", dirNavHome: "Início",
+    donateLink: "Doar — apoiar a Macksie",
+    donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado."
+  }
+};
+</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>MY DEVICES · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+h2{text-transform:uppercase;margin-bottom:8px}
+.lede{color:var(--ink);text-align:left;line-height:1.65;margin:14px auto 0}
+.line{color:var(--dim);line-height:1.6;margin-top:10px}
+section{margin-top:40px}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+input[type=text]{width:100%;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+label{letter-spacing:.14em;text-transform:uppercase}
+button{font:inherit}
+button.small{font-size:.68rem;padding:5px 10px;border-color:#D8DED9;color:var(--dim)}
+button.pick[aria-pressed="true"]{background:rgba(94,43,151,.22);color:var(--gold2);border-color:var(--gold2)}
+.msg{margin-top:12px;font-size:.92rem;line-height:1.55}
+.bigcode{font-size:clamp(2rem,9vw,3.2rem);letter-spacing:.28em;text-align:left;color:var(--gold2);margin:18px 0 6px;font-weight:600}
+.dev{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;border-top:1px solid #D8DED9;padding:12px 0}
+.dev:first-of-type{border-top:none}
+.dev .sign{font-size:1.3rem;color:var(--gold2)}
+.dev .nm{font-size:1rem}
+.dev .meta{color:var(--dim);font-size:.82rem;line-height:1.55;width:100%}
+.dev .tag{color:var(--gold2);font-size:.72rem;letter-spacing:.18em;text-transform:uppercase}
+.dev .revoked{color:#B3261E;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
+.wait{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;border-top:1px solid #D8DED9;padding:12px 0}
+.wait:first-of-type{border-top:none}
+.wait .code{font-size:1.5rem;letter-spacing:.22em;color:var(--gold2);font-weight:600}
+.wait .meta{color:var(--dim);font-size:.85rem;line-height:1.55}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:.82rem;letter-spacing:.14em;}
+nav a:hover{color:var(--gold2)}
+.hidden{display:none}
+
+input[type=text],input[type=email],input[type=password],input[type=file],textarea,select{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:12px}
+.titlerow{display:flex;align-items:center;gap:14px}
+.titlerow h1{margin:.25em 0 .15em}
+.bfly{width:40px;height:40px;flex:none;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:14px;margin:36px 0 0}
+.bfly-rule::before,.bfly-rule::after{content:'';flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+button.small,button.pick{background:transparent;color:var(--dim);border:1px solid var(--line)}
+button.small:hover,button.pick:hover{background:var(--surface2);color:var(--ink);border-color:var(--line);opacity:1}
+button.pick[aria-pressed="true"]{background:rgba(94,43,151,.22);color:var(--gold2);border-color:var(--gold)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
+.dev,.wait{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.dev:first-of-type,.wait:first-of-type{border-top:1px solid var(--line)}
+.line a{color:var(--gold2)}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="devicesKicker">My Devices · Macksie</p>
+<div class="titlerow"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><h1 data-i18n="devicesTitle">My Devices</h1></div>
+<p class="lede" data-i18n="devicesLede">This page joins this browser to your Macksie account, and shows every device that can sign in as you.</p>
+<p class="line"><span data-i18n="devicesNoAccount">If you do not have a Macksie account yet, this page cannot do anything for you — start at the Scroll (the enter page) to ask for an invitation.</span> <a href="/enter.html" data-i18n="devicesNoAccountLink">Open the Scroll (enter page)</a></p>
+
+<section id="join-face">
+<h2 data-i18n="devicesJoinHeading">Join this device</h2>
+<p class="line" data-i18n="devicesJoinLine">A new device joins only when a device you already trust says yes. This browser will show a code; you say yes to the code in the app, on a device already signed in.</p>
+<p class="msg err hidden" id="join-note"></p>
+<label for="dev-name" data-i18n="devicesNameLabel">Name for this device</label>
+<input id="dev-name" type="text" value="Browser on this computer" maxlength="60">
+<label data-i18n="devicesWhatLabel">What is this device?</label>
+<div class="ctrl" id="class-pick">
+<button type="button" class="pick" data-class="desktop" aria-pressed="true" data-i18n="devicesThisComputer">This computer</button>
+<button type="button" class="pick" data-class="phone" aria-pressed="false" data-i18n="devicesThisPhone">This phone</button>
+<button type="button" class="pick" data-class="tv" aria-pressed="false" data-i18n="devicesThisTV">This TV</button>
+</div>
+<div class="ctrl"><button id="join-btn" type="button" data-i18n="devicesJoinBtn">Join</button></div>
+<p class="msg" id="join-msg"></p>
+<div id="join-code" class="hidden">
+<p class="bigcode" id="join-code-text"></p>
+<p class="line" style="text-align:center" data-i18n="devicesCodeLine">Type this code in the app: MY DEVICES → ADD A DEVICE. The code lives for ten minutes.</p>
+<p class="msg" id="join-wait" style="text-align:center;color:var(--dim)">Waiting for a yes…</p>
+</div>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<section id="signed-face" class="hidden">
+<h2 data-i18n="devicesAccountHeading">Your account</h2>
+<p class="line" id="signed-line"></p>
+<div class="ctrl"><button id="signout-btn" type="button" class="small" data-i18n="devicesSignOutBtn">Sign out</button></div>
+<p class="msg" id="account-msg"></p>
+
+<h2 style="margin-top:26px" data-i18n="devicesListHeading">My devices</h2>
+<p class="line" data-i18n="devicesListLine">These are the devices that can sign in as you. Take one back and every session on it ends at once.</p>
+<div id="device-list"><p class="msg" style="color:var(--dim)">Reading your devices…</p></div>
+
+<h2 style="margin-top:26px" data-i18n="devicesWaitingHeading">Waiting to join</h2>
+<p class="line" data-i18n="devicesWaitingLine">A device asking to join shows a code. Only say yes to a code you are looking at, on a device in your hands.</p>
+<div id="bench"><p class="msg" style="color:var(--dim)">Reading the bench…</p></div>
+<div class="ctrl"><button id="reread-btn" type="button" class="small" data-i18n="devicesRereadBtn">Re-read</button></div>
+<label for="code-in" data-i18n="devicesCodeLabel">Add a device by code</label>
+<input id="code-in" type="text" maxlength="12" placeholder="The code on the new device" data-i18n-ph="devicesCodePh">
+<div class="ctrl"><button id="let-in-btn" type="button" data-i18n="devicesLetInBtn">Let it in</button></div>
+<p class="msg" id="bench-msg"></p>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<nav><a href="/herald" aria-label="The Herald">✎ <span data-i18n="devicesNavHerald">Herald</span></a><a href="/troll" aria-label="The Troll Gate">ᚦ <span data-i18n="devicesNavTroll">Troll Gate</span></a><a href="/plaza" aria-label="The Plaza">⬡ <span data-i18n="devicesNavPlaza">Plaza</span></a><a href="/commons" aria-label="The Commons">◉ <span data-i18n="devicesNavCommons">Commons</span></a><a href="/" aria-label="Home">✶ <span data-i18n="devicesNavHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const DOOR = "https://door.macksie.com";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const SESSION_KEY = 'macksie-device-session-v1';
+const PUBKEY_KEY = 'macksie-device-pubkey-v1';
+const CLASS_SIGNS = { phone: '▯', desktop: '▭', tv: '▣', other: '◌' };
+const signFor = (c) => CLASS_SIGNS[c] || CLASS_SIGNS.other;
+
+/* ---------- base64 helpers ---------- */
+function bytesToB64(buf) {
+  const b = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64ToBytes(str) {
+  let s = String(str || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s); const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+/* WebCrypto signs in P1363 (r‖s); the door reads ASN.1 DER. */
+function p1363ToDer(sig) {
+  const b = new Uint8Array(sig); const half = b.length / 2;
+  const enc = (x) => {
+    let i = 0; while (i < x.length - 1 && x[i] === 0) i++;
+    let v = x.subarray(i);
+    if (v[0] & 0x80) { const t = new Uint8Array(v.length + 1); t.set(v, 1); v = t; }
+    return [0x02, v.length, ...v];
+  };
+  const r = enc(b.subarray(0, half)), s = enc(b.subarray(half));
+  return new Uint8Array([0x30, r.length + s.length, ...r, ...s]);
+}
+async function signBytes(key, bytes) {
+  /* loadDeviceKey hands back the key PAIR; signing needs its private half. */
+  const sk = key && key.privateKey ? key.privateKey : key;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sk, bytes);
+  return bytesToB64(p1363ToDer(sig));
+}
+
+/* ---------- this browser's device key: born here, never leaves ---------- */
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('macksie-device', 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore('keys'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(id) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const r = db.transaction('keys', 'readonly').objectStore('keys').get(id);
+    r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+  });
+}
+async function idbPut(id, val) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const r = db.transaction('keys', 'readwrite').objectStore('keys').put(val, id);
+    r.onsuccess = () => resolve(); r.onerror = () => reject(r.error);
+  });
+}
+let deviceKey = null, devicePubkey = '';
+async function loadDeviceKey() {
+  if (deviceKey) return deviceKey;
+  deviceKey = await idbGet('device-key-v1').catch(() => null);
+  if (!deviceKey) {
+    deviceKey = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    await idbPut('device-key-v1', deviceKey);
+  }
+  const spki = await crypto.subtle.exportKey('spki', deviceKey.publicKey);
+  devicePubkey = bytesToB64(spki);
+  try { localStorage.setItem(PUBKEY_KEY, devicePubkey); } catch {}
+  return deviceKey;
+}
+
+/* ---------- the session: a kept key on this device ---------- */
+let session = null;
+try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { session = null; }
+if (session && !session.access_token) session = null;
+function saveSession(s) {
+  session = s || null;
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {}
+}
+const errText = (body, fallback) => (body && (body.error || body.message)) || fallback;
+
+/* ---------- roads to the door: the page calls the Core at the door directly ---------- */
+async function rawCall(path, opts) {
+  const o = opts || {};
+  const headers = { 'Content-Type': 'application/json' };
+  if (o.auth && session) headers.Authorization = 'Bearer ' + session.access_token;
+  const r = await fetch(DOOR + path, { method: o.method || 'GET', headers, body: o.body ? JSON.stringify(o.body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+}
+async function refreshSession() {
+  if (!session || !session.refresh_token) return false;
+  const key = await loadDeviceKey();
+  const ch = await rawCall('/api/v1/accounts/refresh/challenge', { method: 'POST', body: { refresh_token: session.refresh_token } });
+  if (ch.status !== 200 || !ch.body.nonce) return false;
+  const signature = await signBytes(key, b64ToBytes(ch.body.nonce));
+  const r = await rawCall('/api/v1/accounts/refresh', { method: 'POST', body: { refresh_token: session.refresh_token, nonce: ch.body.nonce, signature } });
+  if (r.status !== 200) return false;
+  const s = r.body.session || r.body;
+  if (!s.access_token) return false;
+  saveSession(s);
+  return true;
+}
+async function call(path, opts) {
+  const first = await rawCall(path, { ...(opts || {}), auth: true });
+  if (first.status !== 401 || !session) return first;
+  if (!(await refreshSession().catch(() => false))) {
+    saveSession(null);
+    showJoin("This device's session has ended. Join again to come back.");
+    return first;
+  }
+  return rawCall(path, { ...(opts || {}), auth: true });
+}
+
+/* ---------- faces ---------- */
+function showJoin(note) {
+  stopPoll();
+  $('signed-face').classList.add('hidden');
+  $('join-face').classList.remove('hidden');
+  const n = $('join-note');
+  if (note) { n.textContent = note; n.classList.remove('hidden'); } else n.classList.add('hidden');
+}
+async function showSigned() {
+  stopPoll();
+  $('join-face').classList.add('hidden');
+  $('signed-face').classList.remove('hidden');
+  const me = await call('/api/v1/accounts/me');
+  if (me.status === 200) {
+    const name = me.body.account_name || me.body.name || (session && session.account_name) || '';
+    if (session && name) { session.account_name = name; saveSession(session); }
+    $('signed-line').textContent = `You are signed in as ${name}, on this device.`;
+  } else if (session) {
+    $('signed-line').textContent = `You are signed in as ${session.account_name || ''}, on this device.`;
+  }
+  await loadDevices();
+  await loadBench();
+}
+
+/* ---------- join this device ---------- */
+let pickedClass = 'desktop';
+$('class-pick').querySelectorAll('.pick').forEach((b) => b.addEventListener('click', () => {
+  pickedClass = b.dataset.class;
+  $('class-pick').querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+}));
+let pollTimer = null, pollState = null;
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } pollState = null; }
+$('join-btn').addEventListener('click', async () => {
+  const m = $('join-msg'); m.textContent = ''; m.className = 'msg';
+  $('join-code').classList.add('hidden');
+  try {
+    await loadDeviceKey();
+    const name = $('dev-name').value.trim() || 'Browser on this computer';
+    const r = await rawCall('/api/v1/door/device-join', { method: 'POST', body: { device_pubkey: devicePubkey, class: pickedClass, name } });
+    if (r.status !== 200 && r.status !== 201) { m.textContent = errText(r.body, 'The door did not answer. Try again.'); m.className = 'msg err'; return; }
+    const joinId = r.body.join_id, pollSecret = r.body.poll_secret;
+    $('join-code-text').textContent = r.body.user_code || '';
+    $('join-code').classList.remove('hidden');
+    $('join-wait').textContent = 'Waiting for a yes…';
+    pollState = { join_id: joinId, poll_secret: pollSecret };
+    pollTimer = setInterval(pollJoin, 3000);
+    pollJoin();
+  } catch { m.textContent = 'This browser could not make its device key.'; m.className = 'msg err'; }
+});
+async function pollJoin() {
+  if (!pollState) return;
+  const st = pollState;
+  let r;
+  try { r = await rawCall('/api/v1/door/device-join/poll', { method: 'POST', body: { join_id: st.join_id, poll_secret: st.poll_secret } }); }
+  catch { return; }
+  if (pollState !== st) return;
+  if (r.status !== 200) {
+    stopPoll();
+    const m = $('join-msg'); m.textContent = errText(r.body, 'The door did not answer. Try again.'); m.className = 'msg err';
+    $('join-code').classList.add('hidden');
+    return;
+  }
+  const state = r.body.status || r.body.state || 'pending';
+  if (state === 'pending') { $('join-wait').textContent = 'Waiting for a yes…'; return; }
+  if (state === 'approved') {
+    stopPoll();
+    const s = r.body.session || r.body;
+    saveSession({
+      account_name: s.account_name || '', device_id: s.device_id || '',
+      access_token: s.access_token || '', refresh_token: s.refresh_token || '',
+      family_id: s.family_id || '', access_expires_at_ms: s.access_expires_at_ms || 0,
+      refresh_expires_at_ms: s.refresh_expires_at_ms || 0,
+    });
+    showSigned();
+    return;
+  }
+  stopPoll();
+  $('join-code').classList.add('hidden');
+  const m = $('join-msg'); m.className = 'msg err';
+  if (state === 'denied') m.innerHTML = 'That code was refused on the other device. <button type="button" class="small" onclick="location.reload()">Try again</button>';
+  else if (state === 'expired') m.innerHTML = "The code's ten minutes ran out. <button type=\"button\" class=\"small\" onclick=\"location.reload()\">Try again</button>";
+  else { m.textContent = errText(r.body, 'That join ended. Try again.'); }
+}
+
+/* ---------- my devices ---------- */
+const devId = (d) => d.device_id || d.id || '';
+const isRevoked = (d) => !!(d.revoked || d.revoked_at || d.status === 'revoked' || d.state === 'revoked');
+function lastSeenWords(d) {
+  const s = Number(d.last_seen_at || 0);
+  if (!s) return 'not seen since it joined';
+  return 'last seen ' + new Date(s * 1000).toLocaleDateString() + ', ' + new Date(s * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+async function loadDevices() {
+  const el = $('device-list');
+  const r = await call('/api/v1/accounts/devices');
+  if (r.status !== 200) { el.innerHTML = `<p class="msg err">${esc(errText(r.body, 'Your devices could not be read just now.'))}</p>`; return; }
+  const rows = r.body.devices || r.body || [];
+  el.innerHTML = '';
+  if (!Array.isArray(rows) || !rows.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">No devices stand on this list yet.</p>'; return; }
+  for (const d of rows) {
+    const current = session && devId(d) && devId(d) === session.device_id;
+    const div = document.createElement('div'); div.className = 'dev';
+    const letIn = d.added_by || d.let_in_by || d.approved_by || d.granted_by || '';
+    div.innerHTML =
+      `<span class="sign" aria-hidden="true">${esc(signFor(d.class))}</span>` +
+      `<span class="nm">${esc(d.name || 'A device')}</span>` +
+      (current ? '<span class="tag">This device</span>' : '') +
+      (isRevoked(d) ? '<span class="revoked">Revoked</span>' : '') +
+      `<span class="meta">${esc(d.class || 'other')}${letIn ? ' · Let in by ' + esc(letIn) : ''} · ${esc(lastSeenWords(d))}</span>`;
+    if (!isRevoked(d)) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'small'; btn.textContent = 'Revoke';
+      btn.addEventListener('click', () => confirmRevoke(div, d));
+      div.appendChild(btn);
+    }
+    el.appendChild(div);
+  }
+}
+function confirmRevoke(div, d) {
+  const box = document.createElement('span'); box.className = 'ctrl';
+  box.innerHTML = `<span class="line" style="margin-top:0">Every session on ${esc(d.name || 'this device')} ends at once.</span>`;
+  const yes = document.createElement('button'); yes.type = 'button'; yes.textContent = 'Yes';
+  const no = document.createElement('button'); no.type = 'button'; no.className = 'small'; no.textContent = 'No';
+  no.addEventListener('click', () => loadDevices());
+  yes.addEventListener('click', async () => {
+    const r = await call('/api/v1/accounts/devices/revoke', { method: 'POST', body: { device_id: devId(d) } });
+    if (r.status !== 200) {
+      const m = $('account-msg'); m.textContent = errText(r.body, 'That device could not be taken back just now.'); m.className = 'msg err';
+      loadDevices();
+      return;
+    }
+    if (session && devId(d) === session.device_id) {
+      saveSession(null);
+      showJoin();
+      return;
+    }
+    loadDevices();
+  });
+  box.appendChild(yes); box.appendChild(no);
+  div.appendChild(box);
+}
+
+/* ---------- waiting to join ---------- */
+let benchRows = [];
+function ageWords(row) {
+  let t = Number(row.created_at || row.asked_at || row.requested_at || 0);
+  if (!t) return '';
+  if (t > 1e12) t = Math.floor(t / 1000);
+  else if (t > 1e11) t = Math.floor(t / 1000);
+  const secs = Math.max(0, Math.floor(Date.now() / 1000) - t);
+  if (secs < 60) return 'asked just now';
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `asked ${mins} minute${mins === 1 ? '' : 's'} ago`;
+  const hrs = Math.floor(mins / 60);
+  return `asked ${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+}
+async function loadBench() {
+  const el = $('bench');
+  const r = await call('/api/v1/accounts/devices/pending');
+  if (r.status !== 200) { benchRows = []; el.innerHTML = `<p class="msg err">${esc(errText(r.body, 'The bench could not be read just now.'))}</p>`; return; }
+  benchRows = r.body.pending || r.body.devices || r.body || [];
+  if (!Array.isArray(benchRows)) benchRows = [];
+  el.innerHTML = '';
+  if (!benchRows.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">No device is waiting to join.</p>'; return; }
+  for (const row of benchRows) {
+    const div = document.createElement('div'); div.className = 'wait';
+    div.innerHTML =
+      `<span class="code">${esc(row.user_code || '')}</span>` +
+      `<span class="meta">${esc(signFor(row.class))} ${esc(row.class || 'other')} · ${esc(row.name || 'A device')}${ageWords(row) ? ' · ' + esc(ageWords(row)) : ''}</span>`;
+    const yes = document.createElement('button'); yes.type = 'button'; yes.textContent = 'Yes';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'small'; no.textContent = 'No';
+    yes.addEventListener('click', () => approveJoin(row));
+    no.addEventListener('click', async () => {
+      const r2 = await call('/api/v1/accounts/devices/deny', { method: 'POST', body: { user_code: row.user_code } });
+      const m = $('bench-msg');
+      if (r2.status !== 200) { m.textContent = errText(r2.body, 'That refusal did not reach the door.'); m.className = 'msg err'; }
+      else { m.textContent = 'That did not work. Check what you typed and try again.'; m.className = 'msg ok'; }
+      loadBench();
+    });
+    div.appendChild(yes); div.appendChild(no);
+    el.appendChild(div);
+  }
+}
+async function approveJoin(row) {
+  const m = $('bench-msg');
+  try {
+    const key = await loadDeviceKey();
+    const signed = 'macksie-device-join-v1\n' + row.join_id + '\n' + row.device_pubkey + '\n' + row.user_code;
+    const signature = await signBytes(key, new TextEncoder().encode(signed));
+    const r = await call('/api/v1/accounts/devices/approve', { method: 'POST', body: { user_code: row.user_code, signature } });
+    if (r.status !== 200) { m.textContent = errText(r.body, 'That yes did not reach the door.'); m.className = 'msg err'; }
+    else { m.textContent = 'Let in.'; m.className = 'msg ok'; }
+  } catch { m.textContent = 'This browser could not sign with its device key.'; m.className = 'msg err'; }
+  loadBench();
+  loadDevices();
+}
+$('reread-btn').addEventListener('click', () => { loadBench(); loadDevices(); });
+$('let-in-btn').addEventListener('click', async () => {
+  const m = $('bench-msg');
+  const code = $('code-in').value.trim().toUpperCase();
+  if (!code) { m.textContent = 'Type the code from the new device.'; m.className = 'msg err'; return; }
+  await loadBench();
+  const row = benchRows.find((x) => String(x.user_code || '').toUpperCase() === code);
+  if (!row) { m.textContent = 'No device is waiting with that code — codes live ten minutes.'; m.className = 'msg err'; return; }
+  approveJoin(row);
+});
+
+/* ---------- sign out ---------- */
+$('signout-btn').addEventListener('click', async () => {
+  if (session && session.refresh_token) {
+    await rawCall('/api/v1/accounts/logout', { method: 'POST', body: { refresh_token: session.refresh_token } }).catch(() => {});
+  }
+  saveSession(null);
+  showJoin('Signed out. This browser keeps its device key, but no session — joining again needs a fresh yes from a signed-in device.');
+});
+
+/* ---------- boot ---------- */
+loadDeviceKey().catch(() => {});
+if (session) showSigned(); else showJoin();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  "EN": {
+    "devicesKicker": "My Devices · Macksie",
+    "devicesTitle": "My Devices",
+    "devicesLede": "This page joins this browser to your Macksie account, and shows every device that can sign in as you.",
+    "devicesNoAccount": "If you do not have a Macksie account yet, this page cannot do anything for you — start at the Scroll (the enter page) to ask for an invitation.",
+    "devicesNoAccountLink": "Open the Scroll (enter page)",
+    "devicesNavHerald": "Herald",
+    "devicesNavTroll": "Troll Gate",
+    "devicesNavPlaza": "Plaza",
+    "devicesNavCommons": "Commons",
+    "devicesNavHome": "Home",
+    "devicesJoinHeading": "Join this device",
+    "devicesJoinLine": "A new device joins only when a device you already trust says yes. This browser will show a code; you say yes to the code in the app, on a device already signed in.",
+    "devicesNameLabel": "Name for this device",
+    "devicesWhatLabel": "What is this device?",
+    "devicesThisComputer": "This computer",
+    "devicesThisPhone": "This phone",
+    "devicesThisTV": "This TV",
+    "devicesJoinBtn": "Join",
+    "devicesCodeLine": "Type this code in the app: MY DEVICES → ADD A DEVICE. The code lives for ten minutes.",
+    "devicesAccountHeading": "Your account",
+    "devicesSignOutBtn": "Sign out",
+    "devicesListHeading": "My devices",
+    "devicesListLine": "These are the devices that can sign in as you. Take one back and every session on it ends at once.",
+    "devicesWaitingHeading": "Waiting to join",
+    "devicesWaitingLine": "A device asking to join shows a code. Only say yes to a code you are looking at, on a device in your hands.",
+    "devicesRereadBtn": "Re-read",
+    "devicesCodeLabel": "Add a device by code",
+    "devicesCodePh": "The code on the new device",
+    "devicesLetInBtn": "Let it in"
+  },
+  "ES": {
+    "devicesKicker": "Mis dispositivos · Macksie",
+    "devicesTitle": "Mis dispositivos",
+    "devicesLede": "Esta página une este navegador a tu cuenta de Macksie y muestra cada dispositivo que puede entrar como tú.",
+    "devicesNoAccount": "Si aún no tienes una cuenta de Macksie, esta página no puede hacer nada por ti: empieza en el Pergamino (la página de entrada) para pedir una invitación.",
+    "devicesNoAccountLink": "Abrir el Pergamino (página de entrada)",
+    "devicesNavHerald": "El Heraldo",
+    "devicesNavTroll": "La Puerta del Trol",
+    "devicesNavPlaza": "La Plaza",
+    "devicesNavCommons": "Los Commons",
+    "devicesNavHome": "Inicio",
+    "devicesJoinHeading": "Unir este dispositivo",
+    "devicesJoinLine": "Un dispositivo nuevo se une solo cuando un dispositivo en el que ya confías dice que sí. Este navegador mostrará un código; tú dices que sí al código en la aplicación, en un dispositivo que ya entró.",
+    "devicesNameLabel": "Nombre para este dispositivo",
+    "devicesWhatLabel": "¿Qué es este dispositivo?",
+    "devicesThisComputer": "Este ordenador",
+    "devicesThisPhone": "Este teléfono",
+    "devicesThisTV": "Este televisor",
+    "devicesJoinBtn": "Unir",
+    "devicesCodeLine": "Escribe este código en la aplicación: MY DEVICES → ADD A DEVICE. El código vive diez minutos.",
+    "devicesAccountHeading": "Tu cuenta",
+    "devicesSignOutBtn": "Salir",
+    "devicesListHeading": "Mis dispositivos",
+    "devicesListLine": "Estos son los dispositivos que pueden entrar como tú. Retira uno y cada sesión en él termina al momento.",
+    "devicesWaitingHeading": "Esperando para unirse",
+    "devicesWaitingLine": "Un dispositivo que pide unirse muestra un código. Di que sí solo a un código que estás mirando, en un dispositivo en tus manos.",
+    "devicesRereadBtn": "Leer de nuevo",
+    "devicesCodeLabel": "Añadir un dispositivo por código",
+    "devicesCodePh": "El código en el dispositivo nuevo",
+    "devicesLetInBtn": "Dejarlo entrar"
+  },
+  "FR": {
+    "devicesKicker": "Mes appareils · Macksie",
+    "devicesTitle": "Mes appareils",
+    "devicesLede": "Cette page relie ce navigateur à votre compte Macksie et montre chaque appareil qui peut se connecter comme vous.",
+    "devicesNoAccount": "Si vous n'avez pas encore de compte Macksie, cette page ne peut rien faire pour vous : commencez au Parchemin (la page d'entrée) pour demander une invitation.",
+    "devicesNoAccountLink": "Ouvrir le Parchemin (page d'entrée)",
+    "devicesNavHerald": "Le Héraut",
+    "devicesNavTroll": "La Porte du Troll",
+    "devicesNavPlaza": "La Plaza",
+    "devicesNavCommons": "Les Commons",
+    "devicesNavHome": "Accueil",
+    "devicesJoinHeading": "Relier cet appareil",
+    "devicesJoinLine": "Un nouvel appareil se relie seulement quand un appareil de confiance dit oui. Ce navigateur montrera un code ; vous dites oui au code dans l'application, sur un appareil déjà connecté.",
+    "devicesNameLabel": "Nom pour cet appareil",
+    "devicesWhatLabel": "Qu'est-ce que cet appareil ?",
+    "devicesThisComputer": "Cet ordinateur",
+    "devicesThisPhone": "Ce téléphone",
+    "devicesThisTV": "Ce téléviseur",
+    "devicesJoinBtn": "Relier",
+    "devicesCodeLine": "Tapez ce code dans l'application : MY DEVICES → ADD A DEVICE. Le code vit dix minutes.",
+    "devicesAccountHeading": "Votre compte",
+    "devicesSignOutBtn": "Se déconnecter",
+    "devicesListHeading": "Mes appareils",
+    "devicesListLine": "Voici les appareils qui peuvent se connecter comme vous. Retirez-en un et chaque session sur lui se termine aussitôt.",
+    "devicesWaitingHeading": "En attente de se relier",
+    "devicesWaitingLine": "Un appareil qui demande à se relier montre un code. Dites oui seulement à un code que vous regardez, sur un appareil dans vos mains.",
+    "devicesRereadBtn": "Relire",
+    "devicesCodeLabel": "Ajouter un appareil par code",
+    "devicesCodePh": "Le code sur le nouvel appareil",
+    "devicesLetInBtn": "Le laisser entrer"
+  },
+  "DE": {
+    "devicesKicker": "Meine Geräte · Macksie",
+    "devicesTitle": "Meine Geräte",
+    "devicesLede": "Diese Seite verbindet diesen Browser mit deinem Macksie-Konto und zeigt jedes Gerät, das sich als du anmelden kann.",
+    "devicesNoAccount": "Wenn du noch kein Macksie-Konto hast, kann diese Seite nichts für dich tun — beginne bei der Schriftrolle (der Eingangsseite), um eine Einladung zu bitten.",
+    "devicesNoAccountLink": "Die Schriftrolle öffnen (Eingangsseite)",
+    "devicesNavHerald": "Der Herold",
+    "devicesNavTroll": "Das Trolltor",
+    "devicesNavPlaza": "Die Plaza",
+    "devicesNavCommons": "Die Commons",
+    "devicesNavHome": "Start",
+    "devicesJoinHeading": "Dieses Gerät verbinden",
+    "devicesJoinLine": "Ein neues Gerät verbindet sich nur, wenn ein Gerät, dem du schon vertraust, Ja sagt. Dieser Browser zeigt einen Code; du sagst in der App Ja zu dem Code, auf einem Gerät, das schon angemeldet ist.",
+    "devicesNameLabel": "Name für dieses Gerät",
+    "devicesWhatLabel": "Was ist dieses Gerät?",
+    "devicesThisComputer": "Dieser Computer",
+    "devicesThisPhone": "Dieses Telefon",
+    "devicesThisTV": "Dieser Fernseher",
+    "devicesJoinBtn": "Verbinden",
+    "devicesCodeLine": "Tippe diesen Code in der App: MY DEVICES → ADD A DEVICE. Der Code lebt zehn Minuten.",
+    "devicesAccountHeading": "Dein Konto",
+    "devicesSignOutBtn": "Abmelden",
+    "devicesListHeading": "Meine Geräte",
+    "devicesListLine": "Dies sind die Geräte, die sich als du anmelden können. Nimm eines zurück und jede Sitzung darauf endet sofort.",
+    "devicesWaitingHeading": "Warten auf Verbindung",
+    "devicesWaitingLine": "Ein Gerät, das sich verbinden will, zeigt einen Code. Sage nur Ja zu einem Code, den du ansiehst, auf einem Gerät in deinen Händen.",
+    "devicesRereadBtn": "Erneut lesen",
+    "devicesCodeLabel": "Ein Gerät per Code hinzufügen",
+    "devicesCodePh": "Der Code auf dem neuen Gerät",
+    "devicesLetInBtn": "Hereinlassen"
+  },
+  "PT": {
+    "devicesKicker": "Os meus dispositivos · Macksie",
+    "devicesTitle": "Os meus dispositivos",
+    "devicesLede": "Esta página junta este navegador à tua conta Macksie e mostra cada dispositivo que pode entrar como tu.",
+    "devicesNoAccount": "Se ainda não tens uma conta Macksie, esta página não pode fazer nada por ti — começa no Pergaminho (a página de entrada) para pedir um convite.",
+    "devicesNoAccountLink": "Abrir o Pergaminho (página de entrada)",
+    "devicesNavHerald": "O Arauto",
+    "devicesNavTroll": "O Portão do Troll",
+    "devicesNavPlaza": "A Plaza",
+    "devicesNavCommons": "Os Commons",
+    "devicesNavHome": "Início",
+    "devicesJoinHeading": "Juntar este dispositivo",
+    "devicesJoinLine": "Um dispositivo novo junta-se apenas quando um dispositivo em que já confias diz que sim. Este navegador vai mostrar um código; tu dizes que sim ao código na aplicação, num dispositivo que já entrou.",
+    "devicesNameLabel": "Nome para este dispositivo",
+    "devicesWhatLabel": "O que é este dispositivo?",
+    "devicesThisComputer": "Este computador",
+    "devicesThisPhone": "Este telefone",
+    "devicesThisTV": "Esta televisão",
+    "devicesJoinBtn": "Juntar",
+    "devicesCodeLine": "Escreve este código na aplicação: MY DEVICES → ADD A DEVICE. O código vive dez minutos.",
+    "devicesAccountHeading": "A tua conta",
+    "devicesSignOutBtn": "Sair",
+    "devicesListHeading": "Os meus dispositivos",
+    "devicesListLine": "Estes são os dispositivos que podem entrar como tu. Tira um e cada sessão nele termina de imediato.",
+    "devicesWaitingHeading": "À espera de se juntar",
+    "devicesWaitingLine": "Um dispositivo que pede para se juntar mostra um código. Diz que sim apenas a um código que estás a ver, num dispositivo nas tuas mãos.",
+    "devicesRereadBtn": "Ler de novo",
+    "devicesCodeLabel": "Adicionar um dispositivo por código",
+    "devicesCodePh": "O código no dispositivo novo",
+    "devicesLetInBtn": "Deixá-lo entrar"
+  }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

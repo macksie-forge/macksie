@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE ROUND TABLE · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:760px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{text-align:left;line-height:1.6;margin:0 auto}
+h2{text-transform:uppercase;margin:44px 0 6px}
+#authForm{text-align:left}
+input[type=password]{background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;width:min(420px,100%)}
+button{font:inherit}
+button:disabled{opacity:.4}
+.case{padding:18px 0;margin-top:10px}
+.case audio,.case video{width:100%;margin:8px 0}
+.who{font-size:.95rem;letter-spacing:.06em}
+.meta{font-size:.85rem;line-height:1.6}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.marks{color:var(--dim);font-size:.85rem;margin-top:6px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.msg{margin-top:12px}.hidden{display:none}
+.tag{font-size:.7rem;letter-spacing:.2em}
+nav{margin-top:44px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap;align-items:baseline}
+nav a{color:var(--ink);text-decoration:none;font-size:.82rem;letter-spacing:.14em}
+nav a:hover{color:var(--gold2)}
+
+h1 .grad{background:#5E2B97;-webkit-background-clip:text;background-clip:text;color:transparent}
+.bfly{width:38px;height:38px;vertical-align:-.16em;margin-right:.14em;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.article{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 20px 14px;margin-top:18px}
+.article + .article{border-top:1px solid var(--line)}
+
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none} *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+
+/* ——— keepers-only adaptations: this page's own selectors carried
+   mint-era hex outright, so the garden re-points them here ——— */
+input[type=password]{background:var(--surface2);border-color:var(--line)}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k">⚖ <span data-i18n="keepersTopPosts">Posts</span> · ⚒ <span data-i18n="keepersTopKnocks">Knocks</span> · ☰ <span data-i18n="keepersTopMeet">Meet</span> · ▦ <span data-i18n="keepersTopBoards">Boards</span></p>
+<h1 aria-label="THE ROUND TABLE"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span class="grad" data-i18n="keepersTitle">THE ROUND TABLE</span></h1>
+<p class="sub" style="margin-bottom:14px">This is the Round Table's court, where the Table reads reports and held posts and decides what stands.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<div id="authBox">
+<p class="sub" data-i18n="keepersIntro">This is the Table's court: the posts under the bridge, the knocks, the Meet reports, the board petitions, the troll shop listings, the Pulse announcements, and the Herald columns all wait here for a ruling. Speak your word — knight and dame sit at this Table, and every act is written beside the name of the one who did it. What the Table hangs, the kingdom sees; what it seals, stays sealed.</p>
+<form id="authForm" style="margin-top:14px">
+<label for="key" class="meta" style="display:block;margin-bottom:6px" data-i18n="keepersKeyLabel">Keeper key</label>
+<input type="password" id="key" autocomplete="off" placeholder="Type the keeper key" data-i18n-ph="keepersKeyPh">
+<button type="submit" data-i18n="keepersEnter">Enter</button>
+<p class="msg" id="auth-msg"></p>
+</form>
+</div>
+<div id="queueBox" class="hidden">
+<p class="sub" id="who-line"></p>
+<h2>⚖ <span data-i18n="keepersPostsHeading">Posts — the board and the held</span></h2>
+<div id="posts"></div>
+<h2>⚒ <span data-i18n="keepersKnocksHeading">Knocks — applications</span></h2>
+<div id="apps"></div>
+<h2>☰ <span data-i18n="keepersMeetHeading">Meet — reports before the Table</span></h2>
+<div id="meet"></div>
+<h2>⚿ <span data-i18n="keepersClaimsHeading">Claims — the Granted Bridge</span></h2>
+<div id="claims"></div>
+<h2>▦ <span data-i18n="keepersBoardsHeading">Boards — petitions and the hosted</span></h2>
+<div id="boardProps"></div>
+<div id="boardsList"></div>
+<h2>⤒ <span data-i18n="keepersShopHeading">Shop listings — held at the gate</span></h2>
+<div id="shopQueue"></div>
+<h2>❧ <span data-i18n="keepersPulseHeading">Pulse — announcements waiting</span></h2>
+<div id="pulseQueue"></div>
+<h2>🗞 <span data-i18n="keepersHeraldHeading">Herald — columns waiting</span></h2>
+<div id="heraldQueue"></div>
+</div>
+<nav><a href="/" aria-label="The First Tablet">✶ Home</a></nav>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const mark = (g, n) => { const t = tally(n); return t ? g + ' ' + t : g; };
+async function jget(u) { const r = await fetch(u, { credentials: 'same-origin' }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+async function jpost(u, body) { const r = await fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+async function load() {
+  const { status, body } = await jget('/api/v1/keepers/queue');
+  if (status !== 200) { $('authBox').classList.remove('hidden'); $('queueBox').classList.add('hidden'); return; }
+  $('authBox').classList.add('hidden'); $('queueBox').classList.remove('hidden');
+  $('who-line').textContent = `You sit at the Table as ${body.approver}.`;
+  const pe = $('posts'); pe.innerHTML = body.posts.length ? '' : '<p class="sub">Nothing waits.</p>';
+  for (const p of body.posts) {
+    const div = document.createElement('div'); div.className = 'case';
+    let media = '';
+    if (p.media) media = p.media.kind === 'audio' ? `<audio controls preload="none" src="${p.media.url}"></audio>` : `<video controls preload="metadata" src="${p.media.url}"></video>`;
+    const reps = p.reports.length ? `<p class="meta">Reports (${p.reports.length}): ${p.reports.map((r) => esc(r.reason)).join(', ')}</p>` : '';
+    const placed = [p.placements.plaza ? `Plaza by ${esc(p.placements.plaza.by)}` : null, p.placements.commons ? `Commons by ${esc(p.placements.commons.by)}` : null, p.placements.board ? `▦ ${esc(p.boardTitle || 'its board')} by ${esc(p.placements.board.by)}` : null].filter(Boolean).join(' · ');
+    const boardBtn = p.boardId && !p.placements.board ? `<button data-decide="board" data-id="${p.id}">To its board ▦${p.boardTitle ? ' ' + esc(p.boardTitle) : ''}</button>` : '';
+    const maskBorn = p.status === 'held' && p.wasPublic === false;
+    const actions = maskBorn
+      ? `<button data-decide="place" data-id="${p.id}">Place on the board</button><button data-decide="reject" data-id="${p.id}">Reject</button>`
+      : `${p.placements.plaza ? '' : `<button data-decide="plaza" data-id="${p.id}">To Plaza</button>`}${p.placements.commons ? '' : `<button data-decide="commons" data-id="${p.id}">To Commons</button>`}${boardBtn}${p.status === 'held' ? `<button data-decide="restore" data-id="${p.id}">Restore</button>` : ''}<button data-decide="reject" data-id="${p.id}">Reject</button>`;
+    div.innerHTML = `<span class="who">${esc(p.name)}</span> <span class="tag">${p.status.toUpperCase()}</span> <span class="meta">✶ standing ${tally(p.authorRep)}${placed ? ' · ' + placed : ''}${p.maskBorn ? ' · a mask post, never yet public' : ''}</span>` +
+      (p.text ? `<p class="words">${esc(p.text)}</p>` : '') + media + reps +
+      `<p class="marks">${mark('⚔ Blade', p.marks.blade)} · ${mark('🕯 Candle', p.marks.candle)} · ${mark('💀 Skull', p.marks.skull)}</p>` +
+      `<div class="acts">${actions}</div>`;
+    pe.appendChild(div);
+  }
+  const ae = $('apps'); ae.innerHTML = body.applications.length ? '' : '<p class="sub">No knocks.</p>';
+  for (const a of body.applications) {
+    const div = document.createElement('div'); div.className = 'case';
+    div.innerHTML = `<span class="who">${esc(a.name)}</span> <span class="tag">${a.status.toUpperCase()}</span> <span class="meta">✶ standing ${tally(a.authorRep)} (at knock: ${tally(a.repAtApply)})${a.decidedBy ? ` · decided by ${esc(a.decidedBy)}` : ''}</span>` +
+      `<p class="words"><i>${esc(a.question)}</i><br>${esc(a.answer)}</p>` +
+      (a.status === 'open' ? `<div class="acts"><button data-grant="${a.id}">Grant</button><button data-decline="${a.id}">Decline</button></div>` : '');
+    ae.appendChild(div);
+  }
+  const me2 = $('meet'); const meetReports = body.meetReports || [];
+  me2.innerHTML = meetReports.length ? '' : '<p class="sub">No matters from the room.</p>';
+  for (const r of meetReports) {
+    const div = document.createElement('div'); div.className = 'case';
+    div.innerHTML = `<span class="who">${esc(r.subjectName)}</span> <span class="tag">${r.status.toUpperCase()}</span> <span class="meta">reported by ${esc(r.reporterName)} · ${esc(r.reason)}${r.threadId ? ' · a thread' : ' · a mask'}${r.decidedBy ? ` · ruled by ${esc(r.decidedBy)}` : ''}</span>` +
+      (r.excerpt ? `<p class="words">${esc(r.excerpt)}</p>` : '') +
+      (r.status === 'open' ? `<div class="acts"><button data-meet-seal="${r.id}">Seal</button><button data-meet-clear="${r.id}">Clear</button></div>` : '');
+    me2.appendChild(div);
+  }
+  const ce = $('claims'); const claims = body.claims || [];
+  ce.innerHTML = claims.length ? '' : '<p class="sub">No claims minted. (A grant mints one when the bridge word is set on this house.)</p>';
+  for (const c of claims) {
+    const div = document.createElement('div'); div.className = 'case';
+    div.innerHTML = `<span class="who">${esc(c.mask)}</span> <span class="tag">${c.status.toUpperCase()}</span> <span class="meta">✶ standing ${tally(c.standing)} · granted by ${esc(c.by)} · minted ${esc(c.mintedAt)} · fades ${esc(c.expiresAt)}${c.revealed ? ' · shown to the troll' : ' · not yet shown'}</span>` +
+      (c.status === 'minted' ? `<div class="acts"><button data-claim-resolve="${c.id}">Mark redeemed (Core ledger shows it spent)</button><button data-claim-revoke="${c.id}">Take back</button></div>` : '');
+    ce.appendChild(div);
+  }
+  const bp = $('boardProps'); const props = body.boardProposals || [];
+  bp.innerHTML = props.length ? '' : '<p class="sub">No petitions for a board.</p>';
+  for (const p of props) {
+    const div = document.createElement('div'); div.className = 'case';
+    div.innerHTML = `<span class="who">${esc(p.name)}</span> <span class="tag">${p.status.toUpperCase()}</span> <span class="meta">✶ standing ${tally(p.authorRep)}${p.decidedBy ? ` · ruled by ${esc(p.decidedBy)}` : ''}</span>` +
+      `<p class="words">▦ ${esc(p.title)}${p.about ? `<br>${esc(p.about)}` : ''}</p>` +
+      (p.status === 'open' ? `<div class="acts"><button data-board-open="${p.id}">Open the board</button><button data-board-decline="${p.id}">Decline</button></div>` : '');
+    bp.appendChild(div);
+  }
+  const bl = $('boardsList'); const boards = body.boards || [];
+  bl.innerHTML = boards.length ? '' : '<p class="sub">No boards stand yet.</p>';
+  for (const b of boards) {
+    const div = document.createElement('div'); div.className = 'case';
+    div.innerHTML = `<span class="who">▦ ${esc(b.title)}</span> <span class="tag">${b.status.toUpperCase()}</span> <span class="meta">host ${esc(b.host)} (✶ standing ${tally(b.hostRep)}) · opened by ${esc(b.openedBy)} · clean streak ${b.streak} of ${b.streakGoal} · placed ${b.placed} · upheld removals ${b.removals} of ${b.removalsGoal}${b.liveAt ? ` · flew open ${esc(b.liveAt)}` : ''}${b.fallenAt ? ` · fell ${esc(b.fallenAt)} by ${esc(b.fallenBy)}` : ''}</span>` +
+      (b.about ? `<p class="words">${esc(b.about)}</p>` : '');
+    bl.appendChild(div);
+  }
+  const sq = $('shopQueue'); const shopListings = body.shopListings || [];
+  sq.innerHTML = shopListings.length ? '' : '<p class="sub">No listings wait. A troll\'s new or changed wares are born held until the Table places them.</p>';
+  for (const s of shopListings) {
+    const l = s.listing || {};
+    const div = document.createElement('div'); div.className = 'case';
+    const price = l.price_cents ? '$' + (l.price_cents / 100).toFixed(2) : 'given freely';
+    div.innerHTML = `<span class="who">${esc(s.mask)}</span> <span class="tag">HELD LISTING</span> <span class="meta">the shop “${esc(s.sign || '')}” · ${esc(l.kind || 'thing')} · ${price}</span>` +
+      `<p class="words">${esc(l.title || '')}${l.words ? `<br>${esc(l.words)}` : ''}</p>` +
+      `<div class="acts"><button data-shop-place="${esc(s.trollId)}|${esc(l.id)}">Place on the shelf</button><button data-shop-refuse="${esc(s.trollId)}|${esc(l.id)}">Refuse</button></div>`;
+    sq.appendChild(div);
+  }
+  const pq = $('pulseQueue'); const pulseAnnouncements = body.pulseAnnouncements || [];
+  pq.innerHTML = pulseAnnouncements.length ? '' : '<p class="sub">No announcements wait. A troll\'s word on the Pulse is born held until the Table places it.</p>';
+  for (const a of pulseAnnouncements) {
+    const div = document.createElement('div'); div.className = 'case';
+    div.innerHTML = `<span class="who">${esc(a.mask)}</span> <span class="tag">HELD ANNOUNCEMENT</span> <span class="meta">${a.listing_id ? 'speaks of a listing on their shelf' : 'a word from the shop'}</span>` +
+      `<p class="words">${esc(a.title || '')}${a.words ? `<br>${esc(a.words)}` : ''}</p>` +
+      `<div class="acts"><button data-pulse-place="${esc(a.id)}">Let it flow</button><button data-pulse-refuse="${esc(a.id)}">Refuse</button></div>`;
+    pq.appendChild(div);
+  }
+  const hq = $('heraldQueue'); const columns = body.columns || [];
+  hq.innerHTML = columns.length ? '' : '<p class="sub">No columns wait. A mask\'s piece for the Herald is born held until the Table places it; a piece held by reports waits here for restore.</p>';
+  for (const c of columns) {
+    const div = document.createElement('div'); div.className = 'case';
+    const paras = String(c.body || '').split(/\n+/).filter((p) => p.trim()).map((p) => `<p class="words">${esc(p)}</p>`).join('');
+    const reps = c.reportsCount ? `<p class="meta">Reports (${c.reportsCount}): ${c.reports.map((r) => esc(r.reason)).join(', ')}</p>` : '';
+    div.innerHTML = `<span class="who">${esc(c.name)}</span> <span class="tag">HELD COLUMN</span> <span class="meta">${esc(c.authorKind)}${c.by ? ' · seat ' + esc(c.by) : ''} · ${c.wasPublic ? 'stood in public, held by reports' : 'a mask piece, never yet public'}</span>` +
+      `<p class="words"><b>${esc(c.title)}</b></p>` + paras + reps +
+      `<p class="marks">${mark('⚔ Blade', c.marks.blade)} · ${mark('🕯 Candle', c.marks.candle)} · ${mark('💀 Skull', c.marks.skull)}</p>` +
+      `<div class="acts">${c.wasPublic ? `<button data-herald-restore="${esc(c.id)}">Restore</button>` : `<button data-herald-place="${esc(c.id)}">Place in the column</button>`}<button data-herald-reject="${esc(c.id)}">Reject</button></div>`;
+    hq.appendChild(div);
+  }
+  document.querySelectorAll('[data-herald-place]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/trolls/keeper/herald', { columnId: b.dataset.heraldPlace, action: 'place' }); load();
+  }));
+  document.querySelectorAll('[data-herald-restore]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/trolls/keeper/herald', { columnId: b.dataset.heraldRestore, action: 'restore' }); load();
+  }));
+  document.querySelectorAll('[data-herald-reject]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/trolls/keeper/herald', { columnId: b.dataset.heraldReject, action: 'reject' }); load();
+  }));
+  document.querySelectorAll('[data-shop-place]').forEach((b) => b.addEventListener('click', async () => {
+    const [trollId, listingId] = b.dataset.shopPlace.split('|');
+    await jpost('/api/v1/keepers/decide-shop', { trollId, listingId, action: 'place' }); load();
+  }));
+  document.querySelectorAll('[data-shop-refuse]').forEach((b) => b.addEventListener('click', async () => {
+    const [trollId, listingId] = b.dataset.shopRefuse.split('|');
+    await jpost('/api/v1/keepers/decide-shop', { trollId, listingId, action: 'refuse' }); load();
+  }));
+  document.querySelectorAll('[data-pulse-place]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide-pulse', { announcementId: b.dataset.pulsePlace, action: 'place' }); load();
+  }));
+  document.querySelectorAll('[data-pulse-refuse]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide-pulse', { announcementId: b.dataset.pulseRefuse, action: 'refuse' }); load();
+  }));
+  document.querySelectorAll('[data-board-open]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/boards/decide', { proposalId: b.dataset.boardOpen, action: 'open' }); load();
+  }));
+  document.querySelectorAll('[data-board-decline]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/boards/decide', { proposalId: b.dataset.boardDecline, action: 'decline' }); load();
+  }));
+  document.querySelectorAll('[data-decide]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide', { postId: b.dataset.id, action: b.dataset.decide }); load();
+  }));
+  document.querySelectorAll('[data-meet-seal]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide-meet', { reportId: b.dataset.meetSeal, action: 'seal' }); load();
+  }));
+  document.querySelectorAll('[data-meet-clear]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide-meet', { reportId: b.dataset.meetClear, action: 'clear' }); load();
+  }));
+  document.querySelectorAll('[data-claim-resolve]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/claims/resolve', { claimId: b.dataset.claimResolve }); load();
+  }));
+  document.querySelectorAll('[data-claim-revoke]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/claims/revoke', { claimId: b.dataset.claimRevoke }); load();
+  }));
+  document.querySelectorAll('[data-grant]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide-application', { applicationId: b.dataset.grant, action: 'grant' }); load();
+  }));
+  document.querySelectorAll('[data-decline]').forEach((b) => b.addEventListener('click', async () => {
+    await jpost('/api/v1/keepers/decide-application', { applicationId: b.dataset.decline, action: 'decline' }); load();
+  }));
+}
+$('authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await jpost('/api/v1/keepers/auth', { key: $('key').value });
+  const m = $('auth-msg');
+  if (r.status !== 200) { m.textContent = r.body.error || 'That did not work. Check what you typed and try again.'; m.className = 'msg err'; return; }
+  m.textContent = ''; load();
+});
+load();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+EN: { keepersTopPosts: "Posts", keepersTopKnocks: "Knocks", keepersTopMeet: "Meet", keepersTopBoards: "Boards", keepersTitle: "THE ROUND TABLE", keepersIntro: "This is the Table — the place where members review things that were reported or held back. Posts, applications, reports, shop listings and announcements wait here for a decision. Type the keeper key to enter. Every decision is written down next to the name of the person who made it. Things the Table approves become public; things it holds back stay hidden.", keepersKeyLabel: "Keeper key", keepersKeyPh: "Type the keeper key", keepersEnter: "Enter", keepersPostsHeading: "Posts — the board and the held", keepersKnocksHeading: "Knocks — applications", keepersMeetHeading: "Meet — reports before the Table", keepersClaimsHeading: "Claims — the Granted Bridge", keepersBoardsHeading: "Boards — petitions and the hosted", keepersShopHeading: "Shop listings — held at the gate", keepersPulseHeading: "Pulse — announcements waiting", keepersHeraldHeading: "Herald — columns waiting" },
+ES: { keepersTopPosts: "Textos", keepersTopKnocks: "Solicitudes", keepersTopMeet: "Encuentros", keepersTopBoards: "Tableros", keepersTitle: "LA MESA REDONDA", keepersIntro: "Esta es la Mesa: el lugar donde los miembros revisan lo que fue reportado o retenido. Los textos, las solicitudes, los informes, los artículos de la tienda y los anuncios esperan aquí una decisión. Escribe la clave del guardián para entrar. Cada decisión se escribe junto al nombre de quien la tomó. Lo que la Mesa aprueba se hace público; lo que retiene queda oculto.", keepersKeyLabel: "Clave del guardián", keepersKeyPh: "Escribe la clave del guardián", keepersEnter: "Entrar", keepersPostsHeading: "Textos — en el tablero y en espera", keepersKnocksHeading: "Llamadas — solicitudes", keepersMeetHeading: "Encuentros — informes ante la Mesa", keepersClaimsHeading: "Reclamos — el Puente Concedido", keepersBoardsHeading: "Tableros — peticiones y los alojados", keepersShopHeading: "Artículos de la tienda — retenidos en la puerta", keepersPulseHeading: "Pulse — anuncios en espera", keepersHeraldHeading: "Herald — columnas en espera" },
+FR: { keepersTopPosts: "Textes", keepersTopKnocks: "Demandes", keepersTopMeet: "Rencontres", keepersTopBoards: "Tableaux", keepersTitle: "LA TABLE RONDE", keepersIntro: "Ceci est la Table : l'endroit où les membres examinent ce qui a été signalé ou retenu. Les textes, les demandes, les rapports, les articles de la boutique et les annonces attendent ici une décision. Tape la clé du gardien pour entrer. Chaque décision est écrite à côté du nom de la personne qui l'a prise. Ce que la Table approuve devient public ; ce qu'elle retient reste caché.", keepersKeyLabel: "Clé du gardien", keepersKeyPh: "Tape la clé du gardien", keepersEnter: "Entrer", keepersPostsHeading: "Textes — au tableau et en attente", keepersKnocksHeading: "Demandes — les candidatures", keepersMeetHeading: "Rencontres — rapports devant la Table", keepersClaimsHeading: "Demandes — le Pont Accordé", keepersBoardsHeading: "Tableaux — demandes et les hébergés", keepersShopHeading: "Articles de la boutique — retenus à la porte", keepersPulseHeading: "Pulse — annonces en attente", keepersHeraldHeading: "Herald — chroniques en attente" },
+DE: { keepersTopPosts: "Beiträge", keepersTopKnocks: "Anträge", keepersTopMeet: "Treffen", keepersTopBoards: "Tafeln", keepersTitle: "DER RUNDE TISCH", keepersIntro: "Dies ist der Tisch: der Ort, an dem Mitglieder prüfen, was gemeldet oder zurückgehalten wurde. Beiträge, Anträge, Berichte, Ladenangebote und Ankündigungen warten hier auf eine Entscheidung. Gib den Hüterschlüssel ein, um einzutreten. Jede Entscheidung wird neben den Namen der Person geschrieben, die sie getroffen hat. Was der Tisch freigibt, wird öffentlich; was er zurückhält, bleibt verborgen.", keepersKeyLabel: "Schlüssel des Hüters", keepersKeyPh: "Gib den Hüterschlüssel ein", keepersEnter: "Betreten", keepersPostsHeading: "Beiträge — an der Tafel und wartend", keepersKnocksHeading: "Klopfen — Anträge", keepersMeetHeading: "Treffen — Berichte vor dem Runden Tisch", keepersClaimsHeading: "Ansprüche — die Gewährte Brücke", keepersBoardsHeading: "Tafeln — Bitten und die Beherbergten", keepersShopHeading: "Ladenangebote — am Tor wartend", keepersPulseHeading: "Pulse — Ankündigungen warten", keepersHeraldHeading: "Herald — Kolumnen warten" },
+PT: { keepersTopPosts: "Textos", keepersTopKnocks: "Pedidos", keepersTopMeet: "Encontros", keepersTopBoards: "Quadros", keepersTitle: "A MESA REDONDA", keepersIntro: "Esta é a Mesa: o lugar onde os membros reveem o que foi reportado ou retido. Os textos, os pedidos, os relatórios, os artigos da loja e os anúncios esperam aqui por uma decisão. Escreve a chave do guardião para entrar. Cada decisão é escrita ao lado do nome de quem a tomou. O que a Mesa aprova torna-se público; o que retém fica escondido.", keepersKeyLabel: "Chave do guardião", keepersKeyPh: "Escreve a chave do guardião", keepersEnter: "Entrar", keepersPostsHeading: "Textos — no quadro e em espera", keepersKnocksHeading: "Batidas — pedidos", keepersMeetHeading: "Encontros — relatórios perante a Mesa", keepersClaimsHeading: "Reivindicações — a Ponte Concedida", keepersBoardsHeading: "Quadros — petições e os hospedados", keepersShopHeading: "Artigos da loja — retidos no portão", keepersPulseHeading: "Pulse — anúncios à espera", keepersHeraldHeading: "Herald — colunas à espera" }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

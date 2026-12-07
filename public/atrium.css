@@ -1,0 +1,42 @@
+/* Atrium + kart page chrome. Shared by atrium.html and kart.html. */
+body.atrium,body.kart{background:#FAFAF7;color:#1D2521}
+.atrium-top,.kart-top{display:flex;align-items:center;gap:.7rem;padding:.55rem .9rem;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.atrium-brand .wordmark.small,.kart-brand .wordmark.small{font-size:1rem;margin:0}
+.atrium-where,.kart-where{flex:1;margin:0;color:var(--muted);font-size:.9rem;min-width:10rem}
+.atrium-top button,.kart-top button,.door-panel button,.npc-panel button,.menu-card button,.kart-ui button{background:#FFFFFF;border:1px solid var(--line-hi);border-radius:10px;color:var(--gold-hi);cursor:pointer;font:inherit;font-size:.9rem;padding:.45rem .9rem}
+.atrium-top button:hover,.door-panel button:hover,.npc-panel button:hover,.menu-card button:hover,.kart-ui button:hover{border-color:var(--gold)}
+.atrium-main,.kart-main{max-width:1000px;margin:0 auto;padding:.6rem .8rem 2rem}
+.atrium-intro,.kart-intro{color:var(--muted);line-height:1.55;margin:.45rem 0 .6rem;max-width:46rem}
+.atrium-wrap{position:relative}
+canvas#atrium,canvas#kart{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:14px;background:#FAFAF7;touch-action:none}
+.touch-ui{position:absolute;left:.6rem;right:.6rem;bottom:.6rem;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.stick{width:104px;height:104px;border:1px solid var(--line-hi);border-radius:50%;background:rgba(23,29,48,.55);pointer-events:auto;touch-action:none}
+.nub{width:44px;height:44px;border-radius:50%;background:rgba(94,43,151,.35);margin:30px auto}
+.act{width:76px;height:76px;border-radius:50%;pointer-events:auto}
+@media (hover:hover) and (pointer:fine){.touch-ui{display:none}}
+.kart-left,.kart-right{display:flex;gap:.5rem;pointer-events:auto}
+.kart-touch button{width:64px;height:64px;border-radius:50%;font:inherit}
+.kart-touch button:active{background:rgba(94,43,151,.35)}
+.door-panel,.npc-panel{border:1px solid var(--line-hi);border-radius:12px;background:#FFFFFF;padding:.8rem 1rem;margin-top:.6rem}
+.door-panel h2,.npc-panel h2{margin:.1rem 0 .3rem;font-size:1.1rem;color:var(--gold-hi)}
+.fictional{color:var(--muted);font-size:.82rem;font-style:italic}
+.menu-overlay{position:fixed;inset:0;background:rgba(10,13,24,.72);display:grid;place-items:center;z-index:40;padding:1rem}
+.menu-card{background:#FFFFFF;border:1px solid var(--line-hi);border-radius:14px;padding:1rem 1.2rem;max-width:26rem;width:100%;max-height:88vh;overflow:auto}
+.menu-card h2{margin:.1rem 0 .4rem;font-size:1.2rem;color:var(--gold-hi)}
+.menu-doors{display:grid;gap:.35rem;margin-bottom:.8rem}
+.menu-doors button{text-align:left}
+.menu-cloaks{display:flex;gap:.4rem;margin:.3rem 0 .6rem}
+.menu-cloaks button{width:2.4rem;height:2.4rem;border-radius:50%;border:2px solid transparent;padding:0}
+.menu-cloaks button[aria-pressed="true"]{border-color:var(--gold-hi)}
+.atrium-foot,.kart-foot{color:var(--muted);font-size:.9rem}
+.kart-hud{display:flex;gap:1rem;align-items:baseline;flex-wrap:wrap;margin:.4rem 0}
+.kart-hud .time{font:600 1.4rem var(--serif);color:var(--gold-hi)}
+.kart-hud .dim{color:var(--muted);font-size:.9rem}
+.kart-ui{display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap}
+.boost{height:.6rem;border:1px solid var(--line-hi);border-radius:99px;margin-top:.5rem;overflow:hidden}
+.boost i{display:block;height:100%;background:var(--gold)}
+.seatline{display:flex;gap:.4rem;flex-wrap:wrap;margin:.4rem 0}
+.seat{font-size:.8rem;border:1px solid var(--line);border-radius:99px;padding:.15rem .6rem;color:var(--muted)}
+.seat.on{border-color:var(--gold);color:var(--gold-hi)}
+@media (prefers-reduced-motion: reduce){.act,.nub{transition:none}}
+.brand-bfly{width:30px;height:30px;flex:none;vertical-align:-8px;margin-right:.45rem}

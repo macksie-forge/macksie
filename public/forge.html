@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE FORGE · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--serif:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:760px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.hero{text-align:left}
+.epigraph{color:var(--dim);text-align:left;line-height:1.6;max-width:56ch;margin:10px auto 0}
+.sigil{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;color:var(--gold);margin-right:.45em}
+.tablet{margin-top:44px}
+.article{padding:30px 0 6px;text-align:left}
+.article + .article{border-top:1px solid #D8DED9}
+.article h2{font-size:.95rem;font-weight:500;letter-spacing:.14em;color:var(--gold);text-transform:uppercase;margin:0 0 6px}
+.article .body{margin:14px auto 8px;max-width:58ch;line-height:1.7;color:var(--dim)}
+.article a{color:var(--gold2);text-decoration:none;}
+.article a:hover{color:var(--ink);border-color:var(--ink)}
+.tiles{display:flex;flex-wrap:wrap;gap:14px;justify-content:flex-start;margin-top:22px}
+.tile{display:inline-flex;align-items:center;justify-content:flex-start;gap:.4em;min-width:66px;height:66px;padding:0 14px;border:1px solid #D8DED9;background:var(--surface);font-size:1.7rem;color:var(--gold2);text-decoration:none;font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif}
+.tile.lit{border-color:var(--gold);}
+a.tile:hover{border-color:var(--gold2)}
+a.tile:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.tile.mirror{font-size:3.1rem;min-width:112px;height:112px}
+.tile.dim{opacity:.48;color:var(--dim)}
+.tile .phase{font-size:1.05rem;color:var(--gold);}
+.work{list-style:none;margin-top:10px}
+.work li{padding:13px 0;line-height:1.65;color:var(--dim)}
+.work li + li{border-top:1px solid var(--line)}
+.work strong{color:var(--ink);font-weight:600;display:block;font-size:1rem}
+.getin{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.getin a{display:inline-block;padding:10px 20px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;font-size:.95rem}
+.getin a:hover{border-color:var(--gold2);color:var(--gold2)}
+.charter-link{text-align:left;margin-top:28px;font-size:2.1rem}
+.charter-link a{color:var(--gold2);text-decoration:none}
+.charter-link a:hover{color:var(--ink)}
+.colophon{text-align:left;margin-top:38px;padding-top:30px;border-top:1px solid #D8DED9}
+.colophon p{line-height:1.7;color:var(--dim)}
+.seal{width:64px;height:64px;margin:0 auto 18px;display:grid;place-items:center;border-radius:47% 53% 51% 49%/52% 46% 54% 48%;background:rgba(0,0,0,0);color:#f3d9c8;font-size:1.45rem;transform:rotate(-8deg);font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;box-shadow:0 8px 20px rgba(0,0,0,.5), inset 0 2px 5px rgba(255,200,170,.35), inset 0 -3px 7px rgba(0,0,0,.4)}
+nav{margin-top:44px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap;align-items:baseline}
+nav a{color:var(--ink);text-decoration:none;;font-size:.82rem;letter-spacing:.14em}
+nav a:hover{color:var(--gold2)}
+nav .here{color:var(--gold2);font-size:.82rem;letter-spacing:.14em}
+footer{margin-top:40px;text-align:left}
+.foot-brand{font-size:.76rem;letter-spacing:.34em;color:var(--dim)}
+
+h1 .grad{background:#5E2B97;-webkit-background-clip:text;background-clip:text;color:transparent}
+.bfly{width:38px;height:38px;vertical-align:-.16em;margin-right:.14em;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.article{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 20px 14px;margin-top:18px}
+.article + .article{border-top:1px solid var(--line)}
+
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none} *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+
+<p class="k" data-i18n="forgeKicker">Macksie · Code home and app store</p>
+    <section class="hero">
+      <h1 aria-label="THE FORGE"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span data-i18n="forgeTitle">The Forge</span></h1>
+      <p class="epigraph" data-i18n="forgeIntro">The Forge is Macksie's code home and app store: this page shows software that is finished and work that is still being made. The GitHub repository linked below holds Macksie's foundation documents — the charter and design documents — which anyone can read there; Macksie's code itself is not published there yet.</p>
+    <p class="sub" style="margin-top:20px"><a href="/wall" style="color:var(--gold2);font-weight:600">▦ <span data-i18n="forgeWallLink">The Wall — the public shelf of kits stands here</span></a></p>
+</section>
+    <div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+    <div class="tablet">
+      <section class="article">
+        <h2 aria-label="The foundation documents on GitHub"><span class="sigil" aria-hidden="true">⧉</span><span data-i18n="forgeCodeHome">The foundation documents on GitHub</span></h2>
+        <p class="body" data-i18n="forgeCodeWords">The GitHub repository at the big link below holds Macksie's foundation documents — the charter and the design documents — and anyone can read them there. Macksie's code itself is not published there yet. The Forge itself is Macksie's own code home, still being built: when it is ready, members will publish their own software here through the Kit Wall, and Macksie will take no cut from it — $0, forever.</p>
+        <div class="tiles">
+          <a class="tile mirror" href="https://github.com/macksie-forge/macksie" aria-label="github.com/macksie-forge/macksie">⧉<span style="font-family:var(--serif);font-size:.8rem;letter-spacing:.03em;line-height:1.3">github.com/macksie-forge/macksie</span></a>
+        </div>
+      </section>
+
+      <section class="article">
+        <h2 aria-label="Finished recently"><span class="sigil" aria-hidden="true">⚒</span><span data-i18n="forgeDone">Finished recently</span></h2>
+        <p class="body" data-i18n="forgeDoneNote">Work that was finished and checked on December 1, 2026. Each item says in plain words what it is.</p>
+        <ul class="work">
+          <li><strong data-i18n="forgeDone1Name">This website, redesigned</strong><span data-i18n="forgeDone1Words">The whole site was redesigned (the Midnight Garden) and rewritten in plain words, so every page says what it is and what you can do there. You are looking at the new site now.</span></li>
+          <li><strong data-i18n="forgeDone2Name">The Library grew to 85 free works</strong><span data-i18n="forgeDone2Words">The Library now holds 85 books, recordings, and films that are free for anyone. Each one's licence was read at its source before it was shelved.</span></li>
+          <li><strong data-i18n="forgeDone3Name">Portraits in the Museum</strong><span data-i18n="forgeDone3Words">The Museum can show a generated portrait beside the real photograph of a thing. The portrait is labelled 'Generated portrait', so nobody mistakes it for the photograph.</span></li>
+          <li><strong data-i18n="forgeDone4Name">Every business in Florida has a page</strong><span data-i18n="forgeDone4Words">The Commons directory lists 1,453,755 businesses in Florida — 2,590 in Crestview alone. Each business has its own page, and a comment thread that opens when the first comment is written.</span></li>
+          <li><strong data-i18n="forgeDone5Name">The desktop app became a launcher</strong><span data-i18n="forgeDone5Words">The Macksie desktop app can now open every app already installed on the computer, and it signs you in with a key kept on the device, instead of asking for your password every time.</span></li>
+          <li><strong data-i18n="forgeDone6Name">Talk messages can vanish</strong><span data-i18n="forgeDone6Words">In Talk, a message can be set to disappear after an hour, a day, or a week, and the live system now does it. When the time ends, the message and its recording are deleted.</span></li>
+          <li><strong data-i18n="forgeDone7Name">A backup was restored, as a proof</strong><span data-i18n="forgeDone7Words">A test member's sealed backup was restored onto a fresh Core and came back exactly as it left. A wrong recovery code, and a copy with one byte changed, were both refused.</span></li>
+          <li><strong data-i18n="forgeDone8Name">Email inside the app</strong><span data-i18n="forgeDone8Words">Email works inside the Macksie apps now. You can read letters that came in, see letters you sent, write back, and keep drafts.</span></li>
+          <li><strong data-i18n="forgeDone9Name">A Talk screen for the desktop app</strong><span data-i18n="forgeDone9Words">The desktop app has a Talk screen now. You can read and send messages and voice notes there, and set a message to vanish with the fuse picker — an hour, a day, or a week.</span></li>
+        </ul>
+      </section>
+
+      <section class="article">
+        <h2 aria-label="Being worked on now"><span class="sigil" aria-hidden="true">◔</span><span data-i18n="forgeBench">Being worked on now</span></h2>
+        <p class="body" data-i18n="forgeBenchNote">Work that has started but is not finished. Nothing in this section is ready to use yet.</p>
+        <ul class="work">
+          <li><strong data-i18n="forgeBench1Name">The Kit Wall</strong><span data-i18n="forgeBench1Words">The part of the Forge where members publish their own software is still being built. Members cannot publish here yet.</span></li>
+        </ul>
+      </section>
+
+      <section class="article">
+        <h2 aria-label="How to get in"><span data-i18n="forgeGetIn">How to get in</span></h2>
+        <p class="body" data-i18n="forgeGetInWords">Two roads in are open today: play the door game, or sign the Scroll to ask for an invitation. Winning the game does not hand out an app download yet — the game page says so itself.</p>
+        <p class="getin"><a href="/game.html" data-i18n="forgeGameLink">Play the door game</a><a href="/enter.html" data-i18n="forgeScrollLink">Sign the Scroll</a></p>
+        <p class="body" data-i18n="forgeCharterWords">The Charter is the set of rules Macksie runs by:</p>
+        <p class="charter-link"><a href="/charter.html" aria-label="The Charter">☥ <span style="font-size:1rem;letter-spacing:.08em" data-i18n="forgeNavCharter">The Charter</span></a></p>
+      </section>
+
+      <div class="colophon">
+        <div class="seal" aria-hidden="true">⚒</div>
+        <p>⚒ <span data-i18n="forgeTitle">The Forge</span> · ✶ Macksie</p>
+      </div>
+    </div>
+  <p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+  <nav><a href="/" aria-label="THE TABLET"><span class="sigil">✶</span><span data-i18n="forgeNavHome">Home</span></a>
+      <a href="/game.html" aria-label="THE GATE"><span class="sigil">△</span><span data-i18n="forgeNavGame">Door Game</span></a>
+      <a href="/enter.html" aria-label="THE SCROLL"><span class="sigil">✎</span><span data-i18n="forgeNavScroll">The Scroll</span></a>
+      <a href="/charter.html" aria-label="THE CHARTER"><span class="sigil">☥</span><span data-i18n="forgeNavCharter">The Charter</span></a>
+      <a href="/plaza" aria-label="THE PLAZA"><span class="sigil">⬡</span>Plaza</a>
+      <a href="/commons" aria-label="THE COMMONS"><span class="sigil">◉</span>Commons</a>
+      <a href="/ivy" aria-label="THE IVY"><span class="sigil">❧</span>The Ivy</a>
+      <a href="/harp" aria-label="THE HARP"><span class="sigil">♫</span>The Harp</a>
+      <span class="here" aria-label="THE FORGE">⚒ <span data-i18n="forgeTitle">The Forge</span></span></nav>
+
+  <footer>
+    <span class="foot-brand">MACKSIE · ∞</span>
+  </footer>
+</main>
+
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: {
+    donateLink: "Donate — support Macksie",
+    donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.",
+    forgeWallLink: "The Wall — the public shelf of kits stands here",
+    forgeKicker: "Macksie · Code home and app store",
+    forgeTitle: "The Forge",
+    forgeIntro: "The Forge is Macksie's code home and app store: this page shows software that is finished and work that is still being made. The GitHub repository linked below holds Macksie's foundation documents — the charter and design documents — which anyone can read there; Macksie's code itself is not published there yet.",
+    forgeCodeHome: "The foundation documents on GitHub",
+    forgeCodeWords: "The GitHub repository at the big link below holds Macksie's foundation documents — the charter and the design documents — and anyone can read them there. Macksie's code itself is not published there yet. The Forge itself is Macksie's own code home, still being built: when it is ready, members will publish their own software here through the Kit Wall, and Macksie will take no cut from it — $0, forever.",
+    forgeDone: "Finished recently",
+    forgeDoneNote: "Work that was finished and checked on December 1, 2026. Each item says in plain words what it is.",
+    forgeDone1Name: "This website, redesigned",
+    forgeDone1Words: "The whole site was redesigned (the Midnight Garden) and rewritten in plain words, so every page says what it is and what you can do there. You are looking at the new site now.",
+    forgeDone2Name: "The Library grew to 85 free works",
+    forgeDone2Words: "The Library now holds 85 books, recordings, and films that are free for anyone. Each one's licence was read at its source before it was shelved.",
+    forgeDone3Name: "Portraits in the Museum",
+    forgeDone3Words: "The Museum can show a generated portrait beside the real photograph of a thing. The portrait is labelled 'Generated portrait', so nobody mistakes it for the photograph.",
+    forgeDone4Name: "Every business in Florida has a page",
+    forgeDone4Words: "The Commons directory lists 1,453,755 businesses in Florida — 2,590 in Crestview alone. Each business has its own page, and a comment thread that opens when the first comment is written.",
+    forgeDone5Name: "The desktop app became a launcher",
+    forgeDone5Words: "The Macksie desktop app can now open every app already installed on the computer, and it signs you in with a key kept on the device, instead of asking for your password every time.",
+    forgeDone6Name: "Talk messages can vanish",
+    forgeDone6Words: "In Talk, a message can be set to disappear after an hour, a day, or a week, and the live system now does it. When the time ends, the message and its recording are deleted.",
+    forgeDone7Name: "A backup was restored, as a proof",
+    forgeDone7Words: "A test member's sealed backup was restored onto a fresh Core and came back exactly as it left. A wrong recovery code, and a copy with one byte changed, were both refused.",
+    forgeDone8Name: "Email inside the app",
+    forgeDone8Words: "Email works inside the Macksie apps now. You can read letters that came in, see letters you sent, write back, and keep drafts.",
+    forgeDone9Name: "A Talk screen for the desktop app",
+    forgeDone9Words: "The desktop app has a Talk screen now. You can read and send messages and voice notes there, and set a message to vanish with the fuse picker — an hour, a day, or a week.",
+    forgeBench: "Being worked on now",
+    forgeBenchNote: "Work that has started but is not finished. Nothing in this section is ready to use yet.",
+    forgeBench1Name: "The Kit Wall",
+    forgeBench1Words: "The part of the Forge where members publish their own software is still being built. Members cannot publish here yet.",
+    forgeGetIn: "How to get in",
+    forgeGetInWords: "Two roads in are open today: play the door game, or sign the Scroll to ask for an invitation. Winning the game does not hand out an app download yet — the game page says so itself.",
+    forgeGameLink: "Play the door game",
+    forgeScrollLink: "Sign the Scroll",
+    forgeCharterWords: "The Charter is the set of rules Macksie runs by:",
+    forgeNavHome: "Home",
+    forgeNavGame: "Door Game",
+    forgeNavScroll: "The Scroll",
+    forgeNavCharter: "The Charter"
+  },
+  ES: {
+    donateLink: "Donar — apoya a Macksie",
+    donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero.",
+    forgeWallLink: "El Muro — el estante público de kits está aquí",
+    forgeKicker: "Macksie · Hogar del código y tienda de aplicaciones",
+    forgeTitle: "La Fragua",
+    forgeIntro: "La Fragua es el hogar del código de Macksie y su tienda de aplicaciones: esta página muestra el software terminado y el trabajo que aún se está haciendo. El repositorio de GitHub enlazado abajo guarda los documentos fundacionales de Macksie — la carta y los documentos de diseño — que cualquiera puede leer allí; el código de Macksie en sí aún no está publicado allí.",
+    forgeCodeHome: "Los documentos fundadores en GitHub",
+    forgeCodeWords: "El repositorio de GitHub del enlace grande de abajo guarda los documentos fundacionales de Macksie — la carta y los documentos de diseño — y cualquiera puede leerlos allí. El código de Macksie en sí aún no está publicado allí. La Fragua en sí es el hogar propio del código de Macksie, aún en construcción: cuando esté lista, los miembros publicarán aquí su propio software a través del Muro de Kits, y Macksie no se quedará con nada — $0, para siempre.",
+    forgeDone: "Terminado hace poco",
+    forgeDoneNote: "Trabajo terminado y comprobado el 1 de diciembre de 2026. Cada punto dice en palabras sencillas qué es.",
+    forgeDone1Name: "Este sitio web, rediseñado",
+    forgeDone1Words: "Todo el sitio fue rediseñado (el Jardín de Medianoche) y reescrito en palabras sencillas, para que cada página diga qué es y qué puedes hacer en ella. Estás viendo el sitio nuevo ahora.",
+    forgeDone2Name: "La Biblioteca creció a 85 obras gratuitas",
+    forgeDone2Words: "La Biblioteca tiene ahora 85 libros, grabaciones y películas gratuitos para cualquiera. La licencia de cada uno se leyó en su fuente antes de colocarlo en el estante.",
+    forgeDone3Name: "Retratos en el Museo",
+    forgeDone3Words: "El Museo puede mostrar un retrato generado junto a la fotografía real de una cosa. El retrato lleva la etiqueta «Retrato generado», para que nadie lo confunda con la fotografía.",
+    forgeDone4Name: "Cada negocio de Florida tiene una página",
+    forgeDone4Words: "El directorio de los Comunes enumera 1.453.755 negocios en Florida — 2.590 solo en Crestview. Cada negocio tiene su propia página y un hilo de comentarios que se abre cuando se escribe el primer comentario.",
+    forgeDone5Name: "La aplicación de escritorio se volvió un lanzador",
+    forgeDone5Words: "La aplicación de escritorio de Macksie ahora puede abrir todas las aplicaciones ya instaladas en el ordenador, y te inicia sesión con una clave guardada en el dispositivo, en vez de pedir tu contraseña cada vez.",
+    forgeDone6Name: "Los mensajes de Talk pueden desaparecer",
+    forgeDone6Words: "En Talk, un mensaje puede desaparecer después de una hora, un día o una semana, y el sistema en vivo ahora lo hace. Cuando el tiempo termina, el mensaje y su grabación se borran.",
+    forgeDone7Name: "Una copia de seguridad fue restaurada, como prueba",
+    forgeDone7Words: "La copia sellada de un miembro de prueba se restauró en un Core nuevo y volvió exactamente como salió. Un código de recuperación incorrecto, y una copia con un solo byte cambiado, fueron rechazados.",
+    forgeDone8Name: "El correo dentro de la aplicación",
+    forgeDone8Words: "El correo ya funciona dentro de las aplicaciones de Macksie. Puedes leer las cartas que llegaron, ver las cartas que enviaste, responder y guardar borradores.",
+    forgeDone9Name: "Una pantalla de Talk para la aplicación de escritorio",
+    forgeDone9Words: "La aplicación de escritorio ya tiene una pantalla de Talk. Allí puedes leer y enviar mensajes y notas de voz, y hacer que un mensaje desaparezca con el selector de tiempo — una hora, un día o una semana.",
+    forgeBench: "En trabajo ahora",
+    forgeBenchNote: "Trabajo que ha empezado pero no está terminado. Nada de esta sección está listo para usar todavía.",
+    forgeBench1Name: "El Muro de Kits",
+    forgeBench1Words: "La parte de la Fragua donde los miembros publican su propio software aún se está construyendo. Los miembros aún no pueden publicar aquí.",
+    forgeGetIn: "Cómo entrar",
+    forgeGetInWords: "Hoy hay dos caminos abiertos: jugar al juego de la puerta, o firmar el Pergamino para pedir una invitación. Ganar el juego aún no entrega la descarga de la aplicación — la propia página del juego lo dice.",
+    forgeGameLink: "Jugar al juego de la puerta",
+    forgeScrollLink: "Firmar el Pergamino",
+    forgeCharterWords: "La Carta es el conjunto de reglas por las que se rige Macksie:",
+    forgeNavHome: "Inicio",
+    forgeNavGame: "Juego de la puerta",
+    forgeNavScroll: "El Pergamino",
+    forgeNavCharter: "La Carta"
+  },
+  FR: {
+    donateLink: "Donner — soutenir Macksie",
+    donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé.",
+    forgeWallLink: "Le Mur — l'étagère publique des kits est ici",
+    forgeKicker: "Macksie · Maison du code et boutique d'applications",
+    forgeTitle: "La Forge",
+    forgeIntro: "La Forge est la maison du code de Macksie et sa boutique d'applications : cette page montre les logiciels terminés et le travail encore en cours. Le dépôt GitHub lié ci-dessous contient les documents fondateurs de Macksie — la charte et les documents de conception — que tout le monde peut lire là-bas ; le code de Macksie lui-même n'y est pas encore publié.",
+    forgeCodeHome: "Les documents fondateurs sur GitHub",
+    forgeCodeWords: "Le dépôt GitHub du grand lien ci-dessous contient les documents fondateurs de Macksie — la charte et les documents de conception — et tout le monde peut les lire là-bas. Le code de Macksie lui-même n'y est pas encore publié. La Forge elle-même est la propre maison du code de Macksie, encore en construction : quand elle sera prête, les membres y publieront leurs propres logiciels par le Mur de Kits, et Macksie n'en prendra rien — 0 $, pour toujours.",
+    forgeDone: "Terminé récemment",
+    forgeDoneNote: "Travail terminé et vérifié le 1er décembre 2026. Chaque point dit en mots simples ce que c'est.",
+    forgeDone1Name: "Ce site web, refait",
+    forgeDone1Words: "Tout le site a été refait (le Jardin de Minuit) et réécrit en mots simples, pour que chaque page dise ce qu'elle est et ce qu'on peut y faire. Vous regardez le nouveau site en ce moment.",
+    forgeDone2Name: "La Bibliothèque a grandi à 85 œuvres gratuites",
+    forgeDone2Words: "La Bibliothèque compte maintenant 85 livres, enregistrements et films gratuits pour tout le monde. La licence de chacun a été lue à sa source avant sa mise en rayon.",
+    forgeDone3Name: "Des portraits au Musée",
+    forgeDone3Words: "Le Musée peut montrer un portrait généré à côté de la vraie photographie d'une chose. Le portrait porte l'étiquette « Portrait généré », pour que personne ne le prenne pour la photographie.",
+    forgeDone4Name: "Chaque commerce de Floride a une page",
+    forgeDone4Words: "L'annuaire des Communs liste 1 453 755 commerces en Floride — 2 590 à Crestview seulement. Chaque commerce a sa propre page, et un fil de commentaires qui s'ouvre quand le premier commentaire est écrit.",
+    forgeDone5Name: "L'application de bureau est devenue un lanceur",
+    forgeDone5Words: "L'application de bureau de Macksie peut maintenant ouvrir toutes les applications déjà installées sur l'ordinateur, et elle vous connecte avec une clé gardée sur l'appareil, au lieu de demander votre mot de passe à chaque fois.",
+    forgeDone6Name: "Les messages de Talk peuvent disparaître",
+    forgeDone6Words: "Dans Talk, un message peut disparaître après une heure, un jour ou une semaine, et le système en direct le fait maintenant. Quand le délai finit, le message et son enregistrement sont supprimés.",
+    forgeDone7Name: "Une sauvegarde restaurée, comme preuve",
+    forgeDone7Words: "La sauvegarde scellée d'un membre de test a été restaurée sur un Core neuf et est revenue exactement comme elle était partie. Un mauvais code de récupération, et une copie avec un seul octet changé, ont tous deux été refusés.",
+    forgeDone8Name: "Le courrier dans l’application",
+    forgeDone8Words: "Le courrier fonctionne maintenant dans les applications Macksie. Vous pouvez lire les lettres reçues, voir les lettres envoyées, répondre et garder des brouillons.",
+    forgeDone9Name: "Un écran Talk pour l’application de bureau",
+    forgeDone9Words: "L’application de bureau a maintenant un écran Talk. Vous pouvez y lire et envoyer des messages et des notes vocales, et faire disparaître un message avec le choix du délai — une heure, un jour ou une semaine.",
+    forgeBench: "En cours de fabrication",
+    forgeBenchNote: "Travail commencé mais pas terminé. Rien dans cette partie n'est encore prêt à l'emploi.",
+    forgeBench1Name: "Le Mur de Kits",
+    forgeBench1Words: "La partie de la Forge où les membres publient leurs propres logiciels est encore en construction. Les membres ne peuvent pas encore publier ici.",
+    forgeGetIn: "Comment entrer",
+    forgeGetInWords: "Deux routes sont ouvertes aujourd'hui : jouer au jeu de la porte, ou signer le Parchemin pour demander une invitation. Gagner le jeu ne donne pas encore le téléchargement de l'application — la page du jeu le dit elle-même.",
+    forgeGameLink: "Jouer au jeu de la porte",
+    forgeScrollLink: "Signer le Parchemin",
+    forgeCharterWords: "La Charte est l'ensemble des règles que suit Macksie :",
+    forgeNavHome: "Accueil",
+    forgeNavGame: "Jeu de la porte",
+    forgeNavScroll: "Le Parchemin",
+    forgeNavCharter: "La Charte"
+  },
+  DE: {
+    donateLink: "Spenden — Macksie unterstützen",
+    donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird.",
+    forgeWallLink: "Die Wand — das öffentliche Regal der Kits steht hier",
+    forgeKicker: "Macksie · Code-Zuhause und App-Laden",
+    forgeTitle: "Die Schmiede",
+    forgeIntro: "Die Schmiede ist Macksies Code-Zuhause und App-Laden: Diese Seite zeigt fertige Software und Arbeit, die noch gemacht wird. Das unten verlinkte GitHub-Repository enthält Macksies Gründungsdokumente — die Charta und die Entwurfsdokumente — die jeder dort lesen kann; Macksies Code selbst ist dort noch nicht veröffentlicht.",
+    forgeCodeHome: "Die Gründungsdokumente auf GitHub",
+    forgeCodeWords: "Das GitHub-Repository hinter dem großen Link unten enthält Macksies Gründungsdokumente — die Charta und die Entwurfsdokumente — und jeder kann sie dort lesen. Macksies Code selbst ist dort noch nicht veröffentlicht. Die Schmiede selbst ist Macksies eigenes Code-Zuhause und wird noch gebaut: Wenn sie fertig ist, veröffentlichen Mitglieder hier ihre eigene Software über die Kit-Wand, und Macksie nimmt nichts davon — 0 $, für immer.",
+    forgeDone: "Vor Kurzem fertig",
+    forgeDoneNote: "Arbeit, die am 1. Dezember 2026 fertig und geprüft wurde. Jeder Punkt sagt in einfachen Worten, was er ist.",
+    forgeDone1Name: "Diese Website, neu gestaltet",
+    forgeDone1Words: "Die ganze Website wurde neu gestaltet (der Mitternachtsgarten) und in einfachen Worten neu geschrieben, damit jede Seite sagt, was sie ist und was man dort tun kann. Sie sehen die neue Website gerade.",
+    forgeDone2Name: "Die Bibliothek wuchs auf 85 freie Werke",
+    forgeDone2Words: "Die Bibliothek hält jetzt 85 Bücher, Aufnahmen und Filme, die für jeden frei sind. Die Lizenz jedes Werks wurde an seiner Quelle gelesen, bevor es ins Regal kam.",
+    forgeDone3Name: "Porträts im Museum",
+    forgeDone3Words: "Das Museum kann ein erzeugtes Porträt neben dem echten Foto einer Sache zeigen. Das Porträt trägt die Aufschrift „Generiertes Porträt“, damit niemand es für das Foto hält.",
+    forgeDone4Name: "Jedes Geschäft in Florida hat eine Seite",
+    forgeDone4Words: "Das Verzeichnis der Commons listet 1.453.755 Geschäfte in Florida — 2.590 allein in Crestview. Jedes Geschäft hat seine eigene Seite und einen Kommentarstrang, der sich öffnet, wenn der erste Kommentar geschrieben wird.",
+    forgeDone5Name: "Die Desktop-App wurde ein Launcher",
+    forgeDone5Words: "Die Macksie-Desktop-App kann jetzt jede App öffnen, die schon auf dem Computer installiert ist, und sie meldet Sie mit einem Schlüssel an, der auf dem Gerät liegt, statt jedes Mal nach Ihrem Passwort zu fragen.",
+    forgeDone6Name: "Talk-Nachrichten können verschwinden",
+    forgeDone6Words: "In Talk kann eine Nachricht nach einer Stunde, einem Tag oder einer Woche verschwinden, und das laufende System tut das jetzt. Wenn die Zeit endet, werden die Nachricht und ihre Aufnahme gelöscht.",
+    forgeDone7Name: "Eine Sicherung wurde wiederhergestellt, als Beweis",
+    forgeDone7Words: "Die versiegelte Sicherung eines Testmitglieds wurde auf einem frischen Core wiederhergestellt und kam genau so zurück, wie sie gegangen war. Ein falscher Wiederherstellungscode und eine Kopie mit einem geänderten Byte wurden beide abgelehnt.",
+    forgeDone8Name: "E-Mail in der App",
+    forgeDone8Words: "E-Mail funktioniert jetzt in den Macksie-Apps. Sie können eingegangene Briefe lesen, gesendete Briefe sehen, antworten und Entwürfe behalten.",
+    forgeDone9Name: "Ein Talk-Bildschirm für die Desktop-App",
+    forgeDone9Words: "Die Desktop-App hat jetzt einen Talk-Bildschirm. Dort können Sie Nachrichten und Sprachnotizen lesen und senden und eine Nachricht mit der Zeitwahl verschwinden lassen — eine Stunde, ein Tag oder eine Woche.",
+    forgeBench: "Gerade in Arbeit",
+    forgeBenchNote: "Arbeit, die begonnen hat, aber nicht fertig ist. Nichts in diesem Teil ist schon gebrauchsfertig.",
+    forgeBench1Name: "Die Kit-Wand",
+    forgeBench1Words: "Der Teil der Schmiede, in dem Mitglieder ihre eigene Software veröffentlichen, wird noch gebaut. Mitglieder können hier noch nicht veröffentlichen.",
+    forgeGetIn: "Wie man hineinkommt",
+    forgeGetInWords: "Zwei Wege hinein sind heute offen: das Türspiel spielen oder die Schriftrolle unterschreiben und um eine Einladung bitten. Das Spiel zu gewinnen gibt noch keinen App-Download her — die Spielseite sagt es selbst.",
+    forgeGameLink: "Das Türspiel spielen",
+    forgeScrollLink: "Die Schriftrolle unterschreiben",
+    forgeCharterWords: "Die Charta ist der Satz von Regeln, nach denen Macksie läuft:",
+    forgeNavHome: "Start",
+    forgeNavGame: "Türspiel",
+    forgeNavScroll: "Die Schriftrolle",
+    forgeNavCharter: "Die Charta"
+  },
+  PT: {
+    donateLink: "Doar — apoiar a Macksie",
+    donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado.",
+    forgeWallLink: "A Parede — a prateleira pública de kits está aqui",
+    forgeKicker: "Macksie · Casa do código e loja de aplicativos",
+    forgeTitle: "A Forja",
+    forgeIntro: "A Forja é a casa do código da Macksie e a sua loja de aplicativos: esta página mostra o software pronto e o trabalho que ainda está a ser feito. O repositório do GitHub ligado abaixo guarda os documentos fundadores da Macksie — a carta e os documentos de desenho — que qualquer pessoa pode ler lá; o código da Macksie em si ainda não está publicado lá.",
+    forgeCodeHome: "Os documentos fundadores no GitHub",
+    forgeCodeWords: "O repositório do GitHub da ligação grande abaixo guarda os documentos fundadores da Macksie — a carta e os documentos de desenho — e qualquer pessoa pode lê-los lá. O código da Macksie em si ainda não está publicado lá. A própria Forja é a casa própria do código da Macksie, ainda em construção: quando estiver pronta, os membros publicarão aqui o seu próprio software através da Parede de Kits, e a Macksie não ficará com nada — $0, para sempre.",
+    forgeDone: "Terminado há pouco",
+    forgeDoneNote: "Trabalho terminado e verificado em 1 de dezembro de 2026. Cada item diz em palavras simples o que é.",
+    forgeDone1Name: "Este site, redesenhado",
+    forgeDone1Words: "Todo o site foi redesenhado (o Jardim da Meia-Noite) e reescrito em palavras simples, para que cada página diga o que é e o que pode fazer nela. Está a ver o site novo agora.",
+    forgeDone2Name: "A Biblioteca cresceu para 85 obras gratuitas",
+    forgeDone2Words: "A Biblioteca tem agora 85 livros, gravações e filmes gratuitos para qualquer pessoa. A licença de cada um foi lida na sua fonte antes de ir para a prateleira.",
+    forgeDone3Name: "Retratos no Museu",
+    forgeDone3Words: "O Museu pode mostrar um retrato gerado ao lado da fotografia real de uma coisa. O retrato leva a etiqueta «Retrato gerado», para que ninguém o confunda com a fotografia.",
+    forgeDone4Name: "Cada negócio da Flórida tem uma página",
+    forgeDone4Words: "O diretório dos Comuns lista 1.453.755 negócios na Flórida — 2.590 só em Crestview. Cada negócio tem a sua própria página e um fio de comentários que se abre quando o primeiro comentário é escrito.",
+    forgeDone5Name: "O aplicativo de computador virou um lançador",
+    forgeDone5Words: "O aplicativo de computador da Macksie agora pode abrir todos os aplicativos já instalados no computador, e inicia a sua sessão com uma chave guardada no aparelho, em vez de pedir a sua senha todas as vezes.",
+    forgeDone6Name: "As mensagens do Talk podem desaparecer",
+    forgeDone6Words: "No Talk, uma mensagem pode desaparecer depois de uma hora, um dia ou uma semana, e o sistema ao vivo agora faz isso. Quando o tempo termina, a mensagem e a sua gravação são apagadas.",
+    forgeDone7Name: "Uma cópia de segurança foi restaurada, como prova",
+    forgeDone7Words: "A cópia selada de um membro de teste foi restaurada num Core novo e voltou exatamente como saiu. Um código de recuperação errado, e uma cópia com um único byte alterado, foram ambos recusados.",
+    forgeDone8Name: "O e-mail dentro do aplicativo",
+    forgeDone8Words: "O e-mail já funciona dentro dos aplicativos da Macksie. Pode ler as cartas que chegaram, ver as cartas que enviou, responder e guardar rascunhos.",
+    forgeDone9Name: "Um ecrã do Talk para o aplicativo de computador",
+    forgeDone9Words: "O aplicativo de computador já tem um ecrã do Talk. Nele pode ler e enviar mensagens e notas de voz, e fazer uma mensagem desaparecer com o seletor de tempo — uma hora, um dia ou uma semana.",
+    forgeBench: "A ser feito agora",
+    forgeBenchNote: "Trabalho que começou, mas não está pronto. Nada nesta parte está pronto para usar ainda.",
+    forgeBench1Name: "A Parede de Kits",
+    forgeBench1Words: "A parte da Forja onde os membros publicam o seu próprio software ainda está a ser construída. Os membros ainda não podem publicar aqui.",
+    forgeGetIn: "Como entrar",
+    forgeGetInWords: "Dois caminhos estão abertos hoje: jogar o jogo da porta, ou assinar o Pergaminho para pedir um convite. Ganhar o jogo ainda não entrega a transferência do aplicativo — a própria página do jogo o diz.",
+    forgeGameLink: "Jogar o jogo da porta",
+    forgeScrollLink: "Assinar o Pergaminho",
+    forgeCharterWords: "A Carta é o conjunto de regras pelas quais a Macksie se rege:",
+    forgeNavHome: "Início",
+    forgeNavGame: "Jogo da porta",
+    forgeNavScroll: "O Pergaminho",
+    forgeNavCharter: "A Carta"
+  }
+};
+</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

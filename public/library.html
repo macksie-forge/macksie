@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE LIBRARY · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.keeper{text-align:left;font-size:1.3rem;color:var(--gold);margin:.1em 0 .4em}
+.sub{line-height:1.65}
+.kind{font-size:1.05rem;color:var(--gold);text-align:left;letter-spacing:.5em;margin:34px 0 2px}
+.post{padding:16px 0;margin-top:8px}
+.who{font-size:1.02rem;letter-spacing:.03em;line-height:1.45}
+.who a{color:var(--ink);text-decoration:none;}
+.who a:hover{color:var(--gold2)}
+.by{color:var(--dim);font-size:.88rem;margin-top:3px;line-height:1.55}
+.lic{margin-top:7px;font-size:.85rem;line-height:1.6;color:var(--dim)}
+.lic .lab{color:var(--gold);font-size:.68rem;letter-spacing:.26em;margin-right:8px;text-transform:uppercase}
+.lic .name{color:var(--gold2)}
+.note{font-size:.8rem;line-height:1.6;margin-top:3px;font-style:italic}
+.road{color:var(--dim);text-align:left;line-height:1.6;margin-top:26px}
+.road a,nav a{color:var(--ink);text-decoration:none;}
+.road a:hover,nav a:hover{color:var(--gold2)}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{font-size:.82rem;letter-spacing:.14em}
+.msg{color:var(--dim);text-align:left;line-height:1.6;margin-top:30px}
+
+.bfly{width:38px;height:38px;vertical-align:-8px;margin:0 .18em}
+.post{padding:16px 18px}
+.shelf-note{color:var(--dim);line-height:1.65;max-width:56ch;margin-top:2px}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:30px 0 4px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<main>
+<p class="k" data-i18n="libraryKicker">The Library · Macksie</p>
+<h1 aria-label="The Library"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg> <span data-i18n="libraryTitle">The Library</span></h1>
+<p class="sub" data-i18n="libraryText">The Library holds books, music, and films that are free for everyone. You can read, listen, and watch here. No account is needed.</p>
+<p class="keeper" aria-label="The Knight's shelf">♞ <span data-i18n="libraryShelf">The Knight's shelf</span></p>
+<p class="shelf-note" data-i18n="libraryShelfNote">This is knight's own shelf — knight is the member who started Macksie. Every work here is free because it is in the public domain or freely licensed.</p>
+
+<div id="shelf"><p class="msg">¶ Loading…</p></div>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+
+<p class="road"><a href="/museum" aria-label="The Museum">⬡ <span data-i18n="libraryMuseum">The Museum</span></a></p>
+<p class="road"><a href="/harp" aria-label="The Harp">♫ Harp</a></p>
+<p class="road"><a href="/ivy" aria-label="The Ivy">❧ Ivy</a></p>
+<p class="road"><a href="/podcast" aria-label="The Podcast Room">◎ Podcast Room</a></p>
+
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+<nav><a href="/harp" aria-label="The Harp">♫ Harp</a><a href="/ivy" aria-label="The Ivy">❧ Ivy</a><a href="/podcast" aria-label="The Podcast Room">◎ Podcast Room</a><a href="/troll" aria-label="The Troll Gate">ᚦ Troll Gate</a><a href="/meet" aria-label="Meet">♡ Meet</a><a href="/" aria-label="The First Tablet">✶ Home</a></nav>
+</main>
+<script>
+'use strict';
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+/* The shelf's three kinds, in the house's own signs: ¶ the written
+   word, ♫ the heard, ❧ the seen. The works themselves keep their
+   titles, authors, and license lines — content keeps its speech. */
+const KINDS = [ ['book', '¶ Books'], ['audio', '♫ Audio'], ['film', '❧ Films'] ];
+const say = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+fetch('/api/v1/library').then((r) => r.json()).then((body) => {
+  const shelf = body.shelf || [];
+  const el = document.getElementById('shelf');
+  if (!shelf.length) { el.innerHTML = '<p class="msg">¶ <span data-i18n="libraryEmpty">' + esc(say('libraryEmpty', 'Nothing stands on the shelf yet.')) + '</span></p>'; return; }
+  el.innerHTML = '';
+  for (const [kind, sign] of KINDS) {
+    const works = shelf.filter((w) => w.kind === kind);
+    if (!works.length) continue;
+    const head = document.createElement('p'); head.className = 'kind'; head.textContent = sign;
+    el.appendChild(head);
+    for (const w of works) {
+      const div = document.createElement('div'); div.className = 'post';
+      div.innerHTML =
+        `<p class="who"><a href="${esc(w.source)}" rel="noopener">${esc(w.title)}</a></p>` +
+        `<p class="by">${esc(w.author)} · ${esc(w.year)}</p>` +
+        `<p class="lic"><span class="lab">⚖ License</span><span class="name">${esc(w.license)}</span> · ${esc(w.sourceName)}</p>` +
+        `<p class="note">${esc(w.licenseNote)}</p>` +
+        `<p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> ${esc(w.sourceName)}. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p>`;
+      el.appendChild(div);
+    }
+  }
+}).catch(() => {
+  // Same law as the Harp (guest-check flag 2, settled 2026-11-30): a
+  // failed read says so in plain words instead of leaving "¶ Loading…"
+  // standing forever.
+  document.getElementById('shelf').innerHTML = '<p class="msg">¶ <span data-i18n="libraryUnreadable">' + esc(say('libraryUnreadable', 'The shelf could not be read. Please try again in a little while.')) + '</span></p>';
+});
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+EN: { tipFreeFrom: "Free, from", tipWords: "If it made your day, tip the house in Bitcoin", donateLink: "Donate — support Macksie", donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.", libraryKicker: "The Library · Macksie", libraryTitle: "The Library", libraryText: "The Library holds books, music, and films that are free for everyone. You can read, listen, and watch here. No account is needed.", libraryShelf: "The Knight's shelf", libraryShelfNote: "This is knight's own shelf — knight is the member who started Macksie. Every work here is free because it is in the public domain or freely licensed.", libraryEmpty: "Nothing stands on the shelf yet.", libraryUnreadable: "The shelf could not be read. Please try again in a little while.", libraryMuseum: "The Museum" },
+ES: { tipFreeFrom: "Gratis, de", tipWords: "Si te alegró el día, deja una propina a la casa en Bitcoin", donateLink: "Donar — apoya a Macksie", donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero.", libraryKicker: "La Biblioteca · Macksie", libraryTitle: "La Biblioteca", libraryText: "La Biblioteca guarda libros, m\u00fasica y pel\u00edculas que son gratis para todos. Puedes leer, escuchar y mirar aqu\u00ed. No necesitas una cuenta.", libraryShelf: "El estante del Caballero", libraryShelfNote: "Este es el estante propio del Caballero. Cada obra aqu\u00ed es gratis porque es de dominio p\u00fablico o tiene una licencia libre.", libraryEmpty: "Nada est\u00e1 en el estante todav\u00eda.", libraryUnreadable: "No se pudo leer el estante. Int\u00e9ntalo de nuevo dentro de un rato.", libraryMuseum: "El Museo" },
+FR: { tipFreeFrom: "Gratuit, de", tipWords: "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin", donateLink: "Donner — soutenir Macksie", donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé.", libraryKicker: "La Bibliothèque · Macksie", libraryTitle: "La Biblioth\u00e8que", libraryText: "La Biblioth\u00e8que garde des livres, de la musique et des films gratuits pour tout le monde. Vous pouvez lire, \u00e9couter et regarder ici. Aucun compte n'est n\u00e9cessaire.", libraryShelf: "L'\u00e9tag\u00e8re du Chevalier", libraryShelfNote: "C'est l'\u00e9tag\u00e8re propre du Chevalier. Chaque \u0153uvre ici est gratuite parce qu'elle est dans le domaine public ou sous licence libre.", libraryEmpty: "Rien n'est encore sur l'\u00e9tag\u00e8re.", libraryUnreadable: "L'\u00e9tag\u00e8re n'a pas pu \u00eatre lue. R\u00e9essayez dans un petit moment.", libraryMuseum: "Le Mus\u00e9e" },
+DE: { tipFreeFrom: "Frei, von", tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin", donateLink: "Spenden — Macksie unterstützen", donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird.", libraryKicker: "Die Bibliothek · Macksie", libraryTitle: "Die Bibliothek", libraryText: "Die Bibliothek bewahrt B\u00fccher, Musik und Filme, die f\u00fcr alle frei sind. Du kannst hier lesen, h\u00f6ren und schauen. Kein Konto ist n\u00f6tig.", libraryShelf: "Das Regal des Ritters", libraryShelfNote: "Dies ist das eigene Regal des Ritters. Jedes Werk hier ist frei, weil es gemeinfrei ist oder frei lizenziert wurde.", libraryEmpty: "Noch steht nichts im Regal.", libraryUnreadable: "Das Regal konnte nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.", libraryMuseum: "Das Museum" },
+PT: { tipFreeFrom: "Grátis, de", tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin", donateLink: "Doar — apoiar a Macksie", donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado.", libraryKicker: "A Biblioteca · Macksie", libraryTitle: "A Biblioteca", libraryText: "A Biblioteca guarda livros, m\u00fasica e filmes que s\u00e3o gratuitos para todos. Podes ler, ouvir e ver aqui. N\u00e3o \u00e9 preciso uma conta.", libraryShelf: "A estante do Cavaleiro", libraryShelfNote: "Esta \u00e9 a estante pr\u00f3pria do Cavaleiro. Cada obra aqui \u00e9 gratuita porque est\u00e1 no dom\u00ednio p\u00fablico ou tem uma licen\u00e7a livre.", libraryEmpty: "Nada est\u00e1 na estante ainda.", libraryUnreadable: "A estante n\u00e3o p\u00f4de ser lida. Tenta de novo daqui a um pouco.", libraryMuseum: "O Museu" }
+};</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

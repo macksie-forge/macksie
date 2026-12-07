@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE HARP · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65}
+.post{padding:16px 0;margin-top:8px}
+.post.playing{border-top-color:var(--gold)}
+.who{font-size:.95rem;letter-spacing:.06em}
+.badge{font-size:.7rem;letter-spacing:.24em;margin-left:10px}
+.when{color:var(--dim);font-size:.75rem;margin-left:10px;letter-spacing:.08em}
+.words{line-height:1.6;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.marks{color:var(--dim);font-size:.85rem;margin-top:6px}
+.playbtn{font:inherit;cursor:pointer;margin:8px 0}
+.playbtn:hover{background:rgba(94,43,151,.12)}
+.tips{margin-top:8px;font-size:.9rem;line-height:1.7;color:var(--dim)}
+.tips .lab{color:var(--gold);font-size:.68rem;letter-spacing:.26em;margin-right:8px}
+.tips a{color:var(--gold2);text-decoration:none;}
+.tips code{word-break:break-all;color:var(--ink);font-size:.82rem}
+#heart{width:100%;margin:26px 0 4px}
+#heart[hidden],.heartrow[hidden]{display:none}
+.heartrow{display:flex;gap:10px;justify-content:flex-start;margin-top:10px}
+.heartrow button{background:none;border:1px solid #D8DED9;color:var(--dim);font:inherit;font-size:.75rem;letter-spacing:.02em;padding:7px 14px;cursor:pointer;text-transform:uppercase}
+.heartrow button:hover{color:var(--gold2)}
+.now{color:var(--gold2);text-align:left;font-size:.9rem;letter-spacing:.08em;min-height:1.4em;margin-top:12px}
+.road{color:var(--dim);text-align:left;line-height:1.6;margin-top:26px}
+.road a,nav a{color:var(--ink);text-decoration:none;}
+.road a:hover,nav a:hover{color:var(--gold2)}
+nav{margin-top:40px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{font-size:.82rem;letter-spacing:.14em}
+.msg{color:var(--dim);text-align:left;line-height:1.6;margin-top:30px}
+
+h1 .grad{background:#5E2B97;-webkit-background-clip:text;background-clip:text;color:transparent}
+.bfly{width:38px;height:38px;vertical-align:-.16em;margin-right:.14em;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:26px 0 6px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+.post{padding:16px 18px}
+.heartrow button{border-color:var(--line);border-radius:999px}
+.tracks{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:26px}
+.tracks h2{font-family:system-ui,sans-serif;font-size:1.35rem;color:var(--ink);margin-bottom:8px}
+.tracks .intro{color:var(--dim);line-height:1.65;max-width:60ch}
+.trackgrid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:18px}
+@media(min-width:560px){.trackgrid{grid-template-columns:1fr 1fr}}
+.work{padding:14px 16px}
+.work h3{font-family:system-ui,sans-serif;font-weight:600;font-size:1.02rem;line-height:1.35;margin-bottom:6px}
+.work .meta{color:var(--dim);font-size:.86rem;line-height:1.55}
+.work .srclink{color:var(--gold2);font-size:.84rem;margin-left:10px}
+.members-head{margin-top:36px}
+.members-head h2{font-family:system-ui,sans-serif;font-size:1.2rem;color:var(--ink);margin-bottom:6px}
+
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none} *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:36px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="harpKicker">The Harp · Macksie</p>
+<h1 aria-label="The Harp"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg> The Harp</h1>
+<p class="sub" data-i18n="harpSub">The Harp is the music room. You can listen to music here, and from here you can also step into the Podcast Room for spoken shows.</p>
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+
+<audio id="heart" controls preload="none" hidden></audio>
+<p class="now" id="now"></p>
+<div class="heartrow" id="heartrow" hidden><button id="prev" type="button" aria-label="Last">◀ <span data-i18n="harpLast">Last</span></button><button id="next" type="button" aria-label="Next">▶ <span data-i18n="harpNext">Next</span></button></div>
+
+<section class="tracks" aria-label="Music from the Library">
+<h2 data-i18n="harpLibraryTitle">Music from the Library</h2>
+<p class="intro" data-i18n="harpLibraryIntro">These recordings are free for everyone — public domain or CC0, from the Library shelf. Press Play and the music plays here, in this room.</p>
+<div class="trackgrid">
+<article class="work"><h3>Symphony No. 9 — II. Molto vivace</h3><p class="meta">Ludwig van Beethoven — a CC0 rendering by Drummyfish<br>Source: Wikimedia Commons · Licence: CC0 1.0</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/8/86/Sym_9_Second_Movement.ogg" data-title="Symphony No. 9 — II. Molto vivace" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Sym_9_Second_Movement.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Ballade No. 1 in G minor, Op. 23</h3><p class="meta">Frédéric Chopin — performed by Donald Betts (Musopen)<br>Source: Wikimedia Commons · Licence: Public domain</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/3/33/Frederic_Chopin_-_ballade_no._1_in_g_minor%2C_op._23.ogg" data-title="Ballade No. 1 in G minor, Op. 23" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_ballade_no._1_in_g_minor,_op._23.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Nocturne in F minor, Op. 55 No. 1</h3><p class="meta">Frédéric Chopin — performed by Luke Faulkner<br>Source: Wikimedia Commons · Licence: CC0 1.0</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Chopin_-_Nocturne-op-55-no-1.ogg" data-title="Nocturne in F minor, Op. 55 No. 1" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne-op-55-no-1.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Prelude and Fugue No. 1 in C major, BWV 846 (Well-Tempered Clavier)</h3><p class="meta">Johann Sebastian Bach — Musopen recording<br>Source: Wikimedia Commons · Licence: CC0 1.0</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/a/ac/JS_Bach_-_Well_Tempered_Clavier_-_Prelude_in_Fugue_No.1_in_C_major.ogg" data-title="Prelude and Fugue No. 1 in C major, BWV 846 (Well-Tempered Clavier)" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:JS_Bach_-_Well_Tempered_Clavier_-_Prelude_in_Fugue_No.1_in_C_major.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Goldberg Variations — Aria</h3><p class="meta">Johann Sebastian Bach — performed by Shelley Katz (Musopen)<br>Source: Wikimedia Commons · Licence: CC0 1.0</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/a/af/Bach%2C_Goldberg_Variations%2C_Aria_%28Musopen_version%29.ogg" data-title="Goldberg Variations — Aria" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Bach,_Goldberg_Variations,_Aria_(Musopen_version).ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Italian Concerto, BWV 971 — 1st movement</h3><p class="meta">Johann Sebastian Bach — performed by Radek Materka<br>Source: Wikimedia Commons · Licence: CC0 1.0</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/a/a8/J._S._Bach_-_Italian_Concerto%2C_BWV._971_-_1._Without_tempo_indication.ogg" data-title="Italian Concerto, BWV 971 — 1st movement" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:J._S._Bach_-_Italian_Concerto,_BWV._971_-_1._Without_tempo_indication.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Piano Sonata No. 16 in C major, K. 545 &#x27;Sonata facile&#x27; — I. Allegro</h3><p class="meta">Wolfgang Amadeus Mozart — performed by Robin Alciatore (Musopen)<br>Source: Wikimedia Commons · Licence: Public domain</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/3/38/Wolfgang_Amadeus_Mozart_-_sonata_no._16_in_c_major%2C_k.545_%27sonata_facile%27_-_i._allegro.ogg" data-title="Piano Sonata No. 16 in C major, K. 545 &#x27;Sonata facile&#x27; — I. Allegro" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Wolfgang_Amadeus_Mozart_-_sonata_no._16_in_c_major,_k.545_&#x27;sonata_facile&#x27;_-_i._allegro.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Symphony No. 40 in G minor, K. 550 — I. Molto allegro</h3><p class="meta">Wolfgang Amadeus Mozart — Musopen Symphony<br>Source: Wikimedia Commons · Licence: Public domain</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/a/a8/Mozart_-_Symphony_No._40_in_G_minor%2C_K550_-_I._Molto_allegro_%28Musopen_Symphony%29.flac" data-title="Symphony No. 40 in G minor, K. 550 — I. Molto allegro" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Piano Sonata No. 14 &#x27;Moonlight&#x27;, Op. 27 No. 2 — I. Adagio sostenuto</h3><p class="meta">Ludwig van Beethoven — performed by Paul Pitman for Musopen<br>Source: Wikimedia Commons · Licence: Public domain</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/4/48/Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg" data-title="Piano Sonata No. 14 &#x27;Moonlight&#x27;, Op. 27 No. 2 — I. Adagio sostenuto" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_&#x27;moonlight&#x27;,_op._27_no._2_-_i._adagio_sostenuto.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Piano Sonata No. 8 &#x27;Pathétique&#x27;, Op. 13 — III. Rondo: Allegro</h3><p class="meta">Ludwig van Beethoven — performed by Paul Pitman<br>Source: Wikimedia Commons · Licence: CC0 1.0</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/8/87/Beethoven%2C_Sonata_No._8_in_C_Minor_Pathetique%2C_Op._13_-_III._Rondo_-_Allegro.ogg" data-title="Piano Sonata No. 8 &#x27;Pathétique&#x27;, Op. 13 — III. Rondo: Allegro" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Beethoven,_Sonata_No._8_in_C_Minor_Pathetique,_Op._13_-_III._Rondo_-_Allegro.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Wanderer Fantasy in C major, Op. 15 (D. 760) — I. Allegro con fuoco</h3><p class="meta">Franz Schubert — performed by Daniel Blanch (Musopen)<br>Source: Wikimedia Commons · Licence: Public domain</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/4/41/Franz_Schubert_-_fantasy_in_c_major_op.15_d.760_%27wanderer%27_-_i._allegro_con_fuoco.ogg" data-title="Wanderer Fantasy in C major, Op. 15 (D. 760) — I. Allegro con fuoco" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Franz_Schubert_-_fantasy_in_c_major_op.15_d.760_&#x27;wanderer&#x27;_-_i._allegro_con_fuoco.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="work"><h3>Children&#x27;s Corner, L. 113</h3><p class="meta">Claude Debussy — rendering by Pracchia-78<br>Source: Wikimedia Commons · Licence: Public domain</p><button class="playbtn libplay" type="button" data-src="https://upload.wikimedia.org/wikipedia/commons/6/67/Claude_Debussy_-_Children%27s_Corner.ogg" data-title="Children&#x27;s Corner, L. 113" aria-label="Play this track">▶ Play</button><a class="srclink" href="https://commons.wikimedia.org/wiki/File:Claude_Debussy_-_Children%27s_Corner.ogg" target="_blank" rel="noopener">Source page</a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> Wikimedia Commons. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+</div>
+<p class="intro" style="margin-top:16px">Every recording above also stands on the <a href="/library" style="color:var(--gold2)">Library</a> shelf, with its licence checked at its source. The player at the top of this page plays them.</p>
+</section>
+<div class="members-head"><h2>Music placed by members</h2><p class="sub">Music members place here appears below.</p></div>
+<div id="songs"><p class="msg">♫ <span data-i18n="harpLoading">Loading…</span></p></div>
+<p class="road"><a href="/troll" aria-label="The Troll Gate">ᚦ <span data-i18n="harpTrollGate">Troll Gate</span></a></p>
+<p class="road"><a href="/podcast" aria-label="The Podcast Room">◎ <span data-i18n="harpPodcastRoom">Podcast Room</span></a></p>
+
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+<nav><a href="/ivy" aria-label="The Ivy">❧ Ivy</a><a href="/podcast" aria-label="The Podcast Room">◎ <span data-i18n="harpPodcastRoom">Podcast Room</span></a><a href="/troll" aria-label="The Troll Gate">ᚦ <span data-i18n="harpTrollGate">Troll Gate</span></a><a href="/meet" aria-label="Meet">♡ <span data-i18n="harpMeet">Meet</span></a><a href="/library" aria-label="The Library">¶ <span data-i18n="doorLibrary">Library</span></a><a href="/" aria-label="The First Tablet">✶ <span data-i18n="harpHome">Home</span></a></nav>
+</main>
+<script>
+'use strict';
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const say = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+const heart = document.getElementById('heart');
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+const mark = (g, n) => tally(n) ? g + ' ' + tally(n) : g;
+let queue = [];   // the page's order — the visitor's queue, nothing smarter
+let at = -1;
+function tipLines(p) {
+  const t = p.tips || {};
+  let h = '';
+  if (t.lightning) h += `<div><span class="lab">⚡ Lightning</span><a href="lightning:${esc(t.lightning)}">${esc(t.lightning)}</a></div>`;
+  if (t.bolt12) h += `<div><span class="lab">⚡↻ Bolt12</span><code>${esc(t.bolt12)}</code></div>`;
+  if (t.onchain) h += `<div><span class="lab">⛓ On-chain</span><code>${esc(t.onchain)}</code></div>`;
+  return h ? `<div class="tips">${h}</div>` : '';
+}
+function play(i) {
+  if (i < 0 || i >= queue.length) return;
+  at = i;
+  const p = queue[i];
+  heart.src = p.media.url;
+  heart.hidden = false;
+  heart.play().catch(() => {});
+  document.getElementById('now').textContent = `♫ ${p.name}`;
+  document.querySelectorAll('.post').forEach((el, j) => el.classList.toggle('playing', j === i));
+}
+heart.addEventListener('ended', () => { if (at + 1 < queue.length) play(at + 1); });
+document.getElementById('next').addEventListener('click', () => play(Math.min(at + 1, queue.length - 1)));
+document.getElementById('prev').addEventListener('click', () => play(Math.max(at - 1, 0)));
+document.querySelectorAll('.libplay').forEach((b) => b.addEventListener('click', () => {
+  heart.src = b.dataset.src;
+  heart.hidden = false;
+  heart.play().catch(() => {});
+  document.getElementById('now').textContent = '♫ ' + b.dataset.title;
+}));
+fetch('/api/v1/trolls/harp').then((r) => r.json()).then((body) => {
+  queue = body.posts || [];
+  const el = document.getElementById('songs');
+  if (!queue.length) {
+    // Honest empty: no songs are placed yet, so say so in plain words
+    // and leave the player hidden — a sourceless player wears the
+    // browser's "unable to play media" face, an error costume on an
+    // honest empty. The Table places; this road invents nothing.
+    // (Guest-check flag 2, verdicted 2026-11-30.)
+    el.innerHTML = '<p class="msg">♫ <span data-i18n="harpEmpty">' + esc(say('harpEmpty', 'No songs are placed here yet.')) + '</span></p>';
+    return;
+  }
+  document.getElementById('heartrow').hidden = false;
+  el.innerHTML = '';
+  queue.forEach((p, i) => {
+    const div = document.createElement('div'); div.className = 'post';
+    div.innerHTML = `<span class="who">${esc(p.name)}</span>` +
+      (p.promoted ? '<span class="badge">ᛟ Promoted</span>' : '') + (p.granted ? '<span class="badge">⚜ Granted</span>' : '') +
+      `<span class="when">✶ Reputation${tally(p.authorRep) ? ' ' + tally(p.authorRep) : ''}</span>` +
+      (p.text ? `<p class="words">${esc(p.text)}</p>` : '') +
+      `<button class="playbtn" type="button" aria-label="Play this track">▶ Play</button>` +
+      tipLines(p) +
+      `<p class="marks">${mark('⚔ Blade', p.marks.blade)} · ${mark('🕯 Candle', p.marks.candle)} · ${mark('💀 Skull', p.marks.skull)}</p>`;
+    div.querySelector('.playbtn').addEventListener('click', () => play(i));
+    el.appendChild(div);
+  });
+}).catch(() => {
+  // A failed read is not an empty shelf and not a stuck spinner:
+  // say plainly that the songs could not be read.
+  const el = document.getElementById('songs');
+  el.innerHTML = '<p class="msg">♫ <span data-i18n="harpUnreadable">' + esc(say('harpUnreadable', 'The songs could not be read. Please try again in a little while.')) + '</span></p>';
+});
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  EN: {
+    tipFreeFrom: "Free, from",
+    tipWords: "If it made your day, tip the house in Bitcoin",
+    donateLink: "Donate — support Macksie",
+    donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.",
+    harpKicker: "The Harp · Macksie",
+    harpSub: "The Harp is the music room. You can listen to music here, and from here you can also step into the Podcast Room for spoken shows.",
+    harpLast: "Last", harpNext: "Next", harpLoading: "Loading…",
+    harpEmpty: "No songs are placed here yet.",
+    harpUnreadable: "The songs could not be read. Please try again in a little while.",
+    harpLibraryTitle: "Music from the Library", harpLibraryIntro: "These recordings are free for everyone — public domain or CC0, from the Library shelf. Press Play and the music plays here, in this room.",
+    harpTrollGate: "Troll Gate", harpPodcastRoom: "Podcast Room",
+    harpMeet: "Meet", harpHome: "Home"
+  },
+  ES: {
+    tipFreeFrom: "Gratis, de",
+    tipWords: "Si te alegró el día, deja una propina a la casa en Bitcoin",
+    donateLink: "Donar — apoya a Macksie",
+    donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero.",
+    harpKicker: "The Harp · Macksie",
+    harpSub: "The Harp es la sala de música. Puedes escuchar música aquí y desde aquí también puedes entrar en la sala de podcasts para escuchar programas hablados.",
+    harpLast: "Anterior", harpNext: "Siguiente", harpLoading: "Cargando…",
+    harpEmpty: "Todavía no hay canciones colocadas aquí.",
+    harpUnreadable: "No se pudieron leer las canciones. Inténtalo de nuevo dentro de un rato.",
+    harpLibraryTitle: "Música de la Biblioteca", harpLibraryIntro: "Estas grabaciones son gratuitas para todos — de dominio público o CC0, del estante de la Biblioteca. Pulsa Reproducir y la música suena aquí, en esta sala.",
+    harpTrollGate: "Puerta del Trol", harpPodcastRoom: "Sala de podcasts",
+    harpMeet: "Conocer", harpHome: "Inicio"
+  },
+  FR: {
+    tipFreeFrom: "Gratuit, de",
+    tipWords: "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin",
+    donateLink: "Donner — soutenir Macksie",
+    donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé.",
+    harpKicker: "The Harp · Macksie",
+    harpSub: "The Harp est la salle de musique. Vous pouvez écouter de la musique ici et, d'ici, entrer aussi dans la salle des podcasts pour les émissions parlées.",
+    harpLast: "Précédent", harpNext: "Suivant", harpLoading: "Chargement…",
+    harpEmpty: "Aucune chanson n'est encore placée ici.",
+    harpUnreadable: "Les chansons n'ont pas pu être lues. Réessayez dans un petit moment.",
+    harpLibraryTitle: "Musique de la Bibliothèque", harpLibraryIntro: "Ces enregistrements sont gratuits pour tous — domaine public ou CC0, du rayon de la Bibliothèque. Appuyez sur Lecture et la musique joue ici, dans cette salle.",
+    harpTrollGate: "Porte du Troll", harpPodcastRoom: "Salle des podcasts",
+    harpMeet: "Rencontrer", harpHome: "Accueil"
+  },
+  DE: {
+    tipFreeFrom: "Frei, von",
+    tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin",
+    donateLink: "Spenden — Macksie unterstützen",
+    donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird.",
+    harpKicker: "The Harp · Macksie",
+    harpSub: "The Harp ist der Musikraum. Du kannst hier Musik hören und von hier auch in den Podcast-Raum gehen, um gesprochene Sendungen zu hören.",
+    harpLast: "Zurück", harpNext: "Weiter", harpLoading: "Laden…",
+    harpEmpty: "Hier sind noch keine Lieder abgelegt.",
+    harpUnreadable: "Die Lieder konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
+    harpLibraryTitle: "Musik aus der Bibliothek", harpLibraryIntro: "Diese Aufnahmen sind für alle frei — gemeinfrei oder CC0, aus dem Regal der Bibliothek. Drücke auf Abspielen, und die Musik spielt hier, in diesem Raum.",
+    harpTrollGate: "Trolltor", harpPodcastRoom: "Podcast-Raum",
+    harpMeet: "Treffen", harpHome: "Start"
+  },
+  PT: {
+    tipFreeFrom: "Grátis, de",
+    tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin",
+    donateLink: "Doar — apoiar a Macksie",
+    donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado.",
+    harpKicker: "The Harp · Macksie",
+    harpSub: "The Harp é a sala de música. Podes ouvir música aqui e daqui também podes entrar na sala de podcasts para ouvir programas falados.",
+    harpLast: "Anterior", harpNext: "Seguinte", harpLoading: "A carregar…",
+    harpEmpty: "Ainda não há canções colocadas aqui.",
+    harpUnreadable: "Não foi possível ler as canções. Tenta de novo daqui a pouco.",
+    harpLibraryTitle: "Música da Biblioteca", harpLibraryIntro: "Estas gravações são gratuitas para todos — domínio público ou CC0, da prateleira da Biblioteca. Carrega em Reproduzir e a música toca aqui, nesta sala.",
+    harpTrollGate: "Portão do Troll", harpPodcastRoom: "Sala de podcasts",
+    harpMeet: "Conhecer", harpHome: "Início"
+  }
+};</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

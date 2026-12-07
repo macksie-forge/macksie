@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE DOOR GAME · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:880px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+.title-row{display:flex;align-items:center;gap:14px;margin:.25em 0 .15em}
+.bfly{flex:none;pointer-events:none}
+h1{text-align:left}
+.sub{line-height:1.65}
+.panel{padding:22px 24px;margin-top:26px}
+.panel h2{font-family:system-ui,sans-serif;font-weight:600;font-size:1.35rem;margin-bottom:12px}
+ol.steps{margin:0 0 0 1.3em;color:var(--dim);line-height:1.7}
+ol.steps li{margin:7px 0}
+ol.steps li::marker{color:var(--gold);font-weight:700}
+.gamebar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:10px 12px 10px 22px;margin-top:30px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.gamebar .bar-title{font-family:system-ui,sans-serif;font-weight:600;font-size:1.05rem}
+.btn{display:inline-block;text-decoration:none}
+.btn-primary{background:#5E2B97;color:#FFFFFF}
+.btn:hover{filter:brightness(1.08)}
+iframe.game{width:100%;height:82vh;min-height:560px;border:1px solid var(--line);border-radius:18px;background:#03070a;display:block;margin-top:14px}
+.bfly-rule{display:flex;align-items:center;gap:14px;margin:30px 0 0}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;border-top:1px solid var(--line)}
+.below{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.meta{font-size:.9rem;line-height:1.55}
+.gamecard{padding:16px 18px;margin:14px 0}
+.gamecard h3{font-family:system-ui,sans-serif;font-weight:600;font-size:1.15rem;margin-bottom:6px}
+.gamecard .note{color:var(--dim);line-height:1.6;margin-top:8px}
+.gamecard .get{display:inline-block;margin-top:10px;background:#5E2B97;color:#FFFFFF;font-weight:700;font-size:.82rem;padding:8px 14px;border-radius:999px;text-decoration:none}
+.gamecard .get:hover{filter:brightness(1.07)}
+.tipline{margin-top:10px;font-size:.92rem;color:var(--dim);line-height:1.55}
+.tipline a{color:var(--gold2);font-weight:600}
+.donate{margin-top:26px;color:var(--dim);line-height:1.6}
+.donate a{color:var(--gold2);font-weight:600}
+nav{margin-top:36px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:1rem;letter-spacing:.1em}
+nav a:hover{color:var(--gold2)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
+<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
+</linearGradient></defs></svg>
+<main>
+<p class="k" data-i18n="gameKicker">The Door Game · Macksie</p>
+<div class="title-row">
+<svg class="bfly" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+<h1 data-i18n="gameTitle">The Door <span class="grad">Game</span></h1>
+</div>
+<p class="sub" data-i18n="gameIntro">This is the door game: a journey of nine stages. When the door is finished, winning this game will earn the password that unlocks the Macksie app download.</p>
+
+<section class="panel" aria-label="How to play">
+<h2 data-i18n="gameHowTitle">How to play</h2>
+<p class="sub" data-i18n="gameTranslation" style="margin-bottom:12px">The game speaks in signs on purpose. This page is its translation.</p>
+<ol class="steps">
+<li data-i18n="gameStep1">Start the game in the frame below. It opens with a short intro, then takes you to your next stage.</li>
+<li data-i18n="gameStep2">There are nine stages in three chapters: △ is the first chapter (stages 1 to 3), ⬡ is the second chapter (stages 4 to 6), and ◉ is the third chapter (stages 7 to 9).</li>
+<li data-i18n="gameStep3">Each stage is a small puzzle you play with touch, a mouse, or the WASD and arrow keys. Solve what the stage shows and finish it to open the next stage. Press the ? button in the game at any time to see its controls.</li>
+<li data-i18n="gameStep4">Finish all nine stages to reach the Black Gate.</li>
+<li data-i18n="gameStep5">The Black Gate is the end of the game. The gate asks for a password.</li>
+<li data-i18n="gameStep6">Your progress saves itself in this browser. You can stop at any time and come back to this page to continue.</li>
+</ol>
+<p class="sub" data-i18n="gameNotYet">One honest note: the password and the app download are not joined to the game yet. That is the last piece of the door, and it is still being built. For now, the Scroll on the porch is the way to ask for an invitation.</p>
+</section>
+
+<div class="gamebar">
+<span class="bar-title" data-i18n="gameTitle">The Door Game</span>
+<a class="btn btn-primary" href="/" data-i18n="gameLeave">Leave the game</a>
+</div>
+<iframe class="game" src="/melee.html" title="The Door Game" aria-label="The Door Game"></iframe>
+
+<div class="below">
+<a class="btn btn-secondary" href="/" data-i18n="gameBack">Back to the porch</a>
+</div>
+
+<div class="bfly-rule" aria-hidden="true">
+<svg class="bfly" width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)">
+<path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/>
+<path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/>
+<path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/>
+<path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g>
+<ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/>
+<path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+</div>
+
+<section class="panel" aria-label="If you get stuck">
+<h2 data-i18n="gameStuckTitle">If you get stuck</h2>
+<p class="sub" data-i18n="gameStuck">You can leave at any time. Leaving loses nothing, because your progress is saved in this browser. Come back to this page and the game will take you to your next stage. At the end, the Black Gate asks for a password; that part of the door is still being built.</p>
+</section>
+
+<section class="panel" id="free-shelf" aria-label="Free games">
+<h2 data-i18n="gameFreeHeading">Free Shelf — Free Games</h2>
+<p class="sub" data-i18n="gameFreeLine">Real games that are free for everyone, made by open communities and shared under free licences. Each card says what the game is and where it lives; the link takes you to the game's own home, where you can download it and play.</p>
+<article class="gamecard"><h3>SuperTuxKart</h3><p class="meta">Source: supertuxkart.net · Licence: Free and open source — code under the GNU GPL v3 or later; art and music under free Creative Commons licences</p><p class="note" data-i18n="gameNoteSTK">A kart racing game starring Tux the penguin and friends — race on wild tracks, battle with power-ups, or play kart football, alone or with others.</p><a class="get" href="https://supertuxkart.net/" target="_blank" rel="noopener"><span data-i18n="gameGetGame">Get this game at its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> supertuxkart.net. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="gamecard"><h3>0 A.D.</h3><p class="meta">Source: play0ad.com · Licence: Free and open source — code under the GNU GPL v2; art and sound under Creative Commons Attribution-ShareAlike (CC BY-SA 3.0)</p><p class="note" data-i18n="gameNote0AD">A real-time strategy game of ancient warfare — build a city, gather resources, raise an army, and fight battles in the ancient world.</p><a class="get" href="https://play0ad.com/" target="_blank" rel="noopener"><span data-i18n="gameGetGame">Get this game at its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> play0ad.com. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="gamecard"><h3>Freedoom</h3><p class="meta">Source: freedoom.github.io · Licence: BSD licence — free to use, copy, and change, keeping the copyright note</p><p class="note" data-i18n="gameNoteFreedoom">A free first-person shooter built as a free replacement for Doom — two single-player campaigns plus deathmatch arenas. It plays through a free Doom-compatible engine; the download page lists the ones to use.</p><a class="get" href="https://freedoom.github.io/" target="_blank" rel="noopener"><span data-i18n="gameGetGame">Get this game at its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> freedoom.github.io. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="gamecard"><h3>Luanti</h3><p class="meta">Source: luanti.org · Licence: Free and open source — GNU LGPL v2.1 or later</p><p class="note" data-i18n="gameNoteLuanti">A blocky world of digging and building — explore, mine, and build in worlds made of blocks, alone or together on servers. (It used to be called Minetest.)</p><a class="get" href="https://www.luanti.org/" target="_blank" rel="noopener"><span data-i18n="gameGetGame">Get this game at its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> luanti.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="gamecard"><h3>SuperTux</h3><p class="meta">Source: supertux.org · Licence: Free and open source — GNU GPL v3</p><p class="note" data-i18n="gameNoteSuperTux">A classic 2D jump-and-run game — Tux the penguin runs, jumps, and slides through icy levels on his way to rescue Penny.</p><a class="get" href="https://www.supertux.org/" target="_blank" rel="noopener"><span data-i18n="gameGetGame">Get this game at its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> supertux.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<article class="gamecard"><h3>OpenTTD</h3><p class="meta">Source: openttd.org · Licence: Free and open source — GNU GPL v2</p><p class="note" data-i18n="gameNoteOpenTTD">A transport business game — build roads, railways, ships, and airports, and move passengers and goods to grow your company.</p><a class="get" href="https://www.openttd.org/" target="_blank" rel="noopener"><span data-i18n="gameGetGame">Get this game at its official home</span></a><p class="tipline"><span data-i18n="tipFreeFrom">Free, from</span> openttd.org. <a href="/bank"><span data-i18n="tipWords">If it made your day, tip the house in Bitcoin</span> →</a></p></article>
+<p class="donate"><a href="/bank">● <span data-i18n="donateLink">Donate — support Macksie</span></a> · <span data-i18n="donateWords">Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared.</span></p>
+</section>
+
+<nav><a href="/" aria-label="Home">✶ <span data-i18n="gameHome">Home</span></a></nav>
+</main>
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: {
+    gameKicker: "The Door Game · Macksie",
+    gameTitle: "The Door Game",
+    gameIntro: "This is the door game: a journey of nine stages. When the door is finished, winning this game will earn the password that unlocks the Macksie app download.",
+    gameHowTitle: "How to play",
+    gameTranslation: "The game speaks in signs on purpose. This page is its translation.",
+    gameStep1: "Start the game in the frame below. It opens with a short intro, then takes you to your next stage.",
+    gameStep2: "There are nine stages in three chapters: △ is the first chapter (stages 1 to 3), ⬡ is the second chapter (stages 4 to 6), and ◉ is the third chapter (stages 7 to 9).",
+    gameStep3: "Each stage is a small puzzle you play with touch, a mouse, or the WASD and arrow keys. Solve what the stage shows and finish it to open the next stage. Press the ? button in the game at any time to see its controls.",
+    gameStep4: "Finish all nine stages to reach the Black Gate.",
+    gameStep5: "The Black Gate is the end of the game. The gate asks for a password.",
+    gameStep6: "Your progress saves itself in this browser. You can stop at any time and come back to this page to continue.",
+    gameNotYet: "One honest note: the password and the app download are not joined to the game yet. That is the last piece of the door, and it is still being built. For now, the Scroll on the porch is the way to ask for an invitation.",
+    gameLeave: "Leave the game",
+    gameBack: "Back to the porch",
+    gameStuckTitle: "If you get stuck",
+    gameStuck: "You can leave at any time. Leaving loses nothing, because your progress is saved in this browser. Come back to this page and the game will take you to your next stage. At the end, the Black Gate asks for a password; that part of the door is still being built.",
+    gameHome: "Home",
+    gameFreeHeading: "Free Shelf — Free Games",
+    gameFreeLine: "Real games that are free for everyone, made by open communities and shared under free licences. Each card says what the game is and where it lives; the link takes you to the game's own home, where you can download it and play.",
+    gameNoteSTK: "A kart racing game starring Tux the penguin and friends — race on wild tracks, battle with power-ups, or play kart football, alone or with others.",
+    gameNote0AD: "A real-time strategy game of ancient warfare — build a city, gather resources, raise an army, and fight battles in the ancient world.",
+    gameNoteFreedoom: "A free first-person shooter built as a free replacement for Doom — two single-player campaigns plus deathmatch arenas. It plays through a free Doom-compatible engine; the download page lists the ones to use.",
+    gameNoteLuanti: "A blocky world of digging and building — explore, mine, and build in worlds made of blocks, alone or together on servers. (It used to be called Minetest.)",
+    gameNoteSuperTux: "A classic 2D jump-and-run game — Tux the penguin runs, jumps, and slides through icy levels on his way to rescue Penny.",
+    gameNoteOpenTTD: "A transport business game — build roads, railways, ships, and airports, and move passengers and goods to grow your company.",
+    gameGetGame: "Get this game at its official home",
+    tipFreeFrom: "Free, from",
+    tipWords: "If it made your day, tip the house in Bitcoin",
+    donateLink: "Donate — support Macksie",
+    donateWords: "Macksie is free for everyone. Donations go to the Bank page, which explains in plain words how the money is shared."
+  },
+  ES: {
+    gameKicker: "El juego de la puerta · Macksie",
+    gameTitle: "El juego de la puerta",
+    gameIntro: "Este es el juego de la puerta: un viaje de nueve etapas. Cuando la puerta esté terminada, ganar este juego te dará la contraseña que abre la descarga de la aplicación de Macksie.",
+    gameHowTitle: "Cómo jugar",
+    gameTranslation: "El juego habla con signos a propósito. Esta página es su traducción.",
+    gameStep1: "Inicia el juego en el marco de abajo. Empieza con una introducción corta y luego te lleva a tu siguiente etapa.",
+    gameStep2: "Hay nueve etapas en tres capítulos: △ es el primer capítulo (etapas 1 a 3), ⬡ es el segundo capítulo (etapas 4 a 6) y ◉ es el tercer capítulo (etapas 7 a 9).",
+    gameStep3: "Cada etapa es un pequeño rompecabezas que juegas con el tacto, el ratón o las teclas WASD y las flechas. Resuelve lo que muestra la etapa y termínala para abrir la siguiente. Pulsa el botón ? del juego en cualquier momento para ver sus controles.",
+    gameStep4: "Termina las nueve etapas para llegar a la Puerta Negra.",
+    gameStep5: "La Puerta Negra es el final del juego. La puerta pide una contraseña.",
+    gameStep6: "Tu progreso se guarda solo en este navegador. Puedes parar en cualquier momento y volver a esta página para seguir.",
+    gameNotYet: "Una nota honesta: la contraseña y la descarga de la aplicación aún no están unidas al juego. Es la última pieza de la puerta, y aún se está construyendo. Por ahora, el Scroll en la entrada es la manera de pedir una invitación.",
+    gameLeave: "Salir del juego",
+    gameBack: "Volver al porche",
+    gameStuckTitle: "Si te quedas atascado",
+    gameStuck: "Puedes salir en cualquier momento. Salir no pierde nada, porque tu progreso se guarda en este navegador. Vuelve a esta página y el juego te llevará a tu siguiente etapa. Al final, la Puerta Negra pide una contraseña; esa parte de la puerta aún se está construyendo.",
+    gameHome: "Inicio",
+    gameFreeHeading: "Estante gratuito — Juegos gratuitos",
+    gameFreeLine: "Juegos reales y gratuitos para todos, creados por comunidades abiertas y compartidos con licencias libres. Cada tarjeta dice qué es el juego y dónde vive; el enlace te lleva a la casa oficial del juego, donde puedes descargarlo y jugar.",
+    gameNoteSTK: "Un juego de carreras de karts con Tux el pingüino y sus amigos: corre en pistas locas, lucha con potenciadores o juega al fútbol con karts, solo o con otros.",
+    gameNote0AD: "Un juego de estrategia en tiempo real de guerra antigua: construye una ciudad, reúne recursos, levanta un ejército y libra batallas en el mundo antiguo.",
+    gameNoteFreedoom: "Un juego de disparos en primera persona gratuito, creado como reemplazo libre de Doom: dos campañas para un jugador y arenas de combate a muerte. Se juega con un motor libre compatible con Doom; la página de descarga indica cuáles usar.",
+    gameNoteLuanti: "Un mundo de bloques para cavar y construir: explora, extrae y construye en mundos hechos de bloques, solo o con otros en servidores. (Antes se llamaba Minetest.)",
+    gameNoteSuperTux: "Un clásico juego de plataformas en 2D: Tux el pingüino corre, salta y se desliza por niveles de hielo para rescatar a Penny.",
+    gameNoteOpenTTD: "Un juego de empresa de transportes: construye carreteras, ferrocarriles, barcos y aeropuertos, y mueve pasajeros y mercancías para hacer crecer tu empresa.",
+    gameGetGame: "Consigue este juego en su casa oficial",
+    tipFreeFrom: "Gratis, de",
+    tipWords: "Si te alegró el día, deja una propina a la casa en Bitcoin",
+    donateLink: "Donar — apoya a Macksie",
+    donateWords: "Macksie es gratis para todos. Las donaciones van a la página del Banco, que explica en palabras sencillas cómo se reparte el dinero."
+  },
+  FR: {
+    gameKicker: "Le jeu de la porte · Macksie",
+    gameTitle: "Le jeu de la porte",
+    gameIntro: "Voici le jeu de la porte : un voyage en neuf étapes. Quand la porte sera terminée, gagner ce jeu vous donnera le mot de passe qui ouvre le téléchargement de l'application Macksie.",
+    gameHowTitle: "Comment jouer",
+    gameTranslation: "Le jeu parle en signes, c'est voulu. Cette page est sa traduction.",
+    gameStep1: "Commencez le jeu dans le cadre ci-dessous. Il s'ouvre par une courte introduction, puis vous mène à votre prochaine étape.",
+    gameStep2: "Il y a neuf étapes en trois chapitres : △ est le premier chapitre (étapes 1 à 3), ⬡ est le deuxième chapitre (étapes 4 à 6) et ◉ est le troisième chapitre (étapes 7 à 9).",
+    gameStep3: "Chaque étape est un petit casse-tête qui se joue au toucher, à la souris ou avec les touches WASD et les flèches. Résolvez ce que l'étape montre et terminez-la pour ouvrir l'étape suivante. Appuyez sur le bouton ? du jeu à tout moment pour voir ses commandes.",
+    gameStep4: "Terminez les neuf étapes pour atteindre la Porte Noire.",
+    gameStep5: "La Porte Noire est la fin du jeu. La porte demande un mot de passe.",
+    gameStep6: "Votre progression s'enregistre toute seule dans ce navigateur. Vous pouvez vous arrêter à tout moment et revenir sur cette page pour continuer.",
+    gameNotYet: "Une note honnête : le mot de passe et le téléchargement de l'application ne sont pas encore reliés au jeu. C'est la dernière pièce de la porte, et elle est encore en construction. Pour le moment, le Scroll sur le porche est le moyen de demander une invitation.",
+    gameLeave: "Quitter le jeu",
+    gameBack: "Retour au porche",
+    gameStuckTitle: "Si vous êtes bloqué",
+    gameStuck: "Vous pouvez partir à tout moment. Partir ne perd rien, car votre progression est enregistrée dans ce navigateur. Revenez sur cette page et le jeu vous mènera à votre prochaine étape. À la fin, la Porte Noire demande un mot de passe ; cette partie de la porte est encore en construction.",
+    gameHome: "Accueil",
+    gameFreeHeading: "Rayon gratuit — Jeux gratuits",
+    gameFreeLine: "De vrais jeux gratuits pour tout le monde, créés par des communautés ouvertes et partagés sous licences libres. Chaque carte dit ce qu'est le jeu et où il vit ; le lien vous mène à la maison officielle du jeu, où vous pouvez le télécharger et y jouer.",
+    gameNoteSTK: "Un jeu de course de kart avec Tux le pingouin et ses amis : courez sur des circuits fous, battez-vous avec des bonus ou jouez au football en kart, seul ou à plusieurs.",
+    gameNote0AD: "Un jeu de stratégie en temps réel sur la guerre antique : bâtissez une cité, rassemblez des ressources, levez une armée et livrez bataille dans le monde antique.",
+    gameNoteFreedoom: "Un jeu de tir à la première personne gratuit, créé comme remplaçant libre de Doom : deux campagnes solo et des arènes de match à mort. Il se joue avec un moteur libre compatible Doom ; la page de téléchargement indique lesquels utiliser.",
+    gameNoteLuanti: "Un monde de blocs où creuser et construire : explorez, minez et bâtissez dans des mondes faits de blocs, seul ou à plusieurs sur des serveurs. (Il s'appelait autrefois Minetest.)",
+    gameNoteSuperTux: "Un jeu de plateforme 2D classique : Tux le pingouin court, saute et glisse à travers des niveaux de glace pour sauver Penny.",
+    gameNoteOpenTTD: "Un jeu d'entreprise de transport : construisez routes, voies ferrées, bateaux et aéroports, et transportez passagers et marchandises pour faire grandir votre entreprise.",
+    gameGetGame: "Obtenir ce jeu à sa maison officielle",
+    tipFreeFrom: "Gratuit, de",
+    tipWords: "Si cela a égayé votre journée, laissez un pourboire à la maison en Bitcoin",
+    donateLink: "Donner — soutenir Macksie",
+    donateWords: "Macksie est gratuit pour tout le monde. Les dons vont à la page de la Banque, qui explique en mots simples comment l'argent est partagé."
+  },
+  DE: {
+    gameKicker: "Das Türspiel · Macksie",
+    gameTitle: "Das Türspiel",
+    gameIntro: "Dies ist das Türspiel: eine Reise in neun Stufen. Wenn die Tür fertig ist, erhältst du durch Gewinnen dieses Spiels das Passwort, das den Download der Macksie-App öffnet.",
+    gameHowTitle: "So wird gespielt",
+    gameTranslation: "Das Spiel spricht absichtlich in Zeichen. Diese Seite ist seine Übersetzung.",
+    gameStep1: "Starte das Spiel im Rahmen unten. Es beginnt mit einer kurzen Einführung und führt dich dann zu deiner nächsten Stufe.",
+    gameStep2: "Es gibt neun Stufen in drei Kapiteln: △ ist das erste Kapitel (Stufen 1 bis 3), ⬡ ist das zweite Kapitel (Stufen 4 bis 6) und ◉ ist das dritte Kapitel (Stufen 7 bis 9).",
+    gameStep3: "Jede Stufe ist ein kleines Rätsel. Du spielst mit Berührung, mit der Maus oder mit den Tasten WASD und den Pfeiltasten. Löse, was die Stufe zeigt, und schließe sie ab, um die nächste Stufe zu öffnen. Drücke jederzeit die Taste ? im Spiel, um seine Steuerung zu sehen.",
+    gameStep4: "Schließe alle neun Stufen ab, um das Schwarze Tor zu erreichen.",
+    gameStep5: "Das Schwarze Tor ist das Ende des Spiels. Das Tor fragt nach einem Passwort.",
+    gameStep6: "Dein Fortschritt speichert sich von selbst in diesem Browser. Du kannst jederzeit aufhören und auf diese Seite zurückkommen, um weiterzuspielen.",
+    gameNotYet: "Eine ehrliche Anmerkung: Das Passwort und der App-Download sind noch nicht mit dem Spiel verbunden. Das ist das letzte Stück der Tür, und es wird noch gebaut. Vorerst ist der Scroll auf der Veranda der Weg, um eine Einladung zu bitten.",
+    gameLeave: "Das Spiel verlassen",
+    gameBack: "Zurück zur Veranda",
+    gameStuckTitle: "Wenn du nicht weiterkommst",
+    gameStuck: "Du kannst jederzeit gehen. Gehen verliert nichts, weil dein Fortschritt in diesem Browser gespeichert ist. Komm auf diese Seite zurück, und das Spiel führt dich zu deiner nächsten Stufe. Am Ende fragt das Schwarze Tor nach einem Passwort; dieser Teil der Tür wird noch gebaut.",
+    gameHome: "Start",
+    gameFreeHeading: "Freies Regal — Freie Spiele",
+    gameFreeLine: "Echte Spiele, die für alle frei sind, von offenen Gemeinschaften gemacht und unter freien Lizenzen geteilt. Jede Karte sagt, was das Spiel ist und wo es lebt; der Link führt dich zum offiziellen Zuhause des Spiels, wo du es herunterladen und spielen kannst.",
+    gameNoteSTK: "Ein Kart-Rennspiel mit Tux dem Pinguin und seinen Freunden — fahre auf wilden Strecken, kämpfe mit Power-ups oder spiele Kart-Fußball, allein oder mit anderen.",
+    gameNote0AD: "Ein Echtzeit-Strategiespiel über antike Kriegsführung — baue eine Stadt, sammle Rohstoffe, stelle eine Armee auf und kämpfe Schlachten in der antiken Welt.",
+    gameNoteFreedoom: "Ein freier Ego-Shooter, gebaut als freier Ersatz für Doom — zwei Einzelspieler-Kampagnen plus Deathmatch-Arenen. Er läuft über eine freie Doom-kompatible Engine; die Download-Seite nennt die passenden.",
+    gameNoteLuanti: "Eine blockige Welt zum Graben und Bauen — erkunde, baue Rohstoffe ab und baue in Welten aus Blöcken, allein oder gemeinsam auf Servern. (Früher hieß es Minetest.)",
+    gameNoteSuperTux: "Ein klassisches 2D-Jump'n'Run — Tux der Pinguin läuft, springt und rutscht durch Eislevel, um Penny zu retten.",
+    gameNoteOpenTTD: "Ein Transport-Wirtschaftsspiel — baue Straßen, Eisenbahnen, Schiffe und Flughäfen und bewege Passagiere und Güter, um deine Firma wachsen zu lassen.",
+    gameGetGame: "Dieses Spiel bei seinem offiziellen Zuhause holen",
+    tipFreeFrom: "Frei, von",
+    tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin",
+    donateLink: "Spenden — Macksie unterstützen",
+    donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird."
+  },
+  PT: {
+    gameKicker: "O jogo da porta · Macksie",
+    gameTitle: "O jogo da porta",
+    gameIntro: "Este é o jogo da porta: uma viagem de nove etapas. Quando a porta estiver terminada, vencer este jogo dá-te a palavra-passe que abre a transferência da aplicação Macksie.",
+    gameHowTitle: "Como jogar",
+    gameTranslation: "O jogo fala em sinais de propósito. Esta página é a sua tradução.",
+    gameStep1: "Inicia o jogo na moldura abaixo. Ele começa com uma introdução curta e depois leva-te à tua próxima etapa.",
+    gameStep2: "Há nove etapas em três capítulos: △ é o primeiro capítulo (etapas 1 a 3), ⬡ é o segundo capítulo (etapas 4 a 6) e ◉ é o terceiro capítulo (etapas 7 a 9).",
+    gameStep3: "Cada etapa é um pequeno quebra-cabeças que jogas com o toque, o rato ou as teclas WASD e as setas. Resolve o que a etapa mostra e termina-a para abrir a etapa seguinte. Prime o botão ? do jogo a qualquer momento para ver os seus controlos.",
+    gameStep4: "Termina as nove etapas para chegar ao Portão Negro.",
+    gameStep5: "O Portão Negro é o fim do jogo. O portão pede uma palavra-passe.",
+    gameStep6: "O teu progresso guarda-se sozinho neste navegador. Podes parar a qualquer momento e voltar a esta página para continuar.",
+    gameNotYet: "Uma nota honesta: a palavra-passe e a transferência da aplicação ainda não estão ligadas ao jogo. É a última peça da porta, e ainda está a ser construída. Por agora, o Scroll na entrada é a maneira de pedir um convite.",
+    gameLeave: "Sair do jogo",
+    gameBack: "Voltar ao alpendre",
+    gameStuckTitle: "Se ficares preso",
+    gameStuck: "Podes sair a qualquer momento. Sair não perde nada, porque o teu progresso está guardado neste navegador. Volta a esta página e o jogo leva-te à tua próxima etapa. No fim, o Portão Negro pede uma palavra-passe; essa parte da porta ainda está a ser construída.",
+    gameHome: "Início",
+    gameFreeHeading: "Prateleira gratuita — Jogos gratuitos",
+    gameFreeLine: "Jogos reais e gratuitos para todos, feitos por comunidades abertas e partilhados com licenças livres. Cada cartão diz o que o jogo é e onde ele vive; a ligação leva-te à casa oficial do jogo, onde podes descarregá-lo e jogar.",
+    gameNoteSTK: "Um jogo de corridas de kart com o Tux, o pinguim, e os seus amigos: corre em pistas loucas, luta com power-ups ou joga futebol de kart, sozinho ou com outros.",
+    gameNote0AD: "Um jogo de estratégia em tempo real sobre guerra antiga: constrói uma cidade, reúne recursos, levanta um exército e trava batalhas no mundo antigo.",
+    gameNoteFreedoom: "Um jogo de tiros na primeira pessoa gratuito, criado como substituto livre do Doom: duas campanhas para um jogador e arenas de deathmatch. Joga-se com um motor livre compatível com Doom; a página de transferência indica quais usar.",
+    gameNoteLuanti: "Um mundo de blocos para escavar e construir: explora, minera e constrói em mundos feitos de blocos, sozinho ou com outros em servidores. (Antes chamava-se Minetest.)",
+    gameNoteSuperTux: "Um clássico jogo de plataformas 2D: o Tux, o pinguim, corre, salta e desliza por níveis de gelo para resgatar a Penny.",
+    gameNoteOpenTTD: "Um jogo de empresa de transportes: constrói estradas, caminhos-de-ferro, barcos e aeroportos, e move passageiros e mercadorias para fazer crescer a tua empresa.",
+    gameGetGame: "Obtém este jogo na sua casa oficial",
+    tipFreeFrom: "Grátis, de",
+    tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin",
+    donateLink: "Doar — apoiar a Macksie",
+    donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado."
+  }
+};
+</script>
+<script src="/lang.js"></script>
+<script src="/tip.js"></script>
+</body>
+</html>

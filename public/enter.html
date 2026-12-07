@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE SCROLL · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:680px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+.hero{text-align:left}
+.sigil{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;color:var(--gold);margin-right:.45em}
+.panel{max-width:560px;margin:44px auto 0}
+label.f{display:block;font-size:.78rem;letter-spacing:.14em;color:var(--dim);margin:20px 0 8px;text-transform:uppercase}
+label.f:first-of-type{margin-top:0}
+input[type="email"],input[type="text"],select{width:100%;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+select option{background:#FFFFFF;color:var(--ink)}
+.check{display:flex;gap:12px;align-items:flex-start;margin-top:18px;cursor:pointer;font-size:.95rem;line-height:1.55;color:var(--ink)}
+.check input{margin-top:4px;width:17px;height:17px;accent-color:var(--gold);flex:none;cursor:pointer}
+.hp{position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.sign{font-size:1.5rem;color:var(--gold2);letter-spacing:.2em}
+.status .sign{display:inline-block;min-height:1.2em}
+.btn{font:inherit;width:100%;margin-top:28px}
+.btn[disabled]{opacity:.45}
+.status{margin-top:20px;font-size:.95rem;line-height:1.6;color:var(--gold2);min-height:1.2em;text-align:left}
+.status.err{color:#B3261E}
+.member{text-align:left;margin:52px auto 0;max-width:640px}
+.member p{margin-top:12px;font-size:1rem;line-height:1.65;color:var(--ink)}
+.member a{color:var(--gold2);text-decoration:underline;text-underline-offset:3px}
+nav{margin-top:44px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--gold);text-decoration:none;font-size:1.6rem}
+nav a:hover{color:var(--gold2)}
+nav .sigil{margin-right:0}
+footer{margin-top:40px;text-align:left}
+.foot-brand{font-size:.76rem;letter-spacing:.34em;color:var(--dim)}
+
+.bfly{width:38px;height:38px;vertical-align:-8px;margin:0 .18em}
+.intro{color:var(--dim);line-height:1.65;max-width:56ch;margin-top:16px;font-size:1rem}
+input[type="email"],input[type="text"],select{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:34px 0 4px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+nav a{font-size:.95rem;color:var(--ink)}
+nav span[aria-current]{font-size:.95rem;color:var(--dim)}
+/* one plain label: the little pictograph glyphs beside the words are gone, as on the other rooms */
+label .sign,.btn .sign,footer .sigil{display:none}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<main>
+
+<p class="k" data-i18n="enterKicker">The Scroll · Macksie</p>
+    <section class="hero">
+      <h1 aria-label="The Scroll"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg> <span data-i18n="enterTitle">The Scroll</span></h1>
+      <p class="intro" data-i18n="enterIntro">The Scroll is the waiting list for an invitation to Macksie. Give your email address below. We will write to you only if a place opens.</p>
+    </section>
+
+    <section class="panel">
+      <form id="scrollForm" novalidate>
+        <label class="f" for="email"><span class="sign" aria-hidden="true">✉</span> <span data-i18n="enterEmailLabel">Email</span></label>
+        <input type="email" id="email" name="email" autocomplete="email" required placeholder="you@example.com">
+        <label class="f" for="name"><span class="sign" aria-hidden="true">✎</span> <span data-i18n="enterNameLabel">Name — optional</span></label>
+        <input type="text" id="name" name="name" autocomplete="name" maxlength="80">
+        <label class="f" for="place"><span class="sign" aria-hidden="true">◉</span> <span data-i18n="enterPlaceLabel">A town or place you hope joins Macksie — optional</span></label>
+        <input type="text" id="place" name="place" maxlength="80" autocomplete="off" placeholder="For example: Crestview">
+        <label class="f" for="identity"><span class="sign" aria-hidden="true">♞ ♛ ᚦ</span> <span data-i18n="enterIdentityLabel">You would come as — optional</span></label>
+        <select id="identity" name="identity" aria-label="You would come as — optional">
+          <option value="" data-i18n="enterOptChoose">Choose one</option>
+          <option value="knight" data-i18n="enterOptKnight">♞ Knight</option>
+          <option value="dame" data-i18n="enterOptDame">♛ Dame</option>
+          <option value="troll" data-i18n="enterOptTroll">ᚦ Troll</option>
+        </select>
+        <p style="color:var(--dim);font-size:.92rem;margin:6px 0 0">Knight and Dame are two names for the same thing — a full member account; pick the word you like. A Troll is a lighter account under a made-up name, with no real name needed.</p>
+        <label class="check">
+          <input type="checkbox" id="petition" checked>
+          <span>Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="notes">
+          <span><span class="sign" aria-hidden="true">✉ ♪</span> <span data-i18n="enterNotesLabel">Also send me occasional progress notes. A separate choice. We email a confirmation link first, and nothing is confirmed until you click it. Unsubscribe at any time.</span></span>
+        </label>
+        <input class="hp" type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn" id="submitBtn" type="submit" aria-label="Add my name"><span class="sign" aria-hidden="true">✎</span> <span data-i18n="enterSubmit">Add my name</span></button>
+        <p class="status" id="status"><span class="sign" id="statusSign" aria-hidden="true"></span> <span id="statusWords" role="status" aria-live="polite"></span></p>
+      </form>
+    </section>
+
+    <div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+
+    <section class="member" aria-label="Already hold a key? Your door is the Macksie app. Everyone else starts at the First Tablet and plays the Gate.">
+      <p><a href="/"><span class="sigil">✶</span> Home</a> · <a href="/game.html"><span class="sigil">△</span> The Gate</a></p>
+      <p><a href="/devices" data-i18n="enterMemberLink">Already a member? Join this device, or see your devices →</a></p>
+    </section>
+
+  <nav><a href="/" aria-label="Home"><span class="sigil">✶</span> Home</a>
+      <a href="/game.html" aria-label="The Gate"><span class="sigil">△</span> The Gate</a>
+      <a href="/charter.html" aria-label="The Charter"><span class="sigil">☥</span> The Charter</a>
+      <a href="/plaza" aria-label="The Plaza"><span class="sigil">⬡</span> The Plaza</a>
+      <a href="/commons" aria-label="The Commons"><span class="sigil">◉</span> The Commons</a>
+      <a href="/forge" aria-label="The Forge"><span class="sigil">⚒</span> The Forge</a>
+      <a href="/ivy" aria-label="The Ivy"><span class="sigil">❧</span> The Ivy</a>
+      <a href="/harp" aria-label="The Harp"><span class="sigil">♫</span> The Harp</a>
+      <span aria-current="page" aria-label="The Scroll — you are here"><span class="sigil">✎</span> The Scroll — you are here</span></nav>
+
+  <footer>
+    <span class="foot-brand">MACKSIE · ∞</span>
+    <span class="sigil" aria-hidden="true">✎</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var form = document.getElementById("scrollForm");
+  var status = document.getElementById("status");
+  var sign = document.getElementById("statusSign");
+  var words = document.getElementById("statusWords");
+  var btn = document.getElementById("submitBtn");
+  /* The page speaks in signs; the words ride along invisibly for
+     screen readers (aria text keeps its words — see SYMBOLS.md). */
+  function say(signs, text, isErr){
+    sign.textContent = signs;
+    words.textContent = text;
+    status.classList.toggle("err", !!isErr);
+  }
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var email = document.getElementById("email").value.trim();
+    var name = document.getElementById("name").value.trim();
+    var place = document.getElementById("place").value.trim();
+    var identity = document.getElementById("identity").value;
+    var petition = document.getElementById("petition").checked;
+    var notes = document.getElementById("notes").checked;
+    status.className = "status";
+    if (!email || email.indexOf("@") < 1) { say("✉ ✕", "Please enter a valid email address.", true); return; }
+    if (!petition && !notes) { say("✕", "Tick at least one box, so the Scroll knows what to record.", true); return; }
+    btn.disabled = true;
+    say("✎ ◔", "Writing your name…", false);
+    var body = { email: email, fellowshipInterest: petition, consent: notes, source: "the-scroll" };
+    if (name) body.name = name;
+    if (place) body.place = place;
+    if (identity) body.identity = identity;
+    var hp = document.getElementById("website").value;
+    if (hp) body.website = hp;
+    fetch("/api/v1/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function(r){
+      return r.json().then(function(data){ return { ok: r.ok, data: data }; });
+    }).then(function(out){
+      if (out.ok && out.data && out.data.ok) {
+        say("✎ ✓", out.data.message || "Thank you. Your name is on the Scroll.", false);
+        form.reset();
+        document.getElementById("petition").checked = true;
+      } else {
+        say("✕", (out.data && out.data.error) || "Something went wrong on our side. Please try again.", true);
+      }
+    }).catch(function(){
+      say("✕", "The Scroll could not be reached. Please try again.", true);
+    }).finally(function(){ btn.disabled = false; });
+  });
+
+})();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+  "EN": {
+    "enterKicker": "The Scroll · Macksie",
+    "enterTitle": "The Scroll",
+    "enterIntro": "The Scroll is the waiting list for an invitation to Macksie. Give your email address below. We will write to you only if a place opens.",
+    "enterSubmit": "Add my name",
+    "enterOptChoose": "Choose one",
+    "enterOptKnight": "♞ Knight",
+    "enterOptDame": "♛ Dame",
+    "enterOptTroll": "ᚦ Troll",
+    "enterEmailLabel": "Email",
+    "enterNameLabel": "Name — optional",
+    "enterPlaceLabel": "A town or place you hope joins Macksie — optional",
+    "enterIdentityLabel": "You would come as — optional",
+    "enterNotesLabel": "Also send me occasional progress notes. A separate choice. We email a confirmation link first, and nothing is confirmed until you click it. Unsubscribe at any time.",
+    "enterMemberLink": "Already a member? Join this device, or see your devices →"
+  },
+  "ES": {
+    "enterKicker": "El Pergamino · Macksie",
+    "enterTitle": "El Pergamino",
+    "enterIntro": "El Pergamino es la lista de espera para una invitación a Macksie. Escribe tu correo abajo. Solo te escribiremos si se abre un lugar.",
+    "enterSubmit": "Añade mi nombre",
+    "enterOptChoose": "Elige uno",
+    "enterOptKnight": "♞ Caballero",
+    "enterOptDame": "♛ Dama",
+    "enterOptTroll": "ᚦ Trol",
+    "enterEmailLabel": "Correo",
+    "enterNameLabel": "Nombre — opcional",
+    "enterPlaceLabel": "Un pueblo o lugar que esperas que se una a Macksie — opcional",
+    "enterIdentityLabel": "Vendrías como — opcional",
+    "enterNotesLabel": "Envíame también notas de progreso de vez en cuando. Es una elección aparte. Primero te enviamos un enlace de confirmación por correo, y nada queda confirmado hasta que haces clic en él. Puedes cancelar en cualquier momento.",
+    "enterMemberLink": "¿Ya eres miembro? Une este dispositivo, o mira tus dispositivos →"
+  },
+  "FR": {
+    "enterKicker": "Le Parchemin · Macksie",
+    "enterTitle": "Le Parchemin",
+    "enterIntro": "Le Parchemin est la liste d'attente pour une invitation à Macksie. Écrivez votre courriel ci-dessous. Nous vous écrirons seulement si une place se libère.",
+    "enterSubmit": "Ajoutez mon nom",
+    "enterOptChoose": "Choisissez-en un",
+    "enterOptKnight": "♞ Chevalier",
+    "enterOptDame": "♛ Dame",
+    "enterOptTroll": "ᚦ Troll",
+    "enterEmailLabel": "Courriel",
+    "enterNameLabel": "Nom — facultatif",
+    "enterPlaceLabel": "Une ville ou un lieu que vous espérez voir rejoindre Macksie — facultatif",
+    "enterIdentityLabel": "Vous viendriez comme — facultatif",
+    "enterNotesLabel": "Envoyez-moi aussi des notes de progrès de temps en temps. C'est un choix séparé. Nous envoyons d'abord un lien de confirmation par courriel, et rien n'est confirmé avant votre clic. Vous pouvez vous désabonner à tout moment.",
+    "enterMemberLink": "Déjà membre ? Reliez cet appareil, ou voyez vos appareils →"
+  },
+  "DE": {
+    "enterKicker": "Die Schriftrolle · Macksie",
+    "enterTitle": "Die Schriftrolle",
+    "enterIntro": "Die Schriftrolle ist die Warteliste für eine Einladung zu Macksie. Gib unten deine E-Mail-Adresse an. Wir schreiben dir nur, wenn ein Platz frei wird.",
+    "enterSubmit": "Meinen Namen hinzufügen",
+    "enterOptChoose": "Wähle eines",
+    "enterOptKnight": "♞ Ritter",
+    "enterOptDame": "♛ Dame",
+    "enterOptTroll": "ᚦ Troll",
+    "enterEmailLabel": "E-Mail",
+    "enterNameLabel": "Name — freiwillig",
+    "enterPlaceLabel": "Ein Ort, von dem du hoffst, dass er zu Macksie kommt — optional",
+    "enterIdentityLabel": "Du kämest als — freiwillig",
+    "enterNotesLabel": "Sende mir auch gelegentlich Fortschrittsnotizen. Eine separate Wahl. Wir senden zuerst einen Bestätigungslink per E-Mail, und nichts ist bestätigt, bis du ihn anklickst. Du kannst dich jederzeit abmelden.",
+    "enterMemberLink": "Schon Mitglied? Verbinde dieses Gerät, oder sieh deine Geräte →"
+  },
+  "PT": {
+    "enterKicker": "O Pergaminho · Macksie",
+    "enterTitle": "O Pergaminho",
+    "enterIntro": "O Pergaminho é a lista de espera para um convite para o Macksie. Escreve o teu e-mail abaixo. Só te escreveremos se abrir um lugar.",
+    "enterSubmit": "Adiciona o meu nome",
+    "enterOptChoose": "Escolhe um",
+    "enterOptKnight": "♞ Cavaleiro",
+    "enterOptDame": "♛ Dama",
+    "enterOptTroll": "ᚦ Troll",
+    "enterEmailLabel": "E-mail",
+    "enterNameLabel": "Nome — opcional",
+    "enterPlaceLabel": "Uma cidade ou lugar que esperas que se junte à Macksie — opcional",
+    "enterIdentityLabel": "Virias como — opcional",
+    "enterNotesLabel": "Envia-me também notas de progresso de vez em quando. É uma escolha separada. Primeiro enviamos um link de confirmação por e-mail, e nada fica confirmado até clicares nele. Podes cancelar a qualquer momento.",
+    "enterMemberLink": "Já és membro? Junta este dispositivo, ou vê os teus dispositivos →"
+  }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

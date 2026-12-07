@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>THE CHARTER · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+  :root{--bg0:#FAFAF7;--gold-b:#5E2B97;--bronze:#5C6862;--wax:#4C2080;--wax-b:#5E2B97;--paper:#1D2521;--serif:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.22,.61,.21,1)}
+    *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{min-height:100vh;overflow-x:hidden;position:relative}
+
+  .page{position:relative;z-index:1;width:min(880px,100% - 40px);margin:0 auto;padding:26px 0 120px}
+
+  .topbar{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+  .brand{font-size:.82rem;letter-spacing:.18em;color:var(--paper)}
+  .brand .star{color:var(--gold-b);letter-spacing:0;margin-left:.4em}
+  .topright{display:flex;gap:22px;align-items:baseline;font-size:.78rem;letter-spacing:.14em;color:var(--muted);flex-wrap:wrap}
+  .sigil{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",var(--serif);color:var(--gold);margin-right:.45em}
+  .navlink{
+    font-family:var(--serif);font-size:.78rem;letter-spacing:.08em;color:var(--paper);
+    text-decoration:none;;padding:0 0 2px;
+    transition:color .3s var(--ease), border-color .3s var(--ease);
+  }
+  .navlink:hover{color:var(--gold-b);border-color:var(--gold-b)}
+  .navlink:focus-visible{outline:2px solid var(--gold-b);outline-offset:3px;border-radius:4px}
+
+  .hero{text-align:left;padding:72px 0 8px;animation:rise 1.2s var(--ease) both}
+  .kicker{font-size:.72rem;text-transform:uppercase}
+  h1{margin:.28em 0 .18em}
+  .motto-line{font-size:1.02rem;letter-spacing:.14em;color:var(--gold-b);margin-top:14px}
+  .epigraph{
+    max-width:56ch;margin:30px auto 0;font-size:1.14rem;line-height:1.65;
+    color:var(--paper);text-wrap:pretty;
+  }
+  .frame-note{
+    max-width:60ch;margin:22px auto 0;font-family:var(--sans);font-size:.76rem;line-height:1.65;color:var(--faint);
+  }
+
+  /* ---------- the tablet of the law ---------- */
+  .tablet{
+    position:relative;z-index:1;margin:52px auto 0;max-width:760px;
+    border-radius:18px;padding:14px 46px 40px;
+    background:var(--surface);
+    border:1px solid #D8DED9;
+    box-shadow:0 12px 32px rgba(0,0,0,.35);
+    animation:rise 1.2s .12s var(--ease) both;
+  }
+  .tablet::before{
+    content:"";position:absolute;inset:10px;border:1px solid rgba(255,255,255,.06);
+    border-radius:12px;pointer-events:none;
+  }
+  .article{padding:30px 0 6px;text-align:left}
+  .article + .article{border-top:1px solid #D8DED9}
+  .numeral{
+    font-size:.95rem;letter-spacing:.14em;color:var(--gold);
+    
+  }
+  .article h2{
+    font-size:1.06rem;font-weight:600;letter-spacing:.08em;
+    margin:.65em 0 .55em;color:var(--paper);text-transform:uppercase;text-wrap:balance;
+  }
+  .article .epigraph{
+    margin:0 auto;font-size:1.02rem;color:var(--gold-b);max-width:48ch;
+  }
+  .article .body{
+    margin:14px auto 8px;max-width:58ch;font-size:1rem;line-height:1.75;color:#D9D9D6;text-wrap:pretty;
+  }
+  .article .body + .body{margin-top:2px}
+  .preamble .body{text-align:left}
+  .rule-line{font-size:.9rem;letter-spacing:.14em;color:var(--gold);text-align:left;padding:26px 0 0}
+
+  .colophon{position:relative;text-align:left;margin-top:38px;padding-top:30px;border-top:1px solid #D8DED9}
+  .colophon p{font-size:.98rem;line-height:1.7;color:var(--muted)}
+  .seal{
+    width:64px;height:64px;margin:0 auto 18px;display:grid;place-items:center;
+    border-radius:50%;
+    background:#4C2080;
+    color:#FFFFFF;font-size:1.45rem;
+    box-shadow:0 8px 20px rgba(0,0,0,.5);
+  }
+
+  footer{
+    position:relative;z-index:1;margin-top:64px;padding-top:24px;
+    border-top:1px solid #D8DED9;
+    display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap;align-items:flex-start;
+  }
+  .foot-brand{font-size:.76rem;letter-spacing:.18em;color:var(--muted);white-space:nowrap;padding-top:4px}
+  .disclaimer{font-family:var(--sans);font-size:.72rem;line-height:1.6;color:var(--faint);max-width:560px;text-align:right}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @media (max-width:720px){
+    .page{width:calc(100% - 24px);padding-bottom:90px}
+    .tablet{padding:8px 20px 30px}
+    .disclaimer{text-align:left}
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+
+:root{--bg0:#FAFAF7;--gold-b:#5E2B97;--paper:#1D2521;--wax-b:#5E2B97}
+.bfly{width:40px;height:40px;vertical-align:-9px;margin:0 .18em}
+.plain-intro{max-width:60ch;margin:28px 0 0;font-size:1.05rem;line-height:1.7;color:var(--paper)}
+.seal{background:#5E2B97;color:#FFFFFF}
+.bfly-rule{display:flex;align-items:center;gap:12px;margin:30px auto 0;max-width:760px}
+.bfly-rule::before,.bfly-rule::after{content:"";flex:1;height:1px;background:#D8DED9}
+.bfly-rule .bfly{width:18px;height:18px;margin:0}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+
+<div class="page">
+  <header class="topbar">
+    <div class="brand">MACKSIE<span class="star">✶</span></div>
+    <div class="topright">
+      <a class="navlink" href="/" aria-label="Home"><span class="sigil">✶</span>Home</a>
+      <a class="navlink" href="/game.html" aria-label="The Gate"><span class="sigil">△</span>The Gate</a>
+      <a class="navlink" href="/enter.html" aria-label="The Scroll"><span class="sigil">✎</span>The Scroll</a>
+      <a class="navlink" href="/plaza" aria-label="The Plaza"><span class="sigil">⬡</span>The Plaza</a>
+      <a class="navlink" href="/commons" aria-label="The Commons"><span class="sigil">◉</span>The Commons</a>
+      <a class="navlink" href="/ivy" aria-label="The Ivy"><span class="sigil">❧</span>The Ivy</a>
+      <a class="navlink" href="/harp" aria-label="The Harp"><span class="sigil">♫</span>The Harp</a>
+      <span aria-current="page" aria-label="The Charter — you are here"><span class="sigil">☥</span>The Charter — you are here</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1 aria-label="The Charter"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg> The Charter</h1>
+      <p class="plain-intro">This document is the Charter — the rules Macksie is built on. It is the promise that members own their data and no one can take it from them. The words below are the whole Charter, and they never change.</p>
+      <p class="epigraph">&ldquo;Let every person keep their name, their keys, their work, their memories, their machines, and their right to walk away.&rdquo;</p>
+    </section>
+
+    <div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+
+    <div class="tablet">
+      <section class="article preamble">
+        <p class="rule-line">✶ ✶ ✶</p>
+        <h2>The Preamble</h2>
+        <p class="body">We have watched the common roads of the internet become toll roads. Our letters, friendships, photographs, music, labor, identities, and histories lie gathered inside distant keeps whose owners may change the rules, raise the price, sell the map, lock the gate, or banish a person from their own life.</p>
+        <p class="body">Therefore we establish Macksie: a light backbone for a person's own internet. Not a kingdom above all kingdoms, but a way for people to keep their own small keeps, cross trustworthy bridges, gather in self-governing rooms, and carry what is theirs.</p>
+        <p class="body">We choose individual liberty with personal responsibility; privacy without impunity; open code without hidden masters; local government without global dominion; voluntary cooperation without tribute; and resilient communication without dishonest promises.</p>
+        <p class="body">Let rulers be near enough to question, powers small enough to revoke, systems open enough to inspect, and doors plentiful enough to leave.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">I</p>
+        <h2>The Sovereignty of the Person</h2>
+        <p class="epigraph">No soul is a tenant in another lord's machine.</p>
+        <p class="body">Every person is sovereign over their identity, conscience, voice, devices, and lawful work. No Crown, company, moderator, algorithm, or machine intelligence may quietly become the owner of a person. Authority must be named, narrow, visible, and revocable.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">II</p>
+        <h2>The Right to Own Thy Stuff</h2>
+        <p class="epigraph">What is thine shall remain thine.</p>
+        <p class="body">A person owns their keys, identity, files, photographs, messages, social graph, creative work, purchase records, and canonical publications. Hosting is stewardship, not confiscation. Essential holdings shall be exportable so a person can leave, move a node, cross a border, or rebuild after disaster.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">III</p>
+        <h2>Speech, Attention, and Association</h2>
+        <p class="epigraph">Speak freely. Listen freely. Depart freely.</p>
+        <p class="body">Macksie favors wide freedom of thought, expression, satire, dissent, belief, unbelief, art, argument, and unpopular opinion. Freedom to speak creates no claim upon another person's attention, inbox, room, device, or private property. Every person may mute, block, leave, refuse, or decline association.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">IV</p>
+        <h2>The Sanctity of the Private Chamber</h2>
+        <p class="epigraph">A locked door is not an admission of guilt.</p>
+        <p class="body">Private messages, family photographs, keys, drafts, locations, trusted relationships, and backups are private by default. A person may use a public name, private name, or room-scoped Troll mask. Pseudonymity is a shield for participation, not a license to threaten, exploit, stalk, or expose another.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">V</p>
+        <h2>The Liberation of the Code</h2>
+        <p class="epigraph">Free the code, and no gatekeeper can bury the road.</p>
+        <p class="body">The essential Macksie backbone shall remain open source, inspectable, self-hostable, repairable, and free for basic self-hosting. People may study, adapt, fork, improve, and redistribute it under its licenses.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">VI</p>
+        <h2>Small Crowns and Local Rule</h2>
+        <p class="epigraph">A Crown governs a room, never the realm of all people.</p>
+        <p class="body">A room may establish a King or Queen as founder or elected custodian under a charter defining powers, limits, succession, emergency authority, and recall. Knights, Dames, Scribes, Heralds, Wardens, and Jesters hold only explicit, room-scoped, reviewable, and revocable authority. People remain free to join, leave, block, fork, or refuse federation.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">VII</p>
+        <h2>Blocks, Courts, and Due Process</h2>
+        <p class="epigraph">A boundary is personal. A punishment requires process.</p>
+        <p class="body">Every account shall plainly show how many distinct valid accounts currently block it. The number is a safety signal, not a conviction, rank, caste, or automatic sentence. Blocker identities remain private. Personal blocks require no trial. Community punishments require jurisdiction, a rule, duration, explanation, protected evidence, and promised appeal.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">VIII</p>
+        <h2>The Troll's Mask</h2>
+        <p class="epigraph">A mask may hide a face; it shall not erase responsibility.</p>
+        <p class="body">A regular account may hold a separate persistent Troll persona whose named owner is not public. Trolls may speak, vote when eligible, earn room-scoped standing, report, block, appeal, and hold permitted office. They are neither a lower class nor exempt from room rules.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">IX</p>
+        <h2>The Right of Exit, Fork, and Federation</h2>
+        <p class="epigraph">No realm shall possess the only bridge.</p>
+        <p class="body">Nodes join voluntarily and may accept, limit, pause, or refuse federation. Communities may fork code or charters. People may move without surrendering what they own. There shall be no master switch by which one ruler can silence every Macksie.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">X</p>
+        <h2>The Lantern in Hard Places</h2>
+        <p class="epigraph">When the great roads fail, keep a smaller road alive.</p>
+        <p class="body">Macksie shall be light enough for ordinary hardware and useful under weak bandwidth, outages, poverty, disaster, censorship, and conflict. Nearby networks, temporary relays, portable nodes, store-and-forward delivery, and carried archives may preserve communication when distant infrastructure is unavailable.</p>
+        <p class="body">Macksie shall never promise impossible range, perfect anonymity, or safety from physical seizure. It shall publish honest limits and practical defenses.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">XI</p>
+        <h2>No Empire in the Machine</h2>
+        <p class="epigraph">Convenience may serve; it shall not rule.</p>
+        <p class="body">Optional hosting, backup, relays, directories, and professional service shall not become the permanent owner of identity or private life. No hidden social-credit score shall combine blocks, wealth, beliefs, votes, friends, purchases, or machine predictions into a universal measure of human worth. Dame and every future intelligence remain servants with explicit authority.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">XII</p>
+        <h2>The Shield of the Vulnerable</h2>
+        <p class="epigraph">Liberty survives only when power cannot hunt the defenseless.</p>
+        <p class="body">Children, families, survivors, and people at unusual risk receive strong defaults, understandable controls, minimal exposure, and boundaries popularity cannot vote away. Protection shall not become an excuse for universal surveillance.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">XIII</p>
+        <h2>The Voluntary Commons</h2>
+        <p class="epigraph">A gift compelled is tribute, not fellowship.</p>
+        <p class="body">People may voluntarily contribute storage, bandwidth, computation, relays, moderation, code, art, money, or time. The giver chooses limits and may withdraw future participation. The Commons protects contributed machines and stored material with isolation, encryption, verification, quotas, and repair.</p>
+      </section>
+
+      <section class="article">
+        <p class="numeral">XIV</p>
+        <h2>The Amendment Ledger</h2>
+        <p class="epigraph">Remember the old words; add the new words in daylight.</p>
+        <p class="body">This Genesis Charter shall never be silently edited, replaced, or erased. Its original text, date, and hash shall remain permanently readable.</p>
+        <p class="body">Amendments may clarify, extend, or supersede an article only through a numbered proposal, meaningful public notice and deliberation, declared eligibility, secret ballot, and supermajority. Every adopted amendment is appended with its full text, result, effective date, and signatures. Repeal adds another record; it does not rewrite history.</p>
+      </section>
+
+      <section class="article">
+        <p class="rule-line">✶ ✶ ✶</p>
+        <h2>Genesis Ratification Rule</h2>
+        <p class="body">Genesis amendments require a secret ballot and at least two-thirds approval among eligible participating Macksie identities, with quorum defined before the vote opens.</p>
+      </section>
+
+      <section class="article">
+        <h2>The Amendment Ledger</h2>
+        <p class="body">No amendments have been ratified. The Genesis text stands unaltered.</p>
+      </section>
+
+      <div class="colophon">
+        <div class="seal" aria-hidden="true">✶</div>
+        <p>First proclaimed by Maxwell. Open to every future keeper. 2026.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span class="foot-brand">MACKSIE · ∞</span>
+    <span class="sigil" aria-hidden="true">☥</span>
+  </footer>
+</div>
+
+<script>window.MACKSIE_PAGE_I18N = {};</script>
+<script src="/lang.js"></script>
+</body>
+</html>

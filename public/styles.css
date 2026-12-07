@@ -1,0 +1,332 @@
+/* Legacy sheet for accords / atrium / kart / realm. The shared look (ground, type, buttons, cards, focus) is /pro.css, loaded after this. */
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--line-hi:#9A7B24;--bone:#1D2521;--gold-hi:#5E2B97;--ember:#9A7B24;--blue:#9A7B24;--green:#9A7B24;--serif:system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font:16px/1.5 var(--sans);overflow:hidden}
+button{font:inherit}
+:focus-visible{border-radius:8px}
+.skip{position:absolute;left:-999px;top:0;background:#fff;color:#000;padding:8px 14px;z-index:99}
+.skip:focus{left:8px;top:8px}
+
+/* one-screen stage */
+.stage{height:100dvh;position:relative}
+.scene{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:.7rem 1rem .5rem;position:relative;overflow:hidden}
+.scene-title{font:600 clamp(1.5rem,4.5vh,2.1rem) var(--serif);letter-spacing:.1em;margin:.2rem 0 .4rem}
+.tiny{position:absolute;left:0;right:0;bottom:.55rem;display:flex;gap:.6rem;justify-content:center;font:10.5px var(--mono);letter-spacing:.3em}
+.tiny a{color:var(--faint);text-decoration:none}
+.tiny a:hover{color:var(--gold-hi)}
+.tiny span{color:var(--faint)}
+.back{position:absolute;top:.7rem;left:.9rem;background:none;border:0;color:var(--muted);cursor:pointer;font-size:.9rem;padding:.4rem}
+.back:hover{color:var(--bone)}
+
+/* butterfly-M logo */
+.butterfly-m{width:min(118px,17vh);height:auto;display:block;overflow:visible;filter:drop-shadow(0 0 13px rgba(94,43,151,.35))}
+.butterfly-m .wing path,.fly-svg .wing path{fill:rgba(94,43,151,.10);stroke:var(--gold);stroke-width:1.5;stroke-linejoin:round}
+.butterfly-m .m-mark{stroke:var(--gold-hi);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
+.butterfly-m .body,.fly-svg .body{fill:var(--gold-hi)}
+.butterfly-m .antenna{fill:none;stroke:var(--gold);stroke-width:1.3;stroke-linecap:round}
+.butterfly-m .dot{fill:var(--gold-hi)}
+.wing-l{transform-origin:64px 50px}.wing-r{transform-origin:76px 50px}
+.wordmark{font:600 clamp(2.1rem,11.5vw,4.6rem)/1 var(--serif);letter-spacing:.18em;text-indent:.18em;margin:.15rem 0 0;white-space:nowrap}
+.creed{font:italic 500 clamp(1.15rem,3.6vh,1.55rem) var(--serif);color:var(--gold);margin:.35rem 0 .5rem}
+.line{margin:.08rem 0;font-size:clamp(.92rem,2.4vh,1.05rem);color:var(--bone)}
+.line.dim{color:var(--muted)}
+
+/* selectable cards + portals */
+.cards{display:flex;gap:clamp(.5rem,2vw,1.1rem);justify-content:center;align-items:stretch;margin-top:clamp(.6rem,2.4vh,1.4rem);width:min(680px,100%)}
+.card{flex:1 1 0;max-width:210px;padding:.65rem .4rem .6rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.15rem;transition:border-color .15s,transform .15s,background .15s}
+.card:hover{border-color:var(--line-hi);transform:translateY(-3px)}
+.card[aria-pressed="true"]{border-color:var(--gold);background:rgba(94,43,151,.09)}
+.card-name{font:600 clamp(.95rem,3.2vh,1.2rem) var(--serif);letter-spacing:.14em}
+.card-name.gold{color:var(--gold)} .card-name.blue{color:var(--blue)} .card-name.green{color:var(--green)}
+.card-verb{font:10.5px var(--mono);letter-spacing:.3em;color:var(--muted)}
+.toon{width:min(96px,19vh);height:auto}
+.toon .halo{fill:rgba(94,43,151,.07)}
+.toon .cloak.b{fill:#FFFFFF}.toon .helm{fill:#5C6862}.toon .plume{fill:#9A7B24}.toon .face{fill:#9A7B24}.toon .eye{fill:#FAFAF7}.toon .shield{fill:#9A7B24;stroke:#FAFAF7;stroke-width:1}.toon .sword{stroke:#1D2521;stroke-width:3;stroke-linecap:round}
+.toon .cloak.a{fill:#9A7B24}.toon .hood{fill:#5E2B97}.toon .skin{fill:#9A7B24}.toon .smile{fill:none;stroke:#FAFAF7;stroke-width:1.6;stroke-linecap:round}.toon .staff{stroke:#5E2B97;stroke-width:3;stroke-linecap:round}.toon .star{fill:#5E2B97}
+.toon .cloak.g{fill:#FFFFFF}.toon .ear{fill:#9A7B24}.toon .g-skin{fill:#5C6862}.toon .moon{fill:#5E2B97}.toon .moon-cut{fill:#FFFFFF}
+.toon .glass-frame{fill:#FFFFFF;stroke:var(--gold);stroke-width:2}
+.toon .pane.gold-p{fill:rgba(94,43,151,.34)}.toon .pane.ember-p{fill:rgba(255,201,138,.30)}.toon .pane.sky-p{fill:rgba(94,43,151,.30)}.toon .pane.mint-p{fill:rgba(154,123,36,.30)}
+.toon .lead{stroke:#FAFAF7;stroke-width:2;opacity:.55}
+.toon .anvil{fill:#1D2521}.toon .book{fill:#1D2521}.toon .book-line{stroke:#FAFAF7;stroke-width:2}
+.toon .table{fill:none;stroke:#1D2521;stroke-width:2}.toon .folk{fill:#1D2521}
+
+/* scene three */
+.desc{color:var(--muted);max-width:34rem;margin:.1rem auto .2rem;font-size:.98rem}
+.who{font:12px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin:.15rem 0 .5rem}
+.join{width:min(620px,100%)}
+.join .grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem .8rem;text-align:left}
+.join label{display:grid;gap:.22rem;font-size:.82rem;color:var(--muted)}
+.join input{background:#FFFFFF;border:1px solid var(--line-hi);border-radius:10px;padding:.52rem .65rem;color:var(--bone);width:100%;font-size:.95rem}
+.join label.check{display:flex;gap:.55rem;align-items:center;color:var(--muted)}
+.join label.check input{width:auto;accent-color:var(--gold)}
+.submit{margin-top:.65rem;background:var(--bone);color:#FFFFFF;border:0;border-radius:10px;padding:.62rem 1.5rem;font-weight:700;cursor:pointer}
+.submit:hover{background:#fff}
+.form-msg{min-height:1.3em;margin:.45rem 0 0;color:#B3261E;font-size:.9rem}
+.form-msg.ok{color:var(--green)}
+.done-title{font:600 1.5rem var(--serif);color:var(--green);margin:.4rem 0 .2rem}
+.done-note{color:var(--muted);margin:.1rem 0}
+.recovery{font:14px var(--mono);letter-spacing:.12em;color:var(--gold-hi);border:1px dashed var(--line-hi);border-radius:10px;padding:.6rem .8rem;display:inline-block}
+
+/* flying transition */
+.fly{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(14,18,32,.45);cursor:pointer}
+.fly-svg{width:110px;overflow:visible;filter:drop-shadow(0 0 16px rgba(94,43,151,.55))}
+@media (prefers-reduced-motion: no-preference){
+  .butterfly-m .wing-l{animation:flap-l 3.8s ease-in-out infinite}
+  .butterfly-m .wing-r{animation:flap-r 3.8s ease-in-out infinite}
+  @keyframes flap-l{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.84)}}
+  @keyframes flap-r{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.84)}}
+  .fly.go .fly-svg{animation:fly-across .68s ease-in forwards}
+  @keyframes fly-across{0%{transform:translate(-38vw,16vh) scale(.7) rotate(-8deg);opacity:0}18%{opacity:1}100%{transform:translate(38vw,-20vh) scale(1.05) rotate(8deg);opacity:0}}
+  .scene{animation:rise .35s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+
+.group-label{font:10.5px var(--mono);letter-spacing:.32em;color:var(--faint);margin:clamp(.35rem,1.4vh,.8rem) 0 0}
+[data-scene="1"] .cards{margin-top:.35rem}
+[data-scene="1"] .toon{width:min(74px,12.5vh)}
+.explore{font:10.5px var(--mono);letter-spacing:.26em;color:var(--faint);margin:.55rem 0 0;line-height:1.9}
+.explore a{letter-spacing:.06em;font-size:.92rem}
+.roundtable{max-width:34rem;margin:.45rem auto 0;text-align:left;color:var(--muted);font-size:.9rem}
+.roundtable summary{cursor:pointer;color:var(--gold-hi);text-align:center;font-size:.92rem}
+.roundtable p{margin:.45rem 0 0}
+.scene-join{justify-content:center}
+.scene-join .toon{width:min(70px,11vh)}
+[data-join-art] .toon{display:block;margin:0 auto}
+
+/* short screens: shrink art before anything clips */
+@media (max-height:640px){
+  .toon{width:min(72px,15vh)} .butterfly-m{width:min(84px,13vh)}
+  .wordmark{font-size:clamp(1.7rem,7vh,2.6rem);margin:.1rem 0 0} .creed{font-size:clamp(1rem,3vh,1.3rem);margin:.2rem 0} .line{font-size:.9rem;margin:.05rem 0}
+  .cards{margin-top:.45rem}
+  .card{padding:.45rem .3rem .4rem} .join input{padding:.42rem .55rem}
+}
+/* Short screens, second pass (kept last so it wins over base rules):
+   the whole first screen must fit without scrolling. */
+@media (max-height:640px){
+  #scene1 .cat-stage{width:min(180px,52vw)}
+  #scene1 .bfly-stage{width:min(180px,52vw)}
+  #scene1 .cat-caption,#scene1 .bfly-caption{font-size:.82rem;min-height:0}
+  #scene1 .arch{width:2rem;height:2.1rem;font-size:.9rem;flex:0 0 auto}
+  #scene1 .arch-row{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:.15rem}
+  #scene1 .arch-reveal{min-height:0;font-size:.78rem;margin:.3rem auto 0}
+  #scene1 .glass-line{min-height:0;font-size:.8rem}
+  #scene1 .arches{margin-top:.4rem}
+  #scene1 .group-label{margin-top:.25rem}
+  #scene1{padding-top:.5rem}
+  #scene1 .enter{margin:.2rem 0 0;font-size:.9rem}
+  #scene1 .tiny{margin:.4rem 0 .2rem}
+}
+/* accords charter page */
+body.scroll{overflow:auto}
+.charter{max-width:44rem;margin:0 auto;padding:2.6rem 1.25rem 3.4rem;text-align:center}
+.butterfly-m.small{width:76px}
+.charter-title{font:600 clamp(2rem,7vw,3.2rem) var(--serif);letter-spacing:.2em;text-indent:.2em;margin:.4rem 0 0}
+.draft-banner{display:inline-block;font:11px var(--mono);letter-spacing:.28em;color:#FFFFFF;background:var(--gold);border-radius:6px;padding:.4rem .8rem;margin:1.2rem 0 .4rem}
+.charter-lede{color:var(--muted);max-width:36rem;margin:.8rem auto}
+.charter-h{font:600 1.45rem var(--serif);letter-spacing:.08em;margin:2.2rem 0 .6rem;color:var(--bone)}
+.charter p{color:var(--muted)}
+.foundations{list-style:none;padding:0;margin:1rem auto;max-width:30rem;text-align:left}
+.foundations li{display:flex;gap:1rem;align-items:baseline;padding:.5rem .2rem;border-bottom:1px solid var(--line)}
+.foundations span{font:600 1rem var(--serif);color:var(--gold);min-width:2rem;text-align:right}
+.foundations em{color:var(--faint)}
+.process{text-align:left;max-width:36rem;margin:1rem auto;color:var(--muted)}
+.process li{margin:.45rem 0}
+.charter-source{font-size:.9rem}
+.charter-back{margin-top:2.4rem}
+
+/* accessibility fallback: zoom, large text, keyboards may scroll */
+@media (max-height:480px){
+  body{overflow:auto} .stage{height:auto;min-height:100dvh} .scene{height:auto;min-height:100dvh;overflow:visible;padding-bottom:2.4rem}
+}
+@media (max-width:480px){
+  .cards{gap:.45rem} .card{padding:.5rem .2rem .45rem;min-width:0}
+  .card-name{font-size:clamp(.7rem,4.3vw,1rem);letter-spacing:.05em}
+  .card-verb{font-size:9px;letter-spacing:.16em} .toon{width:min(64px,14vh)}
+}
+@media (max-width:380px){
+  .join .grid{grid-template-columns:1fr 1fr;gap:.45rem}
+}
+
+/* dispatch + chamber 001 — ancient-futuristic terminal */
+.scene-dispatch .mission{max-width:260px;padding:1rem .6rem}
+.dispatch-open{margin:.7rem 0 0}
+.terminal{width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;gap:.4rem;background:#5E2B97;border:1px solid var(--line-hi);border-radius:14px;padding:.9rem 1rem;box-shadow:0 0 34px rgba(94,43,151,.12),inset 0 0 60px rgba(0,0,0,.5);overflow:hidden}
+.term-kicker{margin:0;color:var(--gold);letter-spacing:.5em;font-size:.8rem}
+.term-title{font:600 clamp(1.05rem,3.4vh,1.5rem) var(--serif);letter-spacing:.12em;color:var(--gold-hi);margin:.1rem 0;text-shadow:0 0 18px rgba(228,217,255,.35)}
+.term-sub{margin:0;color:var(--muted);font-size:.9rem}
+.term-status{min-height:1.3em;margin:.2rem 0 0;color:var(--faint);font:12px var(--mono);letter-spacing:.08em}
+.term-log{list-style:none;margin:.2rem 0;padding:.5rem .6rem;min-height:120px;max-height:34vh;overflow-y:auto;text-align:left;background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:10px;font-size:.92rem}
+.term-log:empty::before{content:"No words are carved here yet. Yours could be the first.";color:var(--faint);font-style:italic}
+.term-msg{padding:.4rem .2rem;border-bottom:1px dotted var(--line)}
+.term-msg:last-child{border-bottom:0}
+.term-msg.is-removed{opacity:.55;font-style:italic}
+.term-who{color:var(--gold-hi);font-weight:700}
+.term-badge{font:10.5px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--blue);border:1px solid var(--line-hi);border-radius:6px;padding:.05rem .4rem;margin-left:.4rem}
+.term-body{margin:.15rem 0 .1rem;color:var(--bone);white-space:pre-wrap;overflow-wrap:anywhere}
+.term-report{background:none;border:1px solid var(--line);border-radius:8px;color:var(--faint);font-size:.75rem;padding:.15rem .6rem;cursor:pointer}
+.term-report:hover{color:#B3261E;border-color:#B3261E}
+.term-presence{margin:.1rem 0 0;color:var(--green);font-size:.82rem;text-align:left}
+.term-form{display:flex;gap:.5rem;align-items:end}
+.term-label{flex:1;display:grid;gap:.2rem;text-align:left;font-size:.78rem;color:var(--muted)}
+.term-label input{background:#FFFFFF;border:1px solid var(--line-hi);border-radius:10px;padding:.55rem .7rem;color:var(--bone);width:100%;font-size:.95rem;font-family:var(--mono)}
+.term-send{background:var(--gold);color:#FFFFFF;border:0;border-radius:10px;padding:.6rem 1.2rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.term-send:hover{background:var(--gold-hi)}
+.term-hint{margin:0;color:var(--green);font-size:.85rem;min-height:1.2em}
+.term-rules{margin:.1rem 0 0;text-align:left;color:var(--muted);font-size:.85rem}
+.term-rules summary{cursor:pointer;color:var(--gold-hi)}
+.term-rules p{margin:.4rem 0 0}
+@media (prefers-reduced-motion: no-preference){
+  .term-title{animation:term-glow 4s ease-in-out infinite}
+  @keyframes term-glow{0%,100%{text-shadow:0 0 12px rgba(228,217,255,.25)}50%{text-shadow:0 0 24px rgba(228,217,255,.5)}}
+}
+
+/* Metamorphosis — living butterfly hero */
+.bfly-stage{position:relative;width:min(320px,78vw);margin:0 auto}
+.bfly-mount{transition:translate .3s ease-out}
+.bfly-svg{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 0 14px rgba(94,43,151,.28))}
+.bfly-flap{transform-box:fill-box;transform-origin:center;animation:bfly-flap calc(1s / var(--flap-hz,1.2)) ease-in-out infinite}
+@keyframes bfly-flap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.6)}}
+.bfly-aura{animation:bfly-breathe 5s ease-in-out infinite}
+@keyframes bfly-breathe{0%,100%{opacity:.75}50%{opacity:1}}
+.bfly-stage.resting .bfly-flap{animation-duration:calc(3s / var(--flap-hz,1.2))}
+.bfly-stage.resting .bfly-aura{animation-duration:9s}
+.bfly-stage.startled .bfly-flap{animation-duration:calc(.45s / var(--flap-hz,1.2))}
+.bfly-stage.still .bfly-flap,.bfly-stage.still .bfly-aura,.bfly-stage.still .mote{animation:none}
+.bfly-stage.gentle .bfly-flap{animation-duration:calc(2.6s / var(--flap-hz,1.2))}
+.bfly-stage.gentle .mote,.bfly-stage.simple .mote,.bfly-stage.simple .bfly-aura{display:none}
+.bfly-stage.simple .bfly-svg{filter:none}
+.bfly-particles{position:absolute;inset:-6% -10%;pointer-events:none}
+.mote{position:absolute;width:4px;height:4px;border-radius:50%;opacity:.7;animation:mote-drift 6s ease-in-out infinite}
+@keyframes mote-drift{0%,100%{transform:translateY(0);opacity:.15}50%{transform:translateY(-16px);opacity:.8}}
+.bfly-caption{font:italic 500 .95rem var(--serif);color:var(--gold);margin:.3rem 0 0;min-height:1.4em}
+[data-seals]{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;max-width:min(30rem,100%);margin:.35rem auto 0}
+[data-seal]{background:none;border:1px solid var(--line);border-radius:999px;color:var(--muted);cursor:pointer;font:10.5px var(--mono);letter-spacing:.18em;padding:.42rem .8rem}
+[data-seal]:hover{border-color:var(--line-hi);color:var(--bone)}
+[data-seal][aria-pressed="true"]{border-color:var(--gold);color:var(--gold-hi);background:rgba(94,43,151,.09)}
+.motion-row{display:flex;gap:.4rem;justify-content:center;align-items:center;margin:.6rem auto 0;flex-wrap:wrap}
+.motion{background:none;border:1px solid var(--line);border-radius:10px;color:var(--muted);cursor:pointer;font:10.5px var(--mono);letter-spacing:.2em;padding:.4rem .8rem}
+.motion[aria-pressed="true"]{border-color:var(--gold);color:var(--gold-hi)}
+.check.simple{display:inline-flex;gap:.4rem;align-items:center;color:var(--muted);font-size:.85rem;cursor:pointer}
+.glass-line{color:var(--muted);font-size:.9rem;max-width:min(30rem,100%);margin:.6rem auto 0;min-height:2.2em}
+.doorway{color:var(--ember,#9A7B24);font:italic 500 .95rem var(--serif);margin:.5rem auto 0;max-width:min(28rem,100%);animation:bfly-breathe 5s ease-in-out infinite}
+.enter{margin:.5rem 0 0}
+.enter a{font:600 1rem var(--serif);letter-spacing:.1em}
+@media (prefers-reduced-motion: reduce){
+  .bfly-flap,.bfly-aura,.mote,.doorway{animation:none}
+}
+@media (max-height:640px){
+  .bfly-stage{width:min(220px,60vw)}
+  .glass-line{min-height:0}
+}
+/* Screen one grew wings: let travellers scroll the whole beginning */
+#scene1{overflow-y:auto;justify-content:flex-start;padding-top:max(1rem,4vh)}
+#scene1 .bfly-stage{width:min(260px,64vw)}
+#scene1 .tiny{position:static;margin:1rem 0 .5rem}
+
+/* The Living World — caterpillar, chrysalis, seven arches */
+.cat-stage{width:min(300px,72vw);margin:0 auto}
+.cat-mount{cursor:pointer;border-radius:14px}
+.cat-mount:focus-visible{outline:2px solid var(--gold-hi);outline-offset:4px}
+.cat-svg{width:100%;height:auto;display:block;overflow:visible}
+.cat-svg .cat-crawl{animation:cat-breathe 3.2s ease-in-out infinite}
+@keyframes cat-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025,.975)}}
+.cat-svg .cat-lids{opacity:0;transition:opacity .12s}
+.cat-svg.cat-blink .cat-lids{opacity:1}
+.cat-svg.cat-react .cat-face{animation:cat-rear 1.5s ease-in-out}
+@keyframes cat-rear{0%{transform:translateY(0) rotate(0)}25%{transform:translateY(-14px) rotate(-4deg)}60%{transform:translateY(-10px) rotate(3deg)}100%{transform:none}}
+.cat-svg.cat-react .cat-aura{animation:cat-flare 1.5s ease-in-out}
+@keyframes cat-flare{0%,100%{opacity:.8}30%{opacity:1}60%{opacity:.9}}
+.cat-svg.cat-crawl .cat-crawl{animation:cat-slide 5s linear}
+@keyframes cat-slide{0%{transform:translateX(-26px)}50%{transform:translateX(26px)}100%{transform:translateX(-26px)}}
+.cat-svg .cat-seg{transform-box:fill-box;transform-origin:center}
+.cat-svg.cat-crawl .cat-seg{animation:cat-wiggle .8s ease-in-out infinite}
+@keyframes cat-wiggle{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.88)}}
+.cat-svg.face-left .cat-face{transform:scaleX(-1);transform-origin:110px 60px}
+.cat-caption{font:italic 500 .95rem var(--serif);color:var(--gold);margin:.3rem 0 0;min-height:1.4em}
+.chr-stage{width:min(170px,44vw);margin:0 auto}
+.chr-svg{width:100%;height:auto;display:block;overflow:visible}
+.chr-svg .chr-shell{transform-box:fill-box;transform-origin:center;animation:chr-pulse 1.6s ease-in-out infinite}
+@keyframes chr-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.chr-svg .chr-heart{animation:chr-beat 1.6s ease-in-out infinite}
+@keyframes chr-beat{0%,100%{opacity:.25}50%{opacity:.9}}
+.chr-caption{color:var(--muted);font-size:.9rem}
+.chr-caption button{background:none;border:1px solid var(--line);border-radius:8px;color:var(--gold-hi);cursor:pointer;font:inherit;font-size:.85rem;padding:.2rem .7rem}
+.arches{margin:.8rem auto 0;max-width:min(34rem,100%)}
+.arches-label{font:10.5px var(--mono);letter-spacing:.32em;color:var(--faint)}
+.arch-row{display:flex;gap:.35rem;justify-content:center;margin-top:.35rem;flex-wrap:wrap}
+.arch{width:2.5rem;height:3.1rem;border:1px solid var(--line-hi);border-bottom-width:3px;border-radius:1.2rem 1.2rem .4rem .4rem;background:#5E2B97;color:var(--gold-hi);cursor:pointer;font:600 1.15rem var(--serif)}
+.arch:hover{border-color:var(--gold)}
+.arch[aria-pressed="true"]{border-color:var(--gold);background:#5E2B97;box-shadow:0 0 14px rgba(94,43,151,.35)}
+.arch-reveal{color:var(--muted);font-size:.9rem;max-width:min(30rem,100%);margin:.5rem auto 0;min-height:2.4em}
+@media (prefers-reduced-motion: reduce){
+  .cat-svg .cat-crawl,.cat-svg.cat-blink .cat-lids,.cat-svg.cat-react .cat-face,.cat-svg.cat-react .cat-aura,.cat-svg.cat-crawl .cat-seg,.chr-svg .chr-shell,.chr-svg .chr-heart{animation:none}
+  .cat-svg.cat-blink .cat-lids{opacity:1}
+  .cat-svg.face-left .cat-face{transform:none}
+}
+.mono{font-family:var(--mono);font-size:.85em}
+
+/* The doorway: masthead and creature first, choices on request */
+.customize{max-width:min(34rem,100%);margin:.7rem auto 0;text-align:left}
+.customize>summary{cursor:pointer;color:var(--gold-hi);text-align:center;font-size:.92rem;list-style:none}
+.customize>summary::-webkit-details-marker{display:none}
+.customize>summary::before{content:"◈ ";}
+.customize[open]>summary{margin-bottom:.4rem}
+/* caterpillar-cat: ears listen, whiskers feel, legs keep their own stride */
+.cat-svg .cat-ear{transform-box:fill-box;transform-origin:center bottom}
+
+/* WORMHOLE — the empty universe (Mission 013).
+   The first screen shows one living creature and nothing else.
+   Every word and control on scene 1 is visually hidden but stays in the
+   document for screen readers and keyboards (nonvisual controls).
+   The creature itself is the only visible, touchable thing.
+   Reduced motion is already respected: the creature's CSS animations are
+   gated by the prefers-reduced-motion queries above, and app.js gates
+   blink/crawl/gaze on the same media query. */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#scene1.wormhole .wordmark,
+#scene1.wormhole .creed,
+#scene1.wormhole .line,
+#scene1.wormhole .cat-caption,
+#scene1.wormhole .chr-caption,
+#scene1.wormhole .bfly-caption,
+#scene1.wormhole .customize,
+#scene1.wormhole .arches,
+#scene1.wormhole .enter,
+#scene1.wormhole .tiny{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#scene1.wormhole .cat-stage{width:min(430px,84vw)}
+#scene1.wormhole .chr-stage{width:min(300px,60vw)}
+#scene1.wormhole .bfly-stage{width:min(430px,84vw)}
+#scene1.wormhole .bfly-mount{cursor:pointer}
+#scene1.wormhole .bfly-mount:focus-visible{outline:2px solid var(--gold-hi);outline-offset:4px}
+/* the pre-existing #scene1 rule pins content to the top (it was built for a
+   long scrolling picker); in the empty universe there is only the creature,
+   so restore vertical centering and stop the scroll. */
+#scene1.wormhole{justify-content:center;overflow:hidden;padding:.7rem 1rem .5rem}
+.cat-svg.cat-react .cat-ear{animation:cat-perk .9s ease-in-out}
+@keyframes cat-perk{0%,100%{transform:rotate(0)}40%{transform:rotate(-9deg)}70%{transform:rotate(6deg)}}
+.cat-svg .cat-whiskers{transform-box:fill-box;transform-origin:center}
+.cat-svg.cat-react .cat-whiskers{animation:cat-feel 1.2s ease-in-out}
+@keyframes cat-feel{0%,100%{transform:rotate(0)}30%{transform:rotate(4deg)}65%{transform:rotate(-3deg)}}
+.cat-svg .cat-gaze{transition:transform .18s ease-out}
+.cat-svg.cat-crawl .leg-0{animation:cat-step .5s ease-in-out infinite}
+.cat-svg.cat-crawl .leg-1{animation:cat-step .5s ease-in-out .1s infinite}
+.cat-svg.cat-crawl .leg-2{animation:cat-step .5s ease-in-out .2s infinite}
+.cat-svg.cat-crawl .leg-3{animation:cat-step .5s ease-in-out .3s infinite}
+.cat-svg.cat-crawl .leg-4{animation:cat-step .5s ease-in-out .4s infinite}
+@keyframes cat-step{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.cat-svg.cat-curious .cat-head{animation:cat-tilt 1.5s ease-in-out;transform-box:fill-box;transform-origin:188px 60px}
+@keyframes cat-tilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-10deg) translateY(-4px)}65%{transform:rotate(-6deg) translateY(-3px)}}
+.cat-svg.cat-curious .cat-tip{animation:cat-flare 1.5s ease-in-out}
+.cat-svg.cat-pet .cat-aura{animation:cat-purr 1s ease-in-out infinite}
+@keyframes cat-purr{0%,100%{opacity:.8}50%{opacity:1}}
+.cat-svg.cat-pet .cat-spot-core{animation:cat-purr .8s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){
+  .cat-svg.cat-react .cat-ear,.cat-svg.cat-react .cat-whiskers,.cat-svg.cat-crawl .cat-leg,.cat-svg.cat-curious .cat-head,.cat-svg.cat-curious .cat-tip,.cat-svg.cat-pet .cat-aura,.cat-svg.cat-pet .cat-spot-core{animation:none}
+  .cat-svg .cat-gaze{transition:none}
+}
+
+/* the herald pattern: a word kicker above the serif title */
+.k{font:600 .72rem var(--mono);text-transform:uppercase;margin:.4rem 0 .2rem}

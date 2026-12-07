@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>MEET · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:640px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left}
+h1{text-align:left;margin:.25em 0 .15em}
+section{margin-top:44px}
+h2{text-transform:uppercase;text-align:left;margin-bottom:14px}
+.gh{font-size:1.7rem;letter-spacing:.18em;text-transform:none}
+.gl{font-size:1.05rem;letter-spacing:.12em;text-transform:none}
+label{letter-spacing:.14em;text-transform:uppercase}
+input[type=text],textarea,select{width:100%;background:#FFFFFF;color:var(--ink);border:1px solid #D8DED9;padding:10px 12px;font:inherit;font-size:.95rem}
+textarea{min-height:60px}
+button{font:inherit}
+.msg{margin-top:14px;font-size:.92rem;line-height:1.55}
+.sign{font-size:1.15rem;letter-spacing:.3em}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.hidden{display:none}
+nav{margin-top:36px;display:flex;gap:28px;justify-content:flex-start;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:1.1rem;letter-spacing:.14em;}
+nav a:hover{color:var(--gold2)}
+.signs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.signbtn.on{background:rgba(94,43,151,.22);color:var(--gold2);border-color:var(--gold)}
+.card{padding:18px 0;text-align:left}
+.card:first-of-type{border-top:none}
+.face{width:180px;height:180px;object-fit:cover;border:1px solid #D8DED9;filter:blur(16px) saturate(.75)}
+.face.clear{filter:none}
+.who{font-size:1rem;letter-spacing:.06em;margin-top:10px}
+.symbols{font-size:1.3rem;letter-spacing:.35em;color:var(--gold2);margin:6px 0}
+.row{display:flex;gap:10px;align-items:center;justify-content:flex-start;flex-wrap:wrap;margin-top:10px}
+.thread{border-top:1px solid #D8DED9;padding:14px 0;cursor:pointer}
+.thread:first-of-type{border-top:none}
+.bubble{max-width:85%;padding:9px 13px;margin:7px 0;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.bubble.mine{margin-left:auto}
+.tally{letter-spacing:.12em;color:var(--gold2)}
+.oath{text-align:left}
+.oath .big{font-size:4.2rem;color:var(--gold2)}
+
+input[type=text],input[type=email],input[type=password],input[type=file],textarea,select{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:12px}
+.titlerow{display:flex;align-items:center;gap:14px}
+.titlerow h1{margin:.25em 0 .15em}
+.bfly{width:40px;height:40px;flex:none;pointer-events:none}
+.bfly-rule{display:flex;align-items:center;gap:14px;margin:36px 0 0}
+.bfly-rule::before,.bfly-rule::after{content:'';flex:1;height:1px;background:var(--line)}
+.bfly-rule .bfly{width:18px;height:18px}
+@keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
+@media (prefers-reduced-motion:reduce){.flutter{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.signbtn:hover{background:var(--surface2);color:var(--ink);border-color:var(--line);opacity:1}
+.signbtn.on{background:rgba(94,43,151,.22);color:var(--gold2);border-color:var(--gold)}
+.card,.thread{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+.card:first-of-type,.thread:first-of-type{border-top:1px solid var(--line)}
+.face{border:1px solid var(--line);border-radius:14px}
+.bubble{border-radius:14px}
+</style>
+<link rel="stylesheet" href="/pro.css">
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>
+<p class="k" data-i18n="meetKicker">Meet · Macksie</p>
+<div class="titlerow"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><h1 aria-label="MEET"><span data-i18n="meetTitle" class="grad">Meet</span></h1></div>
+<p class="msg" data-i18n="meetIntro">Meet is where members get to know each other — first in friendship, and in courtship only when both wish it. Adults only.</p>
+
+<section id="oathBox" class="oath hidden">
+<p class="big" aria-hidden="true">♡</p>
+<p class="msg" data-i18n="meetOathText">You must be 18 or older to enter this room.</p>
+<button id="oathBtn" type="button" aria-label="I am an adult — 18 or older. I swear the oath and enter.">✓ <span data-i18n="meetOathBtn">I am an adult</span></button>
+<p class="msg" id="oath-msg"></p>
+</section>
+
+<section id="gateBox" class="hidden">
+<p class="msg"><a href="/troll.html" aria-label="Claim a troll name first — the room opens to masks" style="color:var(--gold2);font-size:1.1rem;font-weight:600">ᚦ <span data-i18n="meetGateLink">Troll Gate — claim a name first</span></a></p>
+</section>
+
+<div id="room" class="hidden">
+<section id="maskBox">
+<h2 class="gh" aria-label="Your mask — three signs and one face">ᚦ <span data-i18n="meetMaskHeading">Your mask</span></h2>
+<p class="msg" data-i18n="meetMaskText">Choose three signs and one photo. Your photo is shown blurred at first.</p>
+<div class="signs" id="signPicker"></div>
+<div class="row" style="justify-content:flex-start;margin:10px 0 2px">
+<button type="button" id="modeCourting" class="signbtn" aria-label="Courting — looking for a partner">♡ <span data-i18n="meetCourting">COURTING</span></button>
+<button type="button" id="modeKindred" class="signbtn" aria-label="Kindred — looking for friends">❧ <span data-i18n="meetKindred">KINDRED</span></button>
+</div>
+<p class="msg" data-i18n="meetModeText">Courting means you are looking to date. Kindred means you are looking for friends.</p>
+<label class="gl" for="photo-file" aria-label="One face — shown blurred until the ladder is climbed">⤒ <span data-i18n="meetPhotoLabel">Your photo</span></label>
+<input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp">
+<button id="maskSave" type="button" style="margin-top:14px" aria-label="Set the mask">✓ <span data-i18n="meetMaskSave">Set the mask</span></button>
+<p class="msg" id="mask-msg"></p>
+</section>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<section>
+<h2 class="gh" aria-label="The room — masks, newest first">♡ <span data-i18n="meetRoomHeading">The room</span></h2>
+<div id="cards"><p class="msg" style="color:var(--dim)">♡ <span data-i18n="meetEmpty">No members to show yet. No member is showing themselves in the room right now. When a member sets a mask, they will appear here.</span></p></div>
+</section>
+
+<section>
+<h2 class="gh" aria-label="Your threads — only matches may write">ᚨ <span data-i18n="meetThreadsHeading">Your threads</span></h2>
+<div id="threads"><p class="msg" style="color:var(--dim)">ᚨ No threads yet. Only matches may write.</p></div>
+<div id="threadView" class="hidden">
+<p class="who" id="tv-who"></p>
+<p style="text-align:center"><img id="tv-face" class="face" alt=""></p>
+<p class="msg" id="tv-counts" style="text-align:center"></p>
+<div id="tv-msgs"></div>
+<p class="msg" id="tv-rungs" style="text-align:center"></p>
+<div class="row" id="tv-rung-btns">
+<button type="button" id="videoYes" aria-label="Yes to video" data-i18n="meetVideoYes">VIDEO · YES</button>
+<button type="button" id="videoNo" aria-label="No to video" data-i18n="meetVideoNo">VIDEO · NO</button>
+<button type="button" id="revealBtn" class="hidden" aria-label="Show my name" data-i18n="meetReveal">SHOW MY NAME</button>
+</div>
+<form id="sendForm">
+<label class="gl" for="send-text" data-i18n="meetWriteLabel">Write to your match</label>
+<textarea id="send-text" maxlength="500" aria-label="Write to your match"></textarea>
+<div class="row">
+<button type="submit" aria-label="Send">ᚨ <span data-i18n="meetSend">Send</span></button>
+<button type="button" id="voiceBtn" aria-label="Record a voice message">● VOICE</button>
+<label class="signbtn" for="voice-file" style="cursor:pointer" aria-label="Send a voice file">⤒ <span data-i18n="meetVoiceFile">Voice file</span></label>
+<input id="voice-file" type="file" accept="audio/*" class="hidden">
+<button type="button" id="endBtn" aria-label="End this thread — it seals">✕ <span data-i18n="meetEnd">End</span></button>
+<select id="tv-reason" aria-label="Report reason"><option value="spam">≋ Spam</option><option value="harassment">✷ Harassment</option><option value="illegal">⚖ Illegal</option><option value="other">⋯ Other</option></select>
+<button type="button" id="tv-report" aria-label="Report this thread to the Round Table">⚑ <span data-i18n="meetReport">Report</span></button>
+</div>
+<p class="msg" id="tv-msg"></p>
+</form>
+</div>
+</section>
+</div>
+
+<div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
+<nav><a href="/troll.html" aria-label="THE TROLL GATE">ᚦ <span data-i18n="meetNavTrollGate">Troll Gate</span></a><a href="/plaza.html" aria-label="THE PLAZA">⬡ Plaza</a><a href="/commons.html" aria-label="THE COMMONS">◉ Commons</a><a href="/" aria-label="THE FIRST TABLET">✶ <span data-i18n="meetNavHome">Home</span></a><a href="/enter.html" aria-label="THE SCROLL">✎ <span data-i18n="meetNavScroll">Scroll</span></a></nav>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const tally = (n) => { let s = ''; let k = Math.max(0, n|0); while (k >= 5) { s += '●●●●● '; k -= 5; } s += '●'.repeat(k); return s.trim(); };
+function say(el, sign, words, ok) {
+  el.innerHTML = '';
+  const s = document.createElement('span'); s.className = 'sign'; s.textContent = sign;
+  const h = document.createElement('span'); h.className = ''; h.textContent = words || '';
+  el.append(s, h);
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+const langSay = (key, en) => (window.MacksieLang ? MacksieLang.t(key) : en);
+async function jget(u) { const r = await fetch(u, { credentials: 'same-origin' }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+async function jpost(u, body) { const r = await fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+let chosen = [];
+let chosenMode = 'courting';
+let openThread = null;
+
+async function boot() {
+  const { status, body } = await jget('/api/v1/meet/state');
+  if (status === 401) { $('gateBox').classList.remove('hidden'); return; }
+  if (status !== 200) return;
+  if (!body.entered) { $('oathBox').classList.remove('hidden'); return; }
+  $('room').classList.remove('hidden');
+  chosen = body.profile ? body.profile.symbols.slice() : [];
+  chosenMode = body.profile && body.profile.mode ? body.profile.mode : 'courting';
+  renderMode();
+  renderPicker(body.signs || []);
+  loadCards(); loadThreads();
+}
+function renderMode() {
+  $('modeCourting').className = 'signbtn' + (chosenMode === 'courting' ? ' on' : '');
+  $('modeKindred').className = 'signbtn' + (chosenMode === 'kindred' ? ' on' : '');
+}
+$('modeCourting').addEventListener('click', () => { chosenMode = 'courting'; renderMode(); });
+$('modeKindred').addEventListener('click', () => { chosenMode = 'kindred'; renderMode(); });
+function renderPicker(signs) {
+  const el = $('signPicker'); el.innerHTML = '';
+  for (const s of signs) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'signbtn' + (chosen.includes(s) ? ' on' : '');
+    b.textContent = s; b.setAttribute('aria-label', 'Sign ' + s);
+    b.addEventListener('click', () => {
+      if (chosen.includes(s)) chosen = chosen.filter((x) => x !== s);
+      else if (chosen.length < 3) chosen.push(s);
+      renderPicker(signs);
+    });
+    el.appendChild(b);
+  }
+}
+$('oathBtn').addEventListener('click', async () => {
+  const r = await jpost('/api/v1/meet/enter', { oath: true });
+  const m = $('oath-msg');
+  if (r.status !== 200) { say(m, '✕', r.body.error || 'That did not work. Check what you typed and try again.', false); return; }
+  $('oathBox').classList.add('hidden');
+  boot();
+});
+$('maskSave').addEventListener('click', async () => {
+  const m = $('mask-msg');
+  let photoId = null;
+  const f = $('photo-file').files[0];
+  if (f) {
+    const up = await fetch('/api/v1/meet/photo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': f.type }, body: f });
+    const ub = await up.json().catch(() => ({}));
+    if (up.status !== 201) { say(m, '✕ ⤒', ub.error || 'The face was refused.', false); return; }
+    photoId = ub.id;
+  }
+  if (!photoId) {
+    const st = await jget('/api/v1/meet/state');
+    photoId = st.body.profile ? st.body.profile.photoId : null;
+  }
+  const r = await jpost('/api/v1/meet/profile', { symbols: chosen, photoId, mode: chosenMode });
+  if (r.status !== 200) { say(m, '✕ ᚦ', r.body.error || 'The mask was refused.', false); return; }
+  say(m, 'ᚦ ✓', 'Your mask stands in the room.', true);
+  loadCards();
+});
+function renderCard(c) {
+  const div = document.createElement('div'); div.className = 'card';
+  div.innerHTML = `<img class="face" src="${c.photoUrl}" alt="">` +
+    `<p class="who">${esc(c.name)}</p><p class="symbols">${c.symbols.map(esc).join(' ')}</p>` +
+    `<p class="who">${c.mode === 'kindred' ? '❧ KINDRED' : '♡ COURTING'}${c.bond ? ` · ❂ ${c.bond.state === 'betrothed' ? 'BETROTHED' : 'COURTING'} ${esc(c.bond.with)}` : ''}</p>` +
+    `<div class="row"><button data-like="${c.profileId}" aria-label="Offer a heart">♡ Heart</button>` +
+    `<select id="rs-${c.profileId}" aria-label="Report reason"><option value="spam">≋ Spam</option><option value="harassment">✷ Harassment</option><option value="illegal">⚖ Illegal</option><option value="other">⋯ Other</option></select>` +
+    `<button data-report="${c.profileId}" aria-label="Report this mask to the Round Table">⚑ Report</button></div><p class="msg" id="cm-${c.profileId}"></p>`;
+  return div;
+}
+async function loadCards() {
+  const { status, body } = await jget('/api/v1/meet/cards');
+  const el = $('cards'); el.innerHTML = '';
+  if (status !== 200 || !body.cards || !body.cards.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">♡ ' + esc(langSay('meetEmpty', 'No members to show yet. No member is showing themselves in the room right now. When a member sets a mask, they will appear here.')) + '</p>'; return; }
+  for (const c of body.cards) el.appendChild(renderCard(c));
+  el.querySelectorAll('[data-like]').forEach((b) => b.addEventListener('click', async () => {
+    const r = await jpost('/api/v1/meet/like', { profileId: b.dataset.like });
+    const m = $(`cm-${b.dataset.like}`);
+    if (r.body.error) { if (m) say(m, '✕', r.body.error, false); return; }
+    if (m) say(m, r.body.matched ? '♡ ♡' : '♡ ◔', r.body.matched ? 'A match. You may write.' : 'Your heart is offered.', true);
+    if (r.body.matched) { loadCards(); loadThreads(); }
+  }));
+  el.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', async () => {
+    const sel = $(`rs-${b.dataset.report}`);
+    const r = await jpost('/api/v1/meet/report', { profileId: b.dataset.report, reason: sel ? sel.value : 'other' });
+    const m = $(`cm-${b.dataset.report}`);
+    if (m) { if (r.body.error) say(m, '✕ ⚑', r.body.error, false); else say(m, '⚑ ✓', 'It is before the Table.', true); }
+    if (r.status === 200) loadCards();
+  }));
+}
+async function loadThreads() {
+  const { status, body } = await jget('/api/v1/meet/threads');
+  const el = $('threads'); el.innerHTML = '';
+  if (status !== 200 || !body.threads || !body.threads.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">ᚨ No threads yet. Only matches may write.</p>'; return; }
+  for (const t of body.threads) {
+    const d = document.createElement('div'); d.className = 'thread';
+    d.innerHTML = `<span class="who">${esc(t.partner ? t.partner.name : 'ᚦ Unknown')}</span> <span class="symbols" style="font-size:1rem">${t.partner ? t.partner.symbols.map(esc).join(' ') : ''}</span>${t.sealed ? ' <span class="sign">✕</span> Sealed' : ''} Messages <span class="tally">${tally(t.counts.mine + t.counts.theirs)}</span>`;
+    d.addEventListener('click', () => openThreadView(t.id));
+    el.appendChild(d);
+  }
+}
+async function openThreadView(id) {
+  const { status, body } = await jget('/api/v1/meet/thread?id=' + encodeURIComponent(id));
+  if (status !== 200) return;
+  openThread = body.thread;
+  $('threadView').classList.remove('hidden');
+  $('tv-who').textContent = body.thread.partner ? body.thread.partner.name : '';
+  const face = $('tv-face');
+  if (body.thread.partner && body.thread.partner.photoUrl) { face.src = body.thread.partner.photoUrl; face.className = 'face' + (body.thread.photoClear ? ' clear' : ''); face.style.display = ''; }
+  else face.style.display = 'none';
+  const c = body.thread.counts;
+  $('tv-counts').innerHTML = `Your words: <span class="tally" role="img" aria-label="Your words: ${c.mine} of ${c.unblurAt}">${tally(c.mine)}</span> · Their words: <span class="tally" role="img" aria-label="Their words: ${c.theirs} of ${c.unblurAt}">${tally(c.theirs)}</span>${body.thread.photoClear ? ' <span class="sign">☼</span> Photo clear' : ''}`;
+  const box = $('tv-msgs'); box.innerHTML = '';
+  for (const msg of body.messages) {
+    const d = document.createElement('div'); d.className = 'bubble' + (msg.mine ? ' mine' : '');
+    if (msg.kind === 'voice' && msg.media) {
+      const au = document.createElement('audio');
+      au.controls = true;
+      au.src = '/api/v1/meet/thread/media?id=' + encodeURIComponent(msg.media);
+      au.setAttribute('aria-label', 'Voice message');
+      d.appendChild(au);
+    } else d.textContent = msg.text;
+    box.appendChild(d);
+  }
+  const v = body.thread.video || { mine: false, theirs: false, open: false };
+  const n = body.thread.names || { mine: false, theirs: false, open: false };
+  let marks = `VIDEO · YOU ${v.mine ? 'YES' : 'NO'} · THEM ${v.theirs ? 'YES' : 'NO'}${v.open ? ' · OPEN' : ''} · CALLS ${tally(body.thread.videoCalls || 0)}`;
+  if (n.open) marks += ` · NAME · YOU ${n.mine ? 'SHOWN' : 'HIDDEN'} · THEM ${n.theirs ? 'SHOWN' : 'HIDDEN'}`;
+  if (body.thread.partner && body.thread.partner.revealedName) marks += ` · ${body.thread.partner.revealedName}`;
+  if (body.thread.videoNote) marks += ` — ${body.thread.videoNote}`;
+  $('tv-rungs').textContent = marks;
+  $('revealBtn').classList.toggle('hidden', !(n.open && !n.mine));
+  $('tv-rung-btns').style.display = body.thread.sealed ? 'none' : '';
+  $('sendForm').style.display = body.thread.sealed ? 'none' : '';
+}
+async function sendVoice(blob, type) {
+  if (!openThread) return;
+  const r = await fetch('/api/v1/meet/thread/voice?thread=' + encodeURIComponent(openThread.id), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type || 'audio/ogg' }, body: blob });
+  const m = $('tv-msg');
+  if (r.status !== 201) { const b = await r.json().catch(() => ({})); say(m, '✕ ●', b.error || 'The voice was refused.', false); return; }
+  openThreadView(openThread.id); loadThreads();
+}
+$('voice-file').addEventListener('change', async () => {
+  const f = $('voice-file').files[0];
+  if (f) await sendVoice(f, f.type);
+  $('voice-file').value = '';
+});
+let recorder = null; let recChunks = [];
+$('voiceBtn').addEventListener('click', async () => {
+  const m = $('tv-msg');
+  if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { say(m, '✕ ●', 'This browser cannot record. Send a voice file instead.', false); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recChunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.addEventListener('dataavailable', (e) => { if (e.data && e.data.size) recChunks.push(e.data); });
+    recorder.addEventListener('stop', () => {
+      stream.getTracks().forEach((t) => t.stop());
+      $('voiceBtn').textContent = '● VOICE';
+      sendVoice(new Blob(recChunks, { type: recorder.mimeType || 'audio/webm' }), (recorder.mimeType || 'audio/webm').split(';')[0]);
+    });
+    recorder.start();
+    $('voiceBtn').textContent = '● STOP';
+  } catch { say(m, '✕ ●', 'No voice without the microphone. You said no, or there is none.', false); }
+});
+$('videoYes').addEventListener('click', async () => {
+  if (!openThread) return;
+  const r = await jpost('/api/v1/meet/thread/video', { thread: openThread.id, yes: true });
+  const m = $('tv-msg');
+  if (r.status !== 200) { say(m, '✕', r.body.error || 'That did not work. Check what you typed and try again.', false); return; }
+  openThreadView(openThread.id);
+});
+$('videoNo').addEventListener('click', async () => {
+  if (!openThread) return;
+  const r = await jpost('/api/v1/meet/thread/video', { thread: openThread.id, yes: false });
+  if (r.status === 200) openThreadView(openThread.id);
+});
+$('revealBtn').addEventListener('click', async () => {
+  if (!openThread) return;
+  const r = await jpost('/api/v1/meet/thread/reveal', { thread: openThread.id });
+  const m = $('tv-msg');
+  if (r.status !== 200) { say(m, '✕', r.body.error || 'That did not work. Check what you typed and try again.', false); return; }
+  openThreadView(openThread.id);
+});
+$('sendForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!openThread) return;
+  const r = await jpost('/api/v1/meet/thread/send', { threadId: openThread.id, text: $('send-text').value });
+  const m = $('tv-msg');
+  if (r.status !== 201) { say(m, '✕ ᚨ', r.body.error || 'That did not work. Check what you typed and try again.', false); return; }
+  $('send-text').value = '';
+  openThreadView(openThread.id); loadThreads();
+});
+$('endBtn').addEventListener('click', async () => {
+  if (!openThread) return;
+  const r = await jpost('/api/v1/meet/thread/end', { threadId: openThread.id });
+  if (r.status === 200) { openThreadView(openThread.id); loadThreads(); }
+});
+$('tv-report').addEventListener('click', async () => {
+  if (!openThread) return;
+  const r = await jpost('/api/v1/meet/report', { threadId: openThread.id, reason: $('tv-reason').value });
+  const m = $('tv-msg');
+  if (r.body.error) say(m, '✕ ⚑', r.body.error, false);
+  else say(m, '⚑ ✓', 'It is before the Table.', true);
+});
+boot();
+</script>
+<script>window.MACKSIE_PAGE_I18N = {
+EN: { meetKicker: "Meet · Macksie", meetTitle: "Meet", meetIntro: "Meet is where members get to know each other — first in friendship, and in courtship only when both wish it. Adults only.", meetOathText: "You must be 18 or older to enter this room.", meetOathBtn: "I am an adult", meetGateLink: "Troll Gate — claim a name first", meetMaskHeading: "Your mask", meetMaskText: "Choose three signs and one photo. Your photo is shown blurred at first. The mask is the face other members see first: your three signs and your blurred photo. Your photo becomes clear only after you and the other person have written enough messages to each other.", meetModeText: "Courting means you are looking to date. Kindred means you are looking for friends.", meetEmpty: "No members to show yet. No member is showing themselves in the room right now. When a member sets a mask, they will appear here.", meetCourting: "COURTING", meetKindred: "KINDRED", meetPhotoLabel: "Your photo", meetMaskSave: "Set the mask", meetRoomHeading: "The room", meetThreadsHeading: "Your threads", meetVideoYes: "VIDEO · YES", meetVideoNo: "VIDEO · NO", meetReveal: "SHOW MY NAME", meetWriteLabel: "Write to your match", meetSend: "Send", meetVoiceFile: "Voice file", meetEnd: "End", meetReport: "Report", meetNavTrollGate: "Troll Gate", meetNavHome: "Home", meetNavScroll: "Scroll" },
+ES: { meetKicker: "Conocer · Macksie", meetTitle: "Conocer", meetIntro: "Meet es el lugar donde los miembros se conocen — primero en amistad, y en cortejo solo cuando los dos lo desean. Solo para adultos.", meetOathText: "Debes tener 18 años o más para entrar en esta sala.", meetOathBtn: "Soy un adulto", meetGateLink: "Puerta del Trol — reclama un nombre primero", meetMaskHeading: "Tu máscara", meetMaskText: "Elige tres signos y una foto. Tu foto se muestra borrosa al principio. La máscara es la cara que los demás miembros ven primero: tus tres signos y tu foto borrosa. Tu foto se ve con claridad solo después de que tú y la otra persona os hayáis escrito suficientes mensajes.", meetModeText: "Cortejo significa que buscas una pareja. Amistad significa que buscas amigos.", meetEmpty: "Todavía no hay miembros para mostrar. Ningún miembro se está mostrando en la sala ahora mismo. Cuando un miembro ponga una máscara, aparecerá aquí.", meetCourting: "CORTEJO", meetKindred: "AMISTAD", meetPhotoLabel: "Tu foto", meetMaskSave: "Poner la máscara", meetRoomHeading: "La sala", meetThreadsHeading: "Tus conversaciones", meetVideoYes: "VIDEO · SÍ", meetVideoNo: "VIDEO · NO", meetReveal: "MOSTRAR MI NOMBRE", meetWriteLabel: "Escribe a la otra persona", meetSend: "Enviar", meetVoiceFile: "Archivo de voz", meetEnd: "Terminar", meetReport: "Denunciar", meetNavTrollGate: "Puerta del Trol", meetNavHome: "Inicio", meetNavScroll: "Pergamino" },
+FR: { meetKicker: "Rencontrer · Macksie", meetTitle: "Rencontrer", meetIntro: "Meet est le lieu où les membres apprennent à se connaître — d'abord en amitié, et en cour seulement quand les deux le veulent. Adultes seulement.", meetOathText: "Vous devez avoir 18 ans ou plus pour entrer dans cette pièce.", meetOathBtn: "Je suis un adulte", meetGateLink: "Porte du Troll — réclame un nom d'abord", meetMaskHeading: "Votre masque", meetMaskText: "Choisissez trois signes et une photo. Votre photo est montrée floue au début. Le masque est le visage que les autres membres voient en premier : vos trois signes et votre photo floue. Votre photo devient nette seulement après que vous et l'autre personne vous êtes écrit assez de messages.", meetModeText: "Amour signifie que vous cherchez un partenaire. Amitié signifie que vous cherchez des amis.", meetEmpty: "Aucun membre à montrer pour le moment. Aucun membre ne se montre dans la pièce en ce moment. Quand un membre placera un masque, il apparaîtra ici.", meetCourting: "AMOUR", meetKindred: "AMITIÉ", meetPhotoLabel: "Votre photo", meetMaskSave: "Placer le masque", meetRoomHeading: "La pièce", meetThreadsHeading: "Vos conversations", meetVideoYes: "VIDÉO · OUI", meetVideoNo: "VIDÉO · NON", meetReveal: "MONTRER MON NOM", meetWriteLabel: "Écrivez à l'autre personne", meetSend: "Envoyer", meetVoiceFile: "Fichier vocal", meetEnd: "Terminer", meetReport: "Signaler", meetNavTrollGate: "Porte du Troll", meetNavHome: "Accueil", meetNavScroll: "Parchemin" },
+DE: { meetKicker: "Treffen · Macksie", meetTitle: "Treffen", meetIntro: "Meet ist der Ort, wo Mitglieder sich kennenlernen — zuerst als Freunde, und als Paar nur, wenn beide es wollen. Nur Erwachsene.", meetOathText: "Du musst 18 Jahre oder älter sein, um diesen Raum zu betreten.", meetOathBtn: "Ich bin ein Erwachsener", meetGateLink: "Trolltor — beanspruche zuerst einen Namen", meetMaskHeading: "Deine Maske", meetMaskText: "Wähle drei Zeichen und ein Foto. Dein Foto wird zuerst verschwommen gezeigt. Die Maske ist das Gesicht, das andere Mitglieder zuerst sehen: deine drei Zeichen und dein verschwommenes Foto. Dein Foto wird erst klar, nachdem du und die andere Person einander genug Nachrichten geschrieben habt.", meetModeText: "Partnersuche bedeutet, dass du einen Partner suchst. Freundschaft bedeutet, dass du Freunde suchst.", meetEmpty: "Noch keine Mitglieder zu zeigen. Kein Mitglied zeigt sich gerade in diesem Raum. Wenn ein Mitglied eine Maske setzt, erscheint es hier.", meetCourting: "PARTNERSUCHE", meetKindred: "FREUNDSCHAFT", meetPhotoLabel: "Dein Foto", meetMaskSave: "Die Maske setzen", meetRoomHeading: "Der Raum", meetThreadsHeading: "Deine Gespräche", meetVideoYes: "VIDEO · JA", meetVideoNo: "VIDEO · NEIN", meetReveal: "MEINEN NAMEN ZEIGEN", meetWriteLabel: "Schreibe der anderen Person", meetSend: "Senden", meetVoiceFile: "Sprachdatei", meetEnd: "Beenden", meetReport: "Melden", meetNavTrollGate: "Trolltor", meetNavHome: "Start", meetNavScroll: "Schriftrolle" },
+PT: { meetKicker: "Conhecer · Macksie", meetTitle: "Conhecer", meetIntro: "Meet é o lugar onde os membros se conhecem — primeiro em amizade, e em namoro só quando os dois o desejam. Só adultos.", meetOathText: "Deves ter 18 anos ou mais para entrar nesta sala.", meetOathBtn: "Sou um adulto", meetGateLink: "Portão do Troll — reivindica um nome primeiro", meetMaskHeading: "A tua máscara", meetMaskText: "Escolhe três sinais e uma foto. A tua foto é mostrada desfocada no início. A máscara é a cara que os outros membros veem primeiro: os teus três sinais e a tua foto desfocada. A tua foto fica nítida apenas depois de tu e a outra pessoa terem trocado mensagens suficientes.", meetModeText: "Namoro significa que procuras um parceiro. Amizade significa que procuras amigos.", meetEmpty: "Ainda não há membros para mostrar. Nenhum membro se está a mostrar na sala neste momento. Quando um membro colocar uma máscara, ele aparecerá aqui.", meetCourting: "NAMORO", meetKindred: "AMIZADE", meetPhotoLabel: "A tua foto", meetMaskSave: "Colocar a máscara", meetRoomHeading: "A sala", meetThreadsHeading: "As tuas conversas", meetVideoYes: "VÍDEO · SIM", meetVideoNo: "VÍDEO · NÃO", meetReveal: "MOSTRAR O MEU NOME", meetWriteLabel: "Escreve à outra pessoa", meetSend: "Enviar", meetVoiceFile: "Ficheiro de voz", meetEnd: "Terminar", meetReport: "Denunciar", meetNavTrollGate: "Portão do Troll", meetNavHome: "Início", meetNavScroll: "Pergaminho" }
+};</script>
+<script src="/lang.js"></script>
+</body>
+</html>
