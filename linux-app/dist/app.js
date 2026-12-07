@@ -6794,6 +6794,8 @@ const dp0 = {
   poller: null,
   session: null,
   focusedEl: null,
+  tabbing: false, // Round 14 — a Tab keydown is in flight
+  pointing: false, // Round 14 — a mouse press is in flight
   osk: null, // {model, dom, target, original}
   dialog: null, // overlay element while a dialog stands
 };
@@ -6865,6 +6867,15 @@ function dp0ApplyFocus(item) {
     item.el.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (typeof item.el.focus === "function") item.el.focus({ preventScroll: true });
   }
+}
+
+// Round 14 — mark the control Tab or a mouse press just focused (no-op otherwise:
+// script and timer focus keep their own paths).
+function dp0InputFocus(el) {
+  if (!(dp0.tabbing || dp0.pointing) || !dp0.engine || dp0.quiet || dp0.osk || !el || el === document.body) return;
+  const hit = dp0Collect(dp0.dialog).find((it) => it.el === el);
+  if (!hit) { dp0ApplyFocus(null); return; }
+  if (!dp0.engine.focus(hit.id)) dp0ApplyFocus(hit);
 }
 
 // Round 11 — true when a rebuild of `page` took nothing the member was on:
@@ -7226,6 +7237,8 @@ function dp0Init() {
   // Keyboard parity, capture phase: arrows always drive the engine
   // (a focused field still gets its letters; the OSK serves the pad).
   document.addEventListener("keydown", (event) => {
+    dp0.pointing = false;
+    if (event.key === "Tab") dp0.tabbing = true; // Round 14 — the focus this key moves is marked (see focusin below)
     const action = window.MacksieFocus.keyToAction(event.key);
     if (!action) return;
     const tag = document.activeElement?.tagName || "";
@@ -7241,6 +7254,23 @@ function dp0Init() {
       dp0.engine.move(action);
     }
   }, true);
+
+  // Round 14 — Tab- and mouse-driven focus mark the focused control bp-focused at once,
+  // the same marker the pad/arrow path sets (and keeps the engine's current
+  // control in step, so arrows carry on from where Tab landed). Script and
+  // timer focus are untouched; focus on something the engine does not
+  // list clears the marker rather than leaving it on the control Tab left.
+  document.addEventListener("keyup", (event) => { if (event.key === "Tab") dp0.tabbing = false; }, true);
+  // A mouse press does the same: the click focuses the control (mousedown's default
+  // action, after this capture handler), focusin marks it, and a press that lands
+  // on nothing focusable clears the marker the focus just left.
+  document.addEventListener("mousedown", () => { dp0.tabbing = false; dp0.pointing = true; }, true);
+  document.addEventListener("mouseup", () => {
+    dp0.pointing = false;
+    if (dp0.focusedEl && !dp0.dialog && !dp0.osk && document.activeElement !== dp0.focusedEl) dp0ApplyFocus(null);
+  }, true);
+  window.addEventListener("blur", () => { dp0.tabbing = false; dp0.pointing = false; });
+  document.addEventListener("focusin", (event) => dp0InputFocus(event.target), true);
 
   // Any text field can summon the keyboard with a click too — the pad
   // is never required, and neither is a physical keyboard. (On the
