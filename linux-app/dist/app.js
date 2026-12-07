@@ -814,6 +814,31 @@ function setWardDrawer(open) {
   drawer.hidden = !open;
   document.querySelector('[data-dock="modules"]')?.classList.toggle("active", open);
   if (open) drawer.querySelector(".rail-ward")?.focus();
+  dp0DrawerTrap(open);
+}
+
+// Round 18 — the open launcher is modal, so the focus engine confines arrows / pad to it
+// (the engine only knew the controls registered while the drawer was hidden, so after a
+// click-open the arrows walked the room behind the scrim). Escape / B / close pop the trap.
+function dp0DrawerTrap(open) {
+  const eng = typeof dp0 !== "undefined" ? dp0.engine : null;
+  if (!eng) return;
+  if (!open) {
+    if (dp0.drawerTrapped) { dp0.drawerTrapped = false; eng.popTrap(); }
+    return;
+  }
+  const drawer = document.getElementById("ward-drawer");
+  if (dp0.drawerTrapped || dp0.dialog || dp0.osk || !drawer) return;
+  const items = dp0Collect();
+  const ids = items.filter((item) => drawer.contains(item.el)).map((item) => item.id);
+  if (!ids.length) return;
+  eng.setRoom(currentPage(), items, true); // same room: re-registers the controls, keeps the remembered focus
+  dp0.drawerTrapped = true;
+  eng.pushTrap(ids, () => {
+    if (!dp0.drawerTrapped) return;
+    dp0.drawerTrapped = false;
+    setWardDrawer(false);
+  });
 }
 
 /** Desktop-shell commands. Returns null in a plain browser tab. */
@@ -6819,6 +6844,7 @@ const dp0 = {
   focusedEl: null,
   tabbing: false, // Round 14 — a Tab keydown is in flight
   pointing: false, // Round 14 — a mouse press is in flight
+  drawerTrapped: false, // Round 18 — the launcher drawer holds a focus trap
   osk: null, // {model, dom, target, original}
   dialog: null, // overlay element while a dialog stands
 };
