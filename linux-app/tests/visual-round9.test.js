@@ -30,7 +30,7 @@ test("round 9: a routine render keeps scroll and skips the ward-enter replay; a 
 });
 
 test("round 9: a routine render does not pull focus out of an open drawer", () => {
-  assert.match(app, /if \(!\(routine && wardDrawerOpen\(\)\)\) dp0AfterRender\(route\)/);
+  assert.match(app, /if \(!\(routine && wardDrawerOpen\(\)\)\) dp0AfterRender\(route(?:, \{ quiet: quietFocus \})?\)/);
 });
 
 // minimal fake page for snapshot/restore
@@ -45,7 +45,7 @@ function page(kids, top = 0) {
 function ctx() {
   const c = { Array };
   vm.createContext(c);
-  vm.runInContext(["pageTag", "pageLabel", "pageBase", "pageIdentities", "pageEntry", "pageMatch", "pageNodes", "snapshotPageState", "restorePageState"].map(grab).join(""), c); // round 10: identity helpers
+  vm.runInContext(["pageTag", "pageLabel", "pageBase", "pageIdentities", "pageEntry", "pageMatch", "pageNodes", "pageScrollable", "pageScrollBase", "pageScrollers", "snapshotPageState", "restorePageState"].map(grab).join(""), c); // round 10: identity helpers
   return c;
 }
 
