@@ -51,7 +51,7 @@
 
   /* --- state colors — always paired with text, never color-only --- */
   --m-green:         #1E7B34;   /* verified / healthy / online */
-  --m-amber:         #9A7B24;   /* pending / degraded / queued — brass */
+  --m-amber:         #4A5550;   /* pending / degraded / queued — a quiet ink tone; brass is Xu's alone */
   --m-red:           #B3261E;   /* failed / revoked / error */
   --m-wax:           #B3261E;   /* deep danger / wax seal */
 

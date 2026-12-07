@@ -19,7 +19,7 @@
 .sanctuary-topic-list { max-height: 260px; overflow: auto; border: 1px solid rgba(255,255,255,.08); }
 .sanctuary-topic-list label { padding: 9px; display: flex; align-items: flex-start; gap: 9px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
 .sanctuary-topic-list label:last-child { border-bottom: 0; }
-.sanctuary-topic-list input { margin: 3px 0 0; accent-color: #1E7B34; }
+.sanctuary-topic-list input { margin: 3px 0 0; accent-color: var(--m-gold); }
 .sanctuary-topic-list label span { min-width: 0; display: grid; gap: 4px; }
 .sanctuary-topic-list strong { color: var(--m-cream); font-size: 0.8125rem; }
 .sanctuary-topic-list small { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -32,7 +32,7 @@
 .sanctuary-adult-toggle span { display: grid; gap: 4px; }
 .sanctuary-adult-toggle strong { font-size: 0.8125rem; }
 .sanctuary-adult-toggle small { color: var(--m-muted); font-size: 0.8125rem; line-height: 1.5; }
-.sanctuary-save { min-height: 38px; border: 1px solid #1E7B34; color: #FAFAF7; background: #1D2521; font: 700 0.8125rem var(--m-sans); cursor: pointer; }
+.sanctuary-save { min-height: 38px; border: 1px solid var(--m-gold); color: #FFFFFF; background: var(--m-gold); font: 700 0.8125rem var(--m-sans); cursor: pointer; }
 .sanctuary-save:disabled { opacity: .55; cursor: wait; }
 .sanctuary-private-note { margin: -5px 0 0; display: flex; align-items: flex-start; gap: 7px; color: var(--m-muted); font-size: 0.8125rem; line-height: 1.5; }
 .sanctuary-private-note svg { flex: 0 0 auto; color: var(--sanctuary-accent); }

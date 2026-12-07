@@ -4,6 +4,7 @@ import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/SanctuaryPage.css";
+import { XuMark } from "../components/XuEmpty";
 
 const emptyPreferences = { included_topic_ids: [], included_languages: [], muted_authors: [], muted_phrases: [], hide_adult_content: true };
 
@@ -101,7 +102,7 @@ export default function SanctuaryPage() {
             <header><div><strong>{post.author_identity}</strong><span>{topic_name}</span></div><time dateTime={isoDate(post.created_at_unix)}>{postDate(post.created_at_unix)}</time></header>
             <p>{post.body}</p>
             <footer><span>Signed Plaza post · {post.signature.slice(0, 12)}…</span><a href="/plaza">Open Plaza <FiExternalLink /></a></footer>
-          </article>) : <div className="sanctuary-empty"><FiHeart /><strong>{snapshot ? "A little quiet, for now." : "Connecting to your Core…"}</strong><p>{snapshot ? "Choose more topics, or visit Plaza to find a space that feels like home." : "Your feed and private preferences live on your own Core."}</p>{snapshot && <a href="/plaza">Explore Plaza <FiExternalLink /></a>}</div>}
+          </article>) : <div className="sanctuary-empty"><XuMark /><strong>{snapshot ? "A little quiet, for now." : "Connecting to your Core…"}</strong><p>{snapshot ? "Choose more topics, or visit Plaza to find a space that feels like home." : "Your feed and private preferences live on your own Core."}</p>{snapshot && <a href="/plaza">Explore Plaza <FiExternalLink /></a>}</div>}
         </main>
       </div>
       <footer className="sanctuary-boundary">Sanctuary filters only what you see. The source stays in Plaza. Phrase filters are literal and case-insensitive; they do not classify tone or promise that every post is kind.</footer>

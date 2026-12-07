@@ -3,6 +3,7 @@ import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/PatronagePage.css";
+import XuEmpty from "../components/XuEmpty";
 
 const EMPTY = { title: "", description: "", goal_sats: "", closes_at: "", refund_terms: "No payments are accepted by this campaign prototype." };
 export default function PatronagePage() {
@@ -57,7 +58,7 @@ export default function PatronagePage() {
       <label>Refund and support terms<textarea {...field("refund_terms")} required maxLength={8192}/></label>
       <button disabled={busy}>{busy ? "Saving…" : "Save private draft"}</button>{editing && <button type="button" onClick={() => { setEditing(null); setDraft(EMPTY); }}>Cancel editing</button>}
     </form></section>
-    <section><h2>Your campaigns</h2>{campaigns === null ? <p>Campaigns have not loaded. Use Refresh to retry.</p> : campaigns.length === 0 ? <p>No campaigns yet. Start with a private draft.</p> : campaigns.map(campaign => <article key={campaign.campaign_id}>
+    <section><h2>Your campaigns</h2>{campaigns === null ? <p>Campaigns have not loaded. Use Refresh to retry.</p> : campaigns.length === 0 ? <XuEmpty className="xu-empty--compact" text="No campaigns yet. Start with a private draft." /> : campaigns.map(campaign => <article key={campaign.campaign_id}>
       <small>{campaign.status.toUpperCase()} · revision {campaign.revision}{campaign.closes_at_unix && campaign.closes_at_unix <= Date.now() / 1000 ? " · DEADLINE PASSED" : ""}</small><h3>{campaign.title}</h3><p>{campaign.description}</p><p>{campaign.goal_sats ? `Goal: ${campaign.goal_sats.toLocaleString()} sats · no payments collected` : "No goal set"}</p><p>{campaign.refund_terms}</p>
       {campaign.status === "draft" && <button disabled={busy} onClick={() => edit(campaign)}>Edit draft</button>}
       {(campaign.status === "draft" || campaign.status === "paused") && <button disabled={busy} onClick={() => mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/status`, { status: "open" })}>Publish to LAN</button>}

@@ -1285,8 +1285,9 @@ async function loadSavesSection() {
   refreshPlay();
 }
 
-function bindSavesSection() {
-  if (savesState.games === null && !savesState.loading) loadSavesSection();
+function bindSavesSection(repainted = false) {
+  /* Same rule as bindPlay: a load that failed is not restarted by its own repaint. */
+  if (savesState.games === null && !savesState.loading && !repainted) loadSavesSection();
   const rerender = () => refreshPlay();
   document.getElementById("saves-sync")?.addEventListener("click", async () => {
     const answer = await dp0Faces().savesSyncNow().catch(() => null);
@@ -1807,7 +1808,7 @@ function refreshPlay() {
   if (!el) return;
   const query = document.getElementById("play-search")?.value || "";
   el.innerHTML = renderPlay(route);
-  bindPlay(route);
+  bindPlay(route, true);
   if (query && route === "games") {
     const input = document.getElementById("play-search");
     if (input) { input.value = query; renderPlaySearchResults(); }
@@ -1831,7 +1832,7 @@ function renderPlaySearchResults() {
   if (countEl) countEl.textContent = `${hits.length} found`;
   resultsEl.innerHTML = hits.length
     ? `<div class="play-grid">${hits.slice(0, 60).map(({ entry, shelf }) => playTile(entry, shelf)).join("")}</div>`
-    : `<p class="hint">Nothing on your shelves answers to &ldquo;${escapeHtml(query.trim())}&rdquo;.</p>`;
+    : emptyHintHtml(`Nothing on your shelves answers to &ldquo;${escapeHtml(query.trim())}&rdquo;.`);
   hydratePlayMedia();
   if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
 }
@@ -1889,20 +1890,25 @@ async function playLaunch(entryId, button) {
   if (button) button.disabled = false;
 }
 
-function bindPlay(route) {
+/* `repainted` is true when this bind follows a repaint that a load itself
+ * asked for (refreshPlay). A load that FAILED must not be started again by
+ * its own repaint: that answered a signed-out desk with an endless
+ * load → fail → repaint → load chain that never gave the page a turn and
+ * froze the whole shell. A fresh visit to the room still tries again. */
+function bindPlay(route, repainted = false) {
   hydratePlayMedia();
   if (route === "games") {
     bindPlayUpload();
-    bindSavesSection();
+    bindSavesSection(repainted);
     document.getElementById("play-search")?.addEventListener("input", renderPlaySearchResults);
-    if (!playState.systems && !playState.loading) playLoadLibrary();
+    if (!playState.systems && !playState.loading && !repainted) playLoadLibrary();
     else if (playState.systems) renderPlaySearchResults();
   } else if (route.startsWith("games/shelf/")) {
-    playLoadShelf(decodeURIComponent(route.slice("games/shelf/".length)));
+    if (!repainted) playLoadShelf(decodeURIComponent(route.slice("games/shelf/".length)));
   } else if (route.startsWith("games/game/")) {
     const entryId = decodeURIComponent(route.slice("games/game/".length));
     const system = entryId.split("/")[0];
-    if (!playState.shelves.has(system)) playLoadShelf(system);
+    if (!playState.shelves.has(system) && !repainted) playLoadShelf(system);
     document.getElementById("play-launch")?.addEventListener("click", (event) => playLaunch(entryId, event.currentTarget));
   } else if (route === "games/kart") {
     hookKingdomFocusRefresh();
@@ -2849,9 +2855,9 @@ function renderIvy() {
     } else if (!ivyState.feedLoaded) {
       river = `<div class="loader">On the road…</div>`;
     } else if (ivyState.feedItems.length === 0) {
-      river = `<div class="empty">${ivyState.feedKind === "following"
+      river = emptyHintHtml(ivyState.feedKind === "following"
         ? "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
-        : "Nothing climbs the Ivy yet. Add the first clip below."}</div>`;
+        : "Nothing climbs the Ivy yet. Add the first clip below.");
     } else {
       river = `<div class="ivy-feed" id="ivy-feed">` + ivyState.feedItems.map((clip, index) => `
         <section class="ivy-slide" data-ivy-slide="${index}">
@@ -2969,7 +2975,7 @@ function renderIvy() {
   const gridHtml = state.ivy == null
     ? `<div class="loader">Loading videos…</div>`
     : filtered.length === 0
-      ? `<div class="empty">No videos${filter !== "all" ? ` in the ${escapeHtml(filter)} format` : ""} yet. Upload one below.</div>`
+      ? emptyHintHtml(`No videos${filter !== "all" ? ` in the ${escapeHtml(filter)} format` : ""} yet. Upload one below.`)
       : `<div class="ivy-grid">` + filtered.map((v) => `
           <button class="ivy-card" data-ivy-play="${escapeHtml(v.video_id)}">
             <div class="ivy-card-head">
@@ -5095,7 +5101,7 @@ function renderSyncFace() {
   const meshSection = peers === null
     ? `<p class="hint">Asking the Core who else is on the mesh&hellip;</p>`
     : peers.length === 0
-      ? `<p class="hint">No mesh peers are known to this Core right now.</p>`
+      ? emptyHintHtml(`No mesh peers are known to this Core right now.`)
       : `<div class="item-list">${peers.map((peer) => `
         <div class="item"><div class="item-title"><span class="mono">${escapeHtml(short(peer.deviceId, 18))}</span></div>
         <div class="item-meta">${escapeHtml(peer.address || "—")}</div></div>`).join("")}</div>`;
@@ -5200,7 +5206,7 @@ function renderMailFace() {
   } else {
     const inFolder = mailState.folder === "INBOX";
     const list = inbox.letters.length === 0
-      ? `<p class="hint">${inFolder ? "Your box stands empty. No letters have landed yet." : "No letters you have sent stand here yet."}</p>`
+      ? emptyHintHtml(inFolder ? "Your box stands empty. No letters have landed yet." : "No letters you have sent stand here yet.")
       : `<div class="item-list">${inbox.letters.map((summary) => `
         <div class="item" data-mail-uid="${summary.uid}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(summary.subject || "(no subject)")}</span><span class="badge ${summary.seen ? "neutral" : "warn"}">${escapeHtml(summary.readWords)}</span></div>
@@ -5534,7 +5540,7 @@ function plannerCalendarHtml() {
     <table class="pl-cal"><thead><tr>${FacesLib.PLANNER_WEEKDAY_SHORT.map((name) => `<th>${name}</th>`).join("")}</tr></thead>
     <tbody>${view.weeks.map((week) => `<tr>${week.map((cell) => cell === null ? `<td class="pl-cal-off"></td>` : `<td><button class="btn pl-cal-day${cell.isToday ? " btn-on" : ""}${cell.stamp === agendaDay ? " pl-cal-picked" : ""}" type="button" data-pl-day="${escapeHtml(cell.stamp)}">${cell.day}${cell.dueCount ? ` · ${cell.dueCount} due` : ""}${cell.habitCount ? ` · ${cell.habitCount} habit${cell.habitCount === 1 ? "" : "s"}` : ""}</button></td>`).join("")}</tr>`).join("")}</tbody></table>
     <h2 class="section-title">That day — ${escapeHtml(agendaDay)}</h2>
-    ${agenda.due.length === 0 && agenda.habits.length === 0 ? `<p class="hint">Nothing stands on that day.</p>` : `<div class="item-list">
+    ${agenda.due.length === 0 && agenda.habits.length === 0 ? emptyHintHtml(`Nothing stands on that day.`) : `<div class="item-list">
       ${agenda.due.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge neutral">Due</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
       ${agenda.habits.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge ${item.doneThatDay ? "ok" : "neutral"}">${item.doneThatDay ? "Done that day" : "Habit"}</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
     </div>`}
@@ -6097,6 +6103,14 @@ async function loadInboxFace() {
  * never changed here; the action is a labelled control or link. */
 function emptyStateHtml(sentence, actionHtml, size) {
   return `<div class="empty-state${size === "compact" ? " compact" : ""}" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p>${escapeHtml(sentence)}</p>${actionHtml || ""}</div>`;
+}
+
+/* The same designed empty state for the faces that already hold their
+ * words as HTML (entities, escaped names): the sentence is passed in
+ * escaped, and it is never reworded here. Always the compact form —
+ * these sit inside a face's own list. */
+function emptyHintHtml(sentenceHtml) {
+  return `<div class="empty-state compact" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p>${sentenceHtml}</p></div>`;
 }
 
 function renderInboxFace() {
@@ -7111,7 +7125,7 @@ function renderKnowFace() {
           <div class="item-meta">${escapeHtml(FacesLib.mailDateWords(p.createdAtUnix))}</div>
           ${!p.parentPostId ? `<div class="item-actions"><button class="btn" data-know-reply="${escapeHtml(p.postId)}">Reply</button></div>` : ""}
         </div>`;
-      }).join("") || `<p class="hint">No posts stand on this board yet.</p>`}</div>
+      }).join("") || emptyHintHtml(`No posts stand on this board yet.`)}</div>
       <h2 class="section-title">Speak on this board</h2>
       ${knowState.replyTo ? `<p class="hint">Replying to ${escapeHtml((b.posts.find((q) => q.postId === knowState.replyTo) || {}).author || "a post")}.</p>
       <div class="item-actions"><button class="btn" id="know-reply-cancel">Not a reply</button></div>` : ""}
@@ -7269,7 +7283,7 @@ function renderRoomsFace() {
             <button class="btn small" data-room-rise="${m.id}">Rise</button>
             <button class="btn small" data-room-pin="${m.id}">Pin to the board</button>
           </div>
-        </div>`).join("") || `<p class="hint">No lines stand in the kept stretch yet.</p>`}</div>
+        </div>`).join("") || emptyHintHtml(`No lines stand in the kept stretch yet.`)}</div>
       ${roomsState.joined ? `
       <h2 class="section-title">Speak in this room</h2>
       <label class="field"><span>Your line</span><textarea id="room-body" rows="3">${escapeHtml(roomsState.draftBody)}</textarea></label>
@@ -7617,7 +7631,7 @@ function commonsThreadHtml(b) {
   const thread = commonsState.thread;
   if (!thread) return `<p class="hint">The comments are being fetched&hellip;</p>`;
   const list = !thread.materialized || thread.comments.length === 0
-    ? `<p class="hint">No one has spoken here yet. The first word opens the thread.</p>`
+    ? emptyHintHtml(`No one has spoken here yet. The first word opens the thread.`)
     : `<div class="item-list">${thread.comments.map((c) => {
       const expanded = commonsState.expanded.includes(c.postId);
       const showBody = c.body !== null && (!c.collapsed || expanded);
@@ -7682,7 +7696,7 @@ function renderCommonsFace() {
         <div class="item" data-commons-biz="${escapeHtml(s.id)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(s.name)}</span></div>
           <div class="item-meta">${escapeHtml(s.category)}${s.addressWords ? ` · ${escapeHtml(s.addressWords)}` : ""}</div>
-        </div>`).join("") || `<p class="hint">No businesses stand in this list.</p>`}</div>` : ""}`;
+        </div>`).join("") || emptyHintHtml(`No businesses stand in this list.`)}</div>` : ""}`;
   } else if (!commonsState.tree) {
     body = bbLoading(commonsState, "The places");
   } else {
@@ -7699,7 +7713,7 @@ function renderCommonsFace() {
             <button class="btn small" data-commons-down="${escapeHtml(c.id)}">Places inside</button>
             <button class="btn small" data-commons-room="${escapeHtml(c.id)}">Its room</button>
           </div>
-        </div>`).join("") || `<p class="hint">No places stand inside this one.</p>`}</div>
+        </div>`).join("") || emptyHintHtml(`No places stand inside this one.`)}</div>
       <h2 class="section-title">Find a business</h2>
       ${commonsState.coverage ? `<p class="hint">The directory holds ${commonsState.coverage.total} businesses in its packs.</p>` : ""}
       <label class="field"><span>Business name</span><input type="text" id="commons-q" value="${escapeHtml(commonsState.draftQuery)}" /></label>
@@ -7708,7 +7722,7 @@ function renderCommonsFace() {
         <div class="item" data-commons-biz="${escapeHtml(s.id)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(s.name)}</span></div>
           <div class="item-meta">${escapeHtml(s.category)}${s.addressWords ? ` · ${escapeHtml(s.addressWords)}` : ""}</div>
-        </div>`).join("") || `<p class="hint">No business answers to that name.</p>`}</div>` : ""}`;
+        </div>`).join("") || emptyHintHtml(`No business answers to that name.`)}</div>` : ""}`;
   }
   return bbHead("The Commons", "The common ground — every place's chapter, and every business on the tree.", "Walk the places, stand in a place's room, and find any business in the directory — each with its own page.", commonsState) + body;
 }
@@ -7804,7 +7818,7 @@ function renderShopsFace() {
           <div class="item-title"><span>${escapeHtml(l.title)}</span><span class="badge neutral">${escapeHtml(l.priceWords)}</span></div>
           ${l.words ? `<p>${escapeHtml(l.words)}</p>` : ""}
           <div class="item-meta">${escapeHtml(l.kind)}</div>
-        </div>`).join("") || `<p class="hint">Nothing stands on this shop's shelf.</p>`}</div>
+        </div>`).join("") || emptyHintHtml(`Nothing stands on this shop's shelf.`)}</div>
       <div class="item-actions" style="margin-top:10px"><button class="btn" id="shops-back">The shops</button></div>`;
   } else if (!shopsState.list) {
     body = bbLoading(shopsState, "The shops");
@@ -7822,7 +7836,7 @@ function renderShopsFace() {
           <div class="item-title"><span>${escapeHtml(a.title)}</span></div>
           ${a.words ? `<p>${escapeHtml(a.words)}</p>` : ""}
           <div class="item-meta">${escapeHtml(a.shop)} · ${escapeHtml(FacesLib.mailDateWords(a.at))}</div>
-        </div>`).join("") || `<p class="hint">No announcements — Pulse carries only the shops you follow.</p>`}</div>` : `<p class="hint">Pulse is being fetched&hellip;</p>`}`;
+        </div>`).join("") || emptyHintHtml(`No announcements — Pulse carries only the shops you follow.`)}</div>` : `<p class="hint">Pulse is being fetched&hellip;</p>`}`;
   }
   return bbHead("Shops", "Every member's shop, and Pulse — the announcements of the shops you follow.", "Open a shop to see its shelf. Pulse below is the announcements of the shops you follow, in the order they were spoken.", shopsState) + body;
 }
@@ -7860,7 +7874,7 @@ function renderMeetingsFace() {
       <p class="hint">${escapeHtml(FacesLib.MEETINGS_JOIN_WORDS)}</p>
       <div class="item-list">${(d.posts || []).map((p) => `
         <div class="item"><div class="item-title"><span>${escapeHtml(String(p.author || ""))}</span></div>
-        <p style="white-space:pre-wrap">${escapeHtml(String(p.body || ""))}</p></div>`).join("") || `<p class="hint">No words stand in this meeting yet.</p>`}</div>
+        <p style="white-space:pre-wrap">${escapeHtml(String(p.body || ""))}</p></div>`).join("") || emptyHintHtml(`No words stand in this meeting yet.`)}</div>
       <label class="field"><span>Say something to the meeting</span><textarea id="meet-body" rows="3">${escapeHtml(meetingsState.draftBody)}</textarea></label>
       <div class="item-actions" style="margin-top:10px">
         <button class="btn" id="meet-post">Speak</button>
@@ -7882,7 +7896,7 @@ function renderMeetingsFace() {
       <h2 class="section-title">Lives</h2>
       ${meetingsState.lives ? `<div class="item-list">${meetingsState.lives.lives.map((l) => `
         <div class="item"><div class="item-title"><span>${escapeHtml(l.title)}</span><span class="badge ${l.onAir ? "warn" : "neutral"}">${escapeHtml(l.stateWords)}</span></div>
-        <div class="item-meta">Host ${escapeHtml(l.host)}${l.watchers != null ? ` · ${l.watchers} watching` : ""}</div></div>`).join("") || `<p class="hint">No lives stand.</p>`}</div>` : `<p class="hint">The lives are being fetched&hellip;</p>`}
+        <div class="item-meta">Host ${escapeHtml(l.host)}${l.watchers != null ? ` · ${l.watchers} watching` : ""}</div></div>`).join("") || emptyHintHtml(`No lives stand.`)}</div>` : `<p class="hint">The lives are being fetched&hellip;</p>`}
       <p class="hint">${escapeHtml(FacesLib.MEETINGS_JOIN_WORDS)}</p>`;
   }
   return bbHead("Meetings", "Gatherings: rooms of many, and lives. A meeting is never recorded.", "Your meetings and their words stand here; a meeting can be stood up below. Going live and joining a call happen where the call itself can stand.", meetingsState) + body;
@@ -7951,7 +7965,7 @@ function renderWorkbenchFace() {
             <button class="btn small" data-thread-open="work:${escapeHtml(p.id)}" data-surface="work" data-first="${escapeHtml(p.id)}" data-second="">Comments</button>
           </div>
           ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
-        </div>`).join("") || `<p class="hint">No work stands on the board.</p>`}</div>
+        </div>`).join("") || emptyHintHtml(`No work stands on the board.`)}</div>
       <h2 class="section-title">Post work</h2>
       <label class="field"><span>Kind — a need, a skill, or a shift</span><input type="text" id="work-kind" value="${escapeHtml(workState.draftKind)}" /></label>
       <label class="field"><span>Title</span><input type="text" id="work-title" value="${escapeHtml(workState.draftTitle)}" /></label>
@@ -7970,15 +7984,15 @@ function renderWorkbenchFace() {
           </div>
           ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
           </div>`).join("") || `<p class="hint">You have posted no work.</p>`}</div>
-        ${workState.mine.records.length ? `<p class="hint">Records of finished work: ${workState.mine.records.map((r) => escapeHtml(r.title)).join(", ")}</p>` : `<p class="hint">No finished-work records yet.</p>`}` : `<p class="hint">Your work is being fetched&hellip;</p>`}
+        ${workState.mine.records.length ? `<p class="hint">Records of finished work: ${workState.mine.records.map((r) => escapeHtml(r.title)).join(", ")}</p>` : emptyHintHtml(`No finished-work records yet.`)}` : `<p class="hint">Your work is being fetched&hellip;</p>`}
       <h2 class="section-title">Papers</h2>
       ${workState.papers ? `<div class="item-list">${workState.papers.papers.map((p) => `
         <div class="item"><div class="item-title"><span>${escapeHtml(p.title)}</span>${p.signed ? `<span class="badge neutral">Signed</span>` : ""}</div>
-        <div class="item-meta">${escapeHtml(p.kind)} · ${escapeHtml(p.owner)}${p.other ? ` with ${escapeHtml(p.other)}` : ""}</div></div>`).join("") || `<p class="hint">No papers rest here.</p>`}</div>` : `<p class="hint">The papers are being fetched&hellip;</p>`}
+        <div class="item-meta">${escapeHtml(p.kind)} · ${escapeHtml(p.owner)}${p.other ? ` with ${escapeHtml(p.other)}` : ""}</div></div>`).join("") || emptyHintHtml(`No papers rest here.`)}</div>` : `<p class="hint">The papers are being fetched&hellip;</p>`}
       <h2 class="section-title">Houses</h2>
       ${workState.houses ? `<div class="item-list">${workState.houses.houses.map((h) => `
         <div class="item"><div class="item-title"><span>${escapeHtml(h.name)}</span></div>
-        <div class="item-meta">Kept by ${escapeHtml(h.owner)}${h.hands.length ? ` · hands: ${h.hands.map(escapeHtml).join(", ")}` : ""}</div></div>`).join("") || `<p class="hint">No houses stand.</p>`}</div>` : `<p class="hint">The houses are being fetched&hellip;</p>`}`;
+        <div class="item-meta">Kept by ${escapeHtml(h.owner)}${h.hands.length ? ` · hands: ${h.hands.map(escapeHtml).join(", ")}` : ""}</div></div>`).join("") || emptyHintHtml(`No houses stand.`)}</div>` : `<p class="hint">The houses are being fetched&hellip;</p>`}`;
   }
   return bbHead("The Workbench", "The member's own makings — Work, Papers and Houses in one room.", "Work is posted and taken here, papers rest here, and houses stand here — the same three the phone draws from this space.", workState) + body;
 }
@@ -8041,11 +8055,11 @@ function renderFairFace() {
       <h2 class="section-title">Storage offered</h2>
       <div class="item-list">${fairState.storage.offers.map((o) => `
         <div class="item"><div class="item-title"><span>${escapeHtml(o.member)}</span></div>
-        <div class="item-meta">${o.gibFree} of ${o.gibOffered} GiB free · ${escapeHtml(o.price)} · trickle ${o.trickleGibDay} GiB a day · at least ${o.minMonths} months</div></div>`).join("") || `<p class="hint">No storage stands offered.</p>`}</div>
+        <div class="item-meta">${o.gibFree} of ${o.gibOffered} GiB free · ${escapeHtml(o.price)} · trickle ${o.trickleGibDay} GiB a day · at least ${o.minMonths} months</div></div>`).join("") || emptyHintHtml(`No storage stands offered.`)}</div>
       <h2 class="section-title">Compute offered</h2>
       <div class="item-list">${(fairState.compute ? fairState.compute.offers : []).map((o) => `
         <div class="item"><div class="item-title"><span>${escapeHtml(o.member)}</span><span class="badge neutral">${escapeHtml(o.klass)}</span></div>
-        <div class="item-meta">${escapeHtml(o.cpu)} · ${o.cores} cores${o.gpu ? ` · ${escapeHtml(o.gpu)}` : ""} · ${escapeHtml(o.price)} · ${escapeHtml(o.windowWords)}</div></div>`).join("") || `<p class="hint">No compute stands offered.</p>`}</div>
+        <div class="item-meta">${escapeHtml(o.cpu)} · ${o.cores} cores${o.gpu ? ` · ${escapeHtml(o.gpu)}` : ""} · ${escapeHtml(o.price)} · ${escapeHtml(o.windowWords)}</div></div>`).join("") || emptyHintHtml(`No compute stands offered.`)}</div>
       <h2 class="section-title">Your part in the Fair</h2>
       ${fairState.mine ? `
         ${fairState.mine.contracts.map((c) => `<div class="item"><div class="item-title"><span>Storage contract</span><span class="badge neutral">${escapeHtml(c.state)}</span></div>
@@ -8138,7 +8152,7 @@ function renderSearchFace() {
       const items = group.error
         ? `<p class="hint">${escapeHtml(group.error)}</p>`
         : group.items.length === 0
-          ? `<p class="hint">${searchState.query ? `Nothing under ${escapeHtml(group.kind)} matches that name.` : `Type a name above — ${escapeHtml(group.kind)} are searched by name.`}</p>`
+          ? emptyHintHtml(searchState.query ? `Nothing under ${escapeHtml(group.kind)} matches that name.` : `Type a name above — ${escapeHtml(group.kind)} are searched by name.`)
           : `<div class="item-list">${group.items.map((item) => `
             <div class="item"><div class="item-title"><span>${escapeHtml(item.label)}</span></div>
             <div class="item-meta">${escapeHtml(item.detail)}</div>
@@ -8401,7 +8415,7 @@ function renderArrangeFace() {
     const groupingManager = `<h2 class="section-title">Your groupings</h2>
       <p class="hint">${escapeHtml(FacesLib.GROUPING_INTRO)}</p>
       ${arrangeState.groupings
-        ? `<div class="item-list">${groupingRows || `<p class="hint">No groupings yet — make the first one below.</p>`}</div>`
+        ? `<div class="item-list">${groupingRows || emptyHintHtml(`No groupings yet — make the first one below.`)}</div>`
         : `<p class="hint">Your groupings could not be fetched.</p>`}
       <div class="item"><div class="item-title"><span>Make a grouping</span></div>
       <label class="module-search"><span>NAME</span><input id="grouping-new-name" type="text" placeholder="Name this grouping" /></label>

@@ -327,3 +327,25 @@
   .play-tile, .item, .portrait-frame, .plaza-topic-card, .plaza-post-card, .bp-focused { transition: none; animation: none; }
   .portrait-frame:hover, .play-tile:hover { transform: none; }
 }
+
+/* Round 3 (2026-12-07) — Play's host/join/board buttons.
+ * These sit in `.bp-dialog-actions` on the Kart, Clash, Boards and Night
+ * pages, outside any dialog, and were showing as bare browser buttons.
+ * Same hand as `.btn`: white, hairline, purple on hover and focus. */
+.play-section .bp-dialog-actions, .module-head ~ .bp-dialog-actions { margin: var(--s3) 0; gap: var(--s2); }
+.bp-dialog-actions > button {
+  padding: var(--s2) var(--s4);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.bp-dialog-actions > button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: #F3EEFA; }
+.bp-dialog-actions > button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.bp-dialog-actions > button:disabled { opacity: .5; cursor: default; }

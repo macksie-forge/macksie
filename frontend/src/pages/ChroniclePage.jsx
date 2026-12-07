@@ -4,6 +4,7 @@ import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/ChroniclePage.css";
+import { XuMark } from "../components/XuEmpty";
 
 const EMPTY_MEMORY = { title: "", description: "", tags: "", occurred_at: "" };
 
@@ -106,7 +107,7 @@ export default function ChroniclePage() {
           <h2>{item.title}</h2>{item.description && <p>{item.description}</p>}
           {item.tags?.length > 0 && <div className="chronicle-tags">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
           <footer><span>{item.visibility} · {item.publisher_identity}</span><code>{item.keep_signature.slice(0, 12)}…</code></footer>
-        </article></li>)}</ol> : <div className="chronicle-empty"><FiBookOpen /><strong>{events ? "A blank page in your history." : notice?.kind === "error" ? "Timeline unavailable." : "Connecting to your Core…"}</strong><p>{events ? "Add a memory, or events from Macksie apps will appear here as they are recorded." : notice?.kind === "error" ? notice.text : "Your timeline is private to this Core."}</p></div>}
+        </article></li>)}</ol> : <div className="chronicle-empty"><XuMark /><strong>{events ? "A blank page in your history." : notice?.kind === "error" ? "Timeline unavailable." : "Connecting to your Core…"}</strong><p>{events ? "Add a memory, or events from Macksie apps will appear here as they are recorded." : notice?.kind === "error" ? notice.text : "Your timeline is private to this Core."}</p></div>}
       </main>
       <footer className="chronicle-boundary">Deleting an entry removes it from this Core and records a tombstone. Other devices do not yet synchronize Chronicle records. JSON export includes the tombstones; this app does not currently support importing an archive.</footer>
     </MacksieShell>
