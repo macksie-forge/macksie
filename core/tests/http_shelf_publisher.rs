@@ -13,6 +13,12 @@
 //!       one member's planner never shows to the other;
 //!   (d) with the settings unset, shelf and Plaza publishing
 //!       follow the node identity, exactly as before.
+//! Run #22 adds the Plaza speaking half of the founder's ruling:
+//!   (e) the Plaza's speaking roads (topics, posts, replies,
+//!       comments) also sign as the served member when a request
+//!       names them with `as_member` — maxwell posts on the Plaza
+//!       in his own name beside the publisher — while any other
+//!       name is refused, and the private roads keep their rules.
 //! Lab accounts only; tempdirs throughout; production state is
 //! never touched.
 
@@ -496,4 +502,212 @@ async fn shelf_publisher_unset_follows_the_node_identity() {
     assert_eq!(harp, identity, "harp creator is the node");
     assert_eq!(herald, identity, "herald author is the node");
     assert_eq!(plaza, identity, "plaza founder is the node");
+}
+
+#[tokio::test]
+async fn plaza_speaking_roads_open_to_the_served_member() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let knight = seed_founder(dir.path(), "knight", now);
+    let maxwell = seed_invitee(dir.path(), "knight", "maxwell", now);
+
+    let pictures: PathBuf = dir.path().join("pics");
+    std::fs::create_dir_all(&pictures).expect("pictures root");
+    std::fs::write(pictures.join("harbor.jpg"), b"\xff\xd8harbor").expect("write jpeg");
+
+    // The live desks' shape (runs #18/#20): maxwell is the member
+    // this house serves, knight publishes the shelves and the
+    // Plaza. Run #22: the Plaza's speaking roads also take
+    // maxwell's name when a request asks for it.
+    let core = spawn_core(
+        dir.path(),
+        json!({
+            "library_pictures_dir": pictures.to_string_lossy(),
+            "backup_member_name": "maxwell",
+            "plaza_member_name": "knight",
+            "shelf_member_name": "knight",
+        }),
+    )
+    .await;
+    let client = reqwest::Client::new();
+    let base = core.url.as_str();
+    let node = node_token(dir.path());
+    let node = node.as_str();
+    let identity = node_identity(&client, base, node).await;
+    let knight_identity = publisher_of(&identity, "knight");
+    let maxwell_identity = publisher_of(&identity, "maxwell");
+
+    // The default stands: no name, the publisher signs.
+    let (status, topic) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/plaza/topics",
+        Some(node),
+        Some(json!({ "name": "The Publisher's Corner", "rules": "Be kind." })),
+    )
+    .await;
+    assert_eq!(status, 200, "default topic: {topic}");
+    assert_eq!(topic["founder_identity"], knight_identity, "default founder");
+    let topic_id = topic["topic_id"].as_str().expect("topic id").to_string();
+
+    // The served member founds a topic in his own name.
+    let (status, topic) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/plaza/topics",
+        Some(node),
+        Some(json!({
+            "name": "The First User's Corner",
+            "rules": "Be kind.",
+            "as_member": "maxwell",
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "maxwell topic: {topic}");
+    assert_eq!(topic["founder_identity"], maxwell_identity, "maxwell founder");
+    let maxwell_topic_id = topic["topic_id"].as_str().expect("topic id").to_string();
+
+    // Posts: the publisher in the publisher's topic, the served
+    // member in his own, and the member answering the publisher
+    // (a plain post and a threaded reply) in the publisher's.
+    let (status, post) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/plaza/topics/{topic_id}/posts"),
+        Some(node),
+        Some(json!({ "body": "the publisher opens" })),
+    )
+    .await;
+    assert_eq!(status, 200, "publisher post: {post}");
+    assert_eq!(post["author_identity"], knight_identity, "publisher post author");
+    let knight_post_id = post["post_id"].as_str().expect("post id").to_string();
+
+    let (status, post) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/plaza/topics/{maxwell_topic_id}/posts"),
+        Some(node),
+        Some(json!({ "body": "the first user opens", "as_member": "maxwell" })),
+    )
+    .await;
+    assert_eq!(status, 200, "maxwell post: {post}");
+    assert_eq!(post["author_identity"], maxwell_identity, "maxwell post author");
+
+    let (status, post) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/plaza/topics/{topic_id}/posts"),
+        Some(node),
+        Some(json!({ "body": "the first user answers", "as_member": "maxwell" })),
+    )
+    .await;
+    assert_eq!(status, 200, "maxwell answer: {post}");
+    assert_eq!(post["author_identity"], maxwell_identity, "maxwell answer author");
+
+    let (status, reply) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/plaza/topics/{topic_id}/posts"),
+        Some(node),
+        Some(json!({
+            "body": "a threaded reply",
+            "parent_post_id": knight_post_id,
+            "as_member": "maxwell",
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "maxwell reply: {reply}");
+    assert_eq!(reply["author_identity"], maxwell_identity, "maxwell reply author");
+
+    // Comments: the member comments in his name; the publisher
+    // comments in the publisher's.
+    let (status, comment) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/plaza/posts/{knight_post_id}/comments"),
+        Some(node),
+        Some(json!({ "body": "the first user comments", "as_member": "maxwell" })),
+    )
+    .await;
+    assert_eq!(status, 200, "maxwell comment: {comment}");
+    assert_eq!(comment["author_identity"], maxwell_identity, "maxwell comment author");
+
+    let (status, comment) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/plaza/posts/{knight_post_id}/comments"),
+        Some(node),
+        Some(json!({ "body": "the publisher comments" })),
+    )
+    .await;
+    assert_eq!(status, 200, "publisher comment: {comment}");
+    assert_eq!(comment["author_identity"], knight_identity, "publisher comment author");
+
+    // No third name may be spoken in — not another member's, not
+    // a stranger's — on any speaking road.
+    for (path, body) in [
+        (
+            "/api/v1/plaza/topics".to_string(),
+            json!({ "name": "A Borrowed Name", "rules": "Be kind.", "as_member": "someoneelse" }),
+        ),
+        (
+            format!("/api/v1/plaza/topics/{topic_id}/posts"),
+            json!({ "body": "borrowed words", "as_member": "someoneelse" }),
+        ),
+        (
+            format!("/api/v1/plaza/posts/{knight_post_id}/comments"),
+            json!({ "body": "borrowed words", "as_member": "someoneelse" }),
+        ),
+    ] {
+        let (status, answer) = call(&client, base, "POST", &path, Some(node), Some(body)).await;
+        assert_eq!(status, 403, "borrowed name refused on {path}: {answer}");
+        assert_eq!(
+            answer["error"],
+            macksie_core::plaza::PLAZA_AUTHOR_WORDS,
+            "the refusal speaks plainly on {path}"
+        );
+    }
+
+    // The read-back carries both names, exactly where they spoke.
+    let (status, posts) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/plaza/topics/{topic_id}/posts"),
+        Some(node),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let authors: Vec<&str> = posts
+        .as_array()
+        .expect("posts array")
+        .iter()
+        .filter_map(|p| p["author_identity"].as_str())
+        .collect();
+    assert_eq!(
+        authors.iter().filter(|a| **a == knight_identity).count(),
+        1,
+        "one publisher post: {posts}"
+    );
+    assert_eq!(
+        authors.iter().filter(|a| **a == maxwell_identity).count(),
+        2,
+        "two served-member posts (answer + reply): {posts}"
+    );
+
+    // And the private roads did not move: the publisher is still
+    // refused the served member's shelves (run #18's split).
+    let (status, answer) = call(&client, base, "GET", "/api/v1/library", Some(knight.as_str()), None).await;
+    assert_eq!(status, 403, "publisher still refused the shelves: {answer}");
+    let (status, _summary) = call(&client, base, "GET", "/api/v1/library", Some(maxwell.as_str()), None).await;
+    assert_eq!(status, 200, "the served member still reads his shelves");
 }
