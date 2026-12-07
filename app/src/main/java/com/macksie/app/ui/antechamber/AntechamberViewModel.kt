@@ -89,7 +89,7 @@ class AntechamberViewModel(
                     _state.update {
                         it.copy(
                             loading = false,
-                            error = error.message ?: "The seeds could not be read.",
+                            error = error.message ?: "Your questions could not be loaded. Check your connection and try again.",
                         )
                     }
                 }

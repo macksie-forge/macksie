@@ -315,15 +315,15 @@ fun PhotosScreen(
                     Text("Bring a picture home", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Pick a picture from this phone. At the door its location and camera " +
-                            "marks are stripped — always, with no switch to forget — and then it " +
-                            "rests in the house's Inbox, riding the sync to your machines.",
+                        "Pick a picture from this phone. Its location and camera details are " +
+                            "removed automatically. It is then saved to your Macksie Inbox " +
+                            "folder and copied to your other devices.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = VioletPale,
                     )
                     Spacer(Modifier.height(12.dp))
                     GardenPrimaryButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                        Text(if (busy) "Carrying…" else "Pick a picture")
+                        Text(if (busy) "Carrying…" else "Add a picture")
                     }
                 }
             }
@@ -354,7 +354,7 @@ private fun PhotoGrid(
 ) {
     if (entries.isEmpty()) {
         Text(
-            "Nothing stands here yet. ADD brings the first picture home.",
+            "No pictures yet. Tap Add a picture to bring in your first one.",
             style = MaterialTheme.typography.bodyMedium,
             color = VioletPale,
         )

@@ -78,7 +78,7 @@ fun AntechamberScreen(onEntered: () -> Unit) {
         Text("The antechamber", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Three seeds were planted for you. Answer, and enter.",
+            "Answer these three questions to finish joining. Your answers become your first boards. For now, write your answers in words.",
             style = MaterialTheme.typography.bodyLarge,
             color = VioletPale,
         )
@@ -231,7 +231,7 @@ private fun SeedStep(
         // capture arrives with the Talk build. No dead buttons — a
         // plain line says so.
         Text(
-            "Voice and image answers arrive with the Talk build.",
+            "Voice and picture answers are coming later. For now, write your answer.",
             style = MaterialTheme.typography.bodySmall,
             color = VioletPale,
         )
@@ -241,7 +241,7 @@ private fun SeedStep(
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Answer")
+            Text("Save this answer")
         }
     }
 }

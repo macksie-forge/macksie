@@ -86,7 +86,7 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
                     return@LaunchedEffect
                 }
                 JoinStatus.EXPIRED -> {
-                    outcome = "The code died of old age. Ask for a new one."
+                    outcome = "The code ran out. Ask for a new one."
                     asking = false
                     return@LaunchedEffect
                 }
@@ -94,7 +94,7 @@ fun DeviceJoinScreen(onBack: () -> Unit) {
             if (begun.expiresAtMillis > 0 &&
                 System.currentTimeMillis() > begun.expiresAtMillis
             ) {
-                outcome = "The code died of old age. Ask for a new one."
+                outcome = "The code ran out. Ask for a new one."
                 asking = false
                 return@LaunchedEffect
             }

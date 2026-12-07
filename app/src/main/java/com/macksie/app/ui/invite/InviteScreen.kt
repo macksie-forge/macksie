@@ -155,7 +155,7 @@ fun InviteScreen(onBack: () -> Unit) {
             )
             vm.countUnread -> {
                 Text(
-                    "Your invites could not be counted. The door may be asleep.",
+                    "Your invites could not be counted. Macksie could not be reached just now.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = VioletPale,
                 )

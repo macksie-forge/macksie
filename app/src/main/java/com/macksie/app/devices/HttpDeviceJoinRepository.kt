@@ -50,7 +50,7 @@ class HttpDeviceJoinRepository(
                     .put("name", deviceName),
             )
         } catch (e: ApiClient.ApiException) {
-            throw DeviceFailure(e.message ?: "The door could not be reached.")
+            throw DeviceFailure(e.message ?: "Macksie could not reach the server. Check your connection and try again.")
         }
         return DevicesWire.parseStart(json)
     }
@@ -64,7 +64,7 @@ class HttpDeviceJoinRepository(
                     .put("poll_secret", start.pollSecret),
             )
         } catch (e: ApiClient.ApiException) {
-            throw DeviceFailure(e.message ?: "The door could not be reached.")
+            throw DeviceFailure(e.message ?: "Macksie could not reach the server. Check your connection and try again.")
         }
         val poll = DevicesWire.parsePoll(json)
         if (poll.status == JoinStatus.APPROVED && poll.session != null) {
