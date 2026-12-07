@@ -321,7 +321,7 @@
 
 /* Portrait: an ordinary album wore the red danger tint; the share row overlapped itself; the two phone buttons were fused. */
 .portrait-album { border-color: var(--m-wash-line); background: var(--m-wash); border-radius: 10px; }
-.portrait-album-share { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.portrait-album-share { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .portrait-album-share label, .portrait-album-share select, .portrait-album-share input { min-width: 0; width: 100%; }
 .portrait-album-share button { grid-column: 1 / -1; justify-self: start; padding: 0 var(--m-s4); }
 .portrait-album-create button { padding: 0 var(--m-s4); }
@@ -369,4 +369,5 @@
 .forge-token-scope input[type="checkbox"] { width: auto; accent-color: var(--m-gold); }
 
 /* Com: the open thread's avatar is a <span>, so the thread-status rule gave its letter the error red on purple (invisible). */
-.com-thread > header > .com-contact-mark { margin-left: 0; color: var(--m-paper-ink); gap: 0; }
+.com-thread > header > .com-contact-mark { margin-left: 0; color: var(--m-paper-ink); gap: 0; display: grid; place-items: center; width: 38px; }
+.com-search-note { font-size: 0.875rem; line-height: 1.5; color: var(--m-muted); }

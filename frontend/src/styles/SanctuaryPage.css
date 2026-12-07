@@ -1,5 +1,5 @@
 .sanctuary-page { --sanctuary-accent: var(--m-gold); color: var(--m-cream); }
-.sanctuary-heading { padding: 30px clamp(18px, 4vw, 54px); display: flex; align-items: end; gap: 20px; border-bottom: 1px solid var(--m-line); background: #FAFAF7; }
+.sanctuary-heading { padding: 30px 18px; display: flex; align-items: end; gap: 20px; border-bottom: 1px solid var(--m-line); background: #FAFAF7; }
 .sanctuary-heading > div > span, .sanctuary-feed > header > div > span { color: var(--sanctuary-accent); font: 600 0.8125rem var(--m-sans); letter-spacing: .12em; }
 .sanctuary-heading h1 { margin: 7px 0; font: 800 clamp(2.5rem, 5vw, 4.4rem)/.94 var(--m-serif); }
 .sanctuary-heading p { max-width: 62ch; margin: 8px 0 0; color: var(--m-muted); font-size: 0.8125rem; line-height: 1.6; }
