@@ -307,9 +307,8 @@ test('genesis is hash-locked and immutable; accords alias survives', async (t) =
   // top, every link labelled, a way out) and its Source-draft link now
   // names the renamed macksie-forge org. Run 10 (lane D) promoted
   // /atrium.html, /kart.html, /realm.html and /soon.html the same way.
-  // The '/accords' API alias below still 404s as a page; the alias
-  // itself is the API asserted above.
-  for (const p of ['/m.html', '/genesis.html', '/accords', '/soon', '/world']) {
+  // /accords (2026-12-07) is now a clean road to the real Accords page.
+  for (const p of ['/m.html', '/genesis.html', '/soon', '/world']) {
     const rr = await fetch(s.base + p);
     assert.equal(rr.status, 404, p + ' is not browser-accessible');
   }

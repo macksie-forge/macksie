@@ -9,6 +9,8 @@
    Dark Side and marks errors here.
    ———————————————————————————————————————————————————————————————— */
 @font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+/* Noto Sans Runic (SIL OFL 1.1, The Noto Project Authors) — self-hosted so the runic signs never fall to empty boxes on a device with no runic font. Loads only when a page actually shows a rune. */
+@font-face{font-family:"Macksie Runic";src:url("/assets/noto-sans-runic.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+16A0-16FF}
 :root{
   color-scheme:light;
   --bg:#FAFAF7; --panel:#FFFFFF; --ink:#1D2521; --muted:#5C6862;
@@ -18,7 +20,7 @@
   --placeholder:#8A958D;
   --card-shadow:0 1px 2px rgba(20,30,25,.05);
   --focus-ring:0 0 0 3px rgba(94,43,151,.22);
-  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --sans:"Inter","Macksie Runic",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Noto Sans Symbols","Noto Sans Symbols 2","Segoe UI Symbol","Segoe UI Historic","Apple Symbols","Noto Sans Runic","Noto Sans Math","DejaVu Sans","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji";
 }
 /* Legacy token names the per-page rules still use (--gold is the accent,
    --dim/--faint the muted ink, --surface a white panel, --err the danger red).
@@ -277,3 +279,125 @@ h1,h2,h3,h4{font-family:var(--sans) !important}
 
 /* titles are ink; the old gradient/brass title span is retired (brass stays on the butterfly) */
 main h1 .grad,.titlerow h1 .grad{background:none;-webkit-text-fill-color:currentColor;color:var(--ink)}
+
+
+/* ═══ CONVERGENCE LAYER (2026-12-07) — the site wears the desktop app's
+   look. Reference: the shipped app's tokens.css, shell-pass.css and
+   bigpicture.css. Paper ground, ink text, the one purple, pale lavender
+   washes and hairlines, 6px squared controls, a framed room with a
+   lavender frame skin, the app's purple focus ring. Brass stays on the
+   butterfly / Xu marks only. Loaded last so it governs every page. ═══ */
+:root{
+  --wash:#F3EEFA; --wash-line:#DCCFF0; --wash-deep:#EDE5F7;
+  --accent-hover:#4B2078; --accent-press:#3B1A66;
+  --lift:0 1px 2px rgba(59,26,102,.08),0 4px 12px rgba(59,26,102,.06);
+  --float:0 12px 32px rgba(59,26,102,.18),0 2px 6px rgba(59,26,102,.08);
+  --ring:0 0 0 3px rgba(94,43,151,.28);
+  --card-shadow:var(--lift);
+  --card-shadow-hover:0 2px 4px rgba(59,26,102,.10),0 8px 20px rgba(59,26,102,.10);
+}
+::selection{background:#DCCFF0;color:#1D2521}
+input[type="checkbox"],input[type="radio"],progress{accent-color:#5E2B97}
+*{scrollbar-color:#CDBFE4 transparent}
+*::-webkit-scrollbar-thumb{background:#D9CEEA}
+*::-webkit-scrollbar-thumb:hover{background:#B9A3DA}
+
+/* focus: the app's purple ring — a 2px outline on links and buttons, the soft ring on fields */
+:where(a,button,summary,[tabindex]):focus-visible{outline:2px solid #5E2B97;outline-offset:2px;border-radius:6px}
+input:focus,textarea:focus,select:focus{border-color:#5E2B97;box-shadow:var(--ring)}
+button:focus-visible,.btn:focus-visible{box-shadow:var(--ring)}
+
+/* the threshold: a slim violet crown line, the app's system bar in miniature */
+body::before{height:3px;background:#5E2B97}
+
+/* the framed room: the page is a room standing on the paper, in a white
+   panel with the lavender frame skin and the app's soft lift */
+body:not(:has(svg#grid)) main:not(.atrium-main):not(.kart-main):not(.realm-main){
+  background:var(--panel); border:1px solid var(--wash-line); border-radius:12px; box-shadow:var(--lift);
+  padding:36px 40px 40px; margin-top:36px; margin-bottom:56px;
+  max-width:calc(var(--room) + 80px);
+}
+@media (max-width:640px){
+  body:not(:has(svg#grid)) main:not(.atrium-main):not(.kart-main):not(.realm-main){
+    padding:22px 18px 28px; margin:18px 10px 24px; max-width:none; border-radius:10px;
+  }
+}
+
+/* the doorway: eyebrow, title, one plain sentence — closed by a lavender hairline */
+.k,.kicker{color:#5E2B97;font-size:11px;font-weight:700;letter-spacing:.14em}
+main > h1 + .sub:not(:has(+ .sub)),main > h1 + .sub + .sub{
+  padding-bottom:18px; border-bottom:1px solid var(--wash-line); margin-bottom:22px; max-width:none;
+}
+main > h1 + .sub:has(+ .sub){margin-bottom:6px}
+main > h1 + .sub:not(:has(+ .sub)) > *,main > h1 + .sub + .sub > *{max-width:58ch}
+main > .sub + .bfly-rule,main > .titlerow + .sub + .bfly-rule{display:none}
+.bfly-rule::before,.bfly-rule::after{background:var(--wash-line)}
+
+/* section heads: the app's section-title — a violet bar, then the name */
+main h2,main section > h2{
+  font-size:15px; font-weight:700; margin:30px 0 12px; padding:2px 0 2px 12px;
+  box-shadow:inset 3px 0 0 #5E2B97; border-radius:1px;
+}
+.split h2{padding-left:12px}
+.kind,.kindname{
+  color:#5E2B97; font-size:11px; font-weight:700; letter-spacing:.14em;
+  border-top:1px solid var(--wash-line); margin:40px 0 12px; padding-top:16px;
+}
+
+/* cards: the app's card — 12px, lift, lavender hairline on hover */
+.card,.panel,.stone,.work,.knowcard,.gamecard,.paper,.show,.door,.case,.post,.know,.biz,.split .fee,.split .boundary{
+  border-radius:12px; box-shadow:var(--lift); border-color:var(--line);
+}
+main .card,main .work,main .knowcard,main .gamecard,main .paper,main .show,main .door,main .case,main .post,main .know,main .biz,main .split .fee,main .split .boundary{
+  background:#FDFCFE;
+}
+.panel,.stone,.tablet{border-color:var(--wash-line); background:var(--panel)}
+.post:hover,.work:hover,.card:hover,.show:hover,.gamecard:hover,.door:hover,.knowcard:hover,.paper:hover{
+  background:var(--wash); border-color:var(--wash-line); box-shadow:var(--lift);
+}
+@media (prefers-reduced-motion:no-preference){
+  .post:hover,.work:hover,.card:hover,.show:hover,.gamecard:hover,.door:hover,.knowcard:hover,.paper:hover{transform:translateY(-1px)}
+  .post,.work,.card,.show,.gamecard,.door,.knowcard,.paper{transition:background .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+}
+.card h3,.door h3{color:#1D2521}
+
+/* badges and chips: the app's lavender pill, squared to 6px */
+.badge,.chip,.tag,.pill{background:var(--wash);border:1px solid var(--wash-line);color:var(--accent-hover);border-radius:6px;font-weight:600}
+
+/* buttons: primary violet with a faint violet shadow; secondary a white panel that takes the lavender wash */
+button,.btn,.markbtn,.playbtn,.signbtn,.get,.read,.srclink{box-shadow:0 1px 2px rgba(59,26,102,.25);border-radius:6px}
+button:hover,.btn:hover,.get:hover,.read:hover,.srclink:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
+button:active,.btn:active{background:var(--accent-press);border-color:var(--accent-press)}
+.btn-secondary,.btn.ghost,button.ghost,button.secondary,button.stone,.stone-btn,.chan,button.chan{
+  background:#fff;color:var(--ink);border:1px solid var(--input-line);box-shadow:none;
+}
+.btn-secondary:hover,.btn.ghost:hover,button.ghost:hover,button.secondary:hover,button.stone:hover,.chan:hover{
+  background:var(--wash);border-color:#5E2B97;color:var(--accent-hover);
+}
+button:disabled,.btn[disabled]{box-shadow:none}
+
+/* the way onward, the language pill, tip lines: lavender where the app uses it */
+.road a:hover,nav a:hover,.navlink:hover{color:#5E2B97;border-bottom-color:#5E2B97}
+.tipline,.donate{border-top-color:var(--wash-line)}
+.tipline a,.donate a{color:#5E2B97}
+#langStone{border-radius:6px !important;border-color:var(--wash-line) !important;box-shadow:var(--lift) !important}
+#langStone:hover{background:var(--wash) !important;border-color:#5E2B97 !important;color:#4B2078 !important}
+
+/* quiet states, banners, empty shelves — washed lavender, never colour-only */
+.msg,.empty{color:var(--muted)}
+.empty,.shelf-empty,.nothing{background:var(--wash);border:1px dashed var(--wash-line);border-radius:12px;padding:24px 20px;text-align:center}
+.banner,.notice,.callout{background:var(--panel);border:1px solid var(--line);border-left:4px solid #5E2B97;border-radius:12px;box-shadow:var(--lift);padding:12px 16px}
+.banner.warn,.notice.warn,.callout.warn{background:var(--wash);border-color:var(--wash-line);border-left-color:#5E2B97;color:#4B2078}
+code,kbd{background:var(--wash);border:1px solid var(--wash-line);border-radius:4px;padding:0 4px}
+pre code{background:none;border:0;padding:0}
+hr{border:0;border-top:1px solid var(--wash-line)}
+.bubble.mine{background:var(--wash);border:1px solid var(--wash-line)}
+
+/* the porch wears the same skin: the sign-in door is a framed lavender-edged panel, its sign-in a violet 6px button */
+.login{border:1px solid var(--wash-line);border-radius:12px;box-shadow:var(--lift);background:var(--panel)}
+.login h2{box-shadow:none;padding:0;font-size:16px;font-weight:700;margin:0}
+.login input:focus{border-color:#5E2B97;box-shadow:var(--ring)}
+.login .btn{border-radius:6px}
+.chip{border-radius:6px}
+.chip:hover{background:var(--wash);border-color:#5E2B97;color:var(--accent-hover)}
+.hero-title{letter-spacing:-.02em}

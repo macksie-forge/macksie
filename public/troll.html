@@ -118,7 +118,7 @@ h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-colo
 <form id="recoverForm" style="margin-top:18px">
 <label class="gl" for="rc-email" aria-label="Email — a new password, by letter">✉ ⚿ <span data-i18n="trollRecoverEmail">Email address for a new password</span></label>
 <input id="rc-email" type="email" autocomplete="email">
-<button type="submit" aria-label="Send the recovery letter">✉ ⤒ <span data-i18n="trollRecoverBtn">Send the recovery letter</span></button>
+<button type="submit" aria-label="Send the recovery letter">✉ <span data-i18n="trollRecoverBtn">Send the recovery letter</span></button>
 <p class="msg" id="rc-msg"></p>
 </form>
 </section>
@@ -139,7 +139,7 @@ h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-colo
 <p class="msg" data-i18n="trollPostIntro">Write a post here. The Round Table reads every post before it stands on the board. You may add a sound or a short film, and you may offer the post to a board.</p>
 <label class="gl" for="post-text" aria-label="What say you? 500 at most — or bring an offering">ᚨ <span data-i18n="trollYourPost">Your post</span><span class="gauge" id="rope" aria-hidden="true"><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span><span class="pip">○</span></span></label>
 <textarea id="post-text" maxlength="500"></textarea>
-<label class="gl" for="post-file" aria-label="An offering — a sound or a moving picture">⤒ ♫ ❧ <span data-i18n="trollPostFile">Sound or a short film, if you like</span></label>
+<label class="gl" for="post-file" aria-label="An offering — a sound or a moving picture">♫ ❧ <span data-i18n="trollPostFile">Sound or a short film, if you like</span></label>
 <input id="post-file" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,video/mp4,video/webm">
 <label class="gl" for="post-board" aria-label="Offer this post to a board — or to no board">▦ <span data-i18n="trollPostBoard">Board for this post</span></label>
 <select id="post-board"><option value="">· No board</option></select>
@@ -187,19 +187,19 @@ h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-colo
 <input id="board-title" type="text" maxlength="60">
 <label class="gl" for="board-about" aria-label="What the board is for">ᚨ <span data-i18n="trollBoardAbout">What the board is for</span></label>
 <textarea id="board-about" maxlength="300"></textarea>
-<button type="submit" style="margin-top:14px" aria-label="Petition the Table">▦ ⤒ <span data-i18n="trollBoardBtn">Send the petition</span></button>
+<button type="submit" style="margin-top:14px" aria-label="Petition the Table">▦ <span data-i18n="trollBoardBtn">Send the petition</span></button>
 <p class="msg" id="board-msg"></p>
 </form>
 </div>
 <div id="shop-mine" style="margin-top:30px">
-<h2 class="gh" aria-label="Your shop — a sign, a door, and your wares. New or changed wares wait for the Round Table before they stand on the street.">⤒ <span data-i18n="trollShopHead">Your shop</span></h2>
+<h2 class="gh" aria-label="Your shop — a sign, a door, and your wares. New or changed wares wait for the Round Table before they stand on the street."><span data-i18n="trollShopHead">Your shop</span></h2>
 <p class="msg" data-i18n="trollShopIntro">Your shop is a small store on the shops street. Write its sign, add your wares with prices, and save. New or changed wares wait for the Round Table before they stand.</p>
 
 <div id="my-shop"></div>
 <form id="shopForm">
-<label class="gl" for="shop-sign" aria-label="Your shop's sign — 60 characters at most">⤒ ✎ <span data-i18n="trollShopSign">Your shop sign</span></label>
+<label class="gl" for="shop-sign" aria-label="Your shop's sign — 60 characters at most">✎ <span data-i18n="trollShopSign">Your shop sign</span></label>
 <input id="shop-sign" type="text" maxlength="60">
-<p class="consent"><label style="display:inline;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--dim)" aria-label="Open — the shop's door stands open on the street"><input type="checkbox" id="shop-open"> ⤒ ∩ <span data-i18n="trollShopOpen">Open — the shop's door stands open on the street</span></label></p>
+<p class="consent"><label style="display:inline;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--dim)" aria-label="Open — the shop's door stands open on the street"><input type="checkbox" id="shop-open"> ∩ <span data-i18n="trollShopOpen">Open — the shop's door stands open on the street</span></label></p>
 <div id="shop-rows"></div>
 <button type="button" id="shop-add" style="margin-top:14px" aria-label="Add a ware">+ <span data-i18n="trollShopAdd">Add a ware</span></button>
 <button type="submit" style="margin-top:14px" aria-label="Set the shop">✓ <span data-i18n="trollShopSave">Save the shop</span></button>
@@ -214,9 +214,9 @@ h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-colo
 <input id="ann-title" type="text" maxlength="80">
 <label class="gl" for="ann-words" aria-label="The announcement's words — 600 characters at most">ᚨ <span data-i18n="trollAnnWords">Announcement words</span></label>
 <textarea id="ann-words" maxlength="600"></textarea>
-<label class="gl" for="ann-listing" aria-label="The ware it speaks of — or none">⤒ <span data-i18n="trollAnnListing">The ware it speaks of</span></label>
+<label class="gl" for="ann-listing" aria-label="The ware it speaks of — or none"><span data-i18n="trollAnnListing">The ware it speaks of</span></label>
 <select id="ann-listing"><option value="">· No ware</option></select>
-<button type="submit" style="margin-top:14px" aria-label="Announce">≋ ⤒ <span data-i18n="trollAnnBtn">Send the announcement</span></button>
+<button type="submit" style="margin-top:14px" aria-label="Announce">≋ <span data-i18n="trollAnnBtn">Send the announcement</span></button>
 <p class="msg" id="ann-msg"></p>
 </form>
 <div id="my-announcements"></div>
@@ -235,7 +235,7 @@ h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-colo
 <input id="mail-subject" type="text" maxlength="200">
 <label class="gl" for="mail-body" aria-label="The letter">ᚨ <span data-i18n="trollMailBody">Your letter</span></label>
 <textarea id="mail-body"></textarea>
-<button type="submit" style="margin-top:14px" aria-label="Send the letter">✉ ⤒ <span data-i18n="trollMailBtn">Send the letter</span></button>
+<button type="submit" style="margin-top:14px" aria-label="Send the letter">✉ <span data-i18n="trollMailBtn">Send the letter</span></button>
 <p class="msg" id="mail-msg"></p>
 </form>
 </div>
@@ -251,10 +251,10 @@ h1,.titlerow h1,h1 .grad{color:var(--ink);background:none;-webkit-text-fill-colo
 
 <div class="bfly-rule" aria-hidden="true"><svg class="bfly" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>
 <section>
-<h2 class="gh" aria-label="The shops street — every open troll shop, and the Pulse, its river of announcements.">⤒ <span data-i18n="trollStreetHead">The shops street</span></h2>
+<h2 class="gh" aria-label="The shops street — every open troll shop, and the Pulse, its river of announcements."><span data-i18n="trollStreetHead">The shops street</span></h2>
 <p class="msg" data-i18n="trollStreetIntro">These are the open troll shops. Under them, the Pulse shows their announcements, newest first.</p>
 
-<div id="street"><p class="msg" style="color:var(--dim)">⤒ Loading the shops…</p></div>
+<div id="street"><p class="msg" style="color:var(--dim)">Loading the shops…</p></div>
 <h2 class="gh" style="margin-top:30px" aria-label="The Pulse — announcements from the shops, newest first, spoken by their keepers and placed by the Table.">≋ <span data-i18n="trollPulseHead">The Pulse — shop announcements, newest first</span></h2>
 <div id="river"><p class="msg" style="color:var(--dim)">≋ Loading announcements…</p></div>
 </section>
@@ -360,7 +360,7 @@ async function loadMe() {
   $('pwForm').classList.toggle('hidden', Boolean(body.hasPassword));
   const q = body.quota || { postsPips: 0, mediaPips: 0, postsUsed: 0, postsCap: 3, mediaBytes: 0, mediaCapBytes: 0 };
   const pips = (n) => '▓'.repeat(n) + '░'.repeat(3 - n);
-  $('quota-line').innerHTML = `<span role="img" aria-label="Posts today: ${q.postsUsed} of ${q.postsCap}">ᚨ Posts today: ${q.postsUsed} of ${q.postsCap} ${pips(q.postsPips)}</span> · <span role="img" aria-label="Stored offerings: ${q.mediaBytes} of ${q.mediaCapBytes} bytes">⤒ Stored sound and film: ${q.mediaBytes} of ${q.mediaCapBytes} bytes ${pips(q.mediaPips)}</span>`;
+  $('quota-line').innerHTML = `<span role="img" aria-label="Posts today: ${q.postsUsed} of ${q.postsCap}">ᚨ Posts today: ${q.postsUsed} of ${q.postsCap} ${pips(q.postsPips)}</span> · <span role="img" aria-label="Stored offerings: ${q.mediaBytes} of ${q.mediaCapBytes} bytes">Stored sound and film: ${q.mediaBytes} of ${q.mediaCapBytes} bytes ${pips(q.mediaPips)}</span>`;
   if (body.mailAddress) { $('mail-addr').textContent = '✉ ' + body.mailAddress + (body.mailUnread ? ` · ● ${body.mailUnread} unread` : ''); loadMail(); }
   const tp = body.tips || {};
   $('tip-lightning').value = tp.lightning || '';
@@ -403,7 +403,7 @@ function listingStateHtml(l) {
 function renderShop(shop) {
   const el = $('my-shop'); el.innerHTML = '';
   if (!shop) {
-    el.innerHTML = '<p class="msg" style="color:var(--dim)">⤒ No shop yet. Use the form below to open one.</p>';
+    el.innerHTML = '<p class="msg" style="color:var(--dim)">No shop yet. Use the form below to open one.</p>';
   } else {
     if (shop.sign) { const h = document.createElement('p'); h.className = 'who'; h.textContent = shop.sign; el.appendChild(h); }
     for (const l of shop.listings || []) {
@@ -413,7 +413,7 @@ function renderShop(shop) {
         `<p class="words">${esc(priceFace(l.price_cents))} <span aria-hidden="true">${KIND_SIGNS[l.kind] || ''}</span></p>`;
       el.appendChild(d);
     }
-    if (!(shop.listings || []).length) el.innerHTML += '<p class="msg" style="color:var(--dim)">⤒ No wares yet.</p>';
+    if (!(shop.listings || []).length) el.innerHTML += '<p class="msg" style="color:var(--dim)">No wares yet.</p>';
   }
   // the editor stands ready, holding the standing set (or none)
   $('shop-sign').value = shop ? (shop.sign || '') : '';
@@ -426,7 +426,7 @@ function renderShop(shop) {
   sel.innerHTML = '<option value="">· No ware</option>';
   for (const l of (shop && shop.listings) || []) {
     const o = document.createElement('option');
-    o.value = l.id; o.textContent = '⤒ ' + l.id;
+    o.value = l.id; o.textContent = '' + l.id;
     sel.appendChild(o);
   }
 }
@@ -434,7 +434,7 @@ function addShopRow(l) {
   const row = document.createElement('div');
   row.className = 'post shop-row';
   row.innerHTML =
-    '<label class="gl" aria-label="The ware\'s id — 40 characters at most">⤒ # Ware id</label>' +
+    '<label class="gl" aria-label="The ware\'s id — 40 characters at most"># Ware id</label>' +
     '<input type="text" class="row-id" maxlength="40">' +
     '<label class="gl" aria-label="The ware\'s title — 80 characters at most">✎ Title</label>' +
     '<input type="text" class="row-title" maxlength="80">' +
@@ -473,7 +473,7 @@ async function loadAnnouncements() {
     const [sign, words] = stateFace(a.state, a.state === 'placed' ? a.placedBy : a.refusedBy);
     d.innerHTML = `<span class="who">${esc(a.title)}</span><span class="state">${sign} ${esc(words)}</span>` +
       (a.words ? `<p class="words">${esc(a.words)}</p>` : '') +
-      (a.listing_id ? `<p class="words">⤒ speaks of the ware ${esc(a.listing_id)}</p>` : '');
+      (a.listing_id ? `<p class="words">speaks of the ware ${esc(a.listing_id)}</p>` : '');
     el.appendChild(d);
   }
 }
@@ -486,12 +486,12 @@ async function loadStreet() {
     // Same law as the Harp (guest-check flag 2, settled 2026-11-30):
     // a failed read says so in plain words instead of leaving
     // "Loading the shops…" standing forever.
-    el.innerHTML = '<p class="msg" style="color:var(--dim)">⤒ <span data-i18n="trollShopsUnreadable">' + esc(langSay('trollShopsUnreadable', 'The shops could not be read. Please try again in a little while.')) + '</span></p>';
+    el.innerHTML = '<p class="msg" style="color:var(--dim)"><span data-i18n="trollShopsUnreadable">' + esc(langSay('trollShopsUnreadable', 'The shops could not be read. Please try again in a little while.')) + '</span></p>';
   }
   if (shops) {
   el.innerHTML = '';
   if (!shops.length) {
-    el.innerHTML = '<p class="msg" style="color:var(--dim)">⤒ No shops are open yet.</p>';
+    el.innerHTML = '<p class="msg" style="color:var(--dim)">No shops are open yet.</p>';
   }
   for (const s of shops) {
     const d = document.createElement('div'); d.className = 'post';
@@ -539,7 +539,7 @@ async function loadStreet() {
     d.innerHTML = `<span class="who">${esc(a.mask)}</span>` +
       `<p class="words"><span class="who">${esc(a.title)}</span></p>` +
       (a.words ? `<p class="words">${esc(a.words)}</p>` : '') +
-      (a.listing_id ? `<p class="words">⤒ speaks of the ware ${esc(a.listing_id)}</p>` : '');
+      (a.listing_id ? `<p class="words">speaks of the ware ${esc(a.listing_id)}</p>` : '');
     rel.appendChild(d);
   }
   }
@@ -630,8 +630,8 @@ $('shopForm').addEventListener('submit', async (e) => {
     });
   }
   const r = await jpost('/api/v1/trolls/shop', { shop: { sign: $('shop-sign').value, open: $('shop-open').checked, listings } });
-  if (r.body.error) { say(m, '✕ ⤒', r.body.error, false); return; }
-  say(m, '⤒ ✓', 'Your shop is set. New or changed wares wait for the Table.', true);
+  if (r.body.error) { say(m, '✕', r.body.error, false); return; }
+  say(m, '✓', 'Your shop is set. New or changed wares wait for the Table.', true);
   renderShop(r.body.shop || null);
   loadMe();
 });
@@ -644,8 +644,8 @@ $('shop-close').addEventListener('click', async () => {
   }
   shopCloseArmed = false;
   const r = await jpost('/api/v1/trolls/shop', { shop: null });
-  if (r.body.error) { say(m, '✕ ⤒', r.body.error, false); return; }
-  say(m, '⤒ ✕', 'The shop is closed.', true);
+  if (r.body.error) { say(m, '✕', r.body.error, false); return; }
+  say(m, '✕', 'The shop is closed.', true);
   renderShop(null);
   loadMe();
 });
@@ -665,7 +665,7 @@ $('recoverForm').addEventListener('submit', async (e) => {
   const r = await jpost('/api/v1/trolls/recover', { email: $('rc-email').value });
   const m = $('rc-msg');
   if (r.body.error) say(m, '✕ ✉', r.body.error, false);
-  else say(m, '✉ ⤒', 'If the address holds an account, a letter is coming.', true);
+  else say(m, '✉', 'If the address holds an account, a letter is coming.', true);
 });
 $('post-text').addEventListener('input', () => {
   const filled = Math.min(10, Math.ceil($('post-text').value.length / 50));
@@ -695,7 +695,7 @@ $('signupForm').addEventListener('submit', async (e) => {
     else if (/name/i.test(err)) sign = '✕ ᚦ';
     say(m, sign, err, false);
   } else {
-    say(m, '✉ ⤒', r.body.message || 'A letter is coming.', true);
+    say(m, '✉', r.body.message || 'A letter is coming.', true);
   }
 });
 $('postForm').addEventListener('submit', async (e) => {
@@ -706,7 +706,7 @@ $('postForm').addEventListener('submit', async (e) => {
   if (f) {
     const up = await fetch('/api/v1/trolls/media', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': f.type }, body: f });
     const ub = await up.json().catch(() => ({}));
-    if (up.status !== 201) { say(m, '✕ ⤒', ub.error || 'The offering was refused.', false); return; }
+    if (up.status !== 201) { say(m, '✕', ub.error || 'The offering was refused.', false); return; }
     mediaId = ub.id;
   }
   const r = await jpost('/api/v1/trolls/posts', { text: $('post-text').value, mediaId, boardId: $('post-board').value || undefined });

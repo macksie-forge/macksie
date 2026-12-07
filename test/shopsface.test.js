@@ -144,7 +144,7 @@ test('the served face: troll.html speaks to the shop and Pulse roads', async () 
       assert.ok(html.includes(road), 'the face wires the road: ' + road);
     }
     assert.ok(html.includes('/api/v1/trolls/shop'), 'the face wires the shop keeping road');
-    assert.ok(html.includes('⤒'), 'the shops sign stands on the page');
+    assert.ok(!html.includes('⤒'), 'the shops sign ⤒ is gone — it drew as an empty box on devices without the glyph (2026-12-07)');
     assert.ok(html.includes('≋'), 'the Pulse sign stands on the page');
   });
 });

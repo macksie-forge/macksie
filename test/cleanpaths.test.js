@@ -33,7 +33,7 @@ const CLEAN = {
   '/herald': '/herald.html', '/devices': '/devices.html',
   '/charter': '/charter.html', '/enter': '/enter.html',
   '/commons/directory': '/directory.html', '/gifts': '/gifts.html', '/wall': '/wall.html',
-  '/photos': '/photos.html',
+  '/photos': '/photos.html', '/accords': '/accords.html', '/keepers': '/keepers.html',
 };
 
 test('clean paths: /charter and /enter serve their pages (the 2026-11-30 sweep fix)', async (t) => {
@@ -59,5 +59,15 @@ test('clean paths: every clean road serves the same bytes as its .html form', as
       assert.equal(b.status, 200, form + ' answers 200');
       assert.equal(await a.text(), await b.text(), clean + ' serves ' + form + ' exactly');
     }
+  });
+});
+
+test('/accords serves the real Accords page, not the custom 404 (guest check 2026-12-07)', async (t) => {
+  await withServer(t, async (base) => {
+    const clean = await fetch(base + '/accords');
+    assert.equal(clean.status, 200, '/accords answers 200');
+    const html = await clean.text();
+    assert.equal(html, await (await fetch(base + '/accords.html')).text(), '/accords serves accords.html');
+    assert.ok(/The Accords/i.test(html) && !/Not written/i.test(html), 'it is the real Accords page');
   });
 });

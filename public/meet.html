@@ -91,7 +91,7 @@ input[type=text],input[type=email],input[type=password],input[type=file],textare
 <button type="button" id="modeKindred" class="signbtn" aria-label="Kindred — looking for friends">❧ <span data-i18n="meetKindred">KINDRED</span></button>
 </div>
 <p class="msg" data-i18n="meetModeText">Courting means you are looking to date. Kindred means you are looking for friends.</p>
-<label class="gl" for="photo-file" aria-label="One face — shown blurred until the ladder is climbed">⤒ <span data-i18n="meetPhotoLabel">Your photo</span></label>
+<label class="gl" for="photo-file" aria-label="One face — shown blurred until the ladder is climbed"><span data-i18n="meetPhotoLabel">Your photo</span></label>
 <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp">
 <button id="maskSave" type="button" style="margin-top:14px" aria-label="Set the mask">✓ <span data-i18n="meetMaskSave">Set the mask</span></button>
 <p class="msg" id="mask-msg"></p>
@@ -123,7 +123,7 @@ input[type=text],input[type=email],input[type=password],input[type=file],textare
 <div class="row">
 <button type="submit" aria-label="Send">ᚨ <span data-i18n="meetSend">Send</span></button>
 <button type="button" id="voiceBtn" aria-label="Record a voice message">● VOICE</button>
-<label class="signbtn" for="voice-file" style="cursor:pointer" aria-label="Send a voice file">⤒ <span data-i18n="meetVoiceFile">Voice file</span></label>
+<label class="signbtn" for="voice-file" style="cursor:pointer" aria-label="Send a voice file"><span data-i18n="meetVoiceFile">Voice file</span></label>
 <input id="voice-file" type="file" accept="audio/*" class="hidden">
 <button type="button" id="endBtn" aria-label="End this thread — it seals">✕ <span data-i18n="meetEnd">End</span></button>
 <select id="tv-reason" aria-label="Report reason"><option value="spam">≋ Spam</option><option value="harassment">✷ Harassment</option><option value="illegal">⚖ Illegal</option><option value="other">⋯ Other</option></select>
@@ -202,7 +202,7 @@ $('maskSave').addEventListener('click', async () => {
   if (f) {
     const up = await fetch('/api/v1/meet/photo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': f.type }, body: f });
     const ub = await up.json().catch(() => ({}));
-    if (up.status !== 201) { say(m, '✕ ⤒', ub.error || 'The face was refused.', false); return; }
+    if (up.status !== 201) { say(m, '✕', ub.error || 'The face was refused.', false); return; }
     photoId = ub.id;
   }
   if (!photoId) {

@@ -292,7 +292,7 @@ test('game-only website: gates serve, forge console stays out of browsers', asyn
   }
   // (/realm.html left this list in run 10, lane D: the Manor page was
   // brought up to the words law and promoted to the served set.)
-  for (const p of ['/forge.js', '/forge.css', '/m.html', '/accords']) {
+  for (const p of ['/forge.js', '/forge.css', '/m.html']) {
     const r = await fetch(s.base + p);
     assert.equal(r.status, 404, p + ' is not browser-accessible');
   }

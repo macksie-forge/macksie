@@ -66,11 +66,11 @@ section{background:var(--surface);border:1px solid var(--line);border-radius:18p
 <label for="feed-url" style="display:block;color:var(--dim);font-size:.92rem;margin-top:12px" data-i18n="podcastFeedLabel">Podcast feed address</label>
 <div class="ctrl">
 <input id="feed-url" type="text" placeholder="https://…/feed.xml" maxlength="500">
-<button id="add" type="button" aria-label="Shelve it">⤒ <span data-i18n="podcastAddFeed">Add feed</span></button>
+<button id="add" type="button" aria-label="Shelve it"><span data-i18n="podcastAddFeed">Add feed</span></button>
 </div>
 <div class="ctrl">
 <button id="opml-out" type="button" class="small" aria-label="OPML out — take your shelf">⤓ <span data-i18n="podcastTakeShelf">Take your shelf (OPML)</span></button>
-<label for="opml-in" style="display:inline-block"><span class="small" style="border:1px solid rgba(217,180,91,.4);color:var(--dim);font-size:.68rem;letter-spacing:.2em;padding:5px 10px;cursor:pointer;text-transform:uppercase;display:inline-block" aria-label="OPML in — bring a shelf">⤒ <span data-i18n="podcastBringShelf">Bring a shelf (OPML)</span></span></label>
+<label for="opml-in" style="display:inline-block"><span class="small" style="border:1px solid rgba(217,180,91,.4);color:var(--dim);font-size:.68rem;letter-spacing:.2em;padding:5px 10px;cursor:pointer;text-transform:uppercase;display:inline-block" aria-label="OPML in — bring a shelf"><span data-i18n="podcastBringShelf">Bring a shelf (OPML)</span></span></label>
 <input id="opml-in" type="file" accept=".opml,.xml,text/xml" style="display:none">
 </div>
 <p class="sub" data-i18n="podcastOpmlNote">OPML is a file that lists your feeds, so you can move your shelf to another app.</p>
@@ -154,10 +154,10 @@ $('add').addEventListener('click', async () => {
   if (!url) return;
   let u; try { u = new URL(url); } catch { say('✕ That is not an address.', 'err', 'That is not an address.'); return; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') { say('✕ Feeds travel by http or https only.', 'err', 'Feeds travel by http or https only.'); return; }
-  if (feeds.some((f) => f.url === url)) { say('⤒ ✕ That voice is already shelved.', 'err', 'That voice is already shelved.'); return; }
+  if (feeds.some((f) => f.url === url)) { say('✕ That voice is already shelved.', 'err', 'That voice is already shelved.'); return; }
   feeds.push({ url, title: '' });
   save(); $('feed-url').value = '';
-  say('⤒ ✓ Shelved.', 'ok', 'Shelved.');
+  say('✓ Shelved.', 'ok', 'Shelved.');
   render();
 });
 $('feed-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add').click(); });
@@ -180,7 +180,7 @@ $('opml-in').addEventListener('change', async (e) => {
       const url = o.getAttribute('xmlUrl');
       if (url && !feeds.some((f) => f.url === url)) { feeds.push({ url, title: o.getAttribute('text') || '' }); added++; }
     }
-    save(); say(added ? '⤒ ' + tally(added) + ' shelved from the file.' : '✕ Nothing new in that file.', added ? 'ok' : 'err', added ? `${added} shelved from the file.` : 'Nothing new in that file.');
+    save(); say(added ? '' + tally(added) + ' shelved from the file.' : '✕ Nothing new in that file.', added ? 'ok' : 'err', added ? `${added} shelved from the file.` : 'Nothing new in that file.');
     render();
   } catch { say('✕ That file could not be read.', 'err', 'That file could not be read.'); }
   e.target.value = '';

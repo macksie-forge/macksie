@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/bank.test.js test/channels.test.js test/api.test.js test/boards.test.js test/butterfly.test.js test/devicesface.test.js test/forge.test.js test/granted-bridge.test.js test/game.test.js test/herald.test.js test/ivyharp.test.js test/library.test.js test/lives.test.js test/museum.test.js test/meet.test.js test/meet2.test.js test/meetpixel.test.js test/settlement.test.js test/scrollhands.test.js test/tableface.test.js test/designpass.test.js test/shopsface.test.js test/trolls.test.js test/wordless.test.js test/mayfly.test.js test/langswitch.test.js test/world.test.js test/porchwings.test.js test/cleanpaths.test.js test/gamepage.test.js test/deadlinks.test.js test/directory.test.js test/giftswall.test.js test/donations.test.js test/freeshelf.test.js test/run14.test.js"
+    "test": "node --test test/bank.test.js test/channels.test.js test/api.test.js test/boards.test.js test/butterfly.test.js test/devicesface.test.js test/forge.test.js test/granted-bridge.test.js test/game.test.js test/herald.test.js test/ivyharp.test.js test/library.test.js test/lives.test.js test/museum.test.js test/meet.test.js test/meet2.test.js test/meetpixel.test.js test/settlement.test.js test/scrollhands.test.js test/tableface.test.js test/designpass.test.js test/shopsface.test.js test/trolls.test.js test/wordless.test.js test/mayfly.test.js test/langswitch.test.js test/world.test.js test/porchwings.test.js test/cleanpaths.test.js test/gamepage.test.js test/deadlinks.test.js test/directory.test.js test/giftswall.test.js test/donations.test.js test/freeshelf.test.js test/run14.test.js test/convergence.test.js"
   },
   "engines": {
     "node": ">=20"

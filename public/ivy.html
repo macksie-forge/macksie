@@ -133,7 +133,7 @@ section{background:var(--surface);border:1px solid var(--line);border-radius:18p
 <section>
 <h2 aria-label="The Channels"><svg width="46" height="34" viewBox="0 0 46 34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 11 L12 2M23 11 L34 2"/><rect x="6" y="11" width="34" height="21" rx="4"/><circle cx="23" cy="21.5" r="3" fill="currentColor" stroke="none"/></svg> <span data-i18n="ivyChannels">Channels</span></h2>
 <p class="sub" id="ch-status"><span class="pulse" role="img" aria-label="The channels are waking">◔</span> Loading channels…</p>
-<video id="tv" controls playsinline></video>
+<video id="tv" controls playsinline hidden></video>
 <div class="ctrl">
 <button id="ch-add" type="button" aria-label="Bring your own channels">＋ <span data-i18n="ivyBringChannels">Bring your own channels</span></button>
 <button id="ch-drop" type="button" aria-label="Forget this source" style="display:none">✕ <span data-i18n="ivyForgetSource">Forget this source</span></button>
@@ -311,17 +311,18 @@ function renderChannels(reset) {
 async function playChannel(c) {
   waking();
   const r = await jpost('/api/v1/iptv/play', { url: c.url, origin: c.origin || undefined });
-  if (r.status !== 200 || !r.body.src) { dim(true); return; }
+  if (r.status !== 200 || !r.body.src) { tv.hidden = true; dim(true); return; }
   const src = r.body.src;
+  tv.hidden = false;
   if (window.Hls && Hls.isSupported()) {
     if (hls) hls.destroy();
     hls = new Hls();
     hls.loadSource(src); hls.attachMedia(tv);
     hls.on(Hls.Events.MANIFEST_PARSED, () => { lit(); tv.play().catch(() => {}); });
-    hls.on(Hls.Events.ERROR, () => dim(true));
+    hls.on(Hls.Events.ERROR, (ev, data) => { if (data && data.fatal) { tv.hidden = true; dim(true); } });
   } else if (tv.canPlayType('application/vnd.apple.mpegurl')) {
     tv.src = src; lit(); tv.play().catch(() => {});
-  } else dim(true);
+  } else { tv.hidden = true; dim(true); }
 }
 async function loadSource(src) {
   waking();

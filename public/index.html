@@ -1143,7 +1143,18 @@
   }
   function wake(){
     if (waking) return;
-    if (svg.classList.contains("awake")){ bloom(); return; }
+    if (svg.classList.contains("awake")){
+      /* already awake: a touch on the centre rests the rooms and lights
+         them again, one by one — a visible answer, not only a faint ring */
+      bloom();
+      if (reduced) return;
+      waking = true;
+      var again = centres.map(function(c){ return c.n; }).sort(function(a, b){ return a - b; });
+      again.forEach(function(n){ if (hexEls[n]) hexEls[n].classList.remove("lit"); });
+      again.forEach(function(n, idx){ setTimeout(function(){ lightSpace(n); }, 120 + idx * 35); });
+      setTimeout(function(){ waking = false; }, 120 + again.length * 35 + 60);
+      return;
+    }
     waking = true;
     centres.forEach(function(c){ showSpaceEl(c.n); lightSpace(c.n); });
     svg.classList.add("awake");
