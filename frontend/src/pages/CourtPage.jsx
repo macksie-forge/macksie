@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { FiAlertCircle, FiBarChart2, FiCheck, FiClock, FiFileText, FiPlus, FiShield, FiUsers } from "react-icons/fi";
+import { FiAlertCircle, FiBarChart2, FiCheck, FiClock, FiPlus, FiShield, FiUsers } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";

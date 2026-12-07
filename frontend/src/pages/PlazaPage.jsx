@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  FiAlertTriangle, FiCheck, FiChevronRight, FiEdit3, FiFileText, FiFlag,
+  FiAlertTriangle, FiCheck, FiChevronRight, FiEdit3, FiFlag,
   FiMessageCircle, FiPlus, FiShield, FiUsers,
 } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
