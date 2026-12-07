@@ -282,6 +282,22 @@ function setCorePill() {
     pill.textContent = "CORE …";
   }
   setSideUser();
+  setBell();
+}
+
+/* The system bar's bell: a link to the real notifications inbox (#/inbox),
+ * wearing the unread count in words for screen readers and as a badge. */
+function setBell() {
+  const bell = document.getElementById("sys-bell");
+  const badge = document.getElementById("sys-bell-count");
+  if (!bell || !badge) return;
+  const unread = inboxUnreadCount();
+  badge.hidden = unread === 0;
+  badge.textContent = unread > 99 ? "99+" : String(unread);
+  bell.setAttribute("aria-label", unread
+    ? `Notifications — ${unread} unread, open your inbox`
+    : "Notifications — open your inbox");
+  bell.classList.toggle("has-unread", unread > 0);
 }
 
 /* The rail's user card. It shows the identity Core reports and nothing else —
@@ -690,13 +706,8 @@ function bindShell() {
       setWardDrawer(false);
       return;
     }
-    // "/" focuses search, the way the system bar advertises — unless you are
-    // already typing somewhere.
-    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) {
-      event.preventDefault();
-      openModuleSearch();
-      return;
-    }
+    // Search is hidden until it works (2026-12-06 ruling), so "/" opens
+    // nothing: a shortcut for a control that is not there would be a dead key.
     if (event.key === "F11") {
       event.preventDefault();
       shellInvoke("toggle_fullscreen");
@@ -981,7 +992,7 @@ function renderButterflyHome() {
       <polygon class="bfly-centre-hex" points="${FacesLib.butterflyHexPoints(centre.x, centre.y)}"></polygon>
       <circle class="bfly-centre-dot" cx="${centre.x}" cy="${centre.y}" r="7"></circle>
     </g>
-    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 30}) scale(0.62) translate(-50 -54)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
+    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 2}) scale(0.8) translate(-50 -54)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
   </svg>
   ${spaceDetailHtml()}`;
 }
@@ -1323,7 +1334,7 @@ function renderPlayHome() {
   let shelvesHtml;
   if (playState.error) shelvesHtml = `<div class="banner bad">${escapeHtml(playState.error)}</div>`;
   else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
-  else if (!playState.systems.length) shelvesHtml = `<p class="hint">This desk has no library yet. When games stand on its shelves, they will stand here.</p>`;
+  else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
   else shelvesHtml = playState.systems.map(playShelfSection).join("");
   return `<header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE MELEE ARCADE</span><h1 class="page-title">Play</h1><p class="page-sub">Your library on this desk, shelf by shelf. A game that cannot run on this desk stands dim, with its reason in plain words.</p></div></header>
     <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
@@ -6057,6 +6068,7 @@ function inboxRepaint() {
   // once, with no reload.
   renderWardRail._last = null;
   renderWardRail(currentPage());
+  setBell();
   const el = document.getElementById("page");
   if (el && currentPage() === "inbox") {
     el.innerHTML = renderInboxFace();
@@ -6080,6 +6092,13 @@ async function loadInboxFace() {
   inboxRepaint();
 }
 
+/* An intentional empty state (2026-12-06 pass): a little Xu, ONE plain
+ * sentence, ONE clear action. The sentence is the room's own words —
+ * never changed here; the action is a labelled control or link. */
+function emptyStateHtml(sentence, actionHtml) {
+  return `<div class="empty-state"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p>${escapeHtml(sentence)}</p>${actionHtml || ""}</div>`;
+}
+
 function renderInboxFace() {
   const inbox = inboxState.inbox;
   let body = "";
@@ -6088,7 +6107,7 @@ function renderInboxFace() {
       ? `<p class="hint">Your notifications could not be fetched.</p>`
       : `<p class="hint">Your notifications are being fetched&hellip;</p>`;
   } else if (inbox.items.length === 0) {
-    body = `<p class="hint">${escapeHtml(FacesLib.NOTIFICATIONS_EMPTY_WORDS)}</p>`;
+    body = emptyStateHtml(FacesLib.NOTIFICATIONS_EMPTY_WORDS, `<button class="btn" id="inbox-refresh">Ask again</button>`);
   } else {
     body = `
       <div class="item-actions">
@@ -7029,7 +7048,9 @@ window.addEventListener("hashchange", () => {
   // local). Just render.
   render();
 });
-document.getElementById("global-search")?.addEventListener("click", openModuleSearch);
+// The desktop Search field stays hidden (index.html) until it works; when it
+// returns, bind it here again. The bell beside the clock is real: it opens the
+// notifications inbox and carries the unread count.
 
 bindShell();
 dp0Init();
@@ -7037,7 +7058,7 @@ refreshAll();
 setInterval(refreshAll, 10000);
 
 if (location.hostname === "localhost" || location.protocol === "file:") {
-  console.log('%c🧠 The brain is the node.', 'color: #0F6657; font-size: 16px;');
+  console.log('%c🧠 The brain is the node.', 'color: #5E2B97; font-size: 16px;');
 }
 
 /* ------------------------------------------------------------------ *

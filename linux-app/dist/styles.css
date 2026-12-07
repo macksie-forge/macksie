@@ -15,8 +15,10 @@
   --dim:       #5C6862;   /* secondary text */
   --ink-dim:   var(--dim);       /* legacy alias */
   --faint:     #5C6862;   /* labels, quiet text */
-  --gold:      #0F6657;   /* THE ACCENT — deep teal (legacy name, run-14 value) */
-  --gold2:     #0B5546;   /* the accent, darker — hover and pressed */
+  --gold:      #5E2B97;   /* THE ACCENT — deep violet (legacy name; founder 2026-12-06: purple, not teal) */
+  --gold2:     #4B2078;   /* the accent, darker — hover and pressed */
+  --wash:      #F3EEFA;   /* pale lavender wash — lit and hover grounds */
+  --wash-line: #DCCFF0;   /* lavender hairline — lit-state borders */
   --accent:    var(--gold);
   --accent-bright: var(--gold2);
   --err:       #B3261E;   /* error words and marks */
@@ -44,8 +46,8 @@
   --amber-bg:  rgba(154, 123, 36, 0.10);
   --red:       var(--err);
   --red-bg:    rgba(179, 38, 30, 0.07);
-  --blue:      #0F6657;   /* info reads in the accent now */
-  --blue-bg:   rgba(15, 102, 87, 0.07);
+  --blue:      #5E2B97;   /* info reads in the accent now */
+  --blue-bg:   rgba(94, 43, 151, 0.07);
 
   /* borders — legacy aliases kept for class compat */
   --border:    var(--line);
@@ -631,7 +633,7 @@ textarea:focus,
 select:focus {
   outline: none;
   border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+  box-shadow: 0 0 0 3px rgba(94, 43, 151, 0.22);
 }
 
 /* error state: red border, and the message under the field in red */
@@ -1001,7 +1003,7 @@ button.kin-pick.selected {
 .side-ward:hover {
   color: var(--text);
   text-decoration: none;
-  background: rgba(15, 102, 87, 0.05);
+  background: rgba(94, 43, 151, 0.05);
 }
 
 .side-ward:hover .side-glyph {
@@ -1342,7 +1344,7 @@ button.kin-pick.selected {
   text-decoration: none;
   transform: translateY(-2px);
   border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(15, 102, 87, 0.14), 0 12px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(94, 43, 151, 0.14), 0 12px 28px rgba(0, 0, 0, 0.35);
 }
 
 .module-card:hover::after,
@@ -1825,7 +1827,7 @@ button.kin-pick.selected {
 .foretold-sigil {
   font-size: clamp(4rem, 12vw, 7.5rem);
   line-height: 1;
-  color: var(--macksie-gold, #0F6657);
+  color: var(--macksie-gold, #5E2B97);
   margin-bottom: 1.6rem;
 }
 
@@ -1898,7 +1900,7 @@ button.kin-pick.selected {
 .kingdom-sigil {
   font-size: clamp(4rem, 12vw, 7.5rem);
   line-height: 1;
-  color: var(--macksie-gold, #0F6657);
+  color: var(--macksie-gold, #5E2B97);
   margin-bottom: 1.6rem;
 }
 
@@ -2020,7 +2022,7 @@ button.kin-pick.selected {
 
 .plaza-topic-card:hover {
   border-color: var(--gold-mid);
-  background: rgba(15, 102, 87, 0.04);
+  background: rgba(94, 43, 151, 0.04);
   text-decoration: none;
 }
 
@@ -2386,7 +2388,7 @@ button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); backg
 .pinned-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
 .pinned-row-label { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--dim); }
 .pinned-chip { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); color: inherit; background: var(--surface); cursor: pointer; text-decoration: none; }
-.space-centre { border: 1px solid transparent; background: var(--gold, #0F6657); }
+.space-centre { border: 1px solid transparent; background: var(--gold, #5E2B97); }
 .space-detail { margin-top: 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--gold-dim); border-radius: 12px; }
 .space-detail p { margin: 4px 0; }
 
@@ -2507,3 +2509,94 @@ button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); backg
   outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
+
+/* ------------------------------------------------------------------ *
+ *  VISUAL PASS 2026-12-06 — purple accent, crafted tiles, a mascot Xu.
+ *  Founder: "its like green, fuck that. i want purple." The accent is
+ *  the deep violet family (#5E2B97–#6D28D9) with pale lavender washes;
+ *  brass stays on the butterfly/Xu marks only; red only for errors.
+ * ------------------------------------------------------------------ */
+
+/* Via Lactea tiles: depth, a lavender lit state, quiet non-doors. */
+.bfly-hex .shape {
+  fill: var(--surface);
+  stroke: var(--gold-mid);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1.5px 1.5px rgba(40, 20, 70, 0.10));
+  transition: fill 200ms cubic-bezier(.22,.61,.21,1), stroke 200ms cubic-bezier(.22,.61,.21,1), filter 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.bfly-hex.door .shape { stroke: var(--wash-line); stroke-width: 1.5; }
+.bfly-hex.door .bfly-name { fill: var(--gold2); }
+.bfly-hex.space .bfly-name { fill: var(--text); }
+.bfly-hex.door:hover .shape, .bfly-hex.door:focus-visible .shape,
+.bfly-hex.space:hover .shape, .bfly-hex.space:focus-visible .shape,
+.bfly-hex.space:focus .shape {
+  fill: var(--wash);
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 4px 5px rgba(94, 43, 151, 0.22));
+}
+.bfly-hex:focus-visible .shape { stroke-width: 2.6; }
+.bfly-hex.pinned .shape { fill: var(--wash); stroke: var(--gold); stroke-width: 2; }
+.bfly-hex[aria-pressed="true"] .shape { fill: var(--wash); stroke: var(--gold); }
+.bfly-num { fill: var(--gold); opacity: 0.55; }
+.bfly-hex.quiet { opacity: 0.6; }
+.bfly-thread { stroke: rgba(94, 43, 151, 0.10); stroke-dasharray: 2 4; }
+.bfly-antennae path { stroke: var(--gold); opacity: 0.55; stroke-linecap: round; }
+.bfly-antennae circle { fill: #9A7B24; }
+.bfly-centre-halo { fill: var(--wash); stroke: var(--wash-line); }
+.bfly-centre-ring { fill: var(--surface); stroke: var(--gold); stroke-width: 2.4; filter: drop-shadow(0 3px 6px rgba(94, 43, 151, 0.28)); }
+.bfly-centre-hex { stroke: var(--wash-line); }
+.bfly-centre:hover .bfly-centre-ring, .bfly-centre[aria-pressed="true"] .bfly-centre-ring { stroke: var(--gold2); }
+.bfly-xu { filter: drop-shadow(0 2px 2px rgba(60, 40, 10, 0.25)); pointer-events: none; }
+.xu-crown { filter: drop-shadow(0 1px 1px rgba(60, 40, 10, 0.25)); }
+@media (prefers-reduced-motion: no-preference) {
+  .bfly-hex.door:hover .shape, .bfly-hex.space:hover .shape,
+  .bfly-hex:focus-visible .shape { transform: scale(1.045); }
+  .xu-crown { transition: transform 240ms cubic-bezier(.22,.61,.21,1); }
+  .brand:hover .xu-crown { transform: rotate(-8deg) scale(1.08); }
+}
+
+/* The Crown: Xu is the one mark; the name wears the violet. */
+.brand-home {
+  background: var(--wash); border: 1px solid var(--wash-line); color: var(--gold);
+}
+
+/* Search stays hidden until it works (the [hidden] attribute must beat display:flex). */
+.global-search[hidden] { display: none; }
+
+/* The notifications bell: a real link to the inbox, with an unread badge. */
+.sys-bell {
+  position: relative; display: inline-grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  color: var(--text-dim); border: 1px solid transparent;
+  transition: background 200ms cubic-bezier(.22,.61,.21,1), color 200ms cubic-bezier(.22,.61,.21,1);
+}
+.sys-bell:hover, .sys-bell:focus-visible { background: var(--wash); color: var(--gold); border-color: var(--wash-line); text-decoration: none; }
+.sys-bell.has-unread { color: var(--gold); }
+.sys-bell-count {
+  position: absolute; top: -2px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px;
+  box-sizing: border-box; border-radius: 999px; background: var(--gold); color: #FFFFFF;
+  font: 700 10px/17px var(--font-sans); text-align: center; border: 2px solid var(--panel);
+}
+.sys-bell-count[hidden] { display: none; }
+
+/* Buttons and primary actions in violet, with a lavender hover wash. */
+.btn.primary, button.primary { background: var(--gold); color: #FFFFFF; border-color: var(--gold); }
+.btn.primary:hover, button.primary:hover { background: var(--gold2); border-color: var(--gold2); }
+
+/* Empty states: a little art, one plain sentence, one clear action. */
+.empty-state {
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 36px 20px; color: var(--text-dim);
+  border: 1px dashed var(--wash-line); border-radius: var(--radius); background: var(--wash);
+}
+.empty-state svg { width: 56px; height: 56px; }
+.empty-state p { margin: 0; max-width: 42ch; color: var(--text); }
+.empty-state .btn { margin-top: 4px; }
+.brand { width: fit-content; padding: 2px 6px 2px 2px; border-radius: 999px; }
+.bfly-centre-dot { fill: var(--gold); opacity: 0.0; }
+.xu-crown { width: 34px; height: 34px; }

@@ -9,7 +9,7 @@
  * marker tab on the element's left edge, and a small lift, so focus
  * reads in peripheral vision, in sunlight, and in greyscale. */
 .bp-focused {
-  outline: 2px solid #0F6657 !important;
+  outline: 2px solid #5E2B97 !important;
   outline-offset: 2px;
   box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.85) !important;
   position: relative;
@@ -142,7 +142,7 @@
   font-size: 18px; padding: 0.6em 1.3em; border-radius: 999px; cursor: pointer;
   background: #FFFFFF; color: #1D2521; border: 1px solid var(--line);
 }
-.bp-dialog button.bp-primary { background: var(--gold, #0F6657); color: #1D2521; border-color: transparent; font-weight: 700; }
+.bp-dialog button.bp-primary { background: var(--gold, #5E2B97); color: #FFFFFF; border-color: transparent; font-weight: 700; }
 .bp-dialog .bp-error { color: #B3261E; min-height: 1.3em; }
 
 /* THE BUTTERFLY, ALWAYS THERE — the Crown's mark is the member's
@@ -202,7 +202,7 @@
 .play-fact { opacity: 0.8; font-size: 16px; }
 .play-dim-block { border: 2px solid var(--line); border-radius: 12px; padding: 16px 18px; max-width: 560px; }
 .play-dim-block h2 { margin-top: 0; font-size: 22px; }
-.play-launch { font-size: 21px; padding: 0.65em 1.6em; border-radius: 999px; cursor: pointer; background: var(--gold, #0F6657); color: #1D2521; border: 1px solid transparent; font-weight: 700; }
+.play-launch { font-size: 21px; padding: 0.65em 1.6em; border-radius: 999px; cursor: pointer; background: var(--gold, #5E2B97); color: #FFFFFF; border: 1px solid transparent; font-weight: 700; }
 .play-board-table { border-collapse: collapse; margin: 0.4em 0 1.2em; font-size: 16.5px; }
 .play-board-table th, .play-board-table td { text-align: left; padding: 0.3em 1.1em 0.3em 0; }
 .play-board-table th { opacity: 0.7; font-size: 13.5px; letter-spacing: 0.06em; text-transform: uppercase; }
