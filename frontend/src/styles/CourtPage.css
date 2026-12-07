@@ -424,3 +424,5 @@
 .court-evidence header strong { display: inline-flex; align-items: center; gap: 6px; }
 
 .court-evidence header strong { display: inline-flex; align-items: center; gap: 6px; }
+/* round17: the "Closes ..." clock icon was squeezed to ~5px when the date wrapped beside the proposal title on wide screens. */
+.court-detail > header > small > svg { flex: none; }

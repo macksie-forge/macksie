@@ -11,3 +11,6 @@
 .forge-repo-list>li{min-width:0}
 .forge-repo-row>span{min-width:0;overflow-wrap:anywhere}
 .forge-repo-row>i{flex:none}
+/* round17: the "Found a repository" form's inputs took their intrinsic ~314px width and ran 20px past the card's padding on a phone (5px from the card border). */
+.forge-create, .forge-create label { grid-template-columns: minmax(0, 1fr); }
+.forge-create input, .forge-create select { min-width: 0; width: 100%; box-sizing: border-box; }
