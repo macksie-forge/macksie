@@ -37,9 +37,9 @@ function Brand() {
   );
 }
 
-function Card({ title, count, wide, children }) {
+function Card({ title, count, wide, children, stat })  {
   return (
-    <section className={`dash-card${wide ? " wide" : ""}`}>
+    <section className={`dash-card${wide ? " wide" : ""}${stat ? " stat" : ""}`}>
       <h2>{title}{count != null && <span className="dash-count">{count}</span>}</h2>
       {children}
     </section>
@@ -180,7 +180,7 @@ export default function DashboardPage() {
         <h1>Dashboard <span>Core status &amp; live data</span></h1>
 
         <div className="dash-grid">
-          <Card title="Health">
+          <Card title="Health" stat>
             {errors.health ? (
               <div className="dash-error">{errors.health}</div>
             ) : !health ? (
@@ -194,7 +194,7 @@ export default function DashboardPage() {
             )}
           </Card>
 
-          <Card title="Identity">
+          <Card title="Identity" stat>
             {errors.identity ? (
               <div className="dash-error">{errors.identity}</div>
             ) : !identity ? (
@@ -208,7 +208,7 @@ export default function DashboardPage() {
             )}
           </Card>
 
-          <Card title="Device">
+          <Card title="Device" stat>
             {errors.device ? (
               <div className="dash-error">{errors.device}</div>
             ) : !device ? (
@@ -222,7 +222,7 @@ export default function DashboardPage() {
             )}
           </Card>
 
-          <Card title="Network">
+          <Card title="Network" stat>
             {errors.network ? (
               <div className="dash-error">{errors.network}</div>
             ) : !network ? (
@@ -354,7 +354,7 @@ export default function DashboardPage() {
                 <div className="dash-item" key={k.publication_id}>
                   <strong>{k.identity}</strong>
                   <div className="dash-item-meta">
-                    {k.device_name} · {k.device_id} · pub {k.published_at_unix && toLocal(k.published_at_unix)}
+                    {[k.device_name, k.device_id, k.published_at_unix ? `published ${toLocal(k.published_at_unix)}` : ""].filter(Boolean).join(" · ")}
                   </div>
                 </div>
               ))
