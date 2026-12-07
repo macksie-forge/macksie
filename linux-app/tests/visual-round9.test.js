@@ -45,7 +45,7 @@ function page(kids, top = 0) {
 function ctx() {
   const c = { Array };
   vm.createContext(c);
-  vm.runInContext(grab("snapshotPageState") + grab("restorePageState"), c);
+  vm.runInContext(["pageTag", "pageLabel", "pageBase", "pageIdentities", "pageEntry", "pageMatch", "pageNodes", "snapshotPageState", "restorePageState"].map(grab).join(""), c); // round 10: identity helpers
   return c;
 }
 

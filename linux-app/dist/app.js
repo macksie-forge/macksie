@@ -495,32 +495,113 @@ function currentPage() {
 // <details> sections, and edited-but-unfocused form fields. It also does not
 // replay the ward-enter animation. Walking (hashchange) and every action
 // that calls render() with no argument keep the old fresh-room behaviour.
+// Round 10 — identity, not position. Every remembered thing is keyed by the
+// most stable handle it has: its id, else its name, else tag|type|label
+// (summary text, placeholder, aria-label, own text) plus its ordinal among
+// elements sharing that base. Restoring checks that the target's tag and type
+// still match, that the base group has the SAME size as when it was
+// snapshotted (a room whose structure shifted is not trusted), and that no id
+// is duplicated. Anything ambiguous is skipped rather than guessed.
+function pageTag(n) { return String(n.tagName || n.tag || "").toLowerCase(); }
+function pageLabel(n) {
+  const attr = (k) => (typeof n.getAttribute === "function" ? n.getAttribute(k) : null) || "";
+  let label = attr("aria-label") || n.placeholder || "";
+  if (!label && pageTag(n) === "details" && typeof n.querySelector === "function") {
+    const sm = n.querySelector("summary");
+    label = sm ? sm.textContent : "";
+  }
+  if (!label && /^(button|a)$/.test(pageTag(n))) label = n.textContent || "";
+  if (!label && !/^(input|textarea|select|details)$/.test(pageTag(n))) label = "." + String(n.className || "");
+  return String(label).replace(/\s+/g, " ").trim().slice(0, 60);
+}
+function pageBase(n) {
+  const tag = pageTag(n);
+  if (n.id) return "#" + n.id;
+  const type = n.type || "";
+  if (n.name) return tag + "|" + type + "|@" + n.name;
+  return tag + "|" + type + "|~" + pageLabel(n);
+}
+function pageIdentities(nodes) {
+  const sizes = new Map();
+  nodes.forEach((n) => { const b = pageBase(n); sizes.set(b, (sizes.get(b) || 0) + 1); });
+  const seen = new Map();
+  const ids = new Map();
+  nodes.forEach((n) => {
+    const base = pageBase(n);
+    const ord = seen.get(base) || 0; seen.set(base, ord + 1);
+    ids.set(n, { key: base + "|" + ord, base, tag: pageTag(n), type: n.type || "", ambiguous: !!n.id && sizes.get(base) > 1 });
+  });
+  return { ids, sizes };
+}
+function pageEntry(n, set) {
+  const i = set.ids.get(n);
+  return { key: i.key, tag: i.tag, type: i.type, size: set.sizes.get(i.base), ambiguous: i.ambiguous };
+}
+function pageMatch(n, set, entry) {
+  const cur = set.ids.get(n);
+  if (!cur || cur.ambiguous || cur.key !== entry.key) return false;
+  if (cur.tag !== entry.tag || cur.type !== entry.type) return false;
+  return set.sizes.get(cur.base) === entry.size; // structure shifted -> do not trust
+}
+function pageNodes(el, sel) { return Array.from(el.querySelectorAll(sel)); }
+
 function snapshotPageState(el) {
-  const nested = Array.from(el.querySelectorAll("*")).map((n, i) => [i, n.scrollTop]).filter(([, t]) => t > 0);
+  const all = pageNodes(el, "*");
+  const allSet = pageIdentities(all);
+  const dets = pageNodes(el, "details");
+  const detSet = pageIdentities(dets);
+  const fields = pageNodes(el, "input, textarea, select");
+  const fieldSet = pageIdentities(fields);
   return {
     top: el.scrollTop,
-    nested,
-    details: Array.from(el.querySelectorAll("details")).map((d) => d.open),
-    fields: Array.from(el.querySelectorAll("input, textarea, select")).map((f) => ({
-      key: f.tagName + "|" + (f.type || "") + "|" + (f.id || f.name || ""),
-      value: f.value, checked: f.checked, edited: f.type === "checkbox" || f.type === "radio" ? f.checked !== f.defaultChecked : f.value !== f.defaultValue,
-    })).filter((f) => f.edited),
+    nested: all.filter((n) => n.scrollTop > 0).map((n) => Object.assign(pageEntry(n, allSet), { top: n.scrollTop })).filter((e) => !e.ambiguous),
+    details: dets.map((d) => Object.assign(pageEntry(d, detSet), { open: d.open })).filter((e) => !e.ambiguous),
+    fields: fields.map((f) => Object.assign(pageEntry(f, fieldSet), {
+      value: f.value, checked: f.checked,
+      edited: f.type === "checkbox" || f.type === "radio" ? f.checked !== f.defaultChecked : f.value !== f.defaultValue,
+    })).filter((f) => f.edited && !f.ambiguous && f.type !== "password" && f.type !== "file"),
   };
 }
 
 function restorePageState(el, snap) {
-  Array.from(el.querySelectorAll("details")).forEach((d, i) => { if (snap.details[i] !== undefined) d.open = snap.details[i]; });
-  const all = el.querySelectorAll("*");
-  snap.nested.forEach(([i, t]) => { if (all[i]) all[i].scrollTop = t; });
-  const pending = snap.fields.slice();
-  el.querySelectorAll("input, textarea, select").forEach((f) => {
-    const key = f.tagName + "|" + (f.type || "") + "|" + (f.id || f.name || "");
-    const at = pending.findIndex((p) => p.key === key);
-    if (at < 0) return;
-    const [p] = pending.splice(at, 1);
-    if (f.type === "checkbox" || f.type === "radio") f.checked = p.checked; else f.value = p.value;
+  const dets = pageNodes(el, "details");
+  const detSet = pageIdentities(dets);
+  dets.forEach((d) => { const e = snap.details.find((x) => pageMatch(d, detSet, x)); if (e) d.open = e.open; });
+  const all = pageNodes(el, "*");
+  const allSet = pageIdentities(all);
+  all.forEach((n) => { const e = snap.nested.find((x) => pageMatch(n, allSet, x)); if (e) n.scrollTop = e.top; });
+  const fields = pageNodes(el, "input, textarea, select");
+  const fieldSet = pageIdentities(fields);
+  fields.forEach((f) => {
+    const e = snap.fields.find((x) => pageMatch(f, fieldSet, x));
+    if (!e) return;
+    if (f.type === "checkbox" || f.type === "radio") f.checked = e.checked; else f.value = e.value;
   });
   el.scrollTop = snap.top;
+}
+
+// Round 10 — a routine rebuild destroys the focused button/link. Remember it by
+// identity before the rebuild; afterwards put focus back only if exactly one
+// identical control exists again (same tag, id/label, ordinal, group size).
+// Text fields never get here (refreshAll skips the rebuild while one has
+// focus), and focus outside #page (drawer, dock, dialog) is never touched.
+function snapshotFocus(el) {
+  const a = document.activeElement;
+  if (!a || a === document.body || !el.contains(a) || !/^(button|a)$/.test(pageTag(a))) return null;
+  const set = pageIdentities(pageNodes(el, "button, a"));
+  if (!set.ids.has(a) || set.ids.get(a).ambiguous) return null;
+  return pageEntry(a, set);
+}
+function restoreFocus(el, snap) {
+  if (!snap) return null;
+  const a = document.activeElement;
+  if (a && /^(input|textarea|select)$/.test(pageTag(a)) && el.contains(a)) return null; // the member is typing
+  const nodes = pageNodes(el, "button, a");
+  const set = pageIdentities(nodes);
+  const hit = nodes.find((n) => pageMatch(n, set, snap));
+  if (!hit || hit.disabled) return null;
+  hit.focus({ preventScroll: true });
+  return hit;
 }
 
 function render(opts) {
@@ -548,6 +629,7 @@ function render(opts) {
   if (!routine) setWardDrawer(false); // walking into a ward always closes the launcher; a routine pass leaves it as the member left it
   const el = document.getElementById("page");
   const kept = routine ? snapshotPageState(el) : null;
+  const keptFocus = routine ? snapshotFocus(el) : null;
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
   else if (route === "kin") el.innerHTML = renderKin();
@@ -614,6 +696,14 @@ function render(opts) {
   else { el.scrollTop = 0; playWardEnter(el); }
   // Round 9 — a routine pass must not pull focus out of an open launcher drawer
   if (!(routine && wardDrawerOpen())) dp0AfterRender(route);
+  // Round 10 — after the focus engine has had its say, put focus back on the control the member was on
+  if (routine && keptFocus) {
+    const back = restoreFocus(el, keptFocus);
+    if (back && dp0.engine) {
+      const hit = dp0Collect().find((it) => it.el === back);
+      if (hit) dp0.engine.focus(hit.id);
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ *
