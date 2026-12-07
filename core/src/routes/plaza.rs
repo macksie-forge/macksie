@@ -97,10 +97,12 @@ async fn list_plaza_topics(State(state): State<Arc<AppState>>) -> ApiResult<Vec<
 }
 
 /// The Hunt's freeze, enforced on the Plaza's speaking roads
-/// (MODERATION.md §4.2). The Plaza signs as the node's own
-/// identity, so that identity is the acting member whose
-/// freeze is read — the same sentence the Table speaks,
-/// whole, on every speaking road in the kingdom.
+/// (MODERATION.md §4.2). The freeze is read for the node's own
+/// identity — the acting node's account — while the words
+/// themselves sign as the Plaza publisher (run #20:
+/// `plaza_member_name` resolved by `publisher_identity_for`,
+/// the node identity when unset). The same sentence the Table
+/// speaks, whole, on every speaking road in the kingdom.
 fn require_unfrozen(state: &AppState) -> Result<(), crate::server::util::ApiError> {
     if state.accounts.is_frozen(&state.identity.identity) {
         return Err(api_error(
@@ -121,7 +123,7 @@ async fn create_plaza_topic(
         .plaza
         .create_topic(
             request.name,
-            &state.identity.identity,
+            &state.plaza_publisher_identity,
             request.rules,
             now,
             &state.device_keys,
@@ -154,7 +156,7 @@ async fn create_plaza_post(
             .create_post_reply(
                 topic_id,
                 parent_id,
-                &state.identity.identity,
+                &state.plaza_publisher_identity,
                 request.body,
                 now,
                 &state.device_keys,
@@ -165,7 +167,7 @@ async fn create_plaza_post(
             .plaza
             .create_post_labeled(
                 topic_id,
-                &state.identity.identity,
+                &state.plaza_publisher_identity,
                 request.body,
                 request.language,
                 request.adult_content,
@@ -200,7 +202,7 @@ async fn create_plaza_comment(
         .create_comment(
             post_id,
             request.parent_comment_id,
-            &state.identity.identity,
+            &state.plaza_publisher_identity,
             request.body,
             now,
             &state.device_keys,

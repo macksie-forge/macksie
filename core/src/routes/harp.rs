@@ -604,7 +604,7 @@ async fn download_content(
 async fn list_my_shows(State(state): State<Arc<AppState>>) -> ApiResult<Vec<CreatedShow>> {
     state
         .harp
-        .created_shows_for(&state.identity.identity)
+        .created_shows_for(&state.shelf_publisher_identity)
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
@@ -622,7 +622,7 @@ async fn list_my_episodes(
         .harp
         .created_show(&show_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .filter(|show| show.creator_identity == state.identity.identity)
+        .filter(|show| show.creator_identity == state.shelf_publisher_identity)
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
     let _ = show;
     state
@@ -689,7 +689,7 @@ async fn create_my_show(
             request.language,
             request.categories,
             request.artwork_file_id,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             created_at_unix,
             &state.device_keys,
         )
@@ -717,7 +717,7 @@ async fn add_my_episode(
         .harp
         .created_show(&show_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .filter(|show| show.creator_identity == state.identity.identity)
+        .filter(|show| show.creator_identity == state.shelf_publisher_identity)
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
     let _ = show;
     let files = state
@@ -832,7 +832,7 @@ async fn submit_my_show(
         .harp
         .created_show(&show_id)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
-        .filter(|show| show.creator_identity == state.identity.identity)
+        .filter(|show| show.creator_identity == state.shelf_publisher_identity)
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
     let _ = show;
     let credentials = podcast_credentials(&state)?;
@@ -902,9 +902,13 @@ async fn list_tracks(State(state): State<Arc<AppState>>) -> ApiResult<Vec<Signed
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
-/// Signs a new track with this Core's device key, under this Core's own
-/// identity. The owner is always the creator here — there is no path to
-/// sign a track on someone else's behalf, and there should not be one.
+/// Signs a new track with this Core's device key, under the shelf
+/// publisher identity (run #20): the node identity itself, or the
+/// member `shelf_member_name` names — the one sanctioned exception
+/// to signing as oneself, mirroring the Plaza publisher of run #18.
+/// The owner is always that publisher here — there is no other path
+/// to sign a track on someone else's behalf, and there should not
+/// be one.
 async fn create_track(
     State(state): State<Arc<AppState>>,
     Json(request): Json<NewTrack>,
@@ -923,7 +927,7 @@ async fn create_track(
             request.audio_ref,
             request.kind,
             request.duration_seconds,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             request.value_block_id,
             created_at_unix,
             &state.device_keys,
@@ -1038,7 +1042,7 @@ async fn update_track(
         .harp
         .update_track(
             &track_id,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             TrackUpdate {
                 title: request.title,
                 audio_ref: request.audio_ref,
@@ -1066,7 +1070,7 @@ async fn delete_track(
 ) -> ApiResult<serde_json::Value> {
     state
         .harp
-        .delete_track(&track_id, &state.identity.identity)
+        .delete_track(&track_id, &state.shelf_publisher_identity)
         .map(|_| Json(serde_json::json!({ "deleted": true })))
         .map_err(|error| api_error(StatusCode::NOT_FOUND, error))
 }

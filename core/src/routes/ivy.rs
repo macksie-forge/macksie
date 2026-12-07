@@ -253,7 +253,7 @@ async fn create_ivy_video(
             request.adult_content,
             file_bytes,
             &request.file_name,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             now,
             &state.device_keys,
             NewVideoMeta { width: request.width, height: request.height, cover },

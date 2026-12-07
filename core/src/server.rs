@@ -104,6 +104,18 @@ pub(crate) struct AppState {
     pub(crate) treasury: crate::value::ValueStore,
     pub(crate) herald: HeraldStore,
     pub(crate) plaza: PlazaStore,
+    /// The identity this node's public shelves (Ivy, Harp,
+    /// Herald) publish as (run #20): `shelf_member_name`
+    /// resolved against the node identity at build time by
+    /// `publisher_identity_for`; the node identity itself when
+    /// the setting is unset, exactly as before.
+    pub(crate) shelf_publisher_identity: String,
+    /// The identity this node's Plaza speaking roads sign as
+    /// (run #20): `plaza_member_name` resolved the same way —
+    /// run #18 named knight the Plaza publisher, and the
+    /// topics and posts now carry that name too. The node
+    /// identity itself when the setting is unset.
+    pub(crate) plaza_publisher_identity: String,
     pub(crate) ivy: crate::ivy::IvyStore,
     pub(crate) forge: crate::forge::ForgeStore,
     pub(crate) pic_albums: PrivateAlbumStore,
@@ -711,8 +723,18 @@ pub async fn bind(
         messages.clone(),
     )) as Arc<dyn macksie_node_api::EventDelivery>;
 
+    let shelf_publisher_identity = crate::config::publisher_identity_for(
+        config.shelf_member_name.as_deref(),
+        &identity.identity,
+    );
+    let plaza_publisher_identity = crate::config::publisher_identity_for(
+        config.plaza_member_name.as_deref(),
+        &identity.identity,
+    );
     let state = Arc::new(AppState {
         identity,
+        shelf_publisher_identity,
+        plaza_publisher_identity,
         device,
         device_keys,
         identity_signer,
@@ -2075,6 +2097,8 @@ mod tests {
         )) as Arc<dyn macksie_node_api::EventDelivery>;
 
         Arc::new(AppState {
+            shelf_publisher_identity: identity.to_string(),
+            plaza_publisher_identity: identity.to_string(),
             identity: test_identity,
             device: test_device,
             device_keys: test_keys,

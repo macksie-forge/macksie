@@ -121,7 +121,7 @@ async fn create_draft(
             request.title,
             request.summary,
             request.body,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             &state.device.device_id.to_string(),
             now,
             &state.device_keys,
@@ -144,7 +144,7 @@ async fn update_draft(
             request.title,
             request.summary,
             request.body,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             &state.device.device_id.to_string(),
             now,
             &state.device_keys,
@@ -178,7 +178,7 @@ async fn set_publication_state(
         .set_published(
             &publication_id,
             published,
-            &state.identity.identity,
+            &state.shelf_publisher_identity,
             &state.device.device_id.to_string(),
             now,
             &state.device_keys,
@@ -207,7 +207,7 @@ async fn rss_feed(State(state): State<Arc<AppState>>) -> Response {
         }
     };
     let title = xml_text(&format!("{} — Herald", state.identity.display_name));
-    let author = xml_text(&state.identity.identity);
+    let author = xml_text(&state.shelf_publisher_identity);
     let items = publications
         .iter()
         .map(|publication| {

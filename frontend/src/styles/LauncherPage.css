@@ -286,3 +286,4 @@
   .manor-toolbar span { display: none; }
   .manor-widget-tray { padding-inline: 10px; }
 }
+.hero-what { margin: 12px 0 0; max-width: 46ch; color: var(--m-muted, #4a5550); font-size: 0.9375rem; line-height: 1.5; }

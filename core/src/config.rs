@@ -165,6 +165,18 @@ pub struct CoreConfig {
     #[serde(default)]
     pub plaza_member_name: Option<String>,
 
+    /// The shelf publisher member (run #20): the member the
+    /// node's public shelves — Ivy, Harp, and Herald — publish
+    /// as, when it differs from the node's own identity. Unset
+    /// or blank (the default) means the shelves publish as the
+    /// node identity, exactly as before. The Library's private
+    /// shelves and the sync owner's data are NOT this member's:
+    /// they stay with the shelf owner named by
+    /// `backup_member_name`, and the Plaza keeps its own
+    /// publisher (`plaza_member_name`).
+    #[serde(default)]
+    pub shelf_member_name: Option<String>,
+
     /// The automatic backup schedule's cadence: how often the
     /// Core's sweep runs this member's backup on its own. Daily
     /// by default — the founder's trickle design assumes a day
@@ -414,6 +426,29 @@ fn default_mesh_announce_port() -> u16 {
     crate::mesh::MESH_ANNOUNCE_PORT
 }
 
+/// The identity a node's speaking roads publish as (run #20):
+/// a member name from the Core config (`shelf_member_name`,
+/// `plaza_member_name`), trimmed and lowercased the way the
+/// run #18 Plaza publisher is resolved in the Library, wearing
+/// the node identity's own domain — `knight` on a node whose
+/// identity is `maxwell.macksie.local` publishes as
+/// `knight.macksie.local`. Unset or blank names the node
+/// identity itself, so a node that never sets the key behaves
+/// exactly as before.
+pub(crate) fn publisher_identity_for(member_name: Option<&str>, node_identity: &str) -> String {
+    let name = member_name
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| name.to_lowercase());
+    match name {
+        Some(name) => match node_identity.split_once('.') {
+            Some((_, domain)) => format!("{name}.{domain}"),
+            None => name,
+        },
+        None => node_identity.to_string(),
+    }
+}
+
 fn default_backup_interval_seconds() -> u64 {
     crate::member_backup::DEFAULT_BACKUP_INTERVAL_SECONDS
 }
@@ -460,6 +495,7 @@ impl Default for CoreConfig {
             backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
             backup_member_name: None,
             plaza_member_name: None,
+            shelf_member_name: None,
             backup_interval_seconds: default_backup_interval_seconds(),
             wake_base_url: None,
             wake_auth_token: None,
@@ -692,6 +728,39 @@ fn validate_base_url(value: &str, allow_loopback_http: bool, label: &str) -> App
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn publisher_identity_for_names_the_member_on_the_nodes_domain() {
+        // Run #20: a named member publishes as that member, on
+        // the node identity's own domain, trimmed + lowercased
+        // the run #18 way.
+        assert_eq!(
+            publisher_identity_for(Some(" Knight "), "maxwell.macksie.local"),
+            "knight.macksie.local"
+        );
+        assert_eq!(
+            publisher_identity_for(Some("knight"), "scarlett.macksie.local"),
+            "knight.macksie.local"
+        );
+    }
+
+    #[test]
+    fn publisher_identity_for_unset_or_blank_is_the_node_identity() {
+        // The default stands: no setting, no change — the
+        // shelves and the Plaza speak as the node itself.
+        assert_eq!(
+            publisher_identity_for(None, "maxwell.macksie.local"),
+            "maxwell.macksie.local"
+        );
+        assert_eq!(
+            publisher_identity_for(Some("  "), "maxwell.macksie.local"),
+            "maxwell.macksie.local"
+        );
+        assert_eq!(
+            publisher_identity_for(Some(""), "maxwell.macksie.local"),
+            "maxwell.macksie.local"
+        );
+    }
     use tempfile::tempdir;
 
     #[test]
