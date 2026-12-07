@@ -857,6 +857,20 @@ impl SavesStore {
         let Some(owner) = saves_owner_for_identity(own_identity) else {
             return Ok(());
         };
+        self.merge_slice_for_owner(slice, &owner)
+    }
+
+    /// Merge a saves slice for an explicitly named owner —
+    /// the sync layer's served-member resolution (see
+    /// `crate::sync::sync_owner_for`): on a node whose Core
+    /// config names a served member (`backup_member_name`)
+    /// different from the node's identity label, that member's
+    /// bundles are the ones that land, and every other owner's
+    /// are skipped exactly as under the identity mapping.
+    /// `merge_slice` is this same merge with the owner taken
+    /// from the identity.
+    pub fn merge_slice_for_owner(&self, slice: SavesSlice, owner: &str) -> AppResult<()> {
+        let owner = normalize(owner);
         let _ = self.reconcile_import(&owner);
         let mut changed = false;
         {

@@ -256,6 +256,14 @@ impl ContactsStore {
     /// Refused wholesale if any entry names another owner.
     pub fn merge_slice(&self, slice: ContactsSlice, own_identity: &str) -> AppResult<()> {
         let Some(owner)=contacts_owner_for_identity(own_identity) else { return Ok(()); };
+        self.merge_slice_for_owner(slice, &owner)
+    }
+    /// Merge a slice for an explicitly named owner — the sync
+    /// layer's served-member resolution (see
+    /// `crate::sync::sync_owner_for`). Refused wholesale if
+    /// any entry names another owner.
+    pub fn merge_slice_for_owner(&self, slice: ContactsSlice, owner: &str) -> AppResult<()> {
+        let owner=normalize(owner);
         if slice.contacts.iter().any(|c|c.owner!=owner) || slice.tombstones.iter().any(|t|t.owner!=owner) {
             return Ok(());
         }
