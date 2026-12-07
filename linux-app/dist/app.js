@@ -545,16 +545,51 @@ function pageMatch(n, set, entry) {
 }
 function pageNodes(el, sel) { return Array.from(el.querySelectorAll(sel)); }
 
+// Round 11 — scrollers get their own, stricter identity. Only elements that can
+// scroll (or are scrolled) count, so a non-scrolling sibling never shifts an
+// ordinal. Key = id, else nearest ancestor id + tag + label (aria-label,
+// data-scroll, class) + ordinal among scrollers sharing that base. A scroller
+// is restored only when its key matches AND its group has the same size; an
+// id'd scroller is unaffected by other scrollers coming or going. Ambiguous
+// (duplicate id, or group size changed) -> skipped, never guessed.
+function pageScrollable(n) {
+  if (n.scrollTop > 0) return true;
+  if (typeof n.scrollHeight !== "number") return true; // unknown (non-DOM) -> candidate
+  if (!(n.scrollHeight > n.clientHeight + 1)) return false;
+  if (typeof getComputedStyle !== "function" || typeof Node === "undefined" || !(n instanceof Node)) return true;
+  return /^(auto|scroll|overlay)$/.test(getComputedStyle(n).overflowY);
+}
+function pageScrollBase(n, root) {
+  if (n.id) return "#" + n.id;
+  let anchor = "";
+  for (let p = n.parentNode; p && p !== root; p = p.parentNode) { if (p.id) { anchor = "#" + p.id; break; } }
+  const attr = (k) => (typeof n.getAttribute === "function" ? n.getAttribute(k) : null) || "";
+  const label = attr("aria-label") || attr("data-scroll") || "." + String(n.className || "");
+  return anchor + ">" + pageTag(n) + "~" + String(label).replace(/\s+/g, " ").trim().slice(0, 60);
+}
+function pageScrollers(root) {
+  const nodes = pageNodes(root, "*").filter(pageScrollable);
+  const sizes = new Map();
+  const bases = nodes.map((n) => { const b = pageScrollBase(n, root); sizes.set(b, (sizes.get(b) || 0) + 1); return b; });
+  const seen = new Map();
+  const ids = new Map();
+  nodes.forEach((n, i) => {
+    const base = bases[i];
+    const ord = seen.get(base) || 0; seen.set(base, ord + 1);
+    ids.set(n, { key: base + "|" + ord, tag: pageTag(n), size: sizes.get(base), ambiguous: !!n.id && sizes.get(base) > 1 });
+  });
+  return { nodes, ids };
+}
+
 function snapshotPageState(el) {
-  const all = pageNodes(el, "*");
-  const allSet = pageIdentities(all);
+  const scrollSet = pageScrollers(el);
   const dets = pageNodes(el, "details");
   const detSet = pageIdentities(dets);
   const fields = pageNodes(el, "input, textarea, select");
   const fieldSet = pageIdentities(fields);
   return {
     top: el.scrollTop,
-    nested: all.filter((n) => n.scrollTop > 0).map((n) => Object.assign(pageEntry(n, allSet), { top: n.scrollTop })).filter((e) => !e.ambiguous),
+    nested: scrollSet.nodes.filter((n) => n.scrollTop > 0).map((n) => Object.assign({}, scrollSet.ids.get(n), { top: n.scrollTop })).filter((e) => !e.ambiguous),
     details: dets.map((d) => Object.assign(pageEntry(d, detSet), { open: d.open })).filter((e) => !e.ambiguous),
     fields: fields.map((f) => Object.assign(pageEntry(f, fieldSet), {
       value: f.value, checked: f.checked,
@@ -567,9 +602,13 @@ function restorePageState(el, snap) {
   const dets = pageNodes(el, "details");
   const detSet = pageIdentities(dets);
   dets.forEach((d) => { const e = snap.details.find((x) => pageMatch(d, detSet, x)); if (e) d.open = e.open; });
-  const all = pageNodes(el, "*");
-  const allSet = pageIdentities(all);
-  all.forEach((n) => { const e = snap.nested.find((x) => pageMatch(n, allSet, x)); if (e) n.scrollTop = e.top; });
+  const scrollSet = pageScrollers(el);
+  scrollSet.nodes.forEach((n) => {
+    const cur = scrollSet.ids.get(n);
+    if (cur.ambiguous) return;
+    const e = snap.nested.find((x) => x.key === cur.key && x.tag === cur.tag && x.size === cur.size);
+    if (e) n.scrollTop = e.top;
+  });
   const fields = pageNodes(el, "input, textarea, select");
   const fieldSet = pageIdentities(fields);
   fields.forEach((f) => {
@@ -630,6 +669,9 @@ function render(opts) {
   const el = document.getElementById("page");
   const kept = routine ? snapshotPageState(el) : null;
   const keptFocus = routine ? snapshotFocus(el) : null;
+  // Round 11 — a routine pass over a member who had focused nothing in the page
+  // (body focus, or a control outside #page that survives) must not move focus.
+  const quietFocus = routine && dp0QuietFocus(el);
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
   else if (route === "kin") el.innerHTML = renderKin();
@@ -695,7 +737,7 @@ function render(opts) {
   if (routine) restorePageState(el, kept);
   else { el.scrollTop = 0; playWardEnter(el); }
   // Round 9 — a routine pass must not pull focus out of an open launcher drawer
-  if (!(routine && wardDrawerOpen())) dp0AfterRender(route);
+  if (!(routine && wardDrawerOpen())) dp0AfterRender(route, { quiet: quietFocus });
   // Round 10 — after the focus engine has had its say, put focus back on the control the member was on
   if (routine && keptFocus) {
     const back = restoreFocus(el, keptFocus);
@@ -6810,6 +6852,7 @@ function dp0Collect(extraRoot) {
 
 function dp0ApplyFocus(item) {
   if (dp0.focusedEl) dp0.focusedEl.classList.remove("bp-focused");
+  if (dp0.quiet) { dp0.focusedEl = null; return; } // Round 11 — routine pass, nothing was focused
   dp0.focusedEl = item ? item.el : null;
   if (item && item.el) {
     item.el.classList.add("bp-focused");
@@ -6818,7 +6861,15 @@ function dp0ApplyFocus(item) {
   }
 }
 
-function dp0AfterRender(route) {
+// Round 11 — true when a rebuild of `page` took nothing the member was on:
+// focus rests on the body, or on a control outside the page that survives.
+function dp0QuietFocus(page) {
+  const a = document.activeElement;
+  if (!a || a === document.body || a === document.documentElement) return true;
+  return !page.contains(a) && document.contains(a);
+}
+
+function dp0AfterRender(route, opts) {
   if (!dp0.engine) return;
   if (dp0.dialog || dp0.osk) return; // a trap owns focus right now
   // Round 8 — a routine re-render of the SAME route must not pull focus out
@@ -6827,7 +6878,11 @@ function dp0AfterRender(route) {
   const held = document.activeElement;
   if (held && held.classList && held.classList.contains("ward-frame")
     && (route || currentPage()) === dp0.engine.room()) return;
-  dp0.engine.setRoom(route || currentPage(), dp0Collect());
+  // Round 11 — quiet: the engine re-registers the room's controls (so pad/arrow
+  // keys work) but DOM focus and scroll stay put; real navigation, first load
+  // and Tab entry never pass quiet and keep the first-control behaviour.
+  dp0.quiet = !!(opts && opts.quiet);
+  try { dp0.engine.setRoom(route || currentPage(), dp0Collect()); } finally { dp0.quiet = false; }
 }
 
 /** Open a focus-trapped dialog. Every dialog that flows through here

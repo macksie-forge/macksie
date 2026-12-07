@@ -12,7 +12,7 @@ function grab(name) {
   assert.ok(start >= 0, `${name} exists`);
   return app.slice(start, app.indexOf("\n}\n", start) + 3);
 }
-const NAMES = ["pageTag", "pageLabel", "pageBase", "pageIdentities", "pageEntry", "pageMatch", "pageNodes", "snapshotPageState", "restorePageState", "snapshotFocus", "restoreFocus"];
+const NAMES = ["pageTag", "pageLabel", "pageBase", "pageIdentities", "pageEntry", "pageMatch", "pageNodes", "pageScrollable", "pageScrollBase", "pageScrollers", "snapshotPageState", "restorePageState", "snapshotFocus", "restoreFocus"];
 const el = (o) => Object.assign({ scrollTop: 0 }, o);
 function page(kids, top = 0) {
   return { scrollTop: top, kids, contains(n) { return kids.includes(n); }, querySelectorAll(sel) {
@@ -115,5 +115,5 @@ test("round 10: only a focused button or link is remembered, and only inside the
 
 test("round 10: render() restores focus after the focus engine has run, and only on a routine pass", () => {
   assert.match(app, /const keptFocus = routine \? snapshotFocus\(el\) : null;/);
-  assert.match(app, /dp0AfterRender\(route\);\n[^\n]*\n\s*if \(routine && keptFocus\) \{\n\s*const back = restoreFocus\(el, keptFocus\);/);
+  assert.match(app, /dp0AfterRender\(route, \{ quiet: quietFocus \}\);\n[^\n]*\n\s*if \(routine && keptFocus\) \{\n\s*const back = restoreFocus\(el, keptFocus\);/);
 });
