@@ -17,8 +17,8 @@
  */
 
 /* ---- Galois field GF(256), primitive polynomial 0x11D ---- */
-const QR_EXP = new Array(512);
-const QR_LOG = new Array(256);
+const QR_EXP = Array.from({ length: 512 });
+const QR_LOG = Array.from({ length: 256 });
 (function initGf() {
   let x = 1;
   for (let i = 0; i < 255; i++) {
@@ -36,7 +36,7 @@ function qrGfMultiply(a, b) {
 
 /* Reed-Solomon divisor of the given degree (coefficients, highest first, leading 1 omitted). */
 function qrRsDivisor(degree) {
-  const result = new Array(degree).fill(0);
+  const result = Array.from({ length: degree }, () => 0);
   result[degree - 1] = 1;
   let root = 1;
   for (let i = 0; i < degree; i++) {
@@ -50,7 +50,7 @@ function qrRsDivisor(degree) {
 }
 
 function qrRsRemainder(data, divisor) {
-  const result = new Array(divisor.length).fill(0);
+  const result = Array.from({ length: divisor.length }, () => 0);
   for (const b of data) {
     const factor = b ^ result.shift();
     result.push(0);
@@ -153,8 +153,8 @@ function qrAddEccAndInterleave(data, version) {
 /* ---- Matrix drawing ---- */
 function qrNewMatrix(version) {
   const size = version * 4 + 17;
-  const modules = Array.from({ length: size }, () => new Array(size).fill(0));
-  const isFunction = Array.from({ length: size }, () => new Array(size).fill(false));
+  const modules = Array.from({ length: size }, () => Array.from({ length: size }, () => 0));
+  const isFunction = Array.from({ length: size }, () => Array.from({ length: size }, () => false));
   return { size, modules, isFunction };
 }
 
