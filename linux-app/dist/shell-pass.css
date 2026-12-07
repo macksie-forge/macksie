@@ -308,3 +308,113 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--ring); }
 @media (prefers-reduced-motion: no-preference) {
   .module-card:hover, .module-card:focus-visible { transform: translateY(-2px); }
 }
+
+/* ================================================================
+ * Round 4 — the narrow shell, rendered and corrected (2026-12-07).
+ * ================================================================ */
+
+/* The Crown wraps to a second row rather than clip its window controls
+ * (the frameless window has no other way out). Row one: butterfly, the
+ * member chip, Core, the bell. Row two: the four worded controls. */
+@media (max-width: 820px) {
+  .systembar {
+    display: flex; flex-wrap: wrap; align-items: center;
+    flex: 0 0 auto; padding: var(--s2) var(--s3); gap: var(--s2);
+  }
+  .system-indicators { display: contents; }
+  .system-ward { flex: 1 1 0; min-width: 0; justify-content: center; }
+  /* the clock (hidden at this width) is the row break: the worded controls always take row two */
+  .sys-clock { display: block; flex: 0 0 100%; height: 0; min-width: 0; overflow: hidden; visibility: hidden; margin: 0; padding: 0; }
+  .sys-btn { flex: 1 1 0; justify-content: center; white-space: nowrap; }
+  #sys-minimize { margin-left: 0; }
+  .sys-bell { margin-left: auto; }
+}
+@media (max-width: 560px) {
+  .system-ward { display: none; }
+  .systembar { gap: var(--s2) var(--s2); }
+  .systembar .crown-member { padding: 6px var(--s3); }
+  .systembar .crown-member small { display: none; }
+  .sys-bell { margin-left: auto; }
+  .page h1.page-title { font-size: 24px; }
+  .page h1.page-title::before { width: 28px; height: 28px; }
+  .bp-hint { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: var(--s3); font-size: 11px;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+}
+
+@media (max-width: 900px) {
+  /* the dock must clear the page's last line (the wide .page padding had overridden it) */
+  .page { padding: var(--s4) var(--s3) calc(var(--dock-h) + var(--s5)); }
+  .bottom-dock { min-height: 0; font-size: 12px; }
+  .bottom-dock a { padding: var(--s2) var(--s2); }
+  /* with the launcher open only Modules is lit */
+  body:has(#ward-drawer:not([hidden])) .bottom-dock a.active:not([data-dock="modules"]) { color: var(--text-dim); }
+  body:has(#ward-drawer:not([hidden])) .bottom-dock a.active:not([data-dock="modules"])::after { opacity: 0; }
+  /* toasts rise above the dock, never over it */
+  .toast-root { bottom: calc(var(--dock-h) + var(--s3)); right: var(--s3); left: var(--s3); max-width: none; }
+  /* launcher tiles at a thumb's size, words that fit their tile */
+  .drawer-panel { padding: var(--s4) var(--s4) var(--s4); }
+  .drawer-rail { gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .drawer-rail .rail-ward { min-height: 84px; font-size: 12px; letter-spacing: 0.06em; padding: var(--s3) var(--s2); gap: var(--s2); }
+  .drawer-rail .rail-ward span { font-size: 22px; }
+}
+
+/* a field the focus engine holds wears ONE frame: the purple outline, hugging its border */
+input.bp-focused, textarea.bp-focused, select.bp-focused,
+.bp-dialog input.bp-focused:focus {
+  box-shadow: none; outline-offset: 0 !important; border-color: var(--gold);
+}
+
+/* Modules: the search line reads at the page's own sizes, and a second quick-link stands apart from the sentence before it */
+.module-search { font: 700 11px var(--font-sans); letter-spacing: 0.12em; gap: var(--s3); margin-bottom: var(--s4); }
+.module-search small { font-size: 12px; font-weight: 500; letter-spacing: 0.02em; }
+.hint a.btn ~ a.btn { margin-left: var(--s3); }
+@media (max-width: 560px) {
+  .module-search { grid-template-columns: 1fr; gap: var(--s2); }
+  .module-search small { justify-self: start; }
+}
+.page .module-head p.page-sub { margin-bottom: 0; }
+
+/* Talk composer: the voice row aligns on one centre line; Send breathes below it */
+.talk-voice-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.talk-voice-row .field { margin: 0; }
+.talk-voice-row .hint { margin: 0; }
+.talk-voice-row + .item-actions { margin-top: var(--s4) !important; }
+
+/* The join code is the point while it waits: the dialog tightens so the code and STOP WAITING show without a scroll. */
+.bp-dialog .bp-dialog-body:has(#dp0-join-panel:not(:empty)) .bp-dialog-actions + p { display: none; }
+.bp-dialog .bp-dialog-body:has(#dp0-join-panel:not(:empty)) h3 { margin-top: var(--s4); padding-top: var(--s3); }
+.bp-dialog #dp0-join-panel:not(:empty) { padding: var(--s3) var(--s4); }
+.bp-dialog #dp0-join-panel p { margin-bottom: var(--s2); }
+.bp-dialog #dp0-join-panel p:has(> strong) { font-size: 2.2em !important; margin: var(--s1) 0; color: var(--gold2); }
+.bp-dialog #dp0-join-panel .bp-dialog-actions { margin-top: var(--s2); }
+
+/* A section title that opens a card sits at the card's own padding, not a page-level 24px below it */
+.card > h2.section-title:first-child { margin-top: 0; }
+#saves-section > p:not(.hint) { font-size: 14px; line-height: 1.55; color: var(--text-dim); margin: 0 0 var(--s3); }
+
+/* the Library's hero already carries its own sigil; Xu does not stand beside the title twice */
+.portrait-hero .page-title::before { display: none; }
+
+/* a game's page names the game — the shell's Xu mark stays with the room heads */
+.play-page-info .page-title::before { display: none; }
+
+/* ---------- Play's kingdom rooms (Kart, Clash, Boards, Night): sections in the same voice ---------- */
+.play-section { margin: var(--s5) 0; }
+.play-section h2 {
+  display: flex; align-items: center; gap: var(--s2);
+  font-size: 15px; font-weight: 700; margin: 0 0 var(--s3); color: var(--ink);
+}
+.play-section h2::before { content: ""; flex: none; width: 4px; height: 16px; border-radius: 2px; background: var(--gold); }
+.play-section .bp-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s3); }
+.play-section .bp-dialog-actions button {
+  font: 600 14px var(--font-sans); padding: var(--s2) var(--s4); border-radius: var(--s2);
+  background: var(--surface); border: 1px solid var(--input-line); color: var(--ink); cursor: pointer;
+}
+.play-section .bp-dialog-actions button:hover { background: var(--wash); border-color: var(--gold); color: var(--gold2); }
+.play-section .bp-dialog-actions button.bp-primary { background: var(--gold); border-color: var(--gold); color: #FFFFFF; }
+.play-section .bp-dialog-actions button.bp-primary:hover { background: var(--gold2); border-color: var(--gold2); color: #FFFFFF; }
+.play-section .bp-dialog-actions button:disabled { opacity: 0.5; cursor: default; }
+.play-field { margin: 0 0 var(--s3); }
+.play-field > span { display: block; margin-bottom: var(--s1); font: 700 11px var(--font-sans); letter-spacing: 0.12em; color: var(--text); }
+.play-field input { font-size: 15px; padding: 10px var(--s3); border-radius: var(--radius-input); border: 1px solid var(--input-line); background: var(--surface); }
+.play-field input:focus { border-color: var(--gold); box-shadow: var(--ring); outline: none; }
