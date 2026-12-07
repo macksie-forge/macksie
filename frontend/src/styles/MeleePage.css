@@ -32,3 +32,9 @@
 
 .melee-console.is-dragging { outline: 3px solid var(--m-gold); outline-offset: 4px; }
 .melee-console > footer button + button { margin-left: 0; }
+
+/* round 15: phone width — the empty-state column may shrink to the screen */
+@media (max-width: 600px) {
+  .melee-screen { grid-template-columns: minmax(0, 1fr); width: 100%; aspect-ratio: auto; }
+  .melee-screen > div:not(#game) { min-width: 0; }
+}
