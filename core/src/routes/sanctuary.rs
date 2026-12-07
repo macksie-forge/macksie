@@ -7,7 +7,7 @@ use crate::{
     plaza::{SignedPost, SignedTopic},
     sanctuary::{DiscoveryPolicy, SanctuaryFeedPreferences},
     server::util::{ApiError, ApiResult, api_error, now_unix, trusted_device_public_key},
-    sync::{SyncPullRequest, SyncPullResponse, handle_pull},
+    sync::{SyncPullRequest, SyncPullResponse, handle_pull_served},
 };
 use axum::{
     Json, Router,
@@ -182,7 +182,7 @@ async fn post_sync_pull(
         ));
     }
 
-    handle_pull(
+    handle_pull_served(
         &request,
         &state.sibling_cache,
         &state.messages,
@@ -191,6 +191,7 @@ async fn post_sync_pull(
         &state.planner,
         &state.contacts,
         &state.saves,
+        state.library.shelf_owner(),
     )
     .map(Json)
     .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))

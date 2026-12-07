@@ -10,9 +10,12 @@
 //! Local listener only — no LAN road is added here.
 //!
 //! Who owns the Vault: this Core's Vault belongs to the member
-//! whose account name is the first label of this Core's own
-//! identity (the `knight` of `knight.macksie.local`). Only that
-//! member may share, list shares, or revoke. Anyone else asking
+//! this Core serves — the served member named in the Core
+//! config (`backup_member_name`, e.g. `maxwell` on a node whose
+//! identity still reads `knight.macksie.local`), falling back
+//! to the first label of this Core's own identity when no
+//! served member is named. Only that member may share, list
+//! shares, or revoke. Anyone else asking
 //! on the sharing side gets the same answer as a made-up item
 //! id, so the roads never confirm an item exists to a
 //! non-owner.
@@ -85,9 +88,16 @@ fn no_such_item() -> ApiError {
     api_error(StatusCode::NOT_FOUND, "No such vault item.")
 }
 
-/// The Vault's owner on this Core: the account named by the
-/// first label of this Core's own identity.
+/// The Vault's owner on this Core: the served member named
+/// in the Core config (`backup_member_name`, surfaced
+/// through the Library's owner — the same definition the
+/// sync layer uses, see `crate::sync::sync_owner_for`), or,
+/// when none is named, the account named by the first label
+/// of this Core's own identity.
 fn vault_owner(state: &AppState) -> String {
+    if let Some(owner) = state.library.shelf_owner() {
+        return owner.to_string();
+    }
     state
         .identity
         .identity

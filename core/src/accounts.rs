@@ -136,6 +136,7 @@ const PASSWORD_BLOCKLIST: &[&str] = &[
     "klaus",
     "knight",
     "dame",
+    "maxwell",
     "butterfly",
 ];
 
@@ -5308,6 +5309,9 @@ mod tests {
         assert!(check_password_policy("klaus", "dame").is_err());
         assert!(check_password_policy("Klaus", "dame").is_err());
         assert!(check_password_policy("dame", "dame").is_err());
+        assert!(PASSWORD_BLOCKLIST.contains(&"maxwell"));
+        assert!(check_password_policy("maxwell", "dame").is_err());
+        assert!(check_password_policy("Maxwell", "dame").is_err());
         assert!(check_password_policy("a long and winding passphrase", "dame").is_ok());
     }
 

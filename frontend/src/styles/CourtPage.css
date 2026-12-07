@@ -9,9 +9,9 @@
 
 .court-heading span {
   color: var(--m-gold);
-  font-size: 0.48rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .court-heading h1 {
@@ -23,7 +23,7 @@
   max-width: 680px;
   margin: 10px 0 0;
   color: var(--m-muted);
-  font: 0.7rem/1.55 var(--m-sans);
+  font: 0.8125rem/1.55 var(--m-sans);
 }
 
 .court-heading button,
@@ -38,8 +38,8 @@
   border: 1px solid var(--m-gold);
   color: #FAFAF7;
   background: var(--m-gold);
-  font: 800 0.52rem var(--m-mono);
-  text-transform: uppercase;
+  font: 800 0.8125rem var(--m-sans);
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -52,7 +52,7 @@
   border-bottom: 1px solid currentColor;
   color: var(--m-green);
   background: rgba(30, 123, 52, 0.04);
-  font-size: 0.5rem;
+  font-size: 0.8125rem;
 }
 
 .court-notice.error {
@@ -78,14 +78,14 @@
 
 .court-create header strong {
   color: var(--m-gold);
-  font: 800 0.68rem var(--m-sans);
-  text-transform: uppercase;
+  font: 800 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .court-create header small {
   margin-left: auto;
   color: var(--m-muted);
-  font-size: 0.45rem;
+  font-size: 0.8125rem;
 }
 
 .court-create label {
@@ -93,8 +93,8 @@
   flex-direction: column;
   gap: 6px;
   color: var(--m-muted);
-  font-size: 0.48rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .court-create label:nth-of-type(2) {
@@ -107,7 +107,7 @@
   border: 1px solid var(--m-line);
   color: var(--m-cream);
   background: #FAFAF7;
-  font: 0.65rem/1.45 var(--m-sans);
+  font: 0.8125rem/1.45 var(--m-sans);
 }
 
 .court-create .court-secret {
@@ -149,15 +149,15 @@
   align-items: center;
   border-bottom: 1px solid var(--m-line);
   color: var(--m-gold);
-  font: 700 0.59rem var(--m-sans);
-  text-transform: uppercase;
+  font: 700 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .court-list > header small,
 .court-evidence > header small {
   margin-left: auto;
   color: var(--m-muted);
-  font-size: 0.42rem;
+  font-size: 0.8125rem;
 }
 
 .court-list > button {
@@ -186,8 +186,8 @@
   display: flex;
   gap: 6px;
   color: var(--m-green);
-  font-size: 0.42rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .court-list button > span i {
@@ -195,12 +195,12 @@
 }
 
 .court-list button > strong {
-  font: 700 0.64rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .court-list button > small {
   color: var(--m-muted);
-  font-size: 0.43rem;
+  font-size: 0.8125rem;
 }
 
 .court-detail {
@@ -216,8 +216,8 @@
 
 .court-detail > header span {
   color: var(--m-gold);
-  font-size: 0.46rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  text-transform: none;
 }
 
 .court-detail h2 {
@@ -227,7 +227,7 @@
 
 .court-detail > header p {
   color: #9A7B24;
-  font: 0.7rem/1.6 var(--m-sans);
+  font: 0.8125rem/1.6 var(--m-sans);
 }
 
 .court-detail > header > small {
@@ -235,7 +235,7 @@
   display: flex;
   gap: 6px;
   color: var(--m-muted);
-  font-size: 0.43rem;
+  font-size: 0.8125rem;
 }
 
 .court-choices {
@@ -247,8 +247,8 @@
   align-items: center;
   gap: 7px;
   color: var(--m-gold);
-  font: 700 0.62rem var(--m-sans);
-  text-transform: uppercase;
+  font: 700 0.8125rem var(--m-sans);
+  text-transform: none;
 }
 
 .court-choices > button {
@@ -260,7 +260,7 @@
   border: 1px solid var(--m-line);
   color: var(--m-cream);
   background: #FAFAF7;
-  font: 0.62rem var(--m-sans);
+  font: 0.8125rem var(--m-sans);
   cursor: pointer;
 }
 
@@ -272,12 +272,12 @@
 .court-choices > button b {
   margin-left: auto;
   color: var(--m-gold);
-  font: 0.48rem var(--m-mono);
+  font: 0.8125rem var(--m-sans);
 }
 
 .court-choices > p {
   color: var(--m-muted);
-  font: 0.48rem/1.55 var(--m-sans);
+  font: 0.8125rem/1.55 var(--m-sans);
 }
 
 .court-result {
@@ -295,7 +295,7 @@
 
 .court-result span {
   color: var(--m-muted);
-  font-size: 0.45rem;
+  font-size: 0.8125rem;
 }
 
 .court-result strong {
@@ -312,7 +312,7 @@
   display: flex;
   gap: 8px;
   border-top: 1px solid rgba(15, 102, 87, 0.1);
-  font-size: 0.46rem;
+  font-size: 0.8125rem;
 }
 
 .court-evidence dt {
@@ -346,11 +346,11 @@
 
 .court-empty strong {
   color: var(--m-cream);
-  font: 700 0.65rem var(--m-sans);
+  font: 700 0.8125rem var(--m-sans);
 }
 
 .court-empty p {
-  font: 0.5rem/1.5 var(--m-sans);
+  font: 0.8125rem/1.5 var(--m-sans);
 }
 
 @media (max-width: 1050px) {
@@ -408,7 +408,7 @@
 }
 .court-appeals{margin:24px 0 48px;padding:24px;border:1px solid var(--line,#FFFFFF);border-radius:20px;background:var(--surface,#FAFAF7)}
 .court-appeals>header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:18px}
-.court-appeals>header span{color:var(--accent,#1E7B34);font-size:.75rem;text-transform:uppercase;letter-spacing:.12em}
+.court-appeals>header span{color:var(--accent,#1E7B34);font-size: 0.8125rem;text-transform: none;letter-spacing:.12em}
 .court-appeals>header h2{margin:6px 0;font-size:1.4rem}
 .court-appeals>header p,.court-appeal-notice p,.court-appeal-filed p{color:var(--muted,#5C6862);line-height:1.55}
 .court-appeals>header button,.court-appeals article form button{border:1px solid var(--line,#FFFFFF);border-radius:10px;padding:10px 14px;background:#FAFAF7;color:inherit;cursor:pointer}

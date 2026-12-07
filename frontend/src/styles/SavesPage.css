@@ -1,11 +1,11 @@
 /* Game saves (run 15) — the Treasury/Bank panel idiom, tokens only. */
 .saves-page { color: var(--m-ink); }
 .saves-heading { margin: 20px 0 24px; }
-.saves-heading > div > span { color: var(--m-gold); font-size: .72rem; letter-spacing: .14em; font-weight: 700; }
+.saves-heading > div > span { color: var(--m-gold); font-size: 0.8125rem; letter-spacing: .14em; font-weight: 700; }
 .saves-heading h1 { font-size: clamp(2.3rem, 5vw, 3.4rem); margin: 8px 0; }
 .saves-heading p { color: var(--m-muted); max-width: 70ch; line-height: 1.55; }
 .saves-notice { padding: 12px; margin: 14px 0; border-radius: var(--m-radius); background: var(--m-panel); border: 1px solid var(--m-gold-dim); }
-.saves-card { margin: 18px 0; padding: 22px; background: var(--m-panel); border: 1px solid var(--m-gold-dim); border-radius: var(--m-radius); box-shadow: var(--m-glow); }
+.saves-card { margin: 18px 0; padding: 22px; background: var(--m-panel); border: 1px solid var(--m-gold-dim); border-radius: var(--m-radius); }
 .saves-card p { max-width: 70ch; line-height: 1.55; }
 .saves-platform { color: var(--m-muted); }
 .saves-card button { padding: 11px 14px; border: 0; border-radius: 6px; background: var(--m-gold); color: var(--m-paper-ink); font-weight: 700; cursor: pointer; }

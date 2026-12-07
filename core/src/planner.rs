@@ -1044,6 +1044,20 @@ impl PlannerStore {
         let Some(owner) = planner_owner_for_identity(own_identity) else {
             return Ok(());
         };
+        self.merge_slice_for_owner(slice, &owner)
+    }
+
+    /// Merge a planner slice for an explicitly named owner —
+    /// the sync layer's served-member resolution (see
+    /// `crate::sync::sync_owner_for`): on a node whose Core
+    /// config names a served member (`backup_member_name`)
+    /// different from the node's identity label, that member's
+    /// planner is the one that syncs, and every other owner's
+    /// entries are refused exactly as under the identity
+    /// mapping. `merge_slice` is this same merge with the
+    /// owner taken from the identity.
+    pub fn merge_slice_for_owner(&self, slice: PlannerSlice, owner: &str) -> AppResult<()> {
+        let owner = normalize(owner);
         let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
 
         // Defence in depth: only the mapped owner's entries.

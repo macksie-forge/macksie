@@ -172,6 +172,35 @@ impl SiblingCache {
     }
 }
 
+/// The member whose planner, contacts, and game saves a
+/// node's sync serves and accepts: the served member named
+/// in the node's Core config (`backup_member_name` — the
+/// member whose world this Core serves, the same definition
+/// `member_backup` and the Library use, surfaced to the sync
+/// layer through the Library's owner) when one is set,
+/// otherwise the sync identity's first label (the
+/// `*_owner_for_identity` mapping).
+///
+/// This is the account split's hinge (run #18): a node's
+/// network identity and the member it serves are two
+/// different facts. A node may keep identity
+/// `knight.macksie.local` — its Directory registration, its
+/// device keys, its federation name — while its config names
+/// `maxwell` as the served member; sync then carries
+/// maxwell's planner, contacts, and saves, and knight's
+/// slices are refused on that node exactly as any other
+/// member's would be. With no served member named, nothing
+/// changes: the identity label is the owner, as before.
+pub fn sync_owner_for(identity: &str, served_member: Option<&str>) -> Option<String> {
+    if let Some(name) = served_member
+        .map(|name| name.trim().to_lowercase())
+        .filter(|name| !name.is_empty())
+    {
+        return Some(name);
+    }
+    crate::planner::planner_owner_for_identity(identity)
+}
+
 /// Handles an incoming sync-pull request from a sibling device: verifies it
 /// against the sibling cache, then returns this Core's own messages since
 /// the requested time plus its full trusted-device list. Deliberately
@@ -188,6 +217,43 @@ pub fn handle_pull(
     contacts: &ContactsStore,
     saves: &SavesStore,
 ) -> AppResult<SyncPullResponse> {
+    handle_pull_as(request, cache, messages, pairing, kin, planner, contacts, saves, None)
+}
+
+/// [`handle_pull`] for a node whose Core config names a
+/// served member (`backup_member_name`) different from its
+/// identity label: the planner, contacts, and saves slices
+/// are the served member's, resolved by [`sync_owner_for`].
+/// Messages, trusted devices, and revocations are the
+/// identity's own and are served exactly as in
+/// `handle_pull`.
+pub fn handle_pull_served(
+    request: &SyncPullRequest,
+    cache: &SiblingCache,
+    messages: &MessageStore,
+    pairing: &PairingManager,
+    kin: &KinStore,
+    planner: &PlannerStore,
+    contacts: &ContactsStore,
+    saves: &SavesStore,
+    served_member: Option<&str>,
+) -> AppResult<SyncPullResponse> {
+    handle_pull_as(
+        request, cache, messages, pairing, kin, planner, contacts, saves, served_member,
+    )
+}
+
+fn handle_pull_as(
+    request: &SyncPullRequest,
+    cache: &SiblingCache,
+    messages: &MessageStore,
+    pairing: &PairingManager,
+    kin: &KinStore,
+    planner: &PlannerStore,
+    contacts: &ContactsStore,
+    saves: &SavesStore,
+    served_member: Option<&str>,
+) -> AppResult<SyncPullResponse> {
     let public_key = cache
         .public_key_for(&request.device_id)
         .ok_or_else(|| "Unknown sibling device".to_string())?;
@@ -198,20 +264,23 @@ pub fn handle_pull(
         .revocations()
         .map_err(|error| format!("Could not read revocations: {error}"))?;
 
-    // Planner: serve ONLY the entries of the owner the
-    // request's identity maps to (see
-    // `planner::planner_owner_for_identity`), stamped after
-    // the puller's watermark. No mapped owner -> empty slice.
-    let planner_slice = match crate::planner::planner_owner_for_identity(&request.identity) {
-        Some(owner) => planner.slice_for_owner(&owner, request.since_unix)?,
+    // Planner, contacts, saves: serve ONLY the entries of
+    // the one owner this node's sync speaks for (see
+    // `sync_owner_for` — the served member when the config
+    // names one, else the request identity's mapped owner),
+    // stamped after the puller's watermark. No owner -> empty
+    // slices.
+    let owner = sync_owner_for(&request.identity, served_member);
+    let planner_slice = match &owner {
+        Some(owner) => planner.slice_for_owner(owner, request.since_unix)?,
         None => PlannerSlice::default(),
     };
-    let contacts_slice = match crate::contacts::contacts_owner_for_identity(&request.identity) {
-        Some(owner) => contacts.slice_for_owner(&owner, request.since_unix)?,
+    let contacts_slice = match &owner {
+        Some(owner) => contacts.slice_for_owner(owner, request.since_unix)?,
         None => ContactsSlice::default(),
     };
-    let saves_slice = match crate::saves::saves_owner_for_identity(&request.identity) {
-        Some(owner) => saves.slice_for_owner(&owner, request.since_unix)?,
+    let saves_slice = match &owner {
+        Some(owner) => saves.slice_for_owner(owner, request.since_unix)?,
         None => SavesSlice::default(),
     };
 
@@ -300,17 +369,26 @@ async fn pull_from_sibling(
         let _ = state.kin.accept_revocation_trusted(revocation);
     }
 
-    // Planner merge: the store itself refuses anything that is
-    // not this identity's mapped owner's (defence in depth).
-    state
-        .planner
-        .merge_slice(payload.planner, &state.identity.identity)?;
-    state
-        .contacts
-        .merge_slice(payload.contacts, &state.identity.identity)?;
-    state
-        .saves
-        .merge_slice(payload.saves, &state.identity.identity)?;
+    // Planner, contacts, saves merge: the owner is this
+    // node's sync owner (see `sync_owner_for` — the served
+    // member named in its Core config when one is set, else
+    // its identity's mapped owner), and each store itself
+    // refuses anything that is not that owner's (defence in
+    // depth).
+    if let Some(owner) = sync_owner_for(
+        &state.identity.identity,
+        state.library.shelf_owner(),
+    ) {
+        state
+            .planner
+            .merge_slice_for_owner(payload.planner, &owner)?;
+        state
+            .contacts
+            .merge_slice_for_owner(payload.contacts, &owner)?;
+        state
+            .saves
+            .merge_slice_for_owner(payload.saves, &owner)?;
+    }
 
     Ok(now)
 }
@@ -942,5 +1020,134 @@ mod tests {
     fn old_format_sync_response_without_saves_field_still_parses() {
         let parsed: SyncPullResponse = serde_json::from_str(r#"{"messages":[],"trusted_devices":[],"revocations":[]}"#).expect("old-format must parse");
         assert!(parsed.saves.bundles.is_empty());
+    }
+
+    // ---- Run #18: the served member (account split) ----
+    //
+    // A node whose identity still reads `knight.*` but whose
+    // Core config names `maxwell` as the served member syncs
+    // maxwell's planner, contacts, and saves — and only
+    // maxwell's. With no served member named, the identity
+    // label remains the owner, exactly as before.
+
+    #[test]
+    fn sync_owner_for_prefers_the_served_member_and_falls_back_to_the_identity() {
+        assert_eq!(
+            sync_owner_for("knight.macksie.local", Some("maxwell")).as_deref(),
+            Some("maxwell")
+        );
+        assert_eq!(
+            sync_owner_for("knight.macksie.local", Some("  Maxwell ")).as_deref(),
+            Some("maxwell"),
+            "the served name is normalized like every owner name"
+        );
+        assert_eq!(
+            sync_owner_for("knight.macksie.local", None).as_deref(),
+            Some("knight")
+        );
+        assert_eq!(
+            sync_owner_for("knight.macksie.local", Some("  ")).as_deref(),
+            Some("knight"),
+            "a blank served name is no name at all"
+        );
+        assert_eq!(sync_owner_for("", None), None);
+    }
+
+    fn pull_served(
+        planner: &PlannerStore,
+        contacts: &ContactsStore,
+        saves: &SavesStore,
+        identity: &str,
+        served: Option<&str>,
+    ) -> SyncPullResponse {
+        let messages = MessageStore::load_from_path(
+            tempdir().expect("tempdir").path().join("messages.json"),
+        )
+        .expect("message store");
+        let pairing = PairingManager::load_from_path(
+            tempdir().expect("tempdir").path().join("trusted.json"),
+            identity,
+        )
+        .expect("pairing manager");
+        let kin = KinStore::load_from_path(tempdir().expect("tempdir").path().join("kin.json"))
+            .expect("kin store");
+        let cache = SiblingCache::new("desktop".to_string());
+        let phone_keys = test_keys();
+        cache.replace(vec![SiblingDevice {
+            identity: identity.to_string(),
+            device_id: "phone".to_string(),
+            address: "http://192.168.1.20:7332".to_string(),
+            public_key: phone_keys.public_key_base64(),
+            tls_certificate_sha256: None,
+            last_seen_unix: 1,
+        }]);
+        let request = SyncPullRequest::sign(identity, "phone", 0, &phone_keys)
+            .expect("sign request");
+        handle_pull_served(
+            &request, &cache, &messages, &pairing, &kin, planner, contacts, saves, served,
+        )
+        .expect("handle pull served")
+    }
+
+    #[test]
+    fn served_member_syncs_on_a_knight_identity_node_and_knight_no_longer_does() {
+        use crate::saves::{SaveBundle, SaveFile, SavesSlice};
+        use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
+        use sha2::{Digest, Sha256};
+        // Node A: identity knight.*, served member maxwell.
+        let planner_a = planner_store();
+        planner_a.create_list("maxwell", "Bills", "list", 100).expect("maxwell list");
+        planner_a.create_list("knight", "Public", "list", 100).expect("knight list");
+        let contacts_a = contacts_store();
+        contacts_a.create("maxwell", &cinput("Ada"), 1000).expect("maxwell contact");
+        contacts_a.create("knight", &cinput("Public"), 1000).expect("knight contact");
+        let saves_a = saves_store();
+        let file = |bytes: &[u8]| SaveFile {
+            path: "save.dat".to_string(),
+            sha256: Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect(),
+            data_b64: B64.encode(bytes),
+        };
+        saves_a
+            .merge_slice_for_owner(
+                SavesSlice { bundles: vec![SaveBundle {
+                    game_id: "mario-kart-8-wiiu".to_string(), owner: "maxwell".to_string(),
+                    stamp: 1000, origin_device: "device-a".to_string(), files: vec![file(b"maxwell-save")],
+                }] },
+                "maxwell",
+            )
+            .expect("seed maxwell save");
+        // The served pull carries maxwell's world only.
+        let response = pull_served(&planner_a, &contacts_a, &saves_a, "knight.macksie.local", Some("maxwell"));
+        assert_eq!(response.planner.lists.len(), 1);
+        assert!(response.planner.lists.iter().all(|list| list.owner == "maxwell"));
+        assert_eq!(response.contacts.contacts.len(), 1);
+        assert!(response.contacts.contacts.iter().all(|c| c.owner == "maxwell"));
+        assert_eq!(response.saves.bundles.len(), 1);
+        assert_eq!(response.saves.bundles[0].owner, "maxwell");
+        // Node B (same identity, same served member) lands it
+        // under maxwell; a knight slice is refused there.
+        let planner_b = planner_store();
+        planner_b.merge_slice_for_owner(response.planner.clone(), "maxwell").expect("merge planner");
+        assert_eq!(planner_b.lists_for("maxwell", "2026-01-05").expect("lists").len(), 1);
+        assert!(planner_b.lists_for("knight", "2026-01-05").expect("lists").is_empty());
+        let saves_b = saves_store();
+        saves_b.merge_slice_for_owner(response.saves.clone(), "maxwell").expect("merge saves");
+        assert_eq!(saves_b.slice_for_owner("maxwell", 0).expect("slice").bundles.len(), 1);
+        saves_b
+            .merge_slice_for_owner(
+                SavesSlice { bundles: vec![SaveBundle {
+                    game_id: "mario-kart-8-wiiu".to_string(), owner: "knight".to_string(),
+                    stamp: 2000, origin_device: "device-a".to_string(), files: vec![file(b"knight-save")],
+                }] },
+                "maxwell",
+            )
+            .expect("knight bundle offered to a maxwell node");
+        assert!(saves_b.slice_for_owner("knight", 0).expect("slice").bundles.is_empty());
+        // And the plain identity pull on the same stores still
+        // serves knight — the served member is the node's
+        // config choice, not a rename of the identity.
+        let identity_response = pull_served(&planner_a, &contacts_a, &saves_a, "knight.macksie.local", None);
+        assert!(identity_response.planner.lists.iter().all(|list| list.owner == "knight"));
+        assert_eq!(identity_response.planner.lists.len(), 1);
     }
 }

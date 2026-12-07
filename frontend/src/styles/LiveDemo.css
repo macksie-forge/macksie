@@ -13,9 +13,9 @@
 
 .eyebrow {
   color: #0F6657;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .demo-description {
