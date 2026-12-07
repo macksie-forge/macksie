@@ -920,8 +920,17 @@ function bindShell() {
     if (!frame || !frame.classList || !frame.classList.contains("ward-frame")) return;
     try {
       frame.contentDocument.addEventListener("mousedown", () => frame.removeAttribute("data-kbd-focus"), true);
-    } catch (_) { /* cross-origin room */ }
+    } catch (_) { /* cross-origin room: the pointer-down listener below is the only signal */ }
   }, true);
+  // Round 17 — a cross-origin room is unreadable, but (seen in the Firefox rig) a press inside it is
+  // also delivered to the frame element in the shell: target is the .ward-frame itself. That is
+  // pointing, never keyboard, so it ends the Tab ring. A same-origin room never reaches this path.
+  const frameRingEnd = (event) => {
+    const frame = event.target;
+    if (frame && frame.classList && frame.classList.contains("ward-frame")) frame.removeAttribute("data-kbd-focus");
+  };
+  document.addEventListener("pointerdown", frameRingEnd, true);
+  document.addEventListener("mousedown", frameRingEnd, true);
 }
 
 function wardManifest(slug) {
