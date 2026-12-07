@@ -4,9 +4,10 @@ import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/CourtPage.css";
+import XuEmpty, { XuMark } from "../components/XuEmpty";
 
 function CourtEmpty({ available }) {
-  return <div className="court-empty"><FiFileText /><strong>{available ? "No proposals yet" : "Court state unavailable"}</strong><p>{available ? "A signed local proposal can begin here." : "Reconnect Core to read signed governance state."}</p></div>;
+  return <div className="court-empty"><XuMark /><strong>{available ? "No proposals yet" : "Court state unavailable"}</strong><p>{available ? "A signed local proposal can begin here." : "Reconnect Core to read signed governance state."}</p></div>;
 }
 
 export default function CourtPage() {
@@ -137,7 +138,7 @@ export default function CourtPage() {
       </div>
       <section className="court-appeals">
         <header><div><span>Private to this Core</span><h2>Your moderation notices</h2><p>File an appeal against a notice addressed to your identity. Submission is stored locally; it does not automatically suspend or reverse an action.</p></div><button type="button" onClick={refreshAppeals}>Refresh</button></header>
-        {!myNotices.length && <p className="court-appeals-empty">No moderation notices are recorded for this identity on this computer.</p>}
+        {!myNotices.length && <XuEmpty className="xu-empty--compact" text="No moderation notices are recorded for this identity on this computer." />}
         {myNotices.map((item) => {
           const filed = myAppeals.find((appeal) => appeal.event_id === item.event_id);
           return <article key={item.event_id}>

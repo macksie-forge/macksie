@@ -10,6 +10,7 @@ import { getMyBackupStatus, backupWords } from "../api/backup";
 import { addPhone, fetchPhone, removePhone, verifyPhone } from "../api/phone";
 import { PIC_ALBUM_READ_CAPABILITY, usePortraitGallery } from "../hooks/usePortraitGallery";
 import "../styles/PortraitPage.css";
+import { XuMark } from "../components/XuEmpty";
 
 const AUDIENCE_LABELS = {
   public: "Public profile",
@@ -64,7 +65,7 @@ function GalleryPanel({ gallery }) {
 
   return (
     <PortraitPanel icon={FiImage} title="Gallery" meta={gallery.files == null ? "State unknown" : `${gallery.published.length} published`} className="portrait-gallery">
-      {gallery.published.length > 0 ? <div className="portrait-gallery-grid">{gallery.published.map((file) => gallery.images[file.file_id] ? <figure key={file.file_id}><img src={gallery.images[file.file_id]} alt={file.file_name} /><figcaption>{file.file_name}</figcaption></figure> : <div className="portrait-image-unavailable" key={file.file_id}><FiImage /><span>{file.file_name}</span></div>)}</div> : <div className="portrait-empty"><FiImage /><strong>{gallery.files == null ? "Gallery unavailable" : "No pictures published"}</strong><p>{gallery.error || "Private Vault images remain hidden until you explicitly publish them."}</p></div>}
+      {gallery.published.length > 0 ? <div className="portrait-gallery-grid">{gallery.published.map((file) => gallery.images[file.file_id] ? <figure key={file.file_id}><img src={gallery.images[file.file_id]} alt={file.file_name} /><figcaption>{file.file_name}</figcaption></figure> : <div className="portrait-image-unavailable" key={file.file_id}><FiImage /><span>{file.file_name}</span></div>)}</div> : <div className="portrait-empty"><XuMark /><strong>{gallery.files == null ? "Gallery unavailable" : "No pictures published"}</strong><p>{gallery.error || "Private Vault images remain hidden until you explicitly publish them."}</p></div>}
       <form className="portrait-upload" onSubmit={submit}><label><FiCamera /><span>{selection?.name || "Choose an image"}</span><input type="file" accept="image/*" onChange={(event) => setSelection(event.target.files?.[0] || null)} /></label><select value={visibility} onChange={(event) => setVisibility(event.target.value)} aria-label="Image visibility"><option value="private">Keep private in Vault</option><option value="public">Publish on Portrait</option></select><button type="submit" disabled={!selection || gallery.uploading}>{gallery.uploading ? "Storing…" : visibility === "public" ? "Publish" : "Store privately"}</button>{notice && <p className={notice.kind}>{notice.text}</p>}</form>
       <small className="portrait-gallery-boundary"><FiLock />Publishing is separate from private Kin album grants. No private Vault image appears here automatically.</small>
     </PortraitPanel>
@@ -146,7 +147,7 @@ function BackupPanel() {
   return (
     <PortraitPanel icon={FiShield} title="Backup" meta="Automatic — once a day" className="portrait-backup">
       {failed || status == null ? (
-        <div className="portrait-empty compact"><FiShield /><strong>{failed ? "Backup state unavailable" : "Reading backup state…"}</strong><p>Your Core keeps this standing; reconnect to read it.</p></div>
+        <div className="portrait-empty compact"><XuMark /><strong>{failed ? "Backup state unavailable" : "Reading backup state…"}</strong><p>Your Core keeps this standing; reconnect to read it.</p></div>
       ) : (
         <>
           <ul className="portrait-state-list">
@@ -240,15 +241,15 @@ export default function PortraitPage() {
         <PrivateAlbumsPanel gallery={gallery} relationships={relationships} ownerIdentity={data.identity?.identity} />
 
         <PortraitPanel icon={FiUsers} title="People" meta={activeRelationships == null ? "State unknown" : `${activeRelationships} active`}>
-          <div className="portrait-empty compact"><FiUsers /><strong>{activeRelationships ? `${activeRelationships} trusted relationships` : "No relationships shown"}</strong><p>Private relationship names are never exposed in this overview.</p></div>
+          <div className="portrait-empty compact"><XuMark /><strong>{activeRelationships ? `${activeRelationships} trusted relationships` : "No relationships shown"}</strong><p>Private relationship names are never exposed in this overview.</p></div>
         </PortraitPanel>
 
         <PortraitPanel icon={FiAward} title="Badges" meta="Verified evidence only">
-          {online && data.identity ? <div className="portrait-badge"><FiShield /><div><strong>Owned identity</strong><span>Verified by this local Core</span></div></div> : <div className="portrait-empty compact"><FiAward /><strong>No verified badges available</strong><p>Reconnect Core to evaluate local evidence.</p></div>}
+          {online && data.identity ? <div className="portrait-badge"><FiShield /><div><strong>Owned identity</strong><span>Verified by this local Core</span></div></div> : <div className="portrait-empty compact"><XuMark /><strong>No verified badges available</strong><p>Reconnect Core to evaluate local evidence.</p></div>}
         </PortraitPanel>
 
         <PortraitPanel icon={FiMusic} title="Now playing" meta="Harp">
-          <div className="portrait-empty compact"><FiMusic /><strong>Nothing playing</strong><p>Portrait will only show music you explicitly publish.</p></div>
+          <div className="portrait-empty compact"><XuMark /><strong>Nothing playing</strong><p>Portrait will only show music you explicitly publish.</p></div>
         </PortraitPanel>
 
         <PortraitPanel icon={FiShield} title="Identity state" meta="Honest local evidence">

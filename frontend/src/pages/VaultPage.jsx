@@ -11,6 +11,7 @@ import {
   shareVaultFile,
 } from "../api/vault";
 import "../styles/VaultPage.css";
+import XuEmpty from "../components/XuEmpty";
 
 /* The Vault sharing face: share one of your private Vault
  * items with a member by name, see who an item is shared
@@ -63,7 +64,7 @@ function SharedWithMe({ onNotice }) {
       {!items ? (
         <p>Loading…</p>
       ) : items.length === 0 ? (
-        <p>Nothing has been shared with you yet.</p>
+        <XuEmpty className="xu-empty--compact" text="Nothing has been shared with you yet." />
       ) : (
         <ul className="vault-list">
           {items.map((item) => (
@@ -146,7 +147,7 @@ function MyFiles({ onNotice }) {
       {!files ? (
         <p>Loading…</p>
       ) : privateFiles.length === 0 ? (
-        <p>You have no private files in the Vault yet. Add one from the dashboard first.</p>
+        <XuEmpty className="xu-empty--compact" text="You have no private files in the Vault yet. Add one from the dashboard first." />
       ) : (
         <ul className="vault-list">
           {privateFiles.map((file) => (

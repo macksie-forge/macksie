@@ -391,7 +391,7 @@
 }
 
 .plaza-thread > article p {
-  color: #9A7B24;
+  color: var(--m-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: 0.8125rem/1.55 var(--m-sans);

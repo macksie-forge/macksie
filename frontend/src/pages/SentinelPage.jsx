@@ -4,6 +4,7 @@ import { coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/SentinelPage.css";
+import { XuMark } from "../components/XuEmpty";
 
 const EMPTY_REPORT = { target_identity: "", source: "plaza", source_reference: "", reason: "", details: "" };
 
@@ -93,7 +94,7 @@ export default function SentinelPage() {
           {decision && <section className="sentinel-decision"><strong>{decision.disposition.replaceAll("_", " ")} · {decision.reviewer_identity}</strong><p>{decision.note}</p><small>{when(decision.decided_at_unix)} · signed review entry</small></section>}
           {!closed && <form className="sentinel-review" onSubmit={(event) => event.preventDefault()}><label>{decision ? "Follow-up note" : "Review note"}<textarea rows={2} maxLength={4096} value={decisionNotes[report.report_id] || ""} onChange={(event) => setDecisionNotes((current) => ({ ...current, [report.report_id]: event.target.value }))} placeholder="Record what you checked and why" /></label><footer><button type="button" disabled={busy} onClick={() => decide(report.report_id, "dismissed")}>Dismiss with note</button><button type="button" disabled={busy} onClick={() => decide(report.report_id, "needs_follow_up")}>Needs follow-up</button><button type="button" disabled={busy} onClick={() => decide(report.report_id, "referred")}>Refer with note</button></footer></form>}
           <small className="sentinel-proof">Core receipt signature · {report.signature.slice(0, 14)}…</small>
-        </article>; }) : <div className="sentinel-empty"><FiShield /><strong>{items ? "The queue is clear." : "Sentinel is unavailable."}</strong><p>{items ? "Reports received by this Core will appear here." : "Reconnect to this Core to review private reports."}</p></div>}
+        </article>; }) : <div className="sentinel-empty"><XuMark /><strong>{items ? "The queue is clear." : "Sentinel is unavailable."}</strong><p>{items ? "Reports received by this Core will appear here." : "Reconnect to this Core to review private reports."}</p></div>}
       </main>
       <footer className="sentinel-boundary">Scope: this queue and its signed decisions stay on this computer. It does not enforce a ban, publish reports, notify a reporter on another node, connect to Court appeals, or provide 24/7 human moderation. A local review note is not a legal or platform-wide finding.</footer>
     </MacksieShell>

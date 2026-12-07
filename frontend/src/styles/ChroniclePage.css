@@ -5,14 +5,14 @@
 .chronicle-heading p { margin: 8px 0 0; color: var(--m-muted); font-size: 0.8125rem; }
 .chronicle-heading > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
 .chronicle-heading button, .chronicle-composer button { min-height: 39px; padding: 0 13px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--m-line); color: var(--m-cream); background: #FAFAF7; font: 600 0.8125rem var(--m-sans); cursor: pointer; }
-.chronicle-heading .chronicle-primary, .chronicle-composer .chronicle-primary { border-color: #1D2521; color: #FAFAF7; background: #1D2521; font-weight: 800; }
+.chronicle-heading .chronicle-primary, .chronicle-composer .chronicle-primary { border-color: var(--m-gold); color: #FFFFFF; background: var(--m-gold); font-weight: 800; }
 .chronicle-notice { padding: 11px 18px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid currentColor; color: #1E7B34; font-size: 0.8125rem; }
 .chronicle-notice.error { color: #1D2521; }
 .chronicle-composer { margin: 16px auto; padding: 18px; width: min(820px, calc(100% - 30px)); display: grid; gap: 13px; border: 1px solid var(--chronicle-accent); background: #FAFAF7; }
 .chronicle-composer > header, .chronicle-composer > footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .chronicle-composer > header strong { color: var(--chronicle-accent); font: 700 0.8125rem var(--m-serif); }
 .chronicle-composer label { min-width: 0; display: grid; gap: 6px; color: #5C6862; font: 600 0.8125rem var(--m-sans); }
-.chronicle-composer input, .chronicle-composer textarea { min-width: 0; padding: 10px; border: 1px solid #FFFFFF; color: var(--m-cream); background: #FAFAF7; font: 0.8125rem/1.5 var(--m-sans); }
+.chronicle-composer input, .chronicle-composer textarea { min-width: 0; padding: 10px; border: 1px solid var(--m-line); color: var(--m-cream); background: #FAFAF7; font: 0.8125rem/1.5 var(--m-sans); }
 .chronicle-composer__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .chronicle-composer footer { padding-top: 12px; border-top: 1px solid var(--m-line); }
 .chronicle-composer footer span { color: var(--m-muted); font-size: 0.8125rem; }

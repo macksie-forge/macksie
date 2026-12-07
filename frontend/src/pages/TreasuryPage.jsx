@@ -6,6 +6,7 @@ import { svgPath } from "../api/qr";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/TreasuryPage.css";
+import XuEmpty, { XuMark } from "../components/XuEmpty";
 
 const EMPTY = { content_id: "", collaborators: "", suggested_sats: "", visibility: "private" };
 
@@ -113,9 +114,9 @@ export default function TreasuryPage() {
     {blocks?.length ? <div className="treasury-block-list">{[...blocks].sort((a,b) => b.created_at_unix - a.created_at_unix).map(block => <article key={block.block_id}>
       <header><div><span className={block.visibility === "public" ? "treasury-badge public" : "treasury-badge"}>{block.visibility === "public" ? "PUBLIC · LAN" : "PRIVATE"}</span><small>{formatSats(block.suggested_amount_msat)}</small></div><button onClick={() => copy(block.block_id)} aria-label="Copy value-block ID"><FiCopy/></button></header>
       <h3>{block.content_id}</h3><p>Creator share · {creatorShare(block).toFixed(2)}%</p>
-      {block.collaborators.length ? <ul>{block.collaborators.map(person => <li key={person.identity}><span>{person.identity}</span><strong>{person.split_percent}%</strong></li>)}</ul> : <p>No collaborator splits.</p>}
+      {block.collaborators.length ? <ul>{block.collaborators.map(person => <li key={person.identity}><span>{person.identity}</span><strong>{person.split_percent}%</strong></li>)}</ul> : <XuEmpty className="xu-empty--compact" text="No collaborator splits." />}
       <footer><code>{block.block_id}</code><small>Signed terms · payment not verified</small></footer>
-    </article>)}</div> : <div className="treasury-empty"><FiZap/><strong>{blocks ? "No creator terms yet." : "Treasury is unavailable."}</strong><p>{blocks ? "Create a signed value block to describe attribution and a suggested amount." : notice?.text || "Reconnect to this Core."}</p></div>}
+    </article>)}</div> : <div className="treasury-empty"><XuMark /><strong>{blocks ? "No creator terms yet." : "Treasury is unavailable."}</strong><p>{blocks ? "Create a signed value block to describe attribution and a suggested amount." : notice?.text || "Reconnect to this Core."}</p></div>}
     <footer className="treasury-boundary">Suggested sats are labels, not a price engine or invoice. Public blocks are readable on the node’s LAN; private blocks remain in the authenticated local API. Lightning wallet connections, card checkout, settlement verification, receipts, refunds, and recurring billing remain to be implemented.</footer>
   </MacksieShell>;
 }

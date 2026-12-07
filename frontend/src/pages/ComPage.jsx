@@ -6,6 +6,7 @@ import {
 import { coreRequest } from "../api/coreClient";
 import MacksieShell, { SmileyMark } from "../components/MacksieShell";
 import "../styles/ComPage.css";
+import { XuMark } from "../components/XuEmpty";
 
 function relativeTime(epochSeconds) {
   if (!epochSeconds) return "unknown";
@@ -141,7 +142,7 @@ export default function ComPage() {
                 <span><strong>{contact.identity.split(".")[0]}</strong><small>{contact.identity}</small></span>
                 <time>{relativeTime(contact.published_at_unix)}</time>
               </button>
-            )) : <div className="com-empty-list"><FiUsers /><strong>No contacts available</strong><span>Publish and exchange keys before beginning an encrypted conversation.</span></div>}
+            )) : <div className="com-empty-list"><XuMark /><strong>No contacts available</strong><span>Publish and exchange keys before beginning an encrypted conversation.</span></div>}
           </nav>
         </aside>
 

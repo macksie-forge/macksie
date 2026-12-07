@@ -18,6 +18,7 @@ import {
 } from "../api/forge";
 import "../styles/ForgePage.css";
 import ThreadComments from "../components/ThreadComments";
+import XuEmpty from "../components/XuEmpty";
 
 const BUILD_STEPS = [
   { icon: FiCode, title: "Package format", text: "A portable manifest that declares its author, version, source, and supported Macksie APIs." },
@@ -76,7 +77,7 @@ function RepoBrowser({ repo, onNotice }) {
           : <pre>{file.text}</pre>}
       </div>
     ) : entries === null ? <p>Loading files…</p> : entries.length === 0 ? (
-      <p>No files yet — this repo has no commits. Push to it with git and they will stand here.</p>
+      <XuEmpty className="xu-empty--compact" text="No files yet — this repo has no commits. Push to it with git and they will stand here." />
     ) : (
       <ul className="forge-tree">
         {entries.map((entry) => (
@@ -194,7 +195,7 @@ export default function ForgePage() {
         <h3>Your repositories</h3>
         {repos.mine?.length ? <ul className="forge-repo-list">{repos.mine.map(repoRow)}</ul> : <p>You keep no repos yet. Found one below.</p>}
         <h3>Public repositories</h3>
-        {repos.public?.length ? <ul className="forge-repo-list">{repos.public.map(repoRow)}</ul> : <p>No public repos stand in this Forge yet.</p>}
+        {repos.public?.length ? <ul className="forge-repo-list">{repos.public.map(repoRow)}</ul> : <XuEmpty className="xu-empty--compact" text="No public repos stand in this Forge yet." />}
         {selected ? <RepoBrowser repo={selected} onNotice={setNotice} /> : null}
         <form className="forge-create" onSubmit={submitRepo}>
           <h3>Found a repository</h3>
@@ -209,7 +210,7 @@ export default function ForgePage() {
       <header><div><span>GIT ACCESS · THIS CORE ONLY</span><h2>Git tokens</h2></div><FiKey aria-hidden="true"/></header>
       <p>A git token is a long-lived password for git alone: use your member name and the token when git asks. It opens nothing else in Macksie, and revoking it stops git access at once — your session and password are untouched. You may also limit a token to named repositories below; outside those it does not work at all.</p>
       {freshToken ? <div className="forge-fresh-token"><strong>Your new git token — copy it now, it is shown only once:</strong><code>{freshToken}</code></div> : null}
-      {tokens === null ? <p>Git tokens are not answering right now.</p> : tokens.length === 0 ? <p>No git tokens yet.</p> : (
+      {tokens === null ? <p>Git tokens are not answering right now.</p> : tokens.length === 0 ? <XuEmpty className="xu-empty--compact" text="No git tokens yet." /> : (
         <ul className="forge-repo-list">{tokens.map((token) => (
           <li key={token.id} className="forge-token-row">
             <span><strong>{token.label || "Git token"}</strong><small>Created {new Date(token.created_at * 1000).toLocaleDateString()}{token.last_used_at ? ` · Last used ${new Date(token.last_used_at * 1000).toLocaleDateString()}` : " · Never used"}</small><small>{token.repos?.length ? `Only for ${token.repos.join(", ")}` : "For all your repositories"}</small></span>
