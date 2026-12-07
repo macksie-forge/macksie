@@ -418,3 +418,72 @@ input.bp-focused, textarea.bp-focused, select.bp-focused,
 .play-field > span { display: block; margin-bottom: var(--s1); font: 700 11px var(--font-sans); letter-spacing: 0.12em; color: var(--text); }
 .play-field input { font-size: 15px; padding: 10px var(--s3); border-radius: var(--radius-input); border: 1px solid var(--input-line); background: var(--surface); }
 .play-field input:focus { border-color: var(--gold); box-shadow: var(--ring); outline: none; }
+
+/* ================================================================
+ * Round 6 — the merged shell, rendered (2026-12-07).
+ * Two things nobody had rendered: the Crown at phone width, and a
+ * framed React room standing inside the shell page.
+ * ================================================================ */
+
+/* A framed room (Plaza, Harp, Herald, Ivy, Patronage, ...) is a window onto
+ * the room, not a document: the shell page stops scrolling and the frame
+ * takes every pixel left under a one-line head. One scrollbar, the room's own.
+ * (The old frame was 100vh-250px under a ~260px head, so the page AND the
+ * frame both scrolled, and the frame's foot sat below the fold.) */
+.page:has(> .ward-frame) {
+  display: flex; flex-direction: column; overflow: hidden;
+  padding-bottom: var(--s4);
+}
+.page:has(> .ward-frame) > .module-head {
+  flex: 0 0 auto; padding-bottom: var(--s2); margin-bottom: var(--s3);
+}
+/* the room's own title stands inside the frame; the long how-to line and the
+ * all-clear banner repeat the Crown (CORE ONLINE chip, window words) above them */
+.page:has(> .ward-frame) > .module-head .hint,
+.page:has(> .ward-frame) > .module-head .page-sub { display: none; }
+.page:has(> .ward-frame) > .banner.ok { display: none; }
+.page:has(> .ward-frame) > .banner { flex: 0 0 auto; }
+.page:has(> .ward-frame) .module-head .page-title { font-size: clamp(24px, 3vw, 32px); }
+.page:has(> .ward-frame) > .ward-frame {
+  flex: 1 1 0; height: auto; min-height: 280px;
+  border-color: var(--wash-line); border-radius: var(--s3);
+  box-shadow: var(--lift);
+}
+.ward-frame:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* the Crown at phone width: one row for who/what/bell, one for the window words */
+@media (max-width: 420px) {
+  .systembar { gap: var(--s2) 6px; padding: var(--s2); }
+  .systembar .crown-member { padding: 5px var(--s3); font-size: 12px; letter-spacing: 0.05em; }
+  .systembar .core-pill { padding: 5px var(--s2); font-size: 10px; letter-spacing: 0.03em; }
+  .systembar .brand-home { letter-spacing: 0.06em; }
+  .sys-btn { gap: 4px; padding: 0 var(--s1); }
+  .sys-btn-word { letter-spacing: 0.6px; }
+}
+@media (max-width: 900px) {
+  /* the Crown's centre already names the room; the frame's own title bar names it again, so the eyebrow goes */
+  .page:has(> .ward-frame) > .module-head .eyebrow { display: none; }
+}
+
+/* While a join code waits at phone width, the code is the whole dialog:
+ * the name/word form steps aside (CLOSE at the top is still the way out),
+ * so the code and STOP WAITING sit on screen without a scroll. */
+@media (max-width: 560px) {
+  .bp-dialog:has(#dp0-join-panel:not(:empty)) label[for^="dp0-login-"],
+  .bp-dialog:has(#dp0-join-panel:not(:empty)) #dp0-login-name,
+  .bp-dialog:has(#dp0-join-panel:not(:empty)) #dp0-login-pass,
+  .bp-dialog:has(#dp0-join-panel:not(:empty)) #dp0-login-error,
+  .bp-dialog:has(#dp0-join-panel:not(:empty)) .bp-dialog-actions:has(#dp0-login-go) { display: none; }
+}
+
+/* the native file picker button (Talk recordings, Vault uploads) wears the shell's button, not the browser's grey one */
+input[type="file"]::file-selector-button {
+  font: 600 13px var(--font-sans); padding: 6px var(--s3); margin-right: var(--s3);
+  border: 1px solid var(--input-line); border-radius: var(--s2);
+  background: var(--surface); color: var(--ink); cursor: pointer;
+}
+input[type="file"]::file-selector-button:hover { background: var(--wash); border-color: var(--gold); color: var(--gold2); }
+
+/* the launcher's scrim is purple ink like the rest of the system, and its tiles centre their words when a name wraps */
+.drawer-scrim { background: rgba(38, 22, 64, 0.58); }
+.drawer-rail .rail-ward { text-align: center; align-items: center; }
