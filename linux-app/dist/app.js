@@ -2781,7 +2781,7 @@ function renderIvy() {
 
   const styleBlock = `<style>
     .ivy-filter-bar { display: flex; gap: 6px; margin: 16px 0; flex-wrap: wrap; }
-    .ivy-filter-tab { padding: 6px 14px; border: 1px solid var(--gold-dim); border-radius: 4px; background: transparent; color: var(--text-muted); cursor: pointer; font-family: var(--sans); font-size: 0.85rem; transition: all 0.15s; }
+    .ivy-filter-tab { padding: 6px 14px; border: 1px solid var(--gold-dim); border-radius: 4px; background: transparent; color: var(--dim); cursor: pointer; font-family: var(--sans); font-size: 0.85rem; transition: all 0.15s; }
     .ivy-filter-tab:hover { color: var(--gold); border-color: var(--gold); }
     .ivy-filter-tab.active { background: var(--gold); color: var(--bg); border-color: var(--gold); font-weight: 600; }
     .ivy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
@@ -2789,8 +2789,8 @@ function renderIvy() {
     .ivy-card:hover { border-color: var(--gold); transform: translateY(-1px); }
     .ivy-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
     .ivy-card-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ivy-card-meta { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
-    .ivy-card-desc { font-size: 0.85rem; color: var(--text-muted); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .ivy-card-meta { font-size: 0.8rem; color: var(--dim); margin-top: 4px; }
+    .ivy-card-desc { font-size: 0.85rem; color: var(--dim); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .ivy-card-duration { font-variant-numeric: tabular-nums; }
     .ivy-player-wrap { max-width: 800px; margin: 0 auto; }
     .ivy-player-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
