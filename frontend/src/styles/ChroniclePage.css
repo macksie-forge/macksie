@@ -21,7 +21,7 @@
 .chronicle-timeline > header { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 0 0 13px; border-bottom: 1px solid var(--m-line); }
 .chronicle-timeline > header > div { display: flex; align-items: center; gap: 9px; color: var(--chronicle-accent); }
 .chronicle-timeline > header > small { color: var(--m-muted); font: 0.8125rem var(--m-sans); }
-.chronicle-timeline ol { margin: 0; padding: 16px 0 0 21px; list-style: none; border-left: 1px solid #0F6657; }
+.chronicle-timeline ol { margin: 0; padding: 16px 0 0 21px; list-style: none; border-left: 1px solid #5E2B97; }
 .chronicle-timeline li { position: relative; padding: 0 0 17px 16px; }
 .chronicle-marker { position: absolute; top: 17px; left: -26px; width: 9px; height: 9px; border: 2px solid #1D2521; border-radius: 50%; background: #FAFAF7; }
 .chronicle-timeline li article { padding: 15px 16px; border: 1px solid var(--m-line); background: var(--m-panel); }

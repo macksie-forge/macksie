@@ -155,7 +155,7 @@
   color: var(--m-ink);
   border-color: var(--m-gold-mid);
   background: var(--m-gold);
-  box-shadow: 0 0 20px rgba(15, 102, 87, 0.12);
+  box-shadow: 0 0 20px rgba(94, 43, 151, 0.12);
 }
 
 .m-shell-rail nav a:hover > svg,
@@ -496,7 +496,7 @@
   }
 
   .m-mobile-dock a.mark .m-crest {
-    filter: drop-shadow(0 0 6px rgba(15, 102, 87, 0.35));
+    filter: drop-shadow(0 0 6px rgba(94, 43, 151, 0.35));
   }
 
   .m-offline-banner {
