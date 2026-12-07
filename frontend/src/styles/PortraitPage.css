@@ -696,3 +696,6 @@
 /* The Phone section (run 14) — label above, hint below, per spec. */
 .phone-label { display: block; font-size: 13px; font-weight: 600; color: var(--m-ink); margin: 10px 0 4px; }
 .phone-hint { display: block; font-size: 13px; color: var(--m-muted); margin-top: 4px; }
+
+/* round16: the lock/shield icon in a wrapping boundary note must keep its size, not squash to a dot */
+.portrait-gallery-boundary > svg { flex: none }
