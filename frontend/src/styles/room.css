@@ -254,3 +254,9 @@
 
 /* An error line must not wear the "saved" green (Portrait's failed save used to). */
 .portrait-saved[role="alert"] { color: var(--m-red); }
+
+/* Round 5: the episode row's trailing actions. Play stays the round mark;
+   Download is a labelled pill, not a clipped circle. */
+.harp-episode > span { display: flex; align-items: center; gap: var(--m-s2); flex: none; }
+.harp-episode button:not([aria-label]) { width: auto; border-radius: 999px; padding: 0 var(--m-s4); background: #fff; color: #5E2B97; border: 1px solid var(--m-wash-line); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.harp-episode button:not([aria-label]):hover, .harp-episode button:not([aria-label]):focus-visible { background: var(--m-wash); border-color: #5E2B97; }
