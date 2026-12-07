@@ -97,7 +97,7 @@ export default function SanctuaryPage() {
           <p className="sanctuary-private-note"><FiHeart />No source post is changed, deleted, downranked for others, or reported by these controls.</p>
         </form>
         <main className="sanctuary-feed">
-          <header><div><span>YOUR GENTLER VIEW</span><h2>{snapshot?.posts.length ?? "…"} posts</h2></div><small>Latest first · no recommendations</small></header>
+          <header><div><span>YOUR GENTLER VIEW</span><h2>{snapshot?.posts.length ?? "Unknown"} posts</h2></div><small>Latest first · no recommendations</small></header>
           {snapshot?.posts.length ? snapshot.posts.map(({ post, topic_name }) => <article key={post.post_id}>
             <header><div><strong>{post.author_identity}</strong><span>{topic_name}</span></div><time dateTime={isoDate(post.created_at_unix)}>{postDate(post.created_at_unix)}</time></header>
             <p>{post.body}</p>
