@@ -18,6 +18,7 @@ import {
   FiShield, FiShoppingBag, FiUsers, FiVideo, FiWifi, FiZap, FiAlertTriangle,
 } from "react-icons/fi";
 import { WARDS } from "../data/wards";
+import { isEmbedded, wardStateLabel } from "../embedded";
 import "../styles/MacksieShell.css";
 
 /* ──────────────────────────────────────────────────────────
@@ -136,12 +137,7 @@ function WardRail({ activeWard }) {
       <nav aria-label="Macksie Wards">
         {WARDS.map((ward) => {
           const isActive = activeWard === ward.slug;
-          const stateLabel =
-            ward.status === "live"
-              ? "Live"
-              : ward.status === "progress"
-              ? "In development"
-              : "Planned";
+          const stateLabel = wardStateLabel(ward, false);
           return (
             <a
               aria-current={isActive ? "page" : undefined}
@@ -326,6 +322,17 @@ export default function MacksieShell({
   children,
   className = "",
 }) {
+  // Framed inside the desktop shell: that shell already draws the rail,
+  // topbar and dock, so the room draws only its own content.
+  if (isEmbedded()) {
+    return (
+      <main className={`m-shell m-embedded ward-${activeWard} ${className}`.trim()}>
+        {!online && <OfflineBanner />}
+        <div className="m-shell-content">{children}</div>
+      </main>
+    );
+  }
+
   return (
     <main className={`m-shell ward-${activeWard} ${className}`.trim()}>
       <WardRail activeWard={activeWard} />

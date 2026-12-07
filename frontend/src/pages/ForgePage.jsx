@@ -3,6 +3,7 @@ import { FiArrowUpRight, FiBox, FiCode, FiFileText, FiFolder, FiKey, FiLock, FiS
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import { WARDS } from "../data/wards";
+import { isEmbedded, wardStateLabel } from "../embedded";
 import { WardIcon } from "../components/MacksieShell";
 import { coreBaseUrl } from "../api/coreClient";
 import {
@@ -185,7 +186,7 @@ export default function ForgePage() {
   return <MacksieShell activeWard="forge" className="forge-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={manor.refresh} title="Forge">
     <header className="forge-heading"><div><span>APPS · EXTENSIONS · OPEN TOOLS</span><h1>Forge</h1><p>Discover the tools in your Macksie home and see how the open app ecosystem is taking shape.</p></div><FiBox aria-hidden="true"/></header>
     <section className="forge-status-card"><span className="forge-status-pill">EXTENSION CATALOG · IN DEVELOPMENT</span><h2>Your Wards are ready to explore.</h2><p>The built-in Wards are Macksie’s first apps. A third-party extension catalog and install flow are not connected yet, so this page does not offer downloads or run outside code.</p><a href="/modules">Browse built-in apps <FiArrowUpRight/></a></section>
-    <section className="forge-apps"><header><div><span>BUILT INTO MACKSIE</span><h2>18 Wards</h2></div><a href="/modules">Open app launcher ↗</a></header><div>{WARDS.map(ward => <a href={`/${ward.slug}`} key={ward.slug} className={`forge-app forge-app--${ward.status}`}><WardIcon ward={ward.slug}/><span><strong>{ward.name}</strong><small>{ward.tagline}</small></span><i>{ward.status === "foretold" ? "PLANNED" : "IN DEVELOPMENT"}</i></a>)}</div></section>
+    <section className="forge-apps"><header><div><span>BUILT INTO MACKSIE</span><h2>18 Wards</h2></div><a href="/modules">Open app launcher ↗</a></header><div>{WARDS.map(ward => <a href={`/${ward.slug}`} key={ward.slug} className={`forge-app forge-app--${ward.status}`}><WardIcon ward={ward.slug}/><span><strong>{ward.name}</strong><small>{ward.tagline}</small></span><i>{wardStateLabel(ward, isEmbedded()) === "Open" ? "OPEN" : ward.status === "foretold" ? "PLANNED" : "IN DEVELOPMENT"}</i></a>)}</div></section>
     <section className="forge-build"><header><span>WHAT A TRUSTWORTHY CATALOG NEEDS</span><h2>Built for tools you can inspect and leave.</h2></header><div>{BUILD_STEPS.map(({ icon: Icon, title, text }) => <article key={title}><Icon/><strong>{title}</strong><p>{text}</p></article>)}</div></section>
     <section className="forge-repos">
       <header><div><span>CODE HOSTING · ON THIS CORE</span><h2>Repositories</h2></div><FiCode aria-hidden="true"/></header>
