@@ -28,6 +28,11 @@ pub const PLAZA_POST_PROTOCOL_VERSION: u8 = 2;
 /// replies to. Only a reply carries v3; every older post keeps its
 /// own version and its own proof, byte for byte.
 pub const PLAZA_POST_REPLY_PROTOCOL_VERSION: u8 = 3;
+/// The words a refused Plaza author name is answered with (run
+/// #22): the speaking roads sign as the Plaza publisher, or as
+/// the member this house serves when a request names them —
+/// never as anyone else.
+pub const PLAZA_AUTHOR_WORDS: &str = "This house can only post on the Plaza as its own people: the Plaza publisher, or the member this house serves. Name one of them, or leave the name out to post as the publisher.";
 const MAX_TOPIC_NAME_BYTES: usize = 128;
 const MAX_TOPIC_RULES_BYTES: usize = 8 * 1024;
 const MAX_POST_BODY_BYTES: usize = 16 * 1024;
