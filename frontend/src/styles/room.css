@@ -299,3 +299,74 @@
 .sentinel-state { border-radius: 999px; }
 .sentinel-notice { border-bottom-color: var(--m-line); }
 .sentinel-notice.error { background: var(--m-wash); color: var(--m-ink); }
+
+/* ROUND 7 — populated rooms (2026-12-07). Each rule below answers a defect seen in a
+   populated render: Guild, Court, Portrait and Treasury. */
+
+/* Guild: the task signature was #FFFFFF on the card (invisible); cards join the 12px tile system. */
+.guild-task-grid article { border-radius: 12px; background: var(--m-panel); border-color: var(--m-line); box-shadow: var(--m-tile-shadow); }
+.guild-task-grid article.state-in_progress { border-color: var(--m-wash-line); box-shadow: inset 3px 0 0 var(--m-gold), var(--m-tile-shadow); background: var(--m-wash); }
+.guild-task-grid article.state-complete { border-color: var(--m-line); box-shadow: inset 3px 0 0 var(--m-green), var(--m-tile-shadow); }
+.guild-task-grid article > header small { color: var(--m-muted); font-family: var(--m-mono); font-size: 12px; }
+.guild-task-grid footer button { border-radius: 999px; border-color: var(--m-wash-line); background: var(--m-panel); padding: var(--m-s1) var(--m-s3); }
+.guild-task-grid footer button:hover:not(:disabled) { background: var(--m-wash); border-color: var(--m-gold); }
+
+/* Court: the appeals tile used an undefined --line (white hairline) and 20px corners; its buttons were bare. */
+.court-appeals { border: 1px solid var(--m-line); border-radius: 12px; background: var(--m-panel); box-shadow: var(--m-tile-shadow); }
+.court-appeals article { border-top-color: var(--m-line); }
+.court-appeals > header button, .court-appeals article form button { border: 1px solid var(--m-wash-line); border-radius: 999px; padding: var(--m-s2) var(--m-s4); background: var(--m-panel); color: var(--m-gold); font-size: 0.875rem; font-weight: 600; }
+.court-appeals > header button:hover, .court-appeals article form button:hover { background: var(--m-wash); border-color: var(--m-gold); }
+.court-appeals article form textarea { border: 1px solid var(--m-input-line); border-radius: 8px; background: #fff; }
+.court-appeal-filed { padding: var(--m-s3) var(--m-s4); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-radius: 10px; }
+
+/* Portrait: an ordinary album wore the red danger tint; the share row overlapped itself; the two phone buttons were fused. */
+.portrait-album { border-color: var(--m-wash-line); background: var(--m-wash); border-radius: 10px; }
+.portrait-album-share { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.portrait-album-share label, .portrait-album-share select, .portrait-album-share input { min-width: 0; width: 100%; }
+.portrait-album-share button { grid-column: 1 / -1; justify-self: start; padding: 0 var(--m-s4); }
+.portrait-album-create button { padding: 0 var(--m-s4); }
+.portrait-panel > button { margin: var(--m-s2) var(--m-s2) 0 0; }
+.portrait-panel > button + button { color: var(--m-gold); background: var(--m-panel); border: 1px solid var(--m-wash-line); }
+.portrait-panel > button + button:hover { background: var(--m-wash); border-color: var(--m-gold); }
+.portrait-badge { border-radius: 10px; }
+
+/* Treasury: the page ran flush to the window edge on both sides (icon clipped, boundary note off-screen). */
+.treasury-page .m-shell-content { padding: 0 var(--m-s5) var(--m-s5); }
+.treasury-heading > svg { flex: none; padding: var(--m-s3); width: 64px; height: 64px; border-radius: 16px; background: var(--m-wash); border: 1px solid var(--m-wash-line); }
+.treasury-bank, .treasury-block-list article { background: var(--m-panel); border-radius: 12px; box-shadow: var(--m-tile-shadow); }
+.treasury-badge { white-space: nowrap; border-radius: 999px; }
+.treasury-section-heading { align-items: end; }
+
+/* Sentinel: "capitalize" turned an identity into "Maxwell.Macksie.Com"; only the first letter is raised now. */
+.sentinel-decision strong { display: block; text-transform: none; }
+.sentinel-decision strong::first-letter { text-transform: uppercase; }
+.sentinel-decision { border-radius: 10px; }
+
+/* Sanctuary and Chronicle: square tiles among 12px rooms; tags were bare words. */
+.sanctuary-settings, .sanctuary-feed, .sanctuary-boundary, .chronicle-boundary { border-radius: 12px; box-shadow: var(--m-tile-shadow); }
+.sanctuary-feed { overflow: hidden; }
+.sanctuary-feed > header { background: var(--m-wash); border-bottom-color: var(--m-wash-line); }
+.sanctuary-feed > article:hover { background: var(--m-wash); }
+.sanctuary-topic-list label, .sanctuary-adult-toggle { border-radius: 10px; }
+.chronicle-timeline article { border-radius: 12px; box-shadow: var(--m-tile-shadow); background: var(--m-panel); }
+.chronicle-tags span { padding: 2px var(--m-s3); color: var(--m-gold); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-radius: 999px; }
+.chronicle-timeline article > footer { border-top-color: var(--m-line); }
+
+/* Game saves and Forge ran flush to both window edges (cards touched the right edge). */
+.saves-page .m-shell-content, .forge-page .m-shell-content { padding: 0 var(--m-s5) var(--m-s5); }
+.saves-page section, .saves-page article { border-radius: 12px; }
+.com-search-note { padding: 0 var(--m-s4); }
+
+/* Court: the appeals tile ran off the right edge (no side margin); the three main tiles were square. */
+.court-appeals { margin: var(--m-s5) var(--m-s4) var(--m-s5) var(--m-s4); }
+.court-list, .court-detail, .court-evidence { border-radius: 12px; box-shadow: var(--m-tile-shadow); overflow: hidden; }
+.court-list > header, .court-evidence > header { background: var(--m-wash); border-bottom-color: var(--m-wash-line); }
+
+/* Forge: the token-scope fieldset had no styling — checkboxes sat at the far edge of a grid label and the legend ran at body size. */
+.forge-token-scope { margin: 0; padding: var(--m-s3) var(--m-s4); display: grid; gap: var(--m-s2); border: 1px solid var(--m-wash-line); border-radius: 10px; background: var(--m-wash); }
+.forge-token-scope legend { padding: 0 var(--m-s2); color: var(--m-muted); font: 400 0.8125rem/1.5 var(--m-sans); }
+.forge-token-scope label { display: flex; align-items: center; gap: var(--m-s2); font-weight: 600; }
+.forge-token-scope input[type="checkbox"] { width: auto; accent-color: var(--m-gold); }
+
+/* Com: the open thread's avatar is a <span>, so the thread-status rule gave its letter the error red on purple (invisible). */
+.com-thread > header > .com-contact-mark { margin-left: 0; color: var(--m-paper-ink); gap: 0; }
