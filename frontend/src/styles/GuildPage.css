@@ -48,3 +48,10 @@
 .guild-empty { min-height:230px;padding:22px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--m-muted);text-align:center }.guild-empty>svg { color:var(--guild-accent);font-size:1.35rem }.guild-empty strong { color:var(--m-cream);font:700 0.8125rem var(--m-sans) }.guild-empty p { max-width:250px;font:0.8125rem/1.5 var(--m-sans) }
 @media(max-width:1240px){.guild-layout{grid-template-columns:220px minmax(0,1fr)}.guild-members{grid-column:1/-1}}
 @media(max-width:680px){.guild-heading{align-items:flex-start;flex-direction:column}.guild-heading button{margin-left:0}.guild-dialog{grid-template-columns:1fr}.guild-dialog label,.guild-dialog label:has(textarea),.guild-dialog>header,.guild-dialog>footer{grid-column:1}.guild-dialog>footer{align-items:flex-start;flex-direction:column}.guild-dialog footer button{margin-left:0}.guild-layout{padding:10px;display:block}.guild-list{margin-bottom:10px;display:flex;overflow-x:auto}.guild-list>header{display:none}.guild-list>button{flex:none;width:175px;min-width:175px;border-radius:0;border-bottom:0;border-right:1px solid var(--m-line)}.guild-list>button.active,.guild-list>button:hover{box-shadow:inset 0 -3px var(--guild-accent)}.guild-work{overflow:visible}.guild-task-grid{grid-template-columns:1fr}.guild-members{margin-top:10px}}
+
+/* round16: a wrapping (multi-line) notice must not squash its icon to a dot; give it vertical breathing room */
+.guild-notice { padding-top:8px;padding-bottom:8px }
+.guild-notice > svg { flex:none }
+
+/* round16: phone Guild strip - the empty box fills the strip instead of stopping 22px short of the right edge */
+@media(max-width:680px){.guild-list>.guild-empty{flex:0 0 100%;min-width:100%;min-height:120px}}

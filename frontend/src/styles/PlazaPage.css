@@ -493,3 +493,8 @@
     margin-left: 0;
   }
 }
+
+/* round16: phone topic strip - the empty box carries a 12px margin each side, so 100% min-width pushed it 11px past the card */
+@media (max-width: 680px) {
+  .plaza-topics .plaza-empty { min-width: calc(100% - 2 * var(--m-s3)); }
+}

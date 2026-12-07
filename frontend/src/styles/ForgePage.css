@@ -5,3 +5,9 @@
 @media (max-width: 760px) {
   .forge-app > span { flex: 1 1 9rem; }
 }
+
+/* round16: long repo names must wrap inside the card instead of widening the row past it */
+.forge-repo-list{grid-template-columns:minmax(0,1fr)}
+.forge-repo-list>li{min-width:0}
+.forge-repo-row>span{min-width:0;overflow-wrap:anywhere}
+.forge-repo-row>i{flex:none}
