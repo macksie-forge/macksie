@@ -30,8 +30,8 @@ const SIGNUP_ENDPOINT = "https://maxwell.macksie.com/api/signup";
 function CrestMark({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="5" y="5" width="54" height="54" rx="18" fill="#FFFFFF" stroke="#0F6657" strokeWidth="2.5" />
-      <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="#0F6657" strokeWidth="5" strokeLinecap="round" />
+      <rect x="5" y="5" width="54" height="54" rx="18" fill="#FFFFFF" stroke="#5E2B97" strokeWidth="2.5" />
+      <path d="M18 46V27c0-13 14-13 14 0v19m0 0V31c0-12 14-12 14 0v15" fill="none" stroke="#5E2B97" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }

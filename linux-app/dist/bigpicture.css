@@ -11,7 +11,7 @@
 .bp-focused {
   outline: 2px solid #5E2B97 !important;
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.85) !important;
+  box-shadow: 0 0 0 5px rgba(94, 43, 151, 0.22) !important;
   position: relative;
   z-index: 5;
 }
@@ -21,11 +21,20 @@
   left: -1.15em;
   top: 50%;
   transform: translateY(-50%);
-  color: #9A7B24;
+  color: #5E2B97;
   font-size: 0.95em;
-  text-shadow: 0 0 6px #000, 0 0 3px #000;
   pointer-events: none;
 }
+/* The Crown (Xu + the name) is a pill, not a box: its focus ring is
+ * the pill's own lavender wash and violet rim — no marker tab, no
+ * dark halo, nothing wider than the mark and the name. */
+#crown-butterfly.bp-focused {
+  outline: 2px solid #5E2B97 !important;
+  outline-offset: 1px;
+  background: #F3EEFA;
+  box-shadow: 0 0 0 4px rgba(94, 43, 151, 0.18) !important;
+}
+#crown-butterfly.bp-focused::before { content: none; }
 /* Elements clipped by their parents keep the ring but drop the tab. */
 .module-card.bp-focused::before,
 .rail-ward.bp-focused::before,
@@ -227,3 +236,94 @@
 }
 .play-kart-card h2 { margin: 0 0 0.25em; font-size: 24px; }
 .play-kart-card p { margin: 0; max-width: 640px; line-height: 1.45; }
+
+/* ================================================================
+ * Round 2 (2026-12-07) — the room interiors, in the purple system.
+ * Spacing runs 4 / 8 / 12 / 16 / 24; tiles are white, hairlined and
+ * softly shadowed; lit / chosen things wear the lavender wash; every
+ * movement waits for prefers-reduced-motion: no-preference.
+ * ================================================================ */
+:root {
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --tile-shadow: 0 1px 2px rgba(59, 26, 102, 0.08), 0 4px 12px rgba(59, 26, 102, 0.06);
+}
+
+/* Designed empty states — the compact one sits inside a room's own section */
+.empty-state { gap: var(--s2); padding: var(--s5) var(--s4); }
+.empty-state p { font-size: 14px; line-height: 1.55; }
+.empty-state.compact {
+  display: flex; align-items: center; justify-content: flex-start; text-align: left;
+  gap: var(--s3); padding: var(--s3) var(--s4); margin: var(--s2) 0;
+}
+.empty-state.compact svg { width: 36px; height: 36px; flex: none; }
+.empty-state.compact p { max-width: none; }
+.empty {
+  padding: var(--s3) var(--s4); margin: var(--s2) 0; color: var(--text-dim); font-size: 14px; line-height: 1.55;
+  background: var(--wash); border: 1px dashed var(--wash-line); border-radius: var(--radius);
+}
+.hint a, .empty a { color: var(--gold); }
+
+/* Play: shelves and tiles */
+.play-shelf { margin: var(--s5) 0; }
+.play-shelf-head { gap: var(--s3); margin-bottom: var(--s2); }
+.play-row { gap: var(--s4); padding: var(--s2) var(--s1) var(--s4); }
+.play-grid { gap: var(--s4); padding: var(--s2) var(--s1); }
+.play-tile {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: var(--s3); gap: var(--s2); box-shadow: var(--tile-shadow);
+}
+.play-tile:hover, .play-tile:focus-visible { background: var(--wash); border-color: var(--wash-line); }
+.play-art { background: var(--wash); border: 1px solid var(--wash-line); border-radius: 12px; }
+.play-art-named .play-art-name, .play-page-art.play-art-named .play-art-name { color: var(--gold); }
+.play-page-art { background: var(--wash); border: 1px solid var(--wash-line); box-shadow: var(--tile-shadow); }
+.play-kart-card {
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gold);
+  border-radius: 16px; padding: var(--s4) var(--s5); margin: var(--s4) 0; gap: var(--s4);
+  box-shadow: var(--tile-shadow);
+}
+.play-kart-card h2 { margin: 0 0 var(--s1); font-size: 22px; color: var(--gold2); }
+.play-kart-card .btn { margin-left: auto; }
+.play-dim-block { border: 1px dashed var(--wash-line); background: var(--wash); border-radius: 12px; }
+.play-launch:hover { background: var(--gold2); }
+.play-board-table th { color: var(--gold); opacity: 1; }
+.play-board-table td, .play-board-table th { padding: var(--s1) var(--s4) var(--s1) 0; border-bottom: 1px solid var(--line); }
+
+/* Library + Plaza wall: frames, rows and the section rhythm */
+.portrait-grid { gap: var(--s4); }
+.portrait-frame {
+  background: var(--surface); border: 1px solid var(--line); padding: var(--s3); gap: var(--s2);
+  box-shadow: var(--tile-shadow);
+}
+.portrait-frame:hover { border-color: var(--wash-line); background: var(--wash); box-shadow: 0 6px 18px rgba(59, 26, 102, 0.16); }
+.portrait-frame-label { color: var(--text-dim); }
+.portrait-gallery, .plaza-section { margin: var(--s5) 0; }
+.portrait-gallery .section-title, .plaza-section .section-title { margin: 0 0 var(--s2); }
+.portrait-gallery .page-sub, .plaza-section .page-sub { margin: 0 0 var(--s3); }
+.item-list { gap: var(--s2); }
+.item { background: var(--surface); border-color: var(--line); padding: var(--s3) var(--s4); box-shadow: var(--tile-shadow); }
+.item:hover { background: var(--wash); border-color: var(--wash-line); }
+.item .item-meta { margin-top: var(--s1); }
+.item .item-actions { margin-top: var(--s2); }
+.portrait-stat { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--tile-shadow); }
+.portrait-stat-number { color: var(--gold); }
+
+/* Plaza (the shell's own topic / post / comment cards) */
+.plaza-topic-card, .plaza-post-card, .plaza-post-full, .plaza-form-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--tile-shadow);
+}
+.plaza-topic-card:hover, .plaza-post-card:hover { background: var(--wash); border-color: var(--wash-line); }
+.plaza-topic-list, .plaza-post-list { gap: var(--s3); }
+.plaza-comment { border-left: 2px solid var(--wash-line); padding-left: var(--s3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .play-tile, .item, .plaza-topic-card, .plaza-post-card {
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+  .play-tile:hover, .play-tile:focus-visible { transform: translateY(-2px); }
+  .empty-state:not(.compact) svg { animation: xu-rest 5s ease-in-out infinite; transform-origin: 50% 70%; }
+  @keyframes xu-rest { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-3deg); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-tile, .item, .portrait-frame, .plaza-topic-card, .plaza-post-card, .bp-focused { transition: none; animation: none; }
+  .portrait-frame:hover, .play-tile:hover { transform: none; }
+}

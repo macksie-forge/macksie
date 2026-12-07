@@ -5,6 +5,7 @@ import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import ThreadComments from "../components/ThreadComments";
 import "../styles/HeraldPage.css";
+import XuEmpty from "../components/XuEmpty";
 
 const EMPTY_DRAFT = { kind: "article", title: "", summary: "", body: "" };
 const STARTER_FEEDS = [
@@ -189,7 +190,7 @@ export default function HeraldPage() {
               <strong>{item.title}</strong>
               <small>{item.kind} · {dateLabel(item.published_at_unix || item.updated_at_unix)}</small>
             </button>
-          )) : <div className="herald-empty"><FiFileText /><strong>{Array.isArray(publications) ? "A blank page." : "Herald is offline."}</strong><p>{Array.isArray(publications) ? "Start an article, newsletter, or book draft." : "Reconnect to this Core to read your work."}</p></div>}
+          )) : <XuEmpty className="herald-empty" title={Array.isArray(publications) ? "A blank page." : "Herald is offline."} text={Array.isArray(publications) ? "Start an article, newsletter, or book draft." : "Reconnect to this Core to read your work."} />}
         </aside>
 
         <main className="herald-workspace">
@@ -220,7 +221,7 @@ export default function HeraldPage() {
       <section className="herald-rss-desk">
         <div><span>YOUR NEWS, YOUR CHOICE</span><h2>RSS desk</h2><p>Start with a few established news feeds, then curate your own mix. Feed items belong to their publishers; Herald links out instead of republishing their work.</p></div>
         <div className="herald-rss-list">{STARTER_FEEDS.map((feed) => <button type="button" key={feed.id} className={activeFeed?.id === feed.id ? "active" : ""} disabled={feedBusy} onClick={() => openStarterFeed(feed)}><strong>{feed.name}</strong><small>{activeFeed?.id === feed.id && feedBusy ? "Loading…" : "Read latest stories"}</small></button>)}</div>
-        {activeFeed && <div className="herald-feed-reader"><header><strong>{activeFeed.name}</strong><small>{feedBusy ? "Refreshing from publisher…" : `${feedItems.length} recent stories`}</small></header>{feedItems.length ? feedItems.map((item, index) => <article key={`${activeFeed.id}-${index}`}><div><h3>{item.title}</h3>{item.date && <small>{item.date}</small>}{item.description && <p>{item.description}</p>}</div>{item.link && <a href={item.link} target="_blank" rel="noopener noreferrer">Read at publisher ↗</a>}</article>) : !feedBusy && <p>No stories are available right now. The source may be temporarily offline.</p>}</div>}
+        {activeFeed && <div className="herald-feed-reader"><header><strong>{activeFeed.name}</strong><small>{feedBusy ? "Refreshing from publisher…" : `${feedItems.length} recent stories`}</small></header>{feedItems.length ? feedItems.map((item, index) => <article key={`${activeFeed.id}-${index}`}><div><h3>{item.title}</h3>{item.date && <small>{item.date}</small>}{item.description && <p>{item.description}</p>}</div>{item.link && <a href={item.link} target="_blank" rel="noopener noreferrer">Read at publisher ↗</a>}</article>) : !feedBusy && <XuEmpty className="herald-empty herald-empty--quiet" text="No stories are available right now. The source may be temporarily offline." />}</div>}
         <button type="button" onClick={exportStarterFeeds}><FiDownload />Download starter bundle (.opml)</button>
       </section>
 

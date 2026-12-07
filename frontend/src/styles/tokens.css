@@ -1,7 +1,7 @@
 /* ============================================================
    Macksie Design Tokens — canonical source of truth
    Professional system (website pro.css values): warm paper canvas,
-   the one teal accent, brass only for butterfly/Xu marks, clear state colors
+   the one purple accent (#5E2B97, lavender washes), brass only for butterfly/Xu marks, clear state colors
    All surfaces (web, linux-app, OS) must import or copy these
    ============================================================ */
 
@@ -26,9 +26,11 @@
   --m-panel-raised:  #FFFFFF;   /* double-raised panels */
 
   /* --- the iris accent (legacy token names retained for compatibility) --- */
-  --m-gold:          #0F6657;   /* THE ACCENT — deep teal: borders, active states, primary actions */
-  --m-gold-bright:   #0B5448;   /* hover — the accent, darker */
-  --m-gold-pressed:  #094538;   /* pressed — the accent, darkest */
+  --m-gold:          #5E2B97;   /* THE ACCENT — Macksie purple: borders, active states, primary actions */
+  --m-gold-bright:   #4B2078;   /* hover — the accent, darker */
+  --m-gold-pressed:  #3B1A66;   /* pressed — the accent, darkest */
+  --m-wash:          #F3EEFA;   /* lavender wash — selected / lit / empty-state fills */
+  --m-wash-line:     #DCCFF0;   /* lavender hairline on a wash */
   --m-gold-dim:      #D8DED9;  /* hairline borders */
   --m-gold-mid:      #C6CFC8;  /* stronger borders (also the input border) */
 
@@ -72,8 +74,18 @@
 
   /* --- Ward accents: collapsed to the one accent (run 17) — pages use var(--m-gold) --- */
 
+  /* --- spacing rhythm: 4 / 8 / 12 / 16 / 24 --- */
+  --m-s1: 4px;
+  --m-s2: 8px;
+  --m-s3: 12px;
+  --m-s4: 16px;
+  --m-s5: 24px;
+
+  /* --- depth: one soft shadow for tiles --- */
+  --m-tile-shadow: 0 1px 2px rgba(59, 26, 102, 0.08), 0 4px 12px rgba(59, 26, 102, 0.06);
+
   /* --- focus ring --- */
-  --m-focus: 0 0 0 3px rgba(15, 102, 87, 0.22);
+  --m-focus: 0 0 0 3px rgba(94, 43, 151, 0.22);
 }
 
 /* ============================================================
@@ -194,7 +206,7 @@ textarea:focus,
 select:focus {
   outline: none;
   border-color: var(--m-gold);
-  box-shadow: 0 0 0 3px rgba(15, 102, 87, 0.22);
+  box-shadow: 0 0 0 3px rgba(94, 43, 151, 0.22);
 }
 
 input[aria-invalid="true"],

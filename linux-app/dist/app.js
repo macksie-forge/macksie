@@ -1434,12 +1434,12 @@ function kartFactsHtml() {
 
 function kartBoardFullHtml(board) {
   const view = PlayLib.kartBoardView(board);
-  if (view.empty) return `<p class="hint">No races yet. No night has been recorded either — the first finished race writes the first line here.</p>`;
+  if (view.empty) return `${emptyStateHtml("No races yet. No night has been recorded either — the first finished race writes the first line here.", "", "compact")}`;
   const parts = [];
   for (const track of view.tracks) {
     parts.push(`<h3>${escapeHtml(track.display)}</h3>`);
     if (!track.races.length) {
-      parts.push(`<p class="hint">No races yet on this track.</p>`);
+      parts.push(`${emptyStateHtml("No races yet on this track.", "", "compact")}`);
       continue;
     }
     for (const race of track.races) {
@@ -1470,7 +1470,7 @@ function kartBoardFullHtml(board) {
 
 function arenaBoardFullHtml(board) {
   const view = PlayLib.arenaBoardView(board);
-  if (view.empty) return `<p class="hint">No matches yet. The first finished match writes the first line here.</p>`;
+  if (view.empty) return `${emptyStateHtml("No matches yet. The first finished match writes the first line here.", "", "compact")}`;
   const parts = [];
   for (const mode of view.modes) {
     const rows = mode.players.map((player, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(player.name)}</td><td>${escapeHtml(String(player.matches))}</td><td>${escapeHtml(String(player.wins))}</td><td>${escapeHtml(String(player.frags))}</td><td>${escapeHtml(String(player.deaths))}</td><td>${escapeHtml(player.kd.toFixed(2))}</td><td>${escapeHtml(PlayLib.formatPlaytime(player.playtime))}</td></tr>`).join("");
@@ -2053,7 +2053,7 @@ function renderPlazaWallSection() {
   } else if (!plazaState.wall) {
     body = `<p class="hint">Fetching the picture wall&hellip;</p>`;
   } else if (plazaState.wall.items.length === 0) {
-    body = `<div class="empty">${escapeHtml(emptyWords)}</div>`;
+    body = `${emptyStateHtml(emptyWords, "", "compact")}`;
   } else {
     body = `<div class="portrait-grid">${plazaState.wall.items.map((item) => `
         <div class="portrait-frame">
@@ -2184,7 +2184,7 @@ function renderPlazaTopics() {
   const list = topics == null
     ? `<div class="loader">Loading topics…</div>`
     : topics.length === 0
-      ? `<div class="empty">No topics yet. Open one below.</div>`
+      ? `${emptyStateHtml("No topics yet. Open one below.", "", "compact")}`
       : `<div class="plaza-topic-list">` + topics.map((t) => `
           <button class="plaza-topic-card" data-plaza-nav="topic" data-id="${escapeHtml(t.topic_id)}">
             <div class="plaza-topic-head"><strong>${escapeHtml(t.name)}</strong><span class="badge neutral">${escapeHtml(String(t.post_count ?? ""))}</span></div>
@@ -2210,7 +2210,7 @@ function renderPlazaTopic() {
   const list = posts == null
     ? `<div class="loader">Loading posts…</div>`
     : posts.length === 0
-      ? `<div class="empty">No posts in this topic yet.</div>`
+      ? `${emptyStateHtml("No posts in this topic yet.", "", "compact")}`
       : `<div class="plaza-post-list">` + posts.map((p) => `
           <button class="plaza-post-card" data-plaza-nav="post" data-id="${escapeHtml(p.post_id)}">
             <div class="plaza-post-head"><strong>${escapeHtml((p.author_identity || "").split(".")[0])}</strong><span class="plaza-post-date">${toLocal(p.created_at_unix)}</span></div>
@@ -2258,7 +2258,7 @@ function renderPlazaPost() {
         <div class="plaza-post-foot">post ${short(post.post_id, 10)}</div>
       </article>
       <h2 class="section-title">Replies <span class="count">${comments.length}</span></h2>
-      ${comments.length === 0 ? `<div class="empty">No replies yet.</div>` : tree("", 0)}
+      ${comments.length === 0 ? `${emptyStateHtml("No replies yet.", "", "compact")}` : tree("", 0)}
       <div class="card plaza-form-card">
         <h3 id="plaza-reply-title">Write a reply</h3>
         <div class="form-row"><label for="plaza-comment-body">Reply</label><textarea id="plaza-comment-body" rows="3" placeholder="Your reply…"></textarea></div>
@@ -2832,7 +2832,7 @@ function renderIvy() {
                <button class="btn ${following ? "" : "primary"}" id="ivy-follow-toggle">${following ? "Unfollow" : "Follow"}</button>
              </div>
              <p class="ivy-card-meta">Their clips, newest first. A clip opens in the player.</p>
-             <div class="ivy-grid">${clips || `<div class="empty">No public clips stand here yet.</div>`}</div>`
+             <div class="ivy-grid">${clips || `${emptyStateHtml("No public clips stand here yet.", "", "compact")}`}</div>`
           : `<div class="loader">On the road…</div>`}`;
   }
 
@@ -3070,7 +3070,7 @@ function renderSyncPanel() {
   if (!state.delivery) return `<div class="loader">Loading…</div>`;
   const parts = [];
   if (state.delivery.pending === 0 && state.delivery.delivered === 0) {
-    parts.push(`<div class="empty">Nothing has been queued for another device yet.</div>`);
+    parts.push(`${emptyStateHtml("Nothing has been queued for another device yet.", "", "compact")}`);
   } else {
     if (state.delivery.delivered > 0) {
       parts.push(
@@ -3156,7 +3156,7 @@ function renderWards() {
     return `<div class="item-error">${escapeHtml(state.errors.announce)}</div>`;
   }
   if (!caps) return `<div class="loader">Loading…</div>`;
-  if (caps.length === 0) return `<div class="empty">No Wards advertised by this Core.</div>`;
+  if (caps.length === 0) return `${emptyStateHtml("No Wards advertised by this Core.", "", "compact")}`;
   const order = { live: 0, progress: 1, foretold: 2 };
   const label = { live: "LIVE", progress: "IN DEV", foretold: "COMING" };
   return [...caps]
@@ -3368,7 +3368,7 @@ function renderKinPicker() {
     .join("");
   return `
     <p class="page-sub">Choose a person you know, give them a label, and send the proposal. This list is only people on this node and people already in your Kin world — there is no discovery and there are no strangers here.</p>
-    ${view.count === 0 ? `<div class="empty">No one else is on this node yet.</div>` : `<div class="grid">${cards}</div>`}
+    ${view.count === 0 ? `${emptyStateHtml("No one else is on this node yet.", "", "compact")}` : `<div class="grid">${cards}</div>`}
     <div class="card" style="margin-top:12px">
       <form id="propose-form" data-nosubmit>
         ${selected ? `<p class="hint">Proposing to <strong>${escapeHtml(selected.displayName)}</strong> (${escapeHtml(selected.identity)}).</p>` : `<p class="hint">Choose a person above first, then send the proposal.</p>`}
@@ -3401,7 +3401,7 @@ function renderKin() {
     <h2 class="section-title">Requests awaiting your decision <span class="count">${pendingForMe.length}</span></h2>
     ${
       pendingForMe.length === 0
-        ? `<div class="empty">No pending requests. New relationship proposals will appear here.</div>`
+        ? `${emptyStateHtml("No pending requests. New relationship proposals will appear here.", "", "compact")}`
         : `<div class="item-list">` +
           pendingForMe
             .map(
@@ -3426,7 +3426,7 @@ function renderKin() {
       state.errors.relationships
         ? `<div class="item-error">${escapeHtml(state.errors.relationships)}</div>`
         : relationships.length === 0
-          ? `<div class="empty">No relationships yet.</div>`
+          ? `${emptyStateHtml("No relationships yet.", "", "compact")}`
           : `<div class="item-list">` +
             relationships
               .map((r) => {
@@ -3484,7 +3484,7 @@ function renderKin() {
     <h2 class="section-title">Grants others issued to you <span class="count">${grants.length - mineActive.length}</span></h2>
     ${
       grants.filter((g) => g.issuer_identity !== me).length === 0
-        ? `<div class="empty">Nothing yet.</div>`
+        ? `${emptyStateHtml("Nothing yet.", "", "compact")}`
         : `<div class="item-list">` +
           grants
             .filter((g) => g.issuer_identity !== me)
@@ -3511,7 +3511,7 @@ function renderKin() {
         : !state.trusted
           ? `<div class="loader">Loading…</div>`
           : state.trusted.length === 0
-            ? `<div class="empty">No trusted devices yet. Pair one from this Core's dashboard.</div>`
+            ? `${emptyStateHtml("No trusted devices yet. Pair one from this Core's dashboard.", "", "compact")}`
             : `<div class="item-list">` +
               state.trusted
                 .map(
@@ -3610,7 +3610,7 @@ function renderPortrait() {
       <h2 class="section-title">Who can read this album</h2>
       ${
         albumGrants.length === 0
-          ? `<div class="empty">No grants reference this album yet. It is private to you.</div>`
+          ? `${emptyStateHtml("No grants reference this album yet. It is private to you.", "", "compact")}`
           : `<div class="item-list">` +
             albumGrants
               .map((g) => {
@@ -3703,7 +3703,7 @@ function renderVault() {
       state.errors.files
         ? `<div class="item-error">${escapeHtml(state.errors.files)}</div>`
         : files.length === 0
-          ? `<div class="empty">No files yet.</div>`
+          ? `${emptyStateHtml("No files yet.", "", "compact")}`
           : `<div class="item-list">` +
             files
               .map(
@@ -3744,7 +3744,7 @@ function renderCom() {
         state.errors.comKeys
           ? `<div class="item-error">${escapeHtml(state.errors.comKeys)}</div>`
           : keys.length === 0
-            ? `<div class="empty">No exchange keys published yet.</div>`
+            ? `${emptyStateHtml("No exchange keys published yet.", "", "compact")}`
             : `<div class="item-list">` +
               keys
                 .map(
@@ -3783,7 +3783,7 @@ function renderCom() {
       state.errors.messages
         ? `<div class="item-error">${escapeHtml(state.errors.messages)}</div>`
         : messages.length === 0
-          ? `<div class="empty">No encrypted messages yet.</div>`
+          ? `${emptyStateHtml("No encrypted messages yet.", "", "compact")}`
           : `<div class="item-list">` +
             messages
               .map(
@@ -4597,12 +4597,12 @@ function renderLibraryPhotosSection() {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
       <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
-      <div class="empty">${escapeHtml(summary.pictures.words)}</div>
+      ${emptyStateHtml(summary.pictures.words, "", "compact")}
     </section>`;
   }
   const photos = libState.photos || { items: [], total: 0 };
   const frames = photos.items.length === 0
-    ? `<div class="empty">No photos yet. Add one with the upload below and it will stand here.</div>`
+    ? `${emptyStateHtml("No photos yet. Add one with the upload below and it will stand here.", "", "compact")}`
     : `<div class="portrait-grid">${photos.items.map((item) => {
         const standing = FacesLib.plazaPhotoStanding ? FacesLib.plazaPhotoStanding(item, libState.plazaWall) : { published: false, badge: null, unstrippableWords: null };
         const act = standing.published
@@ -4644,12 +4644,12 @@ function renderLibraryFilesSection() {
     return `<section class="portrait-gallery" aria-label="Your files">
       <h2 class="section-title">Your files</h2>
       <p class="page-sub">Your files on this node, folder by folder.</p>
-      <div class="empty">${escapeHtml(summary.files.words)}</div>
+      ${emptyStateHtml(summary.files.words, "", "compact")}
     </section>`;
   }
   const files = libState.files || { items: [], total: 0 };
   const rows = files.items.length === 0
-    ? `<div class="empty">This folder is empty.</div>`
+    ? `${emptyStateHtml("This folder is empty.", "", "compact")}`
     : `<div class="item-list">${files.items.map((item) => item.isFolder
       ? `<div class="item"><div class="item-title"><button class="btn small" data-lib-folder="${escapeHtml(item.path)}">${escapeHtml(item.name)} /</button><span class="badge neutral">FOLDER</span></div><div class="item-meta">${item.size} file${item.size === 1 ? "" : "s"} inside</div></div>`
       : `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.kind.toUpperCase())}</span></div><div class="item-meta">${formatBytes(item.size)} · changed ${item.modified ? escapeHtml(new Date(item.modified * 1000).toLocaleDateString()) : "—"}</div></div>`).join("")}</div>`;
@@ -4677,12 +4677,12 @@ function renderLibraryMusicSection() {
     return `<section class="portrait-gallery" aria-label="Your music">
       <h2 class="section-title">Your music</h2>
       <p class="page-sub">Your songs on this node, folder by folder.</p>
-      <div class="empty">${escapeHtml(summary.music.words)}</div>
+      ${emptyStateHtml(summary.music.words, "", "compact")}
     </section>`;
   }
   const music = libState.music || { items: [], total: 0 };
   const rows = music.items.length === 0
-    ? `<div class="empty">This folder is empty.</div>`
+    ? `${emptyStateHtml("This folder is empty.", "", "compact")}`
     : `<div class="item-list">${music.items.map((item) => {
       if (item.isFolder) {
         return `<div class="item"><div class="item-title"><button class="btn small" data-lib-music-folder="${escapeHtml(item.path)}">${escapeHtml(item.name)} /</button><span class="badge neutral">FOLDER</span></div><div class="item-meta">${item.size} file${item.size === 1 ? "" : "s"} inside</div></div>`;
@@ -4978,9 +4978,9 @@ function renderAllApps() {
   const body = !st.apps
     ? `<p class="hint">Reading this computer's applications&hellip;</p>`
     : st.apps.length === 0
-      ? `<div class="empty">No applications were found on this computer.</div>`
+      ? `${emptyStateHtml("No applications were found on this computer.", "", "compact")}`
       : shown.length === 0
-        ? `<div class="empty">No app on this computer matches that search.</div>`
+        ? `${emptyStateHtml("No app on this computer matches that search.", "", "compact")}`
         : `<div class="allapps-grid">${shown.map((app) => `
           <button class="allapp-tile" type="button" data-app-path="${escapeHtml(app.path)}" data-app-name="${escapeHtml(app.name)}" title="Open ${escapeHtml(app.name)}">
             ${app.icon
@@ -5069,7 +5069,7 @@ function renderSyncFace() {
   const syncthingSection = !st
     ? `<p class="hint">Asking this machine's Syncthing how it stands&hellip;</p>`
     : !st.reachable
-      ? `<div class="empty">${escapeHtml(st.words)}</div>`
+      ? `${emptyStateHtml(st.words, "", "compact")}`
       : `
       <p class="hint">This node: <span class="mono">${escapeHtml(st.myId || "—")}</span>${st.version ? ` · Syncthing ${escapeHtml(st.version)}` : ""}</p>
       <div class="item-list">${st.folders.map((folder) => `
@@ -5196,7 +5196,7 @@ function renderMailFace() {
       ? `<p class="hint">The letters could not be fetched.</p>`
       : `<p class="hint">The letters are being fetched&hellip;</p>`;
   } else if (!inbox.mailSet) {
-    body = `<div class="empty">No letters yet — the mail has not been tied to your name.</div>`;
+    body = `${emptyStateHtml("No letters yet — the mail has not been tied to your name.", "", "compact")}`;
   } else {
     const inFolder = mailState.folder === "INBOX";
     const list = inbox.letters.length === 0
@@ -6095,8 +6095,8 @@ async function loadInboxFace() {
 /* An intentional empty state (2026-12-06 pass): a little Xu, ONE plain
  * sentence, ONE clear action. The sentence is the room's own words —
  * never changed here; the action is a labelled control or link. */
-function emptyStateHtml(sentence, actionHtml) {
-  return `<div class="empty-state"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p>${escapeHtml(sentence)}</p>${actionHtml || ""}</div>`;
+function emptyStateHtml(sentence, actionHtml, size) {
+  return `<div class="empty-state${size === "compact" ? " compact" : ""}" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p>${escapeHtml(sentence)}</p>${actionHtml || ""}</div>`;
 }
 
 function renderInboxFace() {
@@ -7133,7 +7133,7 @@ function renderKnowFace() {
       </div>`;
     }
     body = knowState.list.boards.length === 0
-      ? `<div class="empty">No boards stand yet — a board is founded when a seed is planted and answered.</div>`
+      ? `${emptyStateHtml("No boards stand yet — a board is founded when a seed is planted and answered.", "", "compact")}`
       : `<div class="item-list">${knowState.list.boards.map((b) => `
         <div class="item" data-know-board="${escapeHtml(b.topicId)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(b.name || b.gift || "A board")}</span></div>
@@ -7289,7 +7289,7 @@ function renderRoomsFace() {
     body = bbLoading(roomsState, "The rooms");
   } else {
     body = roomsState.list.rooms.length === 0
-      ? `<div class="empty">No rooms stand open. A room opens beside a board, by that board's host.</div>`
+      ? `${emptyStateHtml("No rooms stand open. A room opens beside a board, by that board's host.", "", "compact")}`
       : `<div class="item-list">${roomsState.list.rooms.map((r) => `
         <div class="item" data-room-open="${escapeHtml(r.topicId)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(r.name)}</span><span class="badge neutral">${escapeHtml(r.door)}</span></div>
@@ -7656,7 +7656,7 @@ function renderCommonsFace() {
   if (commonsState.biz) {
     const b = commonsState.biz;
     body = b.retired
-      ? `<div class="empty">${escapeHtml(b.words || "This listing has closed or moved in the directory's sources.")}</div>
+      ? `${emptyStateHtml(b.words || "This listing has closed or moved in the directory's sources.", "", "compact")}
          <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-back">Back</button></div>`
       : `<h2 class="section-title">${escapeHtml(b.name)}</h2>
          <p class="hint">${escapeHtml(b.category)}${b.brand ? ` · ${escapeHtml(b.brand)}` : ""}</p>
@@ -7814,7 +7814,7 @@ function renderShopsFace() {
         <div class="item" data-shop-open="${escapeHtml(s.member)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(s.sign || s.member)}</span></div>
           <div class="item-meta">Kept by ${escapeHtml(s.member)} · ${s.listings.length} listing${s.listings.length === 1 ? "" : "s"}</div>
-        </div>`).join("") || `<div class="empty">No shop's door stands open.</div>`}</div>
+        </div>`).join("") || `${emptyStateHtml("No shop's door stands open.", "", "compact")}`}</div>
       <h2 class="section-title">Pulse</h2>
       <p class="hint">Announcements from the shops you follow, newest first — nothing boosted, nothing ranked.</p>
       ${shopsState.pulse ? `<div class="item-list">${shopsState.pulse.announcements.map((a) => `
@@ -7874,7 +7874,7 @@ function renderMeetingsFace() {
         <div class="item" data-meet-open="${escapeHtml(r.id)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(r.name)}</span><span class="badge neutral">${escapeHtml(r.stateWords)}</span></div>
           <div class="item-meta">Host ${escapeHtml(r.host)} · ${r.members.length} in the room${r.present != null ? ` · ${r.present} present` : ""}</div>
-        </div>`).join("") || `<div class="empty">No meetings stand for you.</div>`}</div>
+        </div>`).join("") || `${emptyStateHtml("No meetings stand for you.", "", "compact")}`}</div>
       <h2 class="section-title">Stand a meeting</h2>
       <label class="field"><span>Its name</span><input type="text" id="meet-name" value="${escapeHtml(meetingsState.draftName)}" /></label>
       <label class="field"><span>Members, one name per line</span><textarea id="meet-members" rows="3">${escapeHtml(meetingsState.draftMembers)}</textarea></label>
@@ -8088,7 +8088,7 @@ function renderWallFace() {
         <div class="item-actions">
           ${k.installed ? `<button class="btn small" data-wall-remove="${escapeHtml(k.id)}">Give it back</button>` : `<button class="btn small" data-wall-install="${escapeHtml(k.id)}">Take it down</button>`}
         </div>
-      </div>`).join("") || `<div class="empty">No kits stand on the Wall.</div>`}</div>`;
+      </div>`).join("") || `${emptyStateHtml("No kits stand on the Wall.", "", "compact")}`}</div>`;
   }
   return bbHead("The Wall", "The Kit Wall — take a kit down, hang it in a space, give it back.", "Every kit on the Wall stands here with its trust tier in words. Taking a kit down puts it on your shelf; giving it back takes it off.", wallState) + body;
 }
