@@ -13,12 +13,14 @@
 
 import {
   FiActivity, FiArchive, FiBell, FiBookOpen, FiBriefcase,
-  FiCode, FiCompass, FiDollarSign, FiFileText, FiFolder, FiGrid, FiHeart,
+  FiCode, FiDollarSign, FiFileText, FiFolder, FiGrid, FiHeart,
   FiHome, FiMessageCircle, FiMusic, FiRadio, FiRefreshCw, FiSearch,
   FiShield, FiShoppingBag, FiUsers, FiVideo, FiWifi, FiZap, FiAlertTriangle,
 } from "react-icons/fi";
 import { WARDS } from "../data/wards";
 import { isEmbedded, wardStateLabel } from "../embedded";
+import { XuMark } from "./XuEmpty";
+import { avatarInitials } from "../avatar";
 import "../styles/MacksieShell.css";
 
 /* ──────────────────────────────────────────────────────────
@@ -170,6 +172,7 @@ function WardRail({ activeWard }) {
    ────────────────────────────────────────────────────────── */
 function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }) {
   const displayName = identity?.display_name || "You";
+  const initials = avatarInitials(identity?.display_name);
   const node = nodeName || "local keep";
 
   return (
@@ -219,8 +222,11 @@ function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }
         <a href="/modules" aria-label="Notifications">
           <FiBell aria-hidden="true" />
         </a>
-        <a href="/portrait" aria-label={`Profile: ${displayName}`}>
-          <FiCompass aria-hidden="true" /> <span>Profile</span>
+        <a className="m-profile-link" href="/portrait" aria-label={`Profile: ${displayName}`}>
+          <span className="m-avatar" aria-hidden="true">
+            {initials ? initials : <XuMark size={18} />}
+          </span>
+          <span>Profile</span>
         </a>
       </div>
     </header>

@@ -525,3 +525,39 @@
   --m-dock-height: 0px;
 }
 .m-embedded .m-shell-content { min-height: 100vh; }
+
+/* Topbar profile link + avatar. No portrait yet: initials on a lavender
+   wash, or the Xu mark when the Core has no name for us — never a blank box. */
+.m-top-actions .m-profile-link {
+  width: auto;
+  gap: 8px;
+  padding: 0 10px 0 4px;
+  font: 600 0.8125rem var(--m-sans);
+}
+
+.m-avatar {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid var(--m-wash-line);
+  border-radius: 50%;
+  color: var(--m-gold);
+  background: var(--m-wash);
+  font: 700 0.6875rem/1 var(--m-sans);
+  letter-spacing: 0.02em;
+}
+
+/* The disabled Search control: a quiet icon, not a grey box */
+.m-top-actions button:disabled {
+  background: transparent;
+  opacity: 0.55;
+}
+
+/* The global button padding (10px 16px) squeezed the 34px icon buttons to a
+   2px content box, so Refresh and Search drew as blank boxes. */
+.m-top-actions button {
+  padding: 0;
+  font-size: 1rem;
+}
