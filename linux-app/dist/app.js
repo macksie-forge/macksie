@@ -900,8 +900,10 @@ function bindShell() {
     // the active element only becomes the frame a beat after the blur fires
     setTimeout(() => {
       const frame = document.activeElement;
-      if (frame && frame.classList && frame.classList.contains("ward-frame") && Date.now() - tabbedAt < 500) {
-        frame.setAttribute("data-kbd-focus", "true");
+      if (frame && frame.classList && frame.classList.contains("ward-frame")) {
+        // Round 15 — focus has crossed into the room: the shell control that held bp-focused no longer holds focus
+        dp0ApplyFocus(null);
+        if (Date.now() - tabbedAt < 500) frame.setAttribute("data-kbd-focus", "true");
       }
     }, 0);
   });
