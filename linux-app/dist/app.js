@@ -357,7 +357,7 @@ async function refreshAll() {
   const activeEl = document.activeElement;
   const typingInPage = !!activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName || "")
     && !!document.getElementById("page")?.contains(activeEl);
-  if (!dp0.dialog && !dp0.osk && !typingInPage && !document.hidden) render();
+  if (!dp0.dialog && !dp0.osk && !typingInPage && !document.hidden) render({ routine: true });
   checkNotifications();
 }
 
@@ -489,7 +489,42 @@ function currentPage() {
   return window.location.hash.replace(/^#\/?/, "") || "home";
 }
 
-function render() {
+// Round 9 — a ROUTINE render (refreshAll's ten-second pass, render({routine:true}))
+// is the same room again, not a walk into a room. It keeps what the member
+// left: the launcher drawer as it stands, the page's scroll position, open
+// <details> sections, and edited-but-unfocused form fields. It also does not
+// replay the ward-enter animation. Walking (hashchange) and every action
+// that calls render() with no argument keep the old fresh-room behaviour.
+function snapshotPageState(el) {
+  const nested = Array.from(el.querySelectorAll("*")).map((n, i) => [i, n.scrollTop]).filter(([, t]) => t > 0);
+  return {
+    top: el.scrollTop,
+    nested,
+    details: Array.from(el.querySelectorAll("details")).map((d) => d.open),
+    fields: Array.from(el.querySelectorAll("input, textarea, select")).map((f) => ({
+      key: f.tagName + "|" + (f.type || "") + "|" + (f.id || f.name || ""),
+      value: f.value, checked: f.checked, edited: f.type === "checkbox" || f.type === "radio" ? f.checked !== f.defaultChecked : f.value !== f.defaultValue,
+    })).filter((f) => f.edited),
+  };
+}
+
+function restorePageState(el, snap) {
+  Array.from(el.querySelectorAll("details")).forEach((d, i) => { if (snap.details[i] !== undefined) d.open = snap.details[i]; });
+  const all = el.querySelectorAll("*");
+  snap.nested.forEach(([i, t]) => { if (all[i]) all[i].scrollTop = t; });
+  const pending = snap.fields.slice();
+  el.querySelectorAll("input, textarea, select").forEach((f) => {
+    const key = f.tagName + "|" + (f.type || "") + "|" + (f.id || f.name || "");
+    const at = pending.findIndex((p) => p.key === key);
+    if (at < 0) return;
+    const [p] = pending.splice(at, 1);
+    if (f.type === "checkbox" || f.type === "radio") f.checked = p.checked; else f.value = p.value;
+  });
+  el.scrollTop = snap.top;
+}
+
+function render(opts) {
+  const routine = !!(opts && opts.routine);
   const route = currentPage();
   // FOUNDER FEEDBACK FIX (2026-12-01 ~21:04): the twelve framed
   // wards used to navigate the WHOLE window to /ui/index.html —
@@ -510,8 +545,9 @@ function render() {
   });
   renderWardRail(route);
   setSystemWard(route);
-  setWardDrawer(false); // walking into a ward always closes the launcher
+  if (!routine) setWardDrawer(false); // walking into a ward always closes the launcher; a routine pass leaves it as the member left it
   const el = document.getElementById("page");
+  const kept = routine ? snapshotPageState(el) : null;
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
   else if (route === "kin") el.innerHTML = renderKin();
@@ -574,9 +610,10 @@ function render() {
   if (route !== "rooms") stopRoomsHeartbeat();
   if (route === "apps") bindAllApps();
   if (route === "games" || route.startsWith("games/")) bindPlay(route);
-  el.scrollTop = 0;
-  playWardEnter(el);
-  dp0AfterRender(route);
+  if (routine) restorePageState(el, kept);
+  else { el.scrollTop = 0; playWardEnter(el); }
+  // Round 9 — a routine pass must not pull focus out of an open launcher drawer
+  if (!(routine && wardDrawerOpen())) dp0AfterRender(route);
 }
 
 /* ------------------------------------------------------------------ *
