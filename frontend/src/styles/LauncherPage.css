@@ -288,3 +288,8 @@
   .manor-widget-tray { padding-inline: 10px; }
 }
 .hero-what { margin: 12px 0 0; max-width: 46ch; color: var(--m-muted, #4a5550); font-size: 0.9375rem; line-height: 1.5; }
+
+/* round17: the Manor hero had no inner padding (explainer text touched both card edges) and .launcher-hero p out-ranked .hero-what, spacing its letters like the "Welcome home" eyebrow; card-heading hints that wrap had no leading. */
+.launcher-hero { padding: var(--m-s4); }
+.launcher-hero p.hero-what { letter-spacing: normal; font-size: 0.9375rem; }
+.card-heading small { line-height: 1.25; text-align: right; }

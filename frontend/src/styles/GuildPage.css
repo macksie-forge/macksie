@@ -55,3 +55,7 @@
 
 /* round16: phone Guild strip - the empty box fills the strip instead of stopping 22px short of the right edge */
 @media(max-width:680px){.guild-list>.guild-empty{flex:0 0 100%;min-width:100%;min-height:120px}}
+/* round17: the assignee name sat in a flex span, so text-overflow never applied and the name was hard-cut mid-word ("ben.macksie.") by the 65% box; let it wrap instead. */
+.guild-task-grid footer { flex-wrap:wrap;gap:6px 8px }
+.guild-task-grid footer span { min-width:0;max-width:100%;overflow:visible;overflow-wrap:anywhere }
+.guild-task-grid footer span > svg { flex:none }

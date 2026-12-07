@@ -336,6 +336,8 @@
 .treasury-bank, .treasury-block-list article { background: var(--m-panel); border-radius: 12px; box-shadow: var(--m-tile-shadow); }
 .treasury-badge { white-space: nowrap; border-radius: 999px; }
 .treasury-section-heading { align-items: end; }
+/* round17: on phones the heading stacks; align-items:end right-aligned the label and title of "Value blocks". */
+@media (max-width: 520px) { .treasury-section-heading { align-items: flex-start; } }
 
 /* Sentinel: "capitalize" turned an identity into "Maxwell.Macksie.Com"; only the first letter is raised now. */
 .sentinel-decision strong { display: block; text-transform: none; }
