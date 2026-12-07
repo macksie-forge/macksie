@@ -40,7 +40,7 @@
 .sentinel-review { margin-top: 14px; padding-top: 13px; display: grid; gap: 10px; border-top: 1px solid var(--m-line); }
 .sentinel-review footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .sentinel-review button:disabled { opacity: .55; cursor: wait; }
-.sentinel-decision { margin-top: 13px; padding: 11px 13px; border: 1px solid rgba(154, 123, 36, .22); background: rgba(255,255,255,.025); }
+.sentinel-decision { margin-top: 13px; padding: 11px 13px; border: 1px solid var(--m-wash-line); background: var(--m-wash); }
 .sentinel-decision strong { color: #1D2521; font-size: 0.8125rem; text-transform: capitalize; }
 .sentinel-decision p { margin: 7px 0; color: #1D2521; white-space: pre-wrap; font-size: 0.8125rem; line-height: 1.6; }
 .sentinel-decision small, .sentinel-proof { color: var(--m-muted); font: 0.8125rem var(--m-sans); }
