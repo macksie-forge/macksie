@@ -23,7 +23,7 @@
 .herald-library > header strong { display: flex; align-items: center; gap: 8px; }
 .herald-library > header small { color: var(--herald-muted); }
 .herald-library > button { width: 100%; display: grid; gap: 7px; padding: 15px 16px; text-align: left; border: 0; border-bottom: 1px solid rgba(94, 43, 151,.09); color: var(--herald-paper); background: transparent; cursor: pointer; }
-.herald-library > button:hover, .herald-library > button.active { background: rgba(154, 123, 36, .07); box-shadow: inset 2px 0 var(--m-gold); }
+.herald-library > button:hover, .herald-library > button.active { background: var(--m-wash); box-shadow: inset 2px 0 var(--m-gold); }
 .herald-library > button > strong { font: 700 0.8125rem/1.35 var(--m-serif); }
 .herald-library > button > small { color: var(--herald-muted); font-size: 0.8125rem; }
 .herald-state { width: fit-content; padding: 3px 5px; border: 1px solid var(--m-line); color: var(--m-gold); font: 600 0.8125rem var(--m-sans); letter-spacing: .06em; }
