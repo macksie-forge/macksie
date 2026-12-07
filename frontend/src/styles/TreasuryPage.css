@@ -9,3 +9,6 @@
 .bank-address { font-family: var(--m-mono); font-size: 15px; word-break: break-all; background: var(--m-black); border: 1px solid var(--m-gold-dim); border-radius: 6px; padding: 10px 12px; }
 .bank-qr { width: 196px; height: 196px; border: 1px solid var(--m-gold-dim); border-radius: 10px; background: #FFFFFF; }
 .bank-address-row button { display: inline-flex; align-items: center; gap: 8px; }
+/* round17: the card's own heading inherited the page-level 30px top margin on top of the 22px padding (53px of empty space above "THE BANK"). */
+.treasury-bank > .treasury-section-heading { margin-top: 0; }
+.treasury-bank > .treasury-section-heading > div { display: block; }
