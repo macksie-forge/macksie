@@ -260,3 +260,42 @@
 .harp-episode > span { display: flex; align-items: center; gap: var(--m-s2); flex: none; }
 .harp-episode button:not([aria-label]) { width: auto; border-radius: 999px; padding: 0 var(--m-s4); background: #fff; color: #5E2B97; border: 1px solid var(--m-wash-line); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
 .harp-episode button:not([aria-label]):hover, .harp-episode button:not([aria-label]):focus-visible { background: var(--m-wash); border-color: #5E2B97; }
+
+/* ROUND 6 — the framed rooms judged as a set (2026-12-07).
+   Brass tints on chrome went lavender (Herald list, Ward missing, Sentinel decision). */
+
+/* Plaza: both post actions had margin-left:auto and split the row; they sit together at the right as quiet round tools. */
+.plaza-feed article header button { width: 32px; height: 32px; border-radius: 8px; background: var(--m-panel); }
+.plaza-feed article header button + button { margin-left: 0; }
+.plaza-feed article header button:hover:not(:disabled), .plaza-thread > header button:hover:not(:disabled) { background: var(--m-wash); border-color: var(--m-wash-line); color: var(--m-gold); }
+.plaza-thread > header button { border-radius: 8px; }
+
+/* Herald: the comments toggle is a quiet secondary pill, not a second primary. */
+.thread-comments__toggle { background: var(--m-panel); color: var(--m-gold); border: 1px solid var(--m-wash-line); border-radius: 999px; padding: var(--m-s2) var(--m-s4); font-size: 0.875rem; font-weight: 600; }
+.thread-comments__toggle:hover { background: var(--m-wash); border-color: var(--m-gold); }
+.thread-comments__panel { border-top-color: var(--m-line); }
+
+/* Harp: the add-track / create-show rows align on the input line and ellipsize long placeholders. */
+.harp-add-track { align-items: end; }
+.harp-add-track input, .harp-add-track select { min-width: 0; text-overflow: ellipsis; }
+
+/* Ivy: the native file chooser wears the system. */
+.ivy-page input[type="file"]::file-selector-button { margin-right: var(--m-s3); padding: var(--m-s1) var(--m-s3); border: 1px solid var(--m-wash-line); border-radius: 999px; background: var(--m-wash); color: var(--m-gold); font: 600 0.875rem var(--m-sans); cursor: pointer; }
+
+/* Vault sharing: it stood flush to the window edge (card and folder icon clipped). Pad, cap, tile it like the other rooms. */
+.vault-page .m-shell-content { padding: 0 var(--m-s5) var(--m-s5); }
+.vault-heading { gap: var(--m-s4); }
+.vault-heading > svg { flex: none; }
+.vault-card { background: var(--m-panel); border-radius: 12px; box-shadow: var(--m-tile-shadow); padding: var(--m-s5); }
+.vault-row, .vault-file { border-radius: 10px; }
+.vault-notice { padding: var(--m-s3) var(--m-s4); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-radius: 10px; color: var(--m-ink); }
+
+/* Melee and Sentinel carried square corners among rounded tiles. */
+.melee-console, .melee-note, .sentinel-inbox, .sentinel-composer, .sentinel-boundary { border-radius: 12px; }
+.melee-console, .sentinel-inbox { overflow: hidden; }
+.melee-console, .melee-note, .sentinel-inbox, .sentinel-boundary { background: var(--m-panel); box-shadow: var(--m-tile-shadow); }
+.melee-controls select, .melee-file, .melee-console > footer button, .sentinel-actions button, .sentinel-composer button, .sentinel-review button { border-radius: 8px; }
+.sentinel-inbox > header > div > span { border-radius: 999px; border-color: var(--m-wash-line); background: var(--m-wash); }
+.sentinel-state { border-radius: 999px; }
+.sentinel-notice { border-bottom-color: var(--m-line); }
+.sentinel-notice.error { background: var(--m-wash); color: var(--m-ink); }

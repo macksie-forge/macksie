@@ -133,8 +133,8 @@
 }
 
 .ward-columns section.ward-missing {
-  border-color: rgba(154, 123, 36, 0.28);
-  background: rgba(154, 123, 36, 0.025);
+  border-color: var(--m-wash-line);
+  background: var(--m-wash);
 }
 
 .ward-columns header {
